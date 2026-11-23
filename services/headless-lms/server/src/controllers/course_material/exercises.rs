@@ -91,10 +91,9 @@ async fn get_exercise(
     // Check if teacher is testing an exam and wants to see the exercise answers
     if let Some(exam_id) = course_material_exercise.exercise.exam_id {
         let user_id_for_exam = user_id.ok_or_else(|| {
-            ControllerError::new(
-                ControllerErrorType::Unauthorized,
-                "User must be authenticated to view exam exercises".to_string(),
-                None,
+            controller_err!(
+                Unauthorized,
+                "User must be authenticated to view exam exercises".to_string()
             )
             .with_message_key(MessageKey::AuthenticationRequiredForExamExercise)
         })?;

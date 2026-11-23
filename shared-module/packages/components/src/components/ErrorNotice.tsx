@@ -408,7 +408,7 @@ export const ErrorNotice: React.FC<ErrorNoticeProps> = ({
       rows.push({ label: t("errorNotice.url"), value: technical.url })
     }
     return rows
-  }, [view, t])
+  }, [view, t, copy])
 
   const blocks = useMemo(() => {
     const technical = view.technicalDetails

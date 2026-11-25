@@ -434,6 +434,14 @@ impl error::ResponseError for ControllerError {
 }
 
 impl ControllerError {
+    /// Gives a plain `403` the `reason`'s message key; any other error is returned unchanged.
+    pub fn with_forbidden_reason(mut self, reason: ForbiddenReason) -> Self {
+        if matches!(self.error_type, ControllerErrorType::Forbidden) {
+            self.error_type = ControllerErrorType::ForbiddenWithReason(reason);
+        }
+        self
+    }
+
     /// Adds the authorization server's issuer to an OAuth error that redirects to the client.
     pub fn with_oauth_issuer(mut self, issuer: String) -> Self {
         if let ControllerErrorType::OAuthError(data) = &mut self.error_type

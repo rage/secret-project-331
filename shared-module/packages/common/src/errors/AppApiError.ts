@@ -1,6 +1,5 @@
 import { APP_API_ERROR_NAME } from "@/shared-module/components/lib/errors/normalizeErrorForDisplay"
 
-import type { MessageKey } from "../generated/errors-api"
 import { isRecord } from "../utils/objects"
 
 export type AppApiErrorKind = "api" | "network" | "abort" | "parse" | "client" | "stream"
@@ -23,7 +22,7 @@ export interface AppApiErrorInit {
   kind: AppApiErrorKind
   status?: number | null
   requestId?: string | null
-  messageKey?: MessageKey | null
+  messageKey?: string | object | null
   type?: string | null
   /** Optional backend machine code. Currently forward-compatible and often absent. */
   code?: string | null
@@ -69,9 +68,9 @@ function parseIssues(value: unknown): CanonicalApiIssue[] {
 }
 
 /** Validates error message key from unknown input. */
-function validateMessageKey(value: unknown): MessageKey | null {
+function validateMessageKey(value: unknown): string | object | null {
   if (typeof value === "string" || typeof value === "object") {
-    return value as MessageKey
+    return value
   }
   return null
 }
@@ -80,7 +79,7 @@ export class AppApiError extends Error {
   public kind: AppApiErrorKind
   public status: number | null
   public requestId: string | null
-  public messageKey: MessageKey | null
+  public messageKey: string | object | null
   public type: string | null
   /** Optional backend machine code. Keep separate from semantic `type` and `messageKey`. */
   public code: string | null
@@ -159,7 +158,7 @@ export function extractRetryAfterSeconds(headers: Headers | null | undefined): n
 /** Parses canonical backend error payload from unknown JSON. */
 export function parseCanonicalApiPayload(payload: unknown): {
   type: string | null
-  messageKey: MessageKey | null
+  messageKey: string | object | null
   code: string | null
   message: string | null
   issues: CanonicalApiIssue[]

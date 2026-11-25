@@ -107,6 +107,10 @@ pub enum MessageKey {
     ChapterCompletedAndLocked,
     /// The user's exercise state takes no more answers, though the chapter may be open again.
     ExerciseLocked,
+    /// The access token does not grant the scope the route needs.
+    InsufficientScope,
+    /// The user may not view the course, exercise or submission.
+    NoAccess,
 }
 
 /// Inserts one error occurrence and upserts its variant in a single transaction.

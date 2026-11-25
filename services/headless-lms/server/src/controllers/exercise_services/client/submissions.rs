@@ -819,10 +819,11 @@ pub(super) async fn share_submission(
         )?;
         // Backups are pruned past the cap, which would break their links, and are not rate limited.
         if snapshot.purpose != SnapshotPurpose::Paste {
-            return Err(bad_request_with_reason(
-                BadRequestReason::BackupNotShareable,
-                "Only a paste can be shared, not a backup.".to_string(),
-            ));
+            return Err(controller_err!(
+                BadRequest,
+                "Only a paste can be shared, not a backup.".to_string()
+            )
+            .with_message_key(MessageKey::BackupNotShareable));
         }
         domain::exercise_services::submission_sharing::share_snapshot(
             &mut conn,

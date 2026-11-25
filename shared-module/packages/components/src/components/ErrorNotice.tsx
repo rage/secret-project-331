@@ -5,7 +5,6 @@ import { ExclamationTriangle, InfoCircle, XmarkCircle } from "@vectopus/atlas-ic
 import React, { createContext, useContext, useLayoutEffect, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { MessageKey } from "../../../common/src/generated/errors-api"
 import type { ErrorSeverity, ErrorViewModel } from "../lib/errors/normalizeErrorForDisplay"
 import { normalizeErrorForDisplay } from "../lib/errors/normalizeErrorForDisplay"
 import { resolveErrorDisplayCopy } from "../lib/errors/resolveErrorDisplayCopy"
@@ -403,7 +402,7 @@ function issueLine(issue: { path?: string | undefined; message: string }): strin
   return issue.path ? `${issue.path}: ${issue.message}` : issue.message
 }
 
-function stringifyMessageKey(value: MessageKey): string {
+function stringifyMessageKey(value: string | object): string {
   if (typeof value === "object" && value !== null) {
     const entry = Object.entries(value)[0]
 

@@ -57,10 +57,8 @@ fn unauthorized(message: &str) -> ControllerError {
 
 /// Builds the `403 insufficient_scope` error for a token missing the scope.
 fn forbidden(message: &str) -> ControllerError {
-    controller_err!(
-        ForbiddenWithReason(crate::domain::error::ForbiddenReason::InsufficientScope),
-        message.to_string()
-    )
+    controller_err!(Forbidden, message.to_string())
+        .with_message_key(headless_lms_models::errors::MessageKey::InsufficientScope)
 }
 
 /// The response to a token `resolve_bearer_token` rejected.

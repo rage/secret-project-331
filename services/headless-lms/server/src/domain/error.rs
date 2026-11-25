@@ -435,9 +435,9 @@ impl error::ResponseError for ControllerError {
 
 impl ControllerError {
     /// Gives a plain `403` the `reason`'s message key; any other error is returned unchanged.
-    pub fn with_forbidden_reason(mut self, reason: ForbiddenReason) -> Self {
+    pub fn with_forbidden_reason(mut self, reason: MessageKey) -> Self {
         if matches!(self.error_type, ControllerErrorType::Forbidden) {
-            self.error_type = ControllerErrorType::ForbiddenWithReason(reason);
+            self.message_key = Some(reason);
         }
         self
     }

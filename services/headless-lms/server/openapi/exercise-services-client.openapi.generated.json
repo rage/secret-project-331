@@ -2188,6 +2188,16 @@
             "type": "string",
             "description": "The user's exercise state takes no more answers, though the chapter may be open again.",
             "enum": ["exercise_locked"]
+          },
+          {
+            "type": "string",
+            "description": "The access token does not grant the scope the route needs.",
+            "enum": ["insufficient_scope"]
+          },
+          {
+            "type": "string",
+            "description": "The user may not view the course, exercise or submission.",
+            "enum": ["no_access"]
           }
         ]
       },

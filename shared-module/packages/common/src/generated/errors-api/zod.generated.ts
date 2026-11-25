@@ -54,6 +54,8 @@ export const zMessageKey = z.union([
   z.enum(["chapter_not_unlocked_yet"]),
   z.enum(["chapter_completed_and_locked"]),
   z.enum(["exercise_locked"]),
+  z.enum(["insufficient_scope"]),
+  z.enum(["no_access"]),
 ])
 
 export const zNewErrorReport = z.object({

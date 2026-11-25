@@ -56,6 +56,8 @@ export type MessageKey =
   | "chapter_not_unlocked_yet"
   | "chapter_completed_and_locked"
   | "exercise_locked"
+  | "insufficient_scope"
+  | "no_access"
 
 export type NewErrorReport = {
   app_version?: string | null

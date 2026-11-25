@@ -1,7 +1,5 @@
 import type { TFunction } from "i18next"
 
-import type { MessageKey } from "../../../../common/src/generated/errors-api"
-
 export type ErrorCategory =
   | "validation"
   | "auth"
@@ -37,7 +35,7 @@ export interface ErrorViewModel {
   message: string | null
   requestId: string | null
   status: number | null
-  messageKey: MessageKey | null
+  messageKey: string | object | null
   type: string | null
   code: string | null
   retryable: boolean
@@ -64,7 +62,7 @@ interface AppApiErrorLike extends Error {
   kind?: string
   status?: number | null
   requestId?: string | null
-  messageKey?: MessageKey | null
+  messageKey?: string | object | null
   type?: string | null
   code?: string | null
   userMessage?: string | null
@@ -310,7 +308,10 @@ function isAggregateLike(value: unknown): value is { message?: unknown; errors?:
 }
 
 function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): ErrorViewModel {
-  const messageKey = (payload.message_key ?? null) as MessageKey | null
+  const messageKey =
+    typeof payload.message_key === "string" || typeof payload.message_key === "object"
+      ? payload.message_key
+      : null
   const type = typeof payload.type === "string" ? payload.type : null
   const message = typeof payload.message === "string" ? payload.message : null
 

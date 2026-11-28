@@ -112,7 +112,7 @@ impl TaskEdit<'_> {
     }
 
     fn label(&mut self, index: usize, label: Option<&str>, id: Uuid) -> Result<(), EditError> {
-        let Some(label) = label else {
+        let Some(label) = label.map(str::trim) else {
             return Ok(());
         };
         if !label.starts_with('$') || label.len() < 2 {
@@ -127,6 +127,31 @@ impl TaskEdit<'_> {
                 index,
                 EditErrorCode::LabelReused,
                 format!("{label} names an earlier item of the call"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Refuses an op whose `before` task is on another slide than the `slide` it names.
+    fn check_anchor_slide(&self, index: usize, op: &TaskOp) -> Result<(), EditError> {
+        let (Some(slide), Some(before)) = (op.slide.as_deref(), op.before.as_deref()) else {
+            return Ok(());
+        };
+        let slide_id = self.slide(index, Some(slide))?;
+        let before_id = self.resolve(index, "before", Some(before))?;
+        let anchor_slide = self
+            .record
+            .tasks
+            .iter()
+            .find(|t| t.id == before_id)
+            .map(|t| t.slide_id);
+        if anchor_slide.is_some_and(|anchor| anchor != slide_id) {
+            return Err(op_error(
+                index,
+                EditErrorCode::InvalidValue,
+                format!(
+                    "task {before_id} is on another slide than {slide_id}; give before a task of that slide, or leave out slide"
+                ),
             ));
         }
         Ok(())
@@ -264,6 +289,7 @@ impl TaskEdit<'_> {
         index: usize,
         op: &TaskOp,
     ) -> Result<(), ToolError> {
+        self.check_anchor_slide(index, op)?;
         let slide_id = match op.before.as_deref() {
             Some(before) => {
                 let before = self.resolve(index, "before", Some(before))?;
@@ -321,15 +347,21 @@ impl TaskEdit<'_> {
 }
 
 /// The exercise service that prepares exercise repositories, whose tasks use repository
-/// exercises.
+/// exercises. Errors when more than one service declares it.
 async fn repository_service_slug(conn: &mut PgConnection) -> Result<Option<String>, ToolError> {
-    Ok(
-        exercise_service_info::get_all_exercise_services_by_type(conn)
-            .await?
-            .into_iter()
-            .find(|(_, (_, info))| info.repository_preparation_endpoint_path.is_some())
-            .map(|(slug, _)| slug),
-    )
+    let declaring: Vec<String> = exercise_service_info::get_all_exercise_services_by_type(conn)
+        .await?
+        .into_iter()
+        .filter(|(_, (_, info))| info.repository_preparation_endpoint_path.is_some())
+        .map(|(slug, _)| slug)
+        .collect();
+    match <[String; 1]>::try_from(declaring) {
+        Ok([slug]) => Ok(Some(slug)),
+        Err(declaring) if declaring.is_empty() => Ok(None),
+        Err(declaring) => Err(ToolError::Internal(format!(
+            "exercise repositories need exactly one exercise service to prepare them, but {declaring:?} all declare it"
+        ))),
+    }
 }
 
 /// The repository exercise, checked to be one of the course's.
@@ -503,6 +535,7 @@ impl ToolHandler<McpState> for PatchExerciseTasks {
                     edit.record.tasks.remove(task);
                 }
                 TaskOpKind::MoveTask => {
+                    edit.check_anchor_slide(index, op)?;
                     let position = edit.task_index(index, op)?;
                     let mut task = edit.record.tasks.remove(position);
                     if op.before.is_none()

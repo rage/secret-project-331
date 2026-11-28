@@ -2506,8 +2506,8 @@ RETURNING id,
     Ok(remapped_exercise_slides)
 }
 
-/// A spec derivation the exercise service answered with an error status, as its refusal of the
-/// task's private spec. Other errors pass through.
+/// A spec derivation the exercise service answered with a 4xx status, as its refusal of the
+/// task's private spec. Other errors, the service's own failures included, pass through.
 fn spec_refused_by_service(error: ModelError, task: &CmsPageExerciseTask) -> ModelError {
     let ModelErrorType::HttpRequest {
         status_code,
@@ -2516,6 +2516,9 @@ fn spec_refused_by_service(error: ModelError, task: &CmsPageExerciseTask) -> Mod
     else {
         return error;
     };
+    if !(400..500).contains(status_code) {
+        return error;
+    }
     model_err!(
         ExerciseServiceRefusedSpec {
             task_id: task.id,

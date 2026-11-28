@@ -130,33 +130,38 @@ impl ToolHandler<McpState> for GetExerciseRepositories {
                     "other_course": (used.course_id != Some(course_id)).then_some(used.course_id).flatten(),
                 }));
         }
-        let listed: Vec<Value> = exercises
-            .iter()
-            .map(|exercise| {
-                json!({
-                    "id": exercise.id,
-                    "part": exercise.part,
-                    "name": exercise.name,
-                    "plugin": plugin(exercise),
-                    "used_by": uses.remove(&exercise.id).unwrap_or_default(),
-                })
-            })
-            .collect();
-        let result = json!({
+        let offset = args.offset.unwrap_or_default() as usize;
+        let mut result = json!({
             "repository": repository_summary(&repository, Some(exercises.len())),
-            "exercises": listed,
+            "exercises": [],
             "note": "used_by lists published tasks only; staged links show in get_exercise.",
         });
-        let budget = ctx.client.result_budget_bytes();
-        if serialized_len(&result) > budget {
-            let parts: std::collections::BTreeSet<&str> =
-                exercises.iter().map(|e| e.part.as_str()).collect();
-            return Err(ToolError::InvalidArguments {
-                message: format!(
-                    "the exercise list is over the {budget} bytes a read may return; give part, one of {parts:?}"
-                ),
+        // Room for the rest of the result and next_offset.
+        let budget = ctx
+            .client
+            .result_budget_bytes()
+            .saturating_sub(serialized_len(&result) + 200);
+        let mut listed = Vec::new();
+        let mut listed_len = 0;
+        for exercise in exercises.iter().skip(offset) {
+            let entry = json!({
+                "id": exercise.id,
+                "part": exercise.part,
+                "name": exercise.name,
+                "plugin": plugin(exercise),
+                "used_by": uses.remove(&exercise.id).unwrap_or_default(),
             });
+            listed_len += serialized_len(&entry) + 1;
+            if listed_len > budget && !listed.is_empty() {
+                break;
+            }
+            listed.push(entry);
         }
+        let next_offset = offset + listed.len();
+        if next_offset < exercises.len() {
+            result["next_offset"] = json!(next_offset);
+        }
+        result["exercises"] = Value::Array(listed);
         Ok(ToolResult::success(result).into())
     }
 }

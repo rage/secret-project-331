@@ -64,14 +64,24 @@ pub async fn store_and_insert<'c>(
     inserted
 }
 
-/// Like [`store_and_insert`], but only if no live row has the upload's path yet; `None` when one
-/// has or another call is storing at the path. Holds `conn` for the whole upload.
+/// What [`store_and_insert_once`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreOnceOutcome {
+    Stored(Uuid),
+    /// A row has had the path, even one deleted since.
+    PathUsed,
+    /// Another call is storing at the path now.
+    PathBusy,
+}
+
+/// Like [`store_and_insert`], but only if no row has ever had the upload's path. Holds `conn` for
+/// the whole upload.
 pub async fn store_and_insert_once(
     conn: &mut PgConnection,
     file_store: &dyn FileStore,
     upload: NewUpload<'_>,
     contents: GenericPayload,
-) -> ModelResult<Option<Uuid>> {
+) -> ModelResult<StoreOnceOutcome> {
     let path_string = upload
         .path
         .to_str()
@@ -83,22 +93,23 @@ pub async fn store_and_insert_once(
     )
     .fetch_one(&mut *tx)
     .await?;
-    if !is_locked
-        || get_details_by_path(&mut tx, path_string)
-            .await
-            .optional()?
-            .is_some()
-    {
-        return Ok(None);
+    if !is_locked {
+        return Ok(StoreOnceOutcome::PathBusy);
+    }
+    let is_used = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM file_uploads WHERE path = $1) AS "used!""#,
+        path_string
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_used {
+        return Ok(StoreOnceOutcome::PathUsed);
     }
     let id = store_and_insert(&mut *tx, file_store, upload, contents).await?;
-    if let Err(error) = tx.commit().await {
-        if file_store.delete(upload.path).await.is_err() {
-            warn!("Couldn't delete an uploaded file whose row wasn't committed: {path_string}");
-        }
-        return Err(error.into());
-    }
-    Ok(Some(id))
+    // The file stays when the commit fails: the commit may have gone through, and once the lock
+    // is gone a retry may have stored its own file at the path.
+    tx.commit().await?;
+    Ok(StoreOnceOutcome::Stored(id))
 }
 
 /// Records a stored object under an id the caller has already chosen.

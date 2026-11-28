@@ -559,14 +559,13 @@ fn with_refusing_exercise(error: ModelError, page: &PageSnapshot) -> ModelError 
         "The {} exercise service refused the private spec of task {task_id} of {exercise} with status {status_code}: {response_body}",
         task.exercise_type
     );
-    ModelError::new(
-        ModelErrorType::ExerciseServiceRefusedSpec {
+    model_err!(
+        ExerciseServiceRefusedSpec {
             task_id: *task_id,
             status_code: *status_code,
             response_body: response_body.clone(),
         },
-        message,
-        None,
+        message
     )
 }
 

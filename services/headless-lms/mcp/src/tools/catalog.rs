@@ -349,7 +349,7 @@ pub fn get_exercise_repositories<S>(handler: impl ToolHandler<S> + 'static) -> T
     define(
         handler,
         "get_exercise_repositories",
-        "Global admins only. Lists the course's exercise repositories (id, url, branch, sync status, error_message, last_sync_report, has_deploy_key, public_key, exercise and task counts). With repository: its exercises (id, part, name, plugin, used_by: the published tasks using each); part filters them. The ids go to patch_exercise_tasks link_repository_exercise.",
+        "Global admins only. Lists the course's exercise repositories (id, url, branch, sync status, error_message, last_sync_report, has_deploy_key, public_key, exercise and task counts). With repository: its exercises (id, part, name, plugin, used_by: the published tasks using each); part filters them, and a list too long for one result ends with next_offset to pass as offset. The ids go to patch_exercise_tasks link_repository_exercise.",
         read("Read exercise repositories"),
         McpScope::MaterialRead,
     )

@@ -13,7 +13,7 @@ use headless_lms_base::{
 };
 use headless_lms_models::{
     ModelError, ModelErrorType,
-    file_uploads::{self, NewUpload},
+    file_uploads::{self, NewUpload, StoreOnceOutcome},
 };
 use headless_lms_utils::file_store::{
     GenericPayload,
@@ -116,6 +116,16 @@ impl NamedFile {
                 "{file_name} is named as {} but its content is {detected}; give it a file name that matches its content",
                 by_name.essence_str()
             )),
+            Some(detected)
+                if is_named_image
+                    && canonical_image_mime(detected)
+                        != canonical_image_mime(by_name.essence_str()) =>
+            {
+                refuse(format!(
+                    "{file_name} is named as {} but its content is {detected}; give it a file name that matches its content",
+                    by_name.essence_str()
+                ))
+            }
             Some(detected) => Ok(detected.to_string()),
             None if is_svg && !contents.windows(4).any(|window| window == b"<svg") => {
                 refuse(format!(
@@ -147,6 +157,15 @@ impl NamedFile {
             });
         }
         Ok(mime)
+    }
+}
+
+/// Folds the alternative names of one image format into one.
+fn canonical_image_mime(mime: &str) -> &str {
+    match mime {
+        "image/jpg" | "image/pjpeg" => "image/jpeg",
+        "image/x-icon" => "image/vnd.microsoft.icon",
+        other => other,
     }
 }
 
@@ -265,7 +284,13 @@ impl From<ToolError> for UploadLinkError {
             ToolError::Forbidden { .. } => 403,
             ToolError::NotFound { .. } => 404,
             ToolError::Retryable { .. } => 503,
-            _ => 500,
+            _ => {
+                tracing::error!(error = %error, "MCP upload through a link failed");
+                return Self {
+                    status: 500,
+                    message: "storing the upload failed on the server".into(),
+                };
+            }
         };
         Self {
             status,
@@ -324,7 +349,7 @@ pub async fn upload_with_link(
     authorize_course(&mut conn, claim.user_id, claim.course_id).await?;
     let path = Path::new(&claim.path);
     let size_bytes = contents.len();
-    let stored = file_uploads::store_and_insert_once(
+    let outcome = file_uploads::store_and_insert_once(
         &mut conn,
         state.file_store.as_ref(),
         new_upload(claim.user_id, path, &claim.file_name, &mime, size_bytes),
@@ -332,13 +357,22 @@ pub async fn upload_with_link(
     )
     .await
     .map_err(storing_failed)?;
-    if stored.is_none() {
-        return Err(UploadLinkError {
-            status: 409,
-            message:
-                "the upload link has been used already; call start_file_upload again for a new one"
-                    .into(),
-        });
+    match outcome {
+        StoreOnceOutcome::Stored(_) => {}
+        StoreOnceOutcome::PathUsed => {
+            return Err(UploadLinkError {
+                status: 409,
+                message:
+                    "the upload link has been used already; call start_file_upload again for a new one"
+                        .into(),
+            });
+        }
+        StoreOnceOutcome::PathBusy => {
+            return Err(UploadLinkError {
+                status: 409,
+                message: "another upload through this link is in progress; if it fails, the same PUT can be retried".into(),
+            });
+        }
     }
     Ok(stored_file(
         state,

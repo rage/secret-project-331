@@ -351,6 +351,8 @@ pub struct GetExerciseRepositoriesArgs {
     pub repository: Option<IdArgument>,
     /// With repository: only exercises of this part, e.g. "part01".
     pub part: Option<String>,
+    /// With repository: where to continue a long list; next_offset of the previous result.
+    pub offset: Option<u32>,
 }
 
 /// What `manage_exercise_repository` does.

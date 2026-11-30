@@ -30,6 +30,19 @@ pub struct TeacherNewsletterSubscriptions {
     pub subscribed: bool,
 }
 
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
+pub struct CourseStats {
+    pub returned_exercises_count: i64,
+    pub completed_course_count: i64,
+    pub started_course_count: i64,
+    pub flagged_cheaters_count_period: i64,
+    pub flagged_cheaters_count_total: i64,
+    pub unread_feedback_count_period: i64,
+    pub unread_feedback_count_total: i64,
+    pub proposal_count_period: i64,
+    pub proposal_count_total: i64,
+}
+
 pub async fn get_teacher_newsletter_subscriptions(
     conn: &mut PgConnection,
 ) -> ModelResult<Vec<Uuid>> {
@@ -53,15 +66,7 @@ pub async fn create_newsletter_item(
     course_id: Uuid,
     period_start: DateTime<Utc>,
     period_end: DateTime<Utc>,
-    returned_exercises_count: i64,
-    completed_course_count: i64,
-    started_course_count: i64,
-    flagged_cheaters_count_period: i64,
-    flagged_cheaters_count_total: i64,
-    unread_feedback_count_period: i64,
-    unread_feedback_count_total: i64,
-    proposal_count_period: i64,
-    proposal_count_total: i64,
+    course_stats: CourseStats,
 ) -> ModelResult<()> {
     sqlx::query!(
         "
@@ -96,15 +101,15 @@ VALUES (
         course_id,
         period_start,
         period_end,
-        returned_exercises_count,
-        completed_course_count,
-        started_course_count,
-        flagged_cheaters_count_period,
-        flagged_cheaters_count_total,
-        unread_feedback_count_period,
-        unread_feedback_count_total,
-        proposal_count_period,
-        proposal_count_total
+        course_stats.returned_exercises_count,
+        course_stats.completed_course_count,
+        course_stats.started_course_count,
+        course_stats.flagged_cheaters_count_period,
+        course_stats.flagged_cheaters_count_total,
+        course_stats.unread_feedback_count_period,
+        course_stats.unread_feedback_count_total,
+        course_stats.proposal_count_period,
+        course_stats.proposal_count_total
     )
     .execute(conn)
     .await?;

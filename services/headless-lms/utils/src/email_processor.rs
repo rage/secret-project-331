@@ -428,14 +428,22 @@ fn replace_placeholders<'a>(
 }
 
 /// Renders a body into the HTML a shell's `{{CONTENT}}` is replaced with.
-pub fn process_content_to_html(blocks: &[EmailGutenbergBlock], theme: EmailTheme) -> String {
+pub fn process_content_to_html(
+    blocks: &[EmailGutenbergBlock],
+    theme: EmailTheme,
+    teacher_newsletter_html: &Option<String>,
+) -> String {
     blocks
         .iter()
-        .map(|block| block_to_html(block, theme))
+        .map(|block| block_to_html(block, theme, teacher_newsletter_html))
         .collect()
 }
 
-fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
+fn block_to_html(
+    block: &EmailGutenbergBlock,
+    theme: EmailTheme,
+    teacher_newsletter_html: &Option<String>,
+) -> String {
     match block.name {
         // Inline, not `h1 + p` in the shell: Gmail and Outlook ignore sibling selectors.
         EmailBlockName::Paragraph if block.has_style("lead") => format!(
@@ -479,7 +487,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
             }
         }
         EmailBlockName::List => {
-            let items = process_content_to_html(&block.inner_blocks, theme);
+            let items = process_content_to_html(&block.inner_blocks, theme, &None);
             if !block.is_ordered() {
                 return format!("<ul>{items}</ul>");
             }
@@ -493,7 +501,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
         EmailBlockName::ListItem => format!(
             "<li>{}{}</li>",
             block.rich_text("content"),
-            process_content_to_html(&block.inner_blocks, theme)
+            process_content_to_html(&block.inner_blocks, theme, &None)
         ),
         EmailBlockName::Table => {
             let section = |name: &str, tag: &str| {
@@ -539,7 +547,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
         }
         EmailBlockName::Buttons => format!(
             r#"<div class="email-buttons">{}</div>"#,
-            process_content_to_html(&block.inner_blocks, theme)
+            process_content_to_html(&block.inner_blocks, theme, &None)
         ),
         // Outlook desktop drops padding and background on <a>, so the cell repeats them in bgcolor
         // and `mso-padding-alt`, which only Outlook reads. The arrow is text because Gmail and
@@ -574,7 +582,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
             let body = if block.inner_blocks.is_empty() {
                 sanitize_rich_text(block.str_attribute("value"), &QUOTE_VALUE_SANITIZER)
             } else {
-                process_content_to_html(&block.inner_blocks, theme)
+                process_content_to_html(&block.inner_blocks, theme, &None)
             };
             format!(
                 r#"<table role="presentation" class="email-quote" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin: 0 0 18px;"><tr><td style="padding: 0 0 0 16px; border: 0; border-left: 4px solid {QUOTE_BORDER_COLOR}; font-size: 16px; line-height: 26px; color: {QUOTE_TEXT_COLOR};">{body}{citation}</td></tr></table>"#
@@ -623,10 +631,16 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
             };
             format!(
                 r#"<table role="presentation" class="email-callout" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{CALLOUT_BACKGROUND_COLOR}" style="width: 100%; background-color: {CALLOUT_BACKGROUND_COLOR}; border: 1px solid {CALLOUT_BORDER_COLOR}; border-radius: 8px; border-collapse: separate;"><tr>{icon_cell}<td class="email-callout-body" valign="top" style="padding: {body_padding}; border: 0;">{title}{}</td></tr></table>"#,
-                process_content_to_html(&block.inner_blocks, theme)
+                process_content_to_html(&block.inner_blocks, theme, &None)
             )
         }
-        EmailBlockName::TeacherNewsletter => String::new()
+        EmailBlockName::TeacherNewsletter => {
+            if let Some(content) = teacher_newsletter_html {
+                content.clone()
+            } else {
+                String::new()
+            }
+        }
     }
 }
 
@@ -642,16 +656,22 @@ fn callout_icon_file(icon: &str) -> Option<&'static str> {
 }
 
 /// Renders a body into the plain-text part of a message. Links keep their targets in the text.
-pub fn process_content_to_plaintext(blocks: &[EmailGutenbergBlock]) -> String {
+pub fn process_content_to_plaintext(
+    blocks: &[EmailGutenbergBlock],
+    teacher_newsletter_text: &Option<String>,
+) -> String {
     blocks
         .iter()
-        .map(block_to_plaintext)
+        .map(|b| block_to_plaintext(b, teacher_newsletter_text))
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
 }
 
-fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
+fn block_to_plaintext(
+    block: &EmailGutenbergBlock,
+    teacher_newsletter_text: &Option<String>,
+) -> String {
     match block.name {
         EmailBlockName::Paragraph | EmailBlockName::Heading => block.rich_text_as_text("content"),
         EmailBlockName::Image => {
@@ -698,7 +718,7 @@ fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
         EmailBlockName::Buttons => block
             .inner_blocks
             .iter()
-            .map(block_to_plaintext)
+            .map(|b| block_to_plaintext(b, &None))
             .collect::<Vec<_>>()
             .join("\n"),
         EmailBlockName::Button => {
@@ -714,7 +734,7 @@ fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
                     sanitize_rich_text(block.str_attribute("value"), &QUOTE_VALUE_SANITIZER);
                 html_to_text(&value.replace("</p>", "\n"))
             } else {
-                process_content_to_plaintext(&block.inner_blocks)
+                process_content_to_plaintext(&block.inner_blocks, &None)
             };
             let mut lines: Vec<String> = body
                 .lines()
@@ -736,13 +756,19 @@ fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
         EmailBlockName::OneTimeCode => block.str_attribute("code").trim().to_string(),
         EmailBlockName::Callout => [
             block.rich_text_as_text("title"),
-            process_content_to_plaintext(&block.inner_blocks),
+            process_content_to_plaintext(&block.inner_blocks, &None),
         ]
         .into_iter()
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n"),
-        EmailBlockName::TeacherNewsletter => String::new(),
+        EmailBlockName::TeacherNewsletter => {
+            if let Some(content) = teacher_newsletter_text {
+                content.clone()
+            } else {
+                String::new()
+            }
+        }
     }
 }
 
@@ -858,7 +884,10 @@ pub struct RenderedEmail {
 
 /// Renders a whole message. The one path both sending and previewing go through, so a preview shows
 /// what is sent.
-pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
+pub fn render_email(
+    input: EmailRenderInput,
+    teacher_newsletter_content: Option<TeacherNewsletterContent>,
+) -> RenderedEmail {
     let EmailRenderInput {
         layout_html,
         theme,
@@ -867,6 +896,10 @@ pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
         language,
         replacements,
     } = input;
+
+    let teacher_newsletter_html = teacher_newsletter_content.as_ref().map(|c| c.html.clone());
+    let teacher_newsletter_text = teacher_newsletter_content.as_ref().map(|c| c.text.clone());
+
     let mut unfilled_placeholders = fill_placeholders(&mut body, replacements);
     // Not escaped: the subject header is not HTML, and `wrap_in_layout` escapes it for the shell.
     let subject =
@@ -875,7 +908,7 @@ pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
     let html = wrap_in_layout(
         layout_html,
         &EmailLayoutFields {
-            content_html: &process_content_to_html(&body, theme),
+            content_html: &process_content_to_html(&body, theme, &teacher_newsletter_html),
             subject: &subject,
             preheader: &preheader(&body),
             language,
@@ -883,7 +916,7 @@ pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
     );
     RenderedEmail {
         html: inline_css(html),
-        plain_text: process_content_to_plaintext(&body),
+        plain_text: process_content_to_plaintext(&body, &teacher_newsletter_text),
         subject,
         unfilled_placeholders,
     }
@@ -980,7 +1013,10 @@ mod email_processor_tests {
     #[test]
     fn it_converts_paragraph_correctly_to_plain_text() {
         let input = blocks(json!([paragraph("testi paragraph.")]));
-        assert_eq!("testi paragraph.", process_content_to_plaintext(&input));
+        assert_eq!(
+            "testi paragraph.",
+            process_content_to_plaintext(&input, &None)
+        );
     }
 
     #[test]
@@ -988,7 +1024,10 @@ mod email_processor_tests {
         let input = blocks(json!([paragraph(
             "<strong><em>testi paragraph.</em></strong>"
         )]));
-        assert_eq!("testi paragraph.", process_content_to_plaintext(&input));
+        assert_eq!(
+            "testi paragraph.",
+            process_content_to_plaintext(&input, &None)
+        );
     }
 
     #[test]
@@ -996,7 +1035,7 @@ mod email_processor_tests {
         let input = blocks(
             json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 2 } }]),
         );
-        assert_eq!("Email heading", process_content_to_plaintext(&input));
+        assert_eq!("Email heading", process_content_to_plaintext(&input, &None));
     }
 
     #[test]
@@ -1006,7 +1045,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             "\"Alternative title\", <https://example.com/a.png>",
-            process_content_to_plaintext(&input)
+            process_content_to_plaintext(&input, &None)
         );
     }
 
@@ -1016,7 +1055,7 @@ mod email_processor_tests {
             false,
             &["<code>1</code>", "<kbd>2</kbd>", "3"]
         )]));
-        assert_eq!("* 1\n* 2\n* 3", process_content_to_plaintext(&input));
+        assert_eq!("* 1\n* 2\n* 3", process_content_to_plaintext(&input, &None));
     }
 
     #[test]
@@ -1024,7 +1063,7 @@ mod email_processor_tests {
         let input = blocks(json!([list(true, &["first", "second", "third"])]));
         assert_eq!(
             "1. first\n2. second\n3. third",
-            process_content_to_plaintext(&input)
+            process_content_to_plaintext(&input, &None)
         );
     }
 
@@ -1033,7 +1072,7 @@ mod email_processor_tests {
         let input = blocks(json!([paragraph("testi paragraph.")]));
         assert_eq!(
             "<p>testi paragraph.</p>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &None)
         );
     }
 
@@ -1044,7 +1083,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             "<h3>Email heading</h3>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &None)
         );
     }
 
@@ -1055,7 +1094,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             r#"<img src="https://example.com/a.png" alt="A &quot;title&quot;" width="560" style="width: 100%; max-width: 560px; height: auto;">"#,
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &None)
         );
     }
 
@@ -1067,7 +1106,7 @@ mod email_processor_tests {
         ]));
         assert_eq!(
             "<ul><li><code>1</code></li><li>2</li></ul><ol><li>first</li><li>second</li></ol>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &None)
         );
     }
 }

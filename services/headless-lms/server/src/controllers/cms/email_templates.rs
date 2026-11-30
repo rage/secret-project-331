@@ -194,14 +194,17 @@ async fn preview_email_template(
     let replacements = template
         .email_template_type
         .sample_placeholders(&app_conf.base_url);
-    let rendered = email_processor::render_email(EmailRenderInput {
-        layout_html: layout.html,
-        theme: layout.theme,
-        subject: &payload.subject,
-        body,
-        language: language.as_deref().unwrap_or_default(),
-        replacements: &replacements,
-    });
+    let rendered = email_processor::render_email(
+        EmailRenderInput {
+            layout_html: layout.html,
+            theme: layout.theme,
+            subject: &payload.subject,
+            body,
+            language: language.as_deref().unwrap_or_default(),
+            replacements: &replacements,
+        },
+        None,
+    );
     token.authorized_ok(web::Json(EmailTemplatePreview {
         subject: rendered.subject,
         html: rendered.html,

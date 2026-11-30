@@ -211,32 +211,24 @@ pub async fn send_message(
         HashMap::new()
     };
 
-    let rendered = match email.template_type {
+    let teacher_newsletter_content = match email.template_type {
         Some(EmailTemplateType::TeacherNewsletter) => {
-            let teacher_newsletter_email_content =
-                build_teacher_newsletter(&mut conn, email.user_id, email.id).await?;
-            email_processor::render_newsletter(
-                EmailRenderInput {
-                    layout_html: layout.html,
-                    theme: layout.theme,
-                    subject,
-                    body: blocks,
-                    language: email.language.as_deref().unwrap_or_default(),
-                    replacements: &replacements,
-                },
-                teacher_newsletter_email_content,
-            )
+            Some(build_teacher_newsletter(&mut conn, email.user_id, email.id).await?)
         }
-        _ => email_processor::render_email(EmailRenderInput {
+        _ => None,
+    };
+
+    let rendered = email_processor::render_email(
+        EmailRenderInput {
             layout_html: layout.html,
             theme: layout.theme,
             subject,
             body: blocks,
             language: email.language.as_deref().unwrap_or_default(),
             replacements: &replacements,
-        }),
-    };
-
+        },
+        teacher_newsletter_content,
+    );
     if !rendered.unfilled_placeholders.is_empty() {
         tracing::warn!(
             "Email {} has placeholders with no value, sent as typed: {:?}",
@@ -479,10 +471,10 @@ async fn build_teacher_newsletter(
                 started_course_count: i.started_course_count,
                 flagged_cheaters_count_period: i.flagged_cheaters_count_period,
                 flagged_cheaters_count_total: i.flagged_cheaters_count_total,
-                unread_feedback_count_period: i64::from(i.unread_feedback_count_period),
-                unread_feedback_count_total: i64::from(i.unread_feedback_count_total),
-                proposal_count_period: i64::from(i.proposal_count_period),
-                proposal_count_total: i64::from(i.proposal_count_total),
+                unread_feedback_count_period: i.unread_feedback_count_period,
+                unread_feedback_count_total: i.unread_feedback_count_total,
+                proposal_count_period: i.proposal_count_period,
+                proposal_count_total: i.proposal_count_total,
             };
             (item.as_html(), item.as_text())
         })

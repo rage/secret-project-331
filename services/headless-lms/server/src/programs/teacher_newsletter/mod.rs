@@ -5,9 +5,11 @@ mod blocks;
 pub mod newsletter_item;
 
 use headless_lms_models as models;
+use headless_lms_models::teacher_newsletter::CourseStats;
 
 use chrono::{DateTime, Datelike, Days, NaiveTime, Utc};
 use dotenvy::dotenv;
+use headless_lms_utils::prelude::{BackendError, UtilError, UtilErrorType, UtilResult};
 use models::courses::Course;
 use models::email_templates::{
     EmailTemplateType::TeacherNewsletter, get_generic_email_template_by_type_and_language,
@@ -51,7 +53,7 @@ pub async fn main() -> anyhow::Result<()> {
 
     let courses = models::courses::all_courses(&mut conn).await?;
 
-    let (period_start, period_end) = get_newsletter_period();
+    let (period_start, period_end) = get_newsletter_period()?;
 
     info!("Period start: {}, Period end: {}", period_start, period_end);
 
@@ -83,7 +85,7 @@ pub async fn main() -> anyhow::Result<()> {
 }
 
 // Gives period from last week Monday to Sunday
-pub fn get_newsletter_period() -> (DateTime<Utc>, DateTime<Utc>) {
+pub fn get_newsletter_period() -> UtilResult<(DateTime<Utc>, DateTime<Utc>)> {
     let date_previous_week = Utc::now() - Days::new(7);
 
     // starts counting with Monday = 0
@@ -91,15 +93,19 @@ pub fn get_newsletter_period() -> (DateTime<Utc>, DateTime<Utc>) {
     let date_monday = date_previous_week - Days::new(days_since_monday);
     let date_sunday = date_monday + Days::new(6);
 
+    let err = || UtilError::new(UtilErrorType::Other, "Failed to set time".to_string(), None);
+
     let start_of_monday = date_monday
-        .with_time(NaiveTime::from_hms_nano_opt(0, 0, 0, 0).unwrap())
-        .unwrap();
+        .with_time(NaiveTime::from_hms_nano_opt(0, 0, 0, 0).ok_or_else(err)?)
+        .single()
+        .ok_or_else(err)?;
 
     let end_of_sunday = date_sunday
-        .with_time(NaiveTime::from_hms_nano_opt(23, 59, 59, 999_999_999).unwrap())
-        .unwrap();
+        .with_time(NaiveTime::from_hms_nano_opt(23, 59, 59, 999_999_999).ok_or_else(err)?)
+        .single()
+        .ok_or_else(err)?;
 
-    (start_of_monday, end_of_sunday)
+    Ok((start_of_monday, end_of_sunday))
 }
 
 async fn create_newsletter_items(
@@ -182,22 +188,19 @@ async fn create_newsletter_items(
                 .await?
                 .pending;
 
-        create_newsletter_item(
-            conn,
-            course.id,
-            period_start,
-            period_end,
+        let course_stats = CourseStats {
             returned_exercises_count,
             completed_course_count,
             started_course_count,
             flagged_cheaters_count_period,
             flagged_cheaters_count_total,
-            i64::from(unread_feedback_count_period),
-            i64::from(unread_feedback_count_total),
-            i64::from(proposal_count_period),
-            i64::from(proposal_count_total),
-        )
-        .await?;
+            unread_feedback_count_period: i64::from(unread_feedback_count_period),
+            unread_feedback_count_total: i64::from(unread_feedback_count_total),
+            proposal_count_period: i64::from(proposal_count_period),
+            proposal_count_total: i64::from(proposal_count_total),
+        };
+
+        create_newsletter_item(conn, course.id, period_start, period_end, course_stats).await?;
     }
     Ok(())
 }

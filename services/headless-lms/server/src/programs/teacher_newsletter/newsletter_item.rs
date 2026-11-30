@@ -85,7 +85,7 @@ impl TeacherNewsletterItem {
                 {cheaters}
                 {feedback}
                 {proposals}
-                <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; border-bottom: 3px dashed #EBEDEE; padding-bottom: 24px;">
+                <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; padding-bottom: 24px;">
                     <tbody>
                         <tr>{returned}{completed}{started}</tr>
                     </tbody>

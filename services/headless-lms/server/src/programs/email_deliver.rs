@@ -464,10 +464,16 @@ async fn build_teacher_newsletter(
     let (html, text): (String, String) = newsletter_items
         .iter()
         .map(|i| {
+            let course_name = courses
+                .iter()
+                .find(|c| c.id == i.course_id)
+                .map(|c| c.name.clone())
+                .unwrap_or_else(|| "unknown course".to_string());
+
             let item = TeacherNewsletterItem {
                 base_url: BASE_URL.clone(),
                 course_id: i.course_id,
-                course_name: "GlobgloGabgalab".to_string(),
+                course_name,
                 returned_exercises_count: i.returned_exercises_count,
                 completed_course_count: i.completed_course_count,
                 started_course_count: i.started_course_count,

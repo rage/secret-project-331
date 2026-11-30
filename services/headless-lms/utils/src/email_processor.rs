@@ -897,8 +897,8 @@ pub fn render_email(
         replacements,
     } = input;
 
-    let teacher_newsletter_html = teacher_newsletter_content.as_ref().map(|c| c.html.clone());
-    let teacher_newsletter_text = teacher_newsletter_content.as_ref().map(|c| c.text.clone());
+    let (teacher_newsletter_html, teacher_newsletter_text) =
+        teacher_newsletter_content.map(|c| (c.html, c.text)).unzip();
 
     let mut unfilled_placeholders = fill_placeholders(&mut body, replacements);
     // Not escaped: the subject header is not HTML, and `wrap_in_layout` escapes it for the shell.

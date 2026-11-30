@@ -322,7 +322,7 @@ function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): E
       : messageKey === "validation_error" ||
           messageKey === "course_slug_already_taken" ||
           messageKey === "response_validation_error" ||
-          (isRecord(messageKey) && "validation_error_cms_anchor_block_id" in messageKey)
+          (isRecord(messageKey) && "validation_error_with_cms_anchor_block_id" in messageKey)
         ? "validation"
         : messageKey === "unauthorized" ||
             messageKey === "chapter_not_open_yet" ||

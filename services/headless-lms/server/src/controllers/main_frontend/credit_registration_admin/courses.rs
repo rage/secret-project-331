@@ -16,6 +16,7 @@ use headless_lms_models::credit_registration_admin_actions::{
 use headless_lms_models::credit_registrations::{
     self, AttentionStanding, CreditRegistrationErrorCode, StepCount,
 };
+use headless_lms_models::errors::MessageKey;
 use headless_lms_models::external_credit_target_codes::{
     self, ExternalCreditTargetCode, ExternalCreditTargetCodeConfiguration, ExternalGrading,
 };
@@ -1135,11 +1136,12 @@ fn require_valid_prerequisites(
             prerequisite.minimum_tier,
             configuration.minimum_tier,
         ) {
-            return Err(bad_request_with_reason(
-                BadRequestReason::ExternalCreditTargetCodePrerequisiteTierAbove,
+            return Err(controller_err!(
+                BadRequest,
                 "A prerequisite cannot need a higher tier than the code that waits for it."
-                    .to_string(),
-            ));
+                    .to_string()
+            )
+            .with_message_key(MessageKey::ExternalCreditTargetCodePrerequisiteTierAbove));
         }
         let mut next = Some(prerequisite_code_id);
         // Bounded: a cycle that misses this code is refused when one of its own codes is checked.
@@ -1148,10 +1150,11 @@ fn require_valid_prerequisites(
                 break;
             };
             if step == *id {
-                return Err(bad_request_with_reason(
-                    BadRequestReason::ExternalCreditTargetCodePrerequisitesCircular,
-                    "The prerequisites of this course go round in a circle.".to_string(),
-                ));
+                return Err(controller_err!(
+                    BadRequest,
+                    "The prerequisites of this course go round in a circle.".to_string()
+                )
+                .with_message_key(MessageKey::ExternalCreditTargetCodePrerequisitesCircular));
             }
             next = find(step).and_then(|(_, code)| code.prerequisite_code_id);
         }

@@ -166,18 +166,28 @@
           },
           {
             "type": "string",
-            "description": "A mooc.fi target's tiers overlap another live target's of the same mooc.fi course.",
-            "enum": ["external_credit_target_tiers_overlap"]
+            "description": "The mooc.fi course already has a live target.",
+            "enum": ["external_credit_target_moocfi_course_taken"]
           },
           {
             "type": "string",
-            "description": "The mooc.fi course already has a live target with this course code.",
+            "description": "The mooc.fi target already has a live code with this course code.",
             "enum": ["external_credit_target_course_code_taken"]
           },
           {
             "type": "string",
             "description": "A mooc.fi target with completions cannot be moved to another mooc.fi course.",
             "enum": ["external_credit_target_moocfi_course_fixed"]
+          },
+          {
+            "type": "string",
+            "description": "A code's prerequisite needs a higher completion tier than the code itself.",
+            "enum": ["external_credit_target_code_prerequisite_tier_above"]
+          },
+          {
+            "type": "string",
+            "description": "The prerequisites of a mooc.fi target's codes lead round in a circle.",
+            "enum": ["external_credit_target_code_prerequisites_circular"]
           },
           {
             "type": "string",
@@ -188,6 +198,11 @@
             "type": "string",
             "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
             "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "The AI could not draft the texts of a course created from a course design plan, so no\ncourse was created.",
+            "enum": ["course_drafting_failed"]
           },
           {
             "type": "string",

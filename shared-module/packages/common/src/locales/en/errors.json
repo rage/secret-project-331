@@ -99,6 +99,14 @@
       "message": "This exercise is locked for you and takes no more submissions.",
       "title": "Exercise locked"
     },
+    "external_credit_target_code_prerequisite_tier_above": {
+      "message": "A prerequisite cannot need a higher tier than the code that waits for it.",
+      "title": "Invalid input"
+    },
+    "external_credit_target_code_prerequisites_circular": {
+      "message": "The prerequisites of this course go round in a circle.",
+      "title": "Invalid input"
+    },
     "external_credit_target_course_code_taken": {
       "message": "The mooc.fi course already has a live target with this course code.",
       "title": "Invalid input"
@@ -107,8 +115,8 @@
       "message": "The mooc.fi course cannot change once the target has completions.",
       "title": "Invalid input"
     },
-    "external_credit_target_tiers_overlap": {
-      "message": "These tiers overlap another mooc.fi target of the same course.",
+    "external_credit_target_moocfi_course_taken": {
+      "message": "The mooc.fi course already has a live target.",
       "title": "Invalid input"
     },
     "forbidden": {

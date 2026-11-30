@@ -81,16 +81,23 @@ pub enum MessageKey {
     DuplicateUpload,
     /// Only a paste snapshot can be shared, not a backup.
     BackupNotShareable,
-    /// A mooc.fi target's tiers overlap another live target's of the same mooc.fi course.
-    ExternalCreditTargetTiersOverlap,
-    /// The mooc.fi course already has a live target with this course code.
+    /// The mooc.fi course already has a live target.
+    ExternalCreditTargetMoocfiCourseTaken,
+    /// The mooc.fi target already has a live code with this course code.
     ExternalCreditTargetCourseCodeTaken,
     /// A mooc.fi target with completions cannot be moved to another mooc.fi course.
     ExternalCreditTargetMoocfiCourseFixed,
+    /// A code's prerequisite needs a higher completion tier than the code itself.
+    ExternalCreditTargetCodePrerequisiteTierAbove,
+    /// The prerequisites of a mooc.fi target's codes lead round in a circle.
+    ExternalCreditTargetCodePrerequisitesCircular,
     /// A save named a version of the record that is no longer the latest.
     StaleVersion,
     /// The form's proof-of-work solution was missing, wrong, expired or already used.
     FormVerificationFailed,
+    /// The AI could not draft the texts of a course created from a course design plan, so no
+    /// course was created.
+    CourseDraftingFailed,
     // Unauthorized errors
     AuthenticationRequiredForExamExercise,
     ResponseValidationError,

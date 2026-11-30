@@ -105,9 +105,20 @@ pub async fn store_and_insert_once(
     if is_used {
         return Ok(StoreOnceOutcome::PathUsed);
     }
-    let id = store_and_insert(&mut *tx, file_store, upload, contents).await?;
-    // The file stays when the commit fails: the commit may have gone through, and once the lock
-    // is gone a retry may have stored its own file at the path.
+    // Unlike store_and_insert, a failed insert or commit leaves the file: the commit may have gone
+    // through, and once the session's lock is gone a retry may have stored its own file there.
+    file_store
+        .upload_stream(upload.path, contents, upload.mime)
+        .await?;
+    let id = insert(
+        &mut tx,
+        upload.name,
+        path_string,
+        upload.mime,
+        upload.uploader,
+        upload.size_bytes,
+    )
+    .await?;
     tx.commit().await?;
     Ok(StoreOnceOutcome::Stored(id))
 }

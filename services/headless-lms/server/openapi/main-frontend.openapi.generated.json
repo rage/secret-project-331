@@ -37166,7 +37166,7 @@
           },
           {
             "type": "object",
-            "description": "Tasks of the exercise on the page, which has submissions, are added, removed or switched\nto another exercise service.",
+            "description": "An exercise on the page that has submissions gets changed tasks or slides.",
             "required": ["exercise_id", "code"],
             "properties": {
               "code": {

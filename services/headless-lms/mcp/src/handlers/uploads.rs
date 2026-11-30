@@ -165,6 +165,7 @@ fn canonical_image_mime(mime: &str) -> &str {
     match mime {
         "image/jpg" | "image/pjpeg" => "image/jpeg",
         "image/x-icon" => "image/vnd.microsoft.icon",
+        "image/apng" => "image/png",
         other => other,
     }
 }

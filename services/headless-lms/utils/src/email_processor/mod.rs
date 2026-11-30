@@ -1,13 +1,14 @@
 //! Renders email bodies, stored as the Gutenberg blocks the CMS email editor saves, into the HTML and
 //! plain-text parts of a message.
-
-use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap, HashSet};
+pub mod email_blocks;
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap, HashSet};
+use uuid::Uuid;
 
 use crate::strings::escape_html;
 
@@ -150,6 +151,8 @@ const MAX_SPACER_HEIGHT_PX: f64 = 160.0;
 #[derive(Debug, Deserialize, Serialize, PartialEq, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct EmailGutenbergBlock {
+    #[serde(rename = "clientId")]
+    pub client_id: Uuid,
     pub name: EmailBlockName,
     #[serde(default)]
     pub attributes: Map<String, Value>,
@@ -438,6 +441,10 @@ pub fn process_content_to_html(
         .map(|block| block_to_html(block, theme, teacher_newsletter_html))
         .collect()
 }
+
+// async fn get_block_rendering_data(blocks: &[EmailGutenbergBlock]) -> HashMap<Uuid, ()> {
+
+// }
 
 fn block_to_html(
     block: &EmailGutenbergBlock,

@@ -7,6 +7,9 @@ use crate::setup_tracing;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use futures::{FutureExt, StreamExt};
+use headless_lms_email::email_processor::{
+    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail, TeacherNewsletterContent,
+};
 use headless_lms_models::email_deliveries::{
     Email, EmailDeliveryErrorInsert, FETCH_LIMIT, RETRY_WINDOW_SECS, fetch_emails,
     increment_retry_and_mark_non_retryable, increment_retry_and_schedule,
@@ -14,13 +17,10 @@ use headless_lms_models::email_deliveries::{
 };
 use headless_lms_models::email_layouts::{self, EmailLayout, ResolvedLayout};
 use headless_lms_models::email_templates::EmailTemplateType;
-use headless_lms_models::teacher_newsletter::get_newsletter_items;
+use headless_lms_models::teacher_newsletter_items::get_newsletter_items;
 use headless_lms_models::user_email_codes::UserEmailCodePurpose;
 use headless_lms_models::user_passwords::get_unused_reset_password_token_with_user_id;
 use headless_lms_utils::backoff;
-use headless_lms_utils::email_processor::{
-    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail, TeacherNewsletterContent,
-};
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{
@@ -441,7 +441,7 @@ async fn build_teacher_newsletter(
     let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
 
     let period =
-        headless_lms_models::teacher_newsletter::get_teacher_newsletter_period_by_email_delivery_id(
+        headless_lms_models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_by_email_delivery_id(
             conn,
             email_delivery_id,
         )

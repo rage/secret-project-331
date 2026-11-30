@@ -2,15 +2,18 @@
 //! plain-text parts of a message.
 pub mod email_blocks;
 
+use crate::prelude::*;
+
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
-use uuid::Uuid;
 
-use crate::strings::escape_html;
+use models::email_layouts::EmailTheme;
+
+use utils::strings::{decode_html_entities, escape_html};
 
 static ALL_TAG_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"<.+?>").expect("invalid all_tags regex"));
@@ -72,23 +75,6 @@ const UNCHANGED_ALT_TEXT: &str = "Add alt";
 
 /// The width of the content column of the shells: 640px minus 40px padding on both sides.
 const MAX_IMAGE_WIDTH_PX: f64 = 560.0;
-
-/// The shell used when no `email_layouts` row applies.
-pub const DEFAULT_EMAIL_LAYOUT: &str = include_str!("email_layout_default.html");
-
-/// Colours the renderer writes inline, as `#RRGGBB`. Outlook desktop and clients that strip
-/// `<style>` read only these, so a shell's CSS alone cannot rebrand them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmailTheme<'a> {
-    pub button_background_color: &'a str,
-    pub button_text_color: &'a str,
-}
-
-/// The theme of `DEFAULT_EMAIL_LAYOUT`. Must match the column defaults of `email_layouts`.
-pub const DEFAULT_EMAIL_THEME: EmailTheme<'static> = EmailTheme {
-    button_background_color: "#1F6964",
-    button_text_color: "#FFFFFF",
-};
 
 /// Where the images the renderer links to are served from: `services/main-frontend/public/static/email`.
 /// Sent emails keep linking to these files, so they must never be renamed or removed.
@@ -832,7 +818,7 @@ fn html_to_preformatted_text(html: &str) -> String {
     });
     let with_breaks = with_links.replace("<br>", "\n");
     let text = ALL_TAG_REGEX.replace_all(&with_breaks, "");
-    crate::strings::decode_html_entities(&text)
+    decode_html_entities(&text)
         .trim_start_matches(['\r', '\n'])
         .trim_end()
         .to_string()

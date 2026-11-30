@@ -1,7 +1,6 @@
 pub mod teacher_newsletter;
 
-use sqlx::PgConnection;
-use uuid::Uuid;
+use crate::prelude::*;
 
 pub(crate) struct EmailBlockLoadDataInput {
     pub email_delivery_id: Uuid,

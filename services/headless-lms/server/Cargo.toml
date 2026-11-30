@@ -18,6 +18,7 @@ headless-lms-utils = { path = "../utils" }
 headless-lms-chatbot = { path = "../chatbot" }
 headless-lms-credit-registration = { path = "../credit-registration" }
 headless-lms-mcp = { path = "../mcp" }
+headless-lms-email = { path = "../email" }
 exercise-services-api = { path = "../exercise-services-api", features = ["openapi"] }
 doc-macro = { path = "../doc-macro" }
 

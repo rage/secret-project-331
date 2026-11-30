@@ -1,6 +1,6 @@
 //! Controllers for requests starting with `/api/v0/cms/email-templates`.
 
-use headless_lms_utils::email_processor::{self, EmailRenderInput};
+use headless_lms_email::email_processor::{self, EmailRenderInput};
 use models::email_layouts::{self, ResolvedLayout};
 use models::email_templates::{EmailTemplate, EmailTemplateUpdate};
 use utoipa::{OpenApi, ToSchema};

@@ -5,7 +5,7 @@ mod blocks;
 pub mod newsletter_item;
 
 use headless_lms_models as models;
-use headless_lms_models::teacher_newsletter::CourseStats;
+use headless_lms_models::teacher_newsletter_items::CourseStats;
 
 use chrono::{DateTime, Datelike, Days, NaiveTime, Utc};
 use dotenvy::dotenv;
@@ -19,7 +19,8 @@ use models::library::course_stats::{
     get_total_users_returned_exercises_custom_time_period,
     get_total_users_started_course_custom_time_period,
 };
-use models::teacher_newsletter::{create_newsletter_item, get_teacher_newsletter_subscriptions};
+use models::teacher_newsletter_items::create_newsletter_item;
+use models::teacher_newsletter_subscriptions::get_teacher_newsletter_subscriptions;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub async fn main() -> anyhow::Result<()> {
@@ -69,7 +70,7 @@ pub async fn main() -> anyhow::Result<()> {
         )
         .await?;
 
-        models::teacher_newsletter::save_teacher_newsletter_delivery(
+        models::teacher_newsletter_delivery_periods::save_teacher_newsletter_delivery(
             &mut tx,
             email_delivery_id,
             period_start,

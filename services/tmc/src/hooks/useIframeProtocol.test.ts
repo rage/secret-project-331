@@ -369,6 +369,54 @@ describe("useIframeProtocol model solution", () => {
       vi.unstubAllGlobals()
     }
   })
+  it("ignores a model solution read that fails after the student went back to answering", async () => {
+    const solutionUrl = "http://files.example/solution.tar.zst"
+    await serveArchive()
+    const servedFetch = globalThis.fetch
+    let failSolution: (() => void) | undefined
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === solutionUrl
+          ? new Promise<Response>((resolve) => {
+              failSolution = () => resolve(new Response(null, { status: 500 }))
+            })
+          : servedFetch(input, init),
+      ),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: { type: "browser", solution_download_url: solutionUrl },
+          },
+        }),
+      )
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
+      await waitFor(() => expect(result.current.state?.view_type).toBe("answer-exercise"))
+
+      await act(async () => {
+        failSolution?.()
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+
+      expect(result.current.archiveError).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 /**

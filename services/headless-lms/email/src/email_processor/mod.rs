@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use models::email_layouts::{DEFAULT_EMAIL_THEME, EmailTheme};
+use models::email_layouts::EmailTheme;
 
 use utils::strings::{decode_html_entities, escape_html};
 
@@ -915,39 +915,6 @@ pub fn render_email(
     }
 }
 
-pub fn render_newsletter(
-    input: EmailRenderInput,
-    teacher_newsletter_content: TeacherNewsletterContent,
-) -> RenderedEmail {
-    let unfilled_placeholders = BTreeSet::new();
-    let EmailRenderInput {
-        layout_html,
-        theme: _,
-        subject,
-        body,
-        language,
-        replacements: _,
-    } = input;
-    let subject = subject.to_string();
-
-    let html = wrap_in_layout(
-        layout_html,
-        &EmailLayoutFields {
-            content_html: &teacher_newsletter_content.html,
-            subject: &subject,
-            preheader: &preheader(&body),
-            language,
-        },
-    );
-
-    RenderedEmail {
-        html: inline_css(html),
-        plain_text: teacher_newsletter_content.text,
-        subject,
-        unfilled_placeholders,
-    }
-}
-
 /// Copies the `<style>` rules onto the elements they match, for clients that drop `<style>`.
 fn inline_css(html: String) -> String {
     match CSS_INLINER.inline(&html) {
@@ -982,6 +949,7 @@ pub fn layout_warnings(layout_html: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod email_processor_tests {
+    use models::email_layouts::DEFAULT_EMAIL_THEME;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 

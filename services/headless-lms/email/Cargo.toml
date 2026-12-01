@@ -23,6 +23,10 @@ once_cell = "1.21.4"
 regex = "1.13.1"
 # Application-level tracing for Rust.
 tracing = "0.1.44"
+# Utilities for enriching errors with `tracing`.
+tracing-error = "0.2.1"
+#  A library to acquire a stack trace (backtrace) at runtime in a Rust program. Should be removed after Rust 1.65.
+backtrace = "0.3.77"
 
 [dev-dependencies]
 # `#[tokio::test]`, for the tool permission tests, which need a database connection.

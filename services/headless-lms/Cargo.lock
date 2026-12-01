@@ -3123,6 +3123,7 @@ name = "headless-lms-email"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "backtrace",
  "css-inline",
  "headless-lms-base",
  "headless-lms-models",
@@ -3133,6 +3134,7 @@ dependencies = [
  "serde",
  "tokio",
  "tracing",
+ "tracing-error",
 ]
 
 [[package]]

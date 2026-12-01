@@ -85,7 +85,7 @@ Authorization: Basic documentationOnlyExampleSecretKey-12345
 ```
 */
 #[generated_doc(Vec<StudyRegistryCompletion>)]
-#[instrument(skip(req, pool))]
+#[instrument(skip_all)]
 async fn get_completions(
     req: HttpRequest,
     course_id_slug_or_code: web::Path<String>,
@@ -229,7 +229,7 @@ Authorization: Basic documentationOnlyExampleSecretKey-12345
 ```
 */
 #[generated_doc(Vec<StudyRegistryCompletion>)]
-#[instrument(skip(req, pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_module_completions(
     req: HttpRequest,
     path: web::Path<(String, Uuid)>,

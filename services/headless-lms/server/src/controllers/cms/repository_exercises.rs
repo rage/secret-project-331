@@ -9,7 +9,7 @@ use utoipa::OpenApi;
 #[openapi(paths(get_for_course, get_for_exam))]
 pub(crate) struct CmsRepositoryExercisesApiDoc;
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}",
@@ -42,7 +42,7 @@ pub async fn get_for_course(
     token.authorized_ok(web::Json(exercises))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 #[utoipa::path(
     get,
     path = "/exam/{exam_id}",

@@ -20,7 +20,7 @@ GET `/api/v0/main-frontend/course-auditing`
         (status = 200, description = "Courses for auditing", body = Vec<CourseAuditingData>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_courses_for_auditing(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -49,7 +49,7 @@ PUT `/api/v0/main-frontend/course-auditing/:id`
         (status = 200, description = "Updated course", body = CourseAuditingData)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn update_course_auditing_data(
     payload: web::Json<CourseAuditingDataUpdate>,
     app_conf: web::Data<ApplicationConfiguration>,

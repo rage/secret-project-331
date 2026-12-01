@@ -65,7 +65,7 @@ This endpoint is intended for CMS editors. It requires the user to have edit acc
 to the referenced page when `context.page_id` is provided, otherwise it falls back
 to requiring a teaching role for some course via `Res::AnyCourse`.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/paragraph",
@@ -143,7 +143,7 @@ to requiring a teaching role for some course via `Res::AnyCourse`.
 */
 // The payload carries the teacher's prompt, specification and a sample of their data; none of that
 // belongs in tracing spans.
-#[instrument(skip(pool, app_conf, payload, user))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/chart-spec",

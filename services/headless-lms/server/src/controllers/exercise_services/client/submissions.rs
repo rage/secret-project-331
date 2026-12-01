@@ -41,7 +41,7 @@ use super::*;
     )
 )]
 #[allow(clippy::too_many_arguments)]
-#[instrument(skip(pool, file_store, payload, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 pub(super) async fn upload_exercise_files(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -310,7 +310,7 @@ pub(super) async fn submit_exercise(
         (status = 429, description = "Too many pastes of this exercise by this user recently", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, snapshot))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 pub(super) async fn create_answer_snapshot(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -409,7 +409,7 @@ fn model_snapshot_purpose(purpose: api::SnapshotPurpose) -> SnapshotPurpose {
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 pub(super) async fn get_submission_grading(
     pool: web::Data<PgPool>,
     submission_id: web::Path<Uuid>,
@@ -532,7 +532,7 @@ fn map_grading_progress(progress: GradingProgress) -> api::GradingProgress {
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 pub(super) async fn get_exercise_submissions(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -648,7 +648,7 @@ pub(super) fn submission_list_items(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 pub(super) async fn download_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -800,7 +800,7 @@ pub(super) fn submission_files_response(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 pub(super) async fn share_submission(
     pool: web::Data<PgPool>,
     submission_id: web::Path<Uuid>,

@@ -134,7 +134,7 @@ completions of a mooc.fi course from mooc.fi and returns them with their registr
 When mooc.fi cannot be reached the answer is still 200, from the rows stored earlier, with
 `is_up_to_date` false.
 */
-#[instrument(skip(pool, app_conf, language))]
+#[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
 #[utoipa::path(
     get,
     path = "/{moocfi_course_id}",
@@ -451,7 +451,7 @@ course's name and registration page, without reading mooc.fi.
 
 Needs no sign-in: the handoff error page uses it while the wrong account, or none, is signed in.
 */
-#[instrument(skip(pool, app_conf, language))]
+#[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
 #[utoipa::path(
     get,
     path = "/{moocfi_course_id}/course-link",

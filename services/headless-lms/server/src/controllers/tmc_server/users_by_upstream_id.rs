@@ -18,7 +18,7 @@ GET `/api/v0/tmc-server/users-by-upstream-id/:id` Endpoint that TMC server uses 
 
 Only works if the authorization header is set to a secret value.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 pub async fn get_user_by_upstream_id(
     upstream_id: web::Path<i32>,
     pool: web::Data<PgPool>,
@@ -71,7 +71,7 @@ never creates a user -- it's a plain read, safe to call on every admin page view
 
 Only works if the authorization header is set to a secret value.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn get_migration_status_by_upstream_id(
     upstream_id: web::Path<i32>,
     pool: web::Data<PgPool>,

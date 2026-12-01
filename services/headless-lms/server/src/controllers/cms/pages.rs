@@ -55,7 +55,7 @@ GET `/api/v0/cms/pages/:page_id` - Get a page with exercises and exercise tasks 
 
 Request: `GET /api/v0/cms/pages/40ca9bcf-8eaa-41ba-940e-0fd5dd0c3c02`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}",
@@ -133,7 +133,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, jwt_key, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id, page_id = ?page_id))]
 #[utoipa::path(
     put,
     path = "/{page_id}",
@@ -207,7 +207,7 @@ the subset that has at least one existing submission. Used by the editor to warn
 saving a page edit that would remove one of these exercises, since that soft-deletes it and orphans
 its submissions.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_ids = ?exercise_ids, page_id = ?page_id))]
 #[utoipa::path(
     post,
     path = "/{page_id}/exercises-with-submissions",
@@ -244,7 +244,7 @@ async fn get_exercises_with_submissions(
 /**
 GET /api/v0/cms/pages/:page_id/page-navigation - tells what's the next page, previous page, and the chapter front page given a page id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}/page-navigation",
@@ -275,7 +275,7 @@ async fn get_page_navigation(
 GET `/api/v0/cms/pages/:page_id/pending-agent-changes` - Whether the signed-in user has
 unpublished AI agent changes on the page, for the notice in the page editor. `null` if not.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}/pending-agent-changes",
@@ -302,7 +302,7 @@ async fn get_pending_agent_changes(
 /**
 GET `/api/v0/cms/pages/:page_id/language-versions` - The page's counterparts in the course's other language versions.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}/language-versions",
@@ -332,7 +332,7 @@ async fn get_page_language_versions(
 /**
 POST `/api/v0/cms/pages/:page_id/language-versions/link` - Links an existing page of another language version as the page's counterpart.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     post,
     path = "/{page_id}/language-versions/link",

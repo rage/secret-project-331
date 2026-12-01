@@ -26,7 +26,7 @@ pub struct GetEditProposalsQuery {
 /**
 GET `/api/v0/main-frontend/proposed-edits/course/:id?pending=true` - Returns feedback for the given course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/course/{course_id}",
@@ -71,7 +71,7 @@ pub async fn get_edit_proposals(
 /**
 POST `/api/v0/main-frontend/proposed-edits/process-edit-proposal` - Processes the given edit proposal.
 */
-#[instrument(skip(pool, jwt_key, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 #[utoipa::path(
     post,
     path = "/process-edit-proposal",

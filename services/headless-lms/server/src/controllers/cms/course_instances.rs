@@ -12,7 +12,7 @@ pub(crate) struct CmsCourseInstancesApiDoc;
 /**
 GET `/api/v0/cms/course-instances/:course_instance` - Gets a course instance by id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}",
@@ -49,7 +49,7 @@ GET `/api/v8/course-instances/:course_instance` - Gets a course instance by id.
 # Example
 Request: `GET /api/v8/course-instances/e051ddb5-2128-4215-adda-ebd74a0ea46b`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/organization",

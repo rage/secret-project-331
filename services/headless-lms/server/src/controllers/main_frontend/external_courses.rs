@@ -30,7 +30,7 @@ POST `/api/v0/main-frontend/external-courses/new` - Creates new external course.
         (status = 200, description = "Created external course", body = ExternalCourseOutput)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 async fn insert_external_course(
     request_id: RequestId,
     pool: web::Data<PgPool>,
@@ -63,7 +63,7 @@ GET `/api/v0/main-frontend/external-courses/all` - Gets all external courses.
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_external_courses(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -88,7 +88,7 @@ POST `/api/v0/main-frontend/external-courses/update` - Updates external course.
         (status = 200, description = "Updated external course", body = ExternalCourseOutput)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 async fn update_external_course(
     request_id: RequestId,
     pool: web::Data<PgPool>,
@@ -118,7 +118,7 @@ POST `/api/v0/main-frontend/external-courses/delete` - Deletes external course.
         (status = 200, description = "Deleted external course", body = ExternalCourseOutput)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 async fn delete_external_course(
     request_id: RequestId,
     pool: web::Data<PgPool>,

@@ -53,7 +53,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, jwt_key, app_conf, user, cms_update_json, course_id, request_id))]
+#[instrument(skip_all)]
 async fn create_page(
     request_id: RequestId,
     cms_update_json: web::Json<CmsPageUpdate>,

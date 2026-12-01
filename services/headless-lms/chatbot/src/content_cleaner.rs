@@ -41,7 +41,7 @@ const USER_PROMPT_START: &str =
     "Convert this JSON content to clean markdown. Output only the markdown, nothing else.";
 
 /// Cleans content by converting the material blocks to clean markdown using an LLM
-#[instrument(skip(blocks, app_config, task_lm), fields(num_blocks = blocks.len()))]
+#[instrument(skip_all, fields(num_blocks = blocks.len()))]
 pub async fn convert_material_blocks_to_markdown_with_llm(
     blocks: &[GutenbergBlock],
     app_config: &ApplicationConfiguration,
@@ -108,7 +108,7 @@ fn blocks_to_json_string(blocks: &[GutenbergBlock]) -> ChatbotResult<String> {
 }
 
 /// Split blocks into chunks that fit within token limits
-#[instrument(skip(blocks), fields(max_content_tokens))]
+#[instrument(skip_all, fields(max_content_tokens))]
 pub fn split_blocks_into_chunks(
     blocks: &[GutenbergBlock],
     max_content_tokens: i32,
@@ -172,7 +172,7 @@ pub fn split_blocks_into_chunks(
 }
 
 /// Splits an oversized block into smaller string chunks
-#[instrument(skip(block_json, chunks), fields(max_tokens))]
+#[instrument(skip_all, fields(max_tokens))]
 fn split_oversized_block(
     block_json: &str,
     max_tokens: i32,
@@ -315,7 +315,7 @@ pub fn append_markdown_with_separator(result: &mut String, new_content: &str) {
 }
 
 /// Process all chunks and combine the results
-#[instrument(skip(chunks, system_message, app_config, task_lm), fields(num_chunks = chunks.len()))]
+#[instrument(skip_all, fields(num_chunks = chunks.len()))]
 async fn process_chunks(
     chunks: &[String],
     system_message: &APIInputMessage,
@@ -337,7 +337,7 @@ async fn process_chunks(
 }
 
 /// Process a subset of blocks in a single LLM request
-#[instrument(skip(chunk, system_message, app_config, task_lm), fields(chunk_tokens = estimate_tokens(chunk)))]
+#[instrument(skip_all, fields(chunk_tokens = estimate_tokens(chunk)))]
 async fn process_block_chunk(
     chunk: &str,
     system_message: &APIInputMessage,

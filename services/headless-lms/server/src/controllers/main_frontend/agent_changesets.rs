@@ -74,7 +74,7 @@ pub(super) async fn authorize_own_changeset(
 GET `/api/v0/main-frontend/agent-changesets?course_id=` - The signed-in user's agent changesets in
 the course, newest first, with what each changes.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "",
@@ -107,7 +107,7 @@ GET `/api/v0/main-frontend/agent-changesets/counts?course_id=` - Whether the sig
 changesets in the course, and how many entities their open one stages, for the course management
 tab and its badge.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/counts",
@@ -140,7 +140,7 @@ GET `/api/v0/main-frontend/agent-changesets/{changeset_id}` - One of the user's 
 review page: what each staged entity changes, field by field and for pages as students see them,
 its risk reasons, the conflicts and the agent calls that staged the changes.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(changeset_id = ?changeset_id))]
 #[utoipa::path(
     get,
     path = "/{changeset_id}",
@@ -170,7 +170,7 @@ changeset, risky changes included. Rejected without changes if the changeset is 
 longer the reviewed revision, if any staged page or entity changed live since it was staged, or if
 saving a staged entity fails.
 */
-#[instrument(skip(pool, app_conf, jwt_key))]
+#[instrument(skip_all, fields(request_id = ?request_id, changeset_id = ?changeset_id))]
 #[utoipa::path(
     post,
     path = "/{changeset_id}/publish",
@@ -222,7 +222,7 @@ POST `/api/v0/main-frontend/agent-changesets/{changeset_id}/discard` - Drops the
 changeset. Nothing of it reaches the live course. Rejected without changes if the changeset is no
 longer open or no longer the reviewed revision.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(changeset_id = ?changeset_id))]
 #[utoipa::path(
     post,
     path = "/{changeset_id}/discard",
@@ -254,7 +254,7 @@ POST `/api/v0/main-frontend/agent-changesets/{changeset_id}/preview-link/{page_i
 short-lived preview link for a page of the user's changeset, so the review page can open the staged
 page as students would see it.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     post,
     path = "/{changeset_id}/preview-link/{page_id}",

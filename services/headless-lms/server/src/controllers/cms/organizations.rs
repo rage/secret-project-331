@@ -17,7 +17,7 @@ BINARY_DATA
 ```
 */
 
-#[instrument(skip(payload, request, pool, file_store, app_conf))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn add_media(
     organization_id: web::Path<Uuid>,
     payload: Multipart,

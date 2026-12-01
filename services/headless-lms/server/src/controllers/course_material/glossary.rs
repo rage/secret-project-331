@@ -20,7 +20,7 @@ pub(crate) struct CourseMaterialGlossaryApiDoc;
         (status = 200, description = "Glossary term updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(acronym_id = ?acronym_id))]
 async fn update(
     pool: web::Data<PgPool>,
     acronym_id: web::Path<Uuid>,
@@ -59,7 +59,7 @@ async fn update(
         (status = 200, description = "Glossary term deleted")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(acronym_id = ?acronym_id))]
 async fn delete(
     pool: web::Data<PgPool>,
     acronym_id: web::Path<Uuid>,

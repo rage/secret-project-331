@@ -60,7 +60,7 @@ Returns the default chatbot configuration id for a course if the default chatbot
         (status = 200, description = "Default chatbot configuration id", body = Option<Uuid>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_default_chatbot_configuration_for_course(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -114,10 +114,7 @@ Sends a new chat message to the chatbot.
 )]
 // Neither the payload nor the request is recorded: the payload carries the learner's message, and
 // `HttpRequest`'s Debug is a multi-line dump of every header.
-#[instrument(
-    skip(pool, cache, app_conf, payload, req),
-    fields(has_page_context = payload.page_context.is_some())
-)]
+#[instrument(skip_all, fields(has_page_context = payload.page_context.is_some(), params = ?params))]
 async fn send_message(
     pool: web::Data<PgPool>,
     cache: web::Data<Cache>,
@@ -257,7 +254,7 @@ turn or a lone `Suspended` event when the turn is still waiting for another answ
 // Neither the payload nor the request is recorded: the answer can carry what the learner wrote,
 // and `HttpRequest`'s Debug prints every header, including the anonymous chatbot bearer token that
 // `handle_anonymous_token` reads.
-#[instrument(skip(pool, cache, app_conf, payload, req, tmc_client))]
+#[instrument(skip_all, fields(params = ?params))]
 #[allow(clippy::too_many_arguments)]
 async fn tool_response(
     pool: web::Data<PgPool>,
@@ -351,7 +348,7 @@ Sends a new chat message to the chatbot.
         (status = 200, description = "Created chatbot conversation", body = ChatbotConversation)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn new_conversation(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -405,7 +402,7 @@ Returns all conversations that a user has.
         (status = 200, description = "All chatbot conversations for user", body = Vec<ChatbotConversation>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn all_user_conversations(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -439,7 +436,7 @@ Returns a chatbot conversation for the user. If conversation id is not provided 
         )
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(params = ?params))]
 
 async fn conversation_info(
     pool: web::Data<PgPool>,
@@ -559,7 +556,7 @@ Returns current chatbot conversation id.
         (status = 200, description = "Current conversation ID", body = Option<Uuid>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn current_conversation_id(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -607,7 +604,7 @@ Updates the title of a chatbot conversation.
         (status = 200, description = "Conversation title updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn update_title(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,

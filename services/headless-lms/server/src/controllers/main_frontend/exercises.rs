@@ -351,7 +351,7 @@ fn csv_writer_into_bytes(writer: csv::Writer<Vec<u8>>) -> Result<Vec<u8>, Contro
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id` - Returns a single exercise.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}",
@@ -392,7 +392,7 @@ async fn get_exercise(
 GET `/api/v0/main-frontend/exercises/:exercise_id/answer-shares` - Lists the live share links of
 the exercise's answers, including the pastes students made from the editor, so staff can find them.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/answer-shares",
@@ -428,7 +428,7 @@ async fn get_exercise_answer_shares(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/submissions` - Returns an exercise's submissions.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/submissions",
@@ -483,7 +483,7 @@ async fn get_exercise_submissions(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/submissions/user/:user_id` - Returns an exercise's submissions for a user.
  */
-#[instrument(skip(pool, user))]
+#[instrument(skip_all, fields(ids = ?ids))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/submissions/user/{user_id}",
@@ -532,7 +532,7 @@ async fn get_exercise_submissions_for_user(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/csv-export-task-options` - Returns available exercise tasks and, for each task's exercise service, the CSV export support flags and whether its answers are files.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/csv-export-task-options",
@@ -617,7 +617,7 @@ async fn get_exercise_csv_export_task_options(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/export-definitions-csv` - Exports one exercise task definition as CSV using the task's exercise service.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/export-definitions-csv",
@@ -725,7 +725,7 @@ async fn export_exercise_task_definitions_csv(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/export-answers-csv` - Exports all answers for one exercise task as CSV using the task's exercise service.
  */
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/export-answers-csv",
@@ -958,7 +958,7 @@ async fn export_exercise_task_answers_csv(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/download-answer-files` - Streams every file-typed answer to the exercise as a zip archive.
  */
-#[instrument(skip(pool, file_store))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/download-answer-files",
@@ -1009,7 +1009,7 @@ async fn download_exercise_answer_files(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/has-answer-files` - Tells whether the exercise has any file-typed answer to download.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/has-answer-files",
@@ -1045,7 +1045,7 @@ async fn exercise_has_answer_files(
 /**
 GET `/api/v0/main-frontend/exercises/:exercise_id/answers-requiring-attention` - Returns an exercise's answers requiring attention.
  */
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 #[utoipa::path(
     get,
     path = "/{exercise_id}/answers-requiring-attention",

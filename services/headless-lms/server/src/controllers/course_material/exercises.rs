@@ -63,7 +63,7 @@ expose the correct answers to the user.
         (status = 200, description = "Course material exercise", body = CourseMaterialExercise)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -197,7 +197,7 @@ This request will fail if the user is not in the peer review stage yet because t
         )
     )
 )]
-#[instrument(skip(pool, jwt_key, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_peer_review_for_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -257,7 +257,7 @@ GET `/api/v0/course-material/exercises/:exercise_id/peer-review-received` - Get 
         (status = 200, description = "Peer reviews received", body = PeerOrSelfReviewsReceived)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_peer_reviews_received(
     pool: web::Data<PgPool>,
     params: web::Path<(Uuid, Uuid)>,
@@ -316,7 +316,7 @@ Content-Type: application/json
         )
     )
 )]
-#[instrument(skip(pool, file_store, jwt_key, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -363,7 +363,7 @@ async fn post_submission(
         (status = 200, description = "Peer or self review started", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn start_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -431,7 +431,7 @@ async fn start_peer_or_self_review(
         (status = 200, description = "Peer or self review submitted", body = bool)
     )
 )]
-#[instrument(skip(pool, jwt_key))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn submit_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -600,7 +600,7 @@ async fn submit_peer_or_self_review(
         (status = 200, description = "Created flagged answer", body = FlaggedAnswer)
     )
 )]
-#[instrument(skip(pool, jwt_key))]
+#[instrument(skip_all)]
 async fn post_flag_answer_in_peer_review(
     pool: web::Data<PgPool>,
     payload: web::Json<NewFlaggedAnswerWithToken>,

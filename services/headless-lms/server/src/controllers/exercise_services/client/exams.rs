@@ -102,7 +102,7 @@ pub(super) async fn exam_exercise_slide(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub(super) async fn get_exams(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,
@@ -159,7 +159,7 @@ pub(super) async fn get_exams(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub(super) async fn get_exam_exercises(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,

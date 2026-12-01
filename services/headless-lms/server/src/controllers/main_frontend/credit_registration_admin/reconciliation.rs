@@ -128,7 +128,7 @@ pub struct CreditRegistrationReconciliation {
 GET `/api/v0/main-frontend/credit-registration-admin/reconciliation` - The drift detectors: work the
 ledger should be doing and is not, and outcomes the study registry and the ledger disagree about.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/reconciliation",

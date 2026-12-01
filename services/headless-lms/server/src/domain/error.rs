@@ -688,6 +688,13 @@ impl From<ModelError> for ControllerError {
                 )
                 .with_message_key(MessageKey::ValidationErrorWithCmsAnchorBlockId { block_id })
             }
+            ModelErrorType::ExerciseServiceRefusedSpec { task_id, .. } => Self::new_with_traces(
+                ControllerErrorType::BadRequestWithData(ErrorMetadata::BlockId(*task_id)),
+                "The exercise service refused the task's private spec.".to_string(),
+                Some(err.into()),
+                backtrace,
+                span_trace,
+            ),
             ModelErrorType::DatabaseConstraint {
                 constraint,
                 description,

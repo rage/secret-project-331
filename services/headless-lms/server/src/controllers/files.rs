@@ -142,8 +142,9 @@ async fn redirect_to_storage_service(
             .finish(),
         Err(e) => {
             error!("Could not get file {:?}", e);
+            // The file may still arrive: start_file_upload hands out its URL before the upload.
             HttpResponse::NotFound()
-                .append_header(("cache-control", "max-age=300, private"))
+                .append_header(("cache-control", "no-store"))
                 .finish()
         }
     }

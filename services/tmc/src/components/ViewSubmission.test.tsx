@@ -124,7 +124,9 @@ describe("<ViewSubmission /> grading", () => {
 
 describe("<ModelSolution />", () => {
   it("shows nothing until the solution is revealed", () => {
-    const { container } = render(<ModelSolution state={viewSubmissionState()} />)
+    const { container } = render(
+      <ModelSolution state={viewSubmissionState()} loadFailed={false} onRetry={() => {}} />,
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
@@ -139,6 +141,8 @@ describe("<ModelSolution />", () => {
             { filepath: "tmc/utils.py", contents: "" },
           ],
         })}
+        loadFailed={false}
+        onRetry={() => {}}
       />,
     )
     expect(screen.getByRole("heading", { name: "model-solution" })).toBeInTheDocument()

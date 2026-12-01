@@ -1,10 +1,7 @@
-import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
-import { Button } from "@/shared-module/components/components/Button"
-import { Infobox } from "@/shared-module/components/components/Infobox"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
@@ -13,6 +10,7 @@ import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
 import AnswerExercise from "./AnswerExercise"
+import ArchiveErrorNotice from "./ArchiveErrorNotice"
 import BrowserGradingSummary from "./BrowserGradingSummary"
 import ExerciseEditor from "./ExerciseEditor"
 import GradingFeedback from "./GradingFeedback"
@@ -34,34 +32,6 @@ interface Props {
   retryArchiveOperation: () => void
 }
 
-const ArchiveErrorNotice: React.FC<{ error: AnswerArchiveError; onRetry: () => void }> = ({
-  error,
-  onRetry,
-}) => {
-  const { t } = useTranslation()
-  return (
-    <Infobox
-      className={css`
-        margin-bottom: var(--space-4);
-      `}
-      // oxlint-disable-next-line i18next/no-literal-string -- tone name
-      tone="warning"
-      announce
-    >
-      <p
-        className={css`
-          margin: 0 0 var(--space-3);
-        `}
-      >
-        {error === "load" ? t("answer-load-failed") : t("answer-save-failed")}
-      </p>
-      <Button variant="secondary" size="small" onPress={onRetry}>
-        {t("try-again")}
-      </Button>
-    </Infobox>
-  )
-}
-
 export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   setState,
@@ -76,12 +46,22 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   retryArchiveOperation,
 }) => {
   const { t } = useTranslation()
+  const archiveErrorMessage = (error: AnswerArchiveError) =>
+    error === "load"
+      ? t("answer-load-failed")
+      : error === "save"
+        ? t("answer-save-failed")
+        : t("model-solution-load-failed")
+  const modelSolutionLoadFailed = archiveError === "model-solution"
 
   if (!state) {
     return archiveError === null ? (
       <>{t("waiting-for-content")}</>
     ) : (
-      <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
+      <ArchiveErrorNotice
+        message={archiveErrorMessage(archiveError)}
+        onRetry={retryArchiveOperation}
+      />
     )
   }
 
@@ -101,7 +81,10 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
         {/* Only the browser editor packs and uploads on its own; an editor-mode upload is manual
             and AnswerEditorExercise reports its own result. */}
         {archiveError !== null && state.public_spec.type === "browser" && (
-          <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
+          <ArchiveErrorNotice
+            message={archiveErrorMessage(archiveError)}
+            onRetry={retryArchiveOperation}
+          />
         )}
         <AnswerExercise
           publicSpec={state.public_spec}
@@ -124,7 +107,11 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           <BrowserGradingSummary grading={state.grading} />
           <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
           <GradingFeedback grading={state.grading} showMessage={false} />
-          <ModelSolution state={state} />
+          <ModelSolution
+            state={state}
+            loadFailed={modelSolutionLoadFailed}
+            onRetry={retryArchiveOperation}
+          />
         </div>
       )
     }
@@ -132,7 +119,11 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
         <ViewSubmission state={state} />
-        <ModelSolution state={state} />
+        <ModelSolution
+          state={state}
+          loadFailed={modelSolutionLoadFailed}
+          onRetry={retryArchiveOperation}
+        />
       </div>
     )
   }

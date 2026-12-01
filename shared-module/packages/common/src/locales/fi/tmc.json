@@ -31,6 +31,7 @@
   "install-extension-instructions": "Asenna laajennus, kirjaudu siihen courses.mooc.fi-tunnuksellasi ja lataa tämä tehtävä laajennuksessa omalta kurssiltasi. Saat laajennuksen täältä:",
   "loading-pyodide": "Ladataan Pythonia…",
   "model-solution": "Mallivastaus",
+  "model-solution-load-failed": "Mallivastauksen avaaminen epäonnistui. Yritä uudelleen.",
   "no-exercise-files": "Tehtävän tiedostoja ei löytynyt. Tämä on virhe tehtävässä.",
   "no-file-saved-yet": "Tiedostoa ei ole vielä tallennettu.",
   "no-matching-repository-exercises": "Mikään tehtävä ei vastaa suodatinta.",

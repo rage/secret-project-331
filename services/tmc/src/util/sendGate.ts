@@ -1,6 +1,6 @@
 import isEqual from "lodash/isEqual"
 
-import { extensionToLanguage } from "@/components/AnswerBrowserExercise/utils/extensionToLanguage"
+import { getBrowserTestAdapter } from "@/components/AnswerBrowserExercise/browserTest"
 import type { AnswerExerciseState, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
 /** How a browser test run ended: "inconclusive" when it produced no test results at all. */
@@ -33,7 +33,7 @@ export function hasRunnableBrowserTest(
   ) {
     return false
   }
-  return browserTest.runtime === "python" && extensionToLanguage(filepath) === "python"
+  return getBrowserTestAdapter(browserTest.runtime)?.canRun(filepath) ?? false
 }
 
 /**

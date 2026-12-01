@@ -31,6 +31,7 @@
   "install-extension-instructions": "ثبّت الإضافة، وسجّل الدخول بحسابك في courses.mooc.fi، ثم نزّل هذا التمرين من دورتك داخل الإضافة. يمكنك الحصول على الإضافة من هنا:",
   "loading-pyodide": "جارٍ تحميل Python…",
   "model-solution": "الحل النموذجي",
+  "model-solution-load-failed": "تعذر فتح الحل النموذجي. حاول مرة أخرى.",
   "no-exercise-files": "لم يتم العثور على ملفات التمرين. هذا خطأ في التمرين.",
   "no-file-saved-yet": "لم يتم حفظ أي ملف بعد.",
   "no-matching-repository-exercises": "لا توجد تمارين تطابق عامل التصفية.",

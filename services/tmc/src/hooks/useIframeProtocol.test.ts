@@ -120,6 +120,13 @@ describe("currentStateMessage", () => {
         valid: true,
       })
     })
+
+    it("does not wait for tests that cannot run on a notebook", () => {
+      const notebook = [{ filepath: "src/main.ipynb", contents: "{}" }]
+      expect(
+        currentStateMessage(tested({ editor_files: notebook, starting_files: notebook }), t),
+      ).toMatchObject({ valid: true })
+    })
   })
 
   it("reports the exercise editor's private spec and that it references no files", () => {
@@ -308,6 +315,56 @@ describe("useIframeProtocol", () => {
 
       await waitFor(() => expect(result.current.archiveError).toBe("load"))
       expect(result.current.state).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe("useIframeProtocol model solution", () => {
+  it("reports a model solution that cannot be read, and shows it after a retry", async () => {
+    const solutionUrl = "http://files.example/solution.tar.zst"
+    await serveArchive()
+    const servedFetch = globalThis.fetch
+    let solutionAvailable = false
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === solutionUrl && !solutionAvailable
+          ? Promise.resolve(new Response(null, { status: 500 }))
+          : servedFetch(input, init),
+      ),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: { type: "browser", solution_download_url: solutionUrl },
+          },
+        }),
+      )
+      await waitFor(() => expect(result.current.archiveError).toBe("model-solution"))
+
+      solutionAvailable = true
+      act(() => result.current.retryArchiveOperation())
+
+      await waitFor(() => {
+        const state = result.current.state
+        expect(state?.view_type === "view-submission" && state.model_solution_files).toEqual([
+          { filepath: "src/main.py", contents: "print('submitted')\n" },
+        ])
+      })
+      expect(result.current.archiveError).toBeNull()
     } finally {
       vi.unstubAllGlobals()
     }

@@ -31,6 +31,7 @@
   "install-extension-instructions": "Установіть розширення, увійдіть зі своїм обліковим записом courses.mooc.fi і завантажте цю вправу зі свого курсу в розширенні. Отримати розширення можна тут:",
   "loading-pyodide": "Завантаження Python…",
   "model-solution": "Зразок розв'язку",
+  "model-solution-load-failed": "Не вдалося відкрити зразок розв'язку. Спробуйте ще раз.",
   "no-exercise-files": "Файли вправи не знайдені. Це помилка у вправі.",
   "no-file-saved-yet": "Файл ще не збережено.",
   "no-matching-repository-exercises": "Жодна вправа не відповідає фільтру.",

@@ -40,10 +40,11 @@ const PACK_IDLE_MS = 800
 const FALLBACK_ARCHIVE_PREFIX = "exercise"
 
 /**
- * What went wrong with the answer's archive: reading the one the editor starts from, or storing the
- * edited one. Either leaves the answer unsubmittable until a retry succeeds.
+ * Which archive operation failed: reading the answer the editor starts from or storing the edited
+ * one (either leaves the answer unsubmittable until a retry succeeds), or reading the revealed
+ * model solution.
  */
-export type AnswerArchiveError = "load" | "save"
+export type AnswerArchiveError = "load" | "save" | "model-solution"
 
 /** Translates a reason the answer cannot be sent yet; the parent shows it as is. */
 export type TranslateBlocker = (
@@ -153,7 +154,7 @@ export function useIframeProtocol() {
   const [saveAttempt, setSaveAttempt] = useState(0)
   /** Bumped when the parent asks to focus what blocks sending. */
   const [focusFirstInvalidRequest, setFocusFirstInvalidRequest] = useState(0)
-  const retrySeedRef = useRef<(() => void) | null>(null)
+  const retryLoadRef = useRef<(() => void) | null>(null)
 
   const setStateAndSend = (
     port: MessagePort | null,
@@ -242,7 +243,7 @@ export function useIframeProtocol() {
                 }
               }
             }
-            retrySeedRef.current = () => {
+            retryLoadRef.current = () => {
               setArchiveError(null)
               void seed()
             }
@@ -257,6 +258,7 @@ export function useIframeProtocol() {
               .model_solution_spec as ModelSolutionSpec | null
             const archive = messageData.data.user_answer_files?.[0]
             const requestToken = ++latestSubmissionRequestRef.current
+            setArchiveError(null)
             setState({
               view_type: messageData.view_type,
               exercise_task_id: messageData.exercise_task_id,
@@ -273,21 +275,37 @@ export function useIframeProtocol() {
             ) => {
               try {
                 const files = await fetchStudentFiles(url, publicSpec)
-                if (requestToken !== latestSubmissionRequestRef.current) {
-                  return
+                if (requestToken === latestSubmissionRequestRef.current) {
+                  setState((old) =>
+                    old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
+                  )
                 }
-                setState((old) =>
-                  old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
-                )
+                return true
               } catch (error) {
                 logError(`Failed to read the archive for ${field}`, error)
+                return false
               }
             }
             if (archive) {
               void showArchiveFiles(archive.url, "submitted_files")
             }
             if (modelSolutionSpec) {
-              void showArchiveFiles(modelSolutionSpec.solution_download_url, "model_solution_files")
+              const showModelSolution = async () => {
+                if (
+                  !(await showArchiveFiles(
+                    modelSolutionSpec.solution_download_url,
+                    "model_solution_files",
+                  )) &&
+                  requestToken === latestSubmissionRequestRef.current
+                ) {
+                  setArchiveError("model-solution")
+                }
+              }
+              retryLoadRef.current = () => {
+                setArchiveError(null)
+                void showModelSolution()
+              }
+              void showModelSolution()
             }
           } else {
             logError("Unknown view type received from parent")
@@ -401,8 +419,8 @@ export function useIframeProtocol() {
     fileUploadResponse,
     archiveError,
     retryArchiveOperation: () => {
-      if (archiveError === "load") {
-        retrySeedRef.current?.()
+      if (archiveError === "load" || archiveError === "model-solution") {
+        retryLoadRef.current?.()
       } else {
         setSaveAttempt((attempt) => attempt + 1)
       }

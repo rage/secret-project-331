@@ -99,6 +99,57 @@ const RunErrorNotice: React.FC<{ error: RunError }> = ({ error }) => {
   )
 }
 
+interface StdinFieldProps {
+  waitingForInput: boolean
+  stdinPrompt: string
+  submitStdinLine: (line: string) => void
+}
+
+/** The input() field of one Run; it unmounts when the Run ends, which clears unsent text. */
+const StdinField: React.FC<StdinFieldProps> = ({
+  waitingForInput,
+  stdinPrompt,
+  submitStdinLine,
+}) => {
+  const { t } = useTranslation()
+  const [stdinValue, setStdinValue] = useState("")
+  const inputRef = useRef<HTMLInputElement>(null)
+  const inputId = useId()
+  const promptId = useId()
+
+  useEffect(() => {
+    if (waitingForInput) {
+      inputRef.current?.focus()
+    }
+  }, [waitingForInput])
+
+  return (
+    <>
+      <label htmlFor={inputId} className={inputLabelCss}>
+        {t("enter-input-press-enter")}
+      </label>
+      <input
+        id={inputId}
+        ref={inputRef}
+        className={inputCss}
+        type="text"
+        value={stdinValue}
+        readOnly={!waitingForInput}
+        aria-describedby={promptId}
+        onChange={(e) => setStdinValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && waitingForInput) {
+            e.preventDefault()
+            submitStdinLine(stdinValue)
+            setStdinValue("")
+          }
+        }}
+      />
+      <VisuallyHidden id={promptId}>{stdinPrompt}</VisuallyHidden>
+    </>
+  )
+}
+
 interface RunOutputContentProps {
   segments: OutputSegment[]
   runExecuting: boolean
@@ -121,16 +172,6 @@ export const RunOutputContent: React.FC<RunOutputContentProps> = ({
   submitStdinLine,
 }) => {
   const { t } = useTranslation()
-  const [stdinValue, setStdinValue] = useState("")
-  const inputRef = useRef<HTMLInputElement>(null)
-  const inputId = useId()
-  const promptId = useId()
-
-  useEffect(() => {
-    if (waitingForInput) {
-      inputRef.current?.focus()
-    }
-  }, [waitingForInput])
 
   // Kept mounted between input() calls of one Run, so focus stays in it after Enter.
   const showInput = runExecuting && segments.some((segment) => segment.type === "input")
@@ -150,29 +191,11 @@ export const RunOutputContent: React.FC<RunOutputContentProps> = ({
         ),
       )}
       {showInput && (
-        <>
-          <label htmlFor={inputId} className={inputLabelCss}>
-            {t("enter-input-press-enter")}
-          </label>
-          <input
-            id={inputId}
-            ref={inputRef}
-            className={inputCss}
-            type="text"
-            value={stdinValue}
-            readOnly={!waitingForInput}
-            aria-describedby={promptId}
-            onChange={(e) => setStdinValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && waitingForInput) {
-                e.preventDefault()
-                submitStdinLine(stdinValue)
-                setStdinValue("")
-              }
-            }}
-          />
-          <VisuallyHidden id={promptId}>{stdinPrompt}</VisuallyHidden>
-        </>
+        <StdinField
+          waitingForInput={waitingForInput}
+          stdinPrompt={stdinPrompt}
+          submitStdinLine={submitStdinLine}
+        />
       )}
       {runFinished && runError === null && segments.length === 0 && (
         <p className={hintCss}>{t("run-no-output")}</p>

@@ -31,6 +31,7 @@
   "install-extension-instructions": "Installer utvidelsen, logg inn med courses.mooc.fi-kontoen din og last ned denne oppgaven fra kurset ditt i utvidelsen. Du finner utvidelsen her:",
   "loading-pyodide": "Laster inn Python…",
   "model-solution": "Løsningsforslag",
+  "model-solution-load-failed": "Kunne ikke åpne løsningsforslaget. Prøv igjen.",
   "no-exercise-files": "Fant ingen oppgavefiler. Dette er en feil i oppgaven.",
   "no-file-saved-yet": "Ingen filer lagret ennå.",
   "no-matching-repository-exercises": "Ingen oppgaver samsvarer med filteret.",

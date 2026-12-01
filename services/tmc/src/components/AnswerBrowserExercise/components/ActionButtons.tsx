@@ -3,6 +3,7 @@ import { Play, Stop } from "@vectopus/atlas-icons-react"
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import { Button } from "@/shared-module/components/components/Button"
 import { Spinner } from "@/shared-module/components/components/Spinner"
 
@@ -67,7 +68,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
           disabledReason={p.testBusyReason ?? undefined}
           onPress={p.onTest}
           data-testid="test-btn"
-          {...(p.testDisabled ? { "aria-describedby": unavailableHintId } : {})}
+          {...includeIf(p.testDisabled, { "aria-describedby": unavailableHintId })}
         >
           {t("test")}
         </Button>

@@ -31,6 +31,7 @@
   "install-extension-instructions": "Installera tillägget, logga in med ditt courses.mooc.fi-konto och ladda ner den här övningen från din kurs i tillägget. Hämta tillägget här:",
   "loading-pyodide": "Laddar Python…",
   "model-solution": "Modellösning",
+  "model-solution-load-failed": "Det gick inte att öppna modellösningen. Försök igen.",
   "no-exercise-files": "Inga övningsfiler hittades. Detta är ett fel i övningen.",
   "no-file-saved-yet": "Ingen fil har sparats ännu.",
   "no-matching-repository-exercises": "Inga övningar matchar filtret.",

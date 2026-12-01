@@ -31,6 +31,7 @@
   "install-extension-instructions": "Install the extension, sign in with your courses.mooc.fi account and download this exercise from your course in the extension. Get the extension here:",
   "loading-pyodide": "Loading Python…",
   "model-solution": "Model solution",
+  "model-solution-load-failed": "Could not open the model solution. Try again.",
   "no-exercise-files": "No exercise files found. This is an error in the exercise.",
   "no-file-saved-yet": "No file saved yet.",
   "no-matching-repository-exercises": "No exercises match the filter.",

@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react"
 
-import type { RunResult } from "@/tmc/cli"
+import type { RunResult, TestResult } from "@/tmc/cli"
 import type { BrowserTestOutcome } from "@/util/sendGate"
 import type { PublicSpec } from "@/util/stateInterfaces"
 
@@ -23,14 +23,24 @@ export type TestRunReport = { contents: string } & (
   | { results: null; problem: TestRunProblem }
 )
 
-class TestTimeoutError extends Error {}
-
-function outcomeOf(report: TestRunReport): BrowserTestOutcome {
-  if (report.results === null || report.results.testResults.length === 0) {
-    return "inconclusive"
-  }
-  return report.results.testResults.every((result) => result.successful) ? "passed" : "failed"
+/** The translation key that explains a test run without results. */
+export function testProblemMessageKey(
+  problem: TestRunProblem,
+): "tests-unavailable" | "tests-timed-out" | "tests-could-not-run" {
+  return problem.kind === "unavailable"
+    ? "tests-unavailable"
+    : problem.kind === "timed-out"
+      ? "tests-timed-out"
+      : "tests-could-not-run"
 }
+
+/** How many of `results` passed. */
+export function summarizeTestResults(results: TestResult[]) {
+  const passed = results.filter((result) => result.successful).length
+  return { passed, total: results.length, allPassed: passed === results.length }
+}
+
+class TestTimeoutError extends Error {}
 
 /** Runs the spec's browser tests against the student's file in the shared Python worker. */
 export function useTestRun(publicSpec: PublicSpec, pythonWorker: PythonWorker) {
@@ -40,12 +50,10 @@ export function useTestRun(publicSpec: PublicSpec, pythonWorker: PythonWorker) {
   /** Resolves with how the run ended once its report is shown. */
   const runTests = useCallback(
     async (filepath: string, contents: string): Promise<BrowserTestOutcome> => {
-      const show = (next: TestRunReport): BrowserTestOutcome => {
-        setReport(next)
-        return outcomeOf(next)
+      const problem = (testProblem: TestRunProblem): BrowserTestOutcome => {
+        setReport({ contents, results: null, problem: testProblem })
+        return "inconclusive"
       }
-      const problem = (testProblem: TestRunProblem) =>
-        show({ contents, results: null, problem: testProblem })
 
       const browserTest = publicSpec.browser_test
       const script = browserTest?.script
@@ -100,7 +108,8 @@ export function useTestRun(publicSpec: PublicSpec, pythonWorker: PythonWorker) {
           const logs = Object.values(response.runResult.logs).join("\n")
           return problem({ kind: "could-not-run", detail: logs || response.runResult.status })
         }
-        return show({ contents, results: response.runResult, problem: null })
+        setReport({ contents, results: response.runResult, problem: null })
+        return summarizeTestResults(response.runResult.testResults).allPassed ? "passed" : "failed"
       } catch (err) {
         if (err instanceof TestTimeoutError) {
           return problem({ kind: "timed-out" })

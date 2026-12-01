@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react"
+import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { ConfirmDialog } from "@/shared-module/components/components/ConfirmDialog"
@@ -12,7 +13,7 @@ import {
   TestResultsContent,
 } from "./components"
 import { useEditorState, usePythonWorker, useRunOutput, useTestRun } from "./hooks"
-import { visuallyHiddenCss } from "./styles"
+import { summarizeTestResults, testProblemMessageKey } from "./hooks/useTestRun"
 import type { AnswerBrowserExerciseProps } from "./types"
 
 type OutputKind = "run" | "test"
@@ -82,19 +83,11 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
         return t("running-tests")
       }
       if (testReport?.results) {
-        const results = testReport.results.testResults
-        const passed = results.filter((result) => result.successful).length
-        return passed === results.length
-          ? t("tests-all-passed")
-          : t("tests-some-failed", { passed, total: results.length })
+        const { passed, total, allPassed } = summarizeTestResults(testReport.results.testResults)
+        return allPassed ? t("tests-all-passed") : t("tests-some-failed", { passed, total })
       }
-      const problem = testReport?.problem
-      if (problem) {
-        return problem.kind === "unavailable"
-          ? t("tests-unavailable")
-          : problem.kind === "timed-out"
-            ? t("tests-timed-out")
-            : t("tests-could-not-run")
+      if (testReport?.problem) {
+        return t(testProblemMessageKey(testReport.problem))
       }
       return ""
     }
@@ -135,7 +128,6 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           testBusyReason={
             test.testInProgress ? t("running-tests") : isRunning ? t("running") : null
           }
-          testUnavailable={!canTest}
           testButtonRef={testButtonRef}
           onRun={() => {
             // oxlint-disable-next-line i18next/no-literal-string -- internal state value
@@ -199,10 +191,9 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           )}
         </OutputPanel>
       )}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a live region; <output> would be read as a form control */}
-      <div role="status" className={visuallyHiddenCss}>
+      <VisuallyHidden elementType="div" role="status">
         {announcement}
-      </div>
+      </VisuallyHidden>
     </div>
   )
 }

@@ -390,6 +390,11 @@ def _test_name(name):
   parts = name.split(".")
   return f"{parts[-2]}: {parts[-1]}" if len(parts) >= 2 else name
 
+# Only the student's own frames: the rest are this generated script and TMC's helpers.
+def _student_frames(backtrace):
+  prefix = f'File "{_tmc_webeditor_mod.path}"'
+  return [frame for frame in backtrace if frame.lstrip().startswith(prefix)]
+
 def _test_message(message):
   for prefix in ("true is not false :", "false is not true :"):
     if message.lower().startswith(prefix):
@@ -400,7 +405,7 @@ with io.StringIO() as buf:
   with contextlib.redirect_stdout(buf):
     TMCTestRunner(stream=buf).run(test_suite)
   from tmc_result import results
-  test_results = [{"name": _test_name(r.get("name", "noTestName")), "successful": r.get("passed", False), "points": r.get("points", []), "message": _test_message(r.get("message", "")), "exception": r.get("backtrace", [])} for r in results]
+  test_results = [{"name": _test_name(r.get("name", "noTestName")), "successful": r.get("passed", False), "points": r.get("points", []), "message": _test_message(r.get("message", "")), "exception": _student_frames(r.get("backtrace", []))} for r in results]
   status = "PASSED" if all(r.get("passed", False) for r in results) else "TESTS_FAILED"
   output = {"status": status, "testResults": test_results, "logs": {}}
   print(json.dumps(output, ensure_ascii=False))

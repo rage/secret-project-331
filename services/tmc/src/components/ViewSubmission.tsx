@@ -6,6 +6,10 @@ import type { ViewSubmissionState } from "@/util/stateInterfaces"
 import GradingFeedback from "./GradingFeedback"
 import SourceFiles from "./SourceFiles"
 
+interface Props {
+  state: ViewSubmissionState
+}
+
 const linkCss = css`
   color: var(--link-fg);
   text-underline-offset: 0.15em;
@@ -30,10 +34,6 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({ state }) => 
       <GradingFeedback grading={state.grading} showMessage />
     </>
   )
-}
-
-interface Props {
-  state: ViewSubmissionState
 }
 
 export default ViewSubmission

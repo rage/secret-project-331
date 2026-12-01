@@ -1,5 +1,4 @@
 import "@/util/monacoLoader"
-import { css, cx } from "@emotion/css"
 import { Editor, type OnMount } from "@monaco-editor/react"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -86,14 +85,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
 
   return (
     <div>
-      <div
-        className={cx(
-          regionCss,
-          css`
-            height: ${heightPx}px;
-          `,
-        )}
-      >
+      <div className={regionCss} style={{ height: heightPx }}>
         <Editor
           height="100%"
           width="100%"

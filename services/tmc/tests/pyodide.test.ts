@@ -159,10 +159,10 @@ describe("Test", () => {
     expect((await runBrowserTests("# Write your solution here\n")).status).toBe("TESTS_FAILED")
   })
 
-  it("names tests and keeps tracebacks as the server's run does", async () => {
+  it("names tests as the server's run does, without frames of the test script", async () => {
     const [result] = (await runBrowserTests("# Write your solution here\n")).testResults
     expect(result?.name).toBe("HelloNameTest: test_greets_by_name")
-    expect(result?.exception.length).toBeGreaterThan(0)
+    expect(result?.exception).toEqual([])
   })
 
   it("names the student's file in the frames of an error raised in the student's code", async () => {
@@ -185,7 +185,9 @@ describe("Test", () => {
       )
       const [result] = (await runBrowserTests("def greeting():\n    return 1 / 0\n", fixture))
         .testResults
-      expect(result?.exception.join("")).toContain('File "src/hello_name.py", line 2, in greeting')
+      expect(result?.exception).toEqual([
+        expect.stringContaining('File "src/hello_name.py", line 2, in greeting'),
+      ])
     } finally {
       rmSync(fixture, { recursive: true, force: true })
     }

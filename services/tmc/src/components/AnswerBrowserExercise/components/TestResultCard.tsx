@@ -45,16 +45,11 @@ const tracebackCss = css`
 `
 
 /**
- * Drops frames that say nothing about the student's program: unittest's own code, and in the
- * browser the generated test script (`<exec>`) and TMC's helpers (`<string>`).
+ * Frames from unittest's own code say nothing about the student's program. The browser's test
+ * script reports only the student's frames already.
  */
-export function studentTracebackFrames(frames: string[] | undefined): string[] {
-  return (frames ?? []).filter(
-    (frame) =>
-      !frame.includes("/unittest/") &&
-      !frame.includes('File "<exec>"') &&
-      !frame.includes('File "<string>"'),
-  )
+function studentTracebackFrames(frames: string[] | undefined): string[] {
+  return (frames ?? []).filter((frame) => !frame.includes("/unittest/"))
 }
 
 interface TestResultCardProps {
@@ -66,7 +61,7 @@ interface TestResultCardProps {
 }
 
 /** One test's result, as a list item of {@link TestResultList}. */
-export const TestResultCard: React.FC<TestResultCardProps> = (p) => {
+const TestResultCard: React.FC<TestResultCardProps> = (p) => {
   const { t } = useTranslation()
   const frames = studentTracebackFrames(p.exception)
   return (

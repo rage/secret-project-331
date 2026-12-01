@@ -1,5 +1,5 @@
 import cloneDeep from "lodash/cloneDeep"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import type { ExerciseFile } from "@/util/stateInterfaces"
 
@@ -15,7 +15,6 @@ export function useEditorState(
     onFilesChange(files)
   }
 
-  // The editor stays mounted and applies the new value as an edit, so Undo brings the code back.
   const resetToStart = () => {
     if (startingFiles === null) {
       return
@@ -23,12 +22,16 @@ export function useEditorState(
     setEditorState(cloneDeep(startingFiles))
   }
 
-  const isAtStart =
-    startingFiles !== null &&
-    editorFiles.every(
-      (file) =>
-        startingFiles.find((start) => start.filepath === file.filepath)?.contents === file.contents,
-    )
+  const isAtStart = useMemo(
+    () =>
+      startingFiles !== null &&
+      editorFiles.every(
+        (file) =>
+          startingFiles.find((start) => start.filepath === file.filepath)?.contents ===
+          file.contents,
+      ),
+    [editorFiles, startingFiles],
+  )
 
   return { editorFiles, setEditorState, resetToStart, isAtStart }
 }

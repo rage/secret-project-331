@@ -24,7 +24,7 @@ interface ActionButtonsProps {
   /** Loading Python or running the program: Run turns into Stop. */
   isRunning: boolean
   runDisabled: boolean
-  /** The tests cannot run on this file at all. */
+  /** The exercise has no browser tests this file can run. */
   testDisabled: boolean
   testInProgress: boolean
   /**
@@ -32,8 +32,6 @@ interface ActionButtonsProps {
    * pressing it keeps keyboard focus and the host can still focus it when sending is blocked.
    */
   testBusyReason: string | null
-  /** The exercise has no browser tests this file can run. */
-  testUnavailable: boolean
   onRun: () => void
   onStop: () => void
   onTest: () => void
@@ -69,7 +67,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
           disabledReason={p.testBusyReason ?? undefined}
           onPress={p.onTest}
           data-testid="test-btn"
-          {...(p.testUnavailable ? { "aria-describedby": unavailableHintId } : {})}
+          {...(p.testDisabled ? { "aria-describedby": unavailableHintId } : {})}
         >
           {t("test")}
         </Button>
@@ -86,7 +84,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
           </Button>
         )}
       </div>
-      {p.testUnavailable && (
+      {p.testDisabled && (
         <p id={unavailableHintId} className={hintCss}>
           {t("tests-unavailable")}
         </p>

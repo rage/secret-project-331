@@ -7,7 +7,11 @@ import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import type { SendGateStatus } from "@/util/sendGate"
 
-import type { TestRunReport } from "../hooks/useTestRun"
+import {
+  summarizeTestResults,
+  testProblemMessageKey,
+  type TestRunReport,
+} from "../hooks/useTestRun"
 import { hintCss, monospaceBlockCss } from "../styles"
 import { TestResultList } from "./TestResultCard"
 
@@ -49,13 +53,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
     const { problem } = report
     return (
       <>
-        <p className={textCss}>
-          {problem.kind === "unavailable"
-            ? t("tests-unavailable")
-            : problem.kind === "timed-out"
-              ? t("tests-timed-out")
-              : t("tests-could-not-run")}
-        </p>
+        <p className={textCss}>{t(testProblemMessageKey(problem))}</p>
         {problem.kind === "could-not-run" && (
           <Disclosure variant="plain" title={t("technical-details")}>
             <pre className={monospaceBlockCss}>{problem.detail}</pre>
@@ -66,8 +64,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
   }
 
   const results = report.results.testResults
-  const passedCount = results.filter((result) => result.successful).length
-  const allPassed = passedCount === results.length
+  const { passed, total, allPassed } = summarizeTestResults(results)
   return (
     <>
       {isOutdated ? (
@@ -78,9 +75,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
       ) : (
         // oxlint-disable-next-line i18next/no-literal-string -- tone names
         <Infobox className={summaryCss} tone={allPassed ? "success" : "warning"}>
-          {allPassed
-            ? t("tests-all-passed")
-            : t("tests-some-failed", { passed: passedCount, total: results.length })}
+          {allPassed ? t("tests-all-passed") : t("tests-some-failed", { passed, total })}
         </Infobox>
       )}
       <div className={cx(isOutdated && outdatedCss)}>

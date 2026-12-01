@@ -1,11 +1,12 @@
 import { css } from "@emotion/css"
 import React, { useEffect, useId, useRef, useState } from "react"
+import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
 
 import type { OutputSegment, RunError } from "../hooks/useRunOutput"
-import { hintCss, monospaceBlockCss, visuallyHiddenCss } from "../styles"
+import { hintCss, monospaceBlockCss } from "../styles"
 
 const transcriptLineCss = css`
   margin: 0;
@@ -170,9 +171,7 @@ export const RunOutputContent: React.FC<RunOutputContentProps> = ({
               }
             }}
           />
-          <span id={promptId} className={visuallyHiddenCss}>
-            {stdinPrompt}
-          </span>
+          <VisuallyHidden id={promptId}>{stdinPrompt}</VisuallyHidden>
         </>
       )}
       {runFinished && runError === null && segments.length === 0 && (

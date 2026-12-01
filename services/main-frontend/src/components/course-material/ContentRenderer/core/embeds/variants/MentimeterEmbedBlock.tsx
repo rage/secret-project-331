@@ -17,17 +17,22 @@ export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribu
   const { t } = useTranslation()
   useEffect(() => {
     const fetchEmbed = async () => {
-      if (props.url) {
-        const response: CourseMaterialOEmbedResponse = await getCourseMaterialMentimeterOembed({
-          query: {
-            url: props.url,
-          },
-        })
-        if (response.html) {
-          setEmbedHtml(response.html)
+      try {
+        if (props.url) {
+          const response: CourseMaterialOEmbedResponse = await getCourseMaterialMentimeterOembed({
+            query: {
+              url: props.url,
+            },
+          })
+          if (response.html) {
+            setEmbedHtml(response.html)
+          }
         }
+      } catch {
+        // Falls through to the error notice below.
+      } finally {
+        setFetching(false)
       }
-      setFetching(false)
     }
     fetchEmbed()
   })

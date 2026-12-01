@@ -12,7 +12,6 @@ pub mod file_store;
 pub mod folder_checksum;
 pub mod futures;
 pub mod http;
-pub mod https_url;
 pub mod icu4x;
 pub mod ip_to_country;
 pub mod json_schema_types;
@@ -31,5 +30,6 @@ pub mod strings;
 pub mod text_scrub;
 pub mod url_encoding;
 pub mod url_to_oembed_endpoint;
+pub mod web_url;
 #[macro_use]
 extern crate tracing;

@@ -1,8 +1,10 @@
 "use client"
 
 import { css } from "@emotion/css"
+import { useTranslation } from "react-i18next"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
+import { ErrorNotice } from "@/shared-module/components"
 import { httpsUrlOnDomainsOrNull } from "@/utils/httpsUrl"
 
 const TWEET_DOMAINS = ["twitter.com", "x.com"]
@@ -16,9 +18,17 @@ const tweetIdOrNull = (url: string | undefined): string | null => {
 }
 
 export const TwitterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
+  const { t } = useTranslation()
   const tweetId = tweetIdOrNull(props.url)
   if (!tweetId) {
-    return null
+    return (
+      <ErrorNotice
+        error={t("could-not-fetch-embed", {
+          provider: props.providerNameSlug,
+          url: props.url ?? "undefined",
+        })}
+      />
+    )
   }
 
   return (

@@ -5,10 +5,10 @@ use url::Url;
 
 use serde::{Deserialize, Serialize};
 
-use crate::https_url::is_https_url_on_domains;
 use crate::prelude::*;
 use crate::strings::escape_html;
 use crate::url_encoding::percent_encode_component;
+use crate::web_url::is_web_url_on_domains;
 
 #[derive(Deserialize, Serialize)]
 
@@ -37,7 +37,8 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             None,
         ));
     }
-    let on_domains = |domains: &[&str]| is_https_url_on_domains(&parsed_url, domains);
+    // http is accepted for routing: the URL only goes to the provider, which canonicalises it.
+    let on_domains = |domains: &[&str]| is_web_url_on_domains(&parsed_url, domains);
     let encoded_url = percent_encode_component(&url);
     if on_domains(&["youtu.be", "youtube.com"]) {
         return oembed_url_builder(
@@ -45,7 +46,7 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             &format!("url={encoded_url}&format=json&maxwidth=780&maxheight=440"),
         );
     }
-    if on_domains(&["twitter.com"]) {
+    if on_domains(&["twitter.com", "x.com"]) {
         return oembed_url_builder(
             "https://publish.twitter.com/oembed",
             &format!("url={encoded_url}&maxwidth=780&maxheight=440"),
@@ -57,7 +58,7 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             &format!("url={encoded_url}&format=json&maxwidth=780&maxheight=440"),
         );
     }
-    if is_spotify_url(&parsed_url) {
+    if on_domains(&["open.spotify.com", "play.spotify.com"]) {
         return oembed_url_builder(
             "https://embed.spotify.com/oembed",
             &format!("url={encoded_url}&format=json&height=335&width=780"),
@@ -128,13 +129,6 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
     ))
 }
 
-/// Spotify links are also accepted over plain http.
-fn is_spotify_url(url: &Url) -> bool {
-    let mut as_https = url.clone();
-    as_https.set_scheme("https").is_ok()
-        && is_https_url_on_domains(&as_https, &["open.spotify.com", "play.spotify.com"])
-}
-
 fn require_base_url<'a>(base_url: Option<&'a str>, provider: &str) -> UtilResult<&'a str> {
     base_url.ok_or_else(|| {
         UtilError::new(
@@ -156,7 +150,7 @@ pub fn mentimeter_oembed_response_builder(
             Some(e.into()),
         )
     })?;
-    ensure_https_host(&parsed_url, &["menti.com", "mentimeter.com"])?;
+    ensure_https_on_domains(&mut parsed_url, &["menti.com", "mentimeter.com"])?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -202,7 +196,7 @@ pub fn thinglink_oembed_response_builder(
             Some(e.into()),
         )
     })?;
-    ensure_https_host(&parsed_url, &["thinglink.com"])?;
+    ensure_https_on_domains(&mut parsed_url, &["thinglink.com"])?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -314,17 +308,26 @@ fn iframe_html(extra_attributes: &str, src: &Url, height: u32, title: &str) -> S
     )
 }
 
-/// The `height` query parameter in pixels, clamped to 100–2000; 500 when missing or not a number.
+/// The `height` query parameter in pixels (`800` or `800px`), clamped to 100–2000; 500 when missing
+/// or not a number.
 fn embed_height(params: &HashMap<String, String>) -> u32 {
     params
         .get("height")
-        .and_then(|height| height.trim().parse::<u32>().ok())
+        .and_then(|height| {
+            height
+                .trim()
+                .trim_end_matches("px")
+                .trim_end()
+                .parse::<u32>()
+                .ok()
+        })
         .map(|height| height.clamp(100, 2000))
         .unwrap_or(500)
 }
 
-fn ensure_https_host(url: &Url, domains: &[&str]) -> UtilResult<()> {
-    if is_https_url_on_domains(url, domains) {
+/// Rejects a URL off `domains` and upgrades an http one, so the iframe never loads mixed content.
+fn ensure_https_on_domains(url: &mut Url, domains: &[&str]) -> UtilResult<()> {
+    if is_web_url_on_domains(url, domains) && url.set_scheme("https").is_ok() {
         Ok(())
     } else {
         Err(UtilError::new(

@@ -10,6 +10,15 @@ export function isElementFullyInViewport(element: HTMLElement): boolean {
   )
 }
 
+/**
+ * The text of an HTML fragment, as `textContent` reads it. Parses into an inert document, so
+ * markup such as `<img onerror>` neither loads nor runs, unlike assigning to a live element's
+ * `innerHTML`. Browser only: needs `DOMParser`.
+ */
+export function htmlToPlainText(html: string): string {
+  return new DOMParser().parseFromString(html, "text/html").body.textContent ?? ""
+}
+
 export function nodeIsElement(obj: Node): obj is Element {
   return obj.nodeType === 1
 }

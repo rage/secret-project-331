@@ -543,6 +543,18 @@ pub fn module_not_configured(code: CreditRegistrationErrorCode) -> UnaskedMove {
     )
 }
 
+/// A mooc.fi row one of whose code's equivalent codes Sisu refused to look up, so whether the
+/// student already holds the credit cannot be told. Fails for an operator to fix the equivalents
+/// and retry, rather than registering what may be a duplicate.
+pub fn equivalent_code_refused(code: CreditRegistrationErrorCode) -> UnaskedMove {
+    UnaskedMove::new(
+        Outcome::to(CreditRegistrationState::FailedPermanent)
+            .with_code(code)
+            .needing_admin(),
+        "Sisu could not look up one of the course code's equivalent codes.",
+    )
+}
+
 /// Holds a first resolve out of `import`'s claim while its lookup is out.
 pub fn resolving_enrolment() -> UnaskedMove {
     UnaskedMove::silent(Outcome::to(CreditRegistrationState::ResolvingEnrolment))

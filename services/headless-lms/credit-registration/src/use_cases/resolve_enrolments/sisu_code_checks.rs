@@ -4,15 +4,18 @@
 //! for it, with that code's equivalents. Runs after the enrolment lookup, which takes up a row it
 //! skipped for unasked equivalents on a later tick.
 
-use headless_lms_models::credit_registration_sisu_code_checks::{self, SisuCodeAnswer, get_due};
+use headless_lms_models::credit_registration_sisu_code_checks::{
+    self, SisuCodeAnswer, SisuCodeReading, get_due,
+};
+use headless_lms_models::credit_registrations::CreditRegistrationErrorCode;
 use headless_lms_models::library::credit_registration::enrolment_selection::attained_candidates;
 use secrecy::ExposeSecret;
 use uuid::Uuid;
 
 use crate::error::CreditRegistrationResult;
 use crate::registry::{
-    BatchEntry, BatchOptions, BatchReply, CourseCode, EnrolmentLookup, RegistryOperation,
-    StudentNumber, StudyRegistry,
+    BatchEntry, BatchOptions, BatchReply, CourseCode, EnrolmentAnswer, EnrolmentLookup,
+    EnrolmentReading, RegistryOperation, StudentNumber, StudyRegistry,
 };
 use crate::use_cases::batch_flow::BatchFlowContext;
 use crate::workflow::Counts;
@@ -45,7 +48,7 @@ pub(super) async fn run<R: StudyRegistry>(
     let mut entries = Vec::new();
     for check in due {
         // A code Suotar could not be asked about is left unasked, and its rows wait.
-        let Some(course_code) = CourseCode::parse(&check.course_code) else {
+        let Some(course_code) = CourseCode::parse(&check.requested_course_code) else {
             continue;
         };
         registration_ids.extend(check.credit_registration_ids);
@@ -77,13 +80,12 @@ pub(super) async fn run<R: StudyRegistry>(
     };
     let answers: Vec<SisuCodeAnswer> = rows
         .into_iter()
-        // Any answer settles the question for now, a refusal such as an unknown old code included.
         .filter_map(|row| {
             let answer = row.answer?;
             Some(SisuCodeAnswer {
                 user_id: row.row.user_id,
                 course_code: row.row.course_code,
-                is_attained: !attained_candidates(&answer.existing_attainments).is_empty(),
+                reading: reading_of(&answer),
             })
         })
         .collect();
@@ -91,4 +93,25 @@ pub(super) async fn run<R: StudyRegistry>(
     let mut conn = ctx.pool.acquire().await?;
     credit_registration_sisu_code_checks::record_all(&mut conn, &answers).await?;
     Ok(Counts::processed(recorded))
+}
+
+/// Only a lookup that got as far as the student's attainments says whether the code is held; one
+/// refused before that, such as `courseCodeNotFound`, says nothing about them.
+fn reading_of(answer: &EnrolmentAnswer) -> SisuCodeReading {
+    match &answer.reading {
+        EnrolmentReading::Listed
+        | EnrolmentReading::Refused {
+            code:
+                CreditRegistrationErrorCode::EnrolmentNotFound
+                | CreditRegistrationErrorCode::EnrolmentNotAccepted,
+            ..
+        } => {
+            if attained_candidates(&answer.existing_attainments).is_empty() {
+                SisuCodeReading::NotAttained
+            } else {
+                SisuCodeReading::Attained
+            }
+        }
+        EnrolmentReading::Refused { code, .. } => SisuCodeReading::Refused(*code),
+    }
 }

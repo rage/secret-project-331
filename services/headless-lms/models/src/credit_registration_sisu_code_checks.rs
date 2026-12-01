@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use chrono::TimeDelta;
 
-use crate::credit_registrations::RegistrationScope;
+use crate::credit_registrations::{CreditRegistrationErrorCode, RegistrationScope};
 use crate::prelude::*;
 
 /// How long an answer that Sisu does not hold a code stands before the code is asked about again.
@@ -17,14 +17,17 @@ pub const CHECK_MAX_AGE: TimeDelta = TimeDelta::days(1);
 pub struct DueCodeCheck {
     pub user_id: Uuid,
     pub student_number: DbSecret,
-    /// Upper-cased and trimmed.
+    /// Upper-cased and trimmed, as answers are recorded under.
     pub course_code: String,
+    /// The code as configured, only trimmed: what Sisu is asked about, since its codes are
+    /// case-sensitive (`AYTKT21028en`).
+    pub requested_course_code: String,
     /// The ledger rows that wait on the answer, for the audit log.
     pub credit_registration_ids: Vec<Uuid>,
 }
 
-/// Up to `limit` student and code pairs whose answer is missing or older than [`CHECK_MAX_AGE`]
-/// without an attainment: the equivalent codes of mooc.fi rows due a resolve, first or parked
+/// Up to `limit` student and code pairs whose answer is missing, older than [`CHECK_MAX_AGE`]
+/// without an attainment, or a refusal from before a waiting row's last move: the equivalent codes of mooc.fi rows due a resolve, first or parked
 /// (as [`claim_due_for_resolve`](crate::credit_registrations::claim_due_for_resolve) takes them),
 /// and the prerequisite and its equivalents of rows held in `checking_enrolment` by
 /// `credit_registration_prerequisite_met`. Only students with a verified student number.
@@ -38,7 +41,9 @@ pub async fn get_due(
 WITH wanted AS (
   SELECT cr.id AS credit_registration_id,
     cr.user_id,
-    UPPER(TRIM(equivalent)) AS course_code
+    cr.state_entered_at,
+    UPPER(TRIM(equivalent)) AS course_code,
+    TRIM(equivalent) AS requested_course_code
   FROM credit_registrations cr
     JOIN credit_registration_active_units au ON au.credit_unit_id = cr.credit_unit_id
     JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
@@ -61,7 +66,9 @@ WITH wanted AS (
   UNION ALL
   SELECT cr.id,
     cr.user_id,
-    UPPER(TRIM(prerequisite_code))
+    cr.state_entered_at,
+    UPPER(TRIM(prerequisite_code)),
+    TRIM(prerequisite_code)
   FROM credit_registrations cr
     JOIN credit_registration_active_units au ON au.credit_unit_id = cr.credit_unit_id
     JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
@@ -85,6 +92,7 @@ WITH wanted AS (
 SELECT w.user_id AS "user_id!",
   vsn.student_number AS "student_number!",
   w.course_code AS "course_code!",
+  MIN(w.requested_course_code) AS "requested_course_code!",
   ARRAY_AGG(DISTINCT w.credit_registration_id) AS "credit_registration_ids!"
 FROM wanted w
   JOIN verified_student_numbers vsn ON vsn.user_id = w.user_id
@@ -97,7 +105,15 @@ WHERE NOT EXISTS (
       AND c.deleted_at IS NULL
       AND (
         c.attained_at IS NOT NULL
-        OR c.checked_at > now() - $6::interval
+        OR (
+          c.checked_at > now() - $6::interval
+          -- A refusal from before the row's last move, such as an operator's retry after fixing
+          -- the configuration, is asked again.
+          AND (
+            c.refusal_code IS NULL
+            OR c.checked_at >= w.state_entered_at
+          )
+        )
       )
   )
 GROUP BY w.user_id,
@@ -123,6 +139,7 @@ LIMIT $1
             user_id: row.user_id,
             student_number: row.student_number,
             course_code: row.course_code,
+            requested_course_code: row.requested_course_code,
             credit_registration_ids: row.credit_registration_ids,
         })
         .collect())
@@ -133,7 +150,16 @@ LIMIT $1
 pub struct SisuCodeAnswer {
     pub user_id: Uuid,
     pub course_code: String,
-    pub is_attained: bool,
+    pub reading: SisuCodeReading,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SisuCodeReading {
+    Attained,
+    NotAttained,
+    /// The lookup said nothing about the student's attainments, such as for a code Sisu does not
+    /// know.
+    Refused(CreditRegistrationErrorCode),
 }
 
 /// Records Sisu's answers. `attained_at` is kept once set.
@@ -143,31 +169,59 @@ pub async fn record_all(conn: &mut PgConnection, answers: &[SisuCodeAnswer]) -> 
         .iter()
         .map(|answer| answer.course_code.clone())
         .collect();
-    let is_attained: Vec<bool> = answers.iter().map(|answer| answer.is_attained).collect();
+    let is_attained: Vec<bool> = answers
+        .iter()
+        .map(|answer| answer.reading == SisuCodeReading::Attained)
+        .collect();
+    let refusal_codes: Vec<Option<CreditRegistrationErrorCode>> = answers
+        .iter()
+        .map(|answer| match answer.reading {
+            SisuCodeReading::Refused(code) => Some(code),
+            SisuCodeReading::Attained | SisuCodeReading::NotAttained => None,
+        })
+        .collect();
     sqlx::query!(
         r#"
-INSERT INTO credit_registration_sisu_code_checks (user_id, course_code, checked_at, attained_at)
--- ON CONFLICT cannot update one row twice, so a pair answered twice keeps the attained answer.
+INSERT INTO credit_registration_sisu_code_checks (
+    user_id,
+    course_code,
+    checked_at,
+    attained_at,
+    refusal_code
+  )
+-- ON CONFLICT cannot update one row twice, so a pair answered twice keeps the attained answer,
+-- then an answer over a refusal.
 SELECT DISTINCT ON (answer.user_id, UPPER(TRIM(answer.course_code))) answer.user_id,
   UPPER(TRIM(answer.course_code)),
   now(),
   CASE
     WHEN answer.is_attained THEN now()
-  END
-FROM UNNEST($1::uuid [], $2::text [], $3::boolean []) AS answer(user_id, course_code, is_attained)
+  END,
+  answer.refusal_code
+FROM UNNEST(
+    $1::uuid [],
+    $2::text [],
+    $3::boolean [],
+    $4::credit_registration_error_code []
+  ) AS answer(user_id, course_code, is_attained, refusal_code)
 ORDER BY answer.user_id,
   UPPER(TRIM(answer.course_code)),
-  answer.is_attained DESC ON CONFLICT (user_id, course_code, deleted_at) DO
+  answer.is_attained DESC,
+  answer.refusal_code NULLS FIRST ON CONFLICT (user_id, course_code, deleted_at) DO
 UPDATE
 SET checked_at = EXCLUDED.checked_at,
   attained_at = COALESCE(
     credit_registration_sisu_code_checks.attained_at,
     EXCLUDED.attained_at
-  )
+  ),
+  refusal_code = CASE
+    WHEN credit_registration_sisu_code_checks.attained_at IS NULL THEN EXCLUDED.refusal_code
+  END
         "#,
         &user_ids,
         &course_codes,
         &is_attained,
+        &refusal_codes as &[Option<CreditRegistrationErrorCode>],
     )
     .execute(conn)
     .await?;
@@ -181,6 +235,12 @@ pub enum EquivalentHolding {
     Held { course_code: String },
     /// Every equivalent was asked about recently and none is held.
     NotHeld,
+    /// Sisu refused to look up this equivalent code, so whether it is held cannot be known until
+    /// the configuration is fixed.
+    Refused {
+        course_code: String,
+        code: CreditRegistrationErrorCode,
+    },
     /// Some equivalent has not been asked about recently, so the row cannot be resolved yet.
     Unchecked,
 }
@@ -205,6 +265,8 @@ SELECT cr.id,
         FROM UNNEST(code.equivalent_course_codes) AS equivalent
       )
   ) AS held_course_code,
+  refused.course_code AS "refused_course_code?",
+  refused.refusal_code AS "refusal_code?: CreditRegistrationErrorCode",
   EXISTS (
     SELECT 1
     FROM UNNEST(code.equivalent_course_codes) AS equivalent
@@ -215,10 +277,30 @@ SELECT cr.id,
           AND c.deleted_at IS NULL
           AND c.course_code = UPPER(TRIM(equivalent))
           AND c.checked_at > now() - $2::interval
+          AND (
+            c.refusal_code IS NULL
+            OR c.checked_at >= cr.state_entered_at
+          )
       )
   ) AS "has_unchecked!"
 FROM credit_registrations cr
   JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
+  LEFT JOIN LATERAL (
+    SELECT c.course_code,
+      c.refusal_code
+    FROM credit_registration_sisu_code_checks c
+    WHERE c.user_id = cr.user_id
+      AND c.deleted_at IS NULL
+      AND c.refusal_code IS NOT NULL
+      AND c.checked_at > now() - $2::interval
+      AND c.checked_at >= cr.state_entered_at
+      AND c.course_code IN (
+        SELECT UPPER(TRIM(equivalent))
+        FROM UNNEST(code.equivalent_course_codes) AS equivalent
+      )
+    ORDER BY c.course_code
+    LIMIT 1
+  ) refused ON TRUE
 WHERE cr.id = ANY($1)
   AND cardinality(code.equivalent_course_codes) > 0
         "#,
@@ -230,10 +312,17 @@ WHERE cr.id = ANY($1)
     Ok(rows
         .into_iter()
         .map(|row| {
-            let holding = match row.held_course_code {
-                Some(course_code) => EquivalentHolding::Held { course_code },
-                None if row.has_unchecked => EquivalentHolding::Unchecked,
-                None => EquivalentHolding::NotHeld,
+            let holding = match (
+                row.held_course_code,
+                row.refused_course_code,
+                row.refusal_code,
+            ) {
+                (Some(course_code), _, _) => EquivalentHolding::Held { course_code },
+                (None, Some(course_code), Some(code)) => {
+                    EquivalentHolding::Refused { course_code, code }
+                }
+                _ if row.has_unchecked => EquivalentHolding::Unchecked,
+                _ => EquivalentHolding::NotHeld,
             };
             (row.id, holding)
         })

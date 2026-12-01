@@ -11,7 +11,7 @@ pub(crate) struct CmsCodeGiveawaysApiDoc;
 /**
 GET `/api/v0/cms/code-giveaways/by-course/:course_id` - Returns code giveaways for a course.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/by-course/{course_id}",

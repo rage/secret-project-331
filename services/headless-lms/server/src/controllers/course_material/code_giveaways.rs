@@ -23,7 +23,7 @@ pub(crate) struct CourseMaterialCodeGiveawaysApiDoc;
         (status = 200, description = "Code giveaway status", body = CodeGiveawayStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(code_giveaway_id = ?code_giveaway_id))]
 async fn get_giveaway_status(
     user: AuthUser,
     code_giveaway_id: web::Path<Uuid>,
@@ -52,7 +52,7 @@ async fn get_giveaway_status(
         (status = 200, description = "Claimed code", body = String)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(code_giveaway_id = ?code_giveaway_id))]
 async fn claim_code_from_code_giveaway(
     user: AuthUser,
     code_giveaway_id: web::Path<Uuid>,

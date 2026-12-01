@@ -237,7 +237,7 @@ fn has_received_full_points(score_given: Option<f32>, score_maximum: i32) -> boo
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course = ?course))]
 pub(super) async fn get_course_progress(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,

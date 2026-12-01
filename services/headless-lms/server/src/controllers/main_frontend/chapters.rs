@@ -50,7 +50,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 #[utoipa::path(
     post,
     path = "",
@@ -103,7 +103,7 @@ async fn post_new_chapter(
 DELETE `/api/v0/main-frontend/chapters/:chapter_id` - Delete a chapter.
 */
 
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     delete,
     path = "/{chapter_id}",
@@ -164,7 +164,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(payload, pool, file_store, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     put,
     path = "/{chapter_id}",
@@ -213,7 +213,7 @@ BINARY_DATA
 ```
 */
 
-#[instrument(skip(request, payload, pool, file_store, app_conf))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 #[utoipa::path(
     put,
     path = "/{chapter_id}/image",
@@ -303,7 +303,7 @@ DELETE /api/v0/main-frontend/chapters/d332f3d9-39a5-4a18-80f4-251727693c37/image
 ```
 */
 
-#[instrument(skip(pool, file_store))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 #[utoipa::path(
     delete,
     path = "/{chapter_id}/image",

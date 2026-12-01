@@ -26,7 +26,7 @@ none.
 Shares the student's limit on asking, so between them they cannot start more than one check in 30
 minutes. Authorized on the row's own course, like the retry.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/recheck-enrolment",

@@ -24,7 +24,7 @@ GET `/api/v0/main-frontend/playground_examples` - Returns all playground example
         (status = 200, description = "Playground examples", body = Vec<PlaygroundExample>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_playground_examples(
     pool: web::Data<PgPool>,
 ) -> ControllerResult<web::Json<Vec<PlaygroundExample>>> {
@@ -48,7 +48,7 @@ POST `/api/v0/main-frontend/playground_examples` - Saves a playground example.
         (status = 200, description = "Created playground example", body = PlaygroundExample)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn insert_playground_example(
     pool: web::Data<PgPool>,
     payload: web::Json<PlaygroundExampleData>,
@@ -76,7 +76,7 @@ PUT `/api/v0/main-frontend/playground_examples` - Updates existing playground ex
         (status = 200, description = "Updated playground example", body = PlaygroundExample)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn update_playground_example(
     pool: web::Data<PgPool>,
     payload: web::Json<PlaygroundExample>,
@@ -107,7 +107,7 @@ DELETE `/api/v0/main-frontend/playground_examples` - Deletes a playground exampl
         (status = 200, description = "Deleted playground example", body = PlaygroundExample)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(playground_example_id = ?playground_example_id))]
 async fn delete_playground_example(
     pool: web::Data<PgPool>,
     playground_example_id: web::Path<Uuid>,

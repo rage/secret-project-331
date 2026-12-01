@@ -278,7 +278,7 @@ pub struct ResendLinkingEmailResult {
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/module-configs` - The
 course's per-module credit registration configuration.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/module-configs",
@@ -334,7 +334,7 @@ counts plus the two reasons a student of this course will not get credits.
 Course-wide unless `course_instance_id` narrows the per-module counts to one instance. The two
 student-number totals are course-wide either way: a student holds one number, not one per instance.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/summary",
@@ -445,7 +445,7 @@ pub async fn get_course_credit_registration_summary(
 POST `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/by-user-ids` - The
 registrations of the named students, for the students tab's current page.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_id}/by-user-ids",
@@ -505,7 +505,7 @@ pub async fn get_course_credit_registrations_for_users(
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/list` - A page of the
 course's registrations, filtered by state and searched by student name, email or student number.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/list",
@@ -569,7 +569,7 @@ registration with its timeline and the other attempts for the same completion.
 Authorized on the row's own course: a course id from the caller would let a teacher of one course pair
 it with a foreign registration id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     get,
     path = "/registrations/{credit_registration_id}",
@@ -648,7 +648,7 @@ another account-linking mail for one person on this course.
 The target has to be on this course's roster in the study registry and hold no link with us. The caps
 of the ordinary claim path apply and nothing here relaxes them.
 */
-#[instrument(skip(pool, payload, app_conf, suotar_client))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_id}/resend-linking-email",

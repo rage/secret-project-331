@@ -30,7 +30,7 @@ pub struct GoogleCloudFileStore {
 
 impl GoogleCloudFileStore {
     /// Creates a Google Cloud file store using ADC-backed SDK clients.
-    #[instrument]
+    #[instrument(skip_all)]
     pub async fn new(bucket_name: String) -> UtilResult<Self> {
         let (credentials, signer) = Self::build_credentials_and_signer()?;
         let storage_client = match credentials.clone() {

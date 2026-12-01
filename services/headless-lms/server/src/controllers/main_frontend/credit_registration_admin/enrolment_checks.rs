@@ -63,7 +63,7 @@ pub struct EnrolmentCheckDashboardQuery {
 GET `/api/v0/main-frontend/credit-registration-admin/enrolment-checks` - Lateness, cost, population
 and findings of the enrolment checks, and the enrolment list schedule per course code.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/enrolment-checks",

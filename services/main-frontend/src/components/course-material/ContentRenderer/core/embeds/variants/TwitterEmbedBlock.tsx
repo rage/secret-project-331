@@ -3,30 +3,35 @@
 import { css } from "@emotion/css"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
+import { httpsUrlOnDomainsOrNull } from "@/utils/httpsUrl"
+
+import { EmbedFetchError } from "../EmbedFetchError"
+
+const TWEET_DOMAINS = ["twitter.com", "x.com"]
+const TWEET_EMBED_PAGE = "https://platform.twitter.com/embed/Tweet.html"
+
+/** The numeric id after `/status/` in a tweet link such as `https://x.com/user/status/20`. */
+const tweetIdOrNull = (url: string | undefined): string | null => {
+  const segments = httpsUrlOnDomainsOrNull(url, TWEET_DOMAINS)?.pathname.split("/") ?? []
+  const statusIndex = segments.indexOf("status")
+  const id = statusIndex >= 0 ? segments[statusIndex + 1] : undefined
+  return id && /^\d+$/.test(id) ? id : null
+}
 
 export const TwitterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
-  const blob = new Blob(
-    [
-      // oxlint-disable-next-line i18next/no-literal-string
-      `
-      <blockquote class="twitter-tweet">
-        <a href="${props.url}">Tweet</a>
-      </blockquote>
-      <script async src="https://platform.twitter.com/widgets.js" charset="utf-8"></script>
-      `,
-    ],
-
-    { type: "text/html" },
-  )
+  const tweetId = tweetIdOrNull(props.url)
+  if (!tweetId) {
+    return <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
+  }
 
   return (
     <iframe
-      src={window.URL.createObjectURL(blob)}
+      src={`${TWEET_EMBED_PAGE}?${new URLSearchParams({ id: tweetId, dnt: "true" })}`}
       // oxlint-disable-next-line i18next/no-literal-string
       title={"Twitter"}
-      // Renders Twitter's own oembed HTML from a same-origin blob; the widget script needs both flags.
+      // Cross-origin, so allow-same-origin grants Twitter's own origin, never the course site's.
       // oxlint-disable-next-line react/iframe-missing-sandbox
-      sandbox="allow-scripts allow-same-origin"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       frameBorder="0"
       className={css`
         display: block;

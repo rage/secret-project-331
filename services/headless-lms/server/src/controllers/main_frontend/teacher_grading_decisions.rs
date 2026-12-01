@@ -22,7 +22,7 @@ POST `/api/v0/main-frontend/teacher-grading-decisions` - Creates a new teacher g
         (status = 200, description = "Teacher grading decision created", body = Option<UserExerciseState>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn create_teacher_grading_decision(
     payload: web::Json<NewTeacherGradingDecision>,
     pool: web::Data<PgPool>,

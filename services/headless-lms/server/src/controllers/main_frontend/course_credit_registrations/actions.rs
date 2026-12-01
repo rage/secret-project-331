@@ -40,7 +40,7 @@ pub struct CourseCreditRegistrationAction {
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/actions` - The manual
 actions taken on this course's credit registrations, newest first.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/actions",

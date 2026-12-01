@@ -51,7 +51,7 @@ Returns the created user and a boolean indicating whether the password was succe
 
 Only works if the authorization header is set to a valid shared secret between systems.
 */
-#[instrument(skip(pool, tmc_client, app_conf))]
+#[instrument(skip_all)]
 pub async fn create_user(
     request: HttpRequest,
     pool: web::Data<PgPool>,
@@ -122,7 +122,7 @@ Returns `true` if the credentials match a known user in this system, otherwise r
 
 Only works if the authorization header is set to a valid shared secret between systems.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn courses_moocfi_password_login(
     request: HttpRequest,
     pool: web::Data<PgPool>,
@@ -159,7 +159,7 @@ Endpoint called by the TMC server when a user's password is changed.
 
 Only works if the authorization header is set to a valid shared secret between systems.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn courses_moocfi_password_change(
     request: HttpRequest,
     pool: web::Data<PgPool>,

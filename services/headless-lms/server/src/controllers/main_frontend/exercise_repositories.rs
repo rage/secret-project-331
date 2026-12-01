@@ -36,7 +36,7 @@ POST `/api/v0/main-frontend/exercise-repositories/new
         (status = 200, description = "Created exercise repository id", body = Uuid)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn new(
     pool: web::Data<PgPool>,
     repository: web::Json<NewExerciseRepository>,
@@ -92,7 +92,7 @@ GET `/api/v0/main-frontend/exercise-repositories/course/:id`
         (status = 200, description = "Exercise repositories for course", body = Vec<ExerciseRepository>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_for_course(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -123,7 +123,7 @@ GET `/api/v0/main-frontend/exercise-repositories/exam/:id`
         (status = 200, description = "Exercise repositories for exam", body = Vec<ExerciseRepository>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn get_for_exam(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -154,7 +154,7 @@ DELETE `/api/v0/main-frontend/exercise-repositories/:id`
         (status = 200, description = "Deleted exercise repository", body = bool)
     )
 )]
-#[instrument(skip(pool, file_store))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn delete(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -185,7 +185,7 @@ PUT `/api/v0/main-frontend/exercise-repositories/:id`
         (status = 200, description = "Updated exercise repository", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn update(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,
@@ -218,7 +218,7 @@ exercises from its current contents.
         (status = 200, description = "Sync queued", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn sync(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,

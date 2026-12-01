@@ -136,7 +136,7 @@ impl MoocfiClient {
 
     /// Every completion, eligible or not, of the TMC user `upstream_id` on the mooc.fi course
     /// `moocfi_course_id`, which must be the handler course. Empty is a valid answer.
-    #[instrument(skip(self))]
+    #[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
     pub async fn get_user_completions(
         &self,
         moocfi_course_id: Uuid,
@@ -157,7 +157,7 @@ impl MoocfiClient {
 
     /// The handler course `moocfi_course_id`, or `None` when mooc.fi has no delegated handler course
     /// by that id.
-    #[instrument(skip(self))]
+    #[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
     pub async fn get_delegated_course(
         &self,
         moocfi_course_id: Uuid,

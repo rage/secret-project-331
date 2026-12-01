@@ -14,7 +14,7 @@ pub(crate) struct MainFrontendEmailTemplatesApiDoc;
 /**
 GET `/api/v0/main-frontend/email-templates`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "",
@@ -45,7 +45,7 @@ POST `/api/v0/main-frontend/email-templates`
 
 Creates a global template; rejects a second live one for the same type and language.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "",
@@ -87,7 +87,7 @@ async fn create_email_template(
 /**
 DELETE `/api/v0/main-frontend/email-templates/:id`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     delete,
     path = "/{email_template_id}",

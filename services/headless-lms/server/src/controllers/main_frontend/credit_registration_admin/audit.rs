@@ -73,7 +73,7 @@ newest first.
 Covers admin and course-teacher actors alike, and every target kind: a registration, a course
 module, a course, a phase, a student-number link or its token.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/audit",
@@ -178,7 +178,7 @@ before for an action, to pick from instead of typing the same one again.
 
 Distinct after trimming, most recently used first, at most 20.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/audit/earlier-reasons",

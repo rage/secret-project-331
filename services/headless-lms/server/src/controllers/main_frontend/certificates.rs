@@ -95,7 +95,7 @@ Updates the certificate configuration for a given module.
         (status = 200, description = "Certificate configuration updated", body = bool)
     )
 )]
-#[instrument(skip(pool, payload, file_store))]
+#[instrument(skip_all)]
 pub async fn update_certificate_configuration(
     pool: web::Data<PgPool>,
     payload: MultipartForm<CertificateConfigurationUpdateForm>,
@@ -381,7 +381,7 @@ Generates a certificate for a given certificate configuration id.
         (status = 200, description = "Certificate generated", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn generate_generated_certificate(
     request: web::Json<CertificateGenerationRequest>,
     pool: web::Data<PgPool>,
@@ -436,7 +436,7 @@ Fetches the user's certificate for the given course module and course instance.
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(certificate_configuration_id = ?certificate_configuration_id))]
 pub async fn get_generated_certificate(
     certificate_configuration_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -489,7 +489,7 @@ Response: the certificate as a png.
         (status = 200, description = "Certificate image", content_type = "image/png", body = serde_json::Value)
     )
 )]
-#[instrument(skip(pool, file_store))]
+#[instrument(skip_all)]
 pub async fn get_cerficate_by_verification_id(
     certificate_verification_id: web::Path<String>,
     pool: web::Data<PgPool>,
@@ -599,7 +599,7 @@ The certificate's holder, course, module, completion date and printed grade as J
         (status = 200, description = "Certificate details", body = CertificateDetails)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn get_certificate_details_by_verification_id(
     certificate_verification_id: web::Path<String>,
     pool: web::Data<PgPool>,
@@ -711,7 +711,7 @@ Deletes the given configuration.
         (status = 200, description = "Certificate configuration deleted", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(configuration_id = ?configuration_id))]
 pub async fn delete_certificate_configuration(
     configuration_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -763,7 +763,7 @@ pub async fn delete_certificate_configuration(
         (status = 200, description = "Generated certificate updated", body = GeneratedCertificate)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(certificate_id = ?certificate_id))]
 pub async fn update_generated_certificate(
     certificate_id: web::Path<Uuid>,
     payload: web::Json<CertificateUpdateRequest>,

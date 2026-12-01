@@ -31,6 +31,7 @@ export default {
   "*.rs": () => [
     "cargo fmt --manifest-path services/headless-lms/Cargo.toml --all -- --files-with-diff",
     "cargo clippy --manifest-path services/headless-lms/Cargo.toml -- -D warnings",
+    "./bin/check-instrument-skip-all",
   ],
   "**/models/**/*.rs": () => ["./bin/sqlx-dev-database-check", "./bin/sqlx-prepare-check"],
   "system-tests/src/**/*.{js,jsx,ts,tsx}": () => [

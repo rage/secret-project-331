@@ -1,7 +1,10 @@
+import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
+import { includeIf } from "@/shared-module/common/utils/nullability"
+import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
@@ -18,6 +21,11 @@ import ModelSolution from "./ModelSolution"
 import SourceFiles from "./SourceFiles"
 import ViewSubmission from "./ViewSubmission"
 
+// The held height can be a long graded view; the spinner stays where the student is looking.
+const loadingCss = css`
+  align-items: flex-start;
+`
+
 interface Props {
   state: ExerciseIframeState | null
   setState: (updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null) => void
@@ -30,6 +38,8 @@ interface Props {
   fileUploadResponse: UploadResultMessage | null
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
+  /** Height in px of the view being replaced, which the loading view keeps. */
+  loadingMinHeight: number | undefined
 }
 
 export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
@@ -44,6 +54,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   fileUploadResponse,
   archiveError,
   retryArchiveOperation,
+  loadingMinHeight,
 }) => {
   const { t } = useTranslation()
   const archiveErrorMessage = (error: AnswerArchiveError) =>
@@ -56,7 +67,12 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
 
   if (!state) {
     return archiveError === null ? (
-      <>{t("waiting-for-content")}</>
+      <LoadingRegion
+        className={loadingCss}
+        label={t("waiting-for-content")}
+        showLabel
+        {...includeIf(loadingMinHeight !== undefined, { minHeight: loadingMinHeight })}
+      />
     ) : (
       <ArchiveErrorNotice
         message={archiveErrorMessage(archiveError)}

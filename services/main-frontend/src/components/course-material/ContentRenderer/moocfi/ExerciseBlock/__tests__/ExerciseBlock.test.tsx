@@ -92,6 +92,7 @@ jest.mock("@/hooks/course-material/useUserChapterLocks", () => {
 })
 
 jest.mock("@/generated/course-material-api/sdk.generated", () => ({
+  getCourseMaterialExercise: () => mockFetchExercise(),
   postSubmission: (...args: unknown[]) => mockPostSubmission(...args),
   postStartPeerOrSelfReview: jest.fn(),
 }))
@@ -591,6 +592,29 @@ describe("ExerciseBlock try again", () => {
       previous_submission: { a: 1 },
     })
     expectSubmittable()
+  })
+
+  it("opens the answer view from a freshly fetched exercise, whose file links have not expired", async () => {
+    await renderExerciseBlock(
+      makeExercise([
+        makeTask("task-1", 0, makeStoredSubmission("sub-1", "task-1", { a: "cached" })),
+      ]),
+    )
+    const tryAgain = await screen.findByRole("button", { name: "try-again" })
+    mockFetchExercise.mockResolvedValue(
+      makeExercise([
+        makeTask("task-1", 0, makeStoredSubmission("sub-1", "task-1", { a: "fresh" })),
+      ]),
+    )
+
+    fireEvent.click(tryAgain)
+
+    await waitFor(() =>
+      expect(iframeOf("task-1").postThisStateToIFrame.view_type).toBe("answer-exercise"),
+    )
+    expect(iframeOf("task-1").postThisStateToIFrame.data).toMatchObject({
+      previous_submission: { a: "fresh" },
+    })
   })
 
   it("keeps Try again disabled until a pending grading arrives", async () => {

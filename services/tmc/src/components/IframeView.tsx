@@ -1,5 +1,5 @@
 import { css } from "@emotion/css"
-import React from "react"
+import React, { useLayoutEffect, useRef } from "react"
 
 // oxlint-disable-next-line import/no-named-as-default -- default is the HOC-wrapped StateRenderer; same-name import intended
 import StateRenderer from "@/components/StateRenderer"
@@ -33,6 +33,15 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
     requestRepositoryExercises,
   } = useIframeProtocol()
 
+  // Held by the loading view, so a switch between views changes the height once, not twice.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const lastContentHeightRef = useRef<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (state !== null && contentRef.current) {
+      lastContentHeightRef.current = contentRef.current.offsetHeight
+    }
+  })
+
   const contentMaxWidth =
     state?.view_type === "answer-exercise"
       ? undefined
@@ -42,6 +51,7 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
   return (
     <HeightTrackingContainer port={port}>
       <div
+        ref={contentRef}
         className={css`
           width: 100%;
           ${contentMaxWidth !== undefined ? `max-width: ${contentMaxWidth}px;` : ""}
@@ -59,6 +69,7 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
           fileUploadResponse={fileUploadResponse}
           archiveError={archiveError}
           retryArchiveOperation={retryArchiveOperation}
+          loadingMinHeight={lastContentHeightRef.current}
           requestRepositoryExercises={requestRepositoryExercises}
         />
       </div>

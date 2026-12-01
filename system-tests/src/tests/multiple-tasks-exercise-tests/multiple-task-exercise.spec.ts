@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test"
 import { scrollToLocatorsParentIframeAndClick, getExerciseTaskFrame } from "@/utils/iframeLocators"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
-import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 
 test.use({
   storageState: "src/states/user@example.com.json",
@@ -33,7 +33,7 @@ test("Exercise score updates gradually", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible()
   await expect(page.getByTestId("exercise-points")).toContainText("2/3")
 
-  await page.getByRole("button", { name: "Try again" }).click()
+  await clickTryAgain(page.getByRole("button", { name: "Try again" }))
   await scrollToLocatorsParentIframeAndClick(
     getExerciseTaskFrame(page, 1).getByRole("checkbox", { name: "Incorrect" }),
   )
@@ -49,7 +49,7 @@ test("Exercise score updates gradually", async ({ page }) => {
   // Points should stay the same since previous answer was more correct
   await expect(page.getByTestId("exercise-points")).toContainText("2/3")
 
-  await page.getByRole("button", { name: "Try again" }).click()
+  await clickTryAgain(page.getByRole("button", { name: "Try again" }))
   await scrollToLocatorsParentIframeAndClick(
     getExerciseTaskFrame(page, 1).getByRole("checkbox", { name: "Correct", exact: true }),
   )

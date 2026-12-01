@@ -2,7 +2,7 @@ import { test } from "@playwright/test"
 
 import { NO_H1 } from "@/utils/accessibilityCheck"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../../utils/iframeLocators"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 
@@ -28,8 +28,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry && (await page.getByText("Try again").isVisible())) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await frame.getByText("Choose the right answer from given options.").waitFor()
     }
 
@@ -52,7 +51,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Choose the right answer from given options.").waitFor()
 
@@ -77,7 +76,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Choose the right answer from given options.").waitFor()
 

@@ -5,6 +5,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
+import { Spinner } from "@/shared-module/components/components/Spinner"
 
 import { hintCss, regionCss } from "../styles"
 import { extensionToLanguage } from "../utils"
@@ -12,6 +13,14 @@ import { extensionToLanguage } from "../utils"
 /** The editor grows with its content between these heights, then scrolls. */
 const MIN_HEIGHT_PX = 160
 const MAX_HEIGHT_PX = 600
+const LINE_HEIGHT_PX = 20
+const VERTICAL_PADDING_PX = 12
+
+const clampHeight = (heightPx: number) => Math.min(MAX_HEIGHT_PX, Math.max(MIN_HEIGHT_PX, heightPx))
+
+/** The content height before Monaco has measured it, so the editor does not grow once it loads. */
+const estimateHeight = (contents: string) =>
+  clampHeight(contents.split("\n").length * LINE_HEIGHT_PX + 2 * VERTICAL_PADDING_PX)
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -28,7 +37,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
 }) => {
   const { t } = useTranslation()
   const hintId = useId()
-  const [heightPx, setHeightPx] = useState(MIN_HEIGHT_PX)
+  const [heightPx, setHeightPx] = useState(() => estimateHeight(contents))
   const language = extensionToLanguage(filepath)
   const ariaLabel = t("code-editor-label", { file: filepath })
 
@@ -42,10 +51,11 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
       overviewRulerLanes: 0,
       overviewRulerBorder: false,
       hideCursorInOverviewRuler: true,
-      padding: { top: 12, bottom: 12 },
+      padding: { top: VERTICAL_PADDING_PX, bottom: VERTICAL_PADDING_PX },
       lineNumbersMinChars: 3,
       folding: false,
       fontSize: 14,
+      lineHeight: LINE_HEIGHT_PX,
       automaticLayout: true,
       scrollbar: {
         // A long course page must keep scrolling when the pointer passes over the editor.
@@ -73,8 +83,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
   const onMount: OnMount = (editor) => {
     editorRef.current = editor
     replaceContents(editor, contentsRef.current)
-    const fitToContent = () =>
-      setHeightPx(Math.min(MAX_HEIGHT_PX, Math.max(MIN_HEIGHT_PX, editor.getContentHeight())))
+    const fitToContent = () => setHeightPx(clampHeight(editor.getContentHeight()))
     editor.onDidContentSizeChange(fitToContent)
     fitToContent()
     // Monaco has no option for a description; its input element is the textarea or, where the
@@ -105,6 +114,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
             }
           }}
           onMount={onMount}
+          loading={<Spinner />}
           options={options}
         />
       </div>

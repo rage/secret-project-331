@@ -10,7 +10,7 @@ WORKDIR /app/source
 COPY --chown=node package.json /app/source/
 COPY --chown=node pnpm-lock.yaml /app/source/
 COPY --chown=node pnpm-workspace.yaml /app/source/
-# postinstall runs prepare-pyodide-assets.cjs; copy it before install (full tree COPY is later).
+# postinstall runs the asset scripts in scripts/; copy it before install (full tree COPY is later).
 COPY --chown=node scripts/ /app/source/scripts/
 
 RUN pnpm install --frozen-lockfile

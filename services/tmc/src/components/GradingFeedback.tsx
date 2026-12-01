@@ -1,16 +1,25 @@
 import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
-import { baseTheme, monospaceFont } from "@/shared-module/common/styles"
+import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import { feedbackMessage, parseFeedback } from "@/util/gradingFeedback"
 
-import { TestResultCard } from "./AnswerBrowserExercise/components/TestResultCard"
-import { TestResultMessage } from "./AnswerBrowserExercise/styles"
+import { TestResultList } from "./AnswerBrowserExercise/components/TestResultCard"
+import { monospaceBlockCss } from "./AnswerBrowserExercise/styles"
 import { formatLogsForDisplay } from "./AnswerBrowserExercise/utils"
+import { sectionCss, sectionHeadingCss } from "./sectionStyles"
 
-const sectionStyle = css`
-  margin-top: 1rem;
+const countCss = css`
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-1);
+  color: var(--color-gray-600);
+`
+
+const styleErrorListCss = css`
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  color: var(--color-gray-700);
 `
 
 interface Props {
@@ -38,36 +47,26 @@ const GradingFeedback: React.FC<Props> = ({ grading, showMessage }) => {
   ) {
     return null
   }
+  const passedCount = testResults.filter((result) => result.successful).length
   return (
-    <section className={sectionStyle}>
+    <>
       {message !== null && <p>{message}</p>}
       {testResults.length > 0 && (
-        <>
-          <h3>{t("test-results")}</h3>
-          {testResults.map((result, i) => (
-            <TestResultCard
-              key={`${result.name}-${i.toString()}`}
-              name={result.name}
-              passed={result.successful}
-              message={result.message}
-              exception={result.exception}
-            />
-          ))}
-        </>
+        <section className={sectionCss}>
+          <h3 className={sectionHeadingCss}>{t("test-results")}</h3>
+          <p className={countCss}>
+            {t("tests-passed-count", { passed: passedCount, total: testResults.length })}
+          </p>
+          <TestResultList results={testResults} />
+        </section>
       )}
       {styleErrors.length > 0 && (
-        <div className={sectionStyle}>
-          <h3>{t("code-style-errors")}</h3>
+        <section className={sectionCss}>
+          <h3 className={sectionHeadingCss}>{t("code-style-errors")}</h3>
           {styleErrors.map(([file, errors]) => (
             <div key={file}>
               <strong>{file}</strong>
-              <ul
-                className={css`
-                  font-family: ${monospaceFont};
-                  font-size: 0.8125rem;
-                  color: ${baseTheme.colors.gray[700]};
-                `}
-              >
+              <ul className={styleErrorListCss}>
                 {errors.map((error, i) => (
                   // oxlint-disable-next-line i18next/no-literal-string -- file position
                   <li
@@ -77,15 +76,18 @@ const GradingFeedback: React.FC<Props> = ({ grading, showMessage }) => {
               </ul>
             </div>
           ))}
-        </div>
+        </section>
       )}
       {logs.length > 0 && (
-        <details className={sectionStyle}>
-          <summary>{t("test-logs")}</summary>
-          <TestResultMessage>{formatLogsForDisplay(Object.fromEntries(logs))}</TestResultMessage>
-        </details>
+        <div className={sectionCss}>
+          <Disclosure title={t("test-logs")}>
+            <pre className={monospaceBlockCss}>
+              {formatLogsForDisplay(Object.fromEntries(logs))}
+            </pre>
+          </Disclosure>
+        </div>
       )}
-    </section>
+    </>
   )
 }
 

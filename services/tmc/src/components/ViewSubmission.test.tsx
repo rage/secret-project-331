@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import type { ViewSubmissionState } from "@/util/stateInterfaces"
@@ -86,17 +86,21 @@ const GRADING = {
 }
 
 describe("<ViewSubmission /> grading", () => {
-  it("shows each test's result with its message and exception", () => {
+  it("shows each test's result with its message, and its traceback on request", () => {
     render(<ViewSubmission state={viewSubmissionState({ grading: GRADING })} />)
     expect(screen.getByText(/TestSum.test_adds/)).toBeInTheDocument()
     expect(screen.getByText(/TestSum.test_negative/)).toBeInTheDocument()
-    expect(screen.getByText(/expected -1/)).toHaveTextContent("AssertionError")
+    expect(screen.getByText("expected -1")).toBeInTheDocument()
+    expect(screen.queryByText(/AssertionError/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "show-traceback" }))
+    expect(screen.getByText(/AssertionError/)).toBeInTheDocument()
   })
 
   it("shows the style check errors, the run logs and the message for the feedback key", () => {
     render(<ViewSubmission state={viewSubmissionState({ grading: GRADING })} />)
     expect(screen.getByText("src/Main.java")).toBeInTheDocument()
     expect(screen.getByText("3:7 Missing semicolon")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "test-logs" }))
     expect(screen.getByText(/building…/)).toBeInTheDocument()
     expect(screen.getByText("feedback-style-check-failed")).toBeInTheDocument()
   })
@@ -120,11 +124,13 @@ describe("<ViewSubmission /> grading", () => {
 
 describe("<ModelSolution />", () => {
   it("shows nothing until the solution is revealed", () => {
-    const { container } = render(<ModelSolution state={viewSubmissionState()} />)
+    const { container } = render(
+      <ModelSolution state={viewSubmissionState()} loadFailed={false} onRetry={() => {}} />,
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
-  it("shows the revealed solution's student files and a link to its archive", () => {
+  it("shows the revealed solution's student files, without a download link", () => {
     const solutionUrl = "http://files.example/solution.tar.zst"
     render(
       <ModelSolution
@@ -135,14 +141,13 @@ describe("<ModelSolution />", () => {
             { filepath: "tmc/utils.py", contents: "" },
           ],
         })}
+        loadFailed={false}
+        onRetry={() => {}}
       />,
     )
     expect(screen.getByRole("heading", { name: "model-solution" })).toBeInTheDocument()
     expect(screen.getByText("src/arithfuncs.py")).toBeInTheDocument()
     expect(screen.queryByText("tmc/utils.py")).toBeNull()
-    expect(screen.getByRole("link", { name: "download-button" })).toHaveAttribute(
-      "href",
-      solutionUrl,
-    )
+    expect(screen.queryByRole("link")).toBeNull()
   })
 })

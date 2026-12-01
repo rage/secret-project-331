@@ -4,3 +4,4 @@ node_modules
 .next
 .playwright-cli
 public/pyodide
+public/monaco-editor

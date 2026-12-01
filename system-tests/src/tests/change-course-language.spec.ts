@@ -83,7 +83,7 @@ test("Changing course language works", async ({ page, headless }, testInfo) => {
   await page.getByText("First chapters second page.").click()
   const topbar = new Topbar(page)
   await topbar.languageMenu.clickItem("Suomi")
-  await page.getByText("Olet aiemmin aloittanut tämän kurssin eri kielellä.").first().waitFor()
+  await page.getByText("Olet aiemmin aloittanut tämän kurssin toisella kielellä.").first().waitFor()
   await expect(page).toHaveURL(
     "http://project-331.local/org/uh-mathstat/courses/vaihda-kurssin-kieli/chapter-1/page-2",
   )

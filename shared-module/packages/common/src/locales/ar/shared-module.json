@@ -126,7 +126,7 @@
   "likert-scale": "مقياس ليكرت",
   "likert-scale-agree": "موافق",
   "likert-scale-disagree": "غير موافق",
-  "likert-scale-neither-agree-nor-disagree": "لا أوافق ولا أعارض",
+  "likert-scale-neither-agree-nor-disagree": "محايد",
   "likert-scale-no-answer": "لم يتم اختيار إجابة",
   "likert-scale-selected-answer": "الإجابة المختارة: {{answer}}",
   "likert-scale-strongly-agree": "موافق بشدة",
@@ -229,7 +229,7 @@
   "translate": "ترجمة",
   "university-of-helsinki": "جامعة هلسنكي",
   "user-settings": "إعدادات المستخدم",
-  "value-of-maximum": "{{value}} / {{maximum}}",
+  "value-of-maximum": "{{value}} من {{maximum}}",
   "verification-code-label": "رمز التحقق",
   "what-you-will-learn": "ماذا ستتعلم في هذا الفصل",
   "yes": "نعم"

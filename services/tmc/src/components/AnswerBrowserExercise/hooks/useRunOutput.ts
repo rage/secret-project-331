@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { postStdinLine } from "@/util/stdinServiceWorker"
 
@@ -8,9 +8,25 @@ export type OutputSegment =
   | { type: "stdout"; text: string }
   | { type: "input"; prompt: string; line: string }
 
+/** Why a Run ended early: the student's code raised, or Python itself failed. */
+export type RunError =
+  /** `line` is in the student's file; null when the error did not come from it. */
+  | { kind: "python"; type: string; line: number | null; message: string }
+  /** input() inside a function where the browser blocks what it needs. */
+  | { kind: "input-unsupported" }
+  /** Loading or running Python failed; `detail` is English, for bug reports. */
+  | { kind: "internal"; detail: string }
+
+function isRunError(value: unknown): value is RunError {
+  const kind = (value as { kind?: unknown } | null)?.kind
+  return kind === "python" || kind === "input-unsupported" || kind === "internal"
+}
+
 export function useRunOutput(pythonWorker: PythonWorker) {
   const [segments, setSegments] = useState<OutputSegment[]>([])
-  const [runError, setRunError] = useState<string | null>(null)
+  const [runError, setRunError] = useState<RunError | null>(null)
+  /** Whether a Run has ended since the output was last cleared. */
+  const [runFinished, setRunFinished] = useState(false)
   const [pyodideLoading, setPyodideLoading] = useState(false)
   const [runExecuting, setRunExecuting] = useState(false)
   const [waitingForInput, setWaitingForInput] = useState(false)
@@ -21,15 +37,6 @@ export function useRunOutput(pythonWorker: PythonWorker) {
   const latestRunRef = useRef(0)
   const runOutputBufferRef = useRef("")
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  const runOutput = useMemo(
-    () =>
-      segments
-        .filter((s) => s.type === "stdout")
-        .map((s) => s.text)
-        .join(""),
-    [segments],
-  )
 
   const submitStdinLine = useCallback((line: string) => {
     setSegments((prev) => {
@@ -80,6 +87,13 @@ export function useRunOutput(pythonWorker: PythonWorker) {
     pythonWorker.discard()
   }, [pythonWorker, clearFlushTimer])
 
+  /** Forgets a finished Run's output; call only while no Run is executing. */
+  const clearOutput = useCallback(() => {
+    setSegments([])
+    setRunError(null)
+    setRunFinished(false)
+  }, [])
+
   const runPython = useCallback(
     async (contents: string, filepath: string) => {
       if (runExecuting) {
@@ -88,6 +102,7 @@ export function useRunOutput(pythonWorker: PythonWorker) {
       const runToken = ++latestRunRef.current
 
       setRunError(null)
+      setRunFinished(false)
       runOutputBufferRef.current = ""
       setSegments([])
       setWaitingForInput(false)
@@ -95,8 +110,9 @@ export function useRunOutput(pythonWorker: PythonWorker) {
       setPyodideLoading(true)
       setRunExecuting(true)
 
-      const finish = (error: string | null) => {
+      const finish = (error: RunError | null) => {
         setRunError(error)
+        setRunFinished(true)
         setPyodideLoading(false)
         setRunExecuting(false)
         setWaitingForInput(false)
@@ -108,7 +124,7 @@ export function useRunOutput(pythonWorker: PythonWorker) {
         worker = await pythonWorker.acquire()
       } catch (err) {
         if (runToken === latestRunRef.current) {
-          finish(err instanceof Error ? err.message : String(err))
+          finish({ kind: "internal", detail: err instanceof Error ? err.message : String(err) })
         }
         return
       }
@@ -133,7 +149,7 @@ export function useRunOutput(pythonWorker: PythonWorker) {
         })
       }
 
-      const end = (error: string | null) => {
+      const end = (error: RunError | null) => {
         clearFlushTimer()
         flushStdout()
         // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
@@ -171,7 +187,11 @@ export function useRunOutput(pythonWorker: PythonWorker) {
             end(null)
             break
           case "run_error":
-            end(data.message ?? "Unknown error")
+            end(
+              isRunError(data.error)
+                ? data.error
+                : { kind: "internal", detail: String(data.message ?? "Unknown error") },
+            )
             break
           default:
             break
@@ -179,7 +199,7 @@ export function useRunOutput(pythonWorker: PythonWorker) {
       }
       // oxlint-disable-next-line unicorn/prefer-add-event-listener -- intentional property-handler
       worker.onerror = () => {
-        end("Worker error")
+        end({ kind: "internal", detail: "Worker error" })
         pythonWorker.discard()
       }
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- postMessage has no targetOrigin param
@@ -190,8 +210,9 @@ export function useRunOutput(pythonWorker: PythonWorker) {
 
   return {
     segments,
-    runOutput,
     runError,
+    runFinished,
+    clearOutput,
     pyodideLoading,
     runExecuting,
     runPython,

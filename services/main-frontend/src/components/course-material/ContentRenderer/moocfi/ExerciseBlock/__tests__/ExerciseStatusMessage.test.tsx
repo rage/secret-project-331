@@ -99,10 +99,11 @@ describe("ExerciseStatusMessage teacher feedback", () => {
     expect(screen.getByText("help-text-grading-decision-bad-answer")).toBeInTheDocument()
   })
 
-  it("renders nothing when there is no decision, reset or status message", () => {
+  it("shows nothing but an empty live region when there is no decision, reset or status message", () => {
     const { container } = renderMessage()
 
-    expect(container).toBeEmptyDOMElement()
+    expect(container).toHaveTextContent(/^$/)
+    expect(screen.getByRole("status")).toBeEmptyDOMElement()
   })
 
   it("ignores a blank justification", () => {
@@ -110,6 +111,6 @@ describe("ExerciseStatusMessage teacher feedback", () => {
       teacherGradingDecision: { teacher_decision: "CustomPoints", justification: "   " },
     })
 
-    expect(container).toBeEmptyDOMElement()
+    expect(container).toHaveTextContent(/^$/)
   })
 })

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use percent_encoding::{NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+use percent_encoding::percent_decode_str;
 use url::Url;
 
 use serde::{Deserialize, Serialize};
@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::https_url::is_https_url_on_domains;
 use crate::prelude::*;
 use crate::strings::escape_html;
+use crate::url_encoding::percent_encode_component;
 
 #[derive(Deserialize, Serialize)]
 
@@ -29,128 +30,119 @@ pub struct OEmbedRequest {
 // https://github.com/WordPress/wordpress-develop/blob/master/src/wp-includes/class-wp-oembed.php
 pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResult<Url> {
     let parsed_url = Url::parse(url.as_str())?;
-    if let Some(host) = parsed_url.host_str() {
-        if host.ends_with("youtu.be") || host.ends_with("youtube.com") {
-            return oembed_url_builder(
-                "https://www.youtube.com/oembed",
-                &format!("url={}&format=json&maxwidth=780&maxheight=440", url),
-            );
-        }
-        if host.ends_with("twitter.com") {
-            return oembed_url_builder(
-                "https://publish.twitter.com/oembed",
-                &format!("url={}&maxwidth=780&maxheight=440", url),
-            );
-        }
-        if host.ends_with("soundcloud.com") {
-            return oembed_url_builder(
-                "https://soundcloud.com/oembed",
-                &format!("url={}&format=json&maxwidth=780&maxheight=440", url),
-            );
-        }
-        if host.ends_with("open.spotify.com") || host.ends_with("play.spotify.com") {
-            return oembed_url_builder(
-                "https://embed.spotify.com/oembed",
-                &format!("url={}&format=json&height=335&width=780", url),
-            );
-        }
-        if host.ends_with("flickr.com") || host.ends_with("flic.kr") {
-            return oembed_url_builder(
-                "https://www.flickr.com/services/oembed",
-                &format!("url={}&format=json&maxwidth=780&maxheight=780", url),
-            );
-        }
-        if host.ends_with("vimeo.com") {
-            let base = base_url.as_ref().ok_or_else(|| {
-                UtilError::new(
-                    UtilErrorType::Other,
-                    "base_url is required for vimeo oembed".to_string(),
-                    None,
-                )
-            })?;
-            return oembed_url_builder(
-                &format!("{}/api/v0/cms/gutenberg/oembed/vimeo", base),
-                &format!(
-                    "url={}",
-                    utf8_percent_encode(url.as_str(), NON_ALPHANUMERIC)
-                ),
-            );
-        }
-        if host.ends_with("menti.com") || host.ends_with("mentimeter.com") {
-            let base = base_url.as_ref().ok_or_else(|| {
-                UtilError::new(
-                    UtilErrorType::Other,
-                    "base_url is required for mentimeter oembed".to_string(),
-                    None,
-                )
-            })?;
-            return oembed_url_builder(
-                &format!("{}/api/v0/cms/gutenberg/oembed/mentimeter", base),
-                &format!(
-                    "url={}",
-                    utf8_percent_encode(url.as_str(), NON_ALPHANUMERIC)
-                ),
-            );
-        }
-        if host.ends_with("thinglink.com") {
-            let base = base_url.as_ref().ok_or_else(|| {
-                UtilError::new(
-                    UtilErrorType::Other,
-                    "base_url is required for thinglink oembed".to_string(),
-                    None,
-                )
-            })?;
-            return oembed_url_builder(
-                &format!("{}/api/v0/cms/gutenberg/oembed/thinglink", base),
-                &format!(
-                    "url={}",
-                    utf8_percent_encode(url.as_str(), NON_ALPHANUMERIC)
-                ),
-            );
-        }
-        if host.ends_with("imgur.com") {
-            return oembed_url_builder(
-                "https://api.imgur.com/oembed",
-                &format!("url={}&maxwidth=780", url),
-            );
-        }
-        if host.ends_with("reddit.com") {
-            return oembed_url_builder(
-                "https://www.reddit.com/oembed",
-                &format!("url={}&format=json", url),
-            );
-        }
-        if host.ends_with("slideshare.net") {
-            return oembed_url_builder(
-                "https://www.slideshare.net/api/oembed/2",
-                &format!("url={}&format=json", url),
-            );
-        }
-        if host.ends_with("ted.com") {
-            return oembed_url_builder(
-                "https://www.ted.com/services/v1/oembed.json",
-                &format!("url={}", url),
-            );
-        }
-        if host.ends_with("tumblr.com") {
-            // Old tumblr api, v2 is latest, but WP uses 1.0
-            return oembed_url_builder(
-                "https://www.tumblr.com/oembed/1.0",
-                &format!("url={}&format=json", url),
-            );
-        }
-        Err(UtilError::new(
-            UtilErrorType::Other,
-            "Link not supported for embedding.".to_string(),
-            None,
-        ))
-    } else {
-        Err(UtilError::new(
+    if parsed_url.host_str().is_none() {
+        return Err(UtilError::new(
             UtilErrorType::Other,
             "Failed to parse host from URL.".to_string(),
             None,
-        ))
+        ));
     }
+    let on_domains = |domains: &[&str]| is_https_url_on_domains(&parsed_url, domains);
+    let encoded_url = percent_encode_component(&url);
+    if on_domains(&["youtu.be", "youtube.com"]) {
+        return oembed_url_builder(
+            "https://www.youtube.com/oembed",
+            &format!("url={encoded_url}&format=json&maxwidth=780&maxheight=440"),
+        );
+    }
+    if on_domains(&["twitter.com"]) {
+        return oembed_url_builder(
+            "https://publish.twitter.com/oembed",
+            &format!("url={encoded_url}&maxwidth=780&maxheight=440"),
+        );
+    }
+    if on_domains(&["soundcloud.com"]) {
+        return oembed_url_builder(
+            "https://soundcloud.com/oembed",
+            &format!("url={encoded_url}&format=json&maxwidth=780&maxheight=440"),
+        );
+    }
+    if is_spotify_url(&parsed_url) {
+        return oembed_url_builder(
+            "https://embed.spotify.com/oembed",
+            &format!("url={encoded_url}&format=json&height=335&width=780"),
+        );
+    }
+    if on_domains(&["flickr.com", "flic.kr"]) {
+        return oembed_url_builder(
+            "https://www.flickr.com/services/oembed",
+            &format!("url={encoded_url}&format=json&maxwidth=780&maxheight=780"),
+        );
+    }
+    if on_domains(&["vimeo.com"]) {
+        let base = require_base_url(base_url.as_deref(), "vimeo")?;
+        return oembed_url_builder(
+            &format!("{}/api/v0/cms/gutenberg/oembed/vimeo", base),
+            &format!("url={encoded_url}"),
+        );
+    }
+    if on_domains(&["menti.com", "mentimeter.com"]) {
+        let base = require_base_url(base_url.as_deref(), "mentimeter")?;
+        return oembed_url_builder(
+            &format!("{}/api/v0/cms/gutenberg/oembed/mentimeter", base),
+            &format!("url={encoded_url}"),
+        );
+    }
+    if on_domains(&["thinglink.com"]) {
+        let base = require_base_url(base_url.as_deref(), "thinglink")?;
+        return oembed_url_builder(
+            &format!("{}/api/v0/cms/gutenberg/oembed/thinglink", base),
+            &format!("url={encoded_url}"),
+        );
+    }
+    if on_domains(&["imgur.com"]) {
+        return oembed_url_builder(
+            "https://api.imgur.com/oembed",
+            &format!("url={encoded_url}&maxwidth=780"),
+        );
+    }
+    if on_domains(&["reddit.com"]) {
+        return oembed_url_builder(
+            "https://www.reddit.com/oembed",
+            &format!("url={encoded_url}&format=json"),
+        );
+    }
+    if on_domains(&["slideshare.net"]) {
+        return oembed_url_builder(
+            "https://www.slideshare.net/api/oembed/2",
+            &format!("url={encoded_url}&format=json"),
+        );
+    }
+    if on_domains(&["ted.com"]) {
+        return oembed_url_builder(
+            "https://www.ted.com/services/v1/oembed.json",
+            &format!("url={encoded_url}"),
+        );
+    }
+    if on_domains(&["tumblr.com"]) {
+        // Old tumblr api, v2 is latest, but WP uses 1.0
+        return oembed_url_builder(
+            "https://www.tumblr.com/oembed/1.0",
+            &format!("url={encoded_url}&format=json"),
+        );
+    }
+    Err(UtilError::new(
+        UtilErrorType::Other,
+        "Link not supported for embedding.".to_string(),
+        None,
+    ))
+}
+
+/// Spotify links are also accepted over plain http.
+fn is_spotify_url(url: &Url) -> bool {
+    let mut as_https = url.clone();
+    as_https.set_scheme("https").is_ok()
+        && is_https_url_on_domains(&as_https, &["open.spotify.com", "play.spotify.com"])
+}
+
+fn require_base_url<'a>(base_url: Option<&'a str>, provider: &str) -> UtilResult<&'a str> {
+    base_url.ok_or_else(|| {
+        UtilError::new(
+            UtilErrorType::Other,
+            format!("base_url is required for {provider} oembed"),
+            None,
+        )
+    })
 }
 
 pub fn mentimeter_oembed_response_builder(
@@ -366,7 +358,7 @@ mod tests {
         assert_eq!(
             url_to_oembed_endpoint("https://youtu.be/dQw4w9WgXcQ".to_string(), None).unwrap(),
             Url::parse(
-                "https://www.youtube.com/oembed?url=https://youtu.be/dQw4w9WgXcQ&format=json&maxwidth=780&maxheight=440"
+                "https://www.youtube.com/oembed?url=https%3A%2F%2Fyoutu%2Ebe%2FdQw4w9WgXcQ&format=json&maxwidth=780&maxheight=440"
             )
             .unwrap()
         )
@@ -376,7 +368,7 @@ mod tests {
         assert_eq!(
             url_to_oembed_endpoint("https://www.youtube.com/watch?v=dQw4w9WgXcQ".to_string(), None)
                 .unwrap(),
-            Url::parse("https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=dQw4w9WgXcQ&format=json&maxwidth=780&maxheight=440").unwrap()
+            Url::parse("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww%2Eyoutube%2Ecom%2Fwatch%3Fv%3DdQw4w9WgXcQ&format=json&maxwidth=780&maxheight=440").unwrap()
         )
     }
     #[test]
@@ -386,7 +378,7 @@ mod tests {
                 "https://www.youtube.com/playlist?list=gYLqDMMh1GEbHf-Q1".to_string(), None
             )
             .unwrap(),
-            Url::parse("https://www.youtube.com/oembed?url=https://www.youtube.com/playlist?list=gYLqDMMh1GEbHf-Q1&format=json&maxwidth=780&maxheight=440").unwrap()
+            Url::parse("https://www.youtube.com/oembed?url=https%3A%2F%2Fwww%2Eyoutube%2Ecom%2Fplaylist%3Flist%3DgYLqDMMh1GEbHf%2DQ1&format=json&maxwidth=780&maxheight=440").unwrap()
         )
     }
     #[test]
@@ -395,14 +387,14 @@ mod tests {
             "http://open.spotify.com/track/298gs9ATwKlQR".to_string(), None
         )
         .unwrap(),
-        Url::parse("https://embed.spotify.com/oembed?url=http://open.spotify.com/track/298gs9ATwKlQR&format=json&height=335&width=780").unwrap())
+        Url::parse("https://embed.spotify.com/oembed?url=http%3A%2F%2Fopen%2Espotify%2Ecom%2Ftrack%2F298gs9ATwKlQR&format=json&height=335&width=780").unwrap())
     }
     #[test]
     fn works_with_flic_kr_com() {
         assert_eq!(
             url_to_oembed_endpoint("https://flic.kr/p/2jJ".to_string(), None).unwrap(),
             Url::parse(
-                "https://www.flickr.com/services/oembed?url=https://flic.kr/p/2jJ&format=json&maxwidth=780&maxheight=780"
+                "https://www.flickr.com/services/oembed?url=https%3A%2F%2Fflic%2Ekr%2Fp%2F2jJ&format=json&maxwidth=780&maxheight=780"
             ).unwrap()
         )
     }

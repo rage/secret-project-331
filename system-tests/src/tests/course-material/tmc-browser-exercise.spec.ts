@@ -81,7 +81,10 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
 
   await test.step("Test runs the exercise's tests in the browser", async () => {
     await frame.getByRole("button", { name: "Test" }).click()
-    await expect(frame.getByText(/^All tests passed\./)).toBeVisible({ timeout: 30_000 })
+    // Scoped to the panel: the live region repeats the summary for screen readers.
+    await expect(
+      frame.getByRole("region", { name: "Test results" }).getByText(/^All tests passed\./),
+    ).toBeVisible({ timeout: 30_000 })
     await expect(frame.getByText("Failed", { exact: true })).toHaveCount(0)
     await expect(page.getByRole("button", { name: "Submit" })).toHaveAttribute(
       "aria-disabled",

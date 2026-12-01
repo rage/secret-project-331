@@ -1,7 +1,7 @@
 import "@/util/monacoLoader"
 import { css, cx } from "@emotion/css"
 import { Editor, type OnMount } from "@monaco-editor/react"
-import React, { useEffect, useId, useMemo, useRef, useState } from "react"
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -18,9 +18,24 @@ const VERTICAL_PADDING_PX = 12
 
 const clampHeight = (heightPx: number) => Math.min(MAX_HEIGHT_PX, Math.max(MIN_HEIGHT_PX, heightPx))
 
-/** The content height before Monaco has measured it, so the editor does not grow once it loads. */
-const estimateHeight = (contents: string) =>
-  clampHeight(contents.split("\n").length * LINE_HEIGHT_PX + 2 * VERTICAL_PADDING_PX)
+/** Monaco at 14 px: a monospace character's advance, and the line numbers and margin before the text. */
+const CHAR_WIDTH_PX = 8.4
+const GUTTER_WIDTH_PX = 50
+
+/**
+ * The content height before Monaco has measured it, so the editor does not jump once it loads.
+ * `widthPx` is the editor's width; without it, long lines are counted as not wrapping.
+ */
+const estimateHeight = (contents: string, widthPx?: number) => {
+  const charsPerRow =
+    widthPx === undefined
+      ? Infinity
+      : Math.max(1, Math.floor((widthPx - GUTTER_WIDTH_PX) / CHAR_WIDTH_PX))
+  const rows = contents
+    .split("\n")
+    .reduce((total, line) => total + Math.max(1, Math.ceil(line.length / charsPerRow)), 0)
+  return clampHeight(rows * LINE_HEIGHT_PX + 2 * VERTICAL_PADDING_PX)
+}
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
@@ -71,6 +86,15 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
   const contentsRef = useRef(contents)
   contentsRef.current = contents
 
+  const regionRef = useRef<HTMLDivElement>(null)
+  // Before Monaco loads, re-estimate with the real width so wrapped lines are counted too.
+  useLayoutEffect(() => {
+    const widthPx = regionRef.current?.clientWidth
+    if (widthPx && !editorRef.current) {
+      setHeightPx(estimateHeight(contentsRef.current, widthPx))
+    }
+  }, [])
+
   // The editor is uncontrolled: the wrapper's `value` sync pushes no undo stop before its edit, so
   // Ctrl+Z after a reset would also drop the student's last typing.
   useEffect(() => {
@@ -96,6 +120,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
   return (
     <div>
       <div
+        ref={regionRef}
         className={cx(
           regionCss,
           css`

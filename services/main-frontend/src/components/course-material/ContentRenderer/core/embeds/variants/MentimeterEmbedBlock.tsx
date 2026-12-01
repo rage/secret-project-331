@@ -2,19 +2,19 @@
 
 import { css } from "@emotion/css"
 import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
 import { getCourseMaterialMentimeterOembed } from "@/generated/course-material-api/sdk.generated"
 import type { CourseMaterialOEmbedResponse } from "@/generated/course-material-api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
-import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
+import { LoadingRegion } from "@/shared-module/components"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
+
+import { EmbedFetchError } from "../EmbedFetchError"
 
 export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
   const [embedHtml, setEmbedHtml] = useState<string | undefined>(undefined)
   const [fetching, setFetching] = useState(true)
-  const { t } = useTranslation()
   useEffect(() => {
     const fetchEmbed = async () => {
       try {
@@ -28,8 +28,6 @@ export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribu
             setEmbedHtml(response.html)
           }
         }
-      } catch {
-        // Falls through to the error notice below.
       } finally {
         setFetching(false)
       }
@@ -87,12 +85,7 @@ export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribu
         </figure>
       )}
       {!embedHtml && !fetching && (
-        <ErrorNotice
-          error={t("could-not-fetch-embed", {
-            provider: props.providerNameSlug,
-            url: props.url ?? "undefined",
-          })}
-        />
+        <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
       )}
     </>
   )

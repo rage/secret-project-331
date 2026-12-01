@@ -27,6 +27,9 @@ pub struct OEmbedRequest {
     pub url: String,
 }
 
+const MENTIMETER_DOMAINS: &[&str] = &["menti.com", "mentimeter.com"];
+const THINGLINK_DOMAINS: &[&str] = &["thinglink.com"];
+
 // https://github.com/WordPress/wordpress-develop/blob/master/src/wp-includes/class-wp-oembed.php
 pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResult<Url> {
     let parsed_url = Url::parse(url.as_str())?;
@@ -37,7 +40,6 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             None,
         ));
     }
-    // http is accepted for routing: the URL only goes to the provider, which canonicalises it.
     let on_domains = |domains: &[&str]| is_web_url_on_domains(&parsed_url, domains);
     let encoded_url = percent_encode_component(&url);
     if on_domains(&["youtu.be", "youtube.com"]) {
@@ -77,14 +79,14 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             &format!("url={encoded_url}"),
         );
     }
-    if on_domains(&["menti.com", "mentimeter.com"]) {
+    if on_domains(MENTIMETER_DOMAINS) {
         let base = require_base_url(base_url.as_deref(), "mentimeter")?;
         return oembed_url_builder(
             &format!("{}/api/v0/cms/gutenberg/oembed/mentimeter", base),
             &format!("url={encoded_url}"),
         );
     }
-    if on_domains(&["thinglink.com"]) {
+    if on_domains(THINGLINK_DOMAINS) {
         let base = require_base_url(base_url.as_deref(), "thinglink")?;
         return oembed_url_builder(
             &format!("{}/api/v0/cms/gutenberg/oembed/thinglink", base),
@@ -122,11 +124,7 @@ pub fn url_to_oembed_endpoint(url: String, base_url: Option<String>) -> UtilResu
             &format!("url={encoded_url}&format=json"),
         );
     }
-    Err(UtilError::new(
-        UtilErrorType::Other,
-        "Link not supported for embedding.".to_string(),
-        None,
-    ))
+    Err(unsupported_link_error())
 }
 
 fn require_base_url<'a>(base_url: Option<&'a str>, provider: &str) -> UtilResult<&'a str> {
@@ -150,7 +148,7 @@ pub fn mentimeter_oembed_response_builder(
             Some(e.into()),
         )
     })?;
-    ensure_https_on_domains(&mut parsed_url, &["menti.com", "mentimeter.com"])?;
+    ensure_https_on_domains(&mut parsed_url, MENTIMETER_DOMAINS)?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -196,7 +194,7 @@ pub fn thinglink_oembed_response_builder(
             Some(e.into()),
         )
     })?;
-    ensure_https_on_domains(&mut parsed_url, &["thinglink.com"])?;
+    ensure_https_on_domains(&mut parsed_url, THINGLINK_DOMAINS)?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -330,12 +328,16 @@ fn ensure_https_on_domains(url: &mut Url, domains: &[&str]) -> UtilResult<()> {
     if is_web_url_on_domains(url, domains) && url.set_scheme("https").is_ok() {
         Ok(())
     } else {
-        Err(UtilError::new(
-            UtilErrorType::Other,
-            "Link not supported for embedding.".to_string(),
-            None,
-        ))
+        Err(unsupported_link_error())
     }
+}
+
+fn unsupported_link_error() -> UtilError {
+    UtilError::new(
+        UtilErrorType::Other,
+        "Link not supported for embedding.".to_string(),
+        None,
+    )
 }
 
 fn oembed_url_builder(url: &str, query_params: &str) -> UtilResult<Url> {

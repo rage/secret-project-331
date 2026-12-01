@@ -1,11 +1,11 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { useTranslation } from "react-i18next"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
-import { ErrorNotice } from "@/shared-module/components"
 import { httpsUrlOnDomainsOrNull } from "@/utils/httpsUrl"
+
+import { EmbedFetchError } from "../EmbedFetchError"
 
 const TWEET_DOMAINS = ["twitter.com", "x.com"]
 const TWEET_EMBED_PAGE = "https://platform.twitter.com/embed/Tweet.html"
@@ -13,22 +13,15 @@ const TWEET_EMBED_PAGE = "https://platform.twitter.com/embed/Tweet.html"
 /** The numeric id after `/status/` in a tweet link such as `https://x.com/user/status/20`. */
 const tweetIdOrNull = (url: string | undefined): string | null => {
   const segments = httpsUrlOnDomainsOrNull(url, TWEET_DOMAINS)?.pathname.split("/") ?? []
-  const id = segments[segments.indexOf("status") + 1]
-  return segments.includes("status") && id && /^\d+$/.test(id) ? id : null
+  const statusIndex = segments.indexOf("status")
+  const id = statusIndex >= 0 ? segments[statusIndex + 1] : undefined
+  return id && /^\d+$/.test(id) ? id : null
 }
 
 export const TwitterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
-  const { t } = useTranslation()
   const tweetId = tweetIdOrNull(props.url)
   if (!tweetId) {
-    return (
-      <ErrorNotice
-        error={t("could-not-fetch-embed", {
-          provider: props.providerNameSlug,
-          url: props.url ?? "undefined",
-        })}
-      />
-    )
+    return <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
   }
 
   return (

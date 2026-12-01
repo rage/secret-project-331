@@ -15,8 +15,7 @@ export const httpsUrlOrNull = (url: string | null | undefined): string | null =>
 
 /**
  * `url` parsed and upgraded to `https:` when it is an `http:` or `https:` URL on one of `domains`
- * or their subdomains, otherwise null. For embeds that may load only from a known provider; http
- * is accepted because older saved links use it.
+ * or their subdomains, otherwise null. For embeds that may load only from a known provider.
  */
 export const httpsUrlOnDomainsOrNull = (
   url: string | null | undefined,

@@ -18,6 +18,8 @@ import type { AnswerBrowserExerciseProps } from "./types"
 
 type OutputKind = "run" | "test"
 
+const LIVE_REGION_ELEMENT = "div"
+
 const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerciseProps>> = ({
   publicSpec,
   initialState,
@@ -191,7 +193,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           )}
         </OutputPanel>
       )}
-      <VisuallyHidden elementType="div" role="status">
+      <VisuallyHidden elementType={LIVE_REGION_ELEMENT} role="status">
         {announcement}
       </VisuallyHidden>
     </div>

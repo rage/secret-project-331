@@ -1,6 +1,5 @@
 import i18next from "i18next"
 
-import type { MessageKey } from "../../common/src/generated/errors-api"
 import "../tests/test-i18n"
 import { normalizeErrorForDisplay } from "../src/lib/errors/normalizeErrorForDisplay"
 
@@ -15,7 +14,7 @@ class FakeAppApiError extends Error {
   public kind = "api"
   public status: number | null = null
   public requestId: string | null = null
-  public messageKey: MessageKey | null = null
+  public messageKey: string | object | null = null
   public type: string | null = null
   public code: string | null = null
   public userMessage: string | null = null

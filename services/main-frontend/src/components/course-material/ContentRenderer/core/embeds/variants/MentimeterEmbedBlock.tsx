@@ -1,44 +1,30 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { useEffect, useState } from "react"
+import { skipToken, useQuery } from "@tanstack/react-query"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
 import { getCourseMaterialMentimeterOembed } from "@/generated/course-material-api/sdk.generated"
-import type { CourseMaterialOEmbedResponse } from "@/generated/course-material-api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { LoadingRegion } from "@/shared-module/components"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
 
 import { EmbedFetchError } from "../EmbedFetchError"
 
+const MENTIMETER_OEMBED_QUERY_KEY = "courseMaterialMentimeterOembed"
+
 export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
-  const [embedHtml, setEmbedHtml] = useState<string | undefined>(undefined)
-  const [fetching, setFetching] = useState(true)
-  useEffect(() => {
-    const fetchEmbed = async () => {
-      try {
-        if (props.url) {
-          const response: CourseMaterialOEmbedResponse = await getCourseMaterialMentimeterOembed({
-            query: {
-              url: props.url,
-            },
-          })
-          if (response.html) {
-            setEmbedHtml(response.html)
-          }
-        }
-      } finally {
-        setFetching(false)
-      }
-    }
-    fetchEmbed()
+  const url = props.url
+  const oembed = useQuery({
+    queryKey: [MENTIMETER_OEMBED_QUERY_KEY, url] as const,
+    queryFn: url ? () => getCourseMaterialMentimeterOembed({ query: { url } }) : skipToken,
   })
+  const embedHtml = oembed.data?.html
 
   return (
     <>
-      {fetching && <LoadingRegion />}
-      {embedHtml && !fetching && (
+      {oembed.isLoading && <LoadingRegion />}
+      {embedHtml && (
         <figure
           className={css`
             position: relative;
@@ -84,7 +70,7 @@ export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribu
           ></figcaption>
         </figure>
       )}
-      {!embedHtml && !fetching && (
+      {!embedHtml && !oembed.isLoading && (
         <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
       )}
     </>

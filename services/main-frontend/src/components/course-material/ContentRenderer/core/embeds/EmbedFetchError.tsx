@@ -14,10 +14,11 @@ export const EmbedFetchError: React.FC<EmbedFetchErrorProps> = ({ providerNameSl
   const { t } = useTranslation()
   return (
     <ErrorNotice
-      error={t("could-not-fetch-embed", {
-        provider: providerNameSlug,
-        url: url ?? "undefined",
-      })}
+      error={
+        url
+          ? t("could-not-fetch-embed", { provider: providerNameSlug, url })
+          : t("error-cannot-render-dynamic-content-missing-url")
+      }
     />
   )
 }

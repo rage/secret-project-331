@@ -1,7 +1,7 @@
 "use client"
 
 import styled from "@emotion/styled"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration, parseISO } from "date-fns"
 import type { TFunction } from "i18next"
 import { useAtomValue } from "jotai"
@@ -114,6 +114,7 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
   const now = useTime()
   const materialInstance = useAtomValue(materialInstanceAtom)
   const courseInstanceId = materialInstance?.id
+  const queryClient = useQueryClient()
 
   const getPageRoutingData = useQuery({
     queryKey: [`pages-${chapterId}-page-routing-data`, currentPageId],
@@ -215,9 +216,14 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
               </ChapterProgress>
             )}
             <NextSectionLink
-              key={currentPageId}
               {...nextPageProps}
-              onPageReadChange={(checked) => updatePageReadStatusMutation.mutateAsync(checked)}
+              onPageReadChange={async (checked) => {
+                await updatePageReadStatusMutation.mutateAsync(checked)
+
+                await queryClient.invalidateQueries({
+                  queryKey: [`pages-${chapterId}-page-routing-data`, currentPageId],
+                })
+              }}
               isUpdatingPageReadStatus={updatePageReadStatusMutation.isPending}
             />
           </>

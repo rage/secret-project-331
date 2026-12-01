@@ -12,6 +12,7 @@ pub mod file_store;
 pub mod folder_checksum;
 pub mod futures;
 pub mod http;
+pub mod https_url;
 pub mod icu4x;
 pub mod ip_to_country;
 pub mod json_schema_types;

@@ -13,10 +13,9 @@ export const extractPlainTextFromHtml = (html: string): string => {
     return ""
   }
 
-  if (typeof window !== "undefined" && typeof document !== "undefined") {
-    const element = document.createElement("div")
-    element.innerHTML = html
-    return element.textContent || element.innerText || ""
+  if (typeof DOMParser !== "undefined") {
+    // An inert document: parsing into a live element would load images and run event handlers.
+    return new DOMParser().parseFromString(html, "text/html").body.textContent ?? ""
   }
 
   return html.replaceAll(/<[^>]+>/g, "")

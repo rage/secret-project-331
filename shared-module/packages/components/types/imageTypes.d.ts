@@ -6,9 +6,8 @@ declare module "*.svg" {
   export default ReactComponent
 }
 declare module "*.png" {
-  import type { ReactNode } from "react"
+  import type ReactNode from "react"
   // oxlint-disable-next-line typescript/no-explicit-any
-  const content: React.ReactNode
-  export default content
+  const content: ReactNode
   export default content
 }

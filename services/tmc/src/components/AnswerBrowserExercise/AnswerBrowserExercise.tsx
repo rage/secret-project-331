@@ -130,8 +130,11 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           isRunning={isRunning}
           // Run and Test share one Python worker, so neither may start while the other is busy.
           runDisabled={test.testInProgress}
-          testDisabled={isRunning || !canTest}
+          testDisabled={!canTest}
           testInProgress={test.testInProgress}
+          testBusyReason={
+            test.testInProgress ? t("running-tests") : isRunning ? t("running") : null
+          }
           testUnavailable={!canTest}
           testButtonRef={testButtonRef}
           onRun={() => {

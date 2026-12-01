@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { readFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 
 import { loadPyodide, type PyodideAPI } from "pyodide"
@@ -116,12 +117,16 @@ describe("Run", () => {
 })
 
 /** Runs the fixture's browser tests the way the worker's Test does. */
-async function runBrowserTests(studentCode: string) {
-  const built = await buildBrowserTestScript(FIXTURE)
+async function runBrowserTests(studentCode: string, fixture = FIXTURE) {
+  const built = await buildBrowserTestScript(fixture)
   if (!("script" in built)) {
     throw new Error(built.error)
   }
-  const script = getPythonBrowserTestAdapter().buildScript(built.script, studentCode)
+  const script = getPythonBrowserTestAdapter().buildScript(
+    built.script,
+    studentCode,
+    "src/hello_name.py",
+  )
   const lines: string[] = []
   pyodide.setStdout({ batched: (line) => lines.push(line) })
   await pyodide.runPythonAsync(script, { globals: pyodide.toPy({}) })
@@ -158,5 +163,31 @@ describe("Test", () => {
     const [result] = (await runBrowserTests("# Write your solution here\n")).testResults
     expect(result?.name).toBe("HelloNameTest: test_greets_by_name")
     expect(result?.exception.length).toBeGreaterThan(0)
+  })
+
+  it("names the student's file in the frames of an error raised in the student's code", async () => {
+    const fixture = mkdtempSync(path.join(tmpdir(), "tmc-fixture-"))
+    try {
+      cpSync(FIXTURE, fixture, { recursive: true })
+      writeFileSync(
+        path.join(fixture, "test", "test_hello_name.py"),
+        [
+          "import unittest",
+          "from tmc import points",
+          "from tmc.utils import load_module",
+          "",
+          '@points("1.1")',
+          "class HelloNameTest(unittest.TestCase):",
+          "    def test_greeting(self):",
+          '        self.assertEqual(load_module("src.hello_name").greeting(), "Hello")',
+          "",
+        ].join("\n"),
+      )
+      const [result] = (await runBrowserTests("def greeting():\n    return 1 / 0\n", fixture))
+        .testResults
+      expect(result?.exception.join("")).toContain('File "src/hello_name.py", line 2, in greeting')
+    } finally {
+      rmSync(fixture, { recursive: true, force: true })
+    }
   })
 })

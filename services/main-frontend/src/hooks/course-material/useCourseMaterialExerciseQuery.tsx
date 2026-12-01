@@ -10,10 +10,11 @@ import {
 import type { CourseMaterialExercise } from "@/generated/course-material-api/types.generated"
 
 /**
- * How long to keep polling an automatic grading that stays pending: a remote sandbox can take
- * tens of minutes when busy, and the host fails a grading still pending after an hour.
+ * The host fails a grading still pending after an hour. Polling goes on past that, slowly, so the
+ * failed result arrives and re-enables Try again, which stays disabled while a grading is pending.
  */
-const GRADING_POLL_LIMIT_MS = 60 * 60 * 1000
+const HOST_GRADING_DEADLINE_MS = 60 * 60 * 1000
+const POLL_PAST_DEADLINE_MS = 5 * 60 * 1000
 /** After this, a pending grading is waiting on busy or resent sandboxes, so polls slow down. */
 const SLOW_POLL_AFTER_MS = 5 * 60 * 1000
 
@@ -39,13 +40,12 @@ function pendingGradingKey(exercise: CourseMaterialExercise | undefined): string
 }
 
 /**
- * Milliseconds until the next refetch while a grading has been pending for `pendingForMs`, or
- * false once it is time to give up. Most gradings finish within seconds, so the first polls are
- * close together.
+ * Milliseconds until the next refetch while a grading has been pending for `pendingForMs`. Most
+ * gradings finish within seconds, so the first polls are close together.
  */
-export function gradingPollDelay(pendingForMs: number): number | false {
-  if (pendingForMs >= GRADING_POLL_LIMIT_MS) {
-    return false
+export function gradingPollDelay(pendingForMs: number): number {
+  if (pendingForMs >= HOST_GRADING_DEADLINE_MS) {
+    return POLL_PAST_DEADLINE_MS
   }
   if (pendingForMs < 1000) {
     return 1000
@@ -72,7 +72,7 @@ const useCourseMaterialExerciseQuery = (
   showExercise: boolean,
   pollPendingGrading = false,
 ) => {
-  // Keyed by the pending gradings, so giving up on them lasts across re-renders until a new submission.
+  // Keyed by the pending gradings, so a new submission restarts the fast polls.
   const pendingRef = useRef<{ key: string; since: number } | null>(null)
   const getCourseMaterialExercise = useQuery({
     ...getCourseMaterialExerciseOptions({

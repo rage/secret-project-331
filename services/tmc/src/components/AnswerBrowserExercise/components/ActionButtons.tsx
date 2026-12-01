@@ -4,6 +4,7 @@ import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/shared-module/components/components/Button"
+import { Spinner } from "@/shared-module/components/components/Spinner"
 
 import { hintCss } from "../styles"
 
@@ -23,8 +24,14 @@ interface ActionButtonsProps {
   /** Loading Python or running the program: Run turns into Stop. */
   isRunning: boolean
   runDisabled: boolean
+  /** The tests cannot run on this file at all. */
   testDisabled: boolean
   testInProgress: boolean
+  /**
+   * Why Test is unavailable for now (a run or a test in progress). It stays focusable then, so
+   * pressing it keeps keyboard focus and the host can still focus it when sending is blocked.
+   */
+  testBusyReason: string | null
   /** The exercise has no browser tests this file can run. */
   testUnavailable: boolean
   onRun: () => void
@@ -57,8 +64,9 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
           ref={p.testButtonRef}
           variant="secondary"
           size="small"
+          icon={p.testInProgress ? <Spinner size="sm" /> : undefined}
           disabled={p.testDisabled}
-          isLoading={p.testInProgress}
+          disabledReason={p.testBusyReason ?? undefined}
           onPress={p.onTest}
           data-testid="test-btn"
           {...(p.testUnavailable ? { "aria-describedby": unavailableHintId } : {})}

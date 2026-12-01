@@ -86,7 +86,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
       <div className={cx(isOutdated && outdatedCss)}>
         <TestResultList results={results} />
       </div>
-      {!isOutdated && !allPassed && (
+      {!isOutdated && !allPassed && sendGate !== "untested" && (
         <div className={sendAnywayCss}>
           {sendGate === "tests-failed" ? (
             <Button variant="tertiary" size="small" onPress={onAllowSendingAnyway}>

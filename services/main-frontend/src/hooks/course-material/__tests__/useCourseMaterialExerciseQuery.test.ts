@@ -51,7 +51,8 @@ describe("gradingPollDelay", () => {
     expect(gradingPollDelay(59 * 60 * 1000)).toBe(30_000)
   })
 
-  it("gives up once the host would have failed the grading", () => {
-    expect(gradingPollDelay(60 * 60 * 1000)).toBe(false)
+  it("keeps polling every five minutes past the host's deadline, to fetch the failed grading", () => {
+    expect(gradingPollDelay(60 * 60 * 1000)).toBe(5 * 60 * 1000)
+    expect(gradingPollDelay(3 * 60 * 60 * 1000)).toBe(5 * 60 * 1000)
   })
 })

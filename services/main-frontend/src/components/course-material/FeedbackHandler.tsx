@@ -88,14 +88,20 @@ const FeedbackHandler: React.FC<React.PropsWithChildren<Props>> = ({
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [isFocusInIframe, setIsFocusInIframe] = useState(false)
 
-  // Focus moving into an iframe blurs the window and makes the iframe the active element.
+  // Focus moving into an iframe blurs the window and makes the iframe the active element; Firefox
+  // does the latter only after the blur event, hence the deferred check.
   useEffect(() => {
     const update = () => setIsFocusInIframe(document.activeElement instanceof HTMLIFrameElement)
-    window.addEventListener("blur", update)
+    let blurTimeout: ReturnType<typeof setTimeout> | undefined
+    const updateAfterBlur = () => {
+      blurTimeout = setTimeout(update)
+    }
+    window.addEventListener("blur", updateAfterBlur)
     window.addEventListener("focus", update)
     document.addEventListener("focusin", update)
     return () => {
-      window.removeEventListener("blur", update)
+      clearTimeout(blurTimeout)
+      window.removeEventListener("blur", updateAfterBlur)
       window.removeEventListener("focus", update)
       document.removeEventListener("focusin", update)
     }

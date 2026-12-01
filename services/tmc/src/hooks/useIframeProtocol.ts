@@ -9,7 +9,6 @@ import { v4 } from "uuid"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
-import type { RunResult } from "@/tmc/cli"
 import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
 import { packAnswerArchive } from "@/util/canonicalArchive"
 import type { ExerciseTaskSubmission } from "@/util/exerciseServiceApi"
@@ -149,7 +148,6 @@ export function useIframeProtocol() {
   }
 
   const [state, setState] = useState<ExerciseIframeState | null>(null)
-  const [testRequestResponse, setTestRequestResponse] = useState<RunResult | null>(null)
   const [fileUploadResponse, setFileUploadResponse] = useState<UploadResultMessage | null>(null)
   const [archiveError, setArchiveError] = useState<AnswerArchiveError | null>(null)
   const [saveAttempt, setSaveAttempt] = useState(0)
@@ -335,12 +333,13 @@ export function useIframeProtocol() {
           return oldState
         })
       } else if (messageData.message === "test-results") {
-        setTestRequestResponse(messageData.test_result as RunResult)
+        // Answers are tested in the browser; the host's test service is not used.
       } else if (messageData.message === "focus-first-invalid") {
         setFocusFirstInvalidRequest((request) => request + 1)
       } else if (messageData.message === "set-language") {
         document.documentElement.lang = messageData.data
-        void changeLanguage(messageData.data)
+        // Re-posts the state so the host shows why sending is blocked in the new language.
+        void changeLanguage(messageData.data).then(() => setStateAndSend(messagePort, (s) => s))
       } else {
         logError("Unexpected message from parent")
       }
@@ -399,7 +398,6 @@ export function useIframeProtocol() {
   return {
     port,
     state,
-    testRequestResponse,
     fileUploadResponse,
     archiveError,
     retryArchiveOperation: () => {

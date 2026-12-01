@@ -14,8 +14,9 @@ export type BuildBrowserTestScriptResult = { script: string } | { error: string 
  *
  * Contract:
  * - Input: template dir with test/ and tmc/ containing .py files.
- * - Output script expects __webeditor_user_code_b64 (base64-encoded user code) to be defined
- *   when run in Pyodide; it prints a single JSON line (RunResult) on the last line of stdout.
+ * - Output script expects __webeditor_user_code_b64 (base64-encoded user code), and optionally
+ *   __webeditor_user_code_path_b64 (its path), to be defined when run in Pyodide; it prints a
+ *   single JSON line (RunResult) on the last line of stdout.
  * - For other languages, add a separate builder and call it from the public-spec route.
  *
  * Returns { script } on success or { error } when the template is missing test/tmc or patching fails.
@@ -202,10 +203,10 @@ function patchTmcUtilsPy(source: string): string {
   let reloadModuleFound = false
 
   const defLoadModule = ` from types import ModuleType
- from tmc_webeditor import code
+ from tmc_webeditor import code, path
  mod = ModuleType("editorcontent")
  try:
-   exec(code, mod.__dict__)
+   exec(compile(code, path, "exec"), mod.__dict__)
  except Exception as e:
    return AssertionError(e)
  return mod
@@ -350,6 +351,12 @@ def __wrap_import(module_name, code):
 _tmc_webeditor_mod = ModuleType("tmc_webeditor")
 sys.modules["tmc_webeditor"] = _tmc_webeditor_mod
 _tmc_webeditor_mod.code = base64.b64decode(__webeditor_user_code_b64).decode("utf-8")
+# Names the student's frames in tracebacks; scripts run by an older client lack it.
+_tmc_webeditor_mod.path = (
+  base64.b64decode(globals()["__webeditor_user_code_path_b64"]).decode("utf-8")
+  if "__webeditor_user_code_path_b64" in globals()
+  else "<student>"
+)
 
 __wrap_import("tmc_hmac_writer", ${stringifyPythonCode(patchTmcFile(tmcHmacWriter, tmcFiles))})
 __wrap_import("tmc_points", ${stringifyPythonCode(patchTmcFile(tmcPoints, tmcFiles))})

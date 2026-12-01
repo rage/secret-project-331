@@ -6,13 +6,14 @@ use url::Url;
 use utoipa::ToSchema;
 
 use crate::{
-    exams, exercise_reset_logs,
+    course_module_completions, course_modules, exams, exercise_reset_logs,
     exercise_service_info::ExerciseServiceInfoApi,
     exercise_slide_submissions::{
         ExerciseSlideSubmission, get_exercise_slide_submission_counts_for_exercise_user,
     },
     exercise_slides::{self, CourseMaterialExerciseSlide},
     exercise_tasks,
+    library::progressing,
     peer_or_self_review_configs::CourseMaterialPeerOrSelfReviewConfig,
     peer_or_self_review_question_submissions::PeerOrSelfReviewQuestionSubmission,
     peer_or_self_review_questions::PeerOrSelfReviewQuestion,
@@ -1333,6 +1334,76 @@ WHERE user_exercise_state_id IN (
     Ok(successful_resets)
 }
 
+/// A completion deleted alongside an exercise reset, with what the teacher should know about it.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, ToSchema)]
+pub struct CompletionDeletedInReset {
+    pub user_id: Uuid,
+    pub course_module_id: Uuid,
+    /// None for the default module.
+    pub course_module_name: Option<String>,
+    /// The user meets the module's automatic completion requirements even after the reset, so the
+    /// completion will be granted again.
+    pub still_eligible_for_automatic_completion: bool,
+    /// The completion has reached a study registry, or may have because the student has started
+    /// registering it. Deleting it here does not remove it from the registry.
+    pub possibly_registered_to_study_registry: bool,
+}
+
+/// [`reset_exercises_for_selected_users`] that also deletes each user's automatic completions for
+/// the course modules of their reset exercises.
+pub async fn reset_exercises_and_delete_completions_for_selected_users(
+    conn: &mut PgConnection,
+    users_and_exercises: &[(Uuid, Vec<Uuid>)],
+    reset_by: Uuid,
+    course_id: Uuid,
+    reason: Option<String>,
+) -> ModelResult<(Vec<(Uuid, Vec<Uuid>)>, Vec<CompletionDeletedInReset>)> {
+    let mut tx = conn.begin().await?;
+    let successful_resets = reset_exercises_for_selected_users(
+        &mut tx,
+        users_and_exercises,
+        Some(reset_by),
+        course_id,
+        reason.clone(),
+    )
+    .await?;
+
+    let mut deleted_completions = Vec::new();
+    for (user_id, exercise_ids) in &successful_resets {
+        let deleted = course_module_completions::delete_automatic_completions_for_exercise_modules(
+            &mut tx,
+            *user_id,
+            course_id,
+            exercise_ids,
+            reset_by,
+            reason.as_deref(),
+        )
+        .await?;
+        for completion in deleted {
+            let course_module =
+                course_modules::get_by_id(&mut tx, completion.course_module_id).await?;
+            // Checked after the reset so that it reflects the points the user has left.
+            let still_eligible_for_automatic_completion =
+                progressing::user_is_eligible_for_automatic_completion(
+                    &mut tx,
+                    &course_module,
+                    *user_id,
+                )
+                .await?;
+            deleted_completions.push(CompletionDeletedInReset {
+                user_id: *user_id,
+                course_module_id: course_module.id,
+                course_module_name: course_module.name,
+                still_eligible_for_automatic_completion,
+                possibly_registered_to_study_registry: completion
+                    .possibly_registered_to_study_registry,
+            });
+        }
+    }
+    tx.commit().await?;
+    Ok((successful_resets, deleted_completions))
+}
+
 pub async fn reset_progress_by_course_id_user_ids_and_exercise_ids(
     conn: &mut PgConnection,
     course_id: Uuid,
@@ -1575,6 +1646,8 @@ mod test {
     use crate::{
         chapters,
         course_instance_enrollments::{self, NewCourseInstanceEnrollment},
+        course_module_completions::{CourseModuleCompletionGranter, NewCourseModuleCompletion},
+        course_modules::{AutomaticCompletionRequirements, CompletionPolicy},
         courses,
         exercise_service_info::{self, PathInfo},
         exercise_services::{self, ExerciseServiceNewOrUpdate},
@@ -1817,5 +1890,209 @@ mod test {
         .unwrap();
 
         assert_eq!(status, Some(ChapterLockingStatus::Unlocked));
+    }
+
+    async fn insert_completion(
+        conn: &mut PgConnection,
+        course_id: Uuid,
+        course_module_id: Uuid,
+        user_id: Uuid,
+        granter: CourseModuleCompletionGranter,
+    ) -> Uuid {
+        course_module_completions::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &NewCourseModuleCompletion {
+                course_id,
+                course_module_id,
+                user_id,
+                completion_date: Utc::now(),
+                completion_registration_attempt_date: None,
+                completion_language: "en-US".to_string(),
+                eligible_for_ects: true,
+                email: "student@example.com".to_string(),
+                grade: None,
+                passed: true,
+            },
+            granter,
+        )
+        .await
+        .unwrap()
+        .id
+    }
+
+    async fn set_points_threshold(
+        conn: &mut PgConnection,
+        course_module_id: Uuid,
+        number_of_points_treshold: i32,
+    ) {
+        course_modules::update_automatic_completion_status(
+            conn,
+            course_module_id,
+            &CompletionPolicy::Automatic(AutomaticCompletionRequirements {
+                course_module_id,
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: Some(number_of_points_treshold),
+                requires_exam: false,
+            }),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn resetting_with_completions_deletes_only_automatic_completions() {
+        insert_data!(
+            :tx,
+            user: user_id,
+            org: _organization_id,
+            course: course_id,
+            instance: _course_instance,
+            :course_module,
+            chapter: _chapter_id,
+            page: _page_id,
+            exercise: exercise_id,
+            slide: _exercise_slide_id,
+            task: _exercise_task_id
+        );
+        set_points_threshold(tx.as_mut(), course_module.id, 1).await;
+        let automatic = insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::Automatic,
+        )
+        .await;
+        let manual = insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::User(user_id),
+        )
+        .await;
+
+        let (_resets, deleted) = reset_exercises_and_delete_completions_for_selected_users(
+            tx.as_mut(),
+            &[(user_id, vec![exercise_id])],
+            user_id,
+            course_id,
+            Some("test-reset".to_string()),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            deleted,
+            vec![CompletionDeletedInReset {
+                user_id,
+                course_module_id: course_module.id,
+                course_module_name: course_module.name.clone(),
+                still_eligible_for_automatic_completion: false,
+                possibly_registered_to_study_registry: false,
+            }]
+        );
+        let remaining = course_module_completions::get_all_by_course_id_and_user_id(
+            tx.as_mut(),
+            course_id,
+            user_id,
+        )
+        .await
+        .unwrap();
+        assert_eq!(remaining.iter().map(|c| c.id).collect::<Vec<_>>(), [manual]);
+        let logged = sqlx::query_scalar!(
+            "SELECT course_module_completion_id FROM course_module_completion_deletion_logs WHERE user_id = $1 AND deleted_by = $1",
+            user_id
+        )
+        .fetch_all(&mut **tx.as_mut())
+        .await
+        .unwrap();
+        assert_eq!(logged, [automatic]);
+    }
+
+    #[tokio::test]
+    async fn resetting_with_completions_tells_when_user_is_still_eligible() {
+        insert_data!(
+            :tx,
+            user: user_id,
+            org: _organization_id,
+            course: course_id,
+            instance: _course_instance,
+            :course_module,
+            chapter: _chapter_id,
+            page: _page_id,
+            exercise: exercise_id,
+            slide: _exercise_slide_id,
+            task: _exercise_task_id
+        );
+        set_points_threshold(tx.as_mut(), course_module.id, 0).await;
+        insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::Automatic,
+        )
+        .await;
+
+        let (_resets, deleted) = reset_exercises_and_delete_completions_for_selected_users(
+            tx.as_mut(),
+            &[(user_id, vec![exercise_id])],
+            user_id,
+            course_id,
+            Some("test-reset".to_string()),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(deleted.len(), 1);
+        assert!(deleted[0].still_eligible_for_automatic_completion);
+    }
+
+    #[tokio::test]
+    async fn resetting_with_completions_flags_registration_started_by_student() {
+        insert_data!(
+            :tx,
+            user: user_id,
+            org: _organization_id,
+            course: course_id,
+            instance: _course_instance,
+            :course_module,
+            chapter: _chapter_id,
+            page: _page_id,
+            exercise: exercise_id,
+            slide: _exercise_slide_id,
+            task: _exercise_task_id
+        );
+        set_points_threshold(tx.as_mut(), course_module.id, 1).await;
+        let completion_id = insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::Automatic,
+        )
+        .await;
+        course_module_completions::update_completion_registration_attempt_date(
+            tx.as_mut(),
+            completion_id,
+            Utc::now(),
+        )
+        .await
+        .unwrap();
+
+        let (_resets, deleted) = reset_exercises_and_delete_completions_for_selected_users(
+            tx.as_mut(),
+            &[(user_id, vec![exercise_id])],
+            user_id,
+            course_id,
+            Some("test-reset".to_string()),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(deleted.len(), 1);
+        assert!(deleted[0].possibly_registered_to_study_registry);
     }
 }

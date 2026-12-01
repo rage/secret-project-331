@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE course_module_completions cmc\nSET deleted_at = now()\nWHERE cmc.user_id = $1\n  AND cmc.course_id = $2\n  AND cmc.completion_granter_user_id IS NULL\n  AND cmc.deleted_at IS NULL\n  AND cmc.course_module_id IN (\n    SELECT c.course_module_id\n    FROM exercises e\n      JOIN chapters c ON c.id = e.chapter_id\n    WHERE e.id = ANY($3)\n      AND e.course_id = $2\n  )\nRETURNING cmc.id,\n  cmc.course_module_id,\n  (\n    -- Set when the student opens the registration link; the registry may have fetched the\n    -- completion without reporting it back yet.\n    cmc.completion_registration_attempt_date IS NOT NULL\n    OR EXISTS (\n      SELECT 1\n      FROM course_module_completion_registered_to_study_registries reg\n      WHERE reg.course_module_completion_id = cmc.id\n        AND reg.deleted_at IS NULL\n    )\n    OR EXISTS (\n      SELECT 1\n      FROM credit_registrations cr\n      WHERE cr.course_module_completion_id = cmc.id\n        AND cr.submitted_at IS NOT NULL\n        AND cr.deleted_at IS NULL\n    )\n  ) AS \"possibly_registered_to_study_registry!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_completions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_completions",
+            "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "possibly_registered_to_study_registry!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b7f017ecb9171c411fd0141d76aab1a070500a1e8edf3a868e8b8a8a93df0398"
+}

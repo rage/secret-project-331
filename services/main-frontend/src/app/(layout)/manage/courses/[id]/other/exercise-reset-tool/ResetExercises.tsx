@@ -1,25 +1,31 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
+import { useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import type { CourseManagementPagesProps } from "@/app/(layout)/manage/courses/[id]/types"
 import { headingCss } from "@/components/credit-registration/styles"
-import { resetExercisesForSelectedUsers } from "@/generated/api/sdk.generated"
-import type { UserDetail } from "@/generated/api/types.generated"
+import {
+  previewCompletionDeletionsForExerciseReset,
+  resetExercisesForSelectedUsers,
+} from "@/generated/api/sdk.generated"
+import type { ResetExercisesPayload, UserDetail } from "@/generated/api/types.generated"
 import { useUsers } from "@/hooks/useUsers"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import { Button, Dialog } from "@/shared-module/components"
+import { Button, Dialog, QueryResult } from "@/shared-module/components"
 
+import CompletionDeletionWarnings from "./CompletionDeletionWarnings"
 import ExerciseList from "./ExerciseList"
 import ResetFilter from "./ResetFilter"
 import SelectedUsers from "./SelectedUsers"
 
 export interface ResetFormFields {
+  deleteCompletions: boolean
   onlyResetBelowThreshold: boolean
   pointsThreshold: number | null
   resetAllBelowMaxPoints: boolean
@@ -35,6 +41,7 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
 
   const { control, watch, setValue } = useForm<ResetFormFields>({
     defaultValues: {
+      deleteCompletions: false,
       onlyResetBelowThreshold: false,
       pointsThreshold: null,
       resetAllBelowMaxPoints: false,
@@ -42,6 +49,7 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
       selectedExercises: {},
     },
   })
+  const deleteCompletions = watch("deleteCompletions")
   const resetOnlyLockedPeerReviews = watch("resetOnlyLockedPeerReviews")
   const resetAllBelowMaxPoints = watch("resetAllBelowMaxPoints")
   const threshold = watch("pointsThreshold")
@@ -82,16 +90,34 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
     setSelectedUsers(selectedUsers.filter((user) => user.user_id !== userId))
   }
 
+  const payload: ResetExercisesPayload = {
+    user_ids: selectedUsers.map((u) => u.user_id),
+    exercise_ids: selectedExerciseIds,
+    threshold,
+    reset_all_below_max_points: resetAllBelowMaxPoints,
+    reset_only_locked_peer_reviews: resetOnlyLockedPeerReviews,
+    delete_completions: deleteCompletions,
+  }
+  const nothingToReset = selectedUsers.length === 0 || selectedExerciseIds.length === 0
+
+  const completionDeletionsQuery = useQuery({
+    // oxlint-disable-next-line i18next/no-literal-string
+    queryKey: ["previewCompletionDeletionsForExerciseReset", courseId, payload],
+    queryFn: () =>
+      previewCompletionDeletionsForExerciseReset({
+        body: payload,
+        path: { course_id: courseId },
+        throwOnError: true,
+      }),
+    enabled: isModalOpen && deleteCompletions && !nothingToReset,
+    // The answer depends on the students' current points, so it is asked again for every dialog.
+    gcTime: 0,
+  })
+
   const resetMutation = useToastMutation(
     () =>
       resetExercisesForSelectedUsers({
-        body: {
-          user_ids: selectedUsers.map((u) => u.user_id),
-          exercise_ids: selectedExerciseIds,
-          threshold,
-          reset_all_below_max_points: resetAllBelowMaxPoints,
-          reset_only_locked_peer_reviews: resetOnlyLockedPeerReviews,
-        },
+        body: payload,
         path: {
           course_id: courseId,
         },
@@ -104,6 +130,7 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
       onSuccess: () => {
         setSelectedUsers([])
         setSelectedExerciseIds([])
+        setValue("deleteCompletions", false)
         setIsModalOpen(false)
       },
     },
@@ -175,7 +202,8 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
             {
               variant: "primary",
               onClick: () => resetMutation.mutate(),
-              disabled: selectedUsers.length === 0 || selectedExerciseIds.length === 0,
+              disabled:
+                nothingToReset || (deleteCompletions && !completionDeletionsQuery.isSuccess),
               label: t("button-reset"),
             },
             {
@@ -215,6 +243,22 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
                   <p>{t("label-reset-only-if-less-than-threshold", { threshold: threshold })}</p>
                 )}
                 {resetOnlyLockedPeerReviews && <p>{t("label-reset-only-if-reviewedAndLocked")}</p>}
+              </div>
+            )}
+            {deleteCompletions && !nothingToReset && (
+              <div
+                className={css`
+                  margin-top: 1rem;
+                `}
+              >
+                <QueryResult query={completionDeletionsQuery} treatEmptyAsData>
+                  {(deletedCompletions) => (
+                    <CompletionDeletionWarnings
+                      deletedCompletions={deletedCompletions}
+                      users={selectedUsers}
+                    />
+                  )}
+                </QueryResult>
               </div>
             )}
           </div>

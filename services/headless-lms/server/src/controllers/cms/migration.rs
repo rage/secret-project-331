@@ -65,6 +65,13 @@ async fn create_page(
 ) -> ControllerResult<web::Json<Uuid>> {
     let mut conn = pool.acquire().await?;
     let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
+    domain::authorization::ensure_user_can_add_exercise_tasks(
+        &mut conn,
+        user.id,
+        None,
+        &cms_update_json.exercise_tasks,
+    )
+    .await?;
 
     let result = models::library::migration::create_page(
         &mut conn,

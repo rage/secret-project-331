@@ -22,6 +22,7 @@ pub struct PageReadStatusUpdate {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ToSchema)]
 pub struct BlockStatusUpdate {
+    pub batch_id: Uuid,
     pub block_statuses: serde_json::Value,
 }
 
@@ -97,6 +98,23 @@ pub async fn upsert_block_statuses(
     page_id: Uuid,
     block_statuses: BlockStatusUpdate,
 ) -> ModelResult<PageReadStatus> {
+    let mut tx = conn.begin().await?;
+
+    let inserted =
+        try_insert_idempotency_key(&mut *tx, block_statuses.batch_id, user_id, page_id).await?;
+
+    if !inserted {
+        let res = get_by_user_and_page(&mut *tx, user_id, page_id)
+            .await?
+            .ok_or_else(|| {
+                model_err!(NotFound, "Page read status not found for duplicate batch")
+            })?;
+
+        tx.commit().await?;
+
+        return Ok(res);
+    }
+
     let blocks = serde_json::to_value(block_statuses.block_statuses)?;
     if !blocks.is_object() {
         return Err(model_err!(
@@ -153,8 +171,35 @@ RETURNING *
         page_id,
         blocks
     )
-    .fetch_one(conn)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(res)
+}
+
+pub async fn try_insert_idempotency_key(
+    conn: &mut PgConnection,
+    idempotency_key: Uuid,
+    user_id: Uuid,
+    page_id: Uuid,
+) -> ModelResult<bool> {
+    let inserted = sqlx::query!(
+        r#"
+        INSERT INTO page_status_idempotency_keys (
+            idempotency_key,
+            user_id,
+            page_id
+        )
+        VALUES ($1, $2, $3)
+        ON CONFLICT DO NOTHING
+        RETURNING idempotency_key
+        "#,
+        idempotency_key,
+        user_id,
+        page_id
+    )
+    .fetch_optional(conn)
     .await?;
 
-    Ok(res)
+    Ok(inserted.is_some())
 }

@@ -1544,6 +1544,7 @@ export type BlockProposalInfo = {
 }
 
 export type BlockStatusUpdate = {
+  batch_id: string
   block_statuses: unknown
 }
 

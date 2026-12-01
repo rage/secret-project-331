@@ -755,6 +755,7 @@ export const zBlockProposalInfo = z.object({
 })
 
 export const zBlockStatusUpdate = z.object({
+  batch_id: z.uuid(),
   block_statuses: z.unknown(),
 })
 

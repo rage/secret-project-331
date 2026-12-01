@@ -1,4 +1,5 @@
 import { atom } from "jotai"
+import { v4 } from "uuid"
 
 import { updateBlockStatus } from "@/generated/api/sdk.generated"
 import { sendWithBeacon } from "@/shared-module/common/utils/sendWithBeacon"
@@ -13,9 +14,15 @@ interface BlockViewStatus {
   last_seen: string
 }
 
+interface PendingBatch {
+  batch_id: string
+  statuses: Record<string, BlockViewStatus>
+}
+
 export const SendBlockStatuses = async (
   pageId: string,
   statuses: Record<string, BlockViewStatus>,
+  batch_id: string,
   keepalive = false,
 ) => {
   return await updateBlockStatus({
@@ -24,6 +31,7 @@ export const SendBlockStatuses = async (
     },
     body: {
       block_statuses: statuses,
+      batch_id,
     },
     keepalive,
   })
@@ -40,6 +48,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
   const visibleBlocks = new Set<string>()
   const activeBlocks = new Map<string, ActiveBlock>()
   const viewStatuses = new Map<string, Record<string, BlockViewStatus>>()
+  const inFlightBatches = new Map<string, PendingBatch>()
 
   const startTime = (clientId: string, pageId: string) => {
     if (activeBlocks.has(clientId)) {
@@ -85,38 +94,36 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     updateTime(clientId, true)
   }
 
-  const requeueStatuses = (pageId: string, statuses: Record<string, BlockViewStatus>) => {
-    const pending = viewStatuses.get(pageId) ?? {}
-    for (const [clientId, status] of Object.entries(statuses)) {
-      const existing = pending[clientId]
-      if (existing) {
-        existing.read_units += status.read_units
-        existing.last_seen =
-          status.last_seen > existing.last_seen ? status.last_seen : existing.last_seen
-      } else {
-        pending[clientId] = status
-      }
-    }
-    viewStatuses.set(pageId, pending)
-  }
-
   const flushStatuses = async () => {
     activeBlocks.forEach((_value, clientId) => {
       updateTime(clientId)
     })
 
-    for (const pageId of viewStatuses.keys()) {
-      const statuses = viewStatuses.get(pageId)
-      if (!statuses) {
-        continue
+    const pageIds = new Set([...viewStatuses.keys(), ...inFlightBatches.keys()])
+
+    for (const pageId of pageIds) {
+      let batch = inFlightBatches.get(pageId)
+
+      if (!batch) {
+        const statuses = viewStatuses.get(pageId)
+        if (!statuses) {
+          continue
+        }
+
+        batch = {
+          batch_id: v4(),
+          statuses,
+        }
+
+        inFlightBatches.set(pageId, batch)
+        viewStatuses.delete(pageId)
       }
-      viewStatuses.delete(pageId)
 
       try {
-        await SendBlockStatuses(pageId, statuses)
+        await SendBlockStatuses(pageId, batch.statuses, batch.batch_id)
+        inFlightBatches.delete(pageId)
       } catch (error) {
-        requeueStatuses(pageId, statuses)
-        throw error
+        console.error("Failed to send block statuses", error)
       }
     }
   }
@@ -126,27 +133,42 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
       updateTime(clientId, true)
     })
 
-    for (const pageId of viewStatuses.keys()) {
-      const statuses = viewStatuses.get(pageId)
-      if (!statuses) {
-        continue
-      }
+    const pageIds = new Set([...viewStatuses.keys(), ...inFlightBatches.keys()])
 
-      viewStatuses.delete(pageId)
+    for (const pageId of pageIds) {
+      let batch = inFlightBatches.get(pageId)
+
+      if (!batch) {
+        const statuses = viewStatuses.get(pageId)
+        if (!statuses) {
+          continue
+        }
+
+        batch = {
+          batch_id: v4(),
+          statuses,
+        }
+
+        inFlightBatches.set(pageId, batch)
+        viewStatuses.delete(pageId)
+      }
 
       const body = JSON.stringify({
-        block_statuses: statuses,
+        block_statuses: batch.statuses,
+        batch_id: batch.batch_id,
       })
-      const url = `/api/v0/main-frontend/pages/${pageId}/update-block-status`
-      const sent = sendWithBeacon(url, body)
 
-      if (sent) {
+      const url = `/api/v0/main-frontend/pages/${pageId}/update-block-status`
+
+      if (sendWithBeacon(url, body)) {
         continue
       }
 
-      SendBlockStatuses(pageId, statuses, true).catch(() => {
-        requeueStatuses(pageId, statuses)
-      })
+      SendBlockStatuses(pageId, batch.statuses, batch.batch_id, true)
+        .then(() => {
+          inFlightBatches.delete(pageId)
+        })
+        .catch(() => {})
     }
   }
 

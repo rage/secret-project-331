@@ -421,7 +421,16 @@ async fn update_block_status(
 ) -> ControllerResult<web::Json<bool>> {
     let mut conn = pool.acquire().await?;
 
-    let token = authorize(&mut conn, Act::View, Some(user.id), Res::Page(*page_id)).await?;
+    let page = models::pages::get_page(&mut conn, *page_id).await?;
+
+    let course_id = page.course_id.ok_or_else(|| {
+        controller_err!(
+            BadRequest,
+            "Cannot mark page without course as read".to_string()
+        )
+    })?;
+
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
 
     let status = payload.0;
 

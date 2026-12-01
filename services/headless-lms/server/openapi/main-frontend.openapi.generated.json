@@ -20680,8 +20680,12 @@
       },
       "BlockStatusUpdate": {
         "type": "object",
-        "required": ["block_statuses"],
+        "required": ["batch_id", "block_statuses"],
         "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "block_statuses": {}
         }
       },

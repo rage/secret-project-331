@@ -197,7 +197,7 @@ This request will fail if the user is not in the peer review stage yet because t
         )
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip(pool, jwt_key, file_store, app_conf))]
 async fn get_peer_review_for_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -431,7 +431,7 @@ async fn start_peer_or_self_review(
         (status = 200, description = "Peer or self review submitted", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip(pool, jwt_key))]
 async fn submit_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -600,7 +600,7 @@ async fn submit_peer_or_self_review(
         (status = 200, description = "Created flagged answer", body = FlaggedAnswer)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip(pool, jwt_key))]
 async fn post_flag_answer_in_peer_review(
     pool: web::Data<PgPool>,
     payload: web::Json<NewFlaggedAnswerWithToken>,

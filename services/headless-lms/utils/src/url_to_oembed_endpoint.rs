@@ -5,7 +5,9 @@ use url::Url;
 
 use serde::{Deserialize, Serialize};
 
+use crate::https_url::is_https_url_on_domains;
 use crate::prelude::*;
+use crate::strings::escape_html;
 
 #[derive(Deserialize, Serialize)]
 
@@ -162,6 +164,7 @@ pub fn mentimeter_oembed_response_builder(
             Some(e.into()),
         )
     })?;
+    ensure_https_host(&parsed_url, &["menti.com", "mentimeter.com"])?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -184,12 +187,7 @@ pub fn mentimeter_oembed_response_builder(
     let response = OEmbedResponse {
         author_name: "Mooc.fi".to_string(),
         author_url: base_url,
-        html: format!(
-            "<iframe src={} style='width: 99%;' height={:?} title={:?}></iframe>",
-            parsed_url,
-            params.get("height").unwrap_or(&"500".to_string()),
-            decoded_title
-        ),
+        html: iframe_html("", &parsed_url, embed_height(&params), &decoded_title),
         provider_name: "mentimeter".to_string(),
         provider_url: parsed_url
             .host_str()
@@ -212,6 +210,7 @@ pub fn thinglink_oembed_response_builder(
             Some(e.into()),
         )
     })?;
+    ensure_https_host(&parsed_url, &["thinglink.com"])?;
     // Get the height and title params
     let params: HashMap<_, _> = parsed_url.query_pairs().into_owned().collect();
     // We want to remove the query params so that the iframe src url doesn't have them
@@ -234,11 +233,11 @@ pub fn thinglink_oembed_response_builder(
     let response = OEmbedResponse {
         author_name: "Mooc.fi".to_string(),
         author_url: base_url,
-        html: format!(
-            "<iframe sandbox=\"allow-scripts allow-same-origin\" src=\"{}\" style=\"width: 99%;\" height={:?} title=\"{:?}\"></iframe>",
-            parsed_url,
-            params.get("height").unwrap_or(&"500".to_string()),
-            decoded_title
+        html: iframe_html(
+            r#"sandbox="allow-scripts allow-same-origin" "#,
+            &parsed_url,
+            embed_height(&params),
+            &decoded_title,
         ),
         provider_name: "thinglink".to_string(),
         provider_url: parsed_url
@@ -297,11 +296,11 @@ pub fn vimeo_oembed_response_builder(url: String, base_url: String) -> UtilResul
     let response = OEmbedResponse {
         author_name: "Mooc.fi".to_string(),
         author_url: base_url,
-        html: format!(
-            "<iframe sandbox=\"allow-scripts allow-same-origin\" frameborder=\"0\" src=\"{}\" style=\"width: 99%;\" height={:?} title=\"{:?}\"></iframe>",
-            iframe_url,
-            params.get("height").unwrap_or(&"500".to_string()),
-            decoded_title
+        html: iframe_html(
+            r#"sandbox="allow-scripts allow-same-origin" frameborder="0" "#,
+            &iframe_url,
+            embed_height(&params),
+            &decoded_title,
         ),
         provider_name: "vimeo".to_string(),
         provider_url: parsed_url
@@ -312,6 +311,36 @@ pub fn vimeo_oembed_response_builder(url: String, base_url: String) -> UtilResul
         version: "1.0".to_string(),
     };
     Ok(response)
+}
+
+/// Builds the embed iframe. `extra_attributes` is trusted markup; `src` and `title` are escaped.
+fn iframe_html(extra_attributes: &str, src: &Url, height: u32, title: &str) -> String {
+    format!(
+        r#"<iframe {extra_attributes}src="{}" style="width: 99%;" height="{height}" title="{}"></iframe>"#,
+        escape_html(src.as_str()),
+        escape_html(title),
+    )
+}
+
+/// The `height` query parameter in pixels, clamped to 100–2000; 500 when missing or not a number.
+fn embed_height(params: &HashMap<String, String>) -> u32 {
+    params
+        .get("height")
+        .and_then(|height| height.trim().parse::<u32>().ok())
+        .map(|height| height.clamp(100, 2000))
+        .unwrap_or(500)
+}
+
+fn ensure_https_host(url: &Url, domains: &[&str]) -> UtilResult<()> {
+    if is_https_url_on_domains(url, domains) {
+        Ok(())
+    } else {
+        Err(UtilError::new(
+            UtilErrorType::Other,
+            "Link not supported for embedding.".to_string(),
+            None,
+        ))
+    }
 }
 
 fn oembed_url_builder(url: &str, query_params: &str) -> UtilResult<Url> {

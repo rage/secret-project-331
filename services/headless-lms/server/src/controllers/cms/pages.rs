@@ -133,7 +133,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip(pool, jwt_key, app_conf))]
 #[utoipa::path(
     put,
     path = "/{page_id}",

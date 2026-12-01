@@ -71,7 +71,7 @@ pub async fn get_edit_proposals(
 /**
 POST `/api/v0/main-frontend/proposed-edits/process-edit-proposal` - Processes the given edit proposal.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip(pool, jwt_key, app_conf))]
 #[utoipa::path(
     post,
     path = "/process-edit-proposal",

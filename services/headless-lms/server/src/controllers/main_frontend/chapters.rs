@@ -50,7 +50,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip(pool, jwt_key, file_store, app_conf))]
 #[utoipa::path(
     post,
     path = "",

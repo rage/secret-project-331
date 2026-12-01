@@ -481,7 +481,7 @@ Content-Type: application/json
         (status = 200, description = "Created course", body = Course)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip(pool, jwt_key, app_conf))]
 async fn post_new_course(
     request_id: RequestId,
     pool: web::Data<PgPool>,

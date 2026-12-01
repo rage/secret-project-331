@@ -59,7 +59,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip(pool, jwt_key, app_conf))]
 #[utoipa::path(
     post,
     path = "",
@@ -214,7 +214,7 @@ async fn history_count(
 POST /api/v0/main-frontend/pages/:page_id/restore
 */
 
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip(pool, jwt_key, app_conf))]
 #[utoipa::path(
     post,
     path = "/{page_id}/restore",

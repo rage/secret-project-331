@@ -21,8 +21,15 @@ pub const DOWNLOAD_CLAIM_PARAM: &str = "download-claim";
 pub const DEVELOPMENT_JWT_PASSWORD: &str =
     "sMG87WlKnNZoITzvL2+jczriTR7JRsCtGu/bSKaSIvw=asdfjklasd***FSDfsdASDFDS";
 
-#[derive(Clone, Debug)]
+/// The HS256 key every claim is signed with. `Debug` is redacted because handler spans capture it.
+#[derive(Clone)]
 pub struct JwtKey(Vec<u8>);
+
+impl std::fmt::Debug for JwtKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("JwtKey(<redacted>)")
+    }
+}
 
 impl JwtKey {
     /// Builds the HS256 signing key from the configured secret.

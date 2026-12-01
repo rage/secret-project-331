@@ -11,7 +11,7 @@ use serde_json::{Map, Value};
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use models::email_layouts::EmailTheme;
+use models::email_layouts::{DEFAULT_EMAIL_THEME, EmailTheme};
 
 use utils::strings::{decode_html_entities, escape_html};
 

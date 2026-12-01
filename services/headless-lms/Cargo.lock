@@ -3128,6 +3128,7 @@ dependencies = [
  "headless-lms-models",
  "headless-lms-utils",
  "once_cell",
+ "pretty_assertions",
  "regex",
  "serde",
  "tokio",

@@ -29,6 +29,8 @@ tracing = "0.1.44"
 tokio = { workspace = true, features = ["macros"] }
 # Repeats the dependency above only to switch on `test_helper` and its `insert_data!` macro.
 headless-lms-models = { path = "../models", features = ["test-helpers"] }
+# Overwrite `assert_eq!` and `assert_ne!` with drop-in replacements, adding colorful diffs.
+pretty_assertions = "1.4.1"
 
 [lints.clippy]
 unwrap_used = "deny"

@@ -98,7 +98,7 @@ pub(crate) struct MainFrontendOauthIntrospectApiDoc;
 ///   "active": false
 /// }
 /// ```
-#[instrument(skip(pool, app_conf, form))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/introspect",

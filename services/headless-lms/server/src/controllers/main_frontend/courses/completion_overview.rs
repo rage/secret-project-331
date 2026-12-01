@@ -81,7 +81,7 @@ GET `/api/v0/main-frontend/courses/{course_id}/completion-overview`
         (status = 200, description = "How students complete the course and get its credits", body = CourseCompletionOverview)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_completion_overview(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

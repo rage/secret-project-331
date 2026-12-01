@@ -108,7 +108,7 @@ Response headers:
 ```
 
 */
-#[instrument(skip(file_store))]
+#[instrument(skip_all)]
 #[allow(clippy::async_yields_async)]
 async fn redirect_to_storage_service(
     tail: web::Path<String>,
@@ -142,8 +142,9 @@ async fn redirect_to_storage_service(
             .finish(),
         Err(e) => {
             error!("Could not get file {:?}", e);
+            // The file may still arrive: start_file_upload hands out its URL before the upload.
             HttpResponse::NotFound()
-                .append_header(("cache-control", "max-age=300, private"))
+                .append_header(("cache-control", "no-store"))
                 .finish()
         }
     }
@@ -161,7 +162,7 @@ Result:
 
 The file.
 */
-#[instrument(skip(req))]
+#[instrument(skip_all)]
 async fn serve_upload(
     req: HttpRequest,
     query: web::Query<FileQuery>,
@@ -264,7 +265,7 @@ Used to upload data from exercise service iframes.
 # Returns
 An ordered list of host-assigned file ids and stored URLs.
 */
-#[instrument(skip(payload, file_store, app_conf, upload_claim))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/{exercise_service_slug}",
@@ -363,7 +364,7 @@ the submitter uploaded for that exercise.
 # Returns
 An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
 */
-#[instrument(skip(payload, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_task_id = ?exercise_task_id))]
 #[utoipa::path(
     post,
     path = "/answer-uploads/{exercise_task_id}",
@@ -451,7 +452,7 @@ Redirects to one host-stored file, authorized by a claim naming that file.
 Used by exercise services grading a file-typed answer: the claim, not a session, is the
 authorization, and it names a single file so a service cannot reach any other one.
 */
-#[instrument(skip(file_store, jwt_key, query))]
+#[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
 async fn redirect_claimed_file(
     file_upload_id: web::Path<Uuid>,
     query: web::Query<DownloadClaimQuery>,

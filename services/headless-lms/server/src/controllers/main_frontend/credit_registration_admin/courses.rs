@@ -237,7 +237,7 @@ pub struct AdminCreditRegistrationCourseSummary {
 GET `/api/v0/main-frontend/credit-registration-admin/courses/{course_or_target_id}/summary` - One
 course's or mooc.fi target's name and course codes.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_or_target_id = ?course_or_target_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_or_target_id}/summary",
@@ -295,7 +295,7 @@ pub async fn get_credit_registration_course_summary(
 GET `/api/v0/main-frontend/credit-registration-admin/courses` - Every course module with a course code,
 its validated configuration and its volumes.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/courses",
@@ -432,7 +432,7 @@ phase from claiming this module's rows.
 Freezes the rows where they stand rather than cancelling them, so resuming picks up what was already
 in flight.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_module_id}/pause",
@@ -486,7 +486,7 @@ pub async fn admin_pause_course_module_credit_registration(
 POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/resume` - Lets the
 phases claim this module's rows again.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_module_id}/resume",
@@ -683,7 +683,7 @@ fn codeless_target_course_stats(target: ExternalCreditTarget) -> CreditRegistrat
 POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets` - Adds a mooc.fi
 course whose credits courses registers.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/courses/external-targets",
@@ -726,7 +726,7 @@ pub async fn admin_create_external_credit_target(
 PUT `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}`
 - Replaces a mooc.fi target's configuration.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     put,
     path = "/courses/external-targets/{external_credit_target_id}",
@@ -795,7 +795,7 @@ pub async fn admin_update_external_credit_target(
 POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/delete`
 - Soft-deletes a mooc.fi target, which withdraws its completions not yet submitted.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     post,
     path = "/courses/external-targets/{external_credit_target_id}/delete",
@@ -841,7 +841,7 @@ pub async fn admin_delete_external_credit_target(
 POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/pause`
 - Stops every phase from claiming this mooc.fi target's rows, freezing them where they stand.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     post,
     path = "/courses/external-targets/{external_credit_target_id}/pause",
@@ -895,7 +895,7 @@ pub async fn admin_pause_external_credit_target(
 POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/resume`
 - Lets the phases claim this mooc.fi target's rows again.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     post,
     path = "/courses/external-targets/{external_credit_target_id}/resume",
@@ -938,7 +938,7 @@ pub async fn admin_resume_external_credit_target(
 GET `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`
 - The live course codes of a mooc.fi target, lowest minimum tier first.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     get,
     path = "/courses/external-targets/{external_credit_target_id}/codes",
@@ -967,7 +967,7 @@ PUT `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{e
 codes so the target has exactly the ones sent. Deleting a code withdraws its completions not yet
 submitted.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(external_credit_target_id = ?external_credit_target_id))]
 #[utoipa::path(
     put,
     path = "/courses/external-targets/{external_credit_target_id}/codes",

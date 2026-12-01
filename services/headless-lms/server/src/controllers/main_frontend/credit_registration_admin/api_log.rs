@@ -119,7 +119,7 @@ registry call log, newest first.
 Filtering by `credit_registration_id` is how "find the call that carried this student" is answered:
 a sampled body may not hold the student's item.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/suotar-api-calls",
@@ -176,7 +176,7 @@ pub async fn list_suotar_api_calls(
 GET `/api/v0/main-frontend/credit-registration-admin/suotar-api-calls/{suotar_api_call_id}` - One
 call with its stored bodies, the ledger rows it covered and the timeline entries it produced.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(suotar_api_call_id = ?suotar_api_call_id))]
 #[utoipa::path(
     get,
     path = "/suotar-api-calls/{suotar_api_call_id}",

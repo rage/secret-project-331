@@ -113,7 +113,7 @@ pub struct CreditRegistrationPhaseList {
 GET `/api/v0/main-frontend/credit-registration-admin/phases` - Every pipeline phase, its heartbeat
 and the queue it is responsible for, and the workers' circuit breakers.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/phases",

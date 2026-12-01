@@ -49,7 +49,7 @@ async fn authorize_role_management(
         (status = 200, description = "Role added")
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 pub async fn set(
     pool: web::Data<PgPool>,
     role_info: web::Json<RoleInfo>,
@@ -105,7 +105,7 @@ pub async fn set(
         (status = 200, description = "Role removed")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn unset(
     pool: web::Data<PgPool>,
     role_info: web::Json<RoleInfo>,
@@ -192,7 +192,7 @@ impl TryFrom<RoleQuery> for RoleDomain {
 /**
  * GET /api/v0/main-frontend/roles - Get all roles for the given domain.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "",
@@ -227,7 +227,7 @@ pub async fn fetch(
 /**
  * GET /api/v0/main-frontend/roles - Get all pending roles for the given domain.
  */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/pending",
@@ -262,7 +262,7 @@ pub async fn fetch_pending(
 GET `/api/v0/main-frontend/roles/pending/waiting-for-me` - How many roles granted to the signed-in
 user's email wait for them to verify it.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/pending/waiting-for-me",

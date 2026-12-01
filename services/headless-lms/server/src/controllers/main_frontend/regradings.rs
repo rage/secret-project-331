@@ -26,7 +26,7 @@ GET `/api/v0/main-frontend/regradings` - Returns a paginated list of all the reg
         (status = 200, description = "Regradings", body = [Regrading])
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all)]
 async fn get_regradings(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -51,7 +51,7 @@ GET `/api/v0/main-frontend/regradings/count` - Counts regradings
         (status = 200, description = "Regradings count", body = i64)
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all)]
 async fn get_regradings_count(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -76,7 +76,7 @@ POST `/api/v0/main-frontend/regradings` - Creates a new regrading for the suppli
         (status = 200, description = "Created regrading id", body = String)
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all)]
 async fn create(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -105,7 +105,7 @@ GET `/api/v0/main-frontend/regradings/{id}` - Returns relevant information about
         (status = 200, description = "Regrading info", body = RegradingInfo)
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all, fields(regrading_id = ?regrading_id))]
 async fn get_regrading_info_by_id(
     pool: web::Data<PgPool>,
     user: AuthUser,

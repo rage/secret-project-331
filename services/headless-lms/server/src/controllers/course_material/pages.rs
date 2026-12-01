@@ -111,7 +111,7 @@ GET /api/v0/course-material/pages/exam/{page_id}
         (status = 200, description = "Exam page", body = Page)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn get_by_exam_id(
     exam_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -139,7 +139,7 @@ GET /api/v0/course-material/page/{page_id}
         (status = 200, description = "Chapter front page", body = Option<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 async fn get_chapter_front_page(
     page_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -186,7 +186,7 @@ GET /api/v0/course-material/pages/:page_id/page-navigation - tells what's the ne
         (status = 200, description = "Page navigation information", body = PageNavigationInformation)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 async fn get_page_navigation(
     page_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -219,7 +219,7 @@ async fn get_page_navigation(
         (status = 200, description = "Page chapter and course information", body = PageChapterAndCourseInformation)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 async fn get_chapter_and_course_information(
     page_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -250,7 +250,7 @@ async fn get_chapter_and_course_information(
         (status = 200, description = "Page URL path", body = String)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 async fn get_url_path(
     page_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -276,7 +276,7 @@ async fn get_url_path(
         (status = 200, description = "Whether page is chapter front page", body = IsChapterFrontPage)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 async fn is_chapter_front_page(
     page_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

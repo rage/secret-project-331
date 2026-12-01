@@ -47,7 +47,7 @@ pub(crate) struct MainFrontendOauthRevokeApiDoc;
 /// ```http
 /// HTTP/1.1 200 OK
 /// ```
-#[instrument(skip(pool, form, app_conf, cache))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/revoke",

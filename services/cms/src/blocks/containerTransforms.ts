@@ -1,6 +1,7 @@
 import { cloneBlock, createBlock } from "@wordpress/blocks"
 import { escape } from "lodash"
 
+import { htmlToPlainText } from "@/shared-module/common/utils/dom"
 import type { BlockInstance } from "@/utils/Gutenberg/types"
 
 import { resolveAsideHeadingLevel } from "./AsideWithImage/headingLevel"
@@ -23,9 +24,7 @@ interface BlockTransform {
   transform: (attributes: unknown, innerBlocks: unknown) => BlockInstance
 }
 
-// An inert document, so markup such as <img onerror> in the content cannot run.
-const htmlToText = (html: unknown) =>
-  new DOMParser().parseFromString(String(html ?? ""), "text/html").body.textContent?.trim() ?? ""
+const htmlToText = (html: unknown) => htmlToPlainText(String(html ?? "")).trim()
 
 const cloneAll = (blocks: BlockInstance[]) => blocks.map((block) => cloneBlock(block))
 

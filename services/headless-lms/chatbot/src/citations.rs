@@ -147,7 +147,7 @@ async fn get_course_material_document(
     process_course_material_document_response(response).await
 }
 
-#[instrument(skip(response), fields(status = %response.status()))]
+#[instrument(skip_all, fields(status = %response.status()))]
 async fn process_course_material_document_response(
     response: Response,
 ) -> ChatbotResult<CourseMaterialDocument> {

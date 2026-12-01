@@ -781,7 +781,7 @@ async fn get_course_material_peer_or_self_review_data(
     })
 }
 
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn update_peer_review_queue_reviews_received(
     conn: &mut PgConnection,
     course_id: Uuid,

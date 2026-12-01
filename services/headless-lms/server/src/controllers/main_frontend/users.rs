@@ -47,7 +47,7 @@ pub(crate) struct MainFrontendUsersApiDoc;
 /**
 GET `/api/v0/main-frontend/users/:id`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 #[utoipa::path(
     get,
     path = "/{user_id}",
@@ -82,7 +82,7 @@ pub async fn get_user(
 /**
 GET `/api/v0/main-frontend/users/:id/course-enrollments`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 #[utoipa::path(
     get,
     path = "/{user_id}/course-enrollments",
@@ -124,7 +124,7 @@ pub struct ConsentData {
 /**
 POST `/api/v0/main-frontend/users/user-research-consents` - Adds a research consent for a student.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/user-research-consents",
@@ -156,7 +156,7 @@ pub async fn post_user_consents(
 /**
 GET `/api/v0/main-frontend/users/get-user-research-consent` - Gets users research consent.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/get-user-research-consent",
@@ -182,7 +182,7 @@ pub async fn get_research_consent_by_user_id(
 /**
 GET `/api/v0/main-frontend/users/get-user-research-consents` - Gets all users research consents for a course specific research form.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/user-research-form-question-answers",
@@ -218,7 +218,7 @@ pub struct MyCourse {
 /**
 GET `/api/v0/main-frontend/users/my-courses` - Gets all the courses the user has either started or gotten a permission to.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my-courses",
@@ -281,7 +281,7 @@ async fn get_my_courses(
 POST `/api/v0/main-frontend/users/my-courses/:course_id/hide` - Hides a course from the
 authenticated user's "My courses" list.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/my-courses/{course_id}/hide",
@@ -318,7 +318,7 @@ async fn hide_course_from_my_courses(
 POST `/api/v0/main-frontend/users/my-courses/:course_id/unhide` - Puts a previously hidden course
 back into the authenticated user's "My courses" list.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/my-courses/{course_id}/unhide",
@@ -441,7 +441,7 @@ course they are enrolled in, its modules, and their completions.
 No user id parameter, so it cannot be pointed at another account. The teacher/admin equivalent is
 `getUserCourseEnrollments`.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my-studies",
@@ -678,7 +678,7 @@ GET `/api/v0/main-frontend/users/my-certificates` - Every certificate the authen
 No user id parameter, so it cannot be pointed at another account. Anyone holding a certificate's
 verification id can already fetch its image; this only lists which ones are the caller's.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my-certificates",
@@ -706,7 +706,7 @@ courses.mooc.fi, tmc.mooc.fi and the old mooc.fi, shown before they delete their
 
 A platform that cannot be reached is reported in its status rather than failing the request.
 */
-#[instrument(skip(pool, tmc_client, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my-progress-by-platform",
@@ -742,7 +742,7 @@ old version of the platform (the old mooc.fi and tmc.mooc.fi), for My studies.
 Kept apart from `my-studies` so the slow upstreams delay only this. An upstream that cannot be
 reached is reported in its status rather than failing the request.
 */
-#[instrument(skip(pool, tmc_client, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my-old-version-progress",
@@ -774,7 +774,7 @@ async fn get_my_old_version_progress(
 /**
 GET `/api/v0/main-frontend/users/:id/user-reset-exercise-logs` - Get all logs of reset exercises for a user
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 #[utoipa::path(
     get,
     path = "/{user_id}/user-reset-exercise-logs",
@@ -810,7 +810,7 @@ pub async fn get_user_reset_exercise_logs(
 GET `/api/v0/main-frontend/users/:id/courses/:course_id/submission-times` - A user's exercise
 submission times in a course, each tagged with its exercise and module. Teacher/admin (global) view.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     get,
     path = "/{user_id}/courses/{course_id}/submission-times",
@@ -851,7 +851,7 @@ GET `/api/v0/main-frontend/users/:id/suspected-cheaters` - Cross-course suspecte
 a user, each paired with the course's applicable duration threshold. Teacher/admin (global) view;
 read-only (confirm/dismiss happen on the per-course cheaters page).
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 #[utoipa::path(
     get,
     path = "/{user_id}/suspected-cheaters",
@@ -887,7 +887,7 @@ pub async fn get_user_suspected_cheaters(
 GET `/api/v0/main-frontend/users/:id/roles` - All roles held by a user, across scopes. Teacher/admin
 (global) view; used to label the account (e.g. staff/teacher) on the user-details page.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 #[utoipa::path(
     get,
     path = "/{user_id}/roles",
@@ -933,7 +933,7 @@ pub struct EmailData {
     pub altcha: String,
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/request-password-reset",
@@ -1043,7 +1043,7 @@ pub struct ResetPasswordTokenPayload {
     pub token: SecretString,
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/reset-password-token-status",
@@ -1080,7 +1080,7 @@ pub struct ResetPasswordData {
     pub new_password: SecretString,
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/reset-password",
@@ -1127,7 +1127,7 @@ pub struct ChangePasswordData {
     pub new_password: SecretString,
 }
 
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/change-password",

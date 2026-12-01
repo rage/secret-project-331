@@ -36,7 +36,7 @@ pub(crate) struct MainFrontendOauthDiscoveryApiDoc;
 ///   ]
 /// }
 /// ```
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/jwks.json",
@@ -104,7 +104,7 @@ pub async fn jwks(app_conf: web::Data<ApplicationConfiguration>) -> ControllerRe
 ///   "dpop_signing_alg_values_supported": ["ES256","RS256"]
 /// }
 /// ```
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/.well-known/openid-configuration",

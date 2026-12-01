@@ -304,7 +304,7 @@ pub struct ClaimStudentNumberVerificationTokenResult {
 GET `/api/v0/main-frontend/credit-registrations/my` - Every credit registration of the signed-in
 account, newest completion first.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my",
@@ -333,7 +333,7 @@ GET `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_modu
 signed-in account's registration for one course module, or null when the pipeline has not created one
 yet.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     get,
     path = "/my/by-course-module/{course_module_id}",
@@ -386,7 +386,7 @@ caller's registrations on one course that owe them the in-course re-enrol banner
 Scoped to the course rather than filtered from `/my` on the client, because every course-material page
 view calls this. Empty is the normal answer.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/my/enrolment-banners/by-course/{course_id}",
@@ -429,7 +429,7 @@ in-course re-enrol banner for one registration.
 
 Idempotent. Not a permanent opt-out: a later entry into the same state clears the dismissal.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     post,
     path = "/my/{id}/dismiss-enrolment-banner",
@@ -466,7 +466,7 @@ pub async fn dismiss_credit_registration_enrolment_banner(
 POST `/api/v0/main-frontend/credit-registrations/my/{id}/recheck-enrolment` - Asks the pipeline to
 look for an enrolment again, for a row parked because the study registry had none.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     post,
     path = "/my/{id}/recheck-enrolment",
@@ -530,7 +530,7 @@ pub struct CreditRegistrationSettings {
 GET `/api/v0/main-frontend/credit-registrations/settings` - Deployment-wide credit registration
 switches.
 */
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/settings",
@@ -554,7 +554,7 @@ pub async fn get_credit_registration_settings(
 GET `/api/v0/main-frontend/credit-registrations/my/student-number` - The student number linked to the
 signed-in account, or null.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my/student-number",
@@ -584,7 +584,7 @@ from the signed-in account.
 
 Registrations that have not been sent go back to waiting; credits already in Sisu are untouched.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     delete,
     path = "/my/student-number",
@@ -630,7 +630,7 @@ mailed link would link, without linking it.
 
 Writes nothing: the link has to survive a mail scanner fetching it.
 */
-#[instrument(skip(pool, path))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/student-number-verifications/{token}",
@@ -692,7 +692,7 @@ Any signed-in account may claim any valid token: holding it proves control of th
 and the session says which of our accounts the person wants to use. The account's name is set to
 Sisu's in the same transaction, with the first name the student picked, and pushed to TMC.
 */
-#[instrument(skip(pool, path, payload, tmc_client, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/student-number-verifications/{token}/claim",
@@ -1594,7 +1594,7 @@ async fn record_enrolment_page_visit_for(
 GET `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route`
 - What the caller said about where they enrol this module.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     get,
     path = "/my/by-course-module/{course_module_id}/enrolment-route",
@@ -1628,7 +1628,7 @@ PUT `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_modu
 - Records which university relationship the caller has, which decides where they are told to enrol,
 and their answers to the questions that follow it. Replaces every stored answer.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     put,
     path = "/my/by-course-module/{course_module_id}/enrolment-route",
@@ -1669,7 +1669,7 @@ schedule, under the limit every check request shares. Recorded against the compl
 registration that starts waiting later starts on that schedule. For a caller with no linked
 student number, it also makes the course code's enrolment list due sooner.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/confirm",
@@ -1703,7 +1703,7 @@ pub async fn confirm_my_enrolment(
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route/confirm`
 - The caller takes back saying they had enrolled.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/confirm",
@@ -1739,7 +1739,7 @@ POST `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_mod
 
 Advisory like the other answers: the pipeline still registers the completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice",
@@ -1773,7 +1773,7 @@ pub async fn choose_my_certificate(
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice`
 - The caller takes back choosing the certificate.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice",
@@ -1827,7 +1827,7 @@ Advisory: nothing reads it, and it neither gates nor speeds up the registration 
 to make. Asked on the old registration page, so unlike the enrolment answers it is stored for
 completions on either path.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     put,
     path = "/my/by-course-module/{course_module_id}/credit-justification",
@@ -1872,7 +1872,7 @@ PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_
 Stored against the mooc.fi completion rather than a code's row, so the answer survives a tier change
 that replaces the rows.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     put,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification",
@@ -1956,7 +1956,7 @@ mooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_hand
 student and the course from the stored completion, never from this request. Only from the IP that
 minted it.
 */
-#[instrument(skip(request, pool, app_conf, jwt_key, payload))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     post,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff",
@@ -2061,7 +2061,7 @@ registration, or before a student number is linked, still counts once there is; 
 caller's visit also makes the course code's enrolment list due sooner. Idempotent enough to call on
 every page load; the page sends it once per load.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-page-visit",
@@ -2097,7 +2097,7 @@ GET `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_
 caller's registration of one mooc.fi completion under each course code courses registers it under,
 with their enrolment answers.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     get,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}",
@@ -2164,7 +2164,7 @@ PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_
 - [`set_my_enrolment_route`] for a mooc.fi completion, under every code whose answers can still
 change.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     put,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route",
@@ -2199,7 +2199,7 @@ pub async fn set_my_moocfi_completion_enrolment_route(
 POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
 - [`confirm_my_enrolment`] for a mooc.fi completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     post,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
@@ -2232,7 +2232,7 @@ pub async fn confirm_my_moocfi_completion_enrolment(
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
 - [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
@@ -2265,7 +2265,7 @@ pub async fn withdraw_my_moocfi_completion_enrolment_confirmation(
 POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
 - [`choose_my_certificate`] for a mooc.fi completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     post,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
@@ -2298,7 +2298,7 @@ pub async fn choose_my_moocfi_completion_certificate(
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
 - [`withdraw_my_certificate_choice`] for a mooc.fi completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
@@ -2332,7 +2332,7 @@ POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi
 - [`record_my_enrolment_page_visit`] for a mooc.fi completion, under every code whose enrolment
 has not been found.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
 #[utoipa::path(
     post,
     path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit",

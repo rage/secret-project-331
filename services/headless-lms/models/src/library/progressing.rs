@@ -147,7 +147,7 @@ pub async fn check_and_insert_suspected_cheaters(
 
 /// Creates completion for the user if eligible and previous one doesn't exist. Returns an Option containing
 /// the completion if one exists after calling this function.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 async fn create_automatic_course_module_completion_if_eligible(
     conn: &mut PgConnection,
     course_module: &CourseModule,
@@ -204,7 +204,7 @@ async fn create_automatic_course_module_completion_if_eligible(
     }
 }
 
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 async fn user_is_eligible_for_automatic_completion(
     conn: &mut PgConnection,
     course_module: &CourseModule,
@@ -261,7 +261,7 @@ async fn user_is_eligible_for_automatic_completion(
 /// progress in their current selected instances is compared against any of the linked courses, and
 /// checked whether any pass the exercise completion tresholds. Finally, if none of the courses'
 /// default modules have thresholds, the exam is once again allowed to be taken by default.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(exam_id = ?exam_id, user_id = ?user_id))]
 pub async fn user_can_take_exam(
     conn: &mut PgConnection,
     exam_id: Uuid,
@@ -351,7 +351,7 @@ async fn user_passes_automatic_completion_exercise_tresholds(
 
 /// Fetches all course module completions for the given user on the given course and updates the
 /// prerequisite module completion statuses for any completions that are missing them.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id, course_id = ?course_id))]
 async fn update_module_completion_prerequisite_statuses_for_user(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -399,7 +399,7 @@ async fn update_module_completion_prerequisite_statuses_for_user(
 }
 
 /// Goes through all user on a course and grants completions where eligible.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn process_all_course_completions(
     conn: &mut PgConnection,
     course_id: Uuid,

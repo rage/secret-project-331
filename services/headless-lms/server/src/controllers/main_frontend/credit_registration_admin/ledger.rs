@@ -478,7 +478,7 @@ pub struct ListCreditRegistrationsQuery {
 GET `/api/v0/main-frontend/credit-registration-admin/registrations` - A page of the ledger, filtered
 and sorted.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/registrations",
@@ -603,7 +603,7 @@ GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regis
 row with its timeline, the calls that timeline refers to, the other attempts for the same completion,
 the actions taken on it and its linking mails.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     get,
     path = "/registrations/{credit_registration_id}",
@@ -851,7 +851,7 @@ re-importing could put a second attainment on a real transcript. Even here, a ro
 while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
 `submission_pending`). The row's `hand_actions` says in advance what this refuses.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/transition",
@@ -947,7 +947,7 @@ here would put a second attainment on every one of them. Those rows are reported
 be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
 (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/registrations/bulk-transition",
@@ -1060,7 +1060,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/requeue-retr
 The button pressed once the study registry says an outage is over. Touches nothing but
 `next_attempt_at`: the rows are already where the pipeline wants them, they are merely waiting.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/registrations/requeue-retryable",

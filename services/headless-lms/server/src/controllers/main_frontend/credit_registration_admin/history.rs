@@ -74,7 +74,7 @@ GET `/api/v0/main-frontend/credit-registration-admin/pipeline-history` - Daily q
 ledger state, with what entered and left each state that day, and the count per timeline step and
 the Needs attention count from the day those snapshots began.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/pipeline-history",

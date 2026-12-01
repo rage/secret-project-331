@@ -65,6 +65,8 @@ pub struct ExerciseRepositorySyncJob {
     pub branch: Option<String>,
     pub public_key: Option<String>,
     pub deploy_key: Option<SecretString>,
+    /// Re-derive the specs of every linked exercise task, even those up to date.
+    pub refresh_all_specs: bool,
     /// Identifies this run of the sync; finishing a sync that was taken over does nothing.
     pub sync_started_at: DateTime<Utc>,
 }
@@ -236,22 +238,30 @@ WHERE id = $1
     )
     .execute(&mut *conn)
     .await?;
-    request_sync(conn, id).await
+    request_sync(conn, id, false).await
 }
 
 /// Queues a sync. A sync already running when this is called is followed by another one.
-pub async fn request_sync(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> {
+/// `refresh_all_specs` makes it re-derive every linked task's specs; a plain request does not
+/// cancel an earlier one that is still pending.
+pub async fn request_sync(
+    conn: &mut PgConnection,
+    id: Uuid,
+    refresh_all_specs: bool,
+) -> ModelResult<()> {
     let res = sqlx::query!(
         "
 UPDATE exercise_repositories
 SET status = 'pending',
   sync_requested_at = clock_timestamp(),
   sync_attempts = 0,
-  error_message = NULL
+  error_message = NULL,
+  refresh_all_specs = refresh_all_specs OR $2
 WHERE id = $1
   AND deleted_at IS NULL
 ",
-        id
+        id,
+        refresh_all_specs
     )
     .execute(conn)
     .await?;
@@ -314,6 +324,7 @@ RETURNING id,
   branch,
   public_key,
   deploy_key,
+  refresh_all_specs,
   sync_started_at AS \"sync_started_at!\"
 ",
         max_attempts,
@@ -328,6 +339,7 @@ RETURNING id,
         branch: job.branch,
         public_key: job.public_key,
         deploy_key: job.deploy_key.map(|key| SecretString::new(key.into())),
+        refresh_all_specs: job.refresh_all_specs,
         sync_started_at: job.sync_started_at,
     }))
 }
@@ -348,6 +360,8 @@ SET status = CASE
   sync_started_at = NULL,
   sync_attempts = 0,
   error_message = NULL,
+  refresh_all_specs = refresh_all_specs
+  AND sync_requested_at > sync_started_at,
   last_synced_at = now(),
   last_sync_report = $3
 WHERE id = $1
@@ -550,7 +564,7 @@ mod tests {
         ));
         assert!(start_sync_of(tx.as_mut(), id).await.is_none());
 
-        request_sync(tx.as_mut(), id).await.unwrap();
+        request_sync(tx.as_mut(), id, false).await.unwrap();
         let job = start_sync_of(tx.as_mut(), id).await.unwrap();
         finish_sync(tx.as_mut(), &job, &ExerciseRepositorySyncReport::default())
             .await
@@ -569,7 +583,7 @@ mod tests {
         insert_data!(:tx, :user, :org, :course);
         let id = insert_repository(tx.as_mut(), course).await;
         let job = start_sync_of(tx.as_mut(), id).await.unwrap();
-        request_sync(tx.as_mut(), id).await.unwrap();
+        request_sync(tx.as_mut(), id, false).await.unwrap();
         finish_sync(tx.as_mut(), &job, &ExerciseRepositorySyncReport::default())
             .await
             .unwrap();

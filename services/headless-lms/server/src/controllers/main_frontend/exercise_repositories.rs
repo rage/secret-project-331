@@ -226,7 +226,7 @@ async fn sync(
 ) -> ControllerResult<web::Json<bool>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_repository_edit(&mut conn, *id, Some(user.id)).await?;
-    models::exercise_repositories::request_sync(&mut conn, *id).await?;
+    models::exercise_repositories::request_sync(&mut conn, *id, false).await?;
     token.authorized_ok(web::Json(true))
 }
 

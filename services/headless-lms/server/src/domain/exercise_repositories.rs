@@ -415,7 +415,15 @@ async fn sync(
     )
     .await?;
     let mut report = sync_checkout(conn, job.id, found, file_store, app_conf).await?;
-    refresh_exercise_tasks(conn, job.id, spec_fetcher, fetch_service_info, &mut report).await?;
+    refresh_exercise_tasks(
+        conn,
+        job.id,
+        job.refresh_all_specs,
+        spec_fetcher,
+        fetch_service_info,
+        &mut report,
+    )
+    .await?;
     remove_unused_archives(conn, job.id, file_store).await;
     Ok(report)
 }
@@ -755,16 +763,19 @@ async fn upload_archive(
 }
 
 /// Re-derives the public and model solution specs of every live exercise task whose specs come
-/// from an older version of one of the repository's exercises. A task whose specs cannot be
-/// derived keeps its previous ones and is retried on the next sync.
+/// from an older version of one of the repository's exercises, or of every one with `refresh_all`.
+/// A task whose specs cannot be derived keeps its previous ones and is listed in the report; a plain
+/// sync retries it only if its exercise is outdated, so a `refresh_all` one needs another forced sync.
 async fn refresh_exercise_tasks(
     conn: &mut PgConnection,
     repository_id: Uuid,
+    refresh_all: bool,
     spec_fetcher: impl SpecFetcher,
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
     report: &mut ExerciseRepositorySyncReport,
 ) -> anyhow::Result<()> {
-    let outdated = repository_exercises::get_outdated_exercise_tasks(conn, repository_id).await?;
+    let outdated =
+        repository_exercises::get_outdated_exercise_tasks(conn, repository_id, refresh_all).await?;
     if outdated.is_empty() {
         return Ok(());
     }
@@ -1545,6 +1556,7 @@ mod test {
             refresh_exercise_tasks(
                 tx.as_mut(),
                 repository_id,
+                false,
                 derive_from_download_url,
                 unused_service_info_fetcher,
                 &mut report,
@@ -1582,12 +1594,26 @@ mod test {
             refresh_exercise_tasks(
                 tx.as_mut(),
                 repository_id,
+                false,
                 unused_spec_fetcher,
                 unused_service_info_fetcher,
                 &mut ExerciseRepositorySyncReport::default(),
             )
             .await
             .unwrap();
+
+            let mut report = ExerciseRepositorySyncReport::default();
+            refresh_exercise_tasks(
+                tx.as_mut(),
+                repository_id,
+                true,
+                derive_from_download_url,
+                unused_service_info_fetcher,
+                &mut report,
+            )
+            .await
+            .unwrap();
+            assert_eq!(report.refreshed_exercise_task_count, 1);
         }
     }
 }

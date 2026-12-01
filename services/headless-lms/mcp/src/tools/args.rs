@@ -385,6 +385,9 @@ pub struct ManageExerciseRepositoryArgs {
     /// delete: delete even though exercise tasks use the repository's exercises.
     #[serde(default)]
     pub even_if_in_use: bool,
+    /// sync: re-derive the specs of every task using the repository's exercises, not only those whose exercise changed.
+    #[serde(default)]
+    pub refresh_specs: bool,
 }
 
 /// An operation of `patch_exercise_tasks`.

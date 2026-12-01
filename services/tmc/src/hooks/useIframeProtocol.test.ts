@@ -43,11 +43,27 @@ const answerState = (uploadedArchiveId: string | null): AnswerExerciseState => (
   draft: null,
   uploaded_archive_id: uploadedArchiveId,
   previous_submission: null,
+  browser_test_run: null,
+  send_anyway_files: null,
+})
+
+/** Returns the key, so assertions name the message rather than its wording. */
+const t = (key: string) => key
+
+const TESTED_SPEC: PublicSpec = {
+  ...PUBLIC_SPEC,
+  browser_test: { runtime: "python", script: "print('tests')" },
+}
+
+const tested = (overrides: Partial<AnswerExerciseState>): AnswerExerciseState => ({
+  ...answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"),
+  public_spec: TESTED_SPEC,
+  ...overrides,
 })
 
 describe("currentStateMessage", () => {
   it("reports an answer as the single archive it consists of, with no data of its own", () => {
-    expect(currentStateMessage(answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"))).toEqual({
+    expect(currentStateMessage(answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"), t)).toEqual({
       message: "current-state",
       data: null,
       files: ["6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"],
@@ -57,21 +73,66 @@ describe("currentStateMessage", () => {
 
   // Nothing to submit until the edited files have been packed and stored.
   it("reports an answer with no uploaded archive as invalid", () => {
-    expect(currentStateMessage(answerState(null))).toEqual({
+    expect(currentStateMessage(answerState(null), t)).toEqual({
       message: "current-state",
       data: null,
       valid: false,
+      validityMessages: ["send-blocked-saving"],
+    })
+  })
+
+  describe("with browser tests", () => {
+    const files = tested({}).editor_files
+
+    it("blocks sending until the tests have run on the current code", () => {
+      expect(currentStateMessage(tested({}), t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-untested"],
+      })
+      expect(
+        currentStateMessage(
+          tested({
+            browser_test_run: {
+              files: [{ filepath: "src/main.py", contents: "print(0)" }],
+              outcome: "passed",
+            },
+          }),
+          t,
+        ),
+      ).toMatchObject({ valid: false, validityMessages: ["send-blocked-untested"] })
+    })
+
+    it("allows sending once the tests pass, or produced no results", () => {
+      for (const outcome of ["passed", "inconclusive"] as const) {
+        expect(
+          currentStateMessage(tested({ browser_test_run: { files, outcome } }), t),
+        ).toMatchObject({ valid: true })
+      }
+    })
+
+    it("blocks failed code unless the student chose to send it anyway", () => {
+      const failed = tested({ browser_test_run: { files, outcome: "failed" } })
+      expect(currentStateMessage(failed, t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-tests-failed"],
+      })
+      expect(currentStateMessage({ ...failed, send_anyway_files: files }, t)).toMatchObject({
+        valid: true,
+      })
     })
   })
 
   it("reports the exercise editor's private spec and that it references no files", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: PRIVATE_SPEC,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: PRIVATE_SPEC,
+        },
+        t,
+      ),
     ).toEqual({
       message: "current-state",
       data: { private_spec: PRIVATE_SPEC },
@@ -82,39 +143,48 @@ describe("currentStateMessage", () => {
 
   it("reports the repository exercise only once the teacher has picked one", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: PRIVATE_SPEC,
-        picked_repository_exercise_id: REPOSITORY_EXERCISE.id,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: PRIVATE_SPEC,
+          picked_repository_exercise_id: REPOSITORY_EXERCISE.id,
+        },
+        t,
+      ),
     ).toMatchObject({ repository_exercise_id: REPOSITORY_EXERCISE.id })
   })
 
   it("reports nothing for an exercise editor without a private spec", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: null,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: null,
+        },
+        t,
+      ),
     ).toBeNull()
   })
 
   it("reports nothing while viewing a submission, which is not an answer being written", () => {
     expect(
-      currentStateMessage({
-        view_type: "view-submission",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        grading: null,
-        submitted_files: [],
-        submitted_archive_url: null,
-        public_spec: PUBLIC_SPEC,
-        model_solution_spec: null,
-        model_solution_files: [],
-      }),
+      currentStateMessage(
+        {
+          view_type: "view-submission",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          grading: null,
+          submitted_files: [],
+          submitted_archive_url: null,
+          public_spec: PUBLIC_SPEC,
+          model_solution_spec: null,
+          model_solution_files: [],
+        },
+        t,
+      ),
     ).toBeNull()
   })
 })

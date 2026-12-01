@@ -15,7 +15,6 @@ export function getPythonBrowserTestAdapter(): BrowserTestRunnerAdapter {
     canRun(filepath: string): boolean {
       return filepath.endsWith(".py")
     },
-    getCannotRunMessage: () => "Only Python files can be tested.",
     buildScript,
   }
 }

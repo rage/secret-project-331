@@ -593,7 +593,7 @@ describe("ExerciseBlock try again", () => {
     expectSubmittable()
   })
 
-  it("stays answering when a pending-grading refetch lands after Try again", async () => {
+  it("keeps Try again disabled until a pending grading arrives", async () => {
     const submission = makeStoredSubmission("sub-1", "task-1", { a: 1 })
     const pendingTask = {
       ...makeTask("task-1", 0, submission),
@@ -601,7 +601,7 @@ describe("ExerciseBlock try again", () => {
     } as unknown as CourseMaterialExerciseTask
     await renderExerciseBlock(makeExercise([pendingTask]))
     const tryAgain = await screen.findByRole("button", { name: "try-again" })
-    expect(iframeOf("task-1").postThisStateToIFrame.view_type).toBe("view-submission")
+    expect(tryAgain).toBeDisabled()
 
     const refetch = createDeferred<CourseMaterialExercise>()
     mockFetchExercise.mockReturnValueOnce(refetch.promise)
@@ -609,11 +609,6 @@ describe("ExerciseBlock try again", () => {
       void queryClient.refetchQueries({ queryKey: ["exercise", EXERCISE_ID] })
       await flushQueryNotifications()
     })
-    fireEvent.click(tryAgain)
-    await waitFor(() =>
-      expect(iframeOf("task-1").postThisStateToIFrame.view_type).toBe("answer-exercise"),
-    )
-
     await act(async () => {
       refetch.resolve(
         makeExercise([
@@ -625,7 +620,7 @@ describe("ExerciseBlock try again", () => {
       )
       await flushQueryNotifications()
     })
-    expect(iframeOf("task-1").postThisStateToIFrame.view_type).toBe("answer-exercise")
+    await waitFor(() => expect(screen.getByRole("button", { name: "try-again" })).toBeEnabled())
   })
 })
 

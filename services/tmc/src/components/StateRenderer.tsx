@@ -3,26 +3,30 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
-import Button from "@/shared-module/common/components/Button"
-import { baseTheme } from "@/shared-module/common/styles"
+import { Button } from "@/shared-module/components/components/Button"
+import { Infobox } from "@/shared-module/components/components/Infobox"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
-import type { RunResult } from "@/tmc/cli"
+import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
 import AnswerExercise from "./AnswerExercise"
+import BrowserGradingSummary from "./BrowserGradingSummary"
 import ExerciseEditor from "./ExerciseEditor"
 import GradingFeedback from "./GradingFeedback"
 import ModelSolution from "./ModelSolution"
+import SourceFiles from "./SourceFiles"
 import ViewSubmission from "./ViewSubmission"
 
 interface Props {
   state: ExerciseIframeState | null
   setState: (updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null) => void
   setAnswerFiles: (files: ExerciseFile[]) => void
-  testRequestResponse: RunResult | null
+  recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
+  allowSendingAnyway: (files: ExerciseFile[]) => void
+  focusFirstInvalidRequest: number
   sendFileUploadMessage: (file: File) => void
   requestRepositoryExercises: () => void
   fileUploadResponse: UploadResultMessage | null
@@ -36,26 +40,25 @@ const ArchiveErrorNotice: React.FC<{ error: AnswerArchiveError; onRetry: () => v
 }) => {
   const { t } = useTranslation()
   return (
-    <div
-      role="alert"
+    <Infobox
       className={css`
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
-        padding: 0.75rem 1rem;
-        border-radius: 0.5rem;
-        background-color: ${baseTheme.colors.yellow[100]};
-        color: ${baseTheme.colors.yellow[800]};
-        font-size: 0.9375rem;
+        margin-bottom: var(--space-4);
       `}
+      // oxlint-disable-next-line i18next/no-literal-string -- tone name
+      tone="warning"
+      announce
     >
-      <span>{error === "load" ? t("answer-load-failed") : t("answer-save-failed")}</span>
-      <Button variant="secondary" size="small" onClick={onRetry}>
+      <p
+        className={css`
+          margin: 0 0 var(--space-3);
+        `}
+      >
+        {error === "load" ? t("answer-load-failed") : t("answer-save-failed")}
+      </p>
+      <Button variant="secondary" size="small" onPress={onRetry}>
         {t("try-again")}
       </Button>
-    </div>
+    </Infobox>
   )
 }
 
@@ -63,7 +66,9 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   setState,
   setAnswerFiles,
-  testRequestResponse,
+  recordBrowserTestRun,
+  allowSendingAnyway,
+  focusFirstInvalidRequest,
   requestRepositoryExercises,
   sendFileUploadMessage,
   fileUploadResponse,
@@ -103,7 +108,10 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           files={state.editor_files}
           startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
-          testRequestResponse={testRequestResponse}
+          sendGate={sendGateStatus(state)}
+          onTestRunFinished={recordBrowserTestRun}
+          onAllowSendingAnyway={allowSendingAnyway}
+          focusFirstInvalidRequest={focusFirstInvalidRequest}
           sendFileUploadMessage={sendFileUploadMessage}
           fileUploadResponse={fileUploadResponse}
         />
@@ -113,14 +121,8 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
     if (state.public_spec.type === "browser" && state.submitted_files.length > 0) {
       return (
         <div id={EXERCISE_SERVICE_CONTENT_ID}>
-          <AnswerExercise
-            publicSpec={state.public_spec}
-            files={state.submitted_files}
-            testRequestResponse={null}
-            sendFileUploadMessage={sendFileUploadMessage}
-            fileUploadResponse={fileUploadResponse}
-            grading={state.grading}
-          />
+          <BrowserGradingSummary grading={state.grading} />
+          <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
           <GradingFeedback grading={state.grading} showMessage={false} />
           <ModelSolution state={state} />
         </div>

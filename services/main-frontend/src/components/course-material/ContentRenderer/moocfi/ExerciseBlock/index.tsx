@@ -703,7 +703,7 @@ const ExerciseBlock: React.FC<
                   </DeadlineText>
                 ) : (
                   <DeadlineText closingSoon={true}>
-                    {t("Deadline-passed-n-days-ago", { days: dateDiffInDays(exerciseDeadline) })}
+                    {t("Deadline-passed-n-days-ago", { count: dateDiffInDays(exerciseDeadline) })}
                   </DeadlineText>
                 ))}
               <ExerciseStatusMessage
@@ -901,9 +901,9 @@ const ExerciseBlock: React.FC<
                               tryAgainMutation.mutate()
                             }}
                             disabled={
-                              // Polling for a pending grading refetches every few seconds.
-                              (getCourseMaterialExercise.isRefetching &&
-                                !isGradingPending(getCourseMaterialExercise.data)) ||
+                              // Trying again before the grading arrives would hide its result.
+                              isGradingPending(getCourseMaterialExercise.data) ||
+                              getCourseMaterialExercise.isRefetching ||
                               !courseMaterialExercise.can_post_submission ||
                               tryAgainMutation.isPending
                             }

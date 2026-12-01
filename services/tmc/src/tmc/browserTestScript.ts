@@ -299,11 +299,7 @@ function stripMainGuard(lines: string[]): string[] {
   return out
 }
 
-function patchTestSource(
-  testFile: FileEntry,
-  testClassName: string,
-  testFiles: FileEntry[],
-): string {
+function patchTestSource(testFile: FileEntry, testFiles: FileEntry[]): string {
   const lines = testFile.content.split("\n")
   const patchedOne = lines
     .map((line) => {
@@ -318,7 +314,7 @@ function patchTestSource(
       if (importMatches2) {
         return `from tmc_${importMatches2[1]} import ${importMatches2[2]}`
       }
-      return line.replace(/\w+Test\(unittest\.TestCase\)/, `${testClassName}(unittest.TestCase)`)
+      return line
     })
     .join("\n")
   const patched = stripMainGuard(patchedOne.split("\n")).join("\n")
@@ -361,7 +357,7 @@ __wrap_import("tmc_result", ${stringifyPythonCode(patchTmcFile(tmcResult, tmcFil
 __wrap_import("tmc_runner", ${stringifyPythonCode(patchTmcFile(tmcRunner, tmcFiles))})
 __wrap_import("tmc_utils", ${stringifyPythonCode(patchTmcFile(tmcUtils, tmcFiles))})
 
-${patchTestSource(test, "PythonEditorTest", testFiles)}
+${patchTestSource(test, testFiles)}
 
 from tmc_runner import TMCTestRunner
 from tmc_webeditor import code
@@ -371,12 +367,33 @@ def getsource(module):
   return code
 inspect.getsource = getsource
 
-test_suite = unittest.TestLoader().loadTestsFromTestCase(PythonEditorTest)
+# Every test class, as the server's discovery runs them, not only the first.
+_test_loader = unittest.TestLoader()
+test_suite = unittest.TestSuite(
+  _test_loader.loadTestsFromTestCase(value)
+  for value in list(globals().values())
+  if isinstance(value, type)
+  and issubclass(value, unittest.TestCase)
+  and not value.__module__.startswith("unittest")
+)
+
+# Named "Class: method" and with the assertion's own prefix stripped, as tmc-langs reports the
+# server's run (parse_test_name and parse_test_message).
+def _test_name(name):
+  parts = name.split(".")
+  return f"{parts[-2]}: {parts[-1]}" if len(parts) >= 2 else name
+
+def _test_message(message):
+  for prefix in ("true is not false :", "false is not true :"):
+    if message.lower().startswith(prefix):
+      return message[len(prefix):].strip()
+  return message
+
 with io.StringIO() as buf:
   with contextlib.redirect_stdout(buf):
     TMCTestRunner(stream=buf).run(test_suite)
   from tmc_result import results
-  test_results = [{"name": r.get("name", "noTestName"), "successful": r.get("passed", False), "points": r.get("points", []), "message": r.get("message", ""), "exception": r.get("exception", [])} for r in results]
+  test_results = [{"name": _test_name(r.get("name", "noTestName")), "successful": r.get("passed", False), "points": r.get("points", []), "message": _test_message(r.get("message", "")), "exception": r.get("backtrace", [])} for r in results]
   status = "PASSED" if all(r.get("passed", False) for r in results) else "TESTS_FAILED"
   output = {"status": status, "testResults": test_results, "logs": {}}
   print(json.dumps(output, ensure_ascii=False))

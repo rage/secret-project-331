@@ -6,23 +6,29 @@ import type { ExerciseFile } from "@/util/stateInterfaces"
 export function useEditorState(
   initialState: ExerciseFile[],
   startingFiles: ExerciseFile[] | null,
-  onFilesChange?: (files: ExerciseFile[]) => void,
+  onFilesChange: (files: ExerciseFile[]) => void,
 ) {
   const [editorFiles, setEditorFiles] = useState(initialState)
-  const [editorKey, setEditorKey] = useState(0)
 
   const setEditorState = (files: ExerciseFile[]) => {
     setEditorFiles(files)
-    onFilesChange?.(files)
+    onFilesChange(files)
   }
 
+  // The editor stays mounted and applies the new value as an edit, so Undo brings the code back.
   const resetToStart = () => {
     if (startingFiles === null) {
       return
     }
     setEditorState(cloneDeep(startingFiles))
-    setEditorKey((k) => k + 1)
   }
 
-  return { editorFiles, editorKey, setEditorState, resetToStart }
+  const isAtStart =
+    startingFiles !== null &&
+    editorFiles.every(
+      (file) =>
+        startingFiles.find((start) => start.filepath === file.filepath)?.contents === file.contents,
+    )
+
+  return { editorFiles, setEditorState, resetToStart, isAtStart }
 }

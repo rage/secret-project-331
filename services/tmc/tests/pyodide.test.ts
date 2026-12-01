@@ -36,8 +36,8 @@ beforeAll(async () => {
 
 type InputMode = "service-worker" | "jspi" | "none"
 
-/** Runs `source` the way the worker's Run does; returns the error line, or null. */
-async function run(source: string, inputMode: InputMode | undefined): Promise<string | null> {
+/** Runs `source` the way the worker's Run does; returns the parsed error, or null. */
+async function run(source: string, inputMode: InputMode | undefined): Promise<unknown> {
   output = []
   prompts = []
   pyodide.setStdout({ batched: (line) => output.push(line) })
@@ -49,7 +49,7 @@ async function run(source: string, inputMode: InputMode | undefined): Promise<st
     "await run_main(source, 'src/main.py', input_mode)",
     { globals: runner },
   )
-  return (error as string | undefined) ?? null
+  return typeof error === "string" ? JSON.parse(error) : null
 }
 
 describe("Run", () => {
@@ -77,15 +77,19 @@ describe("Run", () => {
     })
 
     it("reports the line of an error in the student's code", async () => {
-      expect(await run("def f():\n    return 1 / 0\n\nf()\n", inputMode)).toBe(
-        "ZeroDivisionError on line 2: division by zero",
-      )
+      expect(await run("def f():\n    return 1 / 0\n\nf()\n", inputMode)).toEqual({
+        kind: "python",
+        type: "ZeroDivisionError",
+        line: 2,
+        message: "division by zero",
+      })
     })
 
     it("does not leak the runner's imports into the student's namespace", async () => {
-      expect(await run("print(ast)\n", inputMode)).toBe(
-        "NameError on line 1: name 'ast' is not defined",
-      )
+      expect(await run("print(ast)\n", inputMode)).toMatchObject({
+        type: "NameError",
+        message: "name 'ast' is not defined",
+      })
     })
   })
 
@@ -107,7 +111,7 @@ describe("Run", () => {
 
   it("explains why input() inside a function fails when input cannot block", async () => {
     const source = "def main():\n    input()\n\nmain()\n"
-    expect(await run(source, "none")).toMatch(/^RuntimeError on line 2: .*service workers/)
+    expect(await run(source, "none")).toEqual({ kind: "input-unsupported" })
   })
 })
 
@@ -121,7 +125,10 @@ async function runBrowserTests(studentCode: string) {
   const lines: string[] = []
   pyodide.setStdout({ batched: (line) => lines.push(line) })
   await pyodide.runPythonAsync(script, { globals: pyodide.toPy({}) })
-  return JSON.parse(lines.at(-1) ?? "") as { status: string }
+  return JSON.parse(lines.at(-1) ?? "") as {
+    status: string
+    testResults: { name: string; message: string; exception: string[] }[]
+  }
 }
 
 describe("Test", () => {
@@ -145,5 +152,11 @@ describe("Test", () => {
 
   it("fails the stub", async () => {
     expect((await runBrowserTests("# Write your solution here\n")).status).toBe("TESTS_FAILED")
+  })
+
+  it("names tests and keeps tracebacks as the server's run does", async () => {
+    const [result] = (await runBrowserTests("# Write your solution here\n")).testResults
+    expect(result?.name).toBe("HelloNameTest: test_greets_by_name")
+    expect(result?.exception.length).toBeGreaterThan(0)
   })
 })

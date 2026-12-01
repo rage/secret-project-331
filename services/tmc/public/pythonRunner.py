@@ -1,6 +1,7 @@
 # Loaded by pythonWorker.js into its own namespace; `run_main` is the worker's entry point for Run.
 import ast
 import builtins
+import json
 import sys
 import traceback
 
@@ -29,10 +30,13 @@ def _input_via_jspi(prompt=""):
     return run_sync(_input_async(prompt))
 
 
+class _InputUnsupported(RuntimeError):
+    """input() inside a function without service workers (e.g. a private window); the page explains."""
+
+
 def _input_unsupported(prompt=""):
-    raise RuntimeError(
+    raise _InputUnsupported(
         "input() inside a function needs service workers, which this browser has disabled"
-        " (for example in a private window); call input() outside functions"
     )
 
 
@@ -63,17 +67,22 @@ class _AwaitTopLevelInput(ast.NodeTransformer):
         return node
 
 
-def _error_message(error, filename):
+def _error_json(error, filename):
+    """The error as the page renders it: JSON with `kind` and, for a Python error, its parts."""
+    if isinstance(error, _InputUnsupported):
+        return json.dumps({"kind": "input-unsupported"})
     frames = [f for f in traceback.extract_tb(error.__traceback__) if f.filename == filename]
-    line = frames[-1].lineno if frames else getattr(error, "lineno", None) or 0
+    line = frames[-1].lineno if frames else getattr(error, "lineno", None)
     message = error.msg if isinstance(error, SyntaxError) else str(error)
-    return f"{type(error).__name__} on line {line}: {message}"
+    return json.dumps(
+        {"kind": "python", "type": type(error).__name__, "line": line, "message": message}
+    )
 
 
 async def run_main(source, filename, input_mode=None):
     """Runs `source` as `__main__` in a fresh namespace.
 
-    Returns None on success (including `exit()`), else a one-line error message.
+    Returns None on success (including `exit()`), else the error as JSON (see `_error_json`).
     `input_mode` is how `input()` blocks: "service-worker" (stdinServiceWorker.js answers a
     synchronous request), "jspi" (WebAssembly stack switching) or "none", when only module-level
     `input()` works, rewritten into an await. Defaults to "jspi" where the runtime supports it.
@@ -95,7 +104,7 @@ async def run_main(source, filename, input_mode=None):
     except SystemExit:
         pass
     except BaseException as error:  # noqa: BLE001
-        return _error_message(error, filename)
+        return _error_json(error, filename)
     finally:
         sys.stdout.flush()
         sys.stderr.flush()

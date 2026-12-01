@@ -252,7 +252,8 @@ impl ToolHandler<McpState> for ManageExerciseRepository {
                 (repository.id, public_key)
             }
             (RepositoryAction::Sync, Some(repository)) => {
-                exercise_repositories::request_sync(&mut conn, repository.id, args.refresh_specs).await?;
+                exercise_repositories::request_sync(&mut conn, repository.id, args.refresh_specs)
+                    .await?;
                 (repository.id, None)
             }
             (RepositoryAction::Delete, Some(repository)) => {

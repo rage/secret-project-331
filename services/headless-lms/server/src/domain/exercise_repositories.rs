@@ -764,7 +764,8 @@ async fn upload_archive(
 
 /// Re-derives the public and model solution specs of every live exercise task whose specs come
 /// from an older version of one of the repository's exercises, or of every one with `refresh_all`.
-/// A task whose specs cannot be derived keeps its previous ones and is retried on the next sync.
+/// A task whose specs cannot be derived keeps its previous ones and is listed in the report; a plain
+/// sync retries it only if its exercise is outdated, so a `refresh_all` one needs another forced sync.
 async fn refresh_exercise_tasks(
     conn: &mut PgConnection,
     repository_id: Uuid,
@@ -773,7 +774,8 @@ async fn refresh_exercise_tasks(
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
     report: &mut ExerciseRepositorySyncReport,
 ) -> anyhow::Result<()> {
-    let outdated = repository_exercises::get_outdated_exercise_tasks(conn, repository_id, refresh_all).await?;
+    let outdated =
+        repository_exercises::get_outdated_exercise_tasks(conn, repository_id, refresh_all).await?;
     if outdated.is_empty() {
         return Ok(());
     }

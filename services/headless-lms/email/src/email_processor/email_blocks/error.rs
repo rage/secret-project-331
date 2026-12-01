@@ -1,5 +1,5 @@
 /*!
-Contains error and result types for all the email block functions.
+Contains error and result types for all email block functions.
 */
 
 use std::fmt::Display;
@@ -12,7 +12,7 @@ use headless_lms_models::prelude::anyhow;
 use tracing_error::SpanTrace;
 
 /**
-Used as the result types for all of email blocks.
+Used as the result types for all email blocks functions.
 */
 pub type EmailBlockResult<T> = Result<T, EmailBlockError>;
 
@@ -22,8 +22,11 @@ pub enum EmailBlockErrorType {
     LoadingDataError,
 }
 
+/**
+Error type used by the email blocks.
+ */
 pub struct EmailBlockError {
-    error_type: <EmailBlockError as BackendError>::ErrorType,
+    error_type: EmailBlockErrorType,
     message: String,
     /// Original error that caused this error.
     source: Option<anyhow::Error>,
@@ -35,6 +38,7 @@ pub struct EmailBlockError {
     location: Option<&'static Location<'static>>,
 }
 
+// Generate the clean developer `Debug`/`clean_string` and a cause resolver.
 headless_lms_base::impl_clean_debug!(EmailBlockError, [EmailBlockError, ModelError]);
 
 impl std::error::Error for EmailBlockError {

@@ -203,8 +203,11 @@ async fn preview_email_template(
             language: language.as_deref().unwrap_or_default(),
             replacements: &replacements,
         },
-        None,
-    );
+        Uuid::nil(),
+        Some(user.id),
+        &mut conn,
+    )
+    .await?;
     token.authorized_ok(web::Json(EmailTemplatePreview {
         subject: rendered.subject,
         html: rendered.html,

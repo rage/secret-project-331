@@ -211,13 +211,6 @@ pub async fn send_message(
         HashMap::new()
     };
 
-    let teacher_newsletter_content = match email.template_type {
-        Some(EmailTemplateType::TeacherNewsletter) => {
-            Some(build_teacher_newsletter(&mut conn, email.user_id, email.id).await?)
-        }
-        _ => None,
-    };
-
     let rendered = email_processor::render_email(
         EmailRenderInput {
             layout_html: layout.html,
@@ -227,8 +220,11 @@ pub async fn send_message(
             language: email.language.as_deref().unwrap_or_default(),
             replacements: &replacements,
         },
-        teacher_newsletter_content,
-    );
+        email.id,
+        email.user_id,
+        &mut conn,
+    )
+    .await?;
     if !rendered.unfilled_placeholders.is_empty() {
         tracing::warn!(
             "Email {} has placeholders with no value, sent as typed: {:?}",
@@ -423,158 +419,134 @@ fn placeholder_bag_replacements(
         .collect()
 }
 
-async fn build_teacher_newsletter(
-    conn: &mut PgConnection,
-    user_id: Option<Uuid>,
-    email_delivery_id: Uuid,
-) -> Result<TeacherNewsletterContent> {
-    let courses =
-        headless_lms_models::courses::all_courses_with_role_teacher_for_user(conn, user_id).await?;
+// async fn build_teacher_newsletter(
+//     conn: &mut PgConnection,
+//     user_id: Option<Uuid>,
+//     email_delivery_id: Uuid,
+// ) -> Result<TeacherNewsletterContent> {
 
-    if courses.is_empty() {
-        return Ok(TeacherNewsletterContent {
-            html: String::new(),
-            text: String::new(),
-        });
-    }
+//     let (html, text): (String, String) = newsletter_items
+//         .iter()
+//         .map(|i| {
+//             let course_name = courses
+//                 .iter()
+//                 .find(|c| c.id == i.course_id)
+//                 .map(|c| c.name.clone())
+//                 .unwrap_or_else(|| "unknown course".to_string());
 
-    let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
+//             let item = TeacherNewsletterItem {
+//                 base_url: BASE_URL.clone(),
+//                 course_id: i.course_id,
+//                 course_name,
+//                 returned_exercises_count: i.returned_exercises_count,
+//                 completed_course_count: i.completed_course_count,
+//                 started_course_count: i.started_course_count,
+//                 flagged_cheaters_count_period: i.flagged_cheaters_count_period,
+//                 flagged_cheaters_count_total: i.flagged_cheaters_count_total,
+//                 unread_feedback_count_period: i.unread_feedback_count_period,
+//                 unread_feedback_count_total: i.unread_feedback_count_total,
+//                 proposal_count_period: i.proposal_count_period,
+//                 proposal_count_total: i.proposal_count_total,
+//             };
+//             (item.as_html(), item.as_text())
+//         })
+//         .unzip();
 
-    let period =
-        headless_lms_models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_by_email_delivery_id(
-            conn,
-            email_delivery_id,
-        )
-        .await?;
+//     let unread_feedback_count: i64 = newsletter_items
+//         .iter()
+//         .map(|i| i.unread_feedback_count_total)
+//         .sum();
+//     let pending_proposals_count: i64 = newsletter_items
+//         .iter()
+//         .map(|i| i.proposal_count_total)
+//         .sum();
+//     let flagged_cheaters_count: i64 = newsletter_items
+//         .iter()
+//         .map(|i| i.flagged_cheaters_count_total)
+//         .sum();
 
-    let period_start = period.period_start;
-    let period_end = period.period_end;
+//     let summary_html = if unread_feedback_count == 0
+//         && pending_proposals_count == 0
+//         && flagged_cheaters_count == 0
+//     {
+//         String::new()
+//     } else {
+//         format!(
+//             r#"
+//             <table style="width: 100%;">
+//                 <tbody>
+//                     <tr>
+//                         <td style="border: none; background: #FAF6E3; border-left: 2px solid #E0C341;">
+//                             <h2 style="margin-top: 0;">Items waiting for review: </h2>
+//                             <ul>
+//                             {}{}{}
+//                             </ul>
+//                             <p style="font-weight: bold; margin-bottom: 0;">See individual courses below for details</p>
+//                         </td>
+//                     </tr>
+//                 </tbody>
+//             </table>
+//         "#,
+//             if unread_feedback_count > 0 {
+//                 format!("<li>{unread_feedback_count} unread feedback</li>")
+//             } else {
+//                 String::new()
+//             },
+//             if pending_proposals_count > 0 {
+//                 format!("<li>{pending_proposals_count} pending proposals</li>")
+//             } else {
+//                 String::new()
+//             },
+//             if flagged_cheaters_count > 0 {
+//                 format!("<li>{flagged_cheaters_count} flagged cheaters</li>")
+//             } else {
+//                 String::new()
+//             },
+//         )
+//     };
 
-    let newsletter_items =
-        get_newsletter_items(conn, &course_ids, period_start, period_end).await?;
+//     let summary_text = if unread_feedback_count == 0
+//         && pending_proposals_count == 0
+//         && flagged_cheaters_count == 0
+//     {
+//         String::new()
+//     } else {
+//         format!(
+//             "Items waiting for review:\n{}{}{}\nSee individual courses below for details\n\n",
+//             if unread_feedback_count > 0 {
+//                 format!("* {unread_feedback_count} unread feedback\n")
+//             } else {
+//                 String::new()
+//             },
+//             if pending_proposals_count > 0 {
+//                 format!("* {pending_proposals_count} pending proposals\n")
+//             } else {
+//                 String::new()
+//             },
+//             if flagged_cheaters_count > 0 {
+//                 format!("* {flagged_cheaters_count} flagged cheaters\n")
+//             } else {
+//                 String::new()
+//             },
+//         )
+//     };
 
-    let (html, text): (String, String) = newsletter_items
-        .iter()
-        .map(|i| {
-            let course_name = courses
-                .iter()
-                .find(|c| c.id == i.course_id)
-                .map(|c| c.name.clone())
-                .unwrap_or_else(|| "unknown course".to_string());
+//     let period_start_formatted = period_start.format("%Y-%m-%d");
+//     let period_end_formatted = period_end.format("%Y-%m-%d");
 
-            let item = TeacherNewsletterItem {
-                base_url: BASE_URL.clone(),
-                course_id: i.course_id,
-                course_name,
-                returned_exercises_count: i.returned_exercises_count,
-                completed_course_count: i.completed_course_count,
-                started_course_count: i.started_course_count,
-                flagged_cheaters_count_period: i.flagged_cheaters_count_period,
-                flagged_cheaters_count_total: i.flagged_cheaters_count_total,
-                unread_feedback_count_period: i.unread_feedback_count_period,
-                unread_feedback_count_total: i.unread_feedback_count_total,
-                proposal_count_period: i.proposal_count_period,
-                proposal_count_total: i.proposal_count_total,
-            };
-            (item.as_html(), item.as_text())
-        })
-        .unzip();
-
-    let unread_feedback_count: i64 = newsletter_items
-        .iter()
-        .map(|i| i.unread_feedback_count_total)
-        .sum();
-    let pending_proposals_count: i64 = newsletter_items
-        .iter()
-        .map(|i| i.proposal_count_total)
-        .sum();
-    let flagged_cheaters_count: i64 = newsletter_items
-        .iter()
-        .map(|i| i.flagged_cheaters_count_total)
-        .sum();
-
-    let summary_html = if unread_feedback_count == 0
-        && pending_proposals_count == 0
-        && flagged_cheaters_count == 0
-    {
-        String::new()
-    } else {
-        format!(
-            r#"
-            <table style="width: 100%;">
-                <tbody>
-                    <tr>
-                        <td style="border: none; background: #FAF6E3; border-left: 2px solid #E0C341;">
-                            <h2 style="margin-top: 0;">Items waiting for review: </h2>
-                            <ul>
-                            {}{}{}
-                            </ul>
-                            <p style="font-weight: bold; margin-bottom: 0;">See individual courses below for details</p>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        "#,
-            if unread_feedback_count > 0 {
-                format!("<li>{unread_feedback_count} unread feedback</li>")
-            } else {
-                String::new()
-            },
-            if pending_proposals_count > 0 {
-                format!("<li>{pending_proposals_count} pending proposals</li>")
-            } else {
-                String::new()
-            },
-            if flagged_cheaters_count > 0 {
-                format!("<li>{flagged_cheaters_count} flagged cheaters</li>")
-            } else {
-                String::new()
-            },
-        )
-    };
-
-    let summary_text = if unread_feedback_count == 0
-        && pending_proposals_count == 0
-        && flagged_cheaters_count == 0
-    {
-        String::new()
-    } else {
-        format!(
-            "Items waiting for review:\n{}{}{}\nSee individual courses below for details\n\n",
-            if unread_feedback_count > 0 {
-                format!("* {unread_feedback_count} unread feedback\n")
-            } else {
-                String::new()
-            },
-            if pending_proposals_count > 0 {
-                format!("* {pending_proposals_count} pending proposals\n")
-            } else {
-                String::new()
-            },
-            if flagged_cheaters_count > 0 {
-                format!("* {flagged_cheaters_count} flagged cheaters\n")
-            } else {
-                String::new()
-            },
-        )
-    };
-
-    let period_start_formatted = period_start.format("%Y-%m-%d");
-    let period_end_formatted = period_end.format("%Y-%m-%d");
-
-    Ok(TeacherNewsletterContent {
-        html: format!(
-            r#"<h2 style="text-align: center; font-size: 32px; font-style: italic;">Weekly update</h2>
-            <p style="text-align: center; margin-bottom: 32px; font-style: italic;">({period_start_formatted} to {period_end_formatted})<p>
-            {summary_html}
-            {html}
-            "#
-        ),
-        text: format!(
-            "Weekly update ({period_start_formatted} to {period_end_formatted})\n{summary_text}\n{text}"
-        ),
-    })
-}
+//     Ok(TeacherNewsletterContent {
+//         html: format!(
+//             r#"<h2 style="text-align: center; font-size: 32px; font-style: italic;">Weekly update</h2>
+//             <p style="text-align: center; margin-bottom: 32px; font-style: italic;">({period_start_formatted} to {period_end_formatted})<p>
+//             {summary_html}
+//             {html}
+//             "#
+//         ),
+//         text: format!(
+//             "Weekly update ({period_start_formatted} to {period_end_formatted})\n{summary_text}\n{text}"
+//         ),
+//     })
+// }
 
 fn build_email_message(email: &Email, attempt: i32, rendered: RenderedEmail) -> Result<Message> {
     Message::builder()

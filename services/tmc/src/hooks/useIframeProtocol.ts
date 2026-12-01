@@ -249,6 +249,9 @@ export function useIframeProtocol() {
               void seed()
             }
             setArchiveError(null)
+            // Leaving the graded view: drop it now, or a failed load would leave the stale result
+            // on screen instead of the load error.
+            setState((old) => (old?.view_type === "answer-exercise" ? old : null))
             void seed()
           } else if (messageData.view_type === "view-submission") {
             const publicSpec = messageData.data.public_spec as PublicSpec

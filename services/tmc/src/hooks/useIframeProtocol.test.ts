@@ -278,6 +278,40 @@ describe("useIframeProtocol", () => {
 
     expect(host.received.at(-1)).toEqual({ message: "current-state", data: null, valid: false })
   })
+
+  it("shows the load error instead of the graded answer when the answer to retry cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: null,
+          },
+        }),
+      )
+      expect(result.current.state?.view_type).toBe("view-submission")
+
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
+
+      await waitFor(() => expect(result.current.archiveError).toBe("load"))
+      expect(result.current.state).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
 
 /**

@@ -6,10 +6,7 @@ import { useBlockIntersectionObserver } from "@/hooks/useBlockIntersectionObserv
 import { baseTheme } from "@/shared-module/common/styles"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import type { Block } from "@/types/courseMaterialBlock"
-import {
-  COURSE_MATERIAL_DEFAULT_BLOCK_MARGIN_REM,
-  courseMaterialBlockClass,
-} from "@/utils/course-material/constants"
+import { courseMaterialBlockClass } from "@/utils/course-material/constants"
 
 import { blockToRendererMap } from "."
 import DefaultBlock from "./DefaultBlock"
@@ -20,17 +17,17 @@ interface ContentBlockRendererProps {
   dontAllowBlockToBeWiderThanContainerWidth: boolean
   blockRendererOverrides: Record<string, unknown>
   highlightBlocks: string[]
+  topRem: number
+  bottomRem: number
 }
 
 const highlightedBlockStyles = css`
   outline: 2px solid ${baseTheme.colors.red[400]};
   outline-offset: 10px;
 `
-
-// Adds a default margin between all blocks. If you would like to undo this margin in some cases, add a negative margin to the block implementation
-// or add dontUseDefaultBlockMargin to the block implementation. See the Heading block for an example.
-const defaultBlockMargin = css`
-  margin: ${COURSE_MATERIAL_DEFAULT_BLOCK_MARGIN_REM}rem 0;
+// Blocks own no outer margin: the gap above each one depends on it and the block before it (blockGapRem).
+const blockMarginStyles = (topRem: number, bottomRem: number) => css`
+  margin: ${topRem}rem 0 ${bottomRem}rem;
 `
 
 const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
@@ -39,6 +36,8 @@ const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
   dontAllowBlockToBeWiderThanContainerWidth,
   blockRendererOverrides,
   highlightBlocks,
+  topRem,
+  bottomRem,
 }) => {
   const ref = useBlockIntersectionObserver()
 
@@ -46,12 +45,11 @@ const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
     blockRendererOverrides[block.name] ?? blockToRendererMap[block.name] ?? DefaultBlock
 
   const isHighlighted = highlightBlocks.includes(block.clientId)
-  const dontUseDefaultBlockMargin = Component.dontUseDefaultBlockMargin === true
 
   const wrapperClassName = cx(
     courseMaterialBlockClass,
     (isHighlighted && highlightedBlockStyles) ?? undefined,
-    dontUseDefaultBlockMargin ? undefined : defaultBlockMargin,
+    blockMarginStyles(topRem, bottomRem),
   )
 
   if (Component.dontRenderWrapperDivIllDoItMySelf === true) {

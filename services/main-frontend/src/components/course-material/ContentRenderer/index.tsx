@@ -13,6 +13,7 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import dynamicImport from "@/shared-module/common/utils/dynamicImport"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import type { Block } from "@/types/courseMaterialBlock"
+import { COURSE_MATERIAL_DEFAULT_BLOCK_MARGIN_REM } from "@/utils/course-material/constants"
 
 import ContentBlockRenderer from "./ContentBlockRenderer"
 import AudioBlock from "./core/common/Audio/AudioBlock"
@@ -196,16 +197,6 @@ export const blockToRendererMap: Record<string, any> = {
 // oxlint-disable-next-line typescript/no-explicit-any
 export const BlockRendererOverridesContext = createContext<Record<string, any>>({})
 
-const highlightedBlockStyles = css`
-  outline: 2px solid ${baseTheme.colors.red[400]};
-  outline-offset: 10px;
-`
-
-// Blocks own no outer margin: the gap above each one depends on it and the block before it (blockGapRem).
-const blockMarginStyles = (topRem: number, bottomRem: number) => css`
-  margin: ${topRem}rem 0 ${bottomRem}rem;
-`
-
 // Heroes open the page flush under the header.
 const HERO_BLOCKS = new Set(["moocfi/hero-section", "moocfi/landing-page-hero-section"])
 
@@ -273,14 +264,12 @@ const ContentRenderer: React.FC<React.PropsWithChildren<ContentRendererProps>> =
   })
 
   const visibleBlocks = data.filter((block) => !isEmptyBlock(block))
+
   const content = (
     <NestedContentRendererContext.Provider value={true}>
       {visibleBlocks.map((block, index) => {
-        const Component =
-          blockRendererOverrides[block.name] ?? blockToRendererMap[block.name] ?? DefaultBlock
-        const isHighlighted = highlightBlocks.includes(block.clientId)
-        // The page's own block list keeps room at its top and bottom edges.
         const isOutermost = !isNested
+
         const topRem =
           isOutermost && index === 0
             ? HERO_BLOCKS.has(block.name)
@@ -289,48 +278,23 @@ const ContentRenderer: React.FC<React.PropsWithChildren<ContentRendererProps>> =
             : index > 0 && fixedGapRem !== null
               ? fixedGapRem
               : blockGapRem(visibleBlocks[index - 1], block)
+
         const bottomRem =
           isOutermost && index === visibleBlocks.length - 1
             ? COURSE_MATERIAL_DEFAULT_BLOCK_MARGIN_REM
             : 0
-        const wrapperClassName = cx(
-          courseMaterialBlockClass,
-          (isHighlighted && highlightedBlockStyles) ?? undefined,
-          blockMarginStyles(topRem, bottomRem),
-        )
-
-        // In some cases we cannot use the wrapper div to get the correct HTML.
-        // Those blocks can opt out of the wrapper div but they MUST render the same class names as the wrapper div
-        // so that the features that depend on those class names don't break.
-        // This is done by setting "className={props.wrapperClassName} id={props.id}" on the outermost returned element in the block
-        if (Component.dontRenderWrapperDivIllDoItMySelf === true) {
-          return (
-            <Component
-              key={block.clientId}
-              id={block.clientId}
-              data={block}
-              isExam={isExam}
-              wrapperClassName={wrapperClassName}
-              dontAllowBlockToBeWiderThanContainerWidth={dontAllowBlockToBeWiderThanContainerWidth}
-            />
-          )
-        }
 
         return (
-          <div
+          <ContentBlockRenderer
             key={block.clientId}
-            id={block.clientId}
-            className={wrapperClassName}
-            data-block-name={block.name}
-          >
-            <Component
-              id={block.clientId}
-              data={block}
-              isExam={isExam}
-              wrapperClassName={wrapperClassName}
-              dontAllowBlockToBeWiderThanContainerWidth={dontAllowBlockToBeWiderThanContainerWidth}
-            />
-          </div>
+            block={block}
+            isExam={isExam}
+            dontAllowBlockToBeWiderThanContainerWidth={dontAllowBlockToBeWiderThanContainerWidth}
+            blockRendererOverrides={blockRendererOverrides}
+            highlightBlocks={highlightBlocks}
+            topRem={topRem}
+            bottomRem={bottomRem}
+          />
         )
       })}
     </NestedContentRendererContext.Provider>

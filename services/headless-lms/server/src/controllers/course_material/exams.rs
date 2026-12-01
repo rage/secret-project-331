@@ -245,7 +245,11 @@ pub async fn fetch_exam_for_user(
                     &mut conn, user.id, *exam_id,
                 )
                 .await?;
-                let teacher_grading_decisions = teachers_grading_decisions_list.clone();
+                let teacher_grading_decisions: Vec<_> = teachers_grading_decisions_list
+                    .iter()
+                    .filter(|decision| decision.hidden == Some(false))
+                    .cloned()
+                    .collect();
 
                 let exam_exercises =
                     exercises::get_exercises_by_exam_id(&mut conn, *exam_id).await?;

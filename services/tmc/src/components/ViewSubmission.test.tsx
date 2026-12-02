@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import type { ViewSubmissionState } from "@/util/stateInterfaces"
 
-import ViewSubmission from "./ViewSubmission"
+import ViewSubmission, { linesByFilepath } from "./ViewSubmission"
 
 const PYTHON = "def sum(a, b):\n    return a + b\n"
 
@@ -28,6 +28,7 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
     },
     model_solution_spec: null,
     model_solution_files: [],
+    model_solution_files_status: "loading",
     ...overrides,
   }
 }
@@ -97,6 +98,23 @@ describe("<ViewSubmission /> files", () => {
     renderView(viewSubmissionState({ submitted_files: [], submitted_files_status: "unreadable" }))
     expect(screen.getByText(/submission-unreadable/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
+  })
+})
+
+describe("<ViewSubmission /> files read but empty", () => {
+  it("tells that there is nothing to show, with the download link", () => {
+    renderView(viewSubmissionState({ submitted_files: [], submitted_files_status: "read" }))
+    expect(screen.getByText("submission-no-files")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
+  })
+
+  it("tells the same when none of the read files are student files", () => {
+    renderView(
+      viewSubmissionState({
+        submitted_files: [{ filepath: "tmc/utils.py", contents: "" }],
+      }),
+    )
+    expect(screen.getByText("submission-no-files")).toBeInTheDocument()
   })
 })
 
@@ -192,11 +210,30 @@ describe("<ViewSubmission /> grading", () => {
   })
 })
 
+describe("linesByFilepath", () => {
+  const lines = new Set([3])
+
+  it("prefers the exact path, then the longest suffix, and gives one path to one file", () => {
+    const filepaths = ["a/main.py", "main.py", "b/main.py"]
+    expect(linesByFilepath(new Map([["main.py", lines]]), filepaths)).toEqual(
+      new Map([["main.py", lines]]),
+    )
+    expect(linesByFilepath(new Map([["src/b/main.py", lines]]), filepaths)).toEqual(
+      new Map([["b/main.py", lines]]),
+    )
+  })
+
+  it("ignores a path that only shares a file name ending", () => {
+    expect(linesByFilepath(new Map([["main.py", lines]]), ["domain.py"])).toEqual(new Map())
+  })
+})
+
 describe("<ViewSubmission /> model solution", () => {
   const solutionUrl = "http://files.example/solution.tar.zst"
   const revealed = (overrides: Partial<ViewSubmissionState> = {}) =>
     viewSubmissionState({
       model_solution_spec: { type: "editor", solution_download_url: solutionUrl },
+      model_solution_files_status: "read",
       model_solution_files: [
         { filepath: "src/arithfuncs.py", contents: "def sum(a, b):\n    return b + a\n" },
         { filepath: "tmc/utils.py", contents: "" },
@@ -225,16 +262,27 @@ describe("<ViewSubmission /> model solution", () => {
     expect(screen.queryByText("utils.py")).toBeNull()
   })
 
+  it("says a successfully read model solution has no files to show", () => {
+    renderView(revealed({ model_solution_files: [] }))
+    fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
+    expect(screen.getByText("model-solution-no-files")).toBeInTheDocument()
+    expect(screen.queryByRole("status", { name: "model-solution-loading" })).toBeNull()
+  })
+
   it("shows loading and a load failure inside the model solution's tab", async () => {
     const onRetry = vi.fn()
-    const { unmount } = renderView(revealed({ model_solution_files: [] }))
+    const loading: Partial<ViewSubmissionState> = {
+      model_solution_files: [],
+      model_solution_files_status: "loading",
+    }
+    const { unmount } = renderView(revealed(loading))
     fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
     expect(
       await screen.findByRole("status", { name: "model-solution-loading" }),
     ).toBeInTheDocument()
     unmount()
 
-    renderView(revealed({ model_solution_files: [] }), true, onRetry)
+    renderView(revealed(loading), true, onRetry)
     fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
     fireEvent.click(screen.getByRole("button", { name: "retry-load-model-solution" }))
     expect(onRetry).toHaveBeenCalled()

@@ -112,6 +112,7 @@ const fileNameCss = css`
 const preCss = css`
   margin: 0;
   padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  tab-size: 4;
   border-top: 1px solid var(--color-clear-400);
   font-family: var(--font-mono);
   font-size: var(--font-size-1);
@@ -247,13 +248,19 @@ interface Props {
   citedLines?: ReadonlyMap<string, ReadonlySet<number>>
 }
 
+/** The files {@link SourceFiles} lists: the student files, or every file when the spec names none. */
+export function filesShownFor(files: ExerciseFile[], publicSpec: PublicSpec): ExerciseFile[] {
+  return publicSpec.student_file_paths.length > 0
+    ? studentFilesInEditorOrder(files, publicSpec)
+    : files
+}
+
 /**
- * The student files among `files`, or every file when the spec names none, as a list of files
- * with each one's code open under its row.
+ * The files {@link filesShownFor} picks, as a list of files with each one's code open under its
+ * row.
  */
 const SourceFiles: React.FC<Props> = ({ files, publicSpec, label, citedLines }) => {
-  const shown =
-    publicSpec.student_file_paths.length > 0 ? studentFilesInEditorOrder(files, publicSpec) : files
+  const shown = filesShownFor(files, publicSpec)
   if (shown.length === 0) {
     return null
   }

@@ -44,6 +44,8 @@ const notPythonNoteCss = css`
 const resetDialogPositionCss = (topPx: number) => css`
   align-self: flex-start;
   margin-top: ${topPx}px;
+  max-height: calc(100vh - ${topPx}px - ${RESET_DIALOG_MIN_TOP_PX}px);
+  overflow-y: auto;
 `
 
 const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerciseProps>> = ({

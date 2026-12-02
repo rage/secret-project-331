@@ -116,6 +116,13 @@ describe("<TestResultsContent />", () => {
     expect(screen.getByRole("button", { name: "allow-sending-unfinished" })).toBeInTheDocument()
   })
 
+  it("marks a timeout as outdated once the code has changed, without offering to send", () => {
+    renderReport(TIMED_OUT_REPORT, "untested", { isOutdated: true })
+    expect(screen.getByText("tests-outdated")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "previous-test-results" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
+  })
+
   it("shows each test's readable name, its message, and its traceback on request", () => {
     renderReport(FAILED_REPORT, "tests-failed")
     expect(screen.getByText("Nimi kahdesti: syote pekka")).toBeInTheDocument()

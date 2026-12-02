@@ -66,8 +66,10 @@ export interface ViewSubmissionState {
   public_spec: PublicSpec
   /** Set once the student may see the model solution. */
   model_solution_spec: ModelSolutionSpec | null
-  /** Source files of the model solution; empty until its archive has been read. */
+  /** Source files of the model solution; empty until read, and also when it has none. */
   model_solution_files: ExerciseFile[]
+  /** Whether {@link model_solution_files} has been read; a failed read is an archive error. */
+  model_solution_files_status: "loading" | "read"
 }
 
 export interface PrivateSpec {

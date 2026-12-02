@@ -7,7 +7,11 @@ import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import type { SendGateStatus } from "@/util/sendGate"
 
-import { summarizeTestResults, type TestRunReport } from "../hooks/useTestRun"
+import {
+  summarizeTestResults,
+  type TestRunReport,
+  testProblemMessageKey,
+} from "../hooks/useTestRun"
 import { infoboxParagraphCss, monospaceBlockCss, stateHintCss, wrappingButtonCss } from "../styles"
 import { TestResultList } from "./TestResultCard"
 
@@ -93,6 +97,21 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
 
   if (report.results === null) {
     const { problem } = report
+    if (isOutdated) {
+      return (
+        <>
+          {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
+          <Infobox tone="info">{t("tests-outdated")}</Infobox>
+          <Disclosure
+            className={resultsDisclosureCss}
+            variant="plain"
+            title={t("previous-test-results")}
+          >
+            <p>{t(testProblemMessageKey(problem))}</p>
+          </Disclosure>
+        </>
+      )
+    }
     if (problem.kind === "timed-out") {
       if (sendGate === "open") {
         return sendingAllowed(t("tests-timed-out"))

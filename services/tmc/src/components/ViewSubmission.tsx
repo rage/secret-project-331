@@ -12,7 +12,7 @@ import GradingFeedback from "./GradingFeedback"
 import GradingSummary, { type AnswerSource } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
 import { linkCss } from "./sectionStyles"
-import SourceFiles from "./SourceFiles"
+import SourceFiles, { filesShownFor } from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
 
 const downloadCss = css`
@@ -27,9 +27,39 @@ const vscodeNoteCss = css`
   margin-top: var(--space-5);
 `
 
-/** Whether `a` and `b` name the same file, one of them possibly relative to a folder of the other. */
-function isSamePath(a: string, b: string): boolean {
-  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`)
+/** Length of the shared trailing path, or 0 when one path is not the other's suffix. */
+function pathMatchLength(a: string, b: string): number {
+  if (a === b) {
+    return Infinity
+  }
+  const [longer, shorter] = a.length > b.length ? [a, b] : [b, a]
+  return longer.endsWith(`/${shorter}`) ? shorter.length : 0
+}
+
+/**
+ * Maps each graded path to the one file it names: the exact match, else the longest suffix match.
+ * A graded path may be relative to a folder of the file's path, or the reverse.
+ */
+export function linesByFilepath(
+  linesByGradedPath: ReadonlyMap<string, ReadonlySet<number>>,
+  filepaths: readonly string[],
+): Map<string, ReadonlySet<number>> {
+  const cited = new Map<string, ReadonlySet<number>>()
+  for (const [gradedPath, lines] of linesByGradedPath) {
+    let best: string | null = null
+    let bestLength = 0
+    for (const filepath of filepaths) {
+      const length = pathMatchLength(gradedPath, filepath)
+      if (length > bestLength) {
+        best = filepath
+        bestLength = length
+      }
+    }
+    if (best !== null && !cited.has(best)) {
+      cited.set(best, lines)
+    }
+  }
+  return cited
 }
 
 interface Props {
@@ -53,12 +83,9 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
   const feedbackJson = state.grading?.feedback_json
   const citedLines = useMemo(() => {
-    const linesByGradedPath = styleErrorLines(parseFeedback(feedbackJson))
-    return new Map(
-      state.submitted_files.flatMap((file) => {
-        const lines = [...linesByGradedPath].find(([path]) => isSamePath(path, file.filepath))
-        return lines === undefined ? [] : [[file.filepath, lines[1]] as const]
-      }),
+    return linesByFilepath(
+      styleErrorLines(parseFeedback(feedbackJson)),
+      state.submitted_files.map((file) => file.filepath),
     )
   }, [feedbackJson, state.submitted_files])
 
@@ -70,23 +97,30 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     </p>
   )
 
+  const hasShownFiles = filesShownFor(state.submitted_files, state.public_spec).length > 0
+  const showsNotice =
+    state.submitted_files_status === "unreadable" ||
+    (state.submitted_files_status === "read" && !hasShownFiles)
+
   const answer = (
     <>
       {state.submitted_files_status === "loading" && (
         <LoadingRegion label={t("submission-loading")} showLabel minHeight={120} />
       )}
-      {state.submitted_files_status === "unreadable" && (
+      {showsNotice && (
         <>
           {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
           <Infobox className={unreadableCss} tone="info">
-            {state.submitted_archive_url === null
-              ? t("submission-unreadable")
-              : `${t("submission-unreadable")} ${t("submission-download-instead")}`}
+            {state.submitted_files_status === "read"
+              ? t("submission-no-files")
+              : state.submitted_archive_url === null
+                ? t("submission-unreadable")
+                : `${t("submission-unreadable")} ${t("submission-download-instead")}`}
           </Infobox>
           {downloadLink}
         </>
       )}
-      {state.submitted_files_status === "read" && (
+      {state.submitted_files_status === "read" && hasShownFiles && (
         <>
           <SourceFiles
             files={state.submitted_files}

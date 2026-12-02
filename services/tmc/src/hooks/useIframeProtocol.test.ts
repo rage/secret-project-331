@@ -5,10 +5,15 @@ import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AnswerFileRef } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
-import { tarStudentFiles } from "@/util/canonicalArchive"
+import { packAnswerArchive, tarStudentFiles } from "@/util/canonicalArchive"
 import type { RepositoryExercise } from "@/util/exerciseServiceApi"
 import { draftBasis, draftKey, loadDraft, saveDraft } from "@/util/localDraft"
 import type { AnswerExerciseState, PrivateSpec, PublicSpec } from "@/util/stateInterfaces"
+
+vi.mock("@/util/canonicalArchive", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/util/canonicalArchive")>()
+  return { ...original, packAnswerArchive: vi.fn(original.packAnswerArchive) }
+})
 
 import { currentStateMessage, useIframeProtocol } from "./useIframeProtocol"
 
@@ -268,6 +273,7 @@ describe("currentStateMessage", () => {
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,
           model_solution_files: [],
+          model_solution_files_status: "loading",
         },
         t,
       ),
@@ -462,6 +468,7 @@ describe("useIframeProtocol model solution", () => {
         ])
       })
       expect(result.current.archiveError).toBeNull()
+      expect(result.current.state).toMatchObject({ model_solution_files_status: "read" })
     } finally {
       vi.unstubAllGlobals()
     }
@@ -580,6 +587,38 @@ describe("useIframeProtocol drafts", () => {
         ).toBe(true),
       { timeout: 3000 },
     )
+  })
+
+  it("posts only the valid state when an upload succeeds while a save error is showing", async () => {
+    await serveArchive()
+    saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, PREVIOUS_ARCHIVE.id))
+    const { result } = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+    const uploads = () =>
+      host.received.filter((m) => (m as { message?: string }).message === "file-upload") as {
+        requestId: string
+      }[]
+    await waitFor(() => expect(uploads()).toHaveLength(1), { timeout: 3000 })
+    vi.mocked(packAnswerArchive).mockRejectedValueOnce(new Error("pack failed"))
+    act(() => result.current.retryArchiveOperation())
+    await waitFor(() => expect(result.current.archiveError).toBe("save"))
+
+    const postedBefore = host.received.length
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: uploads()[0]?.requestId,
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: "5b1f8d3e-2c4a-4e6b-8a7d-9c0e1f2a3b04" }],
+      }),
+    )
+
+    const posted = host.received.slice(postedBefore) as { message: string; valid?: boolean }[]
+    expect(result.current.archiveError).toBeNull()
+    expect(posted.filter((m) => m.message === "current-state")).toEqual([
+      expect.objectContaining({ valid: true }),
+    ])
   })
 
   it("keeps a reset to the stub after a submission as a draft", async () => {

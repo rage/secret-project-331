@@ -233,15 +233,21 @@ const SelectedExercise: React.FC<SelectedExerciseProps> = ({
 }) => {
   const { t } = useTranslation()
   const repositoryExercise = privateSpec.repository_exercise
-  const { control, watch } = useForm<{ answerType: PrivateSpec["type"] }>({
+  const { control, watch, setValue } = useForm<{ answerType: PrivateSpec["type"] }>({
     defaultValues: { answerType: privateSpec.type },
   })
-  const answerType = watch("answerType")
+  // Only the student's own choice is written back; a spec change from outside updates the radio.
   useEffect(() => {
-    if (answerType !== privateSpec.type) {
-      onAnswerTypeChange(answerType)
-    }
-  }, [answerType, privateSpec.type, onAnswerTypeChange])
+    const subscription = watch((values, { name, type }) => {
+      if (name === "answerType" && type === "change" && values.answerType !== undefined) {
+        onAnswerTypeChange(values.answerType)
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [watch, onAnswerTypeChange])
+  useEffect(() => {
+    setValue("answerType", privateSpec.type)
+  }, [privateSpec.type, setValue])
 
   const plugin = exercisePlugin(
     repositoryExercises?.find((exercise) => exercise.id === repositoryExercise.id) ??

@@ -244,13 +244,19 @@ export function useIframeProtocol() {
   }
 
   /** Sets the archive error, and tells the parent when it changes whether the answer can be sent. */
-  const updateArchiveError = (port: MessagePort | null, error: AnswerArchiveError | null) => {
+  const updateArchiveError = (
+    port: MessagePort | null,
+    error: AnswerArchiveError | null,
+    repost = true,
+  ) => {
     setArchiveError(error)
     if (archiveErrorRef.current === error) {
       return
     }
     archiveErrorRef.current = error
-    setStateAndSend(port, (s) => s, true)
+    if (repost) {
+      setStateAndSend(port, (s) => s, true)
+    }
   }
 
   const port = useExerciseServiceParentConnection((messageData, messagePort) => {
@@ -351,6 +357,7 @@ export function useIframeProtocol() {
               public_spec: publicSpec,
               model_solution_spec: modelSolutionSpec,
               model_solution_files: [],
+              model_solution_files_status: "loading",
             })
             // After the state switch, so clearing a load error does not re-post the left answer.
             updateArchiveError(messagePort, null)
@@ -362,7 +369,15 @@ export function useIframeProtocol() {
                 const files = await fetchStudentFiles(url, publicSpec)
                 if (requestToken === latestSubmissionRequestRef.current) {
                   setState((old) =>
-                    old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
+                    old?.view_type === "view-submission"
+                      ? {
+                          ...old,
+                          [field]: files,
+                          ...(field === "model_solution_files" && {
+                            model_solution_files_status: "read" as const,
+                          }),
+                        }
+                      : old,
                   )
                 }
                 return true
@@ -418,18 +433,23 @@ export function useIframeProtocol() {
             return
           }
           const packedFiles = packedFilesRef.current
-          updateArchiveError(messagePort, null)
-          setStateAndSend(messagePort, (old) => {
-            if (old?.view_type !== "answer-exercise") {
-              return old
-            }
-            if (packedFiles !== null && packedFiles !== old.editor_files) {
-              // A newer pack is on its way; this archive would report work the student has
-              // already moved past.
-              return old
-            }
-            return { ...old, uploaded_archive_id: uploadedFile.id }
-          })
+          // No repost: the post below carries the cleared error with the new archive id.
+          updateArchiveError(messagePort, null, false)
+          setStateAndSend(
+            messagePort,
+            (old) => {
+              if (old?.view_type !== "answer-exercise") {
+                return old
+              }
+              if (packedFiles !== null && packedFiles !== old.editor_files) {
+                // A newer pack is on its way; this archive would report work the student has
+                // already moved past.
+                return old
+              }
+              return { ...old, uploaded_archive_id: uploadedFile.id }
+            },
+            true,
+          )
         } else {
           logError("Failed to upload:", messageData.error)
           updateArchiveError(messagePort, "save")

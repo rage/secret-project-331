@@ -101,10 +101,10 @@ pub async fn upsert_block_statuses(
     let mut tx = conn.begin().await?;
 
     let inserted =
-        try_insert_idempotency_key(&mut *tx, block_statuses.batch_id, user_id, page_id).await?;
+        try_insert_idempotency_key(&mut tx, block_statuses.batch_id, user_id, page_id).await?;
 
     if !inserted {
-        let res = get_by_user_and_page(&mut *tx, user_id, page_id)
+        let res = get_by_user_and_page(&mut tx, user_id, page_id)
             .await?
             .ok_or_else(|| {
                 model_err!(NotFound, "Page read status not found for duplicate batch")

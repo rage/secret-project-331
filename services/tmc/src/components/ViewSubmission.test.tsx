@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import type { ViewSubmissionState } from "@/util/stateInterfaces"
 
-import ViewSubmission, { linesByFilepath } from "./ViewSubmission"
+import ViewSubmission from "./ViewSubmission"
 
 const PYTHON = "def sum(a, b):\n    return a + b\n"
 
@@ -13,11 +13,13 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
     view_type: "view-submission",
     exercise_task_id: "task",
     grading: null,
-    submitted_files: [
-      { filepath: "src/arithfuncs.py", contents: PYTHON },
-      { filepath: "test/test_arithfuncs.py", contents: "import unittest\n" },
-    ],
-    submitted_files_status: "read",
+    submitted_files: {
+      status: "read",
+      files: [
+        { filepath: "src/arithfuncs.py", contents: PYTHON },
+        { filepath: "test/test_arithfuncs.py", contents: "import unittest\n" },
+      ],
+    },
     submitted_archive_url: "http://files.example/submission.tar.zst",
     public_spec: {
       type: "editor",
@@ -27,8 +29,7 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       checksum: "abc",
     },
     model_solution_spec: null,
-    model_solution_files: [],
-    model_solution_files_status: "loading",
+    model_solution_files: { status: "loading" },
     ...overrides,
   }
 }
@@ -79,10 +80,13 @@ describe("<ViewSubmission /> files", () => {
 
   it("shows every file when the spec names no student files", () => {
     const state = viewSubmissionState({
-      submitted_files: [
-        { filepath: "src/Main.java", contents: "class Main {}\n" },
-        { filepath: "notes.txt", contents: "hi\n" },
-      ],
+      submitted_files: {
+        status: "read",
+        files: [
+          { filepath: "src/Main.java", contents: "class Main {}\n" },
+          { filepath: "notes.txt", contents: "hi\n" },
+        ],
+      },
     })
     renderView({ ...state, public_spec: { ...state.public_spec, student_file_paths: [] } })
     expect(screen.getByRole("button", { name: /Main\.java/ })).toBeInTheDocument()
@@ -90,12 +94,12 @@ describe("<ViewSubmission /> files", () => {
   })
 
   it("shows that the answer is loading while its archive is read", async () => {
-    renderView(viewSubmissionState({ submitted_files: [], submitted_files_status: "loading" }))
+    renderView(viewSubmissionState({ submitted_files: { status: "loading" } }))
     expect(await screen.findByRole("status", { name: "submission-loading" })).toBeInTheDocument()
   })
 
   it("points at the download link when the answer cannot be opened", () => {
-    renderView(viewSubmissionState({ submitted_files: [], submitted_files_status: "unreadable" }))
+    renderView(viewSubmissionState({ submitted_files: { status: "unreadable" } }))
     expect(screen.getByText(/submission-unreadable/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
   })
@@ -103,7 +107,7 @@ describe("<ViewSubmission /> files", () => {
 
 describe("<ViewSubmission /> files read but empty", () => {
   it("tells that there is nothing to show, with the download link", () => {
-    renderView(viewSubmissionState({ submitted_files: [], submitted_files_status: "read" }))
+    renderView(viewSubmissionState({ submitted_files: { status: "read", files: [] } }))
     expect(screen.getByText("submission-no-files")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
   })
@@ -111,7 +115,7 @@ describe("<ViewSubmission /> files read but empty", () => {
   it("tells the same when none of the read files are student files", () => {
     renderView(
       viewSubmissionState({
-        submitted_files: [{ filepath: "tmc/utils.py", contents: "" }],
+        submitted_files: { status: "read", files: [{ filepath: "tmc/utils.py", contents: "" }] },
       }),
     )
     expect(screen.getByText("submission-no-files")).toBeInTheDocument()
@@ -210,34 +214,18 @@ describe("<ViewSubmission /> grading", () => {
   })
 })
 
-describe("linesByFilepath", () => {
-  const lines = new Set([3])
-
-  it("prefers the exact path, then the longest suffix, and gives one path to one file", () => {
-    const filepaths = ["a/main.py", "main.py", "b/main.py"]
-    expect(linesByFilepath(new Map([["main.py", lines]]), filepaths)).toEqual(
-      new Map([["main.py", lines]]),
-    )
-    expect(linesByFilepath(new Map([["src/b/main.py", lines]]), filepaths)).toEqual(
-      new Map([["b/main.py", lines]]),
-    )
-  })
-
-  it("ignores a path that only shares a file name ending", () => {
-    expect(linesByFilepath(new Map([["main.py", lines]]), ["domain.py"])).toEqual(new Map())
-  })
-})
-
 describe("<ViewSubmission /> model solution", () => {
   const solutionUrl = "http://files.example/solution.tar.zst"
   const revealed = (overrides: Partial<ViewSubmissionState> = {}) =>
     viewSubmissionState({
       model_solution_spec: { type: "editor", solution_download_url: solutionUrl },
-      model_solution_files_status: "read",
-      model_solution_files: [
-        { filepath: "src/arithfuncs.py", contents: "def sum(a, b):\n    return b + a\n" },
-        { filepath: "tmc/utils.py", contents: "" },
-      ],
+      model_solution_files: {
+        status: "read",
+        files: [
+          { filepath: "src/arithfuncs.py", contents: "def sum(a, b):\n    return b + a\n" },
+          { filepath: "tmc/utils.py", contents: "" },
+        ],
+      },
       ...overrides,
     })
 
@@ -263,7 +251,7 @@ describe("<ViewSubmission /> model solution", () => {
   })
 
   it("says a successfully read model solution has no files to show", () => {
-    renderView(revealed({ model_solution_files: [] }))
+    renderView(revealed({ model_solution_files: { status: "read", files: [] } }))
     fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
     expect(screen.getByText("model-solution-no-files")).toBeInTheDocument()
     expect(screen.queryByRole("status", { name: "model-solution-loading" })).toBeNull()
@@ -272,8 +260,7 @@ describe("<ViewSubmission /> model solution", () => {
   it("shows loading and a load failure inside the model solution's tab", async () => {
     const onRetry = vi.fn()
     const loading: Partial<ViewSubmissionState> = {
-      model_solution_files: [],
-      model_solution_files_status: "loading",
+      model_solution_files: { status: "loading" },
     }
     const { unmount } = renderView(revealed(loading))
     fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))

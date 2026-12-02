@@ -4,15 +4,17 @@ import { useTranslation } from "react-i18next"
 
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
+import { linesByFilepath } from "@/util/citedLines"
 import { parseFeedback } from "@/util/gradingFeedback"
-import type { ViewSubmissionState } from "@/util/stateInterfaces"
+import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
+import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
 
 import GradingFeedback from "./GradingFeedback"
 import GradingSummary, { type AnswerSource } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
 import { linkCss } from "./sectionStyles"
-import SourceFiles, { filesShownFor } from "./SourceFiles"
+import SourceFiles from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
 
 const downloadCss = css`
@@ -27,40 +29,7 @@ const vscodeNoteCss = css`
   margin-top: var(--space-5);
 `
 
-/** Length of the shared trailing path, or 0 when one path is not the other's suffix. */
-function pathMatchLength(a: string, b: string): number {
-  if (a === b) {
-    return Infinity
-  }
-  const [longer, shorter] = a.length > b.length ? [a, b] : [b, a]
-  return longer.endsWith(`/${shorter}`) ? shorter.length : 0
-}
-
-/**
- * Maps each graded path to the one file it names: the exact match, else the longest suffix match.
- * A graded path may be relative to a folder of the file's path, or the reverse.
- */
-export function linesByFilepath(
-  linesByGradedPath: ReadonlyMap<string, ReadonlySet<number>>,
-  filepaths: readonly string[],
-): Map<string, ReadonlySet<number>> {
-  const cited = new Map<string, ReadonlySet<number>>()
-  for (const [gradedPath, lines] of linesByGradedPath) {
-    let best: string | null = null
-    let bestLength = 0
-    for (const filepath of filepaths) {
-      const length = pathMatchLength(gradedPath, filepath)
-      if (length > bestLength) {
-        best = filepath
-        bestLength = length
-      }
-    }
-    if (best !== null && !cited.has(best)) {
-      cited.set(best, lines)
-    }
-  }
-  return cited
-}
+const NO_FILES: ExerciseFile[] = []
 
 interface Props {
   state: ViewSubmissionState
@@ -82,12 +51,14 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
   const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
   const feedbackJson = state.grading?.feedback_json
+  const submitted = state.submitted_files
+  const submittedFiles = submitted.status === "read" ? submitted.files : NO_FILES
   const citedLines = useMemo(() => {
     return linesByFilepath(
       styleErrorLines(parseFeedback(feedbackJson)),
-      state.submitted_files.map((file) => file.filepath),
+      submittedFiles.map((file) => file.filepath),
     )
-  }, [feedbackJson, state.submitted_files])
+  }, [feedbackJson, submittedFiles])
 
   const downloadLink = state.submitted_archive_url !== null && (
     <p className={downloadCss}>
@@ -97,33 +68,35 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     </p>
   )
 
-  const hasShownFiles = filesShownFor(state.submitted_files, state.public_spec).length > 0
-  const showsNotice =
-    state.submitted_files_status === "unreadable" ||
-    (state.submitted_files_status === "read" && !hasShownFiles)
+  const hasShownFiles = filesShownFor(submittedFiles, state.public_spec).length > 0
+  let notice: string | null = null
+  if (submitted.status === "read" && !hasShownFiles) {
+    notice = t("submission-no-files")
+  } else if (submitted.status === "unreadable") {
+    notice =
+      state.submitted_archive_url === null
+        ? t("submission-unreadable")
+        : `${t("submission-unreadable")} ${t("submission-download-instead")}`
+  }
 
   const answer = (
     <>
-      {state.submitted_files_status === "loading" && (
+      {submitted.status === "loading" && (
         <LoadingRegion label={t("submission-loading")} showLabel minHeight={120} />
       )}
-      {showsNotice && (
+      {notice !== null && (
         <>
           {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
           <Infobox className={unreadableCss} tone="info">
-            {state.submitted_files_status === "read"
-              ? t("submission-no-files")
-              : state.submitted_archive_url === null
-                ? t("submission-unreadable")
-                : `${t("submission-unreadable")} ${t("submission-download-instead")}`}
+            {notice}
           </Infobox>
           {downloadLink}
         </>
       )}
-      {state.submitted_files_status === "read" && hasShownFiles && (
+      {hasShownFiles && (
         <>
           <SourceFiles
-            files={state.submitted_files}
+            files={submittedFiles}
             publicSpec={state.public_spec}
             label={t("answer-files")}
             citedLines={citedLines}

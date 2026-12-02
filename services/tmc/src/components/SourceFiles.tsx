@@ -15,7 +15,7 @@ import React, { useId, useMemo, useState } from "react"
 import { ChevronIcon } from "@/shared-module/components/components/primitives/ChevronIcon"
 import { indentationColumns, splitHighlightedLines } from "@/util/highlightedLines"
 import type { ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
-import { studentFilesInEditorOrder } from "@/util/studentFiles"
+import { filesShownFor } from "@/util/studentFiles"
 
 import { extensionToLanguage } from "./AnswerBrowserExercise/utils/extensionToLanguage"
 
@@ -137,15 +137,12 @@ const lineNumberCss = css`
   user-select: none;
 `
 
+/** Wrapped rows start `--hang` columns in, under the line's own text. */
 const lineTextCss = css`
+  padding-left: calc(var(--hang) * 1ch);
+  text-indent: calc(var(--hang) * -1ch);
   white-space: pre-wrap;
   overflow-wrap: break-word;
-`
-
-/** Wrapped rows start `columns` in, under the line's own text; emotion reuses the class per width. */
-const hangingIndentCss = (columns: number) => css`
-  padding-left: ${columns}ch;
-  text-indent: -${columns}ch;
 `
 
 /** The path in the UI font, its folder muted so the file name stands out. */
@@ -159,6 +156,47 @@ const FilePath: React.FC<{ path: string }> = ({ path }) => {
   )
 }
 
+interface CodeLine {
+  text: string
+  /** highlight.js markup of the line, or undefined when its language is not highlighted. */
+  highlighted: string | undefined
+  hangColumns: number
+}
+
+function codeLinesOf(filepath: string, contents: string): CodeLine[] {
+  const language = extensionToLanguage(filepath)
+  const highlightedLines =
+    language !== undefined && hljs.getLanguage(language) !== undefined
+      ? splitHighlightedLines(hljs.highlight(contents, { language, ignoreIllegals: true }).value)
+      : null
+  return contents.split("\n").map((text, index) => ({
+    text,
+    highlighted: highlightedLines?.[index],
+    hangColumns: indentationColumns(text) + HANGING_INDENT_COLUMNS,
+  }))
+}
+
+const LineText: React.FC<{ line: CodeLine }> = ({ line }) => {
+  const style = { "--hang": line.hangColumns } as React.CSSProperties
+  if (line.highlighted === undefined) {
+    return (
+      // oxlint-disable-next-line react/forbid-dom-props -- per-line value for the static class
+      <span className={lineTextCss} style={style}>
+        {line.text || EMPTY_LINE}
+      </span>
+    )
+  }
+  return (
+    <span
+      className={lineTextCss}
+      // oxlint-disable-next-line react/forbid-dom-props -- per-line value for the static class
+      style={style}
+      // oxlint-disable-next-line react/no-danger -- highlight.js escapes the code; the markup is its own spans
+      dangerouslySetInnerHTML={{ __html: line.highlighted || EMPTY_LINE }}
+    />
+  )
+}
+
 /**
  * Numbered, highlighted code that wraps instead of scrolling sideways; `citedLines` (1-based) are
  * marked, for feedback that names a line.
@@ -167,75 +205,55 @@ const CodeLines: React.FC<{ file: ExerciseFile; citedLines: ReadonlySet<number> 
   file,
   citedLines,
 }) => {
-  const language = extensionToLanguage(file.filepath)
-  const highlightedLines = useMemo(
-    () =>
-      language !== undefined && hljs.getLanguage(language) !== undefined
-        ? splitHighlightedLines(
-            hljs.highlight(file.contents, { language, ignoreIllegals: true }).value,
-          )
-        : null,
-    [file.contents, language],
+  const lines = useMemo(
+    () => codeLinesOf(file.filepath, file.contents),
+    [file.filepath, file.contents],
   )
-  const lines = file.contents.split("\n")
   return (
     <pre className={preCss}>
       <code>
-        {lines.map((line, index) => {
-          const hangColumns = indentationColumns(line) + HANGING_INDENT_COLUMNS
-          const highlighted = highlightedLines?.[index]
-          return (
-            <span key={index} className={cx(lineCss, citedLines.has(index + 1) && citedLineCss)}>
-              <span className={lineNumberCss} aria-hidden="true">
-                {index + 1}
-              </span>
-              <span
-                className={cx(lineTextCss, hangingIndentCss(hangColumns))}
-                {...(highlighted === undefined
-                  ? {}
-                  : // oxlint-disable-next-line react/no-danger -- highlight.js escapes the code; the markup is its own spans
-                    { dangerouslySetInnerHTML: { __html: highlighted || EMPTY_LINE } })}
-              >
-                {highlighted === undefined ? line || EMPTY_LINE : undefined}
-              </span>
+        {lines.map((line, index) => (
+          <span key={index} className={cx(lineCss, citedLines.has(index + 1) && citedLineCss)}>
+            <span className={lineNumberCss} aria-hidden="true">
+              {index + 1}
             </span>
-          )
-        })}
+            <LineText line={line} />
+          </span>
+        ))}
       </code>
     </pre>
   )
 }
 
-const FileItem: React.FC<{ file: ExerciseFile; citedLines: ReadonlySet<number> }> = ({
-  file,
-  citedLines,
-}) => {
-  const [expanded, setExpanded] = useState(true)
-  const panelId = useId()
-  return (
-    <li className={itemCss}>
-      <button
-        type="button"
-        className={rowCss}
-        aria-expanded={expanded}
-        aria-controls={panelId}
-        onClick={() => setExpanded((open) => !open)}
-      >
-        <span className={chevronCss} data-expanded={expanded}>
-          {/* oxlint-disable-next-line i18next/no-literal-string -- icon direction */}
-          <ChevronIcon direction="right" />
-        </span>
-        <span className={fileIconCss} aria-hidden="true">
-          <File size={16} />
-        </span>
-        <FilePath path={file.filepath} />
-      </button>
-      <div id={panelId} hidden={!expanded}>
-        {expanded && <CodeLines file={file} citedLines={citedLines} />}
-      </div>
-    </li>
-  )
-}
+const FileItem = React.memo<{ file: ExerciseFile; citedLines: ReadonlySet<number> }>(
+  function FileItem({ file, citedLines }) {
+    const [expanded, setExpanded] = useState(true)
+    const panelId = useId()
+    return (
+      <li className={itemCss}>
+        <button
+          type="button"
+          className={rowCss}
+          aria-expanded={expanded}
+          aria-controls={panelId}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span className={chevronCss} data-expanded={expanded}>
+            {/* oxlint-disable-next-line i18next/no-literal-string -- icon direction */}
+            <ChevronIcon direction="right" />
+          </span>
+          <span className={fileIconCss} aria-hidden="true">
+            <File size={16} />
+          </span>
+          <FilePath path={file.filepath} />
+        </button>
+        <div id={panelId} hidden={!expanded}>
+          {expanded && <CodeLines file={file} citedLines={citedLines} />}
+        </div>
+      </li>
+    )
+  },
+)
 
 const NO_CITED_LINES: ReadonlySet<number> = new Set()
 
@@ -246,13 +264,6 @@ interface Props {
   label: string
   /** Lines to mark per file path, 1-based. */
   citedLines?: ReadonlyMap<string, ReadonlySet<number>>
-}
-
-/** The files {@link SourceFiles} lists: the student files, or every file when the spec names none. */
-export function filesShownFor(files: ExerciseFile[], publicSpec: PublicSpec): ExerciseFile[] {
-  return publicSpec.student_file_paths.length > 0
-    ? studentFilesInEditorOrder(files, publicSpec)
-    : files
 }
 
 /**

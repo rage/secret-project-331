@@ -57,20 +57,22 @@ export interface ViewSubmissionState {
   view_type: "view-submission"
   exercise_task_id: string
   grading: ExerciseTaskGradingResult | null
-  /** Source files of the submitted archive; empty until read, or when it could not be read. */
-  submitted_files: ExerciseFile[]
-  /** Whether {@link submitted_files} is still being read; "unreadable" also for no archive. */
-  submitted_files_status: "loading" | "read" | "unreadable"
+  /** Source files of the submitted archive; "unreadable" also when the submission named none. */
+  submitted_files: ArchiveFiles
   /** Where the submitted archive can be downloaded, or null when the submission named no files. */
   submitted_archive_url: string | null
   public_spec: PublicSpec
   /** Set once the student may see the model solution. */
   model_solution_spec: ModelSolutionSpec | null
-  /** Source files of the model solution; empty until read, and also when it has none. */
-  model_solution_files: ExerciseFile[]
-  /** Whether {@link model_solution_files} has been read; a failed read is an archive error. */
-  model_solution_files_status: "loading" | "read"
+  /** Source files of the model solution. Never "unreadable": a failed read is an archive error. */
+  model_solution_files: ArchiveFiles
 }
+
+/** The source files read from an archive, once they have been. */
+export type ArchiveFiles =
+  | { status: "loading" }
+  | { status: "unreadable" }
+  | { status: "read"; files: ExerciseFile[] }
 
 export interface PrivateSpec {
   type: "browser" | "editor"

@@ -5,7 +5,12 @@ import { useTranslation } from "react-i18next"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
-import { feedbackMessage, type ParsedFeedback, parseFeedback } from "@/util/gradingFeedback"
+import {
+  feedbackMessage,
+  type GradingFeedbackKey,
+  type ParsedFeedback,
+  parseFeedback,
+} from "@/util/gradingFeedback"
 
 import { infoboxParagraphCss } from "./AnswerBrowserExercise/styles"
 
@@ -24,6 +29,12 @@ const pendingCss = css`
   border-radius: 0 var(--surface-radius) var(--surface-radius) 0;
   background: var(--color-gray-50);
 `
+
+/** Feedback keys whose reason leads the result box, so it is not repeated after it. */
+const LEADING_FEEDBACK_KEYS: ReadonlySet<GradingFeedbackKey> = new Set([
+  "timed_out",
+  "style_check_failed",
+])
 
 /** Where the answer was written decides how the student fixes it. */
 export type AnswerSource = "browser" | "vscode"
@@ -96,13 +107,10 @@ const GradingSummary: React.FC<{
     t("result-points", { score: grading.score_given, max: grading.score_maximum }),
     ...(passed ? [] : [advice(t, feedback, source)]),
   ]
-  // The timeout and style check lead the box; another keyed reason follows it. An English
-  // feedback text is the host's to show.
+  // An English feedback text without a key is the host's to show.
   const key = feedback?.feedbackKey ?? null
   const otherReason =
-    key === null || key === "timed_out" || key === "style_check_failed"
-      ? null
-      : feedbackMessage(t, grading)
+    key === null || LEADING_FEEDBACK_KEYS.has(key) ? null : feedbackMessage(t, grading)
   return (
     // oxlint-disable-next-line i18next/no-literal-string -- tone names
     <Infobox className={boxCss} tone={passed ? "success" : "warning"} announce>

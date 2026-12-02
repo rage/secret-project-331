@@ -21,6 +21,13 @@ export interface BrowserTestRun {
  */
 export type SendGateStatus = "open" | "untested" | "tests-failed" | "timed-out"
 
+const GATE_BY_OUTCOME: Record<BrowserTestOutcome, SendGateStatus> = {
+  passed: "open",
+  inconclusive: "open",
+  failed: "tests-failed",
+  "timed-out": "timed-out",
+}
+
 /** Whether `publicSpec` has browser tests that can run on the file at `filepath`. */
 export function hasRunnableBrowserTest(
   publicSpec: PublicSpec,
@@ -55,9 +62,5 @@ export function sendGateStatus(state: AnswerExerciseState): SendGateStatus {
   if (run === null || !isEqual(run.files, state.editor_files)) {
     return "untested"
   }
-  return run.outcome === "failed"
-    ? "tests-failed"
-    : run.outcome === "timed-out"
-      ? "timed-out"
-      : "open"
+  return GATE_BY_OUTCOME[run.outcome]
 }

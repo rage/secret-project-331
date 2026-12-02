@@ -267,13 +267,11 @@ describe("currentStateMessage", () => {
           view_type: "view-submission",
           exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
           grading: null,
-          submitted_files: [],
-          submitted_files_status: "unreadable",
+          submitted_files: { status: "unreadable" },
           submitted_archive_url: null,
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,
-          model_solution_files: [],
-          model_solution_files_status: "loading",
+          model_solution_files: { status: "loading" },
         },
         t,
       ),
@@ -463,12 +461,12 @@ describe("useIframeProtocol model solution", () => {
 
       await waitFor(() => {
         const state = result.current.state
-        expect(state?.view_type === "view-submission" && state.model_solution_files).toEqual([
-          { filepath: "src/main.py", contents: "print('submitted')\n" },
-        ])
+        expect(state?.view_type === "view-submission" && state.model_solution_files).toEqual({
+          status: "read",
+          files: [{ filepath: "src/main.py", contents: "print('submitted')\n" }],
+        })
       })
       expect(result.current.archiveError).toBeNull()
-      expect(result.current.state).toMatchObject({ model_solution_files_status: "read" })
     } finally {
       vi.unstubAllGlobals()
     }

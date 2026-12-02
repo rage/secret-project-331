@@ -10,15 +10,6 @@ import { Infobox } from "@/shared-module/components/components/Infobox"
 import type { OutputSegment, RunError } from "../hooks/useRunOutput"
 import { infoboxParagraphCss, monospaceBlockCss, stateHintCss } from "../styles"
 
-const transcriptLineCss = css`
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--font-size-1);
-  color: var(--color-gray-700);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-`
-
 const submittedLineCss = css`
   padding: 1px var(--space-2);
   border-radius: var(--radius-1);
@@ -246,11 +237,11 @@ export const RunOutputContent: React.FC<RunOutputContentProps> = ({
     <>
       {mergeStdoutSegments(segments).map((segment, index) =>
         segment.type === "stdout" ? (
-          <pre key={`stdout-${index.toString()}`} className={transcriptLineCss}>
+          <pre key={`stdout-${index.toString()}`} className={monospaceBlockCss}>
             {segment.text}
           </pre>
         ) : (
-          <p key={`input-${index.toString()}`} className={transcriptLineCss}>
+          <p key={`input-${index.toString()}`} className={monospaceBlockCss}>
             {segment.prompt}
             {segment.line !== "" && <span className={submittedLineCss}>{segment.line}</span>}
           </p>

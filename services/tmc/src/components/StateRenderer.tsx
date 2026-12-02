@@ -8,6 +8,7 @@ import { LoadingRegion } from "@/shared-module/components/components/LoadingRegi
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
+import { archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
@@ -101,7 +102,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
           sendGate={sendGateStatus(state)}
-          isSubmitAvailable={state.uploaded_archive_id !== null && archiveError === null}
+          isSubmitAvailable={archiveSendBlocker(state, archiveError) === null}
           onTestRunFinished={recordBrowserTestRun}
           onAllowSendingAnyway={allowSendingAnyway}
           onActivityChange={setAnswerActivity}

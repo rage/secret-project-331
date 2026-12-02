@@ -7,7 +7,7 @@ import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import type { TestResult } from "@/tmc/cli"
 import { readableTestName } from "@/util/testNames"
 
-import { monospaceBlockCss } from "../styles"
+import { monospaceBlockCss, preWrapTextCss } from "../styles"
 
 const cardCss = css`
   padding: var(--space-3) var(--space-4);
@@ -36,14 +36,6 @@ const nameCss = css`
   overflow-wrap: anywhere;
 `
 
-const messageCss = css`
-  margin: 0;
-  font-size: var(--font-size-1);
-  color: var(--color-gray-700);
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-`
-
 const outputCss = css`
   margin-top: var(--space-1);
 `
@@ -69,11 +61,11 @@ const TestMessage: React.FC<{ message: string }> = ({ message }) => {
   const lead = newline === -1 ? message : message.slice(0, newline)
   const output = newline === -1 ? "" : message.slice(newline + 1)
   if (!lead.trimEnd().endsWith(":") || output === "") {
-    return <p className={messageCss}>{message}</p>
+    return <p className={preWrapTextCss}>{message}</p>
   }
   return (
     <>
-      <p className={messageCss}>{lead}</p>
+      <p className={preWrapTextCss}>{lead}</p>
       <pre className={cx(monospaceBlockCss, outputCss)}>{output}</pre>
     </>
   )

@@ -3,7 +3,7 @@ import type { StyleValidationError } from "@/tmc/cli"
 import type { ParsedFeedback } from "./gradingFeedback"
 
 /** Translation keys of the style errors a student gets explained in their own language. */
-export type StyleErrorMessageKey =
+type StyleErrorMessageKey =
   | "style-operator-spacing"
   | "style-separator-spacing"
   | "style-indentation"
@@ -32,9 +32,16 @@ export function styleCheckName(sourceName: string): string {
     : lastSegment
 }
 
-/** The key of a translated explanation of `error`, or null when only its English message exists. */
-export function styleErrorMessageKey(error: StyleValidationError): StyleErrorMessageKey | null {
-  return MESSAGE_KEYS[styleCheckName(error.source_name)] ?? null
+/**
+ * The check `error` comes from, by its short name, and the key of a translated explanation of it,
+ * or null when only its English message exists.
+ */
+export function styleErrorExplanation(error: StyleValidationError): {
+  checkName: string
+  messageKey: StyleErrorMessageKey | null
+} {
+  const checkName = styleCheckName(error.source_name)
+  return { checkName, messageKey: MESSAGE_KEYS[checkName] ?? null }
 }
 
 /** The lines style errors cite, per file path as the grading names it. */

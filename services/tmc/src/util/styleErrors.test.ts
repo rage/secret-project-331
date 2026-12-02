@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { styleCheckName, styleErrorLines, styleErrorMessageKey } from "./styleErrors"
+import { styleCheckName, styleErrorExplanation, styleErrorLines } from "./styleErrors"
 
 const error = (source_name: string) => ({ line: 3, column: 7, message: "x", source_name })
 
@@ -16,18 +16,21 @@ describe("styleCheckName", () => {
   })
 })
 
-describe("styleErrorMessageKey", () => {
+describe("styleErrorExplanation", () => {
   it("explains a known check from either checker", () => {
-    expect(styleErrorMessageKey(error("E225"))).toBe("style-operator-spacing")
+    expect(styleErrorExplanation(error("E225"))).toEqual({
+      checkName: "E225",
+      messageKey: "style-operator-spacing",
+    })
     expect(
-      styleErrorMessageKey(
+      styleErrorExplanation(
         error("com.puppycrawl.tools.checkstyle.checks.whitespace.WhitespaceAroundCheck"),
       ),
-    ).toBe("style-operator-spacing")
+    ).toEqual({ checkName: "WhitespaceAround", messageKey: "style-operator-spacing" })
   })
 
   it("leaves an unknown check to its English message", () => {
-    expect(styleErrorMessageKey(error("MagicNumberCheck"))).toBeNull()
+    expect(styleErrorExplanation(error("MagicNumberCheck")).messageKey).toBeNull()
   })
 })
 

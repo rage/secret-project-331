@@ -9,17 +9,11 @@ import { Infobox } from "@/shared-module/components/components/Infobox"
 
 import { infoboxParagraphCss, wrappingButtonCss } from "./AnswerBrowserExercise/styles"
 
-const MESSAGE_KEYS = {
-  load: "answer-load-failed",
-  save: "answer-save-failed",
-  "model-solution": "model-solution-load-failed",
-} as const satisfies Record<AnswerArchiveError, string>
-
-const RETRY_KEYS = {
-  load: "retry-load-answer",
-  save: "retry-save-answer",
-  "model-solution": "retry-load-model-solution",
-} as const satisfies Record<AnswerArchiveError, string>
+const KEYS = {
+  load: { message: "answer-load-failed", retry: "retry-load-answer" },
+  save: { message: "answer-save-failed", retry: "retry-save-answer" },
+  "model-solution": { message: "model-solution-load-failed", retry: "retry-load-model-solution" },
+} as const satisfies Record<AnswerArchiveError, { message: string; retry: string }>
 
 const messageCss = css`
   margin-bottom: var(--space-3);
@@ -35,9 +29,9 @@ const ArchiveErrorNotice: React.FC<{
   return (
     // oxlint-disable-next-line i18next/no-literal-string -- tone name
     <Infobox {...omitUndefined({ className })} tone="warning" announce>
-      <p className={cx(infoboxParagraphCss, messageCss)}>{t(MESSAGE_KEYS[error])}</p>
+      <p className={cx(infoboxParagraphCss, messageCss)}>{t(KEYS[error].message)}</p>
       <Button className={wrappingButtonCss} variant="tertiary" size="medium" onPress={onRetry}>
-        {t(RETRY_KEYS[error])}
+        {t(KEYS[error].retry)}
       </Button>
     </Infobox>
   )

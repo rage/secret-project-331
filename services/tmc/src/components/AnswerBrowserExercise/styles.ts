@@ -1,4 +1,4 @@
-import { css } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 
 /** A bordered region of the exercise: the editor and the output panel. */
 export const regionCss = css`
@@ -21,15 +21,22 @@ export const stateHintCss = css`
   color: var(--color-gray-600);
 `
 
-/** Program output and other text where spacing must survive. */
-export const monospaceBlockCss = css`
+/** Prose whose line breaks must survive, such as a test's message. */
+export const preWrapTextCss = css`
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: break-word;
-  font-family: var(--font-mono);
   font-size: var(--font-size-1);
   color: var(--color-gray-700);
 `
+
+/** Program output and other text where spacing must survive. */
+export const monospaceBlockCss = cx(
+  preWrapTextCss,
+  css`
+    font-family: var(--font-mono);
+  `,
+)
 
 /** A paragraph inside an Infobox that has more than one. */
 export const infoboxParagraphCss = css`

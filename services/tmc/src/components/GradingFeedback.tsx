@@ -5,7 +5,7 @@ import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import type { StyleValidationError } from "@/tmc/cli"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import { parseFeedback } from "@/util/gradingFeedback"
-import { styleCheckName, styleErrorMessageKey } from "@/util/styleErrors"
+import { styleErrorExplanation } from "@/util/styleErrors"
 
 import { TestResultList } from "./AnswerBrowserExercise/components/TestResultCard"
 import { monospaceBlockCss } from "./AnswerBrowserExercise/styles"
@@ -43,7 +43,7 @@ const passedTestsCss = css`
 /** One style error: where it is and what to fix, with the checker's own words for searching. */
 const StyleErrorItem: React.FC<{ error: StyleValidationError }> = ({ error }) => {
   const { t } = useTranslation()
-  const messageKey = styleErrorMessageKey(error)
+  const { checkName, messageKey } = styleErrorExplanation(error)
   return (
     <li>
       {t("style-error-position", { line: error.line, column: error.column })}{" "}
@@ -53,7 +53,7 @@ const StyleErrorItem: React.FC<{ error: StyleValidationError }> = ({ error }) =>
         <>
           {t(messageKey)}{" "}
           <span className={styleOriginalCss}>
-            ({styleCheckName(error.source_name)} {error.message})
+            ({checkName} {error.message})
           </span>
         </>
       )}

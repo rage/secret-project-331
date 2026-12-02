@@ -65,12 +65,13 @@ impl ProgressReporter {
     }
 
     fn keep_alive(&self) {
-        let mut last_sent = self.last_sent.lock().unwrap_or_else(|e| e.into_inner());
+        let last_sent = *self.last_sent.lock().unwrap_or_else(|e| e.into_inner());
         // The smallest possible step, so the tool's own next report still counts as an increase.
-        let progress = last_sent.map_or(0.0, f64::next_up);
-        if self.send(progress, None, Some("still working")) {
-            *last_sent = Some(progress);
-        }
+        self.report(
+            last_sent.map_or(0.0, f64::next_up),
+            None,
+            Some("still working"),
+        );
     }
 
     fn send(&self, progress: f64, total: Option<f64>, message: Option<&str>) -> bool {
@@ -84,8 +85,7 @@ impl ProgressReporter {
             jsonrpc: JsonRpcVersion2_0,
             notification: ProgressNotification::new(params),
         };
-        serde_json::to_value(notification)
-            .is_ok_and(|notification| sink.send(notification).is_ok())
+        serde_json::to_value(notification).is_ok_and(|notification| sink.send(notification).is_ok())
     }
 }
 

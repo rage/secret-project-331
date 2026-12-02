@@ -54,7 +54,7 @@ Response:
 
 ```
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 async fn get_oembed_data_from_provider(
     query_params: web::Query<OEmbedRequest>,
     pool: web::Data<PgPool>,
@@ -136,7 +136,7 @@ Response:
 
 ```
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_theme_settings(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -151,11 +151,10 @@ async fn get_theme_settings(
     token.authorized_ok(web::Json(response))
 }
 
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 async fn get_mentimeter_oembed_data(
     query_params: web::Query<OEmbedRequest>,
     app_conf: web::Data<ApplicationConfiguration>,
-    pool: web::Data<PgPool>,
 ) -> ControllerResult<web::Json<OEmbedResponse>> {
     let token = skip_authorize();
     let url = query_params.url.to_string();
@@ -163,11 +162,10 @@ async fn get_mentimeter_oembed_data(
     token.authorized_ok(web::Json(response))
 }
 
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 async fn get_thinglink_oembed_data(
     query_params: web::Query<OEmbedRequest>,
     app_conf: web::Data<ApplicationConfiguration>,
-    pool: web::Data<PgPool>,
 ) -> ControllerResult<web::Json<OEmbedResponse>> {
     let token = skip_authorize();
     let url = query_params.url.to_string();
@@ -175,11 +173,10 @@ async fn get_thinglink_oembed_data(
     token.authorized_ok(web::Json(response))
 }
 
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 async fn get_vimeo_oembed_data(
     query_params: web::Query<OEmbedRequest>,
     app_conf: web::Data<ApplicationConfiguration>,
-    pool: web::Data<PgPool>,
 ) -> ControllerResult<web::Json<OEmbedResponse>> {
     let token = skip_authorize();
     let url = query_params.url.to_string();

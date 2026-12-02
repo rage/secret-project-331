@@ -351,7 +351,7 @@ async fn deny_device(conn: &mut PgConnection, user_code: &str) -> Result<(), Con
 ///   "interval": 5
 /// }
 /// ```
-#[instrument(skip(pool, app_conf, form))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/device_authorization",
@@ -391,7 +391,7 @@ pub async fn device_authorization(
 /// requested scopes so the page can ask the user to approve. A code that is
 /// unknown, expired, or no longer pending yields `404 Not Found` so the page can
 /// show a distinguishable "invalid or expired code" message.
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/device_verification",
@@ -426,7 +426,7 @@ pub async fn device_verification(
 /// `OAuthUserClientScopes::insert` the web consent flow uses (consent is always
 /// recorded — never short-circuited on a pre-existing grant), then marks the
 /// device code approved and bound to the signed-in user.
-#[instrument(skip(pool, body))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/device_verification/approve",
@@ -458,7 +458,7 @@ pub async fn approve_device_verification(
 ///
 /// Session-authed. Marks the pending device code denied; the polling client then
 /// receives `access_denied` at the token endpoint.
-#[instrument(skip(pool, body))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/device_verification/deny",

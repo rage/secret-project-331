@@ -19,6 +19,7 @@ mod export;
 mod retry;
 
 use headless_lms_models::course_modules::CourseModuleCreditRegistrationConfig;
+use headless_lms_models::credit_registration_account_linking_emails::LinkingMailSource;
 use headless_lms_models::credit_registration_admin_actions::{
     COURSE_TEACHER_ROLE, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget,
     NewCreditRegistrationAdminAction,
@@ -277,7 +278,7 @@ pub struct ResendLinkingEmailResult {
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/module-configs` - The
 course's per-module credit registration configuration.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/module-configs",
@@ -309,7 +310,7 @@ pub async fn get_course_credit_registration_module_configs(
 }
 
 /// One count group's stage, the same classification the group's own rows carry.
-fn stage_of(group: &CourseModuleStateCount) -> StudentFacingCreditRegistrationStatus {
+pub(crate) fn stage_of(group: &CourseModuleStateCount) -> StudentFacingCreditRegistrationStatus {
     StudentFacingCreditRegistrationStatus::of(
         group.state,
         PendingPreconditions {
@@ -333,7 +334,7 @@ counts plus the two reasons a student of this course will not get credits.
 Course-wide unless `course_instance_id` narrows the per-module counts to one instance. The two
 student-number totals are course-wide either way: a student holds one number, not one per instance.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/summary",
@@ -363,7 +364,7 @@ pub async fn get_course_credit_registration_summary(
             .filter(|config| {
                 models::course_modules::registers_credits(
                     config.uh_course_code.as_deref(),
-                    config.completions_can_be_registered_to_sisu,
+                    config.credit_registration_route,
                 )
             })
             .collect();
@@ -444,7 +445,7 @@ pub async fn get_course_credit_registration_summary(
 POST `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/by-user-ids` - The
 registrations of the named students, for the students tab's current page.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_id}/by-user-ids",
@@ -504,7 +505,7 @@ pub async fn get_course_credit_registrations_for_users(
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/list` - A page of the
 course's registrations, filtered by state and searched by student name, email or student number.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/list",
@@ -568,7 +569,7 @@ registration with its timeline and the other attempts for the same completion.
 Authorized on the row's own course: a course id from the caller would let a teacher of one course pair
 it with a foreign registration id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     get,
     path = "/registrations/{credit_registration_id}",
@@ -647,7 +648,7 @@ another account-linking mail for one person on this course.
 The target has to be on this course's roster in the study registry and hold no link with us. The caps
 of the ordinary claim path apply and nothing here relaxes them.
 */
-#[instrument(skip(pool, payload, app_conf, suotar_client))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_id}/resend-linking-email",
@@ -670,7 +671,7 @@ pub async fn resend_course_credit_registration_linking_email(
 ) -> ControllerResult<web::Json<ResendLinkingEmailResult>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_teacher(&mut conn, user.id, *course_id).await?;
-    ensure_resend_possible(&mut conn, &app_conf, *course_id).await?;
+    ensure_resend_possible(&mut conn, &app_conf, LinkingMailSource::Course(*course_id)).await?;
 
     let recent = models::credit_registration_admin_actions::count_by_actor_since(
         &mut conn,
@@ -697,7 +698,13 @@ pub async fn resend_course_credit_registration_linking_email(
     // whole Suotar timeout, so keeping this one would tie up three of the pool per resend.
     drop(conn);
     info!(actor = %user.id, course_id = %*course_id, "Teacher requested a linking mail resend");
-    let attempt = resend_linking_mail_for_target(&ctx, *course_id, &student_number, None).await?;
+    let attempt = resend_linking_mail_for_target(
+        &ctx,
+        LinkingMailSource::Course(*course_id),
+        &student_number,
+        None,
+    )
+    .await?;
     let mut conn = pool.acquire().await?;
     info!(outcome = ?attempt.outcome, "Teacher linking mail resend finished");
 
@@ -766,7 +773,7 @@ async fn finish_resend(
         .map(ExposeSecret::expose_secret);
     let (mails, mails_sent_for_this_course) = record_resend_and_fetch_mails(
         conn,
-        course_id,
+        LinkingMailSource::Course(course_id),
         student_number,
         user.id,
         COURSE_TEACHER_ROLE,
@@ -792,14 +799,14 @@ async fn finish_resend(
     }))
 }
 
-/// Records a `ResendLinkEmail` action against the course and fetches this student's linking mails
-/// for it. Shared by the teacher and admin resend endpoints, which differ only in who they blame it
-/// on, whether they widen the action to the whole course (`actor_course_id`), and what extra detail
-/// goes into `details`.
+/// Records a `ResendLinkEmail` action against the course or mooc.fi target and fetches this
+/// student's linking mails for it. Shared by the teacher and admin resend endpoints, which differ
+/// only in who they blame it on, whether they widen the action to the whole course
+/// (`actor_course_id`), and what extra detail goes into `details`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn record_resend_and_fetch_mails(
     conn: &mut PgConnection,
-    course_id: Uuid,
+    source: LinkingMailSource,
     student_number: Option<&str>,
     actor_user_id: Uuid,
     actor_role: &str,
@@ -810,13 +817,18 @@ pub(crate) async fn record_resend_and_fetch_mails(
     models::credit_registration_admin_actions::record(
         conn,
         &NewCreditRegistrationAdminAction {
-            target_id: Some(course_id),
+            target_id: Some(source.id()),
             actor_course_id,
             reason,
             details: Some(details),
             ..NewCreditRegistrationAdminAction::new(
                 CreditRegistrationAdminAction::ResendLinkEmail,
-                CreditRegistrationAdminActionTarget::Course,
+                match source {
+                    LinkingMailSource::Course(_) => CreditRegistrationAdminActionTarget::Course,
+                    LinkingMailSource::ExternalCreditTarget(_) => {
+                        CreditRegistrationAdminActionTarget::ExternalCreditTarget
+                    }
+                },
                 actor_user_id,
                 actor_role,
             )
@@ -826,8 +838,8 @@ pub(crate) async fn record_resend_and_fetch_mails(
 
     let mails = match student_number {
         Some(number) => {
-            credit_registration_account_linking_emails::get_by_course_id_and_student_number(
-                conn, course_id, number,
+            credit_registration_account_linking_emails::get_by_source_and_student_number(
+                conn, source, number,
             )
             .await?
         }
@@ -1032,9 +1044,9 @@ async fn count_failed_linking_emails(
     course_id: Uuid,
 ) -> Result<i64, ControllerError> {
     Ok(
-        credit_registration_account_linking_emails::count_send_failed_for_course(
+        credit_registration_account_linking_emails::count_send_failed_for_source(
             conn,
-            course_id,
+            LinkingMailSource::Course(course_id),
             Utc::now(),
         )
         .await?,

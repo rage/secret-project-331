@@ -44,10 +44,13 @@ pub struct CreditRegistrationAttentionItem {
     pub last_name: Option<String>,
     /// In full: this is the list support works from.
     pub email: Option<String>,
-    pub course_id: Uuid,
+    /// `None` on a mooc.fi registration, as is `course_module_id`.
+    pub course_id: Option<Uuid>,
+    /// The course's name, or "mooc.fi: " and the target's name.
     pub course_name: String,
-    pub course_module_id: Uuid,
+    pub course_module_id: Option<Uuid>,
     pub course_module_name: Option<String>,
+    pub course_or_target_id: Uuid,
     pub uh_course_code: Option<String>,
     pub state: CreditRegistrationState,
     /// When the row entered its state; same-state checks do not move it.
@@ -135,8 +138,11 @@ pub struct CreditRegistrationAttentionDismissal {
     pub first_name: Option<String>,
     pub last_name: Option<String>,
     pub email: Option<String>,
-    pub course_id: Uuid,
+    /// `None` on a mooc.fi registration.
+    pub course_id: Option<Uuid>,
+    /// The course's name, or "mooc.fi: " and the target's name.
     pub course_name: String,
+    pub external_credit_target_id: Option<Uuid>,
     pub dismissed_reasons: Vec<AttentionReason>,
     pub dismissed_at: DateTime<Utc>,
     pub dismissed_by_user_id: Uuid,
@@ -231,7 +237,7 @@ the stuck detectors use.
 The same values `/overview` embeds in its health block. Separate so a tab explaining "stuck after
 2 hours" can say so without reading the whole overview aggregate.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/thresholds",
@@ -266,7 +272,7 @@ Superseded attempts are outside every detector: acting on a replaced attempt is 
 `total_count` is the one Needs attention count; `/overview`'s `needs_attention_count` is the same
 number.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/attention",
@@ -293,13 +299,13 @@ pub async fn get_credit_registration_attention_items(
     let reasons: &[AttentionReason] = query.reason.as_deref().unwrap_or_default();
     let rules = attention_rules(&mut conn, &app_conf).await?;
     let rows = credit_registrations::get_attention_items(&mut conn, &rules, None).await?;
-    let course_ids: Vec<Uuid> = rows
+    let source_ids: Vec<Uuid> = rows
         .iter()
-        .map(|row| row.course_id)
+        .map(|row| row.course_or_target_id)
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    let mut sends = manual_linking_email_sends_by_registration(&mut conn, &course_ids).await?;
+    let mut sends = manual_linking_email_sends_by_registration(&mut conn, &source_ids).await?;
     let registration_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
     let mut notes: HashMap<Uuid, Vec<CreditRegistrationNote>> = HashMap::new();
     for note in
@@ -419,7 +425,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 The dismissal covers the reasons the row carries now; it comes back only when a different one
 fires. Leaves the pipeline's own flag alone.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/dismiss-attention",
@@ -490,7 +496,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 
 Changes nothing else: the row stays on the Needs attention queue, counted as reacted to.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/notes",
@@ -546,7 +552,7 @@ window and the window before it, with the terminal verdicts of the same window b
 Counts events, not rows: an error that happened really happened, whether or not a later attempt
 succeeded, and hiding it would hide the configuration bug that caused it.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/errors/by-code",
@@ -636,6 +642,7 @@ pub(super) fn to_attention_item(
         course_name: row.course_name,
         course_module_id: row.course_module_id,
         course_module_name: row.course_module_name,
+        course_or_target_id: row.course_or_target_id,
         uh_course_code: row.uh_course_code,
         state: row.state,
         state_changed_at: row.state_changed_at,
@@ -664,6 +671,7 @@ fn to_dismissal(row: AttentionDismissal) -> CreditRegistrationAttentionDismissal
         email: row.email,
         course_id: row.course_id,
         course_name: row.course_name,
+        external_credit_target_id: row.external_credit_target_id,
         dismissed_reasons: row.dismissed_reasons,
         dismissed_at: row.dismissed_at,
         dismissed_by_user_id: row.dismissed_by_user_id,

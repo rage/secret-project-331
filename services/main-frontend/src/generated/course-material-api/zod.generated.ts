@@ -187,7 +187,6 @@ export const zClientToolName = z.enum([
   "propose_add_task",
   "propose_update_task",
   "propose_schedule_adjustment",
-  "propose_section_status",
   "propose_vision_edit",
 ])
 
@@ -212,6 +211,16 @@ export const zCodeGiveawayStatus = z.union([
     given_code: z.string(),
     tag: z.enum(["AlreadyGottenCode"]),
   }),
+])
+
+/**
+ * How students get a module's completion; [`CompletionPolicy`] is the same with its thresholds.
+ */
+export const zCompletionMethod = z.enum([
+  "not_decided",
+  "by_requirements",
+  "by_exam",
+  "teacher_adds",
 ])
 
 /**
@@ -879,24 +888,6 @@ export const zPeerOrSelfReviewQuestion = z.object({
   weight: z.number(),
 })
 
-export const zPeerOrSelfReviewSubmission = z.object({
-  course_id: z.uuid(),
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  exercise_id: z.uuid(),
-  exercise_slide_submission_id: z.uuid(),
-  id: z.uuid(),
-  peer_or_self_review_config_id: z.uuid(),
-  updated_at: z.iso.datetime(),
-  user_id: z.uuid(),
-})
-
-export const zPeerOrSelfReviewsReceived = z.object({
-  peer_or_self_review_question_submissions: z.array(zPeerOrSelfReviewQuestionSubmission),
-  peer_or_self_review_questions: z.array(zPeerOrSelfReviewQuestion),
-  peer_or_self_review_submissions: z.array(zPeerOrSelfReviewSubmission),
-})
-
 /**
  * Determines how we will treat the answer being peer reviewed once it has received enough reviews and the student has given enough peer reviews.
  *
@@ -961,6 +952,23 @@ export const zPrivacyLink = z.object({
   title: z.string(),
   updated_at: z.iso.datetime(),
   url: z.string(),
+})
+
+/**
+ * A review as its receiver sees it: without the reviewer's identity, which peer review keeps
+ * anonymous.
+ */
+export const zReceivedPeerOrSelfReviewSubmission = z.object({
+  created_at: z.iso.datetime(),
+  exercise_slide_submission_id: z.uuid(),
+  id: z.uuid(),
+  is_self_review: z.boolean(),
+})
+
+export const zPeerOrSelfReviewsReceived = z.object({
+  peer_or_self_review_question_submissions: z.array(zPeerOrSelfReviewQuestionSubmission),
+  peer_or_self_review_questions: z.array(zPeerOrSelfReviewQuestion),
+  peer_or_self_review_submissions: z.array(zReceivedPeerOrSelfReviewSubmission),
 })
 
 export const zReportReason = z.enum(["Spam", "HarmfulContent", "AiGenerated"])
@@ -1406,14 +1414,13 @@ export const zUserCourseProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
-  automatic_completion: z.boolean(),
+  completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
   course_module_name: z.string(),
   course_module_order_number: z
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  requires_exam: z.boolean(),
   score_given: z.number(),
   score_maximum: z
     .int()
@@ -1467,6 +1474,9 @@ export const zUserDetail = z.object({
   user_id: z.uuid(),
 })
 
+/**
+ * The profile form as both frontends submit it.
+ */
 export const zUserInfoPayload = z.object({
   country: z.string(),
   email: z.string(),

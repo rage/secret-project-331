@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react"
 
 import { useCopyToClipboard as useCopyToClipboardBase } from "@/shared-module/common/hooks/useCopyToClipboard"
+import { htmlToPlainText } from "@/shared-module/common/utils/dom"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
 
 /**
@@ -15,9 +16,7 @@ import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCour
  * Run replaceBrTagsWithNewlines first: a `<br>` holds no text, so its line break would be lost here.
  */
 export function htmlToDisplayedText(html: string): string {
-  const container = document.createElement("div")
-  container.innerHTML = sanitizeCourseMaterialHtml(html)
-  return container.textContent ?? ""
+  return htmlToPlainText(sanitizeCourseMaterialHtml(html))
 }
 
 /**

@@ -6,8 +6,32 @@ import * as readline from "readline"
 import { temporaryDirectory, temporaryFile } from "tempy"
 import kill from "tree-kill"
 
-import type { Compression, ExercisePackagingConfiguration, OutputData, RunResult } from "./cli"
+import type {
+  Compression,
+  ExercisePackagingConfiguration,
+  OutputData,
+  RepositoryExercise,
+  RunResult,
+} from "./cli"
 import { isCliOutput } from "./cli.guard"
+
+/** A failure tmc-langs-cli reported. */
+export class LangsError extends Error {
+  /** The cause chain, outermost first, as tmc-langs prints it ("Caused by: …"). */
+  public readonly trace: string[]
+
+  public constructor(message: string, trace: string[]) {
+    super(message)
+    this.name = "LangsError"
+    this.trace = trace
+  }
+
+  /** The innermost cause, which names what actually went wrong. */
+  public get rootCause(): string {
+    const last = this.trace.at(-1)
+    return last === undefined ? this.message : last.replace(/^Caused by: /, "")
+  }
+}
 
 // oxlint-disable-next-line eslint/require-await -- async so sync throws surface as promise rejections
 const execute = async (
@@ -42,9 +66,10 @@ const execute = async (
       clearTimeout(timeout)
       reject(error)
     })
-    cprocess.on("close", (_code) => {
-      // the process has finished
+    cprocess.on("close", (code) => {
       clearTimeout(timeout)
+      // A no-op when the output already settled the promise.
+      reject(new Error(`tmc-langs-cli exited with code ${String(code)} without a result`))
     })
 
     // stdout/err events
@@ -59,7 +84,7 @@ const execute = async (
             if (data?.["output-data-kind"] === "error") {
               console.error("Error:", json.message)
               console.error("Trace:", data["output-data"].trace.join("\n"))
-              reject(json)
+              reject(new LangsError(json.message, data["output-data"].trace))
             } else {
               // not an error
               resolve(json)
@@ -203,6 +228,37 @@ export const getExercisePackagingConfiguration = async (
   )
   if (config.data?.["output-data-kind"] === "exercise-packaging-configuration") {
     return config.data["output-data"]
+  }
+  throw new Error("Unexpected data")
+}
+
+/** How long tmc-langs lets the exercise's tests run, its `.tmcproject.yml` and default applied. */
+export const getTestsTimeoutMs = async (
+  exercisePath: string,
+  log: (message: string, ...optionalParams: unknown[]) => void,
+): Promise<number> => {
+  const { tests_timeout_ms } = await getExercisePackagingConfiguration(exercisePath, log)
+  if (tests_timeout_ms === undefined) {
+    throw new Error("tmc-langs did not report the exercise's tests timeout")
+  }
+  return tests_timeout_ms
+}
+
+/**
+ * Finds the exercises of a course repository checkout and writes the root `.tmcproject.yml`, if
+ * any, into each, merged under the exercise's own.
+ */
+export const prepareExerciseRepository = async (
+  repositoryPath: string,
+  log: (message: string, ...optionalParams: unknown[]) => void,
+): Promise<RepositoryExercise[]> => {
+  const output = await execute(
+    "prepare-exercise-repository",
+    ["--repository-path", repositoryPath],
+    log,
+  )
+  if (output.data?.["output-data-kind"] === "repository-exercises") {
+    return output.data["output-data"]
   }
   throw new Error("Unexpected data")
 }

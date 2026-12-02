@@ -33,7 +33,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/pages` - Returns a list of pag
         (status = 200, description = "Public chapter pages", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_public_chapter_pages(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -78,7 +78,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/exercises` - Returns a list of
         (status = 200, description = "Chapter pages with exercises", body = Vec<PageWithExercises>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapters_exercises(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -140,7 +140,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/pages-exclude-mainfrontpage` -
         (status = 200, description = "Visible chapter pages without main front page", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapters_pages_without_main_frontpage(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -184,7 +184,7 @@ Returns information about unreturned exercises in the chapter before locking.
         (status = 200, description = "Chapter lock preview", body = ChapterLockPreview)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapter_lock_preview(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -235,7 +235,7 @@ Validates that:
         (status = 200, description = "Updated chapter locking status", body = user_chapter_locking_statuses::UserChapterLockingStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn lock_chapter(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

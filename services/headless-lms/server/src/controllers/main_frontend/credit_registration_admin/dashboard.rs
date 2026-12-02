@@ -188,7 +188,7 @@ pub struct AdminPhaseActionPayload {
 GET `/api/v0/main-frontend/credit-registration-admin/overview` - Everything the Overview tab and the
 alert banner render, in one request so the tiles cannot contradict each other.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/overview",
@@ -276,7 +276,7 @@ pub async fn get_credit_registration_overview(
 GET `/api/v0/main-frontend/credit-registration-admin/suotar-health` - Per-endpoint call counts,
 success rates and latency percentiles over an hour, a day and a week.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/suotar-health",
@@ -318,7 +318,7 @@ pub async fn get_suotar_health(
 POST `/api/v0/main-frontend/credit-registration-admin/phases/{phase}/pause` - Pauses one phase: the
 worker loop skips it on every tick until it is resumed.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/phases/{phase}/pause",
@@ -363,7 +363,7 @@ pub async fn admin_pause_phase(
 POST `/api/v0/main-frontend/credit-registration-admin/phases/{phase}/resume` - Resumes one paused
 phase.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/phases/{phase}/resume",
@@ -407,7 +407,7 @@ pub async fn admin_resume_phase(
 POST `/api/v0/main-frontend/credit-registration-admin/phases/{phase}/run-now` - Makes one phase due
 immediately: the worker loop picks it up on its next tick instead of waiting out `next_run_at`.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/phases/{phase}/run-now",

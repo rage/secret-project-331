@@ -64,6 +64,65 @@ pub async fn store_and_insert<'c>(
     inserted
 }
 
+/// What [`store_and_insert_once`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StoreOnceOutcome {
+    Stored(Uuid),
+    /// A row has had the path, even one deleted since.
+    PathUsed,
+    /// Another call is storing at the path now.
+    PathBusy,
+}
+
+/// Like [`store_and_insert`], but only if no row has ever had the upload's path. Holds `conn` for
+/// the whole upload.
+pub async fn store_and_insert_once(
+    conn: &mut PgConnection,
+    file_store: &dyn FileStore,
+    upload: NewUpload<'_>,
+    contents: GenericPayload,
+) -> ModelResult<StoreOnceOutcome> {
+    let path_string = upload
+        .path
+        .to_str()
+        .context("the upload path isn't valid UTF-8")?;
+    let mut tx = Acquire::begin(conn).await?;
+    let is_locked = sqlx::query_scalar!(
+        r#"SELECT pg_try_advisory_xact_lock(hashtextextended('file_uploads.path:' || $1, 0)) AS "locked!""#,
+        path_string
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if !is_locked {
+        return Ok(StoreOnceOutcome::PathBusy);
+    }
+    let is_used = sqlx::query_scalar!(
+        r#"SELECT EXISTS(SELECT 1 FROM file_uploads WHERE path = $1) AS "used!""#,
+        path_string
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if is_used {
+        return Ok(StoreOnceOutcome::PathUsed);
+    }
+    // Unlike store_and_insert, a failed insert or commit leaves the file: the commit may have gone
+    // through, and once the session's lock is gone a retry may have stored its own file there.
+    file_store
+        .upload_stream(upload.path, contents, upload.mime)
+        .await?;
+    let id = insert(
+        &mut tx,
+        upload.name,
+        path_string,
+        upload.mime,
+        upload.uploader,
+        upload.size_bytes,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(StoreOnceOutcome::Stored(id))
+}
+
 /// Records a stored object under an id the caller has already chosen.
 ///
 /// For paths that contain the id: the object reaches the store before this row exists, so a path

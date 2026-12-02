@@ -12,7 +12,7 @@ pub(crate) struct CmsExerciseServicesApiDoc;
 /**
 GET `/api/v0/cms/exercise-services` - List all exercise services configured in the system.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "",

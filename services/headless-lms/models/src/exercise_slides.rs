@@ -131,6 +131,41 @@ WHERE exercise_id = ANY($1)
     Ok(res)
 }
 
+/// The given exercises that have a slide with at least one task and only tasks whose exercise
+/// type is in `exercise_types`.
+pub async fn get_exercise_ids_with_slide_of_only_task_types(
+    conn: &mut PgConnection,
+    exercise_ids: &[Uuid],
+    exercise_types: &[String],
+) -> ModelResult<Vec<Uuid>> {
+    let res = sqlx::query_scalar!(
+        "
+SELECT DISTINCT s.exercise_id
+FROM exercise_slides s
+WHERE s.exercise_id = ANY($1)
+  AND s.deleted_at IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM exercise_tasks t
+    WHERE t.exercise_slide_id = s.id
+      AND t.deleted_at IS NULL
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM exercise_tasks t
+    WHERE t.exercise_slide_id = s.id
+      AND t.deleted_at IS NULL
+      AND NOT t.exercise_type = ANY($2)
+  )
+        ",
+        exercise_ids,
+        exercise_types,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_exercise_slide(conn: &mut PgConnection, id: Uuid) -> ModelResult<ExerciseSlide> {
     let res = sqlx::query_as!(
         ExerciseSlide,

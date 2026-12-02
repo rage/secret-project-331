@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
@@ -5,8 +6,9 @@ use crate::{
     domain::models_requests::{self, JwtKey},
     prelude::*,
 };
-use chrono::{Duration, Utc};
+use chrono::{DateTime, Duration, Utc};
 use futures_util::future::OptionFuture;
+use headless_lms_models::errors::MessageKey;
 use models::{
     exercises::Exercise,
     library::grading::{
@@ -31,6 +33,7 @@ pub async fn process_submission(
     file_store: &dyn FileStore,
     app_conf: &ApplicationConfiguration,
 ) -> Result<StudentExerciseSlideSubmissionResult, ControllerError> {
+    enforce_chapter_locking(conn, user_id, &exercise).await?;
     verify_named_uploads(conn, exercise.id, user_id, submission).await?;
 
     let mut tx = conn.begin().await?;
@@ -178,10 +181,21 @@ async fn grade_submission(
 
     // Model solution spec should only be shown when this is the last try for the current slide or they have gotten full points from the current slide.
     // TODO: this uses points for the whole exercise, change this to slide points when slide grading finalized
-    let has_received_full_points = score_given
-        >= exercise_with_user_state.exercise().score_maximum as f32
-        || (score_given - exercise_with_user_state.exercise().score_maximum as f32).abs() < 0.0001;
-    if !has_received_full_points && !last_try {
+    let has_received_full_points = models::exercises::is_full_points(
+        score_given,
+        exercise_with_user_state.exercise().score_maximum,
+    );
+    // A failed grading gives the try back, so the last try reveals nothing until it is graded.
+    let grading_may_give_try_back = result.exercise_task_submission_results.iter().any(|task| {
+        task.grading.as_ref().is_some_and(|grading| {
+            matches!(
+                grading.grading_progress,
+                models::exercises::GradingProgress::Pending
+                    | models::exercises::GradingProgress::Failed
+            )
+        })
+    });
+    if !has_received_full_points && (!last_try || grading_may_give_try_back) {
         result.clear_model_solution_specs();
     }
     Ok(result)
@@ -200,6 +214,7 @@ pub async fn verify_user_can_answer_exercise_slide(
     slide_id: Uuid,
 ) -> Result<(), ControllerError> {
     enforce_deadline(conn, exercise).await?;
+    enforce_chapter_locking(conn, user_id, exercise).await?;
     resolve_course_or_exam_id_and_verify_that_user_can_submit(conn, user_id, exercise, slide_id)
         .await?;
     Ok(())
@@ -210,14 +225,14 @@ pub async fn verify_user_can_answer_exercise_slide(
 ///
 /// The try limit is per slide, so without a slide id this can only reject a user who has exhausted
 /// *every* slide of the exercise; one who is out of tries on the slide they actually mean to answer
-/// still gets through here and is rejected on submit. Everything else -- deadline, enrolment, exam
-/// window -- is checked in full.
+/// still gets through here and is rejected on submit. Everything else is checked in full.
 pub async fn verify_user_can_answer_exercise(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: &Exercise,
 ) -> Result<(), ControllerError> {
     enforce_deadline(conn, exercise).await?;
+    enforce_chapter_locking(conn, user_id, exercise).await?;
     let course_or_exam_id =
         resolve_course_or_exam_id_for_submitting(conn, user_id, exercise).await?;
     verify_any_slide_has_tries_left(conn, user_id, exercise, course_or_exam_id).await
@@ -251,7 +266,7 @@ pub async fn is_out_of_tries(
     exercise: &Exercise,
     course_or_exam_id: CourseOrExamId,
 ) -> models::ModelResult<bool> {
-    let Some(max_tries_per_slide) = try_limit(exercise) else {
+    let Some(max_tries_per_slide) = exercise.try_limit() else {
         return Ok(false);
     };
     let submission_counts =
@@ -262,27 +277,108 @@ pub async fn is_out_of_tries(
             user_id,
         )
         .await?;
-    let slides =
-        models::exercise_slides::get_exercise_slides_by_exercise_id(conn, exercise.id).await?;
-    Ok(!slides.is_empty()
-        && slides
+    let slide_ids: Vec<Uuid> =
+        models::exercise_slides::get_exercise_slides_by_exercise_id(conn, exercise.id)
+            .await?
+            .into_iter()
+            .map(|slide| slide.id)
+            .collect();
+    Ok(is_out_of_tries_on_slides(
+        &slide_ids,
+        max_tries_per_slide,
+        &submission_counts,
+    ))
+}
+
+/// [`is_out_of_tries`] for a caller that already holds the exercise's slide ids and the user's
+/// submission counts by slide id.
+pub fn is_out_of_tries_on_slides(
+    slide_ids: &[Uuid],
+    max_tries_per_slide: i64,
+    submission_counts: &HashMap<Uuid, i64>,
+) -> bool {
+    !slide_ids.is_empty()
+        && slide_ids
             .iter()
-            .all(|slide| submission_counts.get(&slide.id).unwrap_or(&0) >= &max_tries_per_slide))
+            .all(|slide_id| submission_counts.get(slide_id).unwrap_or(&0) >= &max_tries_per_slide)
 }
 
 /// The rejection both try-limit checks report, kept in one place because the message reaches the
 /// student verbatim.
 fn out_of_tries_error() -> ControllerError {
-    controller_err!(BadRequest, "You've ran out of tries.".to_string())
+    controller_err!(BadRequest, "You've run out of tries.".to_string())
+        .with_message_key(MessageKey::OutOfTries)
 }
 
-/// The per-slide try limit, or `None` when the exercise does not limit tries.
-fn try_limit(exercise: &Exercise) -> Option<i64> {
-    exercise
-        .limit_number_of_tries
-        .then_some(exercise.max_tries_per_slide)
-        .flatten()
-        .map(i64::from)
+/// Whether a student may see the exercise's model solution: full points, the slide's try limit
+/// used up, or the course's model-solution settings releasing it by `deadline`, the exercise's
+/// effective deadline. Course staff see it regardless; checking that is the caller's.
+pub async fn reveals_model_solution(
+    conn: &mut PgConnection,
+    exercise: &Exercise,
+    deadline: Option<DateTime<Utc>>,
+    score_given: f32,
+    slide_submission_count: i64,
+) -> models::ModelResult<bool> {
+    if has_earned_model_solution(exercise, score_given, slide_submission_count) {
+        return Ok(true);
+    }
+    let Some(course_id) = exercise.course_id else {
+        return Ok(false);
+    };
+    Ok(models::course_model_solution_settings::get(conn, course_id)
+        .await?
+        .reveals(deadline, Utc::now()))
+}
+
+// TODO: this uses points for the whole exercise, change this to slide points when slide grading
+// is finalized.
+fn has_earned_model_solution(
+    exercise: &Exercise,
+    score_given: f32,
+    slide_submission_count: i64,
+) -> bool {
+    models::exercises::is_full_points(score_given, exercise.score_maximum)
+        || exercise
+            .try_limit()
+            .is_some_and(|limit| slide_submission_count >= limit)
+}
+
+/// Rejects answering in a chapter the user has not unlocked yet, or has already locked, on courses
+/// that use chapter locking. Lives here so every submit and upload route enforces it.
+async fn enforce_chapter_locking(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise: &Exercise,
+) -> Result<(), ControllerError> {
+    let Some(chapter_id) = exercise.chapter_id else {
+        return Ok(());
+    };
+    let course_id = models::chapters::get_course_id(conn, chapter_id).await?;
+    if !models::user_chapter_locking_statuses::is_chapter_accessible(
+        conn, user_id, chapter_id, course_id,
+    )
+    .await?
+    {
+        return Err(controller_err!(
+            Forbidden,
+            "Complete and lock the previous chapter to unlock exercises in this chapter."
+                .to_string()
+        )
+        .with_message_key(MessageKey::ChapterNotUnlockedYet));
+    }
+    if models::user_chapter_locking_statuses::is_chapter_exercises_locked(
+        conn, user_id, chapter_id, course_id,
+    )
+    .await?
+    {
+        return Err(controller_err!(
+            Forbidden,
+            "The current chapter is locked, and you can no longer submit exercises.".to_string()
+        )
+        .with_message_key(MessageKey::ChapterCompletedAndLocked));
+    }
+    Ok(())
 }
 
 /// Returns an error if the chapter's or exercise's deadline has passed.
@@ -296,24 +392,21 @@ async fn enforce_deadline(
         .into();
     let chapter = chapter_option_future.await.transpose()?;
 
-    // Exercise deadlines takes precedence to chapter deadlines
-    if let Some(deadline) = exercise
-        .deadline
-        .or_else(|| chapter.and_then(|c| c.deadline))
+    if let Some(deadline) = exercise.effective_deadline(chapter.and_then(|c| c.deadline))
         && Utc::now() + Duration::seconds(1) >= deadline
     {
-        return Err(ControllerError::new(
-            ControllerErrorType::BadRequest,
-            "Exercise deadline passed.".to_string(),
-            None,
-        ));
+        return Err(
+            controller_err!(BadRequest, "Exercise deadline passed.".to_string())
+                .with_message_key(MessageKey::DeadlinePassed),
+        );
     }
 
     Ok(())
 }
 
 /// Resolves the course instance or exam a submission would be recorded against, and rejects a
-/// submission the user may not make at all: not enrolled on the course, or past the exam's window.
+/// submission the user may not make at all: not enrolled on the course, past the exam's window, or
+/// to an exercise locked for the user.
 ///
 /// Does not check the try limit, which is per slide; see the two callers for that.
 async fn resolve_course_or_exam_id_for_submitting(
@@ -359,7 +452,33 @@ async fn resolve_course_or_exam_id_for_submitting(
         ))
     }?
     .data;
+    verify_exercise_accepts_submissions(conn, user_id, exercise.id, course_id_or_exam_id).await?;
     Ok(course_id_or_exam_id)
+}
+
+/// Rejects a user whose exercise state takes no more answers, the rule the course material's submit
+/// button follows. A teacher unlocking the chapter does not lift it; resetting the exercise does.
+async fn verify_exercise_accepts_submissions(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+    course_or_exam_id: CourseOrExamId,
+) -> Result<(), ControllerError> {
+    let state = models::user_exercise_states::get_user_exercise_state_if_exists(
+        conn,
+        user_id,
+        exercise_id,
+        course_or_exam_id,
+    )
+    .await?;
+    if state.is_some_and(|s| !s.reviewing_stage.accepts_submissions()) {
+        return Err(controller_err!(
+            Forbidden,
+            "This exercise is locked for you and takes no more submissions.".to_string()
+        )
+        .with_message_key(MessageKey::ExerciseLocked));
+    }
+    Ok(())
 }
 
 /// The gate a submit runs: everything [`resolve_course_or_exam_id_for_submitting`] rejects, plus the
@@ -376,7 +495,7 @@ async fn resolve_course_or_exam_id_and_verify_that_user_can_submit(
     let mut last_try = false;
     let course_id_or_exam_id =
         resolve_course_or_exam_id_for_submitting(conn, user_id, exercise).await?;
-    if let Some(max_tries_per_slide) = try_limit(exercise) {
+    if let Some(max_tries_per_slide) = exercise.try_limit() {
         // check if the user has attempts remaining
         let slide_id_to_submissions_count =
                 models::exercise_slide_submissions::get_exercise_slide_submission_counts_for_exercise_user(
@@ -406,6 +525,65 @@ async fn resolve_course_or_exam_id_and_verify_that_user_can_submit(
         }
     }
     Ok((course_id_or_exam_id, last_try))
+}
+
+#[cfg(test)]
+mod model_solution_tests {
+    use super::*;
+
+    fn exercise_with(
+        score_maximum: i32,
+        limit_number_of_tries: bool,
+        max_tries_per_slide: Option<i32>,
+    ) -> Exercise {
+        let now = Utc::now();
+        Exercise {
+            id: Uuid::new_v4(),
+            created_at: now,
+            updated_at: now,
+            name: "Test exercise".to_string(),
+            course_id: Some(Uuid::new_v4()),
+            exam_id: None,
+            page_id: Uuid::new_v4(),
+            chapter_id: None,
+            deadline: None,
+            deleted_at: None,
+            score_maximum,
+            order_number: 0,
+            copied_from: None,
+            max_tries_per_slide,
+            limit_number_of_tries,
+            needs_peer_review: false,
+            needs_self_review: false,
+            use_course_default_peer_or_self_review_config: false,
+            exercise_language_group_id: None,
+            teacher_reviews_answer_after_locking: false,
+        }
+    }
+
+    #[test]
+    fn model_solution_hidden_until_full_points() {
+        let ex = exercise_with(5, false, None);
+        assert!(!has_earned_model_solution(&ex, 0.0, 3));
+        assert!(!has_earned_model_solution(&ex, 4.0, 99));
+        assert!(has_earned_model_solution(&ex, 5.0, 0));
+        // Floating-point full points still count via the epsilon comparison.
+        assert!(has_earned_model_solution(&ex, 4.99995, 0));
+    }
+
+    #[test]
+    fn model_solution_revealed_when_out_of_tries() {
+        let ex = exercise_with(5, true, Some(3));
+        assert!(!has_earned_model_solution(&ex, 0.0, 2));
+        assert!(has_earned_model_solution(&ex, 0.0, 3));
+        assert!(has_earned_model_solution(&ex, 0.0, 4));
+    }
+
+    #[test]
+    fn out_of_tries_ignored_when_limit_disabled() {
+        let ex = exercise_with(5, false, Some(3));
+        assert!(!has_earned_model_solution(&ex, 0.0, 100));
+    }
 }
 
 /// A submit with a file-typed answer: the checks that decide whether a student may claim the

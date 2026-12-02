@@ -31,16 +31,6 @@ export type AgentChangeset = {
 
 export type AgentChangesetStatus = "open" | "published" | "discarded" | "expired"
 
-export type AutomaticCompletionRequirements = {
-  /**
-   * Course module associated with these requirements.
-   */
-  course_module_id: string
-  number_of_exercises_attempted_treshold?: number | null
-  number_of_points_treshold?: number | null
-  requires_exam: boolean
-}
-
 /**
  * One block type's registration: its attributes, where it may be nested and an example.
  */
@@ -212,6 +202,10 @@ export type CmsPageExerciseTask = {
    * endpoint that produced it, since a derivation may upload files of its own.
    */
   private_spec_files?: Array<string>
+  /**
+   * The repository exercise the exercise editor picked, as it reported it beside the spec.
+   */
+  repository_exercise_id?: string | null
 }
 
 /**
@@ -281,13 +275,34 @@ export type CodeGiveaway = {
   updated_at: string
 }
 
+/**
+ * How students get a module's completion, with the thresholds the method uses.
+ */
 export type CompletionPolicy =
-  | (AutomaticCompletionRequirements & {
-      policy: "automatic"
+  | {
+      method: "not_decided"
+    }
+  | (CompletionRequirements & {
+      method: "by_requirements"
+    })
+  | (CompletionRequirements & {
+      method: "by_exam"
     })
   | {
-      policy: "manual"
+      method: "teacher_adds"
     }
+
+/**
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ */
+export type CompletionRequirements = {
+  /**
+   * Course module associated with these requirements.
+   */
+  course_module_id: string
+  number_of_exercises_attempted_treshold?: number | null
+  number_of_points_treshold?: number | null
+}
 
 export type ContentManagementPage = {
   exercise_slides: Array<CmsPageExerciseSlide>
@@ -372,7 +387,7 @@ export type CourseInstance = {
 }
 
 /**
- * Like [CourseModulesSchema], but the automatic-completion columns are collapsed into
+ * Like [CourseModulesSchema], but the completion method and its thresholds are collapsed into
  * `completion_policy`.
  */
 export type CourseModule = {
@@ -382,21 +397,28 @@ export type CourseModule = {
    * If set, use this link rather than the default one when registering course completions.
    */
   completion_registration_link_override?: string | null
-  /**
-   * Off, the module's completions are never registered, course code or not; see [`registers_credits`].
-   */
-  completions_can_be_registered_to_sisu: boolean
   copied_from?: string | null
   course_id: string
   created_at: string
+  credit_registration_route: CreditRegistrationRoute
   deleted_at?: string | null
   ects_credits?: number | null
+  /**
+   * Where the exam is held, when `exam_requirement` is [`ExamRequirement::Elsewhere`].
+   */
+  exam_location_description?: string | null
+  exam_requirement: ExamRequirement
   id: string
   name?: string | null
   order_number: number
   uh_course_code?: string | null
   updated_at: string
 }
+
+/**
+ * How a module's completions turn into credits.
+ */
+export type CreditRegistrationRoute = "platform" | "external" | "certificate_only"
 
 export type DatabaseChapter = {
   chapter_image_path?: string | null
@@ -479,6 +501,11 @@ export type ExamInstructionsUpdate = {
 }
 
 /**
+ * Whether passing a module requires an exam, and where it is held.
+ */
+export type ExamRequirement = "none" | "platform" | "examinarium" | "elsewhere"
+
+/**
  * The exercise block a list of blocks is validated as the children of.
  */
 export type ExerciseContext = "task_instructions" | "review_instructions"
@@ -521,6 +548,38 @@ export type GutenbergBlock = {
   name: string
 }
 
+/**
+ * A page as the tool shows and matches it. Deleted pages appear only in leftover links.
+ */
+export type LanguageVersionPage = {
+  chapter_id?: string | null
+  chapter_name?: string | null
+  /**
+   * `None` for pages outside chapters (e.g. the course front page).
+   */
+  chapter_number?: number | null
+  course_id: string
+  exercise_count: number
+  id: string
+  is_chapter_front_page: boolean
+  is_deleted: boolean
+  language_code: string
+  page_language_group_id?: string | null
+  /**
+   * 1-based position among the live pages of the chapter (or of the pages outside chapters).
+   */
+  position: number
+  title: string
+  url_path: string
+}
+
+/**
+ * Body of CMS POST /pages/{page_id}/language-versions/link.
+ */
+export type LinkPageCounterpartRequest = {
+  counterpart_page_id: string
+}
+
 export type NewResearchForm = {
   content: unknown
   course_id: string
@@ -550,6 +609,45 @@ export type PageInfo = {
   organization_slug?: string | null
   page_id: string
   page_title: string
+}
+
+/**
+ * The page's counterpart in one other language version.
+ */
+export type PageLanguageVersion = {
+  can_edit: boolean
+  counterpart?: LanguageVersionPage | null
+  course_id: string
+  course_name: string
+  language_code: string
+  /**
+   * When `counterpart` is `None`: the course's pages, for "Link an existing page".
+   */
+  link_candidates: Array<PageLinkCandidate>
+}
+
+/**
+ * A page's counterparts in the other language versions (CMS GET /pages/{page_id}/language-versions).
+ */
+export type PageLanguageVersions = {
+  /**
+   * Linking and creating counterparts need edit rights on every course in the group.
+   */
+  can_edit_all_courses: boolean
+  page: LanguageVersionPage
+  /**
+   * One entry per other language version.
+   */
+  versions: Array<PageLanguageVersion>
+}
+
+export type PageLinkCandidate = {
+  /**
+   * Already has a counterpart in the page's language; linking it moves that link.
+   */
+  is_linked: boolean
+  is_suggested: boolean
+  page: LanguageVersionPage
 }
 
 export type PageNavigationInformation = {
@@ -674,8 +772,16 @@ export type PeerReviewProcessingStrategy =
 
 export type ReasoningEffortLevel = "none" | "minimal" | "low" | "medium" | "high" | "xhigh"
 
+/**
+ * An exercise as the exercise editor's picker lists it, and as spec and grading requests carry
+ * it as `repository_exercise`, so the field set is part of the exercise services' contract.
+ */
 export type RepositoryExercise = {
   checksum: Array<number>
+  /**
+   * What the exercise service that prepared the repository reported about the exercise.
+   */
+  details?: unknown
   download_url: string
   id: string
   name: string
@@ -1472,6 +1578,50 @@ export type GetCmsPageInfoResponses = {
 
 export type GetCmsPageInfoResponse = GetCmsPageInfoResponses[keyof GetCmsPageInfoResponses]
 
+export type GetCmsPageLanguageVersionsData = {
+  body?: never
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/pages/{page_id}/language-versions"
+}
+
+export type GetCmsPageLanguageVersionsResponses = {
+  /**
+   * The page's counterparts
+   */
+  200: PageLanguageVersions
+}
+
+export type GetCmsPageLanguageVersionsResponse =
+  GetCmsPageLanguageVersionsResponses[keyof GetCmsPageLanguageVersionsResponses]
+
+export type LinkCmsPageCounterpartData = {
+  body: LinkPageCounterpartRequest
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/pages/{page_id}/language-versions/link"
+}
+
+export type LinkCmsPageCounterpartResponses = {
+  /**
+   * The page's counterparts after linking
+   */
+  200: PageLanguageVersions
+}
+
+export type LinkCmsPageCounterpartResponse =
+  LinkCmsPageCounterpartResponses[keyof LinkCmsPageCounterpartResponses]
+
 export type GetCmsPageNavigationData = {
   body?: never
   path: {
@@ -1515,6 +1665,28 @@ export type GetCmsPagePendingAgentChangesResponses = {
 
 export type GetCmsPagePendingAgentChangesResponse =
   GetCmsPagePendingAgentChangesResponses[keyof GetCmsPagePendingAgentChangesResponses]
+
+export type GetCmsRepositoryExercisesForExamData = {
+  body?: never
+  path: {
+    /**
+     * Exam id
+     */
+    exam_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/repository-exercises/exam/{exam_id}"
+}
+
+export type GetCmsRepositoryExercisesForExamResponses = {
+  /**
+   * Repository exercises for exam
+   */
+  200: Array<RepositoryExercise>
+}
+
+export type GetCmsRepositoryExercisesForExamResponse =
+  GetCmsRepositoryExercisesForExamResponses[keyof GetCmsRepositoryExercisesForExamResponses]
 
 export type GetCmsRepositoryExercisesForCourseData = {
   body?: never

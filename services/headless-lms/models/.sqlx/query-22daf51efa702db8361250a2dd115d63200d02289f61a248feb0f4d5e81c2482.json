@@ -28,7 +28,9 @@
                 "sisu-description-summary",
                 "prompt-creation",
                 "feedback-categorization",
-                "chart-spec-generation"
+                "chart-spec-generation",
+                "language-version-matching",
+                "course-plan-drafting"
               ]
             }
           }
@@ -110,7 +112,9 @@
                 "sisu-description-summary",
                 "prompt-creation",
                 "feedback-categorization",
-                "chart-spec-generation"
+                "chart-spec-generation",
+                "language-version-matching",
+                "course-plan-drafting"
               ]
             }
           }

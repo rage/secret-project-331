@@ -25,6 +25,8 @@ import {
   failureRatePercent,
   HIGH_FAILURE_RATE_PERCENT,
 } from "@/components/credit-registration/admin/courseModuleStatus"
+import ExternalCreditTargetActions from "@/components/credit-registration/admin/ExternalCreditTargetActions"
+import ExternalCreditTargetDialog from "@/components/credit-registration/admin/ExternalCreditTargetDialog"
 import FacetChip from "@/components/credit-registration/admin/FacetChip"
 import { moduleSubtitleParts } from "@/components/credit-registration/admin/moduleSubtitle"
 import { formatPercent } from "@/components/credit-registration/admin/percent"
@@ -35,8 +37,10 @@ import {
   TIMELINE_STEPS,
 } from "@/components/credit-registration/admin/timelineSteps"
 import WhereRegistrationsStandList from "@/components/credit-registration/admin/WhereRegistrationsStandList"
+import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import {
   ALIGN_END,
+  BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
   DENSITY_COMPACT,
   LINK_QUIET,
@@ -64,8 +68,10 @@ import {
 } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { CreditRegistrationCourseStats, TimelineStep } from "@/generated/api/types.generated"
+import { creditRegistrationCourseRoute } from "@/shared-module/common/utils/routes"
 import {
   Badge,
+  Button,
   Checkbox,
   Dialog,
   Infobox,
@@ -188,7 +194,10 @@ const ConfigDetail: React.FC<{ module: CreditRegistrationCourseStats }> = ({ mod
       label: t("credit-registration-admin-check-course-code"),
       value: module.check.course_code_allowed ?? null,
     },
-    { label: t("credit-registration-admin-check-ects"), value: module.ects_credits !== null },
+    {
+      label: t("credit-registration-admin-check-ects"),
+      value: module.ects_credits !== null,
+    },
     {
       label: t("credit-registration-admin-check-enrolment-link"),
       value: Boolean(module.enrolment_link),
@@ -249,7 +258,7 @@ const FailureRateCell: React.FC<{ module: CreditRegistrationCourseStats }> = ({ 
   const rate = failureRatePercent(module)
   const terminal = module.success_count + module.failed_count
   const failedHref = registrationsListHref({
-    courseModuleId: module.course_module_id,
+    courseModuleId: module.credit_unit_id,
     steps: FAILED_STEPS,
   })
   if (rate === null) {
@@ -317,16 +326,46 @@ const ModuleStepCounts: React.FC<{ module: CreditRegistrationCourseStats }> = ({
       <WhereRegistrationsStandList
         counts={module.where_registrations_stand}
         labelledBy={headingId}
-        courseModuleId={module.course_module_id}
+        courseModuleId={module.credit_unit_id}
       />
     </div>
   )
 }
 
-/** Which course modules register credits, how well each does it, and what is wrong with the rest. */
+/** "From tier 3, requires TKT210281" under a mooc.fi code; `null` for a module or a code with neither. */
+const tierLabel = (
+  t: CreditRegistrationTFunction,
+  unit: CreditRegistrationCourseStats,
+  units: readonly CreditRegistrationCourseStats[],
+): string | null => {
+  const code = unit.external_credit_target_code
+  if (!code) {
+    return null
+  }
+  const tier = code.minimum_tier ?? null
+  const prerequisiteCode = code.prerequisite_code_id
+    ? units.find((other) => other.credit_unit_id === code.prerequisite_code_id)?.uh_course_code
+    : null
+  if (tier !== null && prerequisiteCode) {
+    return t("credit-registration-admin-moocfi-from-tier-requires", {
+      tier,
+      code: prerequisiteCode,
+    })
+  }
+  if (tier !== null) {
+    return t("credit-registration-admin-moocfi-from-tier", { tier })
+  }
+  return prerequisiteCode
+    ? t("credit-registration-admin-moocfi-requires", { code: prerequisiteCode })
+    : null
+}
+
+/** Which course modules and mooc.fi courses register credits, how well each does it, and what is
+ *  wrong with the rest. */
 const CoursesPage: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const statsQuery = useCreditRegistrationCourseStats()
+  const [isAddOpen, setAddOpen] = useState(false)
   const { control, watch } = useForm<ViewFields>({
     defaultValues: { sort: SORT_NAME, problemsOnly: false },
   })
@@ -339,15 +378,29 @@ const CoursesPage: React.FC = () => {
       <section className={sectionCardCss}>
         <div className={sectionCardHeaderCss}>
           <h2 className={headingCss}>{t("credit-registration-heading-courses")}</h2>
+          <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setAddOpen(true)}>
+            {t("button-text-add-moocfi-course")}
+          </Button>
         </div>
+        {isAddOpen && (
+          <ExternalCreditTargetDialog
+            isOpen
+            onClose={() => setAddOpen(false)}
+            target={null}
+            hasRegistrations={false}
+          />
+        )}
         <QueryResult
           query={statsQuery}
           refreshIndicator={QUIET_REFRESH}
           contentClassName={sectionCss}
         >
           {(stats) => {
-            const pausedCount = stats.modules.filter((module) => module.paused_at !== null).length
-            const dominantFailure = dominantConfigFailureReason(stats.modules)
+            const units = stats.credit_units
+            const moduleCount = units.filter((unit) => unit.course_module_id !== null).length
+            const moocfiCount = units.length - moduleCount
+            const pausedCount = units.filter((unit) => unit.paused_at !== null).length
+            const dominantFailure = dominantConfigFailureReason(units)
             const bannerFailure =
               dominantFailure && dominantFailure.count >= MANY_MODULES_THRESHOLD
                 ? dominantFailure
@@ -355,25 +408,35 @@ const CoursesPage: React.FC = () => {
             // The banner's chip is the only control for this, so a banner that stops rendering —
             // an admin fixed enough modules, say — must not leave the table narrowed for good.
             const activeReason = bannerFailure?.reason === reasonFilter ? reasonFilter : null
-            const shown = stats.modules.filter((module) => {
-              const isProblem = courseModuleStatus(module) !== "ok" || module.paused_at !== null
+            const shown = units.filter((unit) => {
+              const isProblem = courseModuleStatus(unit) !== "ok" || unit.paused_at !== null
               if (problemsOnly && !isProblem) {
                 return false
               }
-              return activeReason === null || configFailureReason(module) === activeReason
+              return activeReason === null || configFailureReason(unit) === activeReason
             })
-            const modules = shown.toSorted(SORT_COMPARATORS[sort])
+            const registeredTargetIds = new Set(
+              units
+                .filter((unit) => unit.external_credit_target && unit.registration_count > 0)
+                .map((unit) => unit.course_or_target_id),
+            )
+            const sortedUnits = shown.toSorted(SORT_COMPARATORS[sort])
             const isNothingChecked =
-              stats.modules.length > 0 &&
-              stats.modules.every((module) => courseModuleStatus(module) === UNCHECKED)
+              units.length > 0 && units.every((module) => courseModuleStatus(module) === UNCHECKED)
 
             return (
               <>
                 <StatTileList ariaLabel={t("credit-registration-heading-courses")} maxColumns={2}>
                   <StatTile
                     label={t("credit-registration-admin-modules-enabled")}
-                    value={stats.modules.length}
+                    value={moduleCount}
                   />
+                  {moocfiCount > 0 && (
+                    <StatTile
+                      label={t("credit-registration-admin-moocfi-courses")}
+                      value={moocfiCount}
+                    />
+                  )}
                   {pausedCount > 0 && (
                     <StatTile
                       label={t("credit-registration-admin-modules-paused")}
@@ -440,8 +503,8 @@ const CoursesPage: React.FC = () => {
                   caption={t("credit-registration-heading-courses")}
                   density={DENSITY_COMPACT}
                   responsive={TABLE_STACK}
-                  rowKey={(row) => row.course_module_id}
-                  rows={modules}
+                  rowKey={(row) => row.credit_unit_id}
+                  rows={sortedUnits}
                   emptyState={t("credit-registration-admin-no-enabled-modules")}
                   expandableRow={(row) =>
                     row.where_registrations_stand.some((count) => count.count > 0) ? (
@@ -455,17 +518,38 @@ const CoursesPage: React.FC = () => {
                       minWidth: "13rem",
                       cell: (row) => (
                         <span className={stackedCellCss}>
-                          <Link
-                            href={registrationsListHref({ courseModuleId: row.course_module_id })}
-                            appearance={LINK_QUIET}
-                            className={breakAnywhereCss}
-                          >
-                            {row.course_name}
-                          </Link>
+                          <span className={breakAnywhereCss}>{row.course_name}</span>
                           <InlineParts
                             className={cx(noteCss, codeValueCss)}
-                            parts={moduleSubtitleParts(row.course_module_name, row.uh_course_code)}
+                            parts={moduleSubtitleParts(
+                              row.external_credit_target ? null : row.course_module_name,
+                              row.uh_course_code,
+                              tierLabel(t, row, units),
+                            )}
                           />
+                          {row.external_credit_target && !row.external_credit_target_code && (
+                            <span className={noteCss}>
+                              {t("credit-registration-admin-moocfi-no-codes")}
+                            </span>
+                          )}
+                          <span className={rowCss}>
+                            <Link
+                              href={creditRegistrationCourseRoute(row.course_or_target_id)}
+                              appearance={LINK_QUIET}
+                            >
+                              {t("credit-registration-admin-course-page-link")}
+                            </Link>
+                            {(!row.external_credit_target || row.external_credit_target_code) && (
+                              <Link
+                                href={registrationsListHref({
+                                  courseModuleId: row.credit_unit_id,
+                                })}
+                                appearance={LINK_QUIET}
+                              >
+                                {t("credit-registration-tab-registrations")}
+                              </Link>
+                            )}
+                          </span>
                         </span>
                       ),
                     },
@@ -474,10 +558,17 @@ const CoursesPage: React.FC = () => {
                       minWidth: "14rem",
                       cell: (row) => {
                         const isPaused = row.paused_at !== null
+                        const target = row.external_credit_target
+                        const isOff = Boolean(target) && !target?.enabled_at
                         const heldCount = heldForCourseSetupCount(row)
                         return (
                           <span className={stackedCellCss}>
                             <span className={rowCss}>
+                              {isOff && (
+                                <Badge tone={TONE.NEUTRAL} size="compact">
+                                  {t("credit-registration-admin-moocfi-off")}
+                                </Badge>
+                              )}
                               {isPaused && (
                                 <Badge tone={TONE.NEUTRAL} size="compact">
                                   {t("credit-registration-admin-module-paused")}
@@ -507,7 +598,7 @@ const CoursesPage: React.FC = () => {
                               <Link
                                 href={registrationsListHref({
                                   steps: ["held_for_course_code"],
-                                  courseModuleId: row.course_module_id,
+                                  courseModuleId: row.credit_unit_id,
                                 })}
                                 appearance={LINK_QUIET}
                               >
@@ -538,10 +629,9 @@ const CoursesPage: React.FC = () => {
                         ) : (
                           <Link
                             href={registrationsListHref({
-                              courseModuleId: row.course_module_id,
+                              courseModuleId: row.credit_unit_id,
                               steps: IN_PROGRESS_STEPS,
                             })}
-                            appearance={LINK_QUIET}
                           >
                             {count}
                           </Link>
@@ -582,11 +672,10 @@ const CoursesPage: React.FC = () => {
                         ) : (
                           <Link
                             href={registrationsListHref({
-                              courseModuleId: row.course_module_id,
+                              courseModuleId: row.credit_unit_id,
                               needsAttention: true,
                               includeNotStarted: true,
                             })}
-                            appearance={LINK_QUIET}
                           >
                             {row.needs_attention_count}
                           </Link>
@@ -595,14 +684,24 @@ const CoursesPage: React.FC = () => {
                     {
                       header: t("label-actions"),
                       minWidth: "4rem",
-                      cell: (row) => (
-                        <AdminCourseModulePauseButton
-                          courseId={row.course_id}
-                          courseModuleId={row.course_module_id}
-                          courseModuleName={row.course_module_name ?? row.course_name}
-                          paused={row.paused_at !== null}
-                        />
-                      ),
+                      cell: (row) => {
+                        if (row.external_credit_target) {
+                          return (
+                            <ExternalCreditTargetActions
+                              target={row.external_credit_target}
+                              hasRegistrations={registeredTargetIds.has(row.course_or_target_id)}
+                            />
+                          )
+                        }
+                        return row.course_id && row.course_module_id ? (
+                          <AdminCourseModulePauseButton
+                            courseId={row.course_id}
+                            courseModuleId={row.course_module_id}
+                            courseModuleName={row.course_module_name ?? row.course_name}
+                            paused={row.paused_at !== null}
+                          />
+                        ) : null
+                      },
                     },
                   ]}
                 />

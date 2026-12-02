@@ -36,6 +36,9 @@ use url::Url;
 
 static SERVER_RUNTIME_CONFIG: OnceLock<ServerRuntimeConfig> = OnceLock::new();
 
+const DEFAULT_ALTCHA_COST: u32 = 1_000;
+const TEST_MODE_ALTCHA_COST: u32 = 1;
+
 #[derive(Clone)]
 pub struct FileStoreRuntimeConfig {
     pub use_google_cloud_storage: bool,
@@ -75,6 +78,12 @@ pub struct ServerRuntimeConfig {
     /// The mock Suotar's own Redis database, off the cache's index 1 so a flush cannot reach it.
     pub mock_suotar_redis_db_index: i64,
     pub private_cookie_key: SecretString,
+    /// Signs the proof-of-work challenges of [`crate::domain::proof_of_work`].
+    pub altcha_hmac_secret: SecretString,
+    /// Keys the inbox hashes of [`crate::domain::mail_budget`].
+    pub form_context_secret: SecretString,
+    /// PBKDF2 iterations per key the browser derives when solving a challenge.
+    pub altcha_cost: u32,
     pub test_mode: bool,
     pub allow_no_https_for_development: bool,
     pub host: String,
@@ -93,6 +102,15 @@ impl ServerRuntimeConfig {
     pub fn try_from_env() -> anyhow::Result<Self> {
         let app_conf = ApplicationConfiguration::try_from_env()?;
         let test_mode = app_conf.test_mode;
+        let allow_no_https_for_development =
+            ProgramConfig::bool_flag("ALLOW_NO_HTTPS_FOR_DEVELOPMENT");
+        if allow_no_https_for_development
+            && !headless_lms_base::config::is_local_development_base_url(&app_conf.base_url)
+        {
+            anyhow::bail!(
+                "ALLOW_NO_HTTPS_FOR_DEVELOPMENT drops the session cookie's Secure flag, so it is only allowed when BASE_URL is a local development host"
+            );
+        }
         let file_store = FileStoreRuntimeConfig::try_from_env()?;
         let ratelimit_protection_safe_api_key = match env::var("RATELIMIT_PROTECTION_SAFE_API_KEY")
         {
@@ -132,9 +150,23 @@ impl ServerRuntimeConfig {
                     .context("PRIVATE_COOKIE_KEY must be defined")?
                     .into(),
             ),
-            allow_no_https_for_development: ProgramConfig::bool_flag(
-                "ALLOW_NO_HTTPS_FOR_DEVELOPMENT",
+            altcha_hmac_secret: SecretString::new(
+                env::var("ALTCHA_HMAC_SECRET")
+                    .context("ALTCHA_HMAC_SECRET must be defined")?
+                    .into(),
             ),
+            form_context_secret: form_context_secret_from_env()?,
+            altcha_cost: match env::var("ALTCHA_COST") {
+                Ok(value) => value
+                    .trim()
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|cost| *cost > 0)
+                    .context("ALTCHA_COST must be a positive integer")?,
+                Err(_) if test_mode => TEST_MODE_ALTCHA_COST,
+                Err(_) => DEFAULT_ALTCHA_COST,
+            },
+            allow_no_https_for_development,
             host: env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_string()),
             port: env::var("PORT").unwrap_or_else(|_| "3001".to_string()),
             file_store,
@@ -158,6 +190,22 @@ impl ServerRuntimeConfig {
             test_mode,
         })
     }
+}
+
+/// Reads `FORM_CONTEXT_SECRET`, for programs that run without [`ServerRuntimeConfig`]; elsewhere
+/// use [`ServerRuntimeConfig::form_context_secret`].
+pub fn form_context_secret_from_env() -> anyhow::Result<SecretString> {
+    Ok(SecretString::new(
+        env::var("FORM_CONTEXT_SECRET")
+            .context("FORM_CONTEXT_SECRET must be defined")?
+            .into(),
+    ))
+}
+
+/// The raw `EMAIL_ADDRESS_DAILY_MAIL_BUDGET`, if set. Outside [`ServerRuntimeConfig`] like
+/// [`form_context_secret_from_env`], for the same programs.
+pub fn email_address_daily_mail_budget_from_env() -> Option<String> {
+    env::var("EMAIL_ADDRESS_DAILY_MAIL_BUDGET").ok()
 }
 
 /// Sets global runtime configuration for request-path consumers.

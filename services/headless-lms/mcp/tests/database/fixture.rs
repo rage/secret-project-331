@@ -7,7 +7,8 @@ use headless_lms_mcp::{
     protocol::{dispatch, headers::RequestHeaders},
     state::{ExerciseServiceClients, McpState},
     test_support::{
-        CURRENT_SKILL_VERSION, StubValidator, call_body, request_headers, request_meta,
+        CURRENT_SKILL_VERSION, NoRepositoryRules, StubValidator, call_body, request_headers,
+        request_meta,
     },
 };
 use headless_lms_models::{
@@ -31,6 +32,7 @@ use headless_lms_models::{
     organizations,
     pages::{self, NewPage, PageDetailsUpdate},
     peer_or_self_review_configs,
+    repository_exercises::RepositoryExercise,
     roles::{self, RoleDomain, UserRole},
     test_helper::{init_file_store, test_database_url},
     users,
@@ -78,6 +80,7 @@ pub(crate) fn no_spec<'a>(
     _: Url,
     _: &'a str,
     _: Option<&'a Value>,
+    _: Option<&'a RepositoryExercise>,
 ) -> BoxFuture<'a, ModelResult<Value>> {
     Box::pin(async { panic!("the test pages have no exercises") })
 }
@@ -90,6 +93,7 @@ fn exercise_services() -> ExerciseServiceClients {
     ExerciseServiceClients {
         spec_fetcher: Arc::new(|| Box::new(no_spec)),
         fetch_service_info: Arc::new(no_service_info),
+        fetch_private_spec_schema: Arc::new(|_| Box::pin(async { Ok(None) })),
     }
 }
 
@@ -169,7 +173,7 @@ impl Fixture {
                 can_add_chatbot: false,
             },
             user_id,
-            |_, _, _| unimplemented!(),
+            |_, _, _, _| unimplemented!(),
             |_| unimplemented!(),
         )
         .await
@@ -196,7 +200,7 @@ impl Fixture {
                 course_module_id: Some(module.id),
             },
             user_id,
-            |_, _, _| unimplemented!(),
+            |_, _, _, _| unimplemented!(),
             |_| unimplemented!(),
         )
         .await
@@ -220,7 +224,7 @@ impl Fixture {
                 hidden: false,
             },
             user_id,
-            |_, _, _| unimplemented!(),
+            |_, _, _, _| unimplemented!(),
             |_| unimplemented!(),
         )
         .await
@@ -261,6 +265,7 @@ impl Fixture {
             }),
             Arc::new(StubValidator::default()),
             exercise_services(),
+            Arc::new(NoRepositoryRules),
         );
         let endpoint = McpEndpoint::new(state);
         Self {
@@ -382,7 +387,7 @@ impl Fixture {
                 hidden: false,
             },
             self.user_id,
-            |_, _, _| unimplemented!(),
+            |_, _, _, _| unimplemented!(),
             |_| unimplemented!(),
         )
         .await
@@ -471,6 +476,7 @@ impl Fixture {
         McpPrincipal {
             actor: self.actor(),
             scopes: scopes.to_vec(),
+            is_global_admin: false,
         }
     }
 

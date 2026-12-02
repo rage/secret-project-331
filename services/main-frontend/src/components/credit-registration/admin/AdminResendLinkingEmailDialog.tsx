@@ -12,6 +12,7 @@ import {
   listCreditRegistrationsForAdminQueryKey,
 } from "@/generated/api/@tanstack/react-query.generated"
 import { adminResendAccountLinkingEmail } from "@/generated/api/sdk.generated"
+import type { AdminResendAccountLinkingEmailResult } from "@/generated/api/types.generated"
 import type { DialogAction } from "@/shared-module/components"
 import { Checkbox, Dialog } from "@/shared-module/components"
 
@@ -27,8 +28,11 @@ import { ReasonField, useReasonRequiredForm } from "./ReasonConfirmDialog"
 
 interface Props extends DialogOpenState {
   studentNumber: string
-  courseId: string
+  /** The course or mooc.fi target the mail is for. */
+  courseOrTargetId: string
   courseName: string
+  /** Called with each send's result, for a caller that lists this person's emails. */
+  onSent?: (result: AdminResendAccountLinkingEmailResult) => void
 }
 
 interface Fields {
@@ -48,8 +52,9 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
   isOpen,
   onClose,
   studentNumber,
-  courseId,
+  courseOrTargetId,
   courseName,
+  onSent,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const queryClient = useQueryClient()
@@ -61,7 +66,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       adminResendAccountLinkingEmail({
         body: {
           student_number: studentNumber,
-          course_id: courseId,
+          course_or_target_id: courseOrTargetId,
           override_rate_caps: fields.override_rate_caps,
           reason: fields.reason.trim() === "" ? null : fields.reason.trim(),
         },
@@ -70,6 +75,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       if (sent.outcome === RESEND_QUEUED) {
         reset(DEFAULT_FIELDS)
       }
+      onSent?.(sent)
     },
   )
   // Pressing again would only run into, or override, the mail just claimed.

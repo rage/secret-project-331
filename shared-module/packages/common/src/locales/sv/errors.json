@@ -21,6 +21,10 @@
       "message": "Det här kapitlet är inte öppet ännu.",
       "title": "Kapitlet är stängt"
     },
+    "course_drafting_failed": {
+      "message": "AI:n hann inte skriva utkast till kursens texter, så ingen kurs skapades. Försök igen.",
+      "title": "Kursen kunde inte skrivas som utkast"
+    },
     "course_slug_already_taken": {
       "message": "En annan kurs använder redan den här slugen. Välj en annan.",
       "title": "Slugen används redan"
@@ -32,6 +36,10 @@
     "foreign_key_violation": {
       "message": "Det gick inte att lägga till eller uppdatera i tabellen '{{table}}' på grund av begränsningen '{{constraint}}'. Kontrollera data som hör till begränsningen och försök igen.",
       "title": "Brott mot främmande nyckel"
+    },
+    "form_verification_failed": {
+      "message": "Skicka formuläret igen.",
+      "title": "Formuläret kunde inte verifieras"
     },
     "generic_sisu_error": {
       "message": "Något gick fel när beskrivningen skulle skapas",
@@ -73,7 +81,7 @@
       "message": "Kontrollera det du har angett och försök igen.",
       "title": "Ogiltig inmatning"
     },
-    "validation_error_with_metadata": {
+    "validation_error_with_cms_anchor_block_id": {
       "message": "Kontrollera det markerade innehållet och försök igen.",
       "title": "Ogiltig inmatning"
     }

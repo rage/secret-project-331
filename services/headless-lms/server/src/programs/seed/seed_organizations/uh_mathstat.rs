@@ -5,7 +5,7 @@ use headless_lms_models::{
     PKeyPolicy,
     chatbot_configurations::{self, NewChatbotConf},
     course_instances::{self, NewCourseInstance},
-    course_modules::{self, AutomaticCompletionRequirements, CompletionPolicy},
+    course_modules::{self, CompletionPolicy, CompletionRequirements, ExamRequirement},
     courses::{self, NewCourse},
     library::{self, content_management::CreateNewCourseFixedIds, copying::copy_course},
     organizations,
@@ -22,13 +22,15 @@ use crate::{
         seed_courses::{
             CommonCourseData, seed_accessibility_course, seed_chatbot::seed_chatbot_course,
             seed_course_design_guide::seed_course_design_guide,
-            seed_course_with_peer_review::seed_peer_review_course, seed_generated_description,
-            seed_introduction_to_codes::seed_introduction_to_codes,
+            seed_course_with_peer_review::seed_peer_review_course,
+            seed_exercise_iframe_resilience::seed_exercise_iframe_resilience_course,
+            seed_generated_description, seed_introduction_to_codes::seed_introduction_to_codes,
             seed_introduction_to_course_auditing::seed_introduction_to_course_auditing,
             seed_lock_chapter_course, seed_material_reference_course,
             seed_metadata_course::seed_metadata_course,
             seed_peer_review_course_without_submissions, seed_sample_course,
             seed_switching_course_instances_course,
+            seed_tmc_browser_exercise::seed_tmc_browser_exercise_course,
         },
         seed_file_storage::SeedFileStorageResult,
         seed_helpers::get_seed_spec_fetcher,
@@ -300,6 +302,26 @@ pub async fn seed_organization_uh_mathstat(
     )
     .await?;
 
+    seed_exercise_iframe_resilience_course(
+        app_config.clone(),
+        Uuid::parse_str("aff9acac-a4c6-4e24-a7b7-cd9aa0f47f8d")?,
+        "Exercise iframe resilience",
+        "exercise-iframe-resilience",
+        uh_data.clone(),
+        seed_users_result,
+    )
+    .await?;
+
+    seed_tmc_browser_exercise_course(
+        app_config.clone(),
+        Uuid::parse_str("5d6e1ae3-1c80-4b0b-9a37-0c58b81f2f4e")?,
+        "TMC browser exercise",
+        "tmc-browser-exercise",
+        uh_data.clone(),
+        seed_users_result,
+    )
+    .await?;
+
     let _change_path = seed_sample_course(
         app_config.clone(),
         Uuid::parse_str("c783777b-426e-4cfd-9a5f-4a36b2da503a")?,
@@ -386,15 +408,15 @@ pub async fn seed_organization_uh_mathstat(
     // configure automatic completions
     let automatic_default_module =
         course_modules::get_default_by_course_id(&mut conn, suspected_cheaters_course_id).await?;
-    let automatic_default_module = course_modules::update_automatic_completion_status(
+    let automatic_default_module = course_modules::update_completion_policy(
         &mut conn,
         automatic_default_module.id,
-        &CompletionPolicy::Automatic(AutomaticCompletionRequirements {
+        &CompletionPolicy::ByRequirements(CompletionRequirements {
             course_module_id: automatic_default_module.id,
             number_of_exercises_attempted_treshold: Some(1),
             number_of_points_treshold: Some(1),
-            requires_exam: false,
         }),
+        ExamRequirement::None,
     )
     .await?;
     course_modules::update_uh_course_code(

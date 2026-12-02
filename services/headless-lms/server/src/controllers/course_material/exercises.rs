@@ -2,14 +2,15 @@
 
 use crate::{
     domain::{
-        authorization::skip_authorize,
+        authorization::{AuthorizationToken, authorize_access_to_course_exercise, skip_authorize},
         exercises::process_submission,
         models_requests::{self, GivePeerReviewClaim, JwtKey},
     },
     prelude::*,
 };
 use headless_lms_models::{
-    ModelError, ModelErrorType, flagged_answers::FlaggedAnswer, peer_or_self_review_configs,
+    ModelError, ModelErrorType, errors::MessageKey, flagged_answers::FlaggedAnswer,
+    peer_or_self_review_configs,
 };
 use models::{
     exercise_task_submissions::PeerOrSelfReviewsReceived,
@@ -63,7 +64,7 @@ expose the correct answers to the user.
         (status = 200, description = "Course material exercise", body = CourseMaterialExercise)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -73,6 +74,9 @@ async fn get_exercise(
 ) -> ControllerResult<web::Json<CourseMaterialExercise>> {
     let mut conn = pool.acquire().await?;
     let user_id = user.map(|u| u.id);
+    // Checked before loading: loading picks a slide and records state for the user.
+    let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, user_id, &exercise).await?;
     let mut course_material_exercise = models::exercises::get_course_material_exercise(
         &mut conn,
         user_id,
@@ -87,13 +91,11 @@ async fn get_exercise(
     // Check if teacher is testing an exam and wants to see the exercise answers
     if let Some(exam_id) = course_material_exercise.exercise.exam_id {
         let user_id_for_exam = user_id.ok_or_else(|| {
-            ControllerError::new(
-                ControllerErrorType::UnauthorizedWithReason(
-                    crate::domain::error::UnauthorizedReason::AuthenticationRequiredForExamExercise,
-                ),
-                "User must be authenticated to view exam exercises".to_string(),
-                None,
+            controller_err!(
+                Unauthorized,
+                "User must be authenticated to view exam exercises".to_string()
             )
+            .with_message_key(MessageKey::AuthenticationRequiredForExamExercise)
         })?;
         let user_enrollment =
             models::exams::get_enrollment(&mut conn, exam_id, user_id_for_exam).await?;
@@ -126,23 +128,49 @@ async fn get_exercise(
         .get(&course_material_exercise.current_exercise_slide.id)
         .unwrap_or(&0);
 
-    let out_of_tries = course_material_exercise.exercise.limit_number_of_tries
-        && *submission_count as i32
-            >= course_material_exercise
-                .exercise
-                .max_tries_per_slide
-                .unwrap_or(i32::MAX);
-
-    // Model solution spec should only be shown when this is the last try for the current slide or they have gotten full points from the current slide.
-    // TODO: this uses points for the whole exercise, change this to slide points when slide grading finalized
-    let has_received_full_points = score_given
-        >= course_material_exercise.exercise.score_maximum as f32
-        || (score_given - course_material_exercise.exercise.score_maximum as f32).abs() < 0.0001;
-    if !has_received_full_points && !out_of_tries {
+    if !crate::domain::exercises::reveals_model_solution(
+        &mut conn,
+        &course_material_exercise.exercise,
+        course_material_exercise.exercise.deadline,
+        score_given,
+        *submission_count,
+    )
+    .await?
+    {
         course_material_exercise.clear_model_solution_specs();
     }
-    let token = skip_authorize();
     token.authorized_ok(web::Json(course_material_exercise))
+}
+
+/// Authorizes viewing or answering an exercise from the course material: a course exercise needs
+/// the material and its chapter open to the user, an exam exercise needs the exam started.
+async fn authorize_exercise_access(
+    conn: &mut PgConnection,
+    user_id: Option<Uuid>,
+    exercise: &models::exercises::Exercise,
+) -> Result<AuthorizationToken, ControllerError> {
+    match (exercise.course_id, exercise.exam_id) {
+        (Some(course_id), _) => {
+            Ok(
+                authorize_access_to_course_exercise(conn, user_id, course_id, exercise.chapter_id)
+                    .await?,
+            )
+        }
+        (None, Some(exam_id)) => {
+            let user_id = user_id.ok_or_else(|| {
+                controller_err!(
+                    Unauthorized,
+                    "User must be authenticated to view exam exercises".to_string()
+                )
+                .with_message_key(MessageKey::AuthenticationRequiredForExamExercise)
+            })?;
+            super::exams::authorize_exam_content_access(conn, exam_id, user_id).await
+        }
+        (None, None) => Err(controller_err!(
+            NotFound,
+            "The exercise belongs to neither a course nor an exam".to_string()
+        )),
+    }
 }
 
 /**
@@ -166,7 +194,7 @@ This request will fail if the user is not in the peer review stage yet because t
         )
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_peer_review_for_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -176,6 +204,8 @@ async fn get_peer_review_for_exercise(
     app_conf: web::Data<ApplicationConfiguration>,
 ) -> ControllerResult<web::Json<CourseMaterialPeerOrSelfReviewDataWithToken>> {
     let mut conn = pool.acquire().await?;
+    let exercise = models::exercises::get_non_deleted_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
     let course_material_peer_or_self_review_data =
         models::peer_or_self_review_configs::get_course_material_peer_or_self_review_data(
             &mut conn,
@@ -186,13 +216,6 @@ async fn get_peer_review_for_exercise(
             app_conf.as_ref(),
         )
         .await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await?;
     let give_peer_review_claim =
         if let Some(to_review) = &course_material_peer_or_self_review_data.answer_to_review {
             Some(
@@ -231,7 +254,7 @@ GET `/api/v0/course-material/exercises/:exercise_id/peer-review-received` - Get 
         (status = 200, description = "Peer reviews received", body = PeerOrSelfReviewsReceived)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_peer_reviews_received(
     pool: web::Data<PgPool>,
     params: web::Path<(Uuid, Uuid)>,
@@ -290,7 +313,7 @@ Content-Type: application/json
         )
     )
 )]
-#[instrument(skip(pool, file_store, jwt_key, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -304,41 +327,7 @@ async fn post_submission(
     let mut conn = pool.acquire().await?;
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
 
-    if let Some(chapter_id) = exercise.chapter_id {
-        let course_id = models::chapters::get_course_id(&mut conn, chapter_id).await?;
-        let is_accessible = user_chapter_locking_statuses::is_chapter_accessible(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if !is_accessible {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "Complete and lock the previous chapter to unlock exercises in this chapter."
-                    .to_string(),
-                None,
-            ));
-        }
-        let exercises_locked = user_chapter_locking_statuses::is_chapter_exercises_locked(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if exercises_locked {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "The current chapter is locked, and you can no longer submit exercises."
-                    .to_string(),
-                None,
-            ));
-        }
-    }
-
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(exercise.id),
-    )
-    .await?;
+    let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
     let result = process_submission(
         &mut conn,
         user.id,
@@ -371,7 +360,7 @@ async fn post_submission(
         (status = 200, description = "Peer or self review started", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn start_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -411,13 +400,7 @@ async fn start_peer_or_self_review(
 
     let user_exercise_state =
         user_exercise_states::get_users_current_by_exercise(&mut conn, user.id, &exercise).await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await?;
+    let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
     models::library::peer_or_self_reviewing::start_peer_or_self_review_for_user(
         &mut conn,
         user_exercise_state,
@@ -445,7 +428,7 @@ async fn start_peer_or_self_review(
         (status = 200, description = "Peer or self review submitted", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn submit_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -456,6 +439,7 @@ async fn submit_peer_or_self_review(
     let mut conn = pool.acquire().await?;
     let payload = payload.into_inner();
     let exercise = models::exercises::get_non_deleted_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
 
     if let Some(chapter_id) = exercise.chapter_id {
         let course_id = models::chapters::get_course_id(&mut conn, chapter_id).await?;
@@ -594,7 +578,6 @@ async fn submit_peer_or_self_review(
             None,
         ));
     }
-    let token = skip_authorize();
     token.authorized_ok(web::Json(true))
 }
 
@@ -614,7 +597,7 @@ async fn submit_peer_or_self_review(
         (status = 200, description = "Created flagged answer", body = FlaggedAnswer)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn post_flag_answer_in_peer_review(
     pool: web::Data<PgPool>,
     payload: web::Json<NewFlaggedAnswerWithToken>,

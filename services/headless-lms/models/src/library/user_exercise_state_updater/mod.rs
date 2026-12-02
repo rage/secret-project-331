@@ -128,7 +128,7 @@ update_user_exercise_state_with_some_already_loaded_data(
 # }
 ```
 */
-#[instrument(skip(conn, already_loaded_internal_dependencies))]
+#[instrument(skip_all, fields(user_exercise_state_id = ?user_exercise_state_id))]
 pub async fn update_user_exercise_state_with_some_already_loaded_data(
     conn: &mut PgConnection,
     user_exercise_state_id: Uuid,

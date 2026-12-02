@@ -1,41 +1,30 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
+import { skipToken, useQuery } from "@tanstack/react-query"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
 import { getCourseMaterialMentimeterOembed } from "@/generated/course-material-api/sdk.generated"
-import type { CourseMaterialOEmbedResponse } from "@/generated/course-material-api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
-import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
+import { LoadingRegion } from "@/shared-module/components"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
 
+import { EmbedFetchError } from "../EmbedFetchError"
+
+const MENTIMETER_OEMBED_QUERY_KEY = "courseMaterialMentimeterOembed"
+
 export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes>> = (props) => {
-  const [embedHtml, setEmbedHtml] = useState<string | undefined>(undefined)
-  const [fetching, setFetching] = useState(true)
-  const { t } = useTranslation()
-  useEffect(() => {
-    const fetchEmbed = async () => {
-      if (props.url) {
-        const response: CourseMaterialOEmbedResponse = await getCourseMaterialMentimeterOembed({
-          query: {
-            url: props.url,
-          },
-        })
-        if (response.html) {
-          setEmbedHtml(response.html)
-        }
-      }
-      setFetching(false)
-    }
-    fetchEmbed()
+  const url = props.url
+  const oembed = useQuery({
+    queryKey: [MENTIMETER_OEMBED_QUERY_KEY, url] as const,
+    queryFn: url ? () => getCourseMaterialMentimeterOembed({ query: { url } }) : skipToken,
   })
+  const embedHtml = oembed.data?.html
 
   return (
     <>
-      {fetching && <LoadingRegion />}
-      {embedHtml && !fetching && (
+      {oembed.isLoading && <LoadingRegion />}
+      {embedHtml && (
         <figure
           className={css`
             position: relative;
@@ -75,19 +64,14 @@ export const MentimeterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribu
               font-size: ${baseTheme.fontSizes[0]}px;
               margin-top: 0.5em;
               margin-bottom: 1em;
-              color: ${baseTheme.colors.gray[400]};
+              color: ${baseTheme.colors.gray[500]};
             `}
             dangerouslySetInnerHTML={{ __html: sanitizeCourseMaterialHtml(props.caption ?? "") }}
           ></figcaption>
         </figure>
       )}
-      {!embedHtml && !fetching && (
-        <ErrorNotice
-          error={t("could-not-fetch-embed", {
-            provider: props.providerNameSlug,
-            url: props.url ?? "undefined",
-          })}
-        />
+      {!embedHtml && !oembed.isLoading && (
+        <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
       )}
     </>
   )

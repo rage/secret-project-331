@@ -12,33 +12,39 @@ use crate::validator::BlockSchemas;
 pub enum GuideTopic {
     Editing,
     CourseStructure,
+    CourseSettings,
     PublishingAndRisk,
     PreviewsAndChecks,
     CitationsAndGlossary,
     RichText,
     Exercises,
+    Uploads,
 }
 
 impl GuideTopic {
-    pub const ALL: [GuideTopic; 7] = [
+    pub const ALL: [GuideTopic; 9] = [
         GuideTopic::Editing,
         GuideTopic::CourseStructure,
+        GuideTopic::CourseSettings,
         GuideTopic::PublishingAndRisk,
         GuideTopic::PreviewsAndChecks,
         GuideTopic::CitationsAndGlossary,
         GuideTopic::RichText,
         GuideTopic::Exercises,
+        GuideTopic::Uploads,
     ];
 
     fn text(self) -> &'static str {
         match self {
             GuideTopic::Editing => EDITING,
             GuideTopic::CourseStructure => COURSE_STRUCTURE,
+            GuideTopic::CourseSettings => COURSE_SETTINGS,
             GuideTopic::PublishingAndRisk => PUBLISHING_AND_RISK,
             GuideTopic::PreviewsAndChecks => PREVIEWS_AND_CHECKS,
             GuideTopic::CitationsAndGlossary => CITATIONS_AND_GLOSSARY,
             GuideTopic::RichText => RICH_TEXT,
             GuideTopic::Exercises => EXERCISES,
+            GuideTopic::Uploads => UPLOADS,
         }
     }
 }
@@ -62,7 +68,15 @@ patch_course_structure ops: replace fields (module name; chapter name, color, op
 - url_path is unique in the course after the call; paths can be swapped in one call. Changed paths get redirects automatically; removed pages get none.
 - A new page that translates a page of another language version of the course takes pair_with: <that page's id>; it joins that page's page_language_group_id at publish, so language switching links the two. The source page must be published, and the group can't already have a page in this course.
 - dry_run: true returns an outline of the changed chapters and pages (counts, then one line each: old -> new path, title, position) and the redirects; read it against your plan, as detail: true adds the full diff.
-- Pages with exercises stay inside chapters. Settings (completion, certificates) are edited with patch_course_settings.";
+- Pages with exercises stay inside chapters. Settings (completion, credits, certificates) are edited with patch_course_settings; see the course-settings topic.";
+
+const COURSE_SETTINGS: &str = "\
+get_course_settings shows each module's completion and credit settings; patch_course_settings sets one with replace /<module id>/<setting> (remove sets a nullable one to null). The settings of a module must fit together when the call ends, by the same rules as the teacher's module editor, so change related settings in one call.
+- exam_requirement: none, platform (an exam on this platform, linked to the course), examinarium, or elsewhere (then exam_location_description says where). The platform knows nothing about an exam outside it.
+- completion_method says how students pass. not_decided grants nothing; new modules start with it. by_requirements completes students automatically once they reach points_threshold and exercises_attempted_threshold (exact counts; an unset one isn't required), and only when no exam is required. by_exam needs exam_requirement platform: students pass when they reach the pass mark of any linked exam that has one, once that exam has ended, and the thresholds are then only the condition for taking the exam. teacher_adds: the teacher adds the completions; the only choice for an exam outside the platform, and for a platform exam graded manually or without a pass mark.
+- credit_registration_route: platform (this platform registers the completions in Sisu; registration_link is then required), certificate_only (no credits, a rare exception; not with an exam outside the platform), or external (the teacher registers the credits outside this platform, e.g. straight from Examinarium; only with an exam outside the platform). external is strongly discouraged: the platform then has no completions, so students get a worse experience, support can't help them, the MOOC Center loses sight of the course and the statistics that affect funding break. Recommend that the teacher adds the exam results here as completions instead.
+- uh_course_code and ects_credits are always required. certification_enabled turns certificates on.
+- Changing completion_method, exam_requirement, credit_registration_route, uh_course_code, ects_credits or registration_link after students have completed the module is risky.";
 
 const PUBLISHING_AND_RISK: &str = "\
 Every write stages into your open changeset for the course; later calls build on it, and reads show it unless state is published. list_changesets shows it, discard_changeset drops it, publish_changeset publishes it.
@@ -71,7 +85,7 @@ A change is risky only in live content (not draft, not test mode, not a hidden p
 - removing a visible page or an open chapter
 - moving a deadline earlier or adding one to an open chapter; moving an open chapter's opening time later
 - changing an exercise's own deadline so that the deadline that applies to it moves earlier, or it gets one, while its chapter is open
-- changing a completion policy or the module completion requirement after completions exist; turning chapter locking on or off
+- changing how students pass a module, its exam or its credit registration (route, course code, credits, registration link), or the module completion requirement, after completions exist; turning chapter locking on or off
 publish_changeset refuses changesets with risky changes; the teacher publishes those on the review page. Size alone is never risky; moving exercises is never risky, even when the move changes which chapter deadline applies. Publishing fails if a staged page or entity changed live meanwhile: drop just those with discard_changeset and entities, read their published state again and redo your edits to them.
 A write fails with staged_state_changed when a parallel call changed what it read; read again and repeat it.
 After publishing, get_history lists changes and revert_change undoes one write call.";
@@ -96,6 +110,21 @@ An exercise block on a page holds only the exercise id (exercise_id in reads). g
 - Switching review settings is allowed after students have given reviews, but the result and the review page warn about it.
 - Name and instruction edits are never risky; a deadline change is risky as in publishing-and-risk.
 - find_replace and structural_replace include instructions by default (include_exercise_instructions) and find_replace exercise names with include_exercise_names; matches in the course default review instructions are listed once and change every exercise using it. Bulk tools never fork. Regexes (find_replace regex: true, structural_replace text_regex) use Rust regex syntax: no backreferences or lookaround; (?i) for case-insensitive.";
+
+const UPLOADS: &str = "\
+Ways to get an image or file into the course:
+- Agents that can run a shell: start_file_upload {course, file_name} returns upload_url and url. Send the file with one PUT before expires_at: curl -sS -T <local file> '<upload_url>'. Each link takes one upload.
+- Chat clients that can't read the file's bytes: ask the teacher to upload the image in the course editor and give you its URL.
+Then add a core/image block with url set to the returned url and alt saying what the image shows for someone who can't see it (alt \"\" only for purely decorative images), and check it with get_preview_link.
+The file type comes from its content and must match the file name's extension. HEIC/HEIF photos are refused because browsers can't show them: convert them to JPEG, PNG or WebP first. Images may be at most 10 MiB.";
+
+/// Appended to the exercises topic for global admins, who see the admin-only tools.
+pub const EXERCISES_FOR_ADMINS: &str = "\
+You are a global admin, so you also have:
+- patch_exercise_tasks: an exercise's slides and tasks, staged like other edits. link_repository_exercise makes a task use a repository exercise: it sets the exercise type and builds the private spec as the editor does. A TMC task can't be published without a repository exercise. unlink_repository_exercise switches a task from its repository exercise to the exercise_type it names. replace_task switches a task to another exercise service or replaces its private spec; add_task, remove_task, move_task, add_slide and remove_slide change the structure, and every slide keeps at least one task. New tasks have empty instructions; patch_exercise edits them. Changing the tasks, slides, private specs or repository exercises of an exercise with submissions is risky.
+- get_exercise_repositories: the course's repositories, and with repository their exercises with ids, parts and the published tasks using each.
+- manage_exercise_repository: add, update, sync or delete a repository. It takes effect immediately and isn't staged, so it can't be discarded or reverted. A private repository needs a deploy key: generate_deploy_key returns a public key to add to the repository; private keys are never taken. A sync runs in the background; read its outcome with get_exercise_repositories. It re-derives specs only for tasks whose exercise changed; sync with refresh_specs: true re-derives every linked task, e.g. after the exercise service changed how it derives specs.
+- guide exercise_types [\"<type>\"] returns the JSON Schema, examples and notes of a type's private spec, where the service serves one. patch_exercise_tasks checks the private specs it writes against it; specs of other types are checked by their service at publish, and a refusal there names the exercise, task and service.";
 
 /// The `guide` tool's result: the guide of each block type and topic asked for, or with neither
 /// asked for, the index of both. `schemas` may be `None` only when only topics are asked for.
@@ -182,6 +211,11 @@ fn block_guide(schemas: &BlockSchemas, name: &str) -> Result<Value, EditError> {
         .collect();
     let mut example_op =
         json!({"op": "add", "path": "", "position": "end", "value": schema.example});
+    if name == "core/image" {
+        // The schema export fills rich-text attributes only; an image is useless without these.
+        example_op["value"]["attributes"]["url"] = json!("<url from start_file_upload>");
+        example_op["value"]["attributes"]["alt"] = json!("<what the image shows>");
+    }
     if schema
         .allowed_parents
         .as_ref()
@@ -262,7 +296,7 @@ mod tests {
     #[test]
     fn index_blocks_and_topics() {
         let index = index(&schemas());
-        assert_eq!(index["topics"].as_array().unwrap().len(), 7);
+        assert_eq!(index["topics"].as_array().unwrap().len(), 9);
         assert_eq!(index["topics"][1], json!("course-structure"));
         let guide = blocks_guide(
             &schemas(),

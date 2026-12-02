@@ -31,7 +31,7 @@ pub(crate) struct MainFrontendExerciseServicesApiDoc;
         (status = 200, description = "Deleted exercise service", body = ExerciseService)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_service_id = ?exercise_service_id))]
 async fn delete_exercise_service(
     exercise_service_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -66,7 +66,7 @@ POST `/api/v0/main-frontend/exercise-services`
         (status = 200, description = "Created exercise service", body = ExerciseServiceWithError)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn add_exercise_service(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -99,7 +99,7 @@ GET `/api/v0/main-frontend/exercise-services/:id`
         (status = 200, description = "Exercise service", body = ExerciseService)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_service_id = ?exercise_service_id))]
 async fn get_exercise_service_by_id(
     exercise_service_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -125,7 +125,7 @@ GET `/api/v0/main-frontend/exercise-services`
         (status = 200, description = "Exercise services", body = Vec<ExerciseService>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_exercise_services(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -153,7 +153,7 @@ PUT `/api/v0/main-frontend/exercise-services/:id`
         (status = 200, description = "Updated exercise service", body = ExerciseServiceWithError)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_service_id = ?exercise_service_id))]
 async fn update_exercise_service(
     payload: web::Json<ExerciseServiceNewOrUpdate>,
     exercise_service_id: web::Path<Uuid>,

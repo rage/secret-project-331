@@ -9,6 +9,8 @@ use crate::{
         authentication,
         authorization::{ActionOnResource, is_permitted, skip_authorize},
         email_ownership_verification::{self, MAX_CODE_ATTEMPTS, MIN_RESEND_INTERVAL_MINUTES},
+        mail_budget,
+        proof_of_work::{self, ChallengeContext, ChallengePurpose},
         rate_limit_middleware_builder::{RateLimit, RateLimitConfig, RateLimitKey},
         session_verification::{self, EmailCodeOutcome},
     },
@@ -32,8 +34,7 @@ use headless_lms_utils::{
     services::tmc::{NewUserInfo, TmcAccountDeletion, TmcClient},
 };
 use secrecy::{ExposeSecret, SecretString};
-use tracing_log::log;
-use utoipa::{OpenApi, ToSchema};
+use utoipa::{IntoParams, OpenApi, ToSchema};
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct Login {
@@ -74,7 +75,7 @@ POST `/api/v0/auth/authorize` checks whether user can perform specified action o
         (status = 200, description = "Whether the action is allowed for the current user", body = bool)
     )
 )]
-#[instrument(skip(pool, payload,))]
+#[instrument(skip_all)]
 pub async fn authorize_action_on_resource(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -110,14 +111,16 @@ pub struct CreateAccountDetails {
     pub password_confirmation: SecretString,
     pub country: String,
     pub email_communication_consent: bool,
+    /// The solved proof-of-work challenge, see [`crate::domain::proof_of_work`].
+    pub altcha: String,
 }
 
 /**
-POST `/api/v0/auth/signup` Creates new mooc.fi account and signs in.
+POST `/api/v0/auth/create-account` Creates new mooc.fi account and signs in.
 
 # Example
 ```http
-POST /api/v0/auth/signup HTTP/1.1
+POST /api/v0/auth/create-account HTTP/1.1
 Content-Type: application/json
 
 {
@@ -128,13 +131,14 @@ Content-Type: application/json
   "password": "hunter42",
   "password_confirmation": "hunter42",
   "country" : "Finland",
-  "email_communication_consent": true
+  "email_communication_consent": true,
+  "altcha": "eyJjaGFsbGVuZ2UiOnsi..."
 }
 ```
 */
 #[utoipa::path(
     post,
-    path = "/signup",
+    path = "/create-account",
     tag = "auth",
     operation_id = "postAuthSignup",
     request_body = CreateAccountDetails,
@@ -143,7 +147,7 @@ Content-Type: application/json
         (status = 400, description = "Cannot sign up (e.g. already signed in or validation error)")
     )
 )]
-#[instrument(skip(session, pool, payload, app_conf))]
+#[instrument(skip_all)]
 pub async fn signup(
     session: Session,
     payload: web::Json<CreateAccountDetails>,
@@ -154,6 +158,8 @@ pub async fn signup(
 ) -> ControllerResult<HttpResponse> {
     let user_details = payload.0;
     let mut conn = pool.acquire().await?;
+    proof_of_work::verify_and_spend(&mut conn, &user_details.altcha, ChallengePurpose::Signup)
+        .await?;
 
     if app_conf.test_mode {
         return handle_test_mode_signup(&mut conn, &session, &user_details, &app_conf).await;
@@ -315,6 +321,43 @@ pub async fn signup(
     }
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct AltchaChallengeQuery {
+    /// The form the challenge is for; a solution is accepted only there.
+    pub purpose: ChallengePurpose,
+}
+
+/**
+GET `/api/v0/auth/altcha-challenge` A fresh proof-of-work challenge for one of the account forms, in
+the format the ALTCHA widget fetches.
+*/
+#[utoipa::path(
+    get,
+    path = "/altcha-challenge",
+    tag = "auth",
+    operation_id = "getAuthAltchaChallenge",
+    params(AltchaChallengeQuery),
+    responses(
+        (status = 200, description = "A signed ALTCHA challenge", body = serde_json::Value)
+    )
+)]
+#[instrument(skip_all)]
+pub async fn altcha_challenge(
+    query: web::Query<AltchaChallengeQuery>,
+) -> ControllerResult<HttpResponse> {
+    let token = skip_authorize();
+    let challenge = proof_of_work::create_challenge(ChallengeContext {
+        purpose: query.purpose,
+    })
+    .await?;
+    token.authorized_ok(
+        HttpResponse::Ok()
+            .insert_header(CacheControl(vec![CacheDirective::NoStore]))
+            .json(challenge),
+    )
+}
+
 async fn handle_test_mode_signup(
     conn: &mut PgConnection,
     session: &Session,
@@ -442,7 +485,7 @@ Returns booleans for the authorizations in the same order as the input.
         (status = 200, description = "Authorization result for each input action, in order", body = Vec<bool>)
     )
 )]
-#[instrument(skip(pool, payload,))]
+#[instrument(skip_all)]
 pub async fn authorize_multiple_actions_on_resources(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -494,7 +537,7 @@ Returns LoginResponse indicating success, email verification required, or failur
         (status = 200, description = "Login outcome", body = LoginResponse)
     )
 )]
-#[instrument(skip(session, pool, client, payload, app_conf, tmc_client))]
+#[instrument(skip_all)]
 pub async fn login(
     session: Session,
     pool: web::Data<PgPool>,
@@ -516,7 +559,16 @@ pub async fn login(
         return handle_test_mode_login(&session, &mut conn, &email, &password, &app_conf).await;
     }
 
-    handle_production_login(&session, &mut conn, &client, &tmc_client, &email, &password).await
+    handle_production_login(
+        &session,
+        &mut conn,
+        &client,
+        &tmc_client,
+        &email,
+        &password,
+        &app_conf,
+    )
+    .await
 }
 
 async fn handle_uuid_login(
@@ -602,6 +654,7 @@ async fn handle_production_login(
     tmc_client: &TmcClient,
     email: &str,
     password: &SecretString,
+    app_conf: &ApplicationConfiguration,
 ) -> ControllerResult<HttpResponse> {
     // Trim incidental whitespace (e.g. from copy-paste) so the email resolves consistently with
     // the reset-email path, which also trims. Case is handled by lower(...) in get_by_email.
@@ -632,6 +685,7 @@ async fn handle_production_login(
             email.to_string(),
             password.clone(),
             tmc_client,
+            &app_conf.moocfi_configuration,
         )
         .await?;
 
@@ -695,7 +749,7 @@ POST `/api/v0/auth/logout` Logs out.
     operation_id = "postAuthLogout",
     responses((status = 200, description = "Session cleared"))
 )]
-#[instrument(skip(session))]
+#[instrument(skip_all)]
 #[allow(clippy::async_yields_async)]
 pub async fn logout(session: Session) -> HttpResponse {
     authentication::forget(&session);
@@ -714,7 +768,7 @@ GET `/api/v0/auth/logged-in` Returns the current user's login status.
         (status = 200, description = "True when an authenticated session exists", body = bool)
     )
 )]
-#[instrument(skip(session))]
+#[instrument(skip_all)]
 pub async fn logged_in(session: Session, pool: web::Data<PgPool>) -> web::Json<bool> {
     let logged_in = authentication::has_auth_user_session(&session, pool).await;
     web::Json(logged_in)
@@ -744,7 +798,7 @@ GET `/api/v0/auth/user-info` Returns the current user's info.
         (status = 200, description = "Profile when signed in; null when anonymous", body = Option<UserInfo>)
     )
 )]
-#[instrument(skip(auth_user, pool))]
+#[instrument(skip_all)]
 pub async fn user_info(
     auth_user: Option<AuthUser>,
     pool: web::Data<PgPool>,
@@ -772,6 +826,8 @@ pub struct SendEmailCodeData {
     pub language: String,
 }
 
+const MAX_DELETE_USER_CODES_PER_DAY: i64 = 5;
+
 /// Outcome of asking for an account deletion code.
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -781,6 +837,7 @@ pub enum SendDeleteUserEmailCodeResult {
     RecentlySent {
         retry_after_seconds: i64,
     },
+    DailyLimitReached,
     IncorrectPassword,
 }
 
@@ -797,7 +854,7 @@ POST `/api/v0/auth/send-email-code` If users password is correct, sends a code t
         (status = 200, description = "What the request did", body = SendDeleteUserEmailCodeResult)
     )
 )]
-#[instrument(skip(pool, payload, auth_user, app_conf))]
+#[instrument(skip_all)]
 pub async fn send_delete_user_email_code(
     auth_user: AuthUser,
     pool: web::Data<PgPool>,
@@ -829,8 +886,15 @@ pub async fn send_delete_user_email_code(
         return token.authorized_ok(web::Json(SendDeleteUserEmailCodeResult::IncorrectPassword));
     }
 
+    let mut tx = conn.begin().await?;
+    user_email_codes::lock_for_user_and_purpose(
+        &mut tx,
+        auth_user.id,
+        UserEmailCodePurpose::AccountDeletion,
+    )
+    .await?;
     let live_code = user_email_codes::get_unused_user_email_code_with_user_id(
-        &mut conn,
+        &mut tx,
         auth_user.id,
         UserEmailCodePurpose::AccountDeletion,
     )
@@ -845,10 +909,20 @@ pub async fn send_delete_user_email_code(
             }));
         }
     }
+    let sent_today = user_email_codes::count_created_since(
+        &mut tx,
+        auth_user.id,
+        UserEmailCodePurpose::AccountDeletion,
+        Utc::now() - Duration::days(1),
+    )
+    .await?;
+    if sent_today >= MAX_DELETE_USER_CODES_PER_DAY {
+        return token.authorized_ok(web::Json(SendDeleteUserEmailCodeResult::DailyLimitReached));
+    }
 
     let language = &payload.language;
     let delete_template = models::email_templates::get_generic_email_template_by_type_and_language(
-        &mut conn,
+        &mut tx,
         EmailTemplateType::DeleteUserEmail,
         language,
     )
@@ -860,20 +934,23 @@ pub async fn send_delete_user_email_code(
         )
     })?;
 
-    // A fresh code every time: mailing the outstanding one again would keep a single code alive for
-    // as long as the user kept pressing resend.
-    let code = user_email_codes::generate_code();
+    // Queued also when the inbox budget refuses the mail, so the answer does not depend on mails
+    // other accounts caused to the inbox.
+    if mail_budget::may_mail_user(&mut tx, auth_user.id).await? {
+        // A fresh code every time: mailing the outstanding one again would keep a single code alive
+        // for as long as the user kept pressing resend.
+        let code = user_email_codes::generate_code();
 
-    let mut tx = conn.begin().await?;
-    user_email_codes::insert_user_email_code(
-        &mut tx,
-        auth_user.id,
-        UserEmailCodePurpose::AccountDeletion,
-        &code,
-    )
-    .await?;
-    models::email_deliveries::insert_email_delivery(&mut tx, auth_user.id, delete_template.id)
+        user_email_codes::insert_user_email_code(
+            &mut tx,
+            auth_user.id,
+            UserEmailCodePurpose::AccountDeletion,
+            &code,
+        )
         .await?;
+        models::email_deliveries::insert_email_delivery(&mut tx, auth_user.id, delete_template.id)
+            .await?;
+    }
     tx.commit().await?;
 
     token.authorized_ok(web::Json(SendDeleteUserEmailCodeResult::Queued))
@@ -911,8 +988,6 @@ pub enum DeleteUserAccountResult {
 /// How a failed TMC delete should be treated. The upstream status is what separates a retry that
 /// may work from one that never will.
 enum TmcDeletionFailure {
-    /// TMC has no such account, so the local deletion is still the right thing to do.
-    AlreadyGone,
     Transient,
     Rejected,
 }
@@ -921,9 +996,6 @@ fn classify_tmc_deletion_failure(error: &UtilError) -> TmcDeletionFailure {
     match error.error_type() {
         // The request never completed, so TMC provably did not act on it.
         UtilErrorType::TmcHttpError => TmcDeletionFailure::Transient,
-        // The deletion contract reports an unknown user in the body, but deployments predating it
-        // answer a bare 404.
-        UtilErrorType::TmcHttpStatusError(404) => TmcDeletionFailure::AlreadyGone,
         UtilErrorType::TmcHttpStatusError(429) => TmcDeletionFailure::Transient,
         UtilErrorType::TmcHttpStatusError(status) if *status >= 500 => {
             TmcDeletionFailure::Transient
@@ -976,7 +1048,7 @@ POST `/api/v0/auth/delete-user-account` If users single-use code is correct then
         (status = 200, description = "Outcome of submitting the code", body = DeleteUserAccountResult)
     )
 )]
-#[instrument(skip(pool, payload, auth_user, session, cache, app_conf))]
+#[instrument(skip_all)]
 pub async fn delete_user_account(
     auth_user: AuthUser,
     pool: web::Data<PgPool>,
@@ -1051,12 +1123,6 @@ pub async fn delete_user_account(
                 );
             }
             Err(error) => match classify_tmc_deletion_failure(&error) {
-                TmcDeletionFailure::AlreadyGone => {
-                    info!(
-                        "TMC has no account {upstream_id} for user {}; deleting locally anyway: {error}",
-                        auth_user.id
-                    );
-                }
                 TmcDeletionFailure::Transient => {
                     warn!(
                         "TMC was unavailable while deleting the account of user {}: {error}",
@@ -1101,37 +1167,11 @@ pub async fn delete_user_account(
     token.authorized_ok(web::Json(DeleteUserAccountResult::Deleted))
 }
 
-/// Copies a changed name, and `email` when it changed too, to TMC, which keeps its own copy of
-/// both; a no-op for an account without a TMC `upstream_id`. Callers run it inside their
-/// transaction so a TMC failure rolls the change back.
-pub async fn update_user_information_to_tmc(
-    upstream_id: Option<i32>,
-    first_name: String,
-    last_name: String,
-    email: Option<String>,
-    tmc_client: &TmcClient,
-    app_conf: &ApplicationConfiguration,
-) -> Result<(), ControllerError> {
-    let Some(upstream_id) = upstream_id.filter(|_| !app_conf.test_mode) else {
-        return Ok(());
-    };
-    tmc_client
-        .update_user_information(first_name, last_name, email, upstream_id.to_string())
-        .await
-        .map_err(|e| {
-            log::warn!("TMC user update failed: {:?}", e);
-            controller_err!(
-                InternalServerError,
-                "Failed to update user info to tmc".to_string(),
-                e
-            )
-        })
-}
-
 async fn handle_email_verification(
     conn: &mut PgConnection,
     user: &headless_lms_models::users::User,
 ) -> ControllerResult<HttpResponse> {
+    // Not budgeted, like session_verification::send_email_code.
     let code = user_email_codes::generate_code();
 
     let email_verification_token =
@@ -1226,7 +1266,7 @@ POST `/api/v0/auth/verify-email` Verifies email verification code and completes 
         (status = 200, description = "Whether verification succeeded", body = bool)
     )
 )]
-#[instrument(skip(req, session, pool, ip_to_country_mapper, payload))]
+#[instrument(skip_all)]
 pub async fn verify_email(
     req: HttpRequest,
     session: Session,
@@ -1255,26 +1295,40 @@ pub async fn verify_email(
         return skip_token.authorized_ok(HttpResponse::Ok().json(false));
     };
 
-    let is_valid = email_verification_tokens::verify_code(
+    let user_id = token_value.user_id;
+    // The user's live StaffLogin code is the one that counts: a newer login replaces it, which
+    // retires the codes of older tokens, and wrong guesses against it are capped.
+    let live_code = user_email_codes::get_unused_user_email_code_with_user_id(
         &mut conn,
-        &payload.email_verification_token,
-        &payload.code,
+        user_id,
+        UserEmailCodePurpose::StaffLogin,
     )
-    .await
-    .map_err(|e| {
-        ControllerError::new(
-            ControllerErrorType::InternalServerError,
-            "Failed to verify code".to_string(),
-            Some(anyhow!(e)),
+    .await?;
+    let is_valid = live_code.is_some_and(|live_code| {
+        authentication::constant_time_eq_str(
+            live_code.code.expose_secret(),
+            payload.code.expose_secret(),
+        ) && authentication::constant_time_eq_str(
+            token_value.code.expose_secret(),
+            payload.code.expose_secret(),
         )
-    })?;
+    });
 
     if !is_valid {
+        let code_retired = user_email_codes::record_failed_attempt(
+            &mut conn,
+            user_id,
+            UserEmailCodePurpose::StaffLogin,
+            MAX_CODE_ATTEMPTS,
+        )
+        .await?;
+        if code_retired {
+            email_verification_tokens::mark_as_used(&mut conn, &payload.email_verification_token)
+                .await?;
+        }
         let skip_token = skip_authorize();
         return skip_token.authorized_ok(HttpResponse::Ok().json(false));
     }
-
-    let user_id = token_value.user_id;
 
     let mut tx = conn.begin().await?;
     user_email_codes::mark_user_email_code_used(
@@ -1370,7 +1424,7 @@ enforces it.
         (status = 200, description = "Whether the session needs confirming", body = SessionStatus)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf))]
+#[instrument(skip_all)]
 pub async fn session_status(
     req: HttpRequest,
     user: Option<AuthUser>,
@@ -1445,7 +1499,7 @@ session, when [`session_status`] asks for one and no usable code is out already.
         (status = 200, description = "What the request did", body = SessionEmailCodeResult)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf, payload))]
+#[instrument(skip_all)]
 pub async fn send_session_email_code(
     req: HttpRequest,
     user: AuthUser,
@@ -1519,7 +1573,7 @@ this browser and network for the signed-in user.
         (status = 200, description = "Outcome of submitting the code", body = SessionVerifyResult)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf, payload))]
+#[instrument(skip_all)]
 pub async fn verify_session(
     req: HttpRequest,
     user: AuthUser,
@@ -1584,6 +1638,7 @@ pub async fn verify_session(
 #[openapi(
     paths(
         signup,
+        altcha_challenge,
         login,
         logout,
         logged_in,
@@ -1602,6 +1657,7 @@ pub async fn verify_session(
         LoginResponse,
         CreateAccountDetails,
         SignupResponse,
+        ChallengePurpose,
         UserInfo,
         headless_lms_authorization::ActionOnResource,
         headless_lms_authorization::Action,
@@ -1625,9 +1681,27 @@ pub async fn verify_session(
 )]
 pub struct AuthRoutesApiDoc;
 
+/// The routes below that sign someone in, up or out.
+const SESSION_CHANGING_ROUTES: [&str; 5] = [
+    "/api/v0/auth/create-account",
+    "/api/v0/auth/login",
+    "/api/v0/auth/logout",
+    "/api/v0/auth/delete-user-account",
+    "/api/v0/auth/verify-email",
+];
+
+/// Whether a request to `path` can start or end a session.
+pub fn changes_session(path: &str) -> bool {
+    SESSION_CHANGING_ROUTES.contains(&path)
+}
+
 pub fn _add_routes(cfg: &mut ServiceConfig) {
-    cfg.service(
-        web::resource("/signup")
+    cfg.route(
+        "/signup",
+        web::post().to(domain::removed_routes::log_removed_route_request),
+    )
+    .service(
+        web::resource("/create-account")
             .wrap(RateLimit::new(RateLimitConfig {
                 per_minute: Some(15),
                 per_hour: None,
@@ -1636,6 +1710,17 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
                 ..Default::default()
             }))
             .to(signup),
+    )
+    .service(
+        web::resource("/altcha-challenge")
+            .wrap(RateLimit::new(RateLimitConfig {
+                per_minute: Some(30),
+                per_hour: Some(200),
+                per_day: Some(1000),
+                per_month: None,
+                ..Default::default()
+            }))
+            .route(web::get().to(altcha_challenge)),
     )
     .service(
         web::resource("/login")
@@ -1719,4 +1804,39 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             )
             .to(verify_session),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn classify(error_type: UtilErrorType) -> TmcDeletionFailure {
+        classify_tmc_deletion_failure(&UtilError::new(error_type, "test".to_string(), None))
+    }
+
+    // Every failure stops the local deletion; a user TMC no longer has arrives as `Ok` instead.
+    #[test]
+    fn tmc_deletion_failures_keep_the_local_account() {
+        for error_type in [
+            UtilErrorType::TmcHttpError,
+            UtilErrorType::TmcHttpStatusError(429),
+            UtilErrorType::TmcHttpStatusError(500),
+            UtilErrorType::TmcHttpStatusError(503),
+        ] {
+            assert!(matches!(
+                classify(error_type),
+                TmcDeletionFailure::Transient
+            ));
+        }
+        for error_type in [
+            UtilErrorType::TmcHttpStatusError(401),
+            UtilErrorType::TmcHttpStatusError(403),
+            UtilErrorType::TmcHttpStatusError(404),
+            UtilErrorType::TmcHttpStatusError(422),
+            UtilErrorType::TmcErrorResponse,
+            UtilErrorType::DeserializationError,
+        ] {
+            assert!(matches!(classify(error_type), TmcDeletionFailure::Rejected));
+        }
+    }
 }

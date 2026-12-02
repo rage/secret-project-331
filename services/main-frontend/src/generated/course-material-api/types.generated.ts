@@ -334,7 +334,6 @@ export type ClientToolName =
   | "propose_add_task"
   | "propose_update_task"
   | "propose_schedule_adjustment"
-  | "propose_section_status"
   | "propose_vision_edit"
 
 export type CodeGiveawayStatus =
@@ -352,6 +351,11 @@ export type CodeGiveawayStatus =
       given_code: string
       tag: "AlreadyGottenCode"
     }
+
+/**
+ * How students get a module's completion; [`CompletionPolicy`] is the same with its thresholds.
+ */
+export type CompletionMethod = "not_decided" | "by_requirements" | "by_exam" | "teacher_adds"
 
 /**
  * The AI policy a teacher has selected for a course. Drives which variant of the student-facing
@@ -1126,22 +1130,10 @@ export type PeerOrSelfReviewQuestionSubmission = {
 
 export type PeerOrSelfReviewQuestionType = "Essay" | "Scale"
 
-export type PeerOrSelfReviewSubmission = {
-  course_id: string
-  created_at: string
-  deleted_at?: string | null
-  exercise_id: string
-  exercise_slide_submission_id: string
-  id: string
-  peer_or_self_review_config_id: string
-  updated_at: string
-  user_id: string
-}
-
 export type PeerOrSelfReviewsReceived = {
   peer_or_self_review_question_submissions: Array<PeerOrSelfReviewQuestionSubmission>
   peer_or_self_review_questions: Array<PeerOrSelfReviewQuestion>
-  peer_or_self_review_submissions: Array<PeerOrSelfReviewSubmission>
+  peer_or_self_review_submissions: Array<ReceivedPeerOrSelfReviewSubmission>
 }
 
 /**
@@ -1162,6 +1154,17 @@ export type PrivacyLink = {
   title: string
   updated_at: string
   url: string
+}
+
+/**
+ * A review as its receiver sees it: without the reviewer's identity, which peer review keeps
+ * anonymous.
+ */
+export type ReceivedPeerOrSelfReviewSubmission = {
+  created_at: string
+  exercise_slide_submission_id: string
+  id: string
+  is_self_review: boolean
 }
 
 export type ReportReason = "Spam" | "HarmfulContent" | "AiGenerated"
@@ -1355,16 +1358,13 @@ export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
   /**
-   * False when a teacher grades the module, in which case neither threshold applies.
+   * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
+   * the user to take the exam that completion also needs.
    */
-  automatic_completion: boolean
+  completion_method: CompletionMethod
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
-  /**
-   * When true, the thresholds only qualify the user to sit an exam that completion also needs.
-   */
-  requires_exam: boolean
   score_given: number
   score_maximum?: number | null
   score_required?: number | null
@@ -1403,6 +1403,9 @@ export type UserDetail = {
   user_id: string
 }
 
+/**
+ * The profile form as both frontends submit it.
+ */
 export type UserInfoPayload = {
   country: string
   email: string

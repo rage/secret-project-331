@@ -11,7 +11,7 @@ use actix_web::{
     App, HttpServer,
     cookie::{Key, SameSite},
     dev::ServiceRequest,
-    middleware::Logger,
+    middleware::{DefaultHeaders, Logger},
 };
 use dotenvy::dotenv;
 use listenfd::ListenFd;
@@ -42,6 +42,39 @@ pub async fn main() -> anyhow::Result<()> {
         .build()
         .await
         .expect("Failed to create server config");
+    if let Ok(mut conn) = server_config.db_pool.acquire().await {
+        crate::domain::oauth::native_client_check::warn_about_native_editor_client(&mut conn).await;
+    }
+    // In the server process rather than a worker deployment of its own, because the syncs upload
+    // archives that this process serves, and a local file store is not shared between pods. On a
+    // thread of its own because cloning and archiving a repository block.
+    {
+        let pool = server_config.db_pool.as_ref().clone();
+        let file_store = std::sync::Arc::clone(&server_config.file_store);
+        let app_conf = server_config.app_conf.as_ref().clone();
+        let jwt_key = server_config.jwt_key.clone().into_inner();
+        std::thread::Builder::new()
+            .name("exercise-repository-sync".to_string())
+            .spawn(move || {
+                let runtime = match tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                {
+                    Ok(runtime) => runtime,
+                    Err(err) => {
+                        error!("Could not start the exercise repository sync worker: {err:#}");
+                        return;
+                    }
+                };
+                if let Err(err) =
+                    runtime.block_on(crate::domain::exercise_repositories::run_sync_worker(
+                        pool, file_store, app_conf, jwt_key,
+                    ))
+                {
+                    error!("The exercise repository sync worker stopped: {err:#}");
+                }
+            })?;
+    }
     let mut server = HttpServer::new(move || {
         let server_config = server_config.clone();
         App::new()
@@ -64,6 +97,7 @@ pub async fn main() -> anyhow::Result<()> {
                 ))
                 .build(),
             )
+            .wrap(DefaultHeaders::new().add(("X-Content-Type-Options", "nosniff")))
             .wrap(
                 Logger::new(
                     "Completed %{request_line}xi %s %b bytes - %D ms, request_id=%{request-id}o",

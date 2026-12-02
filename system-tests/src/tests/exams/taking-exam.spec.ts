@@ -1,5 +1,6 @@
 import { test } from "@playwright/test"
 
+import { clickTryAgain } from "@/utils/courseMaterialActions"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 
@@ -71,7 +72,7 @@ test("Can start an exam and can answer exercises", async ({ page, headless }, te
     axeSkip: ["frame-title-unique"],
   })
 
-  await page.locator("button:text('Try again')").first().click()
+  await clickTryAgain(page.locator("button:text('Try again')").first())
 
   // Make sure the exercise remembered the previous choice
   await page
@@ -86,7 +87,7 @@ test("Can start an exam and can answer exercises", async ({ page, headless }, te
   await page.getByText("Answer this question.").first().scrollIntoViewIfNeeded()
   // oxlint-disable-next-line playwright/no-wait-for-timeout
   await page.waitForTimeout(100)
-  await page.locator("button:text('Try again')").first().click()
+  await clickTryAgain(page.locator("button:text('Try again')").first())
   await page
     .frameLocator("iframe")
     .first()

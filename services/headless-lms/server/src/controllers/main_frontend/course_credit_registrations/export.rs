@@ -9,7 +9,7 @@ use crate::prelude::*;
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/export` - Every credit
 registration of the course as csv.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/courses/{course_id}/export",

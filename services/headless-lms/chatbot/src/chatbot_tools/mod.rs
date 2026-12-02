@@ -11,7 +11,6 @@ use crate::{
         course_plan_tools::{
             get_course_plan::GetCoursePlanTool, propose_add_task::ProposeAddTaskTool,
             propose_schedule_adjustment::ProposeScheduleAdjustmentTool,
-            propose_section_status::ProposeSectionStatusTool,
             propose_update_task::ProposeUpdateTaskTool, propose_vision_edit::ProposeVisionEditTool,
             propose_workspace_edit::ProposeWorkspaceEditTool,
         },
@@ -175,7 +174,6 @@ pub enum ClientToolName {
     ProposeAddTask,
     ProposeUpdateTask,
     ProposeScheduleAdjustment,
-    ProposeSectionStatus,
     ProposeVisionEdit,
 }
 
@@ -193,7 +191,6 @@ impl ClientToolName {
             Self::ProposeAddTask => "propose_add_task",
             Self::ProposeUpdateTask => "propose_update_task",
             Self::ProposeScheduleAdjustment => "propose_schedule_adjustment",
-            Self::ProposeSectionStatus => "propose_section_status",
             Self::ProposeVisionEdit => "propose_vision_edit",
         }
     }
@@ -358,6 +355,8 @@ pub struct ActionToolOutcome {
     ///
     /// [ActionExecuted]: crate::azure_chatbot::events::ChatbotChatStreamEvent::ActionExecuted
     pub client_payload: Option<serde_json::Value>,
+    /// Applied by the caller last before it commits. `None` for a decline.
+    pub tmc_email_sync: Option<action_tools::TmcEmailSync>,
 }
 
 /// One page reference a tool call's output cites, ready to become a
@@ -651,6 +650,7 @@ macro_rules! chatbot_tool_registry {
                                 instructions.as_deref(),
                             ),
                             client_payload: None,
+                            tmc_email_sync: None,
                         });
                     }
 
@@ -699,6 +699,7 @@ macro_rules! chatbot_tool_registry {
                     return Ok(ActionToolOutcome {
                         output: delimited_tool_output(&executed.output, instructions.as_deref()),
                         client_payload: executed.client_payload,
+                        tmc_email_sync: <$action_tool as ConfirmableActionTool>::tmc_email_sync(&facts),
                     });
                 }
             )*
@@ -760,7 +761,6 @@ chatbot_tool_registry!(
         ProposeAddTaskTool,
         ProposeUpdateTaskTool,
         ProposeScheduleAdjustmentTool,
-        ProposeSectionStatusTool,
         ProposeVisionEditTool,
     ],
 );
@@ -1094,7 +1094,6 @@ mod tests {
             <ProposeAddTaskTool as ChatbotToolDeclaration>::get_tool_definition(),
             <ProposeUpdateTaskTool as ChatbotToolDeclaration>::get_tool_definition(),
             <ProposeScheduleAdjustmentTool as ChatbotToolDeclaration>::get_tool_definition(),
-            <ProposeSectionStatusTool as ChatbotToolDeclaration>::get_tool_definition(),
             <ProposeVisionEditTool as ChatbotToolDeclaration>::get_tool_definition(),
         ];
         definitions.extend(function_definitions(get_chatbot_tool_definitions()));

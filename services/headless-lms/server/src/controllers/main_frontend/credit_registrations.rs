@@ -12,7 +12,7 @@ use headless_lms_models::{
     completion_registration_credit_justifications,
     course_module_completions::CourseModuleCompletion,
     credit_registration_account_linking_emails::{
-        self, CreditRegistrationAccountLinkingEmail, LinkingMailLinkState,
+        self, CreditRegistrationAccountLinkingEmail, LinkingMailLinkState, LinkingMailSource,
     },
     credit_registration_enrolment_routes::{
         self, CreditRegistrationEnrolmentRoute, CreditRegistrationIdentification,
@@ -21,7 +21,7 @@ use headless_lms_models::{
     credit_registration_events::{self, CreditRegistrationEventKind},
     credit_registrations::{
         CreditRegistrationErrorCode, CreditRegistrationState, StudentCreditRegistration,
-        StudentRegistrationFilter,
+        StudentRegistrationFilter, SubjectId,
     },
     email_deliveries::{EmailSendStatus, EmailSendStatusReport},
     library::credit_registration::StudentFacingCreditRegistrationStatus,
@@ -29,6 +29,7 @@ use headless_lms_models::{
     library::credit_registration::student_progress::{
         self, ProgressFacts, StudentRegistrationProgress,
     },
+    moocfi_outbound_handoffs::MoocfiHandoffDestination,
     student_number_verification_tokens::{self, StudentNumberVerificationToken},
     user_details::UserDetail,
     verified_student_numbers::{
@@ -46,8 +47,12 @@ use models::library::credit_registration::account_linking::MAX_LINKING_MAILS_PER
 use models::library::credit_registration::sisu_name::{self, NameReplacement};
 use models::library::credit_registration::student_number_change;
 use secrecy::ExposeSecret;
+use sha2::{Digest, Sha256};
 use utoipa::{OpenApi, ToSchema};
 
+use crate::controllers::main_frontend::moocfi_credit_registrations::{
+    my_moocfi_completion_rows, my_registering_moocfi_rows,
+};
 use crate::domain::credit_registration::enrolment_recheck::{
     RecheckTarget, can_student_request_enrolment_recheck, start_student_enrolment_recheck,
 };
@@ -61,6 +66,7 @@ use headless_lms_utils::services::tmc::TmcClient;
 #[openapi(paths(
     get_my_credit_registrations,
     get_my_credit_registration_for_course_module,
+    get_my_moocfi_completion_registration,
     get_my_credit_registration_enrolment_banners,
     request_credit_registration_enrolment_recheck,
     dismiss_credit_registration_enrolment_banner,
@@ -73,7 +79,15 @@ use headless_lms_utils::services::tmc::TmcClient;
     choose_my_certificate,
     withdraw_my_certificate_choice,
     record_my_enrolment_page_visit,
+    set_my_moocfi_completion_enrolment_route,
+    confirm_my_moocfi_completion_enrolment,
+    withdraw_my_moocfi_completion_enrolment_confirmation,
+    choose_my_moocfi_completion_certificate,
+    withdraw_my_moocfi_completion_certificate_choice,
+    record_my_moocfi_completion_enrolment_page_visit,
     set_my_credit_justification,
+    set_my_moocfi_completion_credit_justification,
+    create_my_moocfi_handoff,
     unlink_my_student_number,
     preview_student_number_verification_token,
     claim_student_number_verification_token
@@ -104,11 +118,17 @@ pub enum LinkingEmailLinkState {
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct MyCreditRegistration {
     pub id: Uuid,
-    pub course_id: Uuid,
+    /// `None` on a mooc.fi registration, as are the slug and the module.
+    pub course_id: Option<Uuid>,
+    /// The course's name, or "mooc.fi: " and the mooc.fi course's.
     pub course_name: String,
-    pub course_slug: String,
-    pub course_module_id: Uuid,
+    pub course_slug: Option<String>,
+    pub course_module_id: Option<Uuid>,
     pub course_module_name: Option<String>,
+    /// Set on a mooc.fi registration only, as is `moocfi_course_id`.
+    pub external_completion_id: Option<Uuid>,
+    /// The mooc.fi course whose registration page shows this registration.
+    pub moocfi_course_id: Option<Uuid>,
     pub uh_course_code: Option<String>,
     pub ects_credits: Option<f32>,
     pub completion_date: DateTime<Utc>,
@@ -159,13 +179,43 @@ pub struct MyCreditRegistration {
     pub notification_email: Option<NotificationEmailStatus>,
 }
 
-/// The live registration for one course module, with the attempts a newer one replaced.
+/// The live registration for one course module or mooc.fi completion, with the attempts a newer one
+/// replaced.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
-pub struct MyCreditRegistrationForCourseModule {
+pub struct MyCreditRegistrationForSubject {
     pub registration: MyCreditRegistration,
-    /// The module's other rows, newest completion first. Shown because the study registry may hold an
+    /// The other rows, newest completion first. Shown because the study registry may hold an
     /// earlier attempt's attainment as well as the current one's.
     pub earlier_attempts: Vec<MyCreditRegistration>,
+}
+
+/// The caller's registration of one mooc.fi completion under every course code it registers
+/// under, which the registration page reads as one.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MyMoocfiCompletionRegistration {
+    pub moocfi_completion_id: Uuid,
+    /// The registration the student's own steps are about: one the study registry has listed the
+    /// student for, else the one of the code `enrolment_route` is from. `None` before the pipeline
+    /// has created it.
+    pub registration: Option<MyCreditRegistration>,
+    /// The answers the steps show: the first code's whose answers can still change, else the first
+    /// code's.
+    pub enrolment_route: MyEnrolmentRoute,
+    /// One per code the completion registers under, lowest minimum tier first.
+    pub codes: Vec<MyMoocfiCodeRegistration>,
+    /// The replaced attempts under every code.
+    pub earlier_attempts: Vec<MyCreditRegistration>,
+}
+
+/// One course code of the caller's mooc.fi completion.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MyMoocfiCodeRegistration {
+    pub external_completion_id: Uuid,
+    /// `None` before the pipeline has created it.
+    pub registration: Option<MyCreditRegistration>,
+    /// The code's own copy of the answers; a write goes to every code whose answers can still
+    /// change.
+    pub enrolment_route: MyEnrolmentRoute,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -254,7 +304,7 @@ pub struct ClaimStudentNumberVerificationTokenResult {
 GET `/api/v0/main-frontend/credit-registrations/my` - Every credit registration of the signed-in
 account, newest completion first.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my",
@@ -283,7 +333,7 @@ GET `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_modu
 signed-in account's registration for one course module, or null when the pipeline has not created one
 yet.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     get,
     path = "/my/by-course-module/{course_module_id}",
@@ -291,36 +341,42 @@ yet.
     tag = "credit-registrations",
     params(("course_module_id" = Uuid, Path, description = "Course module id")),
     responses(
-        (status = 200, description = "The caller's registration for the module", body = Option<MyCreditRegistrationForCourseModule>)
+        (status = 200, description = "The caller's registration for the module", body = Option<MyCreditRegistrationForSubject>)
     )
 )]
 pub async fn get_my_credit_registration_for_course_module(
     user: AuthUser,
     pool: web::Data<PgPool>,
     course_module_id: web::Path<Uuid>,
-) -> ControllerResult<web::Json<Option<MyCreditRegistrationForCourseModule>>> {
+) -> ControllerResult<web::Json<Option<MyCreditRegistrationForSubject>>> {
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let mut all = build_my_credit_registrations(
+    let res = build_my_credit_registration_for_subject(
         &mut conn,
         user.id,
-        StudentRegistrationFilter {
-            course_module_id: Some(*course_module_id),
-            ..StudentRegistrationFilter::default()
-        },
+        SubjectRef::CourseModule(*course_module_id),
     )
     .await?;
+
+    token.authorized_ok(web::Json(res))
+}
+
+async fn build_my_credit_registration_for_subject(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    subject: SubjectRef,
+) -> Result<Option<MyCreditRegistrationForSubject>, ControllerError> {
+    let mut all =
+        build_my_credit_registrations(conn, user_id, subject.registration_filter()).await?;
     let live_position = all.iter().position(|row| !row.superseded);
-    let res = live_position.map(|position| {
+    Ok(live_position.map(|position| {
         let registration = all.remove(position);
-        MyCreditRegistrationForCourseModule {
+        MyCreditRegistrationForSubject {
             registration,
             earlier_attempts: all,
         }
-    });
-
-    token.authorized_ok(web::Json(res))
+    }))
 }
 
 /**
@@ -330,7 +386,7 @@ caller's registrations on one course that owe them the in-course re-enrol banner
 Scoped to the course rather than filtered from `/my` on the client, because every course-material page
 view calls this. Empty is the normal answer.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/my/enrolment-banners/by-course/{course_id}",
@@ -373,7 +429,7 @@ in-course re-enrol banner for one registration.
 
 Idempotent. Not a permanent opt-out: a later entry into the same state clears the dismissal.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     post,
     path = "/my/{id}/dismiss-enrolment-banner",
@@ -410,7 +466,7 @@ pub async fn dismiss_credit_registration_enrolment_banner(
 POST `/api/v0/main-frontend/credit-registrations/my/{id}/recheck-enrolment` - Asks the pipeline to
 look for an enrolment again, for a row parked because the study registry had none.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     post,
     path = "/my/{id}/recheck-enrolment",
@@ -450,7 +506,7 @@ pub async fn request_credit_registration_enrolment_recheck(
         user.id,
         RecheckTarget {
             registration_id: registration.id,
-            course_module_completion_id: registration.course_module_completion_id,
+            subject: SubjectId::of(&registration),
         },
         registration.created_at,
         "The student asked us to check for an enrolment again.",
@@ -474,7 +530,7 @@ pub struct CreditRegistrationSettings {
 GET `/api/v0/main-frontend/credit-registrations/settings` - Deployment-wide credit registration
 switches.
 */
-#[instrument(skip(app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/settings",
@@ -498,7 +554,7 @@ pub async fn get_credit_registration_settings(
 GET `/api/v0/main-frontend/credit-registrations/my/student-number` - The student number linked to the
 signed-in account, or null.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/my/student-number",
@@ -528,7 +584,7 @@ from the signed-in account.
 
 Registrations that have not been sent go back to waiting; credits already in Sisu are untouched.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     delete,
     path = "/my/student-number",
@@ -574,7 +630,7 @@ mailed link would link, without linking it.
 
 Writes nothing: the link has to survive a mail scanner fetching it.
 */
-#[instrument(skip(pool, path))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/student-number-verifications/{token}",
@@ -636,7 +692,7 @@ Any signed-in account may claim any valid token: holding it proves control of th
 and the session says which of our accounts the person wants to use. The account's name is set to
 Sisu's in the same transaction, with the first name the student picked, and pushed to TMC.
 */
-#[instrument(skip(pool, path, payload, tmc_client, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/student-number-verifications/{token}/claim",
@@ -704,6 +760,7 @@ pub async fn claim_student_number_verification_token(
         .transpose()?;
 
     let course_name = course_name_of_token(&mut conn, &verification_token).await?;
+    let linking_mail_source = linking_mail_source_of_token(&mut conn, &verification_token).await?;
     let current_link = verified_student_numbers::get_by_user_id(&mut conn, user.id).await?;
     let already_ours = current_link.as_ref().is_some_and(|link| {
         link.student_number.expose_secret() == verification_token.student_number.expose_secret()
@@ -722,15 +779,21 @@ pub async fn claim_student_number_verification_token(
     let newly_unblocked_registration_count = if already_ours {
         0
     } else {
-        link_token_student_number(&mut tx, &verification_token, current_link, user.id).await?
+        link_token_student_number(
+            &mut tx,
+            &verification_token,
+            linking_mail_source,
+            current_link,
+            user.id,
+        )
+        .await?
     };
     if let Some((first_name, last_name)) = &new_name {
         models::user_details::update_user_name(&mut tx, user.id, first_name, last_name).await?;
         // Last before the commit: TMC cannot be rolled back, so nothing that may fail comes after it.
-        crate::controllers::auth::update_user_information_to_tmc(
+        crate::domain::tmc_user_sync::copy_profile_to_tmc(
             user.upstream_id(),
-            first_name.clone(),
-            last_name.clone(),
+            Some((first_name.clone(), last_name.clone())),
             None,
             &tmc_client,
             &app_conf,
@@ -756,6 +819,7 @@ pub async fn claim_student_number_verification_token(
 async fn link_token_student_number(
     conn: &mut PgConnection,
     verification_token: &StudentNumberVerificationToken,
+    linking_mail_source: Option<LinkingMailSource>,
     current_link: Option<VerifiedStudentNumber>,
     user_id: Uuid,
 ) -> Result<i64, ControllerError> {
@@ -783,11 +847,9 @@ async fn link_token_student_number(
         )
         .await?;
     // The mail went out because the course roster lists them, which proves an enrolment.
-    if let Some(course_id) = verification_token.course_id {
-        credit_registration_enrolment_check_signals::record_account_link_for_course(
-            conn, user_id, course_id,
-        )
-        .await?;
+    if let Some(source) = linking_mail_source {
+        credit_registration_enrolment_check_signals::record_account_link(conn, user_id, source)
+            .await?;
     }
     Ok(newly_unblocked_registration_count)
 }
@@ -827,6 +889,7 @@ async fn build_my_credit_registrations(
                 row.preconditions(),
                 row.enrolment_resolved,
             )
+            .held_for_prerequisite(state, row.prerequisite_met)
         };
         let linking_email = if status == StudentFacingCreditRegistrationStatus::NeedsStudentNumber {
             resolve_linking_email(conn, user_id, &row, &mut linking_mails).await?
@@ -878,6 +941,8 @@ fn to_my_credit_registration(
         course_slug: row.course_slug,
         course_module_id: row.course_module_id,
         course_module_name: row.course_module_name,
+        external_completion_id: row.external_completion_id,
+        moocfi_course_id: row.moocfi_course_id,
         uh_course_code: row.uh_course_code,
         ects_credits: row.ects_credits,
         completion_date: row.completion_date,
@@ -916,8 +981,9 @@ struct LinkingMailCache {
     link_states: HashMap<Uuid, LinkingMailLinkState>,
 }
 
-/// The latest linking mail for this account's Sisu person on this course. `None` for an account that
-/// was never linked: the mail is addressed to a Sisu person, not to an email address.
+/// The latest linking mail for this account's Sisu person on this course or mooc.fi target. `None`
+/// for an account that was never linked: the mail is addressed to a Sisu person, not to an email
+/// address.
 async fn resolve_linking_email(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -959,10 +1025,10 @@ async fn resolve_linking_email(
             "linking mail cache was not populated".to_string()
         )
     })?;
-    let mut course_mails = cache
-        .mails
-        .iter()
-        .filter(|mail| mail.course_id == row.course_id);
+    let mut course_mails = cache.mails.iter().filter(|mail| {
+        mail.course_id == row.course_id
+            && mail.external_credit_target_id == row.external_credit_target_id
+    });
     let Some(mail) = course_mails.next() else {
         return Ok(None);
     };
@@ -1020,15 +1086,55 @@ async fn find_conflicting_account(
     Ok(conflict == Some(LinkConflict::AnotherAccount))
 }
 
+/// What the token's mail was sent for: the course on the token, or the mooc.fi target of the mail
+/// carrying it, since a token has no column for a target.
+async fn linking_mail_source_of_token(
+    conn: &mut PgConnection,
+    token: &StudentNumberVerificationToken,
+) -> Result<Option<LinkingMailSource>, ControllerError> {
+    if let Some(course_id) = token.course_id {
+        return Ok(Some(LinkingMailSource::Course(course_id)));
+    }
+    Ok(credit_registration_account_linking_emails::get_source_by_token_id(conn, token.id).await?)
+}
+
 async fn course_name_of_token(
     conn: &mut PgConnection,
     token: &StudentNumberVerificationToken,
 ) -> Result<Option<String>, ControllerError> {
-    let Some(course_id) = token.course_id else {
-        return Ok(None);
+    let name = match linking_mail_source_of_token(conn, token).await? {
+        Some(LinkingMailSource::Course(course_id)) => {
+            models::courses::get_course(conn, course_id).await?.name
+        }
+        Some(LinkingMailSource::ExternalCreditTarget(target_id)) => {
+            let target = models::external_credit_targets::get_by_id(conn, target_id).await?;
+            target.display_name()
+        }
+        None => return Ok(None),
     };
-    let course = models::courses::get_course(conn, course_id).await?;
-    Ok(Some(course.name))
+    Ok(Some(name))
+}
+
+/// One of the caller's completions: a module's, or one code's row of a mooc.fi completion.
+#[derive(Debug, Clone, Copy)]
+enum SubjectRef {
+    CourseModule(Uuid),
+    ExternalCompletion(Uuid),
+}
+
+impl SubjectRef {
+    fn registration_filter(self) -> StudentRegistrationFilter {
+        match self {
+            Self::CourseModule(course_module_id) => StudentRegistrationFilter {
+                course_module_id: Some(course_module_id),
+                ..StudentRegistrationFilter::default()
+            },
+            Self::ExternalCompletion(external_completion_id) => StudentRegistrationFilter {
+                external_completion_id: Some(external_completion_id),
+                ..StudentRegistrationFilter::default()
+            },
+        }
+    }
 }
 
 /// The first names and last name Sisu held when the token was minted, or `None` when it held neither.
@@ -1063,10 +1169,12 @@ fn name_replacement(
     )
 }
 
-/// The caller's answer about where they enrol one module, and whether it can still be changed.
+/// The caller's answer about where they enrol for one completion, and whether it can still be
+/// changed.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct MyEnrolmentRoute {
-    pub course_module_completion_id: Uuid,
+    /// The course module completion or mooc.fi completion the answer is for.
+    pub subject_id: Uuid,
     /// `None` until the student answers the question, as are the answers below.
     pub route: Option<CreditRegistrationEnrolmentRoute>,
     pub has_finnish_personal_identity_code: Option<bool>,
@@ -1112,73 +1220,83 @@ async fn my_registration_completion_for_module(
     Ok(completion)
 }
 
-/// The caller's completion for a module, as [`my_registration_completion_for_module`], but only on
-/// the push path.
+/// The caller's completion behind `subject`, but only on the push path, and only their own: either
+/// miss is a not-found.
 ///
-/// A completion the old path owns is a not-found: the enrolment answers only exist for the push
-/// path, and nothing should be stored against a completion that will never ask the question.
-async fn my_completion_for_module(
+/// A module completion the old path owns is a not-found: enrolment answers exist only for the push
+/// path. A mooc.fi completion is always on the push path.
+async fn my_pipeline_subject(
     conn: &mut PgConnection,
     user_id: Uuid,
-    course_module_id: Uuid,
-) -> Result<Uuid, ControllerError> {
-    let completion = my_registration_completion_for_module(conn, user_id, course_module_id).await?;
-    if !completion.register_credits_via_suotar {
-        return Err(controller_err!(NotFound, "Not found.".to_string()));
+    subject: SubjectRef,
+) -> Result<SubjectId, ControllerError> {
+    match subject {
+        SubjectRef::CourseModule(course_module_id) => {
+            let completion =
+                my_registration_completion_for_module(conn, user_id, course_module_id).await?;
+            if !completion.register_credits_via_suotar {
+                return Err(controller_err!(NotFound, "Not found.".to_string()));
+            }
+            Ok(SubjectId::CourseModuleCompletion(completion.id))
+        }
+        SubjectRef::ExternalCompletion(external_completion_id) => {
+            let completion = my_external_completion(conn, user_id, external_completion_id).await?;
+            Ok(SubjectId::ExternalCompletion(completion.id))
+        }
     }
-    Ok(completion.id)
 }
 
-/// The caller's live registration for a module, or `None` before the pipeline has created one.
-async fn my_live_registration_for_module(
+/// The caller's live registration for `subject`, or `None` before the pipeline has created one.
+async fn my_live_registration(
     conn: &mut PgConnection,
     user_id: Uuid,
-    course_module_id: Uuid,
+    subject: SubjectRef,
 ) -> Result<Option<StudentCreditRegistration>, ControllerError> {
     let rows = models::credit_registrations::get_student_facing_by_user_id(
         conn,
         user_id,
-        StudentRegistrationFilter {
-            course_module_id: Some(course_module_id),
-            ..StudentRegistrationFilter::default()
-        },
+        subject.registration_filter(),
     )
     .await?;
     Ok(rows.into_iter().find(|row| row.superseded_by_id.is_none()))
 }
 
+/// The caller's enrolment answer, with what a write to it needs besides.
+struct CurrentEnrolmentRoute {
+    subject: SubjectId,
+    answer: MyEnrolmentRoute,
+    registration: Option<StudentCreditRegistration>,
+}
+
 async fn build_my_enrolment_route(
     conn: &mut PgConnection,
     user_id: Uuid,
-    course_module_id: Uuid,
-) -> Result<(MyEnrolmentRoute, Option<StudentCreditRegistration>), ControllerError> {
-    let course_module_completion_id =
-        my_completion_for_module(conn, user_id, course_module_id).await?;
-    let registration = my_live_registration_for_module(conn, user_id, course_module_id).await?;
-    let answer = credit_registration_enrolment_routes::get_by_completion_id(
-        conn,
-        course_module_completion_id,
-    )
-    .await?;
+    subject: SubjectRef,
+) -> Result<CurrentEnrolmentRoute, ControllerError> {
+    let subject_id = my_pipeline_subject(conn, user_id, subject).await?;
+    let registration = my_live_registration(conn, user_id, subject).await?;
+    let answer = credit_registration_enrolment_routes::get_by_subject(conn, subject_id).await?;
     let can_change = !registration
         .as_ref()
         .is_some_and(|row| row.has_usable_enrolment());
-    Ok((
-        my_enrolment_route(course_module_completion_id, answer, can_change),
+    Ok(CurrentEnrolmentRoute {
+        subject: subject_id,
+        answer: my_enrolment_route(subject_id, answer, can_change),
         registration,
-    ))
+    })
 }
 
 /// Kept apart from [`build_my_enrolment_route`] so a write can answer from the row it already
 /// returned, instead of reading the completion and the registration back a second time.
 fn my_enrolment_route(
-    course_module_completion_id: Uuid,
+    subject: SubjectId,
     answer: Option<EnrolmentRouteAnswer>,
     can_change: bool,
 ) -> MyEnrolmentRoute {
+    let subject_id = subject.id();
     match answer {
         Some(answer) => MyEnrolmentRoute {
-            course_module_completion_id,
+            subject_id,
             route: Some(answer.route),
             has_finnish_personal_identity_code: answer.has_finnish_personal_identity_code,
             need: answer.need,
@@ -1189,7 +1307,7 @@ fn my_enrolment_route(
             can_change,
         },
         None => MyEnrolmentRoute {
-            course_module_completion_id,
+            subject_id,
             route: None,
             has_finnish_personal_identity_code: None,
             need: None,
@@ -1202,11 +1320,281 @@ fn my_enrolment_route(
     }
 }
 
+async fn set_enrolment_route_for(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    current: CurrentEnrolmentRoute,
+    payload: &SetEnrolmentRoutePayload,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    if !current.answer.can_change {
+        return Err(controller_err!(
+            BadRequest,
+            "We can already see your enrolment, so this answer no longer changes anything."
+                .to_string()
+        ));
+    }
+    let answer = credit_registration_enrolment_routes::set_answers(
+        conn,
+        current.subject,
+        user_id,
+        &EnrolmentAnswers {
+            route: payload.route,
+            has_finnish_personal_identity_code: payload.has_finnish_personal_identity_code,
+            need: payload.need,
+            identification: payload.identification,
+            need_after_reconsider: payload.need_after_reconsider,
+        },
+    )
+    .await?;
+    Ok(my_enrolment_route(
+        current.subject,
+        Some(answer),
+        current.answer.can_change,
+    ))
+}
+
+async fn confirm_enrolment_for(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    current: CurrentEnrolmentRoute,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    if current.answer.route.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Tell us where you enrol first.".to_string()
+        ));
+    }
+    if !current.answer.can_change {
+        return Err(controller_err!(
+            BadRequest,
+            "We can already see your enrolment.".to_string()
+        ));
+    }
+    let answer =
+        credit_registration_enrolment_routes::set_enrolment_confirmed(conn, current.subject, true)
+            .await?;
+    match current.registration {
+        Some(registration) if registration.is_waiting_for_enrolment() => {
+            start_student_enrolment_recheck(
+                conn,
+                user_id,
+                RecheckTarget {
+                    registration_id: registration.id,
+                    subject: current.subject,
+                },
+                registration.created_at,
+                "The student said they had enrolled.",
+            )
+            .await?;
+        }
+        _ => {
+            // No row waits yet: a row that starts waiting takes its group from the signal, and an
+            // unlinked student's signal makes their course code's enrolment list due.
+            credit_registration_enrolment_check_signals::record_check_request(
+                conn,
+                current.subject,
+                EnrolmentCheckSource::StudentRequest,
+            )
+            .await?;
+        }
+    }
+    Ok(my_enrolment_route(
+        current.subject,
+        Some(answer),
+        current.answer.can_change,
+    ))
+}
+
+async fn withdraw_enrolment_confirmation_for(
+    conn: &mut PgConnection,
+    current: CurrentEnrolmentRoute,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    if !current.answer.can_change {
+        return Err(controller_err!(
+            BadRequest,
+            "We can already see your enrolment, so there is nothing to undo.".to_string()
+        ));
+    }
+    let answer = match current.answer.route {
+        // No answer is already what this asks for, so it is an answer rather than a 404.
+        None => None,
+        Some(_) => Some(
+            credit_registration_enrolment_routes::set_enrolment_confirmed(
+                conn,
+                current.subject,
+                false,
+            )
+            .await?,
+        ),
+    };
+    Ok(my_enrolment_route(
+        current.subject,
+        answer,
+        current.answer.can_change,
+    ))
+}
+
+async fn choose_certificate_for(
+    conn: &mut PgConnection,
+    current: CurrentEnrolmentRoute,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    if current.answer.route.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Tell us where you enrol first.".to_string()
+        ));
+    }
+    if !current.answer.can_change {
+        return Err(controller_err!(
+            BadRequest,
+            "We can already see your enrolment.".to_string()
+        ));
+    }
+    let answer =
+        credit_registration_enrolment_routes::set_certificate_chosen(conn, current.subject, true)
+            .await?;
+    Ok(my_enrolment_route(
+        current.subject,
+        Some(answer),
+        current.answer.can_change,
+    ))
+}
+
+async fn withdraw_certificate_choice_for(
+    conn: &mut PgConnection,
+    current: CurrentEnrolmentRoute,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    if !current.answer.can_change {
+        return Err(controller_err!(
+            BadRequest,
+            "We can already see your enrolment, so there is nothing to undo.".to_string()
+        ));
+    }
+    let answer = match current.answer.route {
+        // No answer is already what this asks for, so it is an answer rather than a 404.
+        None => None,
+        Some(_) => Some(
+            credit_registration_enrolment_routes::set_certificate_chosen(
+                conn,
+                current.subject,
+                false,
+            )
+            .await?,
+        ),
+    };
+    Ok(my_enrolment_route(
+        current.subject,
+        answer,
+        current.answer.can_change,
+    ))
+}
+
+/// A write of the caller's enrolment answers, as one of the `/enrolment-route` routes asks it.
+#[derive(Debug, Clone, Copy)]
+enum AnswerChange<'a> {
+    Set(&'a SetEnrolmentRoutePayload),
+    ConfirmEnrolment,
+    WithdrawEnrolmentConfirmation,
+    ChooseCertificate,
+    WithdrawCertificateChoice,
+}
+
+async fn change_answers(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    current: CurrentEnrolmentRoute,
+    change: AnswerChange<'_>,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    match change {
+        AnswerChange::Set(payload) => {
+            set_enrolment_route_for(conn, user_id, current, payload).await
+        }
+        AnswerChange::ConfirmEnrolment => confirm_enrolment_for(conn, user_id, current).await,
+        AnswerChange::WithdrawEnrolmentConfirmation => {
+            withdraw_enrolment_confirmation_for(conn, current).await
+        }
+        AnswerChange::ChooseCertificate => choose_certificate_for(conn, current).await,
+        AnswerChange::WithdrawCertificateChoice => {
+            withdraw_certificate_choice_for(conn, current).await
+        }
+    }
+}
+
+/// [`change_answers`] for the caller's completion of a module.
+async fn change_module_answers(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_module_id: Uuid,
+    change: AnswerChange<'_>,
+) -> Result<MyEnrolmentRoute, ControllerError> {
+    let current =
+        build_my_enrolment_route(conn, user_id, SubjectRef::CourseModule(course_module_id)).await?;
+    change_answers(conn, user_id, current, change).await
+}
+
+/// The answers of every code `moocfi_completion_id` registers under whose answers can still
+/// change, so each code's enrolment check reads the same answers. With none left that can, the
+/// first code's, which refuses the change as a single code would.
+async fn changeable_moocfi_answers(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    moocfi_completion_id: Uuid,
+) -> Result<Vec<CurrentEnrolmentRoute>, ControllerError> {
+    let mut currents = Vec::new();
+    for row in my_registering_moocfi_rows(conn, user_id, moocfi_completion_id).await? {
+        currents.push(
+            build_my_enrolment_route(conn, user_id, SubjectRef::ExternalCompletion(row.id)).await?,
+        );
+    }
+    if currents.iter().any(|current| current.answer.can_change) {
+        currents.retain(|current| current.answer.can_change);
+    } else {
+        currents.truncate(1);
+    }
+    Ok(currents)
+}
+
+/// [`change_answers`] for every code of the caller's mooc.fi completion that can still change,
+/// all or none.
+async fn change_moocfi_completion_answers(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    moocfi_completion_id: Uuid,
+    change: AnswerChange<'_>,
+) -> Result<(), ControllerError> {
+    let mut tx = conn.begin().await?;
+    for current in changeable_moocfi_answers(&mut tx, user_id, moocfi_completion_id).await? {
+        change_answers(&mut tx, user_id, current, change).await?;
+    }
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn record_enrolment_page_visit_for(
+    conn: &mut PgConnection,
+    current: CurrentEnrolmentRoute,
+) -> Result<(), ControllerError> {
+    if current
+        .registration
+        .as_ref()
+        .is_some_and(StudentCreditRegistration::has_usable_enrolment)
+    {
+        return Ok(());
+    }
+    credit_registration_enrolment_check_signals::record_visit(conn, current.subject).await?;
+    if let Some(registration) = current.registration
+        && registration.is_waiting_for_enrolment()
+    {
+        enrolment_checks::record_visit(conn, registration.id, Utc::now()).await?;
+    }
+    Ok(())
+}
+
 /**
 GET `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route`
 - What the caller said about where they enrol this module.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     get,
     path = "/my/by-course-module/{course_module_id}/enrolment-route",
@@ -1225,9 +1613,14 @@ pub async fn get_my_enrolment_route(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (res, _) = build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
+    let current = build_my_enrolment_route(
+        &mut conn,
+        user.id,
+        SubjectRef::CourseModule(*course_module_id),
+    )
+    .await?;
 
-    token.authorized_ok(web::Json(res))
+    token.authorized_ok(web::Json(current.answer))
 }
 
 /**
@@ -1235,7 +1628,7 @@ PUT `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_modu
 - Records which university relationship the caller has, which decides where they are told to enrol,
 and their answers to the questions that follow it. Replaces every stored answer.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     put,
     path = "/my/by-course-module/{course_module_id}/enrolment-route",
@@ -1256,34 +1649,15 @@ pub async fn set_my_enrolment_route(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (current, _) = build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
-    if !current.can_change {
-        return Err(controller_err!(
-            BadRequest,
-            "We can already see your enrolment, so this answer no longer changes anything."
-                .to_string()
-        ));
-    }
-    let payload = payload.into_inner();
-    let answer = credit_registration_enrolment_routes::set_answers(
+    let res = change_module_answers(
         &mut conn,
-        current.course_module_completion_id,
         user.id,
-        &EnrolmentAnswers {
-            route: payload.route,
-            has_finnish_personal_identity_code: payload.has_finnish_personal_identity_code,
-            need: payload.need,
-            identification: payload.identification,
-            need_after_reconsider: payload.need_after_reconsider,
-        },
+        *course_module_id,
+        AnswerChange::Set(&payload),
     )
     .await?;
 
-    token.authorized_ok(web::Json(my_enrolment_route(
-        current.course_module_completion_id,
-        Some(answer),
-        current.can_change,
-    )))
+    token.authorized_ok(web::Json(res))
 }
 
 /**
@@ -1295,7 +1669,7 @@ schedule, under the limit every check request shares. Recorded against the compl
 registration that starts waiting later starts on that schedule. For a caller with no linked
 student number, it also makes the course code's enrolment list due sooner.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/confirm",
@@ -1314,64 +1688,22 @@ pub async fn confirm_my_enrolment(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (current, registration) =
-        build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
-    if current.route.is_none() {
-        return Err(controller_err!(
-            BadRequest,
-            "Tell us where you enrol first.".to_string()
-        ));
-    }
-    if !current.can_change {
-        return Err(controller_err!(
-            BadRequest,
-            "We can already see your enrolment.".to_string()
-        ));
-    }
-    let answer = credit_registration_enrolment_routes::set_enrolment_confirmed(
+    let res = change_module_answers(
         &mut conn,
-        current.course_module_completion_id,
-        true,
+        user.id,
+        *course_module_id,
+        AnswerChange::ConfirmEnrolment,
     )
     .await?;
-    match registration {
-        Some(registration) if registration.is_waiting_for_enrolment() => {
-            start_student_enrolment_recheck(
-                &mut conn,
-                user.id,
-                RecheckTarget {
-                    registration_id: registration.id,
-                    course_module_completion_id: current.course_module_completion_id,
-                },
-                registration.created_at,
-                "The student said they had enrolled.",
-            )
-            .await?;
-        }
-        _ => {
-            // No row waits yet: a row that starts waiting takes its group from the signal, and an
-            // unlinked student's signal makes their course code's enrolment list due.
-            credit_registration_enrolment_check_signals::record_check_request(
-                &mut conn,
-                current.course_module_completion_id,
-                EnrolmentCheckSource::StudentRequest,
-            )
-            .await?;
-        }
-    }
 
-    token.authorized_ok(web::Json(my_enrolment_route(
-        current.course_module_completion_id,
-        Some(answer),
-        current.can_change,
-    )))
+    token.authorized_ok(web::Json(res))
 }
 
 /**
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route/confirm`
 - The caller takes back saying they had enrolled.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/confirm",
@@ -1390,31 +1722,15 @@ pub async fn withdraw_my_enrolment_confirmation(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (current, _) = build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
-    if !current.can_change {
-        return Err(controller_err!(
-            BadRequest,
-            "We can already see your enrolment, so there is nothing to undo.".to_string()
-        ));
-    }
-    let answer = match current.route {
-        // No answer is already what this asks for, so it is an answer rather than a 404.
-        None => None,
-        Some(_) => Some(
-            credit_registration_enrolment_routes::set_enrolment_confirmed(
-                &mut conn,
-                current.course_module_completion_id,
-                false,
-            )
-            .await?,
-        ),
-    };
+    let res = change_module_answers(
+        &mut conn,
+        user.id,
+        *course_module_id,
+        AnswerChange::WithdrawEnrolmentConfirmation,
+    )
+    .await?;
 
-    token.authorized_ok(web::Json(my_enrolment_route(
-        current.course_module_completion_id,
-        answer,
-        current.can_change,
-    )))
+    token.authorized_ok(web::Json(res))
 }
 
 /**
@@ -1423,7 +1739,7 @@ POST `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_mod
 
 Advisory like the other answers: the pipeline still registers the completion.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice",
@@ -1442,38 +1758,22 @@ pub async fn choose_my_certificate(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (current, _) = build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
-    if current.route.is_none() {
-        return Err(controller_err!(
-            BadRequest,
-            "Tell us where you enrol first.".to_string()
-        ));
-    }
-    if !current.can_change {
-        return Err(controller_err!(
-            BadRequest,
-            "We can already see your enrolment.".to_string()
-        ));
-    }
-    let answer = credit_registration_enrolment_routes::set_certificate_chosen(
+    let res = change_module_answers(
         &mut conn,
-        current.course_module_completion_id,
-        true,
+        user.id,
+        *course_module_id,
+        AnswerChange::ChooseCertificate,
     )
     .await?;
 
-    token.authorized_ok(web::Json(my_enrolment_route(
-        current.course_module_completion_id,
-        Some(answer),
-        current.can_change,
-    )))
+    token.authorized_ok(web::Json(res))
 }
 
 /**
 DELETE `/api/v0/main-frontend/credit-registrations/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice`
 - The caller takes back choosing the certificate.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     delete,
     path = "/my/by-course-module/{course_module_id}/enrolment-route/certificate-choice",
@@ -1492,37 +1792,20 @@ pub async fn withdraw_my_certificate_choice(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let (current, _) = build_my_enrolment_route(&mut conn, user.id, *course_module_id).await?;
-    if !current.can_change {
-        return Err(controller_err!(
-            BadRequest,
-            "We can already see your enrolment, so there is nothing to undo.".to_string()
-        ));
-    }
-    let answer = match current.route {
-        // No answer is already what this asks for, so it is an answer rather than a 404.
-        None => None,
-        Some(_) => Some(
-            credit_registration_enrolment_routes::set_certificate_chosen(
-                &mut conn,
-                current.course_module_completion_id,
-                false,
-            )
-            .await?,
-        ),
-    };
+    let res = change_module_answers(
+        &mut conn,
+        user.id,
+        *course_module_id,
+        AnswerChange::WithdrawCertificateChoice,
+    )
+    .await?;
 
-    token.authorized_ok(web::Json(my_enrolment_route(
-        current.course_module_completion_id,
-        answer,
-        current.can_change,
-    )))
+    token.authorized_ok(web::Json(res))
 }
 
 /// What the caller wrote about needing the credits rather than a certificate.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct MyCreditJustification {
-    pub course_module_completion_id: Uuid,
     pub justification: String,
     pub updated_at: DateTime<Utc>,
 }
@@ -1544,7 +1827,7 @@ Advisory: nothing reads it, and it neither gates nor speeds up the registration 
 to make. Asked on the old registration page, so unlike the enrolment answers it is stored for
 completions on either path.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     put,
     path = "/my/by-course-module/{course_module_id}/credit-justification",
@@ -1565,6 +1848,72 @@ pub async fn set_my_credit_justification(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
+    let justification = validated_justification(&payload)?;
+    let completion =
+        my_registration_completion_for_module(&mut conn, user.id, *course_module_id).await?;
+    let stored = completion_registration_credit_justifications::upsert(
+        &mut conn,
+        completion.id,
+        user.id,
+        justification,
+    )
+    .await?;
+
+    token.authorized_ok(web::Json(MyCreditJustification {
+        justification: stored.justification,
+        updated_at: stored.updated_at,
+    }))
+}
+
+/**
+PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification`
+- [`set_my_credit_justification`] for a mooc.fi completion.
+
+Stored against the mooc.fi completion rather than a code's row, so the answer survives a tier change
+that replaces the rows.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    put,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification",
+    operation_id = "setMyMoocfiCompletionCreditJustification",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    request_body = SetCreditJustificationPayload,
+    responses(
+        (status = 200, description = "The stored answer", body = MyCreditJustification),
+        (status = 404, description = "No such mooc.fi completion of the caller's")
+    )
+)]
+pub async fn set_my_moocfi_completion_credit_justification(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+    payload: web::Json<SetCreditJustificationPayload>,
+) -> ControllerResult<web::Json<MyCreditJustification>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+
+    let justification = validated_justification(&payload)?;
+    my_moocfi_completion_rows(&mut conn, user.id, *moocfi_completion_id).await?;
+    let stored = completion_registration_credit_justifications::upsert_for_moocfi_completion(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        justification,
+    )
+    .await?;
+
+    token.authorized_ok(web::Json(MyCreditJustification {
+        justification: stored.justification,
+        updated_at: stored.updated_at,
+    }))
+}
+
+/// The trimmed answer, or a 400 for an empty or overlong one.
+fn validated_justification(
+    payload: &SetCreditJustificationPayload,
+) -> Result<&str, ControllerError> {
     let justification = payload.justification.trim();
     if justification.is_empty() {
         return Err(controller_err!(
@@ -1578,21 +1927,128 @@ pub async fn set_my_credit_justification(
             format!("Keep your answer under {CREDIT_JUSTIFICATION_MAX_LENGTH} characters.")
         ));
     }
-    let completion =
-        my_registration_completion_for_module(&mut conn, user.id, *course_module_id).await?;
-    let stored = completion_registration_credit_justifications::upsert(
+    Ok(justification)
+}
+
+/// Where the caller asks to be sent on mooc.fi.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct CreateMoocfiHandoffPayload {
+    pub destination: MoocfiHandoffDestination,
+    /// The language the caller is using courses in; see
+    /// [`headless_lms_base::config::MoocfiConfiguration::localized_frontend_url`].
+    pub ui_language: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MoocfiHandoff {
+    /// Open it with a full navigation: the token is in the fragment, which mooc.fi's page reads.
+    pub redirect_url: String,
+}
+
+/// mooc.fi's backend redeems the token within this, so it only has to cover a redirect.
+const MOOCFI_HANDOFF_LIFETIME: chrono::TimeDelta = chrono::TimeDelta::seconds(60);
+
+/**
+POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff`
+- Mints a single-use handoff that signs the caller in on mooc.fi and sends them to `destination`.
+
+mooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_handoffs`], learning the
+student and the course from the stored completion, never from this request. Only from the IP that
+minted it.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    post,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff",
+    operation_id = "createMyMoocfiHandoff",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    request_body = CreateMoocfiHandoffPayload,
+    responses(
+        (status = 200, description = "Where to send the browser", body = MoocfiHandoff),
+        (status = 404, description = "No such mooc.fi completion of the caller's"),
+        (status = 503, description = "Handoffs to mooc.fi are not configured")
+    )
+)]
+pub async fn create_my_moocfi_handoff(
+    request: HttpRequest,
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    app_conf: web::Data<ApplicationConfiguration>,
+    jwt_key: web::Data<headless_lms_base::jwt::JwtKey>,
+    moocfi_completion_id: web::Path<Uuid>,
+    payload: web::Json<CreateMoocfiHandoffPayload>,
+) -> ControllerResult<HttpResponse> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+
+    let moocfi = &app_conf.moocfi_configuration;
+    if moocfi.handoff_secret.is_none() {
+        return token.authorized_ok(HttpResponse::ServiceUnavailable().json(serde_json::json!({
+            "message": "Handoffs to mooc.fi are not configured.",
+        })));
+    }
+    // Every code's row names the same student and course, which is all mooc.fi learns from it.
+    let Some(completion) = my_moocfi_completion_rows(&mut conn, user.id, *moocfi_completion_id)
+        .await?
+        .into_iter()
+        .next()
+    else {
+        return Err(controller_err!(NotFound, "Not found.".to_string()));
+    };
+    // The account's TMC id may have changed since the row was stored, and mooc.fi signs in whoever
+    // the stored id names.
+    let target =
+        models::external_credit_targets::get_by_id(&mut conn, completion.external_credit_target_id)
+            .await?;
+    if user.upstream_id() != Some(completion.moocfi_user_upstream_id) || target.enabled_at.is_none()
+    {
+        return Err(controller_err!(NotFound, "Not found.".to_string()));
+    }
+    let client_ip = crate::domain::rate_limit_middleware_builder::request_client_ip(&request)
+        .ok_or_else(|| {
+            controller_err!(BadRequest, "Could not tell your IP address.".to_string())
+        })?;
+    let handoff_token = models::library::oauth::tokens::generate_access_token();
+    models::moocfi_outbound_handoffs::insert(
         &mut conn,
+        &Sha256::digest(handoff_token.as_bytes()),
         completion.id,
-        user.id,
-        justification,
+        payload.destination,
+        &headless_lms_base::jwt::client_ip_hash(client_ip, &jwt_key),
+        MOOCFI_HANDOFF_LIFETIME,
     )
     .await?;
 
-    token.authorized_ok(web::Json(MyCreditJustification {
-        course_module_completion_id: stored.course_module_completion_id,
-        justification: stored.justification,
-        updated_at: stored.updated_at,
+    let mut redirect_url = moocfi
+        .localized_frontend_url(payload.ui_language.as_deref())
+        .and_then(|url| Ok(url.join("credit-registration-handoff/")?))
+        .map_err(|error| {
+            ControllerError::new(
+                ControllerErrorType::InternalServerError,
+                "Invalid MOOCFI_FRONTEND_URL".to_string(),
+                Some(error),
+            )
+        })?;
+    redirect_url.set_fragment(Some(&format!("token={handoff_token}")));
+    info!(outcome = "minted", "Minted a handoff to mooc.fi");
+
+    token.authorized_ok(HttpResponse::Ok().json(MoocfiHandoff {
+        redirect_url: redirect_url.to_string(),
     }))
+}
+
+/// The caller's own mooc.fi completion; someone else's is a not-found.
+async fn my_external_completion(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    external_completion_id: Uuid,
+) -> Result<models::external_completions::ExternalCompletion, ControllerError> {
+    let completion = models::external_completions::get_by_id(conn, external_completion_id).await?;
+    if completion.user_id != user_id {
+        return Err(controller_err!(NotFound, "Not found.".to_string()));
+    }
+    Ok(completion)
 }
 
 /**
@@ -1605,7 +2061,7 @@ registration, or before a student number is linked, still counts once there is; 
 caller's visit also makes the course code's enrolment list due sooner. Idempotent enough to call on
 every page load; the page sends it once per load.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 #[utoipa::path(
     post,
     path = "/my/by-course-module/{course_module_id}/enrolment-page-visit",
@@ -1625,27 +2081,281 @@ pub async fn record_my_enrolment_page_visit(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let course_module_completion_id =
-        my_completion_for_module(&mut conn, user.id, *course_module_id).await?;
-    let registration =
-        my_live_registration_for_module(&mut conn, user.id, *course_module_id).await?;
-    if registration
-        .as_ref()
-        .is_some_and(StudentCreditRegistration::has_usable_enrolment)
-    {
-        return token.authorized_ok(web::Json(()));
-    }
-    credit_registration_enrolment_check_signals::record_visit(
+    let current = build_my_enrolment_route(
         &mut conn,
-        course_module_completion_id,
+        user.id,
+        SubjectRef::CourseModule(*course_module_id),
     )
     .await?;
-    if let Some(registration) = registration
-        && registration.is_waiting_for_enrolment()
-    {
-        enrolment_checks::record_visit(&mut conn, registration.id, Utc::now()).await?;
-    }
+    record_enrolment_page_visit_for(&mut conn, current).await?;
 
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+GET `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}` - The
+caller's registration of one mooc.fi completion under each course code courses registers it under,
+with their enrolment answers.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    get,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}",
+    operation_id = "getMyMoocfiCompletionRegistration",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The caller's registration of the mooc.fi completion", body = MyMoocfiCompletionRegistration),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn get_my_moocfi_completion_registration(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<MyMoocfiCompletionRegistration>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    let moocfi_completion_id = moocfi_completion_id.into_inner();
+
+    let mut codes = Vec::new();
+    let mut earlier_attempts = Vec::new();
+    for row in my_registering_moocfi_rows(&mut conn, user.id, moocfi_completion_id).await? {
+        let subject = SubjectRef::ExternalCompletion(row.id);
+        let current = build_my_enrolment_route(&mut conn, user.id, subject).await?;
+        let registration =
+            build_my_credit_registration_for_subject(&mut conn, user.id, subject).await?;
+        codes.push(MyMoocfiCodeRegistration {
+            external_completion_id: row.id,
+            registration: registration.map(|found| {
+                earlier_attempts.extend(found.earlier_attempts);
+                found.registration
+            }),
+            enrolment_route: current.answer,
+        });
+    }
+    let answered = codes
+        .iter()
+        .find(|code| code.enrolment_route.can_change)
+        .or(codes.first())
+        .ok_or_else(|| controller_err!(NotFound, "Not found.".to_string()))?;
+    let registration = codes
+        .iter()
+        .find_map(|code| {
+            code.registration
+                .as_ref()
+                .filter(|registration| registration.linking_email.is_some())
+        })
+        .or(answered.registration.as_ref())
+        .cloned();
+    let enrolment_route = answered.enrolment_route.clone();
+
+    token.authorized_ok(web::Json(MyMoocfiCompletionRegistration {
+        moocfi_completion_id,
+        registration,
+        enrolment_route,
+        codes,
+        earlier_attempts,
+    }))
+}
+
+/**
+PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route`
+- [`set_my_enrolment_route`] for a mooc.fi completion, under every code whose answers can still
+change.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    put,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route",
+    operation_id = "setMyMoocfiCompletionEnrolmentRoute",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    request_body = SetEnrolmentRoutePayload,
+    responses(
+        (status = 200, description = "The answers are stored"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn set_my_moocfi_completion_enrolment_route(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+    payload: web::Json<SetEnrolmentRoutePayload>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    change_moocfi_completion_answers(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        AnswerChange::Set(&payload),
+    )
+    .await?;
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
+- [`confirm_my_enrolment`] for a mooc.fi completion.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    post,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
+    operation_id = "confirmMyMoocfiCompletionEnrolment",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The answer is stored"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn confirm_my_moocfi_completion_enrolment(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    change_moocfi_completion_answers(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        AnswerChange::ConfirmEnrolment,
+    )
+    .await?;
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
+- [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    delete,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
+    operation_id = "withdrawMyMoocfiCompletionEnrolmentConfirmation",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The answer is stored"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn withdraw_my_moocfi_completion_enrolment_confirmation(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    change_moocfi_completion_answers(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        AnswerChange::WithdrawEnrolmentConfirmation,
+    )
+    .await?;
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
+- [`choose_my_certificate`] for a mooc.fi completion.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    post,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
+    operation_id = "chooseMyMoocfiCompletionCertificate",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The answer is stored"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn choose_my_moocfi_completion_certificate(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    change_moocfi_completion_answers(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        AnswerChange::ChooseCertificate,
+    )
+    .await?;
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
+- [`withdraw_my_certificate_choice`] for a mooc.fi completion.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    delete,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
+    operation_id = "withdrawMyMoocfiCompletionCertificateChoice",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The answer is stored"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn withdraw_my_moocfi_completion_certificate_choice(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    change_moocfi_completion_answers(
+        &mut conn,
+        user.id,
+        *moocfi_completion_id,
+        AnswerChange::WithdrawCertificateChoice,
+    )
+    .await?;
+    token.authorized_ok(web::Json(()))
+}
+
+/**
+POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit`
+- [`record_my_enrolment_page_visit`] for a mooc.fi completion, under every code whose enrolment
+has not been found.
+*/
+#[instrument(skip_all, fields(moocfi_completion_id = ?moocfi_completion_id))]
+#[utoipa::path(
+    post,
+    path = "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit",
+    operation_id = "recordMyMoocfiCompletionEnrolmentPageVisit",
+    tag = "credit-registrations",
+    params(("moocfi_completion_id" = Uuid, Path, description = "mooc.fi completion id")),
+    responses(
+        (status = 200, description = "The visit is recorded"),
+        (status = 404, description = "No mooc.fi completion of the caller's that courses registers")
+    )
+)]
+pub async fn record_my_moocfi_completion_enrolment_page_visit(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    moocfi_completion_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<()>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    let mut tx = conn.begin().await?;
+    for current in changeable_moocfi_answers(&mut tx, user.id, *moocfi_completion_id).await? {
+        record_enrolment_page_visit_for(&mut tx, current).await?;
+    }
+    tx.commit().await?;
     token.authorized_ok(web::Json(()))
 }
 
@@ -1712,6 +2422,76 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
                     .keyed_by(RateLimitKey::User),
                 )
                 .route(web::post().to(record_my_enrolment_page_visit)),
+        )
+        .route(
+            "/my/by-moocfi-completion/{moocfi_completion_id}",
+            web::get().to(get_my_moocfi_completion_registration),
+        )
+        .service(
+            web::resource("/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route")
+                .route(web::put().to(set_my_moocfi_completion_enrolment_route)),
+        )
+        .service(
+            web::resource(
+                "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
+            )
+            .wrap(
+                RateLimit::new(RateLimitConfig {
+                    per_minute: Some(5),
+                    per_hour: Some(30),
+                    ..Default::default()
+                })
+                .keyed_by(RateLimitKey::User),
+            )
+            .route(web::post().to(confirm_my_moocfi_completion_enrolment))
+            .route(web::delete().to(withdraw_my_moocfi_completion_enrolment_confirmation)),
+        )
+        .service(
+            web::resource(
+                "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
+            )
+            .wrap(
+                RateLimit::new(RateLimitConfig {
+                    per_minute: Some(5),
+                    per_hour: Some(30),
+                    ..Default::default()
+                })
+                .keyed_by(RateLimitKey::User),
+            )
+            .route(web::post().to(choose_my_moocfi_completion_certificate))
+            .route(web::delete().to(withdraw_my_moocfi_completion_certificate_choice)),
+        )
+        .service(
+            web::resource(
+                "/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit",
+            )
+            .wrap(
+                RateLimit::new(RateLimitConfig {
+                    per_minute: Some(10),
+                    per_hour: Some(60),
+                    ..Default::default()
+                })
+                .keyed_by(RateLimitKey::User),
+            )
+            .route(web::post().to(record_my_moocfi_completion_enrolment_page_visit)),
+        )
+        .service(
+            web::resource(
+                "/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification",
+            )
+            .route(web::put().to(set_my_moocfi_completion_credit_justification)),
+        )
+        .service(
+            web::resource("/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff")
+                .wrap(
+                    RateLimit::new(RateLimitConfig {
+                        per_minute: Some(10),
+                        per_hour: Some(60),
+                        ..Default::default()
+                    })
+                    .keyed_by(RateLimitKey::User),
+                )
+                .route(web::post().to(create_my_moocfi_handoff)),
         )
         .route(
             "/my/enrolment-banners/by-course/{course_id}",

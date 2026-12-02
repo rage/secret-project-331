@@ -28,15 +28,27 @@ export type AccountLinkingCodeCounters = {
 }
 
 /**
- * A module on a course code, which shares the code's enrolment list.
+ * A module or mooc.fi code on a course code, which shares the code's enrolment list.
  */
 export type AccountLinkingCodeModule = {
-  course_id: string
-  course_module_id: string
+  /**
+   * The module's course; `None` for a mooc.fi target.
+   */
+  course_id?: string | null
+  /**
+   * `None` for a mooc.fi target.
+   */
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   /**
-   * When an enrolment list last fed account linking for the module.
+   * The module's or mooc.fi code's id.
+   */
+  credit_unit_id: string
+  /**
+   * When an enrolment list last fed account linking for the module or target.
    */
   last_listed_at?: string | null
 }
@@ -96,8 +108,14 @@ export type AccountLinkingEmailRow = {
   claimed_at: string
   claimed_by_email?: string | null
   claimed_by_user_id?: string | null
-  course_id: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  /**
+   * The course or mooc.fi target the mail was sent for.
+   */
+  course_or_target_id: string
   /**
    * In full: support finds a student's mail by it.
    */
@@ -166,9 +184,12 @@ export type AccountLinkingFunnel = {
  */
 export type AccountLinkingPresser = {
   completion_date: string
-  course_id: string
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  course_or_target_id: string
   credit_registration_id: string
   email?: string | null
   /**
@@ -244,11 +265,17 @@ export type AccountLinkingSendStatusTotals = {
 }
 
 /**
- * A person mailed to the cap for one course whose number was never claimed.
+ * A person mailed to the cap for one course or mooc.fi target whose number was never claimed.
  */
 export type AccountLinkingStaleAddress = {
-  course_id: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  /**
+   * The course or mooc.fi target the mails were sent for.
+   */
+  course_or_target_id: string
   first_sent_at: string
   last_sent_at: string
   mail_count: number
@@ -325,8 +352,14 @@ export type AccountLinkingStats = {
  */
 export type AccountLinkingUnusedLink = {
   claimed_at: string
-  course_id: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  /**
+   * The course or mooc.fi target the mail was sent for.
+   */
+  course_or_target_id: string
   /**
    * In full: support tells the recipients apart by it.
    */
@@ -341,9 +374,12 @@ export type AccountLinkingUnusedLink = {
  */
 export type AccountLinkingWaitingStudent = {
   completion_date: string
-  course_id: string
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  course_or_target_id: string
   credit_registration_id: string
   email?: string | null
   /**
@@ -419,6 +455,69 @@ export type AdminBulkTransitionSkipCount = {
 }
 
 /**
+ * A person on a course's or mooc.fi target's enrolment lists, linked or not.
+ */
+export type AdminCourseEnrolee = {
+  /**
+   * The linked account's newest registration on this course or target, preferring one under a
+   * course code whose roster lists them.
+   */
+  credit_registration_id?: string | null
+  /**
+   * `None` when the study registry gave no enrolment time.
+   */
+  enrolled_at?: string | null
+  /**
+   * Enrolled before account linking began, or at no known time. A linking email then goes to
+   * them automatically only when their Sisu address is the email of an account with a
+   * registerable completion on the course. Always false while account linking is off.
+   */
+  enrolled_before_account_linking: boolean
+  /**
+   * Sisu's enrolment state, e.g. `ENROLLED`, as the study registry spells it.
+   */
+  enrolment_state?: string | null
+  first_names?: string | null
+  last_name?: string | null
+  linked_user_email?: string | null
+  /**
+   * The account linked to them by Sisu person id or student number.
+   */
+  linked_user_id?: string | null
+  /**
+   * The linking emails this course or target sent them, newest first, replaced ones included.
+   */
+  linking_emails: Array<LinkingMailSend>
+  /**
+   * In full: support has to tell people apart and check where a linking email went.
+   */
+  primary_email?: string | null
+  secondary_email?: string | null
+  /**
+   * Echoed back to the resend endpoint to mail them.
+   */
+  student_number: string
+}
+
+/**
+ * Everyone on a course's or mooc.fi target's enrolment lists.
+ */
+export type AdminCourseEnrolees = {
+  /**
+   * `None` while account linking is off.
+   */
+  account_linking_since?: string | null
+  /**
+   * Unlinked people first, then by last name and first names, ignoring case.
+   */
+  people: Array<AdminCourseEnrolee>
+  /**
+   * The study registry gave no usable answer for some code, so `people` says nothing.
+   */
+  study_registry_unavailable: boolean
+}
+
+/**
  * What one hand action does to a row: either a state move, or something that leaves the state
  * alone. Kept apart because only the first is a transition, and only the first is refusable.
  */
@@ -433,6 +532,24 @@ export type AdminCreditRegistrationAction =
   | {
       kind: "check_now"
     }
+
+/**
+ * A course's or mooc.fi target's name and course codes.
+ */
+export type AdminCreditRegistrationCourseSummary = {
+  /**
+   * `None` for a mooc.fi target.
+   */
+  course_id?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
+  course_name: string
+  /**
+   * The course's modules that register credits, or the mooc.fi target's codes.
+   */
+  credit_units: Array<AdminCreditUnitCourseCode>
+}
 
 export type AdminCreditRegistrationDetails = {
   /**
@@ -462,6 +579,7 @@ export type AdminCreditRegistrationDetails = {
    * Linking emails sent by hand as a guess for this row's student, newest first.
    */
   manual_linking_email_sends: Array<AdminManualLinkingEmailSend>
+  moocfi_completion?: AdminMoocfiCompletion | null
   not_improved_attainment?: NotImprovedAttainment | null
   /**
    * The student mails queued for every attempt ("Please register" is `action_needed`), with the
@@ -483,8 +601,8 @@ export type AdminCreditRegistrationEvent = {
    */
   credit_registration_id: string
   /**
-   * The `{request, response}` pair, scrubbed at write time: names, student numbers and email
-   * addresses read `[redacted]` while their keys survive. The values we sent are on the row.
+   * The `{request, response}` pair for this row's item. Once older than the call log's 90-day
+   * window, names, student numbers and email addresses in it read `[redacted]`.
    */
   details?: unknown
   error_code?: CreditRegistrationErrorCode | null
@@ -550,14 +668,26 @@ export type AdminCreditRegistrationRow = {
   attention_reasons: Array<CreditRegistrationAttentionReason>
   attention_standing?: AttentionStanding | null
   completion_date: string
-  course_id: string
-  course_instance_id: string
-  course_module_completion_id: string
-  course_module_id: string
+  /**
+   * `None` on a mooc.fi registration, as are the module, instance and course module completion.
+   */
+  course_id?: string | null
+  course_instance_id?: string | null
+  course_module_completion_id?: string | null
+  course_module_id?: string | null
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  course_or_target_id: string
   created_at: string
   credits?: number | null
+  /**
+   * The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later
+   * edit.
+   */
+  current_uh_course_code?: string | null
   /**
    * In full: masking it would leave support unable to answer the question they were asked.
    */
@@ -571,6 +701,11 @@ export type AdminCreditRegistrationRow = {
   enrolment_checks_stopped_at?: string | null
   enrolment_route?: CreditRegistrationEnrolmentRoute | null
   error_code?: CreditRegistrationErrorCode | null
+  external_completion_id?: string | null
+  /**
+   * Set on a mooc.fi registration only, as is `external_completion_id`.
+   */
+  external_credit_target_id?: string | null
   first_name?: string | null
   grade_id?: string | null
   grade_scale_id?: string | null
@@ -633,6 +768,9 @@ export type AdminCreditRegistrationRow = {
   superseded_by_id?: string | null
   terminal_at?: string | null
   timeline_step: TimelineStep
+  /**
+   * The code submitted, frozen with `student_number`.
+   */
   uh_course_code?: string | null
   user_id: string
   /**
@@ -650,6 +788,22 @@ export type AdminCreditRegistrationRow = {
  */
 export type AdminCreditRegistrationStateMove = "ready_to_submit" | "cancelled"
 
+/**
+ * One module that registers credits, or a mooc.fi code, with its course code.
+ */
+export type AdminCreditUnitCourseCode = {
+  /**
+   * The module's name, or the mooc.fi code's; `None` for a course's default module.
+   */
+  course_module_name?: string | null
+  credit_unit_id: string
+  uh_course_code?: string | null
+}
+
+export type AdminDeleteExternalCreditTargetPayload = {
+  reason: string
+}
+
 export type AdminDismissAttentionPayload = {
   reason: string
 }
@@ -662,6 +816,78 @@ export type AdminDismissAttentionResult = {
 }
 
 export type AdminDismissStudyRegistryConflictPayload = {
+  reason: string
+}
+
+/**
+ * One course code of a mooc.fi target as the admin form sends it.
+ */
+export type AdminExternalCreditTargetCodePayload = {
+  ects_credits: number
+  enrolment_link?: string | null
+  /**
+   * Older course codes an attainment of which counts as holding this one.
+   */
+  equivalent_course_codes?: Array<string>
+  grading: ExternalGrading
+  /**
+   * A live code's id updates that code. Any other id adds a code with it, so a new code can be
+   * another one's prerequisite in the same save; it must not be an id any code ever had.
+   */
+  id: string
+  /**
+   * The lowest completion tier that earns the code; higher tiers earn it too. `None` for a code
+   * every completion earns, tiered or not.
+   */
+  minimum_tier?: number | null
+  /**
+   * The name students see for these credits, such as "Building AI, intermediate".
+   */
+  name: string
+  /**
+   * The id of another code in the payload that must be in Sisu first. Its minimum tier must
+   * not be above this code's, and the prerequisites must not go round in a circle.
+   */
+  prerequisite_code_id?: string | null
+  /**
+   * Unique among the target's live codes.
+   */
+  uh_course_code: string
+}
+
+/**
+ * Every course code a mooc.fi target is to have, as the admin form sends them, with the audit
+ * reason.
+ */
+export type AdminExternalCreditTargetCodesPayload = {
+  /**
+   * A live code of the target left out is deleted.
+   */
+  codes: Array<AdminExternalCreditTargetCodePayload>
+  reason: string
+}
+
+/**
+ * A mooc.fi target's configuration as the admin form sends it, with the audit reason. Its course
+ * codes are configured apart; see [`AdminExternalCreditTargetCodesPayload`].
+ */
+export type AdminExternalCreditTargetPayload = {
+  /**
+   * Must equal mooc.fi's `credit_registration_delegated_at`. Cannot change once the target has
+   * registrations.
+   */
+  delegated_at: string
+  enabled: boolean
+  /**
+   * BCP 47, e.g. `fi-FI`.
+   */
+  language_code: string
+  /**
+   * The handler course on mooc.fi, which the completions are stored on. One live target each.
+   */
+  moocfi_course_id: string
+  moocfi_course_slug: string
+  name: string
   reason: string
 }
 
@@ -708,8 +934,14 @@ export type AdminLinkingCandidates = {
    */
   candidates: Array<AdminLinkingCandidate>
   course_code: string
-  course_id: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  /**
+   * The registration's course or mooc.fi target, which mails to a candidate are sent for.
+   */
+  course_or_target_id: string
   /**
    * The study registry gave no usable answer, so an empty `candidates` says nothing.
    */
@@ -731,11 +963,15 @@ export type AdminLinkingCourse = {
 
 export type AdminLinkingEmail = {
   claimed_at: string
-  course_id: string
+  /**
+   * `None` for a mooc.fi target's mail.
+   */
+  course_id?: string | null
   /**
    * In full.
    */
   emailed_to: string
+  external_credit_target_id?: string | null
   id: string
   send_status: EmailSendStatusReport
   sisu_person_id: string
@@ -816,11 +1052,62 @@ export type AdminMaterializePayload = {
 
 export type AdminMaterializeResult = {
   /**
-   * Rows created, both for newly eligible completions and for grades that improved on a
-   * registered one.
+   * Rows created: for newly eligible completions, for grades that improved on a registered one,
+   * and for completions registrable again after a withdrawal.
    */
   created_registration_count: number
   moved_registration_count: number
+}
+
+/**
+ * A mooc.fi completion as courses last read it, and how reporting this registration back went.
+ */
+export type AdminMoocfiCompletion = {
+  moocfi_completion_id: string
+  /**
+   * mooc.fi's grade verbatim, before parsing.
+   */
+  raw_grade?: string | null
+  /**
+   * The earlier, registered completion with the same grade and tier that keeps this one from
+   * being registered.
+   */
+  registered_equivalent_moocfi_completion_id?: string | null
+  /**
+   * When another organization's registration of it was first seen on mooc.fi.
+   */
+  registered_upstream_at?: string | null
+  registration_report: AdminMoocfiRegistrationReport
+  tier?: number | null
+  /**
+   * The last successful read from mooc.fi.
+   */
+  upstream_checked_at: string
+  /**
+   * When mooc.fi stopped returning the completion.
+   */
+  upstream_missing_at?: string | null
+}
+
+/**
+ * Reporting this registration back to mooc.fi.
+ */
+export type AdminMoocfiRegistrationReport = {
+  attempt_count: number
+  /**
+   * A success mooc.fi is never told about: a duplicate or not-improved row after an earlier
+   * success of the same completion.
+   */
+  is_skipped: boolean
+  last_error?: string | null
+  /**
+   * `None` until a report has been tried.
+   */
+  next_attempt_at?: string | null
+  /**
+   * When this registration was reported to mooc.fi, or found already there.
+   */
+  reported_at?: string | null
 }
 
 /**
@@ -884,7 +1171,11 @@ export type AdminRequestEnrolmentListFetchResult = {
 
 export type AdminRequeueRetryablePayload = {
   course_id?: string | null
+  /**
+   * A course module, or a mooc.fi code.
+   */
   course_module_id?: string | null
+  external_credit_target_id?: string | null
   reason: string
 }
 
@@ -894,10 +1185,13 @@ export type AdminRequeueRetryableResult = {
 }
 
 export type AdminResendAccountLinkingEmailPayload = {
-  course_id: string
+  /**
+   * The course or mooc.fi target to mail for.
+   */
+  course_or_target_id: string
   /**
    * The registration whose student the mail is a guess for, from the linking candidates. Must be
-   * on `course_id`; recorded on the audit row.
+   * on the course or target; recorded on the audit row.
    */
   credit_registration_id?: string | null
   /**
@@ -1097,6 +1391,11 @@ export type AgentPreviewLink = {
   preview_path: string
 }
 
+/**
+ * Whether AI picks went into the suggestions.
+ */
+export type AiSuggestionStatus = "not_requested" | "used" | "partly_unavailable" | "unavailable"
+
 export type AnalysisCourseType = "compulsory" | "elective"
 
 /**
@@ -1206,16 +1505,6 @@ export type AttentionStanding =
   | "running_late"
   | "dismissed"
   | "explained_by_problem"
-
-export type AutomaticCompletionRequirements = {
-  /**
-   * Course module associated with these requirements.
-   */
-  course_module_id: string
-  number_of_exercises_attempted_treshold?: number | null
-  number_of_points_treshold?: number | null
-  requires_exam: boolean
-}
 
 /**
  * A generic result representing an average metric over a time period.
@@ -1361,10 +1650,30 @@ export type CertificateConfigurationUpdate = {
   render_certificate_grade: boolean
 }
 
+/**
+ * The text a certificate image shows, for readers who cannot see the image.
+ */
+export type CertificateDetails = {
+  completion_date: string
+  /**
+   * `None` for a course's default module.
+   */
+  course_module_name?: string | null
+  course_name: string
+  grade?: CertificateGrade | null
+  name_on_certificate: string
+  verification_id: string
+}
+
 export type CertificateGenerationRequest = {
   certificate_configuration_id: string
   grade?: string | null
   name_on_certificate: string
+}
+
+export type CertificateGrade = {
+  grade?: number | null
+  passed: boolean
 }
 
 export type CertificateGridRow = {
@@ -1805,7 +2114,6 @@ export type ClientToolName =
   | "propose_add_task"
   | "propose_update_task"
   | "propose_schedule_adjustment"
-  | "propose_section_status"
   | "propose_vision_edit"
 
 export type CmsPageExercise = {
@@ -1847,6 +2155,10 @@ export type CmsPageExerciseTask = {
    * endpoint that produced it, since a derivation may upload files of its own.
    */
   private_spec_files?: Array<string>
+  /**
+   * The repository exercise the exercise editor picked, as it reported it beside the spec.
+   */
+  repository_exercise_id?: string | null
 }
 
 export type CmsPeerOrSelfReviewConfig = {
@@ -1968,16 +2280,42 @@ export type CompletionGridRow = {
   user_id: string
 }
 
+/**
+ * How students get a module's completion; [`CompletionPolicy`] is the same with its thresholds.
+ */
+export type CompletionMethod = "not_decided" | "by_requirements" | "by_exam" | "teacher_adds"
+
+/**
+ * How students get a module's completion, with the thresholds the method uses.
+ */
 export type CompletionPolicy =
-  | (AutomaticCompletionRequirements & {
-      policy: "automatic"
+  | {
+      method: "not_decided"
+    }
+  | (CompletionRequirements & {
+      method: "by_requirements"
+    })
+  | (CompletionRequirements & {
+      method: "by_exam"
     })
   | {
-      policy: "manual"
+      method: "teacher_adds"
     }
 
 export type CompletionRegistrationLink = {
   url: string
+}
+
+/**
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ */
+export type CompletionRequirements = {
+  /**
+   * Course module associated with these requirements.
+   */
+  course_module_id: string
+  number_of_exercises_attempted_treshold?: number | null
+  number_of_points_treshold?: number | null
 }
 
 export type ConsentData = {
@@ -2055,6 +2393,25 @@ export type ContentEntityType =
   | "reference"
   | "course_default_review_config"
 
+export type ContinueMoocfiHandoffPayload = {
+  /**
+   * Who was signed in when the student confirmed, as `pending` said. If it has changed since,
+   * the student confirmed something else, so nothing is switched.
+   */
+  expected_signed_in_account: SignedInAccount
+  /**
+   * The course whose landing page the student confirmed on.
+   */
+  moocfi_course_id: string
+}
+
+export type ContinuedMoocfiHandoff = {
+  /**
+   * The registration page; open it with a full navigation so the new session takes over.
+   */
+  redirect_path: string
+}
+
 export type CopyCourseMode =
   | {
       mode: "duplicate"
@@ -2088,6 +2445,34 @@ export type CountResult = {
    * For overall totals, this will be `None`.
    */
   period?: string | null
+}
+
+/**
+ * One change to page or exercise links.
+ */
+export type CounterpartLinkChange =
+  | {
+      action: "link"
+      ids: Array<string>
+    }
+  | {
+      action: "unlink"
+      id: string
+    }
+
+/**
+ * Body of POST /page-links and /exercise-links. Applied in one transaction, in order.
+ */
+export type CounterpartLinksRequest = {
+  changes: Array<CounterpartLinkChange>
+}
+
+/**
+ * What POST /page-links or /exercise-links changed.
+ */
+export type CounterpartLinksResult = {
+  linked_count: number
+  unlinked_count: number
 }
 
 export type Course = {
@@ -2189,6 +2574,36 @@ export type CourseBreadcrumbInfo = {
   course_slug: string
   organization_name: string
   organization_slug: string
+}
+
+/**
+ * A course's chatbot as offered when choosing the course design assistant.
+ */
+export type CourseChatbotOption = {
+  chatbot_name: string
+  course_designer_assistant: boolean
+  course_id: string
+  course_name: string
+  id: string
+}
+
+/**
+ * How students complete a course and get its credits, for the course Overview tab.
+ */
+export type CourseCompletionOverview = {
+  /**
+   * Whether the user can view the course's credit registrations; without it every module's
+   * `not_yet_registered_count` is 0 and `credit_registration_pause_reason` is `None`.
+   */
+  can_view_registrations: boolean
+  /**
+   * The exams linked to the course, which every module passed by an exam on this platform uses.
+   */
+  exams: CourseExamsOverview
+  /**
+   * In module order.
+   */
+  modules: Array<CourseModuleCompletionOverview>
 }
 
 export type CourseCompletionStats = {
@@ -2378,17 +2793,47 @@ export type CourseDefaultReviewConfigChange = EntityChange & {
 
 export type CourseDesignerAssistantStatus = {
   /**
-   * Whether the chatbot backend is configured, i.e. whether to show the assistant at all.
+   * Whether the chatbot backend is configured and a chatbot has been chosen as the assistant.
    */
   available: boolean
   /**
-   * Whether a guide course's chatbot is the assistant, so answers can cite guide pages. When
-   * false the built-in assistant answers from the plan and general knowledge only.
+   * Whether the assistant belongs to a guide course, so answers can cite guide pages. When
+   * false the assistant answers from the plan and general knowledge only.
    */
   has_guide_course: boolean
 }
 
+/**
+ * What an automatic task checks in the plan's course; see
+ * [`CourseDesignerCourseStatus::passes`].
+ */
+export type CourseDesignerAutomaticCheck = "ContentFilled" | "ExercisesExist" | "CoursePublished"
+
+export type CourseDesignerChapterWithoutExercises = {
+  chapter_id: string
+  chapter_number: number
+  name: string
+}
+
 export type CourseDesignerCourseSize = "small" | "medium" | "large"
+
+/**
+ * The state of a plan's course that the plan pages and automatic tasks show. Hidden pages are
+ * left out.
+ */
+export type CourseDesignerCourseStatus = {
+  chapter_count: number
+  chapters_without_exercises: Array<CourseDesignerChapterWithoutExercises>
+  course_id: string
+  is_draft: boolean
+  name: string
+  page_count: number
+  slug: string
+  /**
+   * In course order: top-level pages first, then chapter by chapter.
+   */
+  unfilled_pages: Array<CourseDesignerUnfilledPage>
+}
 
 export type CourseDesignerPlan = {
   active_stage?: CourseDesignerStage | null
@@ -2408,9 +2853,9 @@ export type CourseDesignerPlan = {
 }
 
 export type CourseDesignerPlanDetails = {
+  course_status?: CourseDesignerCourseStatus | null
   members: Array<CourseDesignerPlanMember>
   plan: CourseDesignerPlan
-  section_statuses: Array<CourseDesignerPlanSectionStatus>
   stages: Array<CourseDesignerPlanStageWithTasks>
 }
 
@@ -2420,21 +2865,6 @@ export type CourseDesignerPlanMember = {
   receives_weekly_digest: boolean
   updated_at: string
   user_id: string
-}
-
-export type CourseDesignerPlanSectionStatus = {
-  comment?: string | null
-  course_designer_plan_id: string
-  created_at: string
-  id: string
-  /**
-   * Defined by the frontend forms, e.g. `design.learning_goals`.
-   */
-  section_key: string
-  stage: CourseDesignerStage
-  status: CourseDesignerSectionStatus
-  updated_at: string
-  updated_by_user_id: string
 }
 
 export type CourseDesignerPlanStage = {
@@ -2461,6 +2891,7 @@ export type CourseDesignerPlanStageTask = {
    * Always a current plan member; cleared when that member leaves.
    */
   assignee_user_id?: string | null
+  automatic_check?: CourseDesignerAutomaticCheck | null
   completed_at?: string | null
   completed_by_user_id?: string | null
   course_designer_plan_stage_id: string
@@ -2514,8 +2945,6 @@ export type CourseDesignerScheduleSuggestionResponse = {
   stages: Array<CourseDesignerScheduleStageInput>
 }
 
-export type CourseDesignerSectionStatus = "Ready" | "Unfinished"
-
 export type CourseDesignerStage =
   | "Analysis"
   | "Design"
@@ -2544,11 +2973,13 @@ export type CourseDesignerStageWorkspace =
 export type CourseDesignerSupportPlan = {
   members: Array<PlanMemberWithDetails>
   plan: CourseDesignerPlan
-  section_statuses: Array<CourseDesignerPlanSectionStatus>
   stages: Array<CourseDesignerSupportStage>
 }
 
 export type CourseDesignerSupportStage = {
+  /**
+   * Automatic tasks count as completed when their check passes on the plan's course.
+   */
   completed_task_count: number
   planned_ends_on: string
   planned_starts_on: string
@@ -2556,6 +2987,23 @@ export type CourseDesignerSupportStage = {
   status: CourseDesignerPlanStageStatus
   task_count: number
 }
+
+export type CourseDesignerUnfilledPage = {
+  /**
+   * `None` for the front page and other top-level pages.
+   */
+  chapter_id?: string | null
+  page_id: string
+  reason: CourseDesignerUnfilledPageReason
+  title: string
+  url_path: string
+}
+
+/**
+ * Why a page of the course does not count as written yet. When several apply, the first in
+ * declaration order is reported.
+ */
+export type CourseDesignerUnfilledPageReason = "empty" | "placeholder_text" | "ai_outline"
 
 export type CourseEnrollmentInfo = {
   course: Course
@@ -2581,6 +3029,27 @@ export type CourseExam = {
   course_name: string
   id: string
   name: string
+}
+
+/**
+ * When the course's linked exams are held and whether they can pass anyone automatically.
+ */
+export type CourseExamsOverview = {
+  /**
+   * Whether at least one exam completes the students who reach its pass mark; otherwise every
+   * exam is graded manually or has no pass mark, and the teacher adds the completions.
+   */
+  any_has_pass_mark: boolean
+  count: number
+  /**
+   * The latest end of an exam that has ended.
+   */
+  last_ended_at?: string | null
+  next_ends_at?: string | null
+  /**
+   * The window of the exam that ends next among those not ended yet.
+   */
+  next_starts_at?: string | null
 }
 
 export type CourseInstance = {
@@ -2653,7 +3122,23 @@ export type CourseMetadataUpdate = {
 }
 
 /**
- * Like [CourseModulesSchema], but the automatic-completion columns are collapsed into
+ * A course's model-solution reveal settings. A course without stored settings uses
+ * [`CourseModelSolutionSettings::default`], which reveals nothing beyond the progress rule.
+ */
+export type CourseModelSolutionSettings = {
+  /**
+   * Reveal an exercise's model solution to everyone once its deadline (its own, else its
+   * chapter's) has passed.
+   */
+  reveal_after_deadline: boolean
+  /**
+   * Reveal every model solution to everyone from this moment on.
+   */
+  reveal_at?: string | null
+}
+
+/**
+ * Like [CourseModulesSchema], but the completion method and its thresholds are collapsed into
  * `completion_policy`.
  */
 export type CourseModule = {
@@ -2663,15 +3148,17 @@ export type CourseModule = {
    * If set, use this link rather than the default one when registering course completions.
    */
   completion_registration_link_override?: string | null
-  /**
-   * Off, the module's completions are never registered, course code or not; see [`registers_credits`].
-   */
-  completions_can_be_registered_to_sisu: boolean
   copied_from?: string | null
   course_id: string
   created_at: string
+  credit_registration_route: CreditRegistrationRoute
   deleted_at?: string | null
   ects_credits?: number | null
+  /**
+   * Where the exam is held, when `exam_requirement` is [`ExamRequirement::Elsewhere`].
+   */
+  exam_location_description?: string | null
+  exam_requirement: ExamRequirement
   id: string
   name?: string | null
   order_number: number
@@ -2701,6 +3188,44 @@ export type CourseModuleCompletion = {
   register_credits_via_suotar: boolean
   updated_at: string
   user_id: string
+}
+
+/**
+ * One module's completion and credit settings with the facts that tell whether they work.
+ */
+export type CourseModuleCompletionOverview = {
+  certification_enabled: boolean
+  completion_method: CompletionMethod
+  /**
+   * `None` until Sisu has been asked about the course code.
+   */
+  course_code_allowed?: boolean | null
+  course_module_id: string
+  credit_registration_pause_reason?: string | null
+  credit_registration_paused_at?: string | null
+  credit_registration_route: CreditRegistrationRoute
+  ects_credits?: number | null
+  exam_requirement: ExamRequirement
+  /**
+   * By requirements, the exercises attempted needed to pass; by an exam, to take the exam.
+   */
+  exercises_attempted_threshold?: number | null
+  has_completions: boolean
+  has_registration_link: boolean
+  /**
+   * `None` for the default module.
+   */
+  name?: string | null
+  /**
+   * Credit registrations neither in Sisu yet nor given up on.
+   */
+  not_yet_registered_count: number
+  order_number: number
+  /**
+   * By requirements, the points needed to pass; by an exam, to take the exam.
+   */
+  points_threshold?: number | null
+  uh_course_code?: string | null
 }
 
 export type CourseModuleCompletionWithRegistrationInfo = {
@@ -2749,7 +3274,6 @@ export type CourseModuleCompletionWithRegistrationInfo = {
  * here because a module with no configuration row is a valid, unconfigured module.
  */
 export type CourseModuleCreditRegistrationConfig = {
-  completions_can_be_registered_to_sisu: boolean
   course_id: string
   course_module_id: string
   credit_registration_config_check_message?: string | null
@@ -2766,6 +3290,7 @@ export type CourseModuleCreditRegistrationConfig = {
   credit_registration_pause_reason?: string | null
   credit_registration_paused_at?: string | null
   credit_registration_paused_by_user_id?: string | null
+  credit_registration_route: CreditRegistrationRoute
   ects_credits?: number | null
   uh_course_code?: string | null
 }
@@ -2775,7 +3300,7 @@ export type CourseModuleCreditRegistrationConfig = {
  * without a separate course-structure fetch. Default (base) module has `name = None`.
  */
 export type CourseModuleInfo = {
-  completions_can_be_registered_to_sisu: boolean
+  credit_registration_route: CreditRegistrationRoute
   /**
    * This user's exercise submissions in this module bucketed by UTC day, ascending. Empty if none.
    */
@@ -2899,11 +3424,54 @@ export type CourseUpdate = {
   name: string
 }
 
+/**
+ * A course the user is enrolled on in courses.mooc.fi.
+ */
+export type CoursesMoocFiCourseProgress = {
+  /**
+   * Modules with a passed completion.
+   */
+  completed_modules: number
+  course_id: string
+  /**
+   * `None` when the course has no exercises.
+   */
+  max_points?: number | null
+  name: string
+  points: number
+  total_modules: number
+}
+
 export type CreateChatbotRequest = {
   course_id?: string | null
   name: string
   purpose: string
   skip_azure_stuff: boolean
+}
+
+/**
+ * Body of POST /counterparts: copies a page into another language version and links the copy.
+ */
+export type CreateCounterpartRequest = {
+  /**
+   * `None` puts the page first.
+   */
+  insert_after_page_id?: string | null
+  source_page_id: string
+  /**
+   * `None` puts the page outside chapters.
+   */
+  target_chapter_id?: string | null
+  target_course_id: string
+  title: string
+}
+
+export type CreateCounterpartResult = {
+  /**
+   * Exercises copied and linked to the source page's exercises.
+   */
+  copied_exercise_count: number
+  page: LanguageVersionPage
 }
 
 export type CreateCourseDesignerPlanRequest = {
@@ -2917,6 +3485,10 @@ export type CreateCourseDesignerStageTaskRequest = {
 
 export type CreateCourseFromPlanRequest = {
   /**
+   * Gives every other plan member the Teacher role on the new course.
+   */
+  give_members_course_roles?: boolean
+  /**
    * Defaults to the Analysis form's language when it reads as one, else English.
    */
   language_code?: string | null
@@ -2928,6 +3500,18 @@ export type CreateCourseFromPlanRequest = {
    * An organization the user may create courses in.
    */
   organization_id: string
+}
+
+/**
+ * Where the caller asks to be sent on mooc.fi.
+ */
+export type CreateMoocfiHandoffPayload = {
+  destination: MoocfiHandoffDestination
+  /**
+   * The language the caller is using courses in; see
+   * [`headless_lms_base::config::MoocfiConfiguration::localized_frontend_url`].
+   */
+  ui_language?: string | null
 }
 
 /**
@@ -2960,6 +3544,9 @@ export type CreditRegistrationAdminAction =
   | "dismiss_study_registry_conflict"
   | "dismiss_attention"
   | "add_note"
+  | "configure_external_credit_target"
+  | "pause_external_credit_target"
+  | "resume_external_credit_target"
 
 export type CreditRegistrationAdminActionRecord = {
   action: CreditRegistrationAdminAction
@@ -3035,6 +3622,7 @@ export type CreditRegistrationAdminActionTarget =
   | "student_number_verification_token"
   | "roster_schedule"
   | "study_registry_student_number_conflict"
+  | "external_credit_target"
 
 export type CreditRegistrationAlert = {
   /**
@@ -3090,7 +3678,13 @@ export type CreditRegistrationAlertSeverity = "info" | "warning" | "critical"
  * A dismissal made recently, for the "Dismissed recently" section.
  */
 export type CreditRegistrationAttentionDismissal = {
-  course_id: string
+  /**
+   * `None` on a mooc.fi registration.
+   */
+  course_id?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   credit_registration_id: string
   dismissed_at: string
@@ -3099,6 +3693,7 @@ export type CreditRegistrationAttentionDismissal = {
   dismissed_by_user_id: string
   dismissed_reasons: Array<CreditRegistrationAttentionReason>
   email?: string | null
+  external_credit_target_id?: string | null
   first_name?: string | null
   last_name?: string | null
   reason: string
@@ -3108,10 +3703,17 @@ export type CreditRegistrationAttentionDismissal = {
 export type CreditRegistrationAttentionItem = {
   attempt_count: number
   blocking_problem?: BlockingProblem | null
-  course_id: string
-  course_module_id: string
+  /**
+   * `None` on a mooc.fi registration, as is `course_module_id`.
+   */
+  course_id?: string | null
+  course_module_id?: string | null
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  course_or_target_id: string
   credit_registration_id: string
   /**
    * In full: this is the list support works from.
@@ -3234,6 +3836,7 @@ export type CreditRegistrationAttentionReason =
   | "verification_gave_up"
   | "repeatedly_not_registered"
   | "student_number_stuck"
+  | "report_back_overdue"
   | "flagged_by_pipeline"
 
 export type CreditRegistrationAttentionReasonCount = {
@@ -3291,6 +3894,10 @@ export type CreditRegistrationCourseConfigCheck = {
   message?: string | null
 }
 
+/**
+ * One row of the Courses tab: a course module, a mooc.fi code, or a mooc.fi target with no live
+ * codes.
+ */
 export type CreditRegistrationCourseStats = {
   /**
    * Of `success_count`, already in Sisu or with a better grade there.
@@ -3306,28 +3913,49 @@ export type CreditRegistrationCourseStats = {
    * which the stored verdict beside it cannot express on its own.
    */
   config_checked_at?: string | null
-  course_id: string
-  course_module_id: string
+  /**
+   * `None` for a mooc.fi code, as is `course_module_id`.
+   */
+  course_id?: string | null
+  course_module_id?: string | null
+  /**
+   * The module's name, or the mooc.fi code's.
+   */
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
+  /**
+   * The course, or the mooc.fi target.
+   */
+  course_or_target_id: string
+  /**
+   * The module's or mooc.fi code's id, which the Registrations list's `course_module_id` filter
+   * takes; a codeless target's own id.
+   */
+  credit_unit_id: string
   ects_credits?: number | null
   /**
    * Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
    * what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so
    * a module keeps a permanent gap against `registration_count` for the completions that predate
-   * the push path.
+   * the push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
+   * ones left out.
    */
   eligible_completion_count: number
   /**
    * Where a student with no usable enrolment is sent to enrol.
    */
   enrolment_link?: string | null
+  external_credit_target?: ExternalCreditTarget | null
+  external_credit_target_code?: ExternalCreditTargetCode | null
   failed_count: number
   in_flight_count: number
   last_listed_at?: string | null
   last_registered_at?: string | null
   /**
-   * The module's rows counted in Needs attention: the Registrations list with
+   * The row's registrations counted in Needs attention: the Registrations list with
    * `course_module_id` and `needs_attention=true` holds exactly these.
    */
   needs_attention_count: number
@@ -3745,6 +4373,11 @@ export type CreditRegistrationReconciliation = {
 }
 
 /**
+ * How a module's completions turn into credits.
+ */
+export type CreditRegistrationRoute = "platform" | "external" | "certificate_only"
+
+/**
  * Deployment-wide switches the credit registration views adapt to.
  */
 export type CreditRegistrationSettings = {
@@ -3784,10 +4417,13 @@ export type CreditRegistrationStateTotal = {
 
 export type CreditRegistrationStatsByCourse = {
   /**
-   * Modules whose current facts fail the check, which is the tab badge.
+   * Modules first, then mooc.fi codes.
+   */
+  credit_units: Array<CreditRegistrationCourseStats>
+  /**
+   * Modules and mooc.fi codes whose current facts fail the check, which is the tab badge.
    */
   misconfigured_count: number
-  modules: Array<CreditRegistrationCourseStats>
 }
 
 /**
@@ -4145,6 +4781,10 @@ export type EditedBlockStillExistsData = {
 }
 
 export type EmailData = {
+  /**
+   * The solved proof-of-work challenge, see [`crate::domain::proof_of_work`].
+   */
+  altcha: string
   email: string
   language: string
 }
@@ -4383,11 +5023,13 @@ export type EntityField =
   | "deadline"
   | "chapter_image_path"
   | "completion_policy"
+  | "exam_requirement"
+  | "exam_location_description"
   | "certification_enabled"
   | "uh_course_code"
   | "ects_credits"
   | "completion_registration_link_override"
-  | "completions_can_be_registered_to_sisu"
+  | "credit_registration_route"
   | "description"
   | "is_draft"
   | "is_test_mode"
@@ -4414,6 +5056,10 @@ export type EntityField =
   | "exercise_deadline"
   | "task_instructions"
   | "review_config"
+  | "exercise_tasks"
+  | "task_exercise_type"
+  | "task_private_spec"
+  | "task_repository_exercise"
 
 /**
  * A content entity and what people call it.
@@ -4473,6 +5119,11 @@ export type ExamEnrollment = {
   user_id: string
 }
 
+/**
+ * Whether passing a module requires an exam, and where it is held.
+ */
+export type ExamRequirement = "none" | "platform" | "examinarium" | "elsewhere"
+
 export type Exercise = {
   chapter_id?: string | null
   copied_from?: string | null
@@ -4496,6 +5147,25 @@ export type Exercise = {
   use_course_default_peer_or_self_review_config: boolean
 }
 
+/**
+ * A live share of an answer to an exercise, as listed to the course's staff.
+ */
+export type ExerciseAnswerShare = {
+  created_at: string
+  /**
+   * `false` for a paste, which is never graded.
+   */
+  is_graded: boolean
+  /**
+   * The token the shared view takes.
+   */
+  share_id: string
+  /**
+   * The student whose answer it is.
+   */
+  user_id: string
+}
+
 export type ExerciseAnswersInCourseRequiringAttentionCount = {
   chapter_id?: string | null
   count?: number | null
@@ -4517,6 +5187,22 @@ export type ExerciseChangeWarning = {
   to: ReviewConfigKind
 }
 
+/**
+ * Which exercises of this course lack counterparts (GET /exercise-counterparts).
+ */
+export type ExerciseCounterparts = {
+  /**
+   * Languages of the other language versions.
+   */
+  language_codes: Array<string>
+  /**
+   * Exercises lacking a counterpart in at least one of them, with the missing language codes.
+   */
+  missing_language_codes_by_exercise_id: {
+    [key: string]: Array<string>
+  }
+}
+
 export type ExerciseCsvExportTaskOption = {
   exercise_task_id: string
   exercise_type: string
@@ -4536,23 +5222,69 @@ export type ExerciseFieldOwner = {
    */
   exercise_name: string
   /**
-   * The task, for [`EntityField::TaskInstructions`].
+   * The task, for the `Task*` fields.
    */
   task_id?: string | null
 }
 
+/**
+ * An exercise of this course and its counterpart in each other course.
+ */
+export type ExerciseLinkSuggestion = {
+  counterparts: Array<SuggestedExerciseCounterpart>
+  reference: LanguageVersionExercise
+}
+
+/**
+ * A repository as teachers see it. Never carries the deploy key.
+ */
 export type ExerciseRepository = {
+  branch?: string | null
   course_id?: string | null
   error_message?: string | null
   exam_id?: string | null
+  /**
+   * Live exercise tasks that use one of the repository's exercises.
+   */
+  exercise_task_count: number
+  has_deploy_key: boolean
   id: string
+  last_sync_report?: ExerciseRepositorySyncReport | null
+  last_synced_at?: string | null
+  public_key?: string | null
   status: ExerciseRepositoryStatus
+  /**
+   * Syncs started since the last request or success, the running one included.
+   */
+  sync_attempts: number
   url: string
 }
 
 export type ExerciseRepositoryStatus = "Pending" | "Success" | "Failure"
 
+/**
+ * What a sync changed. Exercises are named `part/name`.
+ */
+export type ExerciseRepositorySyncReport = {
+  added: Array<string>
+  failed_exercise_tasks: Array<FailedExerciseTaskRefresh>
+  /**
+   * Gone from the repository but kept, because exercise tasks still use them.
+   */
+  missing_but_in_use: Array<string>
+  refreshed_exercise_task_count: number
+  removed: Array<string>
+  renamed: Array<RenamedRepositoryExercise>
+  updated: Array<string>
+}
+
 export type ExerciseRepositoryUpdate = {
+  branch?: string | null
+  /**
+   * Replaces the stored key pair when set; the stored pair is kept otherwise.
+   */
+  deploy_key?: string | null
+  public_key?: string | null
   url: string
 }
 
@@ -4680,15 +5412,16 @@ export type ExerciseSlideSubmissionInfo = {
 }
 
 /**
- * A shareable link to an existing exercise-slide submission. The `id` is the
- * unguessable token used in the shareable URL; a viewer resolves the token back
- * to the submission it points at.
+ * A shareable link to an exercise-slide submission or to an ungraded answer snapshot; exactly one
+ * of the two ids is set. The `id` is the unguessable token used in the shareable URL; a viewer
+ * resolves the token back to what it points at.
  */
 export type ExerciseSlideSubmissionShare = {
   created_at: string
   created_by: string
   deleted_at?: string | null
-  exercise_slide_submission_id: string
+  exercise_answer_snapshot_id?: string | null
+  exercise_slide_submission_id?: string | null
   id: string
   updated_at: string
 }
@@ -4791,6 +5524,106 @@ export type ExternalCourseOutput = {
   url: string
 }
 
+/**
+ * A mooc.fi course whose completions courses registers, under the course codes of its
+ * [`ExternalCreditTargetCode`](crate::external_credit_target_codes::ExternalCreditTargetCode)s.
+ */
+export type ExternalCreditTarget = {
+  created_at: string
+  /**
+   * The cutoff: completions dated at or after it are ours, earlier ones mooc.fi's pull path's.
+   */
+  delegated_at: string
+  deleted_at?: string | null
+  /**
+   * `None` keeps every phase away from the target.
+   */
+  enabled_at?: string | null
+  id: string
+  language_code: string
+  moocfi_course_checked_at?: string | null
+  /**
+   * The mooc.fi course the completions are stored on, never the slug.
+   */
+  moocfi_course_id: string
+  moocfi_course_slug: string
+  /**
+   * What mooc.fi last said; `None` until it has answered.
+   */
+  moocfi_has_certificate?: boolean | null
+  name: string
+  pause_reason?: string | null
+  paused_at?: string | null
+  paused_by_user_id?: string | null
+  updated_at: string
+}
+
+/**
+ * One course code of a mooc.fi target, and the completion tiers that earn it.
+ */
+export type ExternalCreditTargetCode = {
+  /**
+   * The course code `course_code_allowed` is a verdict on.
+   */
+  checked_course_code?: string | null
+  config_check_message?: string | null
+  config_checked_at?: string | null
+  consecutive_listing_failures: number
+  /**
+   * `None` means never checked, which is not the same as a failed check.
+   */
+  course_code_allowed?: boolean | null
+  course_code_rejection?: string | null
+  created_at: string
+  deleted_at?: string | null
+  ects_credits: number
+  enrolment_link?: string | null
+  /**
+   * Older codes an attainment of which counts as holding this one.
+   */
+  equivalent_course_codes: Array<string>
+  external_credit_target_id: string
+  grading: ExternalGrading
+  id: string
+  last_listed_at?: string | null
+  last_listing_attempted_at?: string | null
+  last_listing_error?: CreditRegistrationErrorCode | null
+  /**
+   * The lowest tier that earns the code; every higher tier earns it too. `None` for a code every
+   * completion earns, tiered or not.
+   */
+  minimum_tier?: number | null
+  /**
+   * What students see the credits called, such as the course and its level.
+   */
+  name: string
+  /**
+   * A code of the same target that must be in Sisu before this one is sent there.
+   */
+  prerequisite_code_id?: string | null
+  uh_course_code: string
+  updated_at: string
+}
+
+/**
+ * How a mooc.fi completion with no grade reads under a code.
+ */
+export type ExternalGrading = "pass_fail" | "numeric"
+
+/**
+ * How querying an external platform for the user's courses went.
+ */
+export type ExternalPlatformStatus = "loaded" | "not_queried" | "unavailable"
+
+/**
+ * An exercise task whose specs could not be derived again; it keeps its previous version.
+ */
+export type FailedExerciseTaskRefresh = {
+  error: string
+  exercise_task_id: string
+  repository_exercise: string
+}
+
 export type Feedback = {
   blocks: Array<FeedbackBlock>
   course_id: string
@@ -4877,6 +5710,14 @@ export type FieldValue =
   | {
       type: "completion_policy"
       value: CompletionPolicy
+    }
+  | {
+      type: "exam_requirement"
+      value: ExamRequirement
+    }
+  | {
+      type: "credit_registration_route"
+      value: CreditRegistrationRoute
     }
   | {
       type: "ai_policy"
@@ -4999,35 +5840,446 @@ export type JobInfo = {
   succeeded?: number | null
 }
 
+/**
+ * Why a course can't join the language versions.
+ */
+export type JoinBlockedReason = "already_language_version" | "language_already_present"
+
+/**
+ * A course that could join this course's language versions (GET /join-candidates).
+ */
+export type JoinCandidate = {
+  blocked_reason?: JoinBlockedReason | null
+  course: LanguageVersionCourse
+  /**
+   * Empty for plain search hits that don't look like translations.
+   */
+  reasons: Array<JoinCandidateReason>
+}
+
+/**
+ * Why a course looks like a translation of this course.
+ */
+export type JoinCandidateReason =
+  | "copied_from_this_course"
+  | "copied_from_same_course"
+  | "same_chapter_and_page_counts"
+  | "same_teachers"
+  | "created_on_same_day"
+  | "similar_name"
+
 export type JoinCourseWithJoinCodePayload = {
   join_code: string
 }
 
 /**
- * A ledger row the legacy study-registry ledger contradicts.
+ * What joining a course into this course's language versions would change
+ * (GET /join-preview/{joined_course_id}). Changes nothing.
+ */
+export type JoinLanguageVersionPreview = {
+  blocked_reason?: JoinBlockedReason | null
+  course: LanguageVersionCourse
+  /**
+   * Students whose data moves; send back in [JoinLanguageVersionRequest].
+   */
+  expected_student_count: number
+  language_versions: Array<LanguageVersionCourse>
+  /**
+   * The joined course's current other language versions, which it leaves. They stay language
+   * versions of each other and keep their students.
+   */
+  left_language_versions: Array<LanguageVersionCourse>
+  moved_data: Array<StudentDataCount>
+  /**
+   * Students enrolled both in the joined course and in a current version. Each keeps the
+   * version with the latest activity; the other enrolment setting is removed and logged.
+   */
+  students_in_both_count: number
+  unlinked_exercise_count: number
+  /**
+   * Pages and exercises of the joined course whose links to `left_language_versions` are
+   * removed.
+   */
+  unlinked_page_count: number
+}
+
+/**
+ * Body of POST /join.
+ */
+export type JoinLanguageVersionRequest = {
+  course_id: string
+  /**
+   * From the preview; the join is refused if the number changed meanwhile.
+   */
+  expected_student_count: number
+}
+
+export type JoinLanguageVersionResult = {
+  course_language_group_id: string
+  moved_data: Array<StudentDataCount>
+  /**
+   * Enrolment settings of students in both that were removed (and logged).
+   */
+  removed_enrolment_settings_count: number
+}
+
+/**
+ * A chapter of one language version. Chapters have no link of their own; they correspond by number.
+ */
+export type LanguageVersionChapter = {
+  chapter_number: number
+  course_id: string
+  id: string
+  name: string
+  page_count: number
+}
+
+/**
+ * A course in, or a candidate for, a course language group, with the counts the tool shows.
+ */
+export type LanguageVersionCourse = {
+  /**
+   * Whether the requesting user may edit this course; fixes involving it are disabled otherwise.
+   */
+  can_edit: boolean
+  /**
+   * Live chapters, pages and exercises.
+   */
+  chapter_count: number
+  course_language_group_id: string
+  created_at: string
+  exercise_count: number
+  id: string
+  is_draft: boolean
+  language_code: string
+  name: string
+  page_count: number
+  slug: string
+  /**
+   * Users whose enrolment settings point at this course. Counted only where the tool shows it:
+   * the report, join candidates and join and split previews.
+   */
+  student_count?: number | null
+}
+
+/**
+ * An exercise as the tool shows and matches it. Deleted exercises appear only in leftover links.
+ */
+export type LanguageVersionExercise = {
+  chapter_number?: number | null
+  course_id: string
+  exercise_language_group_id?: string | null
+  /**
+   * Distinct exercise service slugs of the exercise's tasks, e.g. `quizzes`.
+   */
+  exercise_types: Array<string>
+  id: string
+  is_deleted: boolean
+  language_code: string
+  name: string
+  page_id: string
+  page_title: string
+  /**
+   * 1-based position among the live exercises of the page.
+   */
+  position: number
+}
+
+/**
+ * A page as the tool shows and matches it. Deleted pages appear only in leftover links.
+ */
+export type LanguageVersionPage = {
+  chapter_id?: string | null
+  chapter_name?: string | null
+  /**
+   * `None` for pages outside chapters (e.g. the course front page).
+   */
+  chapter_number?: number | null
+  course_id: string
+  exercise_count: number
+  id: string
+  is_chapter_front_page: boolean
+  is_deleted: boolean
+  language_code: string
+  page_language_group_id?: string | null
+  /**
+   * 1-based position among the live pages of the chapter (or of the pages outside chapters).
+   */
+  position: number
+  title: string
+  url_path: string
+}
+
+/**
+ * One detected problem in a course language group.
+ */
+export type LanguageVersionProblem = {
+  dismissal?: ProblemDismissal | null
+  /**
+   * Changes whenever the rows behind the problem change, so a dismissed problem comes back.
+   */
+  fingerprint: string
+  /**
+   * Stable identity of the problem across checks, used for dismissals.
+   */
+  key: string
+  kind: LanguageVersionProblemKind
+  severity: LanguageVersionProblemSeverity
+}
+
+/**
+ * What is wrong, with the rows the fix dialog shows.
+ */
+export type LanguageVersionProblemKind =
+  | {
+      counterpart_course_id: string
+      course_id: string
+      kind: "missing_page_counterpart"
+      pages: Array<LanguageVersionPage>
+    }
+  | {
+      course_id: string
+      kind: "duplicate_pages_in_group"
+      /**
+       * Their counterparts in the other language versions.
+       */
+      linked_pages: Array<LanguageVersionPage>
+      /**
+       * The competing pages of `course_id`.
+       */
+      pages: Array<LanguageVersionPage>
+      /**
+       * The page to keep linked, if one stands out.
+       */
+      suggested_page_id?: string | null
+      suggestion_reason?: SuggestionReason | null
+    }
+  | {
+      foreign_course_name: string
+      foreign_page: LanguageVersionPage
+      kind: "foreign_course_link"
+      /**
+       * Counterparts within the language versions, which stay linked after the fix.
+       */
+      linked_pages: Array<LanguageVersionPage>
+      page: LanguageVersionPage
+    }
+  | {
+      counterpart: LanguageVersionExercise
+      exercise: LanguageVersionExercise
+      expected_page?: LanguageVersionPage | null
+      kind: "exercise_counterpart_on_other_page"
+    }
+  | {
+      course_id: string
+      exercise_count: number
+      kind: "unlinked_exercises"
+      /**
+       * How many of them have a suggested counterpart (GET /suggestions).
+       */
+      suggestion_count: number
+    }
+  | {
+      exercises: Array<LeftoverExerciseLink>
+      kind: "leftover_links"
+      pages: Array<LeftoverPageLink>
+    }
+  | {
+      course_id: string
+      exercises: Array<LanguageVersionExercise>
+      kind: "duplicate_exercises_in_group"
+      linked_exercises: Array<LanguageVersionExercise>
+    }
+  | {
+      candidates: Array<JoinCandidate>
+      kind: "likely_separate_language_versions"
+    }
+  | {
+      chapter_name: string
+      chapter_number: number
+      course_id: string
+      kind: "page_order_differs"
+      /**
+       * Only the pages whose position differs.
+       */
+      pages: Array<PagePositionDifference>
+    }
+  | {
+      kind: "chapter_count_differs"
+      missing_chapters: Array<MissingChapterNumbers>
+    }
+  | {
+      counterpart_course_id: string
+      course_id: string
+      kind: "page_in_other_chapter_number"
+      pages: Array<LinkedPagePair>
+    }
+  | {
+      counterpart_course_id: string
+      course_id: string
+      exercises: Array<LanguageVersionExercise>
+      kind: "missing_exercise_counterparts"
+    }
+
+/**
+ * How urgent a problem is; the report groups problems by this.
+ */
+export type LanguageVersionProblemSeverity = "affects_students" | "should_fix" | "check_intended"
+
+/**
+ * The result of checking a course language group (GET /report).
+ */
+export type LanguageVersionReport = {
+  /**
+   * False when the user lacks edit rights on some course; the UI then shows the report read-only.
+   */
+  can_edit_all_courses: boolean
+  checked_at: string
+  course_language_group_id: string
+  courses: Array<LanguageVersionCourse>
+  /**
+   * Courses with an open agent changeset, whose staged changes the fixes don't see.
+   */
+  courses_with_open_agent_changesets: Array<string>
+  /**
+   * Dismissed problems are included with `dismissal` set.
+   */
+  problems: Array<LanguageVersionProblem>
+}
+
+/**
+ * The language versions side by side, chapters matched by number and pages by their links
+ * (GET /structure).
+ */
+export type LanguageVersionStructure = {
+  /**
+   * Ordered by chapter number; pages outside chapters come first.
+   */
+  chapters: Array<StructureChapterRow>
+  courses: Array<LanguageVersionCourse>
+}
+
+/**
+ * A live exercise still linked to a deleted exercise.
+ */
+export type LeftoverExerciseLink = {
+  deleted_exercise: LanguageVersionExercise
+  exercise: LanguageVersionExercise
+}
+
+/**
+ * A live page still linked to a deleted page.
+ */
+export type LeftoverPageLink = {
+  deleted_page: LanguageVersionPage
+  page: LanguageVersionPage
+}
+
+/**
+ * A ledger row the legacy study-registry ledger, or for a mooc.fi row mooc.fi, contradicts.
  */
 export type LegacyLedgerDivergenceRow = {
-  course_id: string
-  course_module_completion_id: string
-  course_module_id: string
+  course_id?: string | null
+  /**
+   * `None` on a mooc.fi registration, as are the course and the module.
+   */
+  course_module_completion_id?: string | null
+  course_module_id?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   credit_registration_id: string
   email?: string | null
+  external_completion_id?: string | null
+  external_credit_target_id?: string | null
   first_name?: string | null
   last_name?: string | null
   /**
    * We registered it and the legacy ledger has no row of ours, so the teacher views and the pull
-   * stream still call the completion unregistered.
+   * stream still call the completion unregistered. Never set on a mooc.fi row.
    */
   mirror_missing: boolean
   /**
    * A registrar took the completion through the pull path while our pipeline had not finished
-   * with it: the shape a double registration would have.
+   * with it, or another organization registered a mooc.fi completion we had already submitted:
+   * the shape a double registration would have.
    */
   registered_by_a_registrar: boolean
   state: CreditRegistrationState
   state_entered_at: string
   user_id: string
+}
+
+/**
+ * Suggested counterparts for this course's pages and exercises (GET /suggestions).
+ */
+export type LinkSuggestions = {
+  ai_status: AiSuggestionStatus
+  /**
+   * The courses the suggestions cover: the language versions plus any requested candidates.
+   */
+  courses: Array<LanguageVersionCourse>
+  /**
+   * One row per exercise of this course. Matched within linked or suggested page pairs, so a
+   * row whose page pair the teacher changes may need a manual pick.
+   */
+  exercises: Array<ExerciseLinkSuggestion>
+  /**
+   * One row per page of this course, in structure order.
+   */
+  pages: Array<PageLinkSuggestion>
+  unmatched_exercises: Array<LanguageVersionExercise>
+  /**
+   * Pages of the other courses that no row links or suggests.
+   */
+  unmatched_pages: Array<LanguageVersionPage>
+}
+
+/**
+ * An exam of the course's organization that the module editor offers to link to the course.
+ */
+export type LinkableExam = {
+  ends_at?: string | null
+  /**
+   * How many more courses the exam is linked to, whose names the user may not see.
+   */
+  hidden_linked_course_count: number
+  id: string
+  /**
+   * The other courses the exam is linked to that the user may see; linking it here keeps
+   * those links.
+   */
+  linked_course_names: Array<string>
+  name: string
+  /**
+   * See [`LinkedExam::pass_mark`].
+   */
+  pass_mark?: number | null
+  starts_at?: string | null
+}
+
+/**
+ * An exam linked to the course, as the module editor lists it.
+ */
+export type LinkedExam = {
+  ends_at?: string | null
+  id: string
+  name: string
+  /**
+   * The points that complete the course automatically; `None` when the teacher adds the
+   * completions.
+   */
+  pass_mark?: number | null
+  starts_at?: string | null
+}
+
+/**
+ * Two linked pages.
+ */
+export type LinkedPagePair = {
+  counterpart: LanguageVersionPage
+  page: LanguageVersionPage
 }
 
 /**
@@ -5060,6 +6312,14 @@ export type LinkingEmailStatus = {
  * Whether the link a linking mail carries can still be opened.
  */
 export type LinkingMailLinkState = "usable" | "used" | "lapsed"
+
+/**
+ * One linking mail to a person: when it was claimed and what became of its send.
+ */
+export type LinkingMailSend = {
+  claimed_at: string
+  send_status?: EmailSendStatusReport | null
+}
 
 export type ManualCompletionPreview = {
   already_completed_users: Array<ManualCompletionPreviewUser>
@@ -5098,13 +6358,23 @@ export type Message =
 
 export type MessageRole = "assistant" | "user" | "developer" | "system"
 
+/**
+ * Chapter numbers a language version lacks.
+ */
+export type MissingChapterNumbers = {
+  chapter_numbers: Array<number>
+  course_id: string
+}
+
 export type ModelType = "GPTThinking" | "GPTNonThinking" | "GPTHardThinking" | "Mistral"
 
 export type ModifiedModule = {
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
-  completions_can_be_registered_to_sisu: boolean
+  credit_registration_route: CreditRegistrationRoute
   ects_credits?: number | null
+  exam_location_description?: string | null
+  exam_requirement: ExamRequirement
   id: string
   name?: string | null
   order_number: number
@@ -5124,6 +6394,175 @@ export type ModuleUpdates = {
   new_modules: Array<NewModule>
 }
 
+/**
+ * A course the user has progress or a completion on in the old mooc.fi.
+ */
+export type MoocFiCourseProgress = {
+  completed: boolean
+  course_id: string
+  exercise_progress?: MoocFiExerciseProgress | null
+  /**
+   * Links to the course's material, one per language version that has one.
+   */
+  material_links: Array<MoocFiMaterialLink>
+  max_points?: number | null
+  name: string
+  points?: number | null
+  /**
+   * tmc.mooc.fi courses that report their progress to this one.
+   */
+  tmc_mooc_fi_courses: Array<TmcMoocFiCourseProgress>
+}
+
+/**
+ * How many of an old mooc.fi course's exercises the user has attempted.
+ */
+export type MoocFiExerciseProgress = {
+  attempted_count: number
+  exercise_count: number
+}
+
+/**
+ * A link to one language version of an old mooc.fi course's material.
+ */
+export type MoocFiMaterialLink = {
+  /**
+   * The course's name in this language version.
+   */
+  course_name: string
+  /**
+   * As mooc.fi spells it, e.g. `fi_FI`.
+   */
+  language: string
+  url: string
+}
+
+/**
+ * One mooc.fi completion and what is happening to the credits its tier earns.
+ */
+export type MoocfiCompletionRegistration = {
+  completion_date: string
+  /**
+   * The student's saved reason for needing the credits rather than the certificate.
+   */
+  credit_justification?: string | null
+  /**
+   * One per course code the tier earns, lowest minimum tier first, each registered on its own.
+   * Empty when the tier earns none. A code the tier no longer earns, or one since deleted, is
+   * listed while it has a ledger row, so credits already registered do not vanish.
+   */
+  credit_units: Array<MoocfiCreditUnitRegistration>
+  moocfi_completion_id: string
+  /**
+   * Whether the student may take mooc.fi's certificate instead of credits. True while mooc.fi's
+   * answer is unknown: its certificate page copes with a course that has none.
+   */
+  offers_certificate: boolean
+  student_facing_status?: StudentFacingCreditRegistrationStatus | null
+  tier?: number | null
+}
+
+/**
+ * Why a completion is or is not registered under a code through courses.
+ */
+export type MoocfiCompletionStatus =
+  | "registering_on_courses"
+  | "registration_paused"
+  | "before_cutoff"
+  | "not_eligible"
+  | "registered_on_moocfi"
+  | "equivalent_registered"
+  | "removed_from_moocfi"
+
+/**
+ * A mooc.fi course's name and registration page, for pages that only link back to it.
+ */
+export type MoocfiCourseLink = {
+  /**
+   * `None` when no target is configured for the course, as is the URL.
+   */
+  course_name?: string | null
+  moocfi_course_url?: string | null
+}
+
+/**
+ * What the registration page shows for one mooc.fi course.
+ */
+export type MoocfiCreditRegistrations = {
+  /**
+   * Newest first.
+   */
+  completions: Array<MoocfiCompletionRegistration>
+  /**
+   * `None` when no target is configured for the course.
+   */
+  course_name?: string | null
+  /**
+   * False when mooc.fi could not be asked just now, so `completions` is only what was stored
+   * earlier and the page should offer to try again.
+   */
+  is_up_to_date: boolean
+  moocfi_course_id: string
+  /**
+   * The course's registration page on mooc.fi, for links back.
+   */
+  moocfi_course_url?: string | null
+  /**
+   * The page must show it: a handoff signs in whichever account the TMC token belongs to.
+   */
+  signed_in_email: string
+}
+
+/**
+ * A study-registry course a completion registers as.
+ */
+export type MoocfiCreditUnit = {
+  ects_credits: number
+  /**
+   * Where an Open University student enrols.
+   */
+  enrolment_link?: string | null
+  external_credit_target_code_id: string
+  /**
+   * The name students see for these credits.
+   */
+  name: string
+  uh_course_code: string
+}
+
+/**
+ * One course code of a completion and what is happening to its credits.
+ */
+export type MoocfiCreditUnitRegistration = {
+  /**
+   * The live ledger row, once the pipeline has created one.
+   */
+  credit_registration_id?: string | null
+  credit_unit: MoocfiCreditUnit
+  /**
+   * Set once courses has taken the completion up under this code.
+   */
+  external_completion_id?: string | null
+  /**
+   * The name of the code that must be registered before this one is sent to Sisu.
+   */
+  prerequisite_name?: string | null
+  status: MoocfiCompletionStatus
+  student_facing_status?: StudentFacingCreditRegistrationStatus | null
+}
+
+export type MoocfiHandoff = {
+  /**
+   * Open it with a full navigation: the token is in the fragment, which mooc.fi's page reads.
+   */
+  redirect_url: string
+}
+
+/**
+ * Where on mooc.fi a handoff sends the student; mooc.fi maps it to its own path.
+ */
+export type MoocfiHandoffDestination = "certificate"
+
 export type MyCourse = Course & {
   /**
    * Whether the course can be hidden from the "My courses" list. False for courses the user has
@@ -5136,7 +6575,6 @@ export type MyCourse = Course & {
  * What the caller wrote about needing the credits rather than a certificate.
  */
 export type MyCreditJustification = {
-  course_module_completion_id: string
   justification: string
   updated_at: string
 }
@@ -5145,11 +6583,17 @@ export type MyCreditRegistration = {
   attempt_number: number
   can_request_enrolment_recheck: boolean
   completion_date: string
-  course_id: string
-  course_module_id: string
+  /**
+   * `None` on a mooc.fi registration, as are the slug and the module.
+   */
+  course_id?: string | null
+  course_module_id?: string | null
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the mooc.fi course's.
+   */
   course_name: string
-  course_slug: string
+  course_slug?: string | null
   credits?: number | null
   ects_credits?: number | null
   /**
@@ -5168,6 +6612,10 @@ export type MyCreditRegistration = {
   enrolment_link?: string | null
   enrolment_realisation_name?: string | null
   error_code?: CreditRegistrationErrorCode | null
+  /**
+   * Set on a mooc.fi registration only, as is `moocfi_course_id`.
+   */
+  external_completion_id?: string | null
   grade_id?: string | null
   /**
    * Names the scale `grade_id` is on, without which "1" reads as a one out of five when it means
@@ -5180,6 +6628,10 @@ export type MyCreditRegistration = {
    */
   is_processing_in_sisu: boolean
   linking_email?: LinkingEmailStatus | null
+  /**
+   * The mooc.fi course whose registration page shows this registration.
+   */
+  moocfi_course_id?: string | null
   next_attempt_at: string
   notification_email?: NotificationEmailStatus | null
   progress?: StudentRegistrationProgress | null
@@ -5212,11 +6664,12 @@ export type MyCreditRegistration = {
 }
 
 /**
- * The live registration for one course module, with the attempts a newer one replaced.
+ * The live registration for one course module or mooc.fi completion, with the attempts a newer one
+ * replaced.
  */
-export type MyCreditRegistrationForCourseModule = {
+export type MyCreditRegistrationForSubject = {
   /**
-   * The module's other rows, newest completion first. Shown because the study registry may hold an
+   * The other rows, newest completion first. Shown because the study registry may hold an
    * earlier attempt's attainment as well as the current one's.
    */
   earlier_attempts: Array<MyCreditRegistration>
@@ -5224,7 +6677,8 @@ export type MyCreditRegistrationForCourseModule = {
 }
 
 /**
- * The caller's answer about where they enrol one module, and whether it can still be changed.
+ * The caller's answer about where they enrol for one completion, and whether it can still be
+ * changed.
  */
 export type MyEnrolmentRoute = {
   /**
@@ -5234,13 +6688,51 @@ export type MyEnrolmentRoute = {
    */
   can_change: boolean
   certificate_chosen_at?: string | null
-  course_module_completion_id: string
   enrolment_confirmed_at?: string | null
   has_finnish_personal_identity_code?: boolean | null
   identification?: CreditRegistrationIdentification | null
   need?: CreditRegistrationNeed | null
   need_after_reconsider?: CreditRegistrationNeed | null
   route?: CreditRegistrationEnrolmentRoute | null
+  /**
+   * The course module completion or mooc.fi completion the answer is for.
+   */
+  subject_id: string
+}
+
+/**
+ * One course code of the caller's mooc.fi completion.
+ */
+export type MyMoocfiCodeRegistration = {
+  /**
+   * The code's own copy of the answers; a write goes to every code whose answers can still
+   * change.
+   */
+  enrolment_route: MyEnrolmentRoute
+  external_completion_id: string
+  registration?: MyCreditRegistration | null
+}
+
+/**
+ * The caller's registration of one mooc.fi completion under every course code it registers
+ * under, which the registration page reads as one.
+ */
+export type MyMoocfiCompletionRegistration = {
+  /**
+   * One per code the completion registers under, lowest minimum tier first.
+   */
+  codes: Array<MyMoocfiCodeRegistration>
+  /**
+   * The replaced attempts under every code.
+   */
+  earlier_attempts: Array<MyCreditRegistration>
+  /**
+   * The answers the steps show: the first code's whose answers can still change, else the first
+   * code's.
+   */
+  enrolment_route: MyEnrolmentRoute
+  moocfi_completion_id: string
+  registration?: MyCreditRegistration | null
 }
 
 export type MyStudies = {
@@ -5310,12 +6802,12 @@ export type MyStudiesCourseModule = {
    * manually or sets no attempt threshold.
    */
   attempted_exercises_required?: number | null
-  /**
-   * False when a teacher grades the module, in which case neither threshold says anything about
-   * completing it.
-   */
-  automatic_completion: boolean
   completion?: MyStudiesCompletion | null
+  /**
+   * The thresholds say something only for `by_requirements`, and for `by_exam`, where they
+   * qualify the student to take the exam rather than complete the module.
+   */
+  completion_method: CompletionMethod
   course_module_id: string
   ects_credits?: number | null
   /**
@@ -5328,10 +6820,6 @@ export type MyStudiesCourseModule = {
    */
   name?: string | null
   order_number: number
-  /**
-   * When true, the thresholds qualify the student to sit an exam rather than complete the module.
-   */
-  requires_exam: boolean
   /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
@@ -5412,13 +6900,21 @@ export type NameReplacement = {
  */
 export type NeverEnteredCompletion = {
   completion_date: string
-  course_id: string
-  course_module_completion_id: string
-  course_module_id: string
+  course_id?: string | null
+  /**
+   * `None` for a mooc.fi completion, as are the course and the module.
+   */
+  course_module_completion_id?: string | null
+  course_module_id?: string | null
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   created_at: string
   email?: string | null
+  external_completion_id?: string | null
+  external_credit_target_id?: string | null
   first_name?: string | null
   last_name?: string | null
   /**
@@ -5522,11 +7018,12 @@ export type NewExam = {
 }
 
 export type NewExerciseRepository = {
+  branch?: string | null
   course_id?: string | null
   deploy_key?: string | null
   exam_id?: string | null
-  git_url: string
   public_key?: string | null
+  url: string
 }
 
 export type NewExternalCourse = {
@@ -5545,8 +7042,10 @@ export type NewModule = {
   chapters: Array<string>
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
-  completions_can_be_registered_to_sisu: boolean
+  credit_registration_route: CreditRegistrationRoute
   ects_credits?: number | null
+  exam_location_description?: string | null
+  exam_requirement: ExamRequirement
   name: string
   order_number: number
   uh_course_code?: string | null
@@ -5574,6 +7073,14 @@ export type NewPage = {
   hidden: boolean
   title: string
   url_path: string
+}
+
+/**
+ * Body of POST /dismissals: marks a problem, as reported, as intended.
+ */
+export type NewProblemDismissal = {
+  fingerprint: string
+  problem_key: string
 }
 
 export type NewRegrading = {
@@ -5641,6 +7148,17 @@ export type OAuthGrant = {
    */
   last_used_at?: string | null
   scopes: Array<string>
+}
+
+/**
+ * The user's courses on the old version of the platform. Every course appears once: a tmc.mooc.fi
+ * course that reports to an old mooc.fi course is listed under that mooc.fi course.
+ */
+export type OldVersionProgress = {
+  mooc_fi: Array<MoocFiCourseProgress>
+  mooc_fi_status: ExternalPlatformStatus
+  tmc_mooc_fi: Array<TmcMoocFiCourseProgress>
+  tmc_mooc_fi_status: ExternalPlatformStatus
 }
 
 export type OrgExam = {
@@ -5760,6 +7278,28 @@ export type PageInfo = {
 }
 
 /**
+ * A page of this course and its counterpart in each other course.
+ */
+export type PageLinkSuggestion = {
+  /**
+   * One entry per other course.
+   */
+  counterparts: Array<SuggestedPageCounterpart>
+  reference: LanguageVersionPage
+}
+
+/**
+ * A page whose position differs from its counterparts' position.
+ */
+export type PagePositionDifference = {
+  page: LanguageVersionPage
+  /**
+   * The position its counterparts have in the other language versions.
+   */
+  reference_position: number
+}
+
+/**
  * What the preview of a staged page, or of a published one, renders.
  */
 export type PagePreview = {
@@ -5865,8 +7405,14 @@ export type PageAccountLinkingEmailRow = {
     claimed_at: string
     claimed_by_email?: string | null
     claimed_by_user_id?: string | null
-    course_id: string
+    /**
+     * The course's name, or "mooc.fi: " and the target's name.
+     */
     course_name: string
+    /**
+     * The course or mooc.fi target the mail was sent for.
+     */
+    course_or_target_id: string
     /**
      * In full: support finds a student's mail by it.
      */
@@ -5900,14 +7446,26 @@ export type PageAdminCreditRegistrationRow = {
     attention_reasons: Array<CreditRegistrationAttentionReason>
     attention_standing?: AttentionStanding | null
     completion_date: string
-    course_id: string
-    course_instance_id: string
-    course_module_completion_id: string
-    course_module_id: string
+    /**
+     * `None` on a mooc.fi registration, as are the module, instance and course module completion.
+     */
+    course_id?: string | null
+    course_instance_id?: string | null
+    course_module_completion_id?: string | null
+    course_module_id?: string | null
     course_module_name?: string | null
+    /**
+     * The course's name, or "mooc.fi: " and the target's name.
+     */
     course_name: string
+    course_or_target_id: string
     created_at: string
     credits?: number | null
+    /**
+     * The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later
+     * edit.
+     */
+    current_uh_course_code?: string | null
     /**
      * In full: masking it would leave support unable to answer the question they were asked.
      */
@@ -5921,6 +7479,11 @@ export type PageAdminCreditRegistrationRow = {
     enrolment_checks_stopped_at?: string | null
     enrolment_route?: CreditRegistrationEnrolmentRoute | null
     error_code?: CreditRegistrationErrorCode | null
+    external_completion_id?: string | null
+    /**
+     * Set on a mooc.fi registration only, as is `external_completion_id`.
+     */
+    external_credit_target_id?: string | null
     first_name?: string | null
     grade_id?: string | null
     grade_scale_id?: string | null
@@ -5983,6 +7546,9 @@ export type PageAdminCreditRegistrationRow = {
     superseded_by_id?: string | null
     terminal_at?: string | null
     timeline_step: TimelineStep
+    /**
+     * The code submitted, frozen with `student_number`.
+     */
     uh_course_code?: string | null
     user_id: string
     /**
@@ -6207,6 +7773,26 @@ export type PeerReviewWithQuestionsAndAnswers = {
 }
 
 /**
+ * Which account a pending continuation would sign in, beside whoever is signed in now.
+ */
+export type PendingMoocfiHandoff = {
+  /**
+   * The handoff account's email, in full: the student confirms by recognising it, and only the
+   * browser the handoff was minted for, from its IP, gets this far.
+   */
+  email: string
+  moocfi_course_id: string
+  /**
+   * The registration page to open once the right account is signed in.
+   */
+  redirect_path: string
+  /**
+   * When `Same`, the continuation is already spent: open `redirect_path`.
+   */
+  signed_in_account: SignedInAccount
+}
+
+/**
  * Live `pending` rows per blocker, for the admin dashboard and the account-linking page.
  */
 export type PendingReasonCounts = {
@@ -6215,13 +7801,19 @@ export type PendingReasonCounts = {
   student_number_count: number
 }
 
+/**
+ * A role granted to an email address that is not verified yet. See [`activate_for_user`].
+ */
 export type PendingRole = {
   course_id?: string | null
   course_instance_id?: string | null
   created_at: string
   deleted_at?: string | null
+  exam_id?: string | null
   expires_at: string
   id: string
+  is_global: boolean
+  organization_id?: string | null
   role: UserRole
   updated_at: string
   user_email: string
@@ -6341,6 +7933,24 @@ export type PreviewPageLink = {
 export type PreviewReference = {
   citation_key: string
   reference: string
+}
+
+/**
+ * A problem the teacher marked as intended.
+ */
+export type ProblemDismissal = {
+  created_at: string
+  created_by: string
+  fingerprint: string
+  problem_key: string
+}
+
+/**
+ * The user's courses grouped by platform. Every course appears once: a tmc.mooc.fi course that
+ * reports to an old mooc.fi course is listed under that mooc.fi course.
+ */
+export type ProgressByPlatform = OldVersionProgress & {
+  courses_mooc_fi: Array<CoursesMoocFiCourseProgress>
 }
 
 export type ProposalStatus = "Pending" | "Accepted" | "Rejected"
@@ -6465,12 +8075,19 @@ export type ReasoningEffortLevel = "none" | "minimal" | "low" | "medium" | "high
  * onwards.
  */
 export type ReconciliationRegistration = {
-  course_id: string
-  course_module_id: string
+  /**
+   * `None` on a mooc.fi registration, as is `course_module_id`.
+   */
+  course_id?: string | null
+  course_module_id?: string | null
   course_module_name?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   credit_registration_id: string
   email?: string | null
+  external_credit_target_id?: string | null
   first_name?: string | null
   last_name?: string | null
   registered_at?: string | null
@@ -6509,6 +8126,23 @@ export type RegradingSubmissionInfo = {
   grading_before_regrading: ExerciseTaskGrading
 }
 
+/**
+ * Body of POST /remove-leftover-links: the deleted pages and exercises whose links to remove.
+ */
+export type RemoveLeftoverLinksRequest = {
+  deleted_exercise_ids: Array<string>
+  deleted_page_ids: Array<string>
+}
+
+export type RemoveLeftoverLinksResult = {
+  removed_count: number
+}
+
+export type RenamedRepositoryExercise = {
+  from: string
+  to: string
+}
+
 export type ReportReason = "Spam" | "HarmfulContent" | "AiGenerated"
 
 export type RequestCreditRegistrationEnrolmentRecheckResult = {
@@ -6518,7 +8152,11 @@ export type RequestCreditRegistrationEnrolmentRecheckResult = {
   recheck_started: boolean
 }
 
-export type RequestEmailVerificationOutcome = "queued" | "already_verified" | "recently_sent"
+export type RequestEmailVerificationOutcome =
+  | "queued"
+  | "already_verified"
+  | "recently_sent"
+  | "daily_limit_reached"
 
 export type RequestEmailVerificationPayload = {
   /**
@@ -6736,6 +8374,10 @@ export type RiskReason =
       exercise_id: string
     }
   | {
+      code: "exercise_tasks_changed_with_submissions"
+      exercise_id: string
+    }
+  | {
       code: "page_with_submissions_removed"
     }
   | {
@@ -6857,19 +8499,6 @@ export type SetCourseDesignerAssistantRequest = {
   course_designer_assistant: boolean
 }
 
-export type SetCourseDesignerSectionStatusRequest = {
-  /**
-   * Blank or `null` stores no comment.
-   */
-  comment?: string | null
-  /**
-   * Stable key defined by the frontend form, e.g. `design.learning_goals`. At most 255 characters.
-   */
-  section_key: string
-  stage: CourseDesignerStage
-  status: CourseDesignerSectionStatus
-}
-
 export type SetCourseDesignerTaskAssigneeRequest = {
   /**
    * A current plan member, or `null` to unassign.
@@ -6903,15 +8532,147 @@ export type SetWeeklyDigestSubscriptionRequest = {
   receives_weekly_digest: boolean
 }
 
+/**
+ * What a share-link holder is shown: the shared answer, without the model solution or anything
+ * that identifies the student.
+ */
+export type SharedSubmissionInfo = {
+  created_at: string
+  exercise: Exercise
+  /**
+   * The course material page the exercise is on; `None` for an exam exercise.
+   */
+  exercise_page_url?: string | null
+  /**
+   * `false` for a paste or backup snapshot, which is stored but never graded.
+   */
+  is_graded: boolean
+  tasks: Array<CourseMaterialExerciseTask>
+}
+
+export type SignedInAccount = "same" | "different" | "none"
+
 export type SisuDescriptionResponse = {
   audience: Array<string>
   course_description: string
   modules: Array<Module>
 }
 
+/**
+ * What removing a course from the language versions would change
+ * (GET /split-preview/{split_course_id}). Changes nothing.
+ */
+export type SplitLanguageVersionPreview = {
+  course: LanguageVersionCourse
+  /**
+   * Students whose data moves with the course; send back in [SplitLanguageVersionRequest].
+   */
+  expected_student_count: number
+  moved_data: Array<StudentDataCount>
+  remaining_courses: Array<LanguageVersionCourse>
+  unlinked_exercise_count: number
+  unlinked_page_count: number
+}
+
+/**
+ * Body of POST /split.
+ */
+export type SplitLanguageVersionRequest = {
+  course_id: string
+  expected_student_count: number
+}
+
+export type SplitLanguageVersionResult = {
+  /**
+   * The new group of the split-off course.
+   */
+  course_language_group_id: string
+  unlinked_exercise_count: number
+  unlinked_page_count: number
+}
+
 export type StreamEventError = {
   details?: string | null
   message: string
+}
+
+/**
+ * One chapter number across the language versions.
+ */
+export type StructureChapterRow = {
+  /**
+   * `None` for the pages outside chapters.
+   */
+  chapter_number?: number | null
+  /**
+   * The chapter of each language version that has this number.
+   */
+  chapters: Array<LanguageVersionChapter>
+  /**
+   * Ordered by the position in this course, then the others.
+   */
+  rows: Array<StructurePageRow>
+}
+
+/**
+ * An exercise in the structure comparison.
+ */
+export type StructureExercise = {
+  exercise: LanguageVersionExercise
+  /**
+   * Whether it is on another page than the row's page of its course.
+   */
+  is_on_other_page: boolean
+}
+
+/**
+ * Linked exercises, at most one per language version.
+ */
+export type StructureExerciseRow = {
+  exercises: Array<StructureExercise>
+}
+
+/**
+ * Something the structure comparison highlights on a page.
+ */
+export type StructureNote =
+  | {
+      kind: "different_position"
+      reference_position: number
+    }
+  | {
+      kind: "in_other_chapter_number"
+      reference_chapter_number: number
+    }
+  | {
+      kind: "duplicate_in_group"
+      other_page_id: string
+    }
+  | {
+      kind: "foreign_course_link"
+    }
+  | {
+      exercise_count: number
+      kind: "exercises_on_other_page"
+    }
+
+/**
+ * A page in the structure comparison.
+ */
+export type StructurePage = {
+  notes: Array<StructureNote>
+  page: LanguageVersionPage
+}
+
+/**
+ * Linked pages, at most one per language version. A course without a page here has none.
+ */
+export type StructurePageRow = {
+  /**
+   * Exercises of these pages, linked ones on the same row.
+   */
+  exercise_rows: Array<StructureExerciseRow>
+  pages: Array<StructurePage>
 }
 
 /**
@@ -6927,6 +8688,23 @@ export type StuckThresholds = {
   stuck_submitting_secs: number
 }
 
+export type StudentDataCount = {
+  count: number
+  kind: StudentDataKind
+}
+
+/**
+ * Kinds of per-course-group student data that join and split move.
+ */
+export type StudentDataKind =
+  | "enrolment_settings"
+  | "hidden_from_my_courses"
+  | "completions"
+  | "marketing_consents"
+  | "ai_notice_acknowledgements"
+  | "mailing_list_access_tokens"
+  | "mailchimp_tags"
+
 /**
  * The stage a student sees.
  */
@@ -6936,6 +8714,7 @@ export type StudentFacingCreditRegistrationStatus =
   | "looking_for_enrolment"
   | "needs_enrolment"
   | "waiting_for_course_setup"
+  | "waiting_for_prerequisite"
   | "sending"
   | "waiting_for_sisu"
   | "registered"
@@ -7052,6 +8831,60 @@ export type StudyRegistryStudentNumberConflict = {
 }
 
 /**
+ * The current or suggested counterpart of an exercise in one course.
+ */
+export type SuggestedExerciseCounterpart = {
+  /**
+   * Other exercises on the counterpart page, for "Choose another exercise".
+   */
+  alternatives: Array<LanguageVersionExercise>
+  course_id: string
+  exercise?: LanguageVersionExercise | null
+  is_linked: boolean
+  /**
+   * The linked exercise is not on the counterpart of the reference's page.
+   */
+  is_on_other_page: boolean
+  reason?: SuggestionReason | null
+  sureness?: SuggestionSureness | null
+}
+
+/**
+ * The current or suggested counterpart of a page in one course.
+ */
+export type SuggestedPageCounterpart = {
+  /**
+   * Other pages of the course in the same chapter number, for "Choose another page".
+   */
+  alternatives: Array<LanguageVersionPage>
+  course_id: string
+  /**
+   * Already linked; nothing to accept.
+   */
+  is_linked: boolean
+  page?: LanguageVersionPage | null
+  reason?: SuggestionReason | null
+  sureness?: SuggestionSureness | null
+}
+
+/**
+ * Why the tool suggests a counterpart.
+ */
+export type SuggestionReason =
+  | "already_linked"
+  | "copy_history"
+  | "same_position_and_exercise_count"
+  | "same_position"
+  | "same_position_and_exercise_types"
+  | "ai"
+  | "ai_and_position"
+
+/**
+ * How sure a suggestion is.
+ */
+export type SuggestionSureness = "very_sure" | "likely" | "unsure" | "ai_suggestion"
+
+/**
  * What Suotar did with one row of a request.
  */
 export type SuotarAnswer = "answered" | "unanswered" | "refused"
@@ -7065,7 +8898,7 @@ export type SuotarApiCallDetails = {
   events: Array<SuotarApiCallEvent>
   ledger_references: Array<SuotarApiCallLedgerReference>
   /**
-   * Scrubbed and truncated when it was written; never un-scrubbed for display.
+   * Sampled when it was written.
    */
   request_body_sample?: unknown
   response_body_sample?: unknown
@@ -7078,7 +8911,7 @@ export type SuotarApiCallEvent = {
   created_at: string
   credit_registration_id: string
   /**
-   * The `{request, response}` pair for this one item, scrubbed at write time.
+   * The `{request, response}` pair for this one item.
    */
   details?: unknown
   error_code?: CreditRegistrationErrorCode | null
@@ -7097,11 +8930,18 @@ export type SuotarApiCallEvent = {
  * for the redacted body: the identifiers are here, beside the item they belong to.
  */
 export type SuotarApiCallLedgerReference = {
-  course_id: string
+  /**
+   * `None` on a mooc.fi registration.
+   */
+  course_id?: string | null
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
   course_name: string
   credit_registration_id: string
   email?: string | null
   error_code?: CreditRegistrationErrorCode | null
+  external_credit_target_id?: string | null
   first_name?: string | null
   last_name?: string | null
   /**
@@ -7351,6 +9191,22 @@ export type TimelineStep =
   | "no_longer_registrable"
 
 /**
+ * A course the user has submissions or awarded points on in tmc.mooc.fi.
+ */
+export type TmcMoocFiCourseProgress = {
+  /**
+   * Number of points awarded, not a score.
+   */
+  awarded_points: number
+  name: string
+  submissions: number
+  /**
+   * The course's page on tmc.mooc.fi, when it has one.
+   */
+  url?: string | null
+}
+
+/**
  * A category of chatbot tools a configuration can choose to offer the LLM. Independent of the
  * chatbot crate's per-tool `ToolPermission` check: a category answers "does this chatbot offer
  * this kind of tool", not "may this caller use it".
@@ -7504,16 +9360,13 @@ export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
   /**
-   * False when a teacher grades the module, in which case neither threshold applies.
+   * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
+   * the user to take the exam that completion also needs.
    */
-  automatic_completion: boolean
+  completion_method: CompletionMethod
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
-  /**
-   * When true, the thresholds only qualify the user to sit an exam that completion also needs.
-   */
-  requires_exam: boolean
   score_given: number
   score_maximum?: number | null
   score_required?: number | null
@@ -7593,6 +9446,9 @@ export type UserIdsPayload = {
   user_ids: Array<string>
 }
 
+/**
+ * The profile form as both frontends submit it.
+ */
 export type UserInfoPayload = {
   country: string
   email: string
@@ -8008,6 +9864,28 @@ export type GetCertificateByVerificationIdResponses = {
    */
   200: unknown
 }
+
+export type GetCertificateDetailsByVerificationIdData = {
+  body?: never
+  path: {
+    /**
+     * Certificate verification id
+     */
+    certificate_verification_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/certificates/{certificate_verification_id}/details"
+}
+
+export type GetCertificateDetailsByVerificationIdResponses = {
+  /**
+   * Certificate details
+   */
+  200: CertificateDetails
+}
+
+export type GetCertificateDetailsByVerificationIdResponse =
+  GetCertificateDetailsByVerificationIdResponses[keyof GetCertificateDetailsByVerificationIdResponses]
 
 export type CreateChapterData = {
   body: NewChapter
@@ -9297,6 +11175,28 @@ export type GetCourseModuleUserCompletionResponses = {
 export type GetCourseModuleUserCompletionResponse =
   GetCourseModuleUserCompletionResponses[keyof GetCourseModuleUserCompletionResponses]
 
+export type CreateCourseFromCourseDesignerPlanData = {
+  body: CreateCourseFromPlanRequest
+  path: {
+    /**
+     * Plan id
+     */
+    plan_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/course-plan-courses/{plan_id}"
+}
+
+export type CreateCourseFromCourseDesignerPlanResponses = {
+  /**
+   * Created course
+   */
+  200: Course
+}
+
+export type CreateCourseFromCourseDesignerPlanResponse =
+  CreateCourseFromCourseDesignerPlanResponses[keyof CreateCourseFromCourseDesignerPlanResponses]
+
 export type GetCourseDesignerPlansData = {
   body?: never
   path?: never
@@ -9330,6 +11230,23 @@ export type CreateCourseDesignerPlanResponses = {
 
 export type CreateCourseDesignerPlanResponse =
   CreateCourseDesignerPlanResponses[keyof CreateCourseDesignerPlanResponses]
+
+export type GetCourseDesignerSupportAssistantChatbotsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/course-plans/support/assistant-chatbots"
+}
+
+export type GetCourseDesignerSupportAssistantChatbotsResponses = {
+  /**
+   * Chatbots that belong to a course
+   */
+  200: Array<CourseChatbotOption>
+}
+
+export type GetCourseDesignerSupportAssistantChatbotsResponse =
+  GetCourseDesignerSupportAssistantChatbotsResponses[keyof GetCourseDesignerSupportAssistantChatbotsResponses]
 
 export type GetCourseDesignerSupportPlansData = {
   body?: never
@@ -9536,28 +11453,6 @@ export type SendCourseDesignerAssistantToolResponseResponses = {
 export type SendCourseDesignerAssistantToolResponseResponse =
   SendCourseDesignerAssistantToolResponseResponses[keyof SendCourseDesignerAssistantToolResponseResponses]
 
-export type CreateCourseFromCourseDesignerPlanData = {
-  body: CreateCourseFromPlanRequest
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/course"
-}
-
-export type CreateCourseFromCourseDesignerPlanResponses = {
-  /**
-   * Created course
-   */
-  200: Course
-}
-
-export type CreateCourseFromCourseDesignerPlanResponse =
-  CreateCourseFromCourseDesignerPlanResponses[keyof CreateCourseFromCourseDesignerPlanResponses]
-
 export type GetCoursePlanMembersData = {
   body?: never
   path: {
@@ -9715,50 +11610,6 @@ export type CreateCourseDesignerScheduleSuggestionResponses = {
 
 export type CreateCourseDesignerScheduleSuggestionResponse =
   CreateCourseDesignerScheduleSuggestionResponses[keyof CreateCourseDesignerScheduleSuggestionResponses]
-
-export type GetCourseDesignerSectionStatusesData = {
-  body?: never
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses"
-}
-
-export type GetCourseDesignerSectionStatusesResponses = {
-  /**
-   * Section statuses
-   */
-  200: Array<CourseDesignerPlanSectionStatus>
-}
-
-export type GetCourseDesignerSectionStatusesResponse =
-  GetCourseDesignerSectionStatusesResponses[keyof GetCourseDesignerSectionStatusesResponses]
-
-export type SetCourseDesignerSectionStatusData = {
-  body: SetCourseDesignerSectionStatusRequest
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses"
-}
-
-export type SetCourseDesignerSectionStatusResponses = {
-  /**
-   * Saved section status
-   */
-  200: CourseDesignerPlanSectionStatus
-}
-
-export type SetCourseDesignerSectionStatusResponse =
-  SetCourseDesignerSectionStatusResponses[keyof SetCourseDesignerSectionStatusResponses]
 
 export type AdvanceCourseDesignerStageData = {
   body?: never
@@ -10214,6 +12065,28 @@ export type SetCourseChatbotAsNonDefaultResponses = {
 export type SetCourseChatbotAsNonDefaultResponse =
   SetCourseChatbotAsNonDefaultResponses[keyof SetCourseChatbotAsNonDefaultResponses]
 
+export type GetCourseCompletionOverviewData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/completion-overview"
+}
+
+export type GetCourseCompletionOverviewResponses = {
+  /**
+   * How students complete the course and get its credits
+   */
+  200: CourseCompletionOverview
+}
+
+export type GetCourseCompletionOverviewResponse =
+  GetCourseCompletionOverviewResponses[keyof GetCourseCompletionOverviewResponses]
+
 export type GetCourseInstancesData = {
   body?: never
   path: {
@@ -10393,6 +12266,28 @@ export type GetCourseDefaultPeerReviewResponses = {
    */
   200: unknown
 }
+
+export type GetCourseLinkedExamsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/exams"
+}
+
+export type GetCourseLinkedExamsResponses = {
+  /**
+   * Exams linked to the course
+   */
+  200: Array<LinkedExam>
+}
+
+export type GetCourseLinkedExamsResponse =
+  GetCourseLinkedExamsResponses[keyof GetCourseLinkedExamsResponses]
 
 export type GetCourseExercisesData = {
   body?: never
@@ -10830,6 +12725,423 @@ export type GetCourseLanguageVersionsResponses = {
 
 export type GetCourseLanguageVersionsResponse =
   GetCourseLanguageVersionsResponses[keyof GetCourseLanguageVersionsResponses]
+
+export type PostLanguageVersionCounterpartData = {
+  body: CreateCounterpartRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/counterparts"
+}
+
+export type PostLanguageVersionCounterpartResponses = {
+  /**
+   * Counterpart created and linked
+   */
+  200: CreateCounterpartResult
+}
+
+export type PostLanguageVersionCounterpartResponse =
+  PostLanguageVersionCounterpartResponses[keyof PostLanguageVersionCounterpartResponses]
+
+export type DeleteLanguageVersionProblemDismissalData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query: {
+    problem_key: string
+  }
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/dismissals"
+}
+
+export type DeleteLanguageVersionProblemDismissalResponses = {
+  /**
+   * Dismissal removed
+   */
+  200: unknown
+}
+
+export type PostLanguageVersionProblemDismissalData = {
+  body: NewProblemDismissal
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/dismissals"
+}
+
+export type PostLanguageVersionProblemDismissalResponses = {
+  /**
+   * Problem marked as intended
+   */
+  200: ProblemDismissal
+}
+
+export type PostLanguageVersionProblemDismissalResponse =
+  PostLanguageVersionProblemDismissalResponses[keyof PostLanguageVersionProblemDismissalResponses]
+
+export type GetLanguageVersionExerciseCounterpartsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-counterparts"
+}
+
+export type GetLanguageVersionExerciseCounterpartsResponses = {
+  /**
+   * Missing exercise counterparts
+   */
+  200: ExerciseCounterparts
+}
+
+export type GetLanguageVersionExerciseCounterpartsResponse =
+  GetLanguageVersionExerciseCounterpartsResponses[keyof GetLanguageVersionExerciseCounterpartsResponses]
+
+export type PostLanguageVersionExerciseLinksData = {
+  body: CounterpartLinksRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-links"
+}
+
+export type PostLanguageVersionExerciseLinksResponses = {
+  /**
+   * Links changed
+   */
+  200: CounterpartLinksResult
+}
+
+export type PostLanguageVersionExerciseLinksResponse =
+  PostLanguageVersionExerciseLinksResponses[keyof PostLanguageVersionExerciseLinksResponses]
+
+export type PostLanguageVersionJoinData = {
+  body: JoinLanguageVersionRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join"
+}
+
+export type PostLanguageVersionJoinResponses = {
+  /**
+   * Course joined
+   */
+  200: JoinLanguageVersionResult
+}
+
+export type PostLanguageVersionJoinResponse =
+  PostLanguageVersionJoinResponses[keyof PostLanguageVersionJoinResponses]
+
+export type GetLanguageVersionJoinCandidatesData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: {
+    /**
+     * Name or slug; without it, only courses that look like translations are returned.
+     */
+    search?: string
+  }
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join-candidates"
+}
+
+export type GetLanguageVersionJoinCandidatesResponses = {
+  /**
+   * Join candidates
+   */
+  200: Array<JoinCandidate>
+}
+
+export type GetLanguageVersionJoinCandidatesResponse =
+  GetLanguageVersionJoinCandidatesResponses[keyof GetLanguageVersionJoinCandidatesResponses]
+
+export type GetLanguageVersionJoinPreviewData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course to join into the language versions
+     */
+    joined_course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join-preview/{joined_course_id}"
+}
+
+export type GetLanguageVersionJoinPreviewResponses = {
+  /**
+   * Join preview
+   */
+  200: JoinLanguageVersionPreview
+}
+
+export type GetLanguageVersionJoinPreviewResponse =
+  GetLanguageVersionJoinPreviewResponses[keyof GetLanguageVersionJoinPreviewResponses]
+
+export type PostLanguageVersionPageLinksData = {
+  body: CounterpartLinksRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/page-links"
+}
+
+export type PostLanguageVersionPageLinksResponses = {
+  /**
+   * Links changed
+   */
+  200: CounterpartLinksResult
+}
+
+export type PostLanguageVersionPageLinksResponse =
+  PostLanguageVersionPageLinksResponses[keyof PostLanguageVersionPageLinksResponses]
+
+export type PostLanguageVersionRemoveLeftoverLinksData = {
+  body: RemoveLeftoverLinksRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/remove-leftover-links"
+}
+
+export type PostLanguageVersionRemoveLeftoverLinksResponses = {
+  /**
+   * Leftover links removed
+   */
+  200: RemoveLeftoverLinksResult
+}
+
+export type PostLanguageVersionRemoveLeftoverLinksResponse =
+  PostLanguageVersionRemoveLeftoverLinksResponses[keyof PostLanguageVersionRemoveLeftoverLinksResponses]
+
+export type GetLanguageVersionReportData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/report"
+}
+
+export type GetLanguageVersionReportResponses = {
+  /**
+   * Problems found in the language versions
+   */
+  200: LanguageVersionReport
+}
+
+export type GetLanguageVersionReportResponse =
+  GetLanguageVersionReportResponses[keyof GetLanguageVersionReportResponses]
+
+export type PostLanguageVersionSplitData = {
+  body: SplitLanguageVersionRequest
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/split"
+}
+
+export type PostLanguageVersionSplitResponses = {
+  /**
+   * Course split off
+   */
+  200: SplitLanguageVersionResult
+}
+
+export type PostLanguageVersionSplitResponse =
+  PostLanguageVersionSplitResponses[keyof PostLanguageVersionSplitResponses]
+
+export type GetLanguageVersionSplitPreviewData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course to remove from the language versions
+     */
+    split_course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/split-preview/{split_course_id}"
+}
+
+export type GetLanguageVersionSplitPreviewResponses = {
+  /**
+   * Split preview
+   */
+  200: SplitLanguageVersionPreview
+}
+
+export type GetLanguageVersionSplitPreviewResponse =
+  GetLanguageVersionSplitPreviewResponses[keyof GetLanguageVersionSplitPreviewResponses]
+
+export type GetLanguageVersionStructureData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/structure"
+}
+
+export type GetLanguageVersionStructureResponses = {
+  /**
+   * Structure comparison
+   */
+  200: LanguageVersionStructure
+}
+
+export type GetLanguageVersionStructureResponse =
+  GetLanguageVersionStructureResponses[keyof GetLanguageVersionStructureResponses]
+
+export type GetLanguageVersionSuggestionsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: {
+    /**
+     * Only this chapter number; all chapters when absent.
+     */
+    chapter_number?: number
+    /**
+     * Courses outside the language versions to include, for matching before a join.
+     */
+    candidate_course_ids?: Array<string>
+  }
+  url: "/api/v0/main-frontend/courses/{course_id}/language-versions/suggestions"
+}
+
+export type GetLanguageVersionSuggestionsResponses = {
+  /**
+   * Suggested links
+   */
+  200: LinkSuggestions
+}
+
+export type GetLanguageVersionSuggestionsResponse =
+  GetLanguageVersionSuggestionsResponses[keyof GetLanguageVersionSuggestionsResponses]
+
+export type GetCourseLinkableExamsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/linkable-exams"
+}
+
+export type GetCourseLinkableExamsResponses = {
+  /**
+   * Exams the user can link to the course
+   */
+  200: Array<LinkableExam>
+}
+
+export type GetCourseLinkableExamsResponse =
+  GetCourseLinkableExamsResponses[keyof GetCourseLinkableExamsResponses]
+
+export type GetCourseModelSolutionSettingsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/model-solution-settings"
+}
+
+export type GetCourseModelSolutionSettingsResponses = {
+  /**
+   * The course's model solution settings
+   */
+  200: CourseModelSolutionSettings
+}
+
+export type GetCourseModelSolutionSettingsResponse =
+  GetCourseModelSolutionSettingsResponses[keyof GetCourseModelSolutionSettingsResponses]
+
+export type UpdateCourseModelSolutionSettingsData = {
+  body: CourseModelSolutionSettings
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/model-solution-settings"
+}
+
+export type UpdateCourseModelSolutionSettingsResponses = {
+  /**
+   * The stored model solution settings
+   */
+  200: CourseModelSolutionSettings
+}
+
+export type UpdateCourseModelSolutionSettingsResponse =
+  UpdateCourseModelSolutionSettingsResponses[keyof UpdateCourseModelSolutionSettingsResponses]
 
 export type UpdateCourseChapterOrderingData = {
   body: Array<Chapter>
@@ -12690,6 +15002,39 @@ export type GetAccountLinkingUnlinkedEnroleesResponses = {
 export type GetAccountLinkingUnlinkedEnroleesResponse =
   GetAccountLinkingUnlinkedEnroleesResponses[keyof GetAccountLinkingUnlinkedEnroleesResponses]
 
+export type GetAccountLinkingCourseEnroleesData = {
+  body?: never
+  path: {
+    /**
+     * Course or mooc.fi target id
+     */
+    course_or_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/courses/{course_or_target_id}/enrolees"
+}
+
+export type GetAccountLinkingCourseEnroleesErrors = {
+  /**
+   * No active module or mooc.fi code with a course code
+   */
+  400: unknown
+  /**
+   * No such course or mooc.fi target
+   */
+  404: unknown
+}
+
+export type GetAccountLinkingCourseEnroleesResponses = {
+  /**
+   * The people on the enrolment lists
+   */
+  200: AdminCourseEnrolees
+}
+
+export type GetAccountLinkingCourseEnroleesResponse =
+  GetAccountLinkingCourseEnroleesResponses[keyof GetAccountLinkingCourseEnroleesResponses]
+
 export type ListAccountLinkingEmailsData = {
   body?: never
   path?: never
@@ -12710,6 +15055,10 @@ export type ListAccountLinkingEmailsData = {
      * Part of the recipient address, ignoring case
      */
     address?: string
+    /**
+     * Only mails sent for this course or mooc.fi target
+     */
+    course_or_target_id?: string
   }
   url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails"
 }
@@ -12985,6 +15334,175 @@ export type GetCreditRegistrationStatsByCourseResponses = {
 export type GetCreditRegistrationStatsByCourseResponse =
   GetCreditRegistrationStatsByCourseResponses[keyof GetCreditRegistrationStatsByCourseResponses]
 
+export type AdminCreateExternalCreditTargetData = {
+  body: AdminExternalCreditTargetPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets"
+}
+
+export type AdminCreateExternalCreditTargetErrors = {
+  /**
+   * Invalid configuration, or a mooc.fi course that already has a target
+   */
+  422: unknown
+}
+
+export type AdminCreateExternalCreditTargetResponses = {
+  /**
+   * The new target's id
+   */
+  200: string
+}
+
+export type AdminCreateExternalCreditTargetResponse =
+  AdminCreateExternalCreditTargetResponses[keyof AdminCreateExternalCreditTargetResponses]
+
+export type AdminUpdateExternalCreditTargetData = {
+  body: AdminExternalCreditTargetPayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}"
+}
+
+export type AdminUpdateExternalCreditTargetErrors = {
+  /**
+   * Invalid configuration, a mooc.fi course that already has a target, a cutoff change on a target with registrations, or a mooc.fi course change on a target with completions
+   */
+  422: unknown
+}
+
+export type AdminUpdateExternalCreditTargetResponses = {
+  /**
+   * Saved
+   */
+  200: unknown
+}
+
+export type AdminGetExternalCreditTargetCodesData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes"
+}
+
+export type AdminGetExternalCreditTargetCodesResponses = {
+  /**
+   * The target's codes
+   */
+  200: Array<ExternalCreditTargetCode>
+}
+
+export type AdminGetExternalCreditTargetCodesResponse =
+  AdminGetExternalCreditTargetCodesResponses[keyof AdminGetExternalCreditTargetCodesResponses]
+
+export type AdminSaveExternalCreditTargetCodesData = {
+  body: AdminExternalCreditTargetCodesPayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes"
+}
+
+export type AdminSaveExternalCreditTargetCodesErrors = {
+  /**
+   * No reason given, an invalid configuration, a course code twice, or a prerequisite that is not another code sent, has a higher minimum tier, or leads round in a circle
+   */
+  422: unknown
+}
+
+export type AdminSaveExternalCreditTargetCodesResponses = {
+  /**
+   * Saved
+   */
+  200: unknown
+}
+
+export type AdminDeleteExternalCreditTargetData = {
+  body: AdminDeleteExternalCreditTargetPayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/delete"
+}
+
+export type AdminDeleteExternalCreditTargetErrors = {
+  /**
+   * No reason given
+   */
+  422: unknown
+}
+
+export type AdminDeleteExternalCreditTargetResponses = {
+  /**
+   * Deleted
+   */
+  200: unknown
+}
+
+export type AdminPauseExternalCreditTargetData = {
+  body: AdminPauseCourseModulePayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/pause"
+}
+
+export type AdminPauseExternalCreditTargetErrors = {
+  /**
+   * No reason given
+   */
+  422: unknown
+}
+
+export type AdminPauseExternalCreditTargetResponses = {
+  /**
+   * Paused
+   */
+  200: unknown
+}
+
+export type AdminResumeExternalCreditTargetData = {
+  body: AdminResumeCourseModulePayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/resume"
+}
+
+export type AdminResumeExternalCreditTargetResponses = {
+  /**
+   * Resumed
+   */
+  200: unknown
+}
+
 export type AdminPauseCourseModuleCreditRegistrationData = {
   body: AdminPauseCourseModulePayload
   path: {
@@ -13036,6 +15554,35 @@ export type AdminResumeCourseModuleCreditRegistrationResponses = {
    */
   200: unknown
 }
+
+export type GetCreditRegistrationCourseSummaryData = {
+  body?: never
+  path: {
+    /**
+     * Course or mooc.fi target id
+     */
+    course_or_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/{course_or_target_id}/summary"
+}
+
+export type GetCreditRegistrationCourseSummaryErrors = {
+  /**
+   * No such course or mooc.fi target
+   */
+  404: unknown
+}
+
+export type GetCreditRegistrationCourseSummaryResponses = {
+  /**
+   * The course's name and course codes
+   */
+  200: AdminCreditRegistrationCourseSummary
+}
+
+export type GetCreditRegistrationCourseSummaryResponse =
+  GetCreditRegistrationCourseSummaryResponses[keyof GetCreditRegistrationCourseSummaryResponses]
 
 export type GetCreditRegistrationEnrolmentChecksData = {
   body?: never
@@ -13276,11 +15823,11 @@ export type ListCreditRegistrationsForAdminData = {
      */
     error_code?: Array<CreditRegistrationErrorCode>
     /**
-     * Course filter
+     * Course or mooc.fi target filter
      */
     course_id?: string
     /**
-     * Course module filter
+     * Course module or mooc.fi code filter
      */
     course_module_id?: string
     /**
@@ -13750,7 +16297,7 @@ export type GetMyCreditRegistrationForCourseModuleResponses = {
   /**
    * The caller's registration for the module
    */
-  200: MyCreditRegistrationForCourseModule | null
+  200: MyCreditRegistrationForSubject | null
 }
 
 export type GetMyCreditRegistrationForCourseModuleResponse =
@@ -13935,6 +16482,253 @@ export type ConfirmMyEnrolmentResponses = {
 
 export type ConfirmMyEnrolmentResponse =
   ConfirmMyEnrolmentResponses[keyof ConfirmMyEnrolmentResponses]
+
+export type GetMyMoocfiCompletionRegistrationData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}"
+}
+
+export type GetMyMoocfiCompletionRegistrationErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type GetMyMoocfiCompletionRegistrationResponses = {
+  /**
+   * The caller's registration of the mooc.fi completion
+   */
+  200: MyMoocfiCompletionRegistration
+}
+
+export type GetMyMoocfiCompletionRegistrationResponse =
+  GetMyMoocfiCompletionRegistrationResponses[keyof GetMyMoocfiCompletionRegistrationResponses]
+
+export type SetMyMoocfiCompletionCreditJustificationData = {
+  body: SetCreditJustificationPayload
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification"
+}
+
+export type SetMyMoocfiCompletionCreditJustificationErrors = {
+  /**
+   * No such mooc.fi completion of the caller's
+   */
+  404: unknown
+}
+
+export type SetMyMoocfiCompletionCreditJustificationResponses = {
+  /**
+   * The stored answer
+   */
+  200: MyCreditJustification
+}
+
+export type SetMyMoocfiCompletionCreditJustificationResponse =
+  SetMyMoocfiCompletionCreditJustificationResponses[keyof SetMyMoocfiCompletionCreditJustificationResponses]
+
+export type RecordMyMoocfiCompletionEnrolmentPageVisitData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit"
+}
+
+export type RecordMyMoocfiCompletionEnrolmentPageVisitErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type RecordMyMoocfiCompletionEnrolmentPageVisitResponses = {
+  /**
+   * The visit is recorded
+   */
+  200: unknown
+}
+
+export type SetMyMoocfiCompletionEnrolmentRouteData = {
+  body: SetEnrolmentRoutePayload
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route"
+}
+
+export type SetMyMoocfiCompletionEnrolmentRouteErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type SetMyMoocfiCompletionEnrolmentRouteResponses = {
+  /**
+   * The answers are stored
+   */
+  200: unknown
+}
+
+export type WithdrawMyMoocfiCompletionCertificateChoiceData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice"
+}
+
+export type WithdrawMyMoocfiCompletionCertificateChoiceErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type WithdrawMyMoocfiCompletionCertificateChoiceResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
+
+export type ChooseMyMoocfiCompletionCertificateData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice"
+}
+
+export type ChooseMyMoocfiCompletionCertificateErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type ChooseMyMoocfiCompletionCertificateResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
+
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm"
+}
+
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
+
+export type ConfirmMyMoocfiCompletionEnrolmentData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm"
+}
+
+export type ConfirmMyMoocfiCompletionEnrolmentErrors = {
+  /**
+   * No mooc.fi completion of the caller's that courses registers
+   */
+  404: unknown
+}
+
+export type ConfirmMyMoocfiCompletionEnrolmentResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
+
+export type CreateMyMoocfiHandoffData = {
+  body: CreateMoocfiHandoffPayload
+  path: {
+    /**
+     * mooc.fi completion id
+     */
+    moocfi_completion_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff"
+}
+
+export type CreateMyMoocfiHandoffErrors = {
+  /**
+   * No such mooc.fi completion of the caller's
+   */
+  404: unknown
+  /**
+   * Handoffs to mooc.fi are not configured
+   */
+  503: unknown
+}
+
+export type CreateMyMoocfiHandoffResponses = {
+  /**
+   * Where to send the browser
+   */
+  200: MoocfiHandoff
+}
+
+export type CreateMyMoocfiHandoffResponse =
+  CreateMyMoocfiHandoffResponses[keyof CreateMyMoocfiHandoffResponses]
 
 export type GetMyCreditRegistrationEnrolmentBannersData = {
   body?: never
@@ -14629,6 +17423,28 @@ export type UpdateExerciseRepositoryResponses = {
 export type UpdateExerciseRepositoryResponse =
   UpdateExerciseRepositoryResponses[keyof UpdateExerciseRepositoryResponses]
 
+export type SyncExerciseRepositoryData = {
+  body?: never
+  path: {
+    /**
+     * Exercise repository id
+     */
+    id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/exercise-repositories/{id}/sync"
+}
+
+export type SyncExerciseRepositoryResponses = {
+  /**
+   * Sync queued
+   */
+  200: boolean
+}
+
+export type SyncExerciseRepositoryResponse =
+  SyncExerciseRepositoryResponses[keyof SyncExerciseRepositoryResponses]
+
 export type GetExerciseServicesData = {
   body?: never
   path?: never
@@ -14885,6 +17701,28 @@ export type GetExerciseResponses = {
 }
 
 export type GetExerciseResponse = GetExerciseResponses[keyof GetExerciseResponses]
+
+export type GetExerciseAnswerSharesData = {
+  body?: never
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/exercises/{exercise_id}/answer-shares"
+}
+
+export type GetExerciseAnswerSharesResponses = {
+  /**
+   * The exercise's live answer shares, newest first
+   */
+  200: Array<ExerciseAnswerShare>
+}
+
+export type GetExerciseAnswerSharesResponse =
+  GetExerciseAnswerSharesResponses[keyof GetExerciseAnswerSharesResponses]
 
 export type GetExerciseAnswersRequiringAttentionData = {
   body?: never
@@ -15406,6 +18244,135 @@ export type UpdateGlossaryTermResponses = {
    */
   200: unknown
 }
+
+export type GetLanguageVersionAiSuggestionsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: {
+    /**
+     * Only this chapter number; all chapters when absent.
+     */
+    chapter_number?: number
+    /**
+     * Courses outside the language versions to include, for matching before a join.
+     */
+    candidate_course_ids?: Array<string>
+  }
+  url: "/api/v0/main-frontend/language-version-ai-suggestions/{course_id}"
+}
+
+export type GetLanguageVersionAiSuggestionsResponses = {
+  /**
+   * Suggested links
+   */
+  200: LinkSuggestions
+}
+
+export type GetLanguageVersionAiSuggestionsResponse =
+  GetLanguageVersionAiSuggestionsResponses[keyof GetLanguageVersionAiSuggestionsResponses]
+
+export type GetMyMoocfiCreditRegistrationsData = {
+  body?: never
+  path: {
+    /**
+     * The handler course id on mooc.fi
+     */
+    moocfi_course_id: string
+  }
+  query?: {
+    ui_language?: string
+  }
+  url: "/api/v0/main-frontend/moocfi-credit-registrations/{moocfi_course_id}"
+}
+
+export type GetMyMoocfiCreditRegistrationsResponses = {
+  /**
+   * The caller's completions of the course
+   */
+  200: MoocfiCreditRegistrations
+}
+
+export type GetMyMoocfiCreditRegistrationsResponse =
+  GetMyMoocfiCreditRegistrationsResponses[keyof GetMyMoocfiCreditRegistrationsResponses]
+
+export type GetMoocfiCourseLinkData = {
+  body?: never
+  path: {
+    /**
+     * The handler course id on mooc.fi
+     */
+    moocfi_course_id: string
+  }
+  query?: {
+    ui_language?: string
+  }
+  url: "/api/v0/main-frontend/moocfi-credit-registrations/{moocfi_course_id}/course-link"
+}
+
+export type GetMoocfiCourseLinkResponses = {
+  /**
+   * The course's name and registration page
+   */
+  200: MoocfiCourseLink
+}
+
+export type GetMoocfiCourseLinkResponse =
+  GetMoocfiCourseLinkResponses[keyof GetMoocfiCourseLinkResponses]
+
+export type ContinueMoocfiHandoffData = {
+  body: ContinueMoocfiHandoffPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/moocfi-handoffs/continue"
+}
+
+export type ContinueMoocfiHandoffErrors = {
+  /**
+   * No handoff is waiting
+   */
+  404: unknown
+}
+
+export type ContinueMoocfiHandoffResponses = {
+  /**
+   * Signed in; where to go next
+   */
+  200: ContinuedMoocfiHandoff
+}
+
+export type ContinueMoocfiHandoffResponse =
+  ContinueMoocfiHandoffResponses[keyof ContinueMoocfiHandoffResponses]
+
+export type GetPendingMoocfiHandoffData = {
+  body?: never
+  path?: never
+  query: {
+    moocfi_course_id: string
+  }
+  url: "/api/v0/main-frontend/moocfi-handoffs/pending"
+}
+
+export type GetPendingMoocfiHandoffErrors = {
+  /**
+   * No handoff is waiting
+   */
+  404: unknown
+}
+
+export type GetPendingMoocfiHandoffResponses = {
+  /**
+   * The waiting handoff
+   */
+  200: PendingMoocfiHandoff
+}
+
+export type GetPendingMoocfiHandoffResponse =
+  GetPendingMoocfiHandoffResponses[keyof GetPendingMoocfiHandoffResponses]
 
 export type GetOauthOpenidConfigurationData = {
   body?: never
@@ -16703,6 +19670,23 @@ export type GetPendingRolesResponses = {
 
 export type GetPendingRolesResponse = GetPendingRolesResponses[keyof GetPendingRolesResponses]
 
+export type GetPendingRoleCountWaitingForMeData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/roles/pending/waiting-for-me"
+}
+
+export type GetPendingRoleCountWaitingForMeResponses = {
+  /**
+   * Number of pending roles waiting for email verification
+   */
+  200: number
+}
+
+export type GetPendingRoleCountWaitingForMeResponse =
+  GetPendingRoleCountWaitingForMeResponses[keyof GetPendingRoleCountWaitingForMeResponses]
+
 export type RemoveRoleData = {
   body: RoleInfo
   path?: never
@@ -16738,7 +19722,7 @@ export type RevokeSubmissionSharesOfSubmissionData = {
   body?: never
   path: {
     /**
-     * Exercise slide submission id
+     * Exercise slide submission or snapshot id
      */
     submission_id: string
   }
@@ -16790,11 +19774,18 @@ export type GetSharedSubmissionInfoData = {
   url: "/api/v0/main-frontend/shared-submissions/{token}"
 }
 
+export type GetSharedSubmissionInfoErrors = {
+  /**
+   * The shared answer passed the exercise and the viewer has not passed it themselves
+   */
+  403: unknown
+}
+
 export type GetSharedSubmissionInfoResponses = {
   /**
-   * Data needed to render the shared submission
+   * Data needed to render the shared submission or snapshot
    */
-  200: ExerciseSlideSubmissionInfo
+  200: SharedSubmissionInfo
 }
 
 export type GetSharedSubmissionInfoResponse =
@@ -17053,7 +20044,7 @@ export type SearchUserDetailsExactData = {
 
 export type SearchUserDetailsExactResponses = {
   /**
-   * Users whose id or email equals the query
+   * Users whose id, email or TMC id equals the query
    */
   200: Array<UserDetail>
 }
@@ -17311,6 +20302,40 @@ export type UnhideCourseFromMyCoursesResponses = {
   200: unknown
 }
 
+export type GetMyOldVersionProgressData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/users/my-old-version-progress"
+}
+
+export type GetMyOldVersionProgressResponses = {
+  /**
+   * The authenticated user's courses on the old version of the platform
+   */
+  200: OldVersionProgress
+}
+
+export type GetMyOldVersionProgressResponse =
+  GetMyOldVersionProgressResponses[keyof GetMyOldVersionProgressResponses]
+
+export type GetMyProgressByPlatformData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/users/my-progress-by-platform"
+}
+
+export type GetMyProgressByPlatformResponses = {
+  /**
+   * The authenticated user's courses grouped by platform
+   */
+  200: ProgressByPlatform
+}
+
+export type GetMyProgressByPlatformResponse =
+  GetMyProgressByPlatformResponses[keyof GetMyProgressByPlatformResponses]
+
 export type GetMyStudiesData = {
   body?: never
   path?: never
@@ -17326,6 +20351,23 @@ export type GetMyStudiesResponses = {
 }
 
 export type GetMyStudiesResponse = GetMyStudiesResponses[keyof GetMyStudiesResponses]
+
+export type SendResetPasswordEmailData = {
+  body: EmailData
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/users/request-password-reset"
+}
+
+export type SendResetPasswordEmailResponses = {
+  /**
+   * Reset password email accepted
+   */
+  200: boolean
+}
+
+export type SendResetPasswordEmailResponse =
+  SendResetPasswordEmailResponses[keyof SendResetPasswordEmailResponses]
 
 export type ResetUserPasswordData = {
   body: ResetPasswordData
@@ -17359,23 +20401,6 @@ export type GetResetPasswordTokenStatusResponses = {
 
 export type GetResetPasswordTokenStatusResponse =
   GetResetPasswordTokenStatusResponses[keyof GetResetPasswordTokenStatusResponses]
-
-export type SendResetPasswordEmailData = {
-  body: EmailData
-  path?: never
-  query?: never
-  url: "/api/v0/main-frontend/users/send-reset-password-email"
-}
-
-export type SendResetPasswordEmailResponses = {
-  /**
-   * Reset password email accepted
-   */
-  200: boolean
-}
-
-export type SendResetPasswordEmailResponse =
-  SendResetPasswordEmailResponses[keyof SendResetPasswordEmailResponses]
 
 export type CreateUserResearchConsentData = {
   body: ConsentData

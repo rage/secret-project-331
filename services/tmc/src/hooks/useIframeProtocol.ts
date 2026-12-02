@@ -1,5 +1,5 @@
-import { changeLanguage } from "i18next"
-import { cloneDeep } from "lodash"
+import { changeLanguage, t as translateGlobally } from "i18next"
+import { cloneDeep, isEqual } from "lodash"
 import { orderBy } from "natural-orderby"
 import { useEffect, useRef, useState } from "react"
 import ReactDOM from "react-dom"
@@ -9,9 +9,18 @@ import { v4 } from "uuid"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
-import type { RunResult } from "@/tmc/cli"
-import { fetchArchiveFiles, initialEditorFiles, packBrowserAnswer } from "@/util/answerArchive"
+import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
+import { packAnswerArchive } from "@/util/canonicalArchive"
 import type { ExerciseTaskSubmission } from "@/util/exerciseServiceApi"
+import {
+  clearDraft,
+  draftBasis,
+  draftKey,
+  loadDraft,
+  pruneDrafts,
+  saveDraft,
+} from "@/util/localDraft"
+import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type {
   ExerciseFile,
   ExerciseIframeState,
@@ -22,24 +31,37 @@ import type {
 } from "@/util/stateInterfaces"
 
 /**
- * How long the browser editor must be idle before its files are packed and uploaded. Every pack
- * costs a round trip and a stored upload, so keystroke bursts have to collapse into one.
+ * How long the browser editor must be idle before its files are packed, uploaded and saved as a
+ * draft. Every upload is stored, so keystroke bursts have to collapse into one; Submit waits for it.
  */
-const PACK_IDLE_MS = 2500
+const PACK_IDLE_MS = 800
+
+/** Archive prefix for a spec that names none; consumers ignore the prefix. */
+const FALLBACK_ARCHIVE_PREFIX = "exercise"
 
 /**
- * What went wrong with the answer's archive: reading the one the editor starts from, or storing the
- * edited one. Either leaves the answer unsubmittable until a retry succeeds.
+ * Which archive operation failed: reading the answer the editor starts from or storing the edited
+ * one (either leaves the answer unsubmittable until a retry succeeds), or reading the revealed
+ * model solution.
  */
-export type AnswerArchiveError = "load" | "save"
+export type AnswerArchiveError = "load" | "save" | "model-solution"
+
+/** Translates a reason the answer cannot be sent yet; the parent shows it as is. */
+export type TranslateBlocker = (
+  key: "send-blocked-untested" | "send-blocked-tests-failed" | "send-blocked-saving",
+) => string
 
 /**
  * The current state of the iframe as the parent needs it: the answer's archive, or nothing yet.
  *
- * An answer names its archive in `files` and carries no data of its own. Null means this view has
- * no current state to report.
+ * An answer names its archive in `files` and carries no data of its own. It is invalid, with the
+ * reason in `validityMessages`, until its archive is stored and its browser tests allow sending
+ * (see `sendGateStatus`). Null means this view has no current state to report.
  */
-export function currentStateMessage(state: ExerciseIframeState | null): MessageToParent | null {
+export function currentStateMessage(
+  state: ExerciseIframeState | null,
+  t: TranslateBlocker,
+): MessageToParent | null {
   if (state?.view_type === "exercise-editor") {
     // An empty declaration on every message, not an omitted one: this service declares its spec
     // files, and a private spec that names none must say so rather than stay silent.
@@ -49,15 +71,30 @@ export function currentStateMessage(state: ExerciseIframeState | null): MessageT
           message: "current-state",
           data: { private_spec: state.private_spec },
           private_spec_files: [],
+          ...(state.picked_repository_exercise_id === undefined
+            ? {}
+            : { repository_exercise_id: state.picked_repository_exercise_id }),
           valid: true,
         }
   }
   if (state?.view_type === "answer-exercise") {
     const archiveId = state.uploaded_archive_id
-    if (archiveId === null) {
-      return { message: "current-state", data: null, valid: false }
+    const gate = sendGateStatus(state)
+    const blocker =
+      gate === "untested"
+        ? t("send-blocked-untested")
+        : gate === "tests-failed"
+          ? t("send-blocked-tests-failed")
+          : archiveId === null && state.public_spec.type === "browser"
+            ? t("send-blocked-saving")
+            : null
+    return {
+      message: "current-state",
+      data: null,
+      ...(archiveId === null ? {} : { files: [archiveId] }),
+      valid: archiveId !== null && blocker === null,
+      ...(blocker === null ? {} : { validityMessages: [blocker] }),
     }
-    return { message: "current-state", data: null, files: [archiveId], valid: true }
   }
   return null
 }
@@ -85,7 +122,8 @@ function requestRepoExercises(port: MessagePort | null) {
 
 /**
  * Manages the iframe–parent protocol for the TMC exercise iframe.
- * Listens for: set-state, upload-result, repository-exercises, test-results, set-language.
+ * Listens for: set-state, upload-result, repository-exercises, test-results, set-language,
+ * focus-first-invalid.
  * set-state payloads include view_type (exercise-editor | answer-exercise | view-submission) and type-specific data.
  *
  * An answer is one uploaded archive: browser edits are packed and uploaded after a short idle
@@ -97,6 +135,8 @@ export function useIframeProtocol() {
   const latestPublicSpecRequestRef = useRef(0)
   const latestSubmissionRequestRef = useRef(0)
   const pendingFileUploadRequestIdRef = useRef<string | null>(null)
+  /** What the editor opens without a draft: the previous submission's files, else the stub's. */
+  const filesOpenedWithoutDraftRef = useRef<ExerciseFile[] | null>(null)
   const packedFilesRef = useRef<ExerciseFile[] | null>(null)
   const latestPackRequestRef = useRef(0)
 
@@ -109,11 +149,12 @@ export function useIframeProtocol() {
   }
 
   const [state, setState] = useState<ExerciseIframeState | null>(null)
-  const [testRequestResponse, setTestRequestResponse] = useState<RunResult | null>(null)
   const [fileUploadResponse, setFileUploadResponse] = useState<UploadResultMessage | null>(null)
   const [archiveError, setArchiveError] = useState<AnswerArchiveError | null>(null)
   const [saveAttempt, setSaveAttempt] = useState(0)
-  const retrySeedRef = useRef<(() => void) | null>(null)
+  /** Bumped when the parent asks to focus what blocks sending. */
+  const [focusFirstInvalidRequest, setFocusFirstInvalidRequest] = useState(0)
+  const retryLoadRef = useRef<(() => void) | null>(null)
 
   const setStateAndSend = (
     port: MessagePort | null,
@@ -124,7 +165,7 @@ export function useIframeProtocol() {
     }
     setState((old) => {
       const newState = updater(old)
-      const message = currentStateMessage(newState)
+      const message = currentStateMessage(newState, (key) => translateGlobally(key))
       if (message) {
         console.info("Posting message to parent")
         port.postMessage(message)
@@ -150,27 +191,50 @@ export function useIframeProtocol() {
           } else if (messageData.view_type === "answer-exercise") {
             const newPublicSpec = messageData.data.public_spec as PublicSpec
             const previousArchive = messageData.data.previous_submission_files?.[0] ?? null
+            const previousSubmission = messageData.data
+              .previous_submission as ExerciseTaskSubmission | null
+            const draftLocation =
+              newPublicSpec.type === "browser" && messageData.user_information.signed_in
+                ? {
+                    key: draftKey(
+                      messageData.user_information.pseudonymous_id,
+                      messageData.exercise_task_id,
+                    ),
+                    basis: draftBasis(newPublicSpec.checksum, previousArchive?.id ?? null),
+                  }
+                : null
             const requestToken = ++latestPublicSpecRequestRef.current
             const seed = async () => {
               try {
-                const editorFiles = await initialEditorFiles(
+                const { files, startingFiles } = await initialEditorFiles(
                   newPublicSpec,
                   previousArchive?.url ?? null,
                 )
                 if (requestToken !== latestPublicSpecRequestRef.current) {
                   return
                 }
+                if (draftLocation !== null) {
+                  pruneDrafts()
+                }
+                const draft = draftLocation === null ? null : loadDraft(draftLocation.key)
+                const restoreDraft = draft !== null && draft.basis === draftLocation?.basis
+                if (draftLocation !== null && draft !== null && !restoreDraft) {
+                  clearDraft(draftLocation.key)
+                }
+                filesOpenedWithoutDraftRef.current = files
                 const publicSpecClone = cloneDeep(newPublicSpec)
-                const previousSubmission = messageData.data
-                  .previous_submission as ExerciseTaskSubmission | null
                 setStateAndSend(messagePort, () => ({
                   view_type: "answer-exercise" as const,
                   public_spec: publicSpecClone,
-                  editor_files: editorFiles,
+                  editor_files: restoreDraft ? draft.files : files,
+                  starting_files: startingFiles,
+                  draft: draftLocation,
                   // The previous archive is already a complete answer, so adopting it lets the
                   // student resubmit unchanged prior work in both modes.
-                  uploaded_archive_id: previousArchive?.id ?? null,
+                  uploaded_archive_id: restoreDraft ? null : (previousArchive?.id ?? null),
                   previous_submission: previousSubmission,
+                  browser_test_run: null,
+                  send_anyway_files: null,
                 }))
               } catch (error) {
                 if (requestToken === latestPublicSpecRequestRef.current) {
@@ -179,16 +243,24 @@ export function useIframeProtocol() {
                 }
               }
             }
-            retrySeedRef.current = () => {
+            retryLoadRef.current = () => {
               setArchiveError(null)
               void seed()
             }
             setArchiveError(null)
+            // Archive reads still running for the graded view must not report into the answer.
+            latestSubmissionRequestRef.current++
+            // Leaving the graded view: drop it now, or a failed load would leave the stale result
+            // on screen instead of the load error.
+            setState((old) => (old?.view_type === "answer-exercise" ? old : null))
             void seed()
           } else if (messageData.view_type === "view-submission") {
             const publicSpec = messageData.data.public_spec as PublicSpec
+            const modelSolutionSpec = messageData.data
+              .model_solution_spec as ModelSolutionSpec | null
             const archive = messageData.data.user_answer_files?.[0]
             const requestToken = ++latestSubmissionRequestRef.current
+            setArchiveError(null)
             setState({
               view_type: messageData.view_type,
               exercise_task_id: messageData.exercise_task_id,
@@ -196,25 +268,46 @@ export function useIframeProtocol() {
               submitted_files: [],
               submitted_archive_url: archive?.url ?? null,
               public_spec: publicSpec,
-              model_solution_spec: messageData.data.model_solution_spec as ModelSolutionSpec,
+              model_solution_spec: modelSolutionSpec,
+              model_solution_files: [],
             })
-            if (archive) {
-              const showSubmittedFiles = async () => {
-                try {
-                  const submittedFiles = await fetchArchiveFiles(archive.url)
-                  if (requestToken !== latestSubmissionRequestRef.current) {
-                    return
-                  }
+            const showArchiveFiles = async (
+              url: string,
+              field: "submitted_files" | "model_solution_files",
+            ) => {
+              try {
+                const files = await fetchStudentFiles(url, publicSpec)
+                if (requestToken === latestSubmissionRequestRef.current) {
                   setState((old) =>
-                    old?.view_type === "view-submission"
-                      ? { ...old, submitted_files: submittedFiles }
-                      : old,
+                    old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
                   )
-                } catch (error) {
-                  logError("Failed to read the submitted archive", error)
+                }
+                return true
+              } catch (error) {
+                logError(`Failed to read the archive for ${field}`, error)
+                return false
+              }
+            }
+            if (archive) {
+              void showArchiveFiles(archive.url, "submitted_files")
+            }
+            if (modelSolutionSpec) {
+              const showModelSolution = async () => {
+                if (
+                  !(await showArchiveFiles(
+                    modelSolutionSpec.solution_download_url,
+                    "model_solution_files",
+                  )) &&
+                  requestToken === latestSubmissionRequestRef.current
+                ) {
+                  setArchiveError("model-solution")
                 }
               }
-              void showSubmittedFiles()
+              retryLoadRef.current = () => {
+                setArchiveError(null)
+                void showModelSolution()
+              }
+              void showModelSolution()
             }
           } else {
             logError("Unknown view type received from parent")
@@ -260,14 +353,13 @@ export function useIframeProtocol() {
           return oldState
         })
       } else if (messageData.message === "test-results") {
-        setTestRequestResponse(messageData.test_result as RunResult)
+        // Answers are tested in the browser; the host's test service is not used.
+      } else if (messageData.message === "focus-first-invalid") {
+        setFocusFirstInvalidRequest((request) => request + 1)
       } else if (messageData.message === "set-language") {
-        const language =
-          (messageData as { language?: string }).language ??
-          (messageData as { data?: { language?: string } }).data?.language
-        if (typeof language === "string") {
-          void changeLanguage(language)
-        }
+        document.documentElement.lang = messageData.data
+        // Re-posts the state so the host shows why sending is blocked in the new language.
+        void changeLanguage(messageData.data).then(() => setStateAndSend(messagePort, (s) => s))
       } else {
         logError("Unexpected message from parent")
       }
@@ -276,11 +368,26 @@ export function useIframeProtocol() {
     }
   })
 
-  const filesToPack =
-    state?.view_type === "answer-exercise" && state.uploaded_archive_id === null
-      ? state.editor_files
-      : null
+  const answerToPack =
+    state?.view_type === "answer-exercise" && state.uploaded_archive_id === null ? state : null
+  const filesToPack = answerToPack?.editor_files ?? null
   const [debouncedFilesToPack] = useDebounce(filesToPack, PACK_IDLE_MS)
+  const archivePrefix = answerToPack?.public_spec.archive_prefix ?? FALLBACK_ARCHIVE_PREFIX
+  const draftTarget = answerToPack?.draft ?? null
+
+  // Not debounced like the upload: an edit made just before the student leaves must survive.
+  useEffect(() => {
+    if (filesToPack === null || filesToPack.length === 0 || draftTarget === null) {
+      return
+    }
+    // A draft of what the editor opens anyway would outlive a template update. A reset to the
+    // stub after a submission differs from that, so it is kept.
+    if (isEqual(filesToPack, filesOpenedWithoutDraftRef.current)) {
+      clearDraft(draftTarget.key)
+    } else {
+      saveDraft(draftTarget.key, filesToPack, draftTarget.basis)
+    }
+  }, [filesToPack, draftTarget])
 
   useEffect(() => {
     if (debouncedFilesToPack === null || debouncedFilesToPack.length === 0) {
@@ -289,7 +396,7 @@ export function useIframeProtocol() {
     const packToken = ++latestPackRequestRef.current
     const packAndUpload = async () => {
       try {
-        const archive = await packBrowserAnswer(debouncedFilesToPack)
+        const archive = await packAnswerArchive(archivePrefix, debouncedFilesToPack)
         if (packToken !== latestPackRequestRef.current) {
           return
         }
@@ -311,12 +418,11 @@ export function useIframeProtocol() {
   return {
     port,
     state,
-    testRequestResponse,
     fileUploadResponse,
     archiveError,
     retryArchiveOperation: () => {
-      if (archiveError === "load") {
-        retrySeedRef.current?.()
+      if (archiveError === "load" || archiveError === "model-solution") {
+        retryLoadRef.current?.()
       } else {
         setSaveAttempt((attempt) => attempt + 1)
       }
@@ -328,6 +434,17 @@ export function useIframeProtocol() {
         old?.view_type === "answer-exercise"
           ? { ...old, editor_files: files, uploaded_archive_id: null }
           : old,
+      ),
+    focusFirstInvalidRequest,
+    recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) =>
+      setStateAndSend(port, (old) =>
+        old?.view_type === "answer-exercise"
+          ? { ...old, browser_test_run: { files, outcome } }
+          : old,
+      ),
+    allowSendingAnyway: (files: ExerciseFile[]) =>
+      setStateAndSend(port, (old) =>
+        old?.view_type === "answer-exercise" ? { ...old, send_anyway_files: files } : old,
       ),
     sendFileUploadMessage: (file: File) => {
       packedFilesRef.current = null

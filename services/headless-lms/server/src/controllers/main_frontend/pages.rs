@@ -59,7 +59,7 @@ Content-Type: application/json
 ```
 */
 
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 #[utoipa::path(
     post,
     path = "",
@@ -120,7 +120,7 @@ DELETE `/api/v0/main-frontend/pages/:page_id` - Delete a page, related exercises
 
 Request: `DELETE /api/v0/main-frontend/pages/40ca9bcf-8eaa-41ba-940e-0fd5dd0c3c02`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     delete,
     path = "/{page_id}",
@@ -153,7 +153,7 @@ async fn delete_page(
 /**
 GET /api/v0/main-frontend/pages/:page_id/history
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}/history",
@@ -185,7 +185,7 @@ async fn history(
 /**
 GET /api/v0/main-frontend/pages/:page_id/history_count
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     get,
     path = "/{page_id}/history_count",
@@ -214,7 +214,7 @@ async fn history_count(
 POST /api/v0/main-frontend/pages/:page_id/restore
 */
 
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id, page_id = ?page_id))]
 #[utoipa::path(
     post,
     path = "/{page_id}/restore",
@@ -298,7 +298,7 @@ async fn get_page_info(
 /**
 POST `/api/v0/main-frontend/pages/:page_id/page-details` - Update pages title and url_path.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(page_id = ?page_id))]
 #[utoipa::path(
     put,
     path = "/{page_id}/page-details",

@@ -101,7 +101,7 @@ GET `/api/v0/course-material/courses/:course_id` - Get course.
         (status = 200, description = "Course", body = CourseMaterialCourse)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -136,7 +136,7 @@ GET /api/v0/course-material/courses/introduction-to-everything/page-by-path//par
         (status = 200, description = "Course page with user data", body = CoursePageWithUserData)
     )
 )]
-#[instrument(skip(pool, ip_to_country_mapper, req, file_store, app_conf))]
+#[instrument(skip_all)]
 async fn get_course_page_by_path(
     params: web::Path<(String, String)>,
     pool: web::Data<PgPool>,
@@ -175,13 +175,10 @@ async fn get_course_page_by_path(
     )
     .await?
     {
-        return Err(ControllerError::new(
-            ControllerErrorType::UnauthorizedWithReason(
-                crate::domain::error::UnauthorizedReason::ChapterNotOpenYet,
-            ),
-            "Chapter is not open yet.".to_string(),
-            None,
-        ));
+        return Err(
+            controller_err!(Unauthorized, "Chapter is not open yet.".to_string())
+                .with_message_key(headless_lms_models::errors::MessageKey::ChapterNotOpenYet),
+        );
     }
 
     let token = authorize_access_to_course_material(
@@ -419,7 +416,7 @@ GET `/api/v0/course-material/courses/:course_id/current-instance` - Returns the 
         (status = 200, description = "Current course instance", body = Option<CourseInstance>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_current_course_instance(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -485,7 +482,7 @@ Since anyone can access this endpoint, any unlisted pages are omited from these 
         (status = 200, description = "Public course pages", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_public_course_pages(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -537,7 +534,7 @@ GET `/api/v0/course-material/courses/:course_id/chapters` - Returns a list of ch
         (status = 200, description = "Course chapters grouped by module", body = ChaptersWithStatus)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_chapters(
     course_id: web::Path<Uuid>,
     user: Option<AuthUser>,
@@ -633,7 +630,7 @@ GET `/api/v0/course-material/courses/:course_id/user-settings` - Returns user se
         (status = 200, description = "User course settings", body = Option<UserCourseSettings>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_user_course_settings(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -687,7 +684,7 @@ Content-Type: application/json
         (status = 200, description = "Matching pages", body = Vec<PageSearchResult>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn search_pages_with_phrase(
     course_id: web::Path<Uuid>,
     payload: web::Json<SearchRequest>,
@@ -733,7 +730,7 @@ Content-Type: application/json
         (status = 200, description = "Matching pages", body = Vec<PageSearchResult>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn search_pages_with_words(
     course_id: web::Path<Uuid>,
     payload: web::Json<SearchRequest>,
@@ -902,7 +899,7 @@ async fn propose_edit(
         (status = 200, description = "Course glossary", body = Vec<Term>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn glossary(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -927,7 +924,7 @@ async fn glossary(
         (status = 200, description = "Course references", body = Vec<MaterialReference>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_material_references_by_course_id(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -957,7 +954,7 @@ GET /api/v0/course-material/courses/:course_id/top-level-pages
         (status = 200, description = "Top-level pages", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_public_top_level_pages(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -992,7 +989,7 @@ GET `/api/v0/course-material/courses/:id/language-versions-navigation-info/from-
         (status = 200, description = "Language version navigation info", body = Vec<CourseLanguageVersionNavigationInfo>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_all_course_language_versions_navigation_info_from_page(
     pool: web::Data<PgPool>,
     path: web::Path<(Uuid, Uuid)>,
@@ -1068,7 +1065,7 @@ GET `/api/v0/{course_id}/pages/by-language-group-id/{page_language_group_id} - R
         (status = 200, description = "Page in requested language group", body = Page)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(info = ?info))]
 async fn get_page_by_course_id_and_language_group(
     info: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -1106,7 +1103,7 @@ POST `/api/v0/{course_id}/course-instances/{course_instance_id}/student-countrie
         (status = 200, description = "Student country recorded", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(query = ?query))]
 async fn student_country(
     query: web::Path<(Uuid, Uuid, String)>,
     pool: web::Data<PgPool>,
@@ -1144,11 +1141,11 @@ GET `/api/v0/{course_id}/course-instances/{course_instance_id}/student-countries
         (status = 200, description = "Student country counts", body = HashMap<String, u32>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(query = ?query))]
 async fn get_student_countries(
     query: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
-    user: AuthUser,
+    _user: AuthUser,
 ) -> ControllerResult<web::Json<HashMap<String, u32>>> {
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
@@ -1184,7 +1181,7 @@ GET `/api/v0/{course_id}/student-country - Returns country of a student register
         (status = 200, description = "Selected student country", body = StudentCountry)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 async fn get_student_country(
     course_instance_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1217,7 +1214,7 @@ GET `/api/v0/course-material/courses/:course_id/research-consent-form` - Fetches
         (status = 200, description = "Research consent form", body = Option<ResearchForm>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_research_form_with_course_id(
     course_id: web::Path<Uuid>,
     user: AuthUser,
@@ -1250,7 +1247,7 @@ GET `/api/v0/course-material/courses/:course_id/research-consent-form-questions`
         (status = 200, description = "Research consent form questions", body = Vec<ResearchFormQuestion>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_research_form_questions_with_course_id(
     course_id: web::Path<Uuid>,
     user: AuthUser,
@@ -1284,7 +1281,7 @@ POST `/api/v0/course-material/courses/:course_id/research-consent-form-questions
         (status = 200, description = "Research consent answer id", body = Uuid)
     )
 )]
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn upsert_course_research_form_answer(
     payload: web::Json<NewResearchFormQuestionAnswer>,
     pool: web::Data<PgPool>,
@@ -1323,7 +1320,7 @@ GET `/api/v0/course/courses/:course_id/research-consent-form-users-answers` - Fe
         (status = 200, description = "Research consent answers", body = Vec<ResearchFormQuestionAnswer>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_research_form_answers_with_user_id(
     course_id: web::Path<Uuid>,
     user: AuthUser,
@@ -1366,7 +1363,7 @@ POST `/api/v0/course-material/courses/:course_id/user-marketing-consent` - Adds 
         (status = 200, description = "Marketing consent id", body = Uuid)
     )
 )]
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn update_marketing_consent(
     payload: web::Json<UserMarketingConsentPayload>,
     pool: web::Data<PgPool>,
@@ -1413,7 +1410,7 @@ current user has acknowledged the AI-usage / academic-integrity notice for this 
         (status = 200, description = "Whether the user has acknowledged the notice", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_ai_usage_notice_acknowledgement(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1449,7 +1446,7 @@ the current user has acknowledged the AI-usage / academic-integrity notice for t
         (status = 200, description = "Acknowledgement recorded", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn acknowledge_ai_usage_notice(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1477,7 +1474,7 @@ GET `/api/v0/course-material/courses/:course_id/fetch-user-marketing-consent`
         (status = 200, description = "User marketing consent", body = Option<UserMarketingConsent>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn fetch_user_marketing_consent(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1511,7 +1508,7 @@ GET /courses/:course_id/partners-block - Gets a partners block related to a cour
         (status = 200, description = "Partners block", body = Option<PartnersBlock>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_partners_block(
     path: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1540,7 +1537,7 @@ GET /courses/:course_id/privacy_link - Gets a privacy link related to a course
         (status = 200, description = "Privacy links", body = Vec<PrivacyLink>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_privacy_link(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1566,7 +1563,7 @@ GET /courses/:course_id/custom-privacy-policy-checkbox-texts - Used to get custo
         (status = 200, description = "Custom privacy policy checkbox texts", body = Vec<CourseCustomPrivacyPolicyCheckboxText>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_custom_privacy_policy_checkbox_texts(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1601,7 +1598,7 @@ Returns all chapters that the authenticated user has unlocked or completed for t
         (status = 200, description = "User chapter locking statuses", body = Vec<models::user_chapter_locking_statuses::UserChapterLockingStatus>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_user_chapter_locks(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

@@ -19,8 +19,9 @@ metadata:
       location ^~ /wp/v2/themes {
         return 301 /api/v0/cms/gutenberg/themes?$args;
       }
-      # In-cluster only: headless-lms calls the CMS block validator directly.
-      location ^~ /cms/api/agent/ {
+      # In-cluster only: headless-lms calls the CMS block validator directly. Server-level and
+      # case-insensitive because the generated /cms location is a case-insensitive regex.
+      if ($uri ~* "^/cms/api/agent(/|$)") {
         return 404;
       }
 

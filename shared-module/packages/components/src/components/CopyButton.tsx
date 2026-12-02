@@ -1,9 +1,15 @@
 "use client"
 
 import { css, cx, keyframes } from "@emotion/css"
+import { XmarkCircle, CheckCircle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { mergeProps, useButton, useHover, VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
+
+import CopyIcon from "../img/copy.svg"
+
+/** `link` draws the button as quiet underlined text, for a secondary action in running content. */
+export type CopyButtonAppearance = "button" | "link"
 
 export interface CopyButtonProps {
   /** Text placed on the clipboard when pressed. */
@@ -16,14 +22,12 @@ export interface CopyButtonProps {
   disabled?: boolean
   /** Tooltip shown in place of `label` while `disabled`. Required together with `disabled`. */
   disabledReason?: string
+  appearance?: CopyButtonAppearance
   className?: string
   /** Lands on the button, the element a test presses. */
   "data-testid"?: string | undefined
 }
 
-const COPY_GLYPH = "⧉"
-const SUCCESS_GLYPH = "✓"
-const ERROR_GLYPH = "✕"
 const FALLBACK_POSITION = "fixed"
 const EXEC_COMMAND_COPY = "copy"
 const COPY_FAILED_MESSAGE = "Copy command was unsuccessful"
@@ -90,6 +94,20 @@ const rootCss = css`
   }
 `
 
+const linkAppearanceCss = css`
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--font-size-0);
+  line-height: 1.4;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+
+  &[data-pressed="true"] {
+    background: none;
+  }
+`
+
 const glyphCss = css`
   display: inline-flex;
   animation: ${popIn} 0.18s ease;
@@ -130,6 +148,12 @@ const tooltipCss = css`
   }
 `
 
+const iconStyles = css`
+  width: 11px;
+  height: 11px;
+  color: currentColor;
+`
+
 // Standalone copy helper: the components package can't depend on common's useCopyToClipboard, so this
 // mirrors that hook's behaviour. Try the async Clipboard API first, and on its absence OR failure
 // (permission denied, document not focused, non-secure context) fall back to execCommand — throwing only
@@ -163,6 +187,7 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
   children,
   disabled = false,
   disabledReason,
+  appearance = "button",
   className,
   "data-testid": dataTestId,
 }) => {
@@ -215,19 +240,13 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
       : status === COPY_STATUS.ERROR
         ? t("copy-button.failed")
         : ""
-  const glyph =
-    status === COPY_STATUS.COPIED
-      ? SUCCESS_GLYPH
-      : status === COPY_STATUS.ERROR
-        ? ERROR_GLYPH
-        : COPY_GLYPH
 
   return (
     <span className={wrapperCss}>
       <button
         {...mergeProps(buttonProps, hoverProps)}
         ref={ref}
-        className={cx(rootCss, className)}
+        className={cx(rootCss, appearance === "link" && linkAppearanceCss, className)}
         type="button"
         aria-disabled={disabled || undefined}
         data-pressed={isPressed}
@@ -237,7 +256,9 @@ export const CopyButton: React.FC<CopyButtonProps> = ({
       >
         {children ?? (
           <span key={status} aria-hidden="true" className={glyphCss} data-status={status}>
-            {glyph}
+            {status === COPY_STATUS.IDLE && <CopyIcon viewBox="0 0 24 24" className={iconStyles} />}
+            {status === COPY_STATUS.COPIED && <CheckCircle size={11} />}
+            {status === COPY_STATUS.ERROR && <XmarkCircle size={11} />}
           </span>
         )}
       </button>

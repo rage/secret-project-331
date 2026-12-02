@@ -140,6 +140,7 @@ pub fn classify(
     let pages_losing_submissions = classifier.classify_pages();
     classifier.classify_chapters(&pages_losing_submissions);
     classifier.classify_exercise_deadlines();
+    classifier.classify_exercise_tasks();
     classifier.classify_modules();
     classifier.classify_settings();
     classifier.reasons
@@ -357,7 +358,45 @@ impl Classifier<'_> {
         }
     }
 
-    /// Completion policies of modules with completions.
+    /// Task, slide, private spec and repository exercise changes of answered exercises on pages
+    /// students see.
+    fn classify_exercise_tasks(&mut self) {
+        let staged_exercises: BTreeMap<Uuid, Uuid> =
+            self.staged.exercise_page_ids().into_iter().collect();
+        let live_exercise_pages = self.live.exercise_page_ids();
+        for (exercise_id, page) in staged_exercises {
+            // Students saw the exercise where it is live, wherever the changeset moves it.
+            let is_seen = self.page_is_live(page)
+                || live_exercise_pages
+                    .get(&exercise_id)
+                    .is_some_and(|live_page| self.page_is_live(*live_page));
+            if !self
+                .activity
+                .exercises_with_submissions
+                .contains(&exercise_id)
+                || !is_seen
+            {
+                continue;
+            }
+            let Some(staged) = self.staged.exercise_task_layouts.get(&exercise_id) else {
+                continue;
+            };
+            let live = self
+                .live
+                .exercise_task_layouts
+                .get(&exercise_id)
+                .map_or(&[][..], Vec::as_slice);
+            if live != staged.as_slice() {
+                self.add(
+                    ContentEntityType::Page,
+                    page,
+                    RiskReason::ExerciseTasksChangedWithSubmissions { exercise_id },
+                );
+            }
+        }
+    }
+
+    /// Completion and credit settings of modules with completions.
     fn classify_modules(&mut self) {
         for live_module in &self.live.modules {
             let module = live_module.id;
@@ -368,6 +407,13 @@ impl Classifier<'_> {
                 .find(|m| m.id == module)
                 .is_some_and(|staged_module| {
                     staged_module.completion_policy != live_module.completion_policy
+                        || staged_module.exam_requirement != live_module.exam_requirement
+                        || staged_module.credit_registration_route
+                            != live_module.credit_registration_route
+                        || staged_module.uh_course_code != live_module.uh_course_code
+                        || staged_module.ects_credits != live_module.ects_credits
+                        || staged_module.completion_registration_link_override
+                            != live_module.completion_registration_link_override
                 });
             if is_policy_changed && self.activity.modules_with_completions.contains(&module) {
                 self.add(

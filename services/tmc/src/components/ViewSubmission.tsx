@@ -1,33 +1,37 @@
+import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
 import type { ViewSubmissionState } from "@/util/stateInterfaces"
+
+import GradingFeedback from "./GradingFeedback"
+import SourceFiles from "./SourceFiles"
 
 interface Props {
   state: ViewSubmissionState
 }
 
+const linkCss = css`
+  color: var(--link-fg);
+  text-underline-offset: 0.15em;
+
+  &:hover {
+    color: var(--link-fg-hover);
+  }
+`
+
 const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({ state }) => {
   const { t } = useTranslation()
-  const studentPaths = new Set(state.public_spec.student_file_paths ?? [])
-  const filesToShow =
-    studentPaths.size > 0
-      ? state.submitted_files.filter((f) => studentPaths.has(f.filepath))
-      : state.submitted_files
-
   return (
     <>
-      {filesToShow.map((f) => (
-        <div key={f.filepath}>
-          <div>{f.filepath}</div>
-          <code>{f.contents}</code>
-        </div>
-      ))}
+      <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
       {state.submitted_archive_url !== null && (
-        <div>
-          {t("submission-archive-download-label")}:{" "}
-          <a href={state.submitted_archive_url}>{t("download-submission-button")}</a>
-        </div>
+        <p>
+          <a className={linkCss} href={state.submitted_archive_url}>
+            {t("download-answer-files")}
+          </a>
+        </p>
       )}
+      <GradingFeedback grading={state.grading} showMessage />
     </>
   )
 }

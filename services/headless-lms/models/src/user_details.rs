@@ -70,12 +70,8 @@ pub struct UserDetail {
     pub email_verified_method: Option<EmailVerificationMethod>,
 }
 
-/// How course design plans name a person: their full name, or their email when they have none.
-pub fn full_name_or_email(
-    first_name: Option<&str>,
-    last_name: Option<&str>,
-    email: &str,
-) -> String {
+/// The person's first and last name joined, or `None` when both are blank.
+pub fn full_name(first_name: Option<&str>, last_name: Option<&str>) -> Option<String> {
     let name = [first_name, last_name]
         .into_iter()
         .flatten()
@@ -83,11 +79,16 @@ pub fn full_name_or_email(
         .filter(|part| !part.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    if name.is_empty() {
-        email.to_string()
-    } else {
-        name
-    }
+    (!name.is_empty()).then_some(name)
+}
+
+/// How course design plans name a person: their full name, or their email when they have none.
+pub fn full_name_or_email(
+    first_name: Option<&str>,
+    last_name: Option<&str>,
+    email: &str,
+) -> String {
+    full_name(first_name, last_name).unwrap_or_else(|| email.to_string())
 }
 
 pub async fn get_user_details_by_user_id(
@@ -109,6 +110,36 @@ SELECT user_id,
   email_verified_method
 FROM user_details
 WHERE user_id = $1 ",
+        user_id
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
+/// [`get_user_details_by_user_id`] that also locks the row until the transaction ends, for a read
+/// that decides a later write.
+pub async fn get_user_details_by_user_id_for_update(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> ModelResult<UserDetail> {
+    let res = sqlx::query_as!(
+        UserDetail,
+        "
+SELECT user_id,
+  created_at,
+  updated_at,
+  email,
+  first_name,
+  last_name,
+  country,
+  email_communication_consent,
+  email_verified_at,
+  email_verified_method
+FROM user_details
+WHERE user_id = $1
+FOR UPDATE
+",
         user_id
     )
     .fetch_one(conn)
@@ -200,7 +231,8 @@ pub async fn get_active_user_id_by_email_case_insensitive(
     Ok(id)
 }
 
-/// Users whose id or email equals the search term, ignoring case and surrounding whitespace.
+/// Users whose id, email or TMC id (`users.upstream_id`) equals the search term, ignoring case and
+/// surrounding whitespace.
 ///
 /// At most one row per kind, and cheap enough to answer before [`search_for_user_details_fuzzy`].
 pub async fn search_for_user_details_exact(
@@ -210,7 +242,12 @@ pub async fn search_for_user_details_exact(
     let search = search.trim();
     let user_id = search.parse::<Uuid>().ok();
     let email = (user_id.is_none() && search.contains('@')).then_some(search);
-    if user_id.is_none() && email.is_none() {
+    let upstream_id = search
+        .bytes()
+        .all(|b| b.is_ascii_digit())
+        .then(|| search.parse::<i32>().ok())
+        .flatten();
+    if user_id.is_none() && email.is_none() && upstream_id.is_none() {
         return Ok(Vec::new());
     }
     let res = sqlx::query_as!(
@@ -229,9 +266,16 @@ SELECT user_id,
 FROM user_details
 WHERE user_id = $1
   OR lower(email) = lower($2)
+  OR user_id = (
+    SELECT id
+    FROM users
+    WHERE upstream_id = $3
+      AND deleted_at IS NULL
+  )
 ",
         user_id,
         email,
+        upstream_id,
     )
     .fetch_all(conn)
     .await?;
@@ -566,7 +610,8 @@ WHERE id = $2
     Ok(updated_user)
 }
 
-/// Records a proof of control over the address currently in `email`.
+/// Records a proof of control over the address currently in `email`, and grants the roles that were
+/// waiting for it (see [`crate::pending_roles`]).
 ///
 /// Must not also write `email`: the `clear_email_verification` trigger would null the flag in the
 /// same statement.
@@ -576,6 +621,7 @@ pub async fn set_email_verified(
     method: EmailVerificationMethod,
     verified_at: DateTime<Utc>,
 ) -> ModelResult<()> {
+    let mut tx = conn.begin().await?;
     sqlx::query!(
         r#"
 UPDATE user_details
@@ -587,13 +633,16 @@ WHERE user_id = $1
         verified_at,
         method as EmailVerificationMethod,
     )
-    .execute(conn)
+    .execute(&mut *tx)
     .await?;
+    crate::pending_roles::activate_for_user(&mut tx, user_id).await?;
+    tx.commit().await?;
     Ok(())
 }
 
-/// Records a proof of control from a code mailed at `code_created_at`, unless the account already
-/// has one or its details changed since then. Returns whether the proof was recorded.
+/// Records a proof of control from a code mailed at `code_created_at`, and grants the roles that
+/// were waiting for it, unless the account already has a proof or its details changed since then.
+/// An admin's assertion is replaced, since it is not proof (see [`has_mailbox_proof`]).
 ///
 /// One conditional write, so an address change committing alongside cannot slip between the check
 /// and the write. Compare [`set_email_verified`], which records unconditionally.
@@ -602,23 +651,31 @@ pub async fn set_email_verified_unless_changed_since(
     user_id: Uuid,
     method: EmailVerificationMethod,
     code_created_at: DateTime<Utc>,
-) -> ModelResult<bool> {
+) -> ModelResult<()> {
+    let mut tx = conn.begin().await?;
     let result = sqlx::query!(
         r#"
 UPDATE user_details
 SET email_verified_at = now(),
   email_verified_method = $2
 WHERE user_id = $1
-  AND email_verified_at IS NULL
+  AND (
+    email_verified_at IS NULL
+    OR email_verified_method = 'admin_asserted'
+  )
   AND updated_at <= $3
 "#,
         user_id,
         method as EmailVerificationMethod,
         code_created_at,
     )
-    .execute(conn)
+    .execute(&mut *tx)
     .await?;
-    Ok(result.rows_affected() > 0)
+    if result.rows_affected() > 0 {
+        crate::pending_roles::activate_for_user(&mut tx, user_id).await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }
 
 /// Drops a proof of control, for an admin revoking a verification. Address changes do not need it;
@@ -636,6 +693,14 @@ WHERE user_id = $1
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// Whether the user has shown they control the address in `email`. An admin's say-so is not proof:
+/// it can attach any address to any account.
+pub async fn has_mailbox_proof(conn: &mut PgConnection, user_id: Uuid) -> ModelResult<bool> {
+    Ok(get_email_verification(conn, user_id)
+        .await?
+        .is_some_and(|(_, method)| method != EmailVerificationMethod::AdminAsserted))
 }
 
 /// Whether the address currently in `email` has a proof of control, and how it was obtained.

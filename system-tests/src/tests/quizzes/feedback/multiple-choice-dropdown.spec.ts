@@ -1,6 +1,8 @@
 import { test } from "@playwright/test"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { NO_H1 } from "@/utils/accessibilityCheck"
+
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../../utils/iframeLocators"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 
@@ -26,8 +28,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry && (await page.getByText("Try again").isVisible())) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await frame.getByText("Choose the right answer from given options.").waitFor()
     }
 
@@ -35,11 +36,12 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
       .locator(`select:below(:text("Choose the right answer from given options."))`)
       .selectOption({ label: "The Wright answer" })
 
-    await page.getByText("Submit").click()
+    await page.getByRole("button", { name: "Submit" }).click()
     await page.getByText("Try again").waitFor()
     await frame.locator(`text=This is an extra submit message from the teacher.`).waitFor()
 
     await expectScreenshotsToMatchSnapshots({
+      axeSkip: [NO_H1],
       screenshotTarget: page,
       headless,
       testInfo,
@@ -49,7 +51,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Choose the right answer from given options.").waitFor()
 
@@ -59,11 +61,12 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
         label: "The right answer",
       })
 
-    await page.getByText("Submit").click()
+    await page.getByRole("button", { name: "Submit" }).click()
     await page.getByText("Try again").waitFor()
     await frame.locator(`text=This is an extra submit message from the teacher.`).waitFor()
 
     await expectScreenshotsToMatchSnapshots({
+      axeSkip: [NO_H1],
       screenshotTarget: page,
       headless,
       testInfo,
@@ -73,7 +76,7 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Choose the right answer from given options.").waitFor()
 
@@ -83,11 +86,12 @@ test.describe("Quizzes multiple-choice dropdown feedback", () => {
         label: "The Wright answer",
       })
 
-    await page.getByText("Submit").click()
+    await page.getByRole("button", { name: "Submit" }).click()
     await page.getByText("Try again").waitFor()
     await frame.locator(`text=This is an extra submit message from the teacher.`).waitFor()
 
     await expectScreenshotsToMatchSnapshots({
+      axeSkip: [NO_H1],
       screenshotTarget: page,
       headless,
       testInfo,

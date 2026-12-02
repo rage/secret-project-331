@@ -58,7 +58,7 @@ GET `/api/v0/main-frontend/organizations` - Returns a list of all organizations.
         (status = 200, description = "Organizations", body = [Organization])
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all)]
 async fn get_all_organizations(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -89,6 +89,18 @@ async fn get_all_organizations(
     token.authorized_ok(web::Json(organizations))
 }
 
+/// Blanks join codes from a public course listing: the code is what admits a user to a
+/// code-only course.
+fn without_join_codes(courses: Vec<Course>) -> Vec<Course> {
+    courses
+        .into_iter()
+        .map(|course| Course {
+            join_code: None,
+            ..course
+        })
+        .collect()
+}
+
 /**
 GET `/api/v0/main-frontend/organizations/{organization_id}/courses"` - Returns a list of all courses in a organization.
 */
@@ -106,7 +118,7 @@ GET `/api/v0/main-frontend/organizations/{organization_id}/courses"` - Returns a
         (status = 200, description = "Organization courses", body = [Course])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn get_organization_courses(
     organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -125,7 +137,7 @@ async fn get_organization_courses(
     .await?;
 
     let token = skip_authorize();
-    token.authorized_ok(web::Json(courses))
+    token.authorized_ok(web::Json(without_join_codes(courses)))
 }
 
 /**
@@ -143,7 +155,7 @@ GET `/api/v0/main-frontend/organizations/{organization_id}/courses/duplicatable"
         (status = 200, description = "Duplicatable organization courses", body = [Course])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn get_organization_duplicatable_courses(
     organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -187,7 +199,7 @@ async fn get_organization_duplicatable_courses(
         (status = 200, description = "Organization course count", body = CourseCount)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(request_organization_id = ?request_organization_id))]
 async fn get_organization_course_count(
     request_organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -214,7 +226,7 @@ async fn get_organization_course_count(
         (status = 200, description = "Active organization courses", body = [Course])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(request_organization_id = ?request_organization_id))]
 async fn get_organization_active_courses(
     request_organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -229,7 +241,7 @@ async fn get_organization_active_courses(
     .await?;
 
     let token = skip_authorize();
-    token.authorized_ok(Json(courses))
+    token.authorized_ok(Json(without_join_codes(courses)))
 }
 
 #[utoipa::path(
@@ -244,7 +256,7 @@ async fn get_organization_active_courses(
         (status = 200, description = "Active organization course count", body = CourseCount)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(request_organization_id = ?request_organization_id))]
 async fn get_organization_active_courses_count(
     request_organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -286,7 +298,7 @@ BINARY_DATA
         (status = 200, description = "Updated organization", body = serde_json::Value)
     )
 )]
-#[instrument(skip(request, payload, pool, file_store, app_conf))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn set_organization_image(
     request: HttpRequest,
     payload: Multipart,
@@ -371,7 +383,7 @@ DELETE /api/v0/main-frontend/organizations/d332f3d9-39a5-4a18-80f4-251727693c37/
         (status = 200, description = "Organization image removed")
     )
 )]
-#[instrument(skip(pool, file_store))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn remove_organization_image(
     organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -424,7 +436,7 @@ GET `/api/v0/main-frontend/organizations/{organization_id}` - Returns an organiz
         (status = 200, description = "Organization", body = Organization)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn get_organization(
     organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -494,7 +506,7 @@ Updates an organization's name, hidden status, and slug.
         (status = 200, description = "Organization updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn update_organization(
     organization_id: web::Path<Uuid>,
     payload: web::Json<OrganizationUpdatePayload>,
@@ -556,7 +568,7 @@ struct OrganizationCreatePayload {
         (status = 200, description = "Created organization", body = serde_json::Value)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all)]
 async fn create_organization(
     payload: web::Json<OrganizationCreatePayload>,
     pool: web::Data<PgPool>,
@@ -621,7 +633,7 @@ async fn create_organization(
         (status = 200, description = "Organization soft deleted")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(org_id = ?org_id))]
 async fn soft_delete_organization(
     org_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -656,7 +668,7 @@ GET `/api/v0/main-frontend/organizations/{organization_id}/course_exams` - Retur
         (status = 200, description = "Organization course exams", body = [CourseExam])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(organization = ?organization))]
 async fn get_course_exams(
     pool: web::Data<PgPool>,
     organization: web::Path<Uuid>,
@@ -683,7 +695,7 @@ GET `/api/v0/main-frontend/organizations/{organization_id}/exams` - Returns an o
         (status = 200, description = "Organization exams", body = [OrgExam])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(organization = ?organization))]
 async fn get_org_exams(
     pool: web::Data<PgPool>,
     organization: web::Path<Uuid>,
@@ -710,7 +722,7 @@ GET `/api/v0/main-frontend/organizations/{exam_id}/fetch_org_exam
         (status = 200, description = "Organization exam", body = OrgExam)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn get_org_exam_with_exam_id(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -740,7 +752,7 @@ POST `/api/v0/main-frontend/organizations/{organization_id}/exams` - Creates new
         (status = 200, description = "Organization exam created")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn create_exam(
     pool: web::Data<PgPool>,
     payload: web::Json<NewExam>,

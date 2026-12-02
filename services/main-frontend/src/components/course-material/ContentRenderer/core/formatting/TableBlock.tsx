@@ -1,13 +1,14 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import React, { createContext, useContext, useMemo, useRef, useState } from "react"
 
 import type { CellAttributes, Cells, TableAttributes } from "@/../types/GutenbergBlockAttributes"
 import ParsedText from "@/components/course-material/ParsedText"
 import { baseTheme } from "@/shared-module/common/styles"
-import { stringToNumberOrPlaceholder } from "@/shared-module/common/utils/numbers"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
+import { type ScrollOverflow, ScrollRegion } from "@/shared-module/components"
+import { richTextToPlainText } from "@/utils/course-material/richTextToPlainText"
 
 import type { BlockRendererProps } from "../.."
 
@@ -43,13 +44,56 @@ const leftShadowStyles = css`
   background: linear-gradient(to left, rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.16));
 `
 
-const fetchAlignment = (align: string | undefined) => {
-  if (align) {
-    return css`
-      text-align: ${align};
+// Valid span as a number, else undefined so the attribute is omitted (never "NaN").
+const spanOf = (value: string | undefined | null): number | undefined => {
+  const n = Number(value)
+  return value && Number.isInteger(n) && n > 0 ? n : undefined
+}
+
+const NUMERIC_COLUMN_ALIGN = "right"
+
+const fetchAlignment = (align: string | undefined, isNumericColumn = false) => {
+  // Doubled class: must beat the table's own cell rule.
+  const textAlign = align ? align : isNumericColumn ? NUMERIC_COLUMN_ALIGN : undefined
+  return (
+    textAlign &&
+    css`
+      && {
+        text-align: ${textAlign};
+      }
     `
+  )
+}
+
+const NUMBER = /^[-+−]?[\d\s.,:/%€$£]*\d[\d\s.,:/%€$£]*$/
+
+/** True inside a table box, which draws its own header colours and cell padding. */
+export const TableBoxContext = createContext(false)
+
+const hasMergedCells = (rows: Cells[]): boolean =>
+  rows.some((row) =>
+    row.cells?.some((cell) => (spanOf(cell.colspan) ?? 1) > 1 || (spanOf(cell.rowspan) ?? 1) > 1),
+  )
+
+/**
+ * Columns whose body cells are all numbers (empty cells allowed) line up on the right. Tables with
+ * merged cells get none, since a cell's index there isn't its rendered column.
+ */
+const numericColumns = (head: Cells[] | undefined, body: Cells[]): Set<number> => {
+  const result = new Set<number>()
+  if (hasMergedCells([...(head ?? []), ...body])) {
+    return result
   }
-  return undefined
+  const columnCount = Math.max(0, ...body.map((row) => row.cells?.length ?? 0))
+  for (let column = 0; column < columnCount; column++) {
+    const values = body
+      .map((row) => richTextToPlainText(row.cells?.[column]?.content ?? "").trim())
+      .filter((value) => value !== "")
+    if (values.length > 0 && values.every((value) => NUMBER.test(value))) {
+      result.add(column)
+    }
+  }
+  return result
 }
 
 const TableBlock: React.FC<
@@ -88,57 +132,73 @@ const TableBlock: React.FC<
   const shouldUseSmallerFont = hasManyColumns && dontAllowBlockToBeWiderThanContainerWidth
 
   const isStriped = className === "is-style-stripes"
+  const isInTableBox = useContext(TableBoxContext)
+  const numericColumnIndexes = useMemo(() => numericColumns(head, body), [head, body])
+  // Authors use one-cell tables as framed boxes, so those keep their frame.
+  const isFramedBox =
+    !head?.length && !foot?.length && body.length === 1 && body[0]?.cells?.length === 1
 
   const captionRef = useRef<HTMLElement>(null)
 
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const [canScroll, setCanScroll] = useState({ left: false, right: false })
-
-  const updateScrollState = useCallback(() => {
-    const el = scrollRef.current
-    if (!el) {
-      return
-    }
-    const left = el.scrollLeft > 1
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setCanScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }))
-  }, [])
-
-  useEffect(() => {
-    const el = scrollRef.current
-    if (!el) {
-      return
-    }
-    updateScrollState()
-    const resizeObserver = new ResizeObserver(updateScrollState)
-    resizeObserver.observe(el)
-    return () => resizeObserver.disconnect()
-  }, [updateScrollState])
+  const [canScroll, setCanScroll] = useState<ScrollOverflow>({ start: false, end: false })
+  // Named by the caption when there is one.
+  const captionText = caption ? richTextToPlainText(caption) : ""
 
   return (
     <div className={scrollWrapperStyles}>
-      <div ref={scrollRef} onScroll={updateScrollState} className={scrollContainerStyles}>
+      <ScrollRegion
+        className={scrollContainerStyles}
+        label={captionText || undefined}
+        onOverflowChange={setCanScroll}
+      >
         <table
           className={css`
+            /* Textbook rules: a strong rule under the header and at the end, hairlines between rows,
+               no vertical lines. As wide as its content, unless the author fixed the column widths. */
+            ${hasFixedLayout && "width: 100%; table-layout: fixed;"}
             border-collapse: collapse;
+            font-size: 0.9em;
+            line-height: 1.5;
             td,
             th {
-              ${!isStriped && `border: 1px solid currentColor;`}
               white-space: pre-wrap;
-              padding: 0.5rem;
+              padding: 0.625rem 1rem;
+              text-align: start;
+              vertical-align: top;
+              font-variant-numeric: tabular-nums;
               ${hasFixedLayout && "overflow-wrap: break-word;"}
+            }
+            /* Without row shading, the outer columns line up with the text above and below. */
+            ${
+              !isStriped &&
+              !isFramedBox &&
+              !isInTableBox &&
+              `td:first-child, th:first-child { padding-left: 0; } td:last-child, th:last-child { padding-right: 0; }`
+            }
+            th {
+              font-weight: 600;
+            }
+            thead th {
+              vertical-align: bottom;
+              ${!isInTableBox && `color: ${baseTheme.colors.gray[600]};`}
+            }
+            tbody tr {
+              border-bottom: 1px solid ${baseTheme.colors.gray[100]};
             }
             /* stylelint-disable-next-line block-no-empty */
             tbody tr:nth-child(odd) {
-              ${isStriped && `background-color: ${baseTheme.colors.gray[100]};`}
+              ${isStriped && `background-color: ${baseTheme.colors.gray[50]};`}
             }
-            ${hasFixedLayout && "table-layout: fixed;"}
             thead {
-              border-bottom: 3px solid;
+              border-bottom: 2px solid ${baseTheme.colors.gray[700]};
             }
+            ${!foot?.length && `tbody tr:last-child { border-bottom: 2px solid ${baseTheme.colors.gray[700]}; }`}
             tfoot {
-              border-top: 3px solid;
+              border-top: 1px solid ${baseTheme.colors.gray[700]};
+              border-bottom: 2px solid ${baseTheme.colors.gray[700]};
+              font-weight: 600;
             }
+            ${isFramedBox && `&& td, && th, && tbody tr:last-child { border: 1px solid currentColor; padding: 0.625rem 1rem; }`}
 
             ${shouldUseSmallerFont && `font-size: 15px;`}
           `}
@@ -157,9 +217,9 @@ const TableBlock: React.FC<
                         tagProps={{
                           // oxlint-disable-next-line i18next/no-literal-string
                           scope: "col",
-                          className: fetchAlignment(cell.align),
-                          colSpan: stringToNumberOrPlaceholder(cell.colspan, undefined),
-                          rowSpan: stringToNumberOrPlaceholder(cell.rowspan, undefined),
+                          className: fetchAlignment(cell.align, numericColumnIndexes.has(i)),
+                          colSpan: spanOf(cell.colspan),
+                          rowSpan: spanOf(cell.rowspan),
                         }}
                         useWrapperElement={false}
                         // oxlint-disable-next-line i18next/no-literal-string
@@ -185,9 +245,9 @@ const TableBlock: React.FC<
                           ? // oxlint-disable-next-line i18next/no-literal-string
                             { scope: cell.scope ?? "row" }
                           : {}),
-                        className: fetchAlignment(cell.align),
-                        colSpan: stringToNumberOrPlaceholder(cell.colspan, undefined),
-                        rowSpan: stringToNumberOrPlaceholder(cell.rowspan, undefined),
+                        className: fetchAlignment(cell.align, numericColumnIndexes.has(i)),
+                        colSpan: spanOf(cell.colspan),
+                        rowSpan: spanOf(cell.rowspan),
                       }}
                       useWrapperElement={false}
                       // oxlint-disable-next-line i18next/no-literal-string
@@ -211,9 +271,9 @@ const TableBlock: React.FC<
                         tagProps={{
                           // oxlint-disable-next-line i18next/no-literal-string
                           scope: "col",
-                          className: fetchAlignment(cell.align),
-                          colSpan: stringToNumberOrPlaceholder(cell.colspan, undefined),
-                          rowSpan: stringToNumberOrPlaceholder(cell.rowspan, undefined),
+                          className: fetchAlignment(cell.align, numericColumnIndexes.has(i)),
+                          colSpan: spanOf(cell.colspan),
+                          rowSpan: spanOf(cell.rowspan),
                         }}
                         useWrapperElement={false}
                         // oxlint-disable-next-line i18next/no-literal-string
@@ -229,20 +289,23 @@ const TableBlock: React.FC<
             tag="caption"
             tagProps={{
               className: css`
-                text-align: center;
-                font-size: 0.8125rem;
-                caption-side: bottom;
+                caption-side: top;
+                text-align: start;
+                font-size: 0.875rem;
+                line-height: 1.4;
+                color: ${baseTheme.colors.gray[500]};
+                padding-bottom: 0.5rem;
               `,
             }}
             useWrapperElement={false}
             wrapperRef={captionRef}
           />
         </table>
-      </div>
-      {canScroll.left && <div aria-hidden className={cx(edgeShadowBaseStyles, leftShadowStyles)} />}
-      {canScroll.right && (
-        <div aria-hidden className={cx(edgeShadowBaseStyles, rightShadowStyles)} />
+      </ScrollRegion>
+      {canScroll.start && (
+        <div aria-hidden className={cx(edgeShadowBaseStyles, leftShadowStyles)} />
       )}
+      {canScroll.end && <div aria-hidden className={cx(edgeShadowBaseStyles, rightShadowStyles)} />}
     </div>
   )
 }

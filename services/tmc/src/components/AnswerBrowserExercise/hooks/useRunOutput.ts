@@ -1,34 +1,42 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
-import basePath from "@/lib/basePath"
+import { postStdinLine } from "@/util/stdinServiceWorker"
 
-function getRunWorkerUrl(): string {
-  return `${basePath()}/runWorker.js`
-}
+import type { PythonWorker } from "./usePythonWorker"
 
 export type OutputSegment =
   | { type: "stdout"; text: string }
   | { type: "input"; prompt: string; line: string }
 
-export function useRunOutput() {
+/** Why a Run ended early: the student's code raised, or Python itself failed. */
+export type RunError =
+  /** `line` is in the student's file; null when the error did not come from it. */
+  | { kind: "python"; type: string; line: number | null; message: string }
+  /** input() inside a function where the browser blocks what it needs. */
+  | { kind: "input-unsupported" }
+  /** Loading or running Python failed; `detail` is English, for bug reports. */
+  | { kind: "internal"; detail: string }
+
+function isRunError(value: unknown): value is RunError {
+  const kind = (value as { kind?: unknown } | null)?.kind
+  return kind === "python" || kind === "input-unsupported" || kind === "internal"
+}
+
+export function useRunOutput(pythonWorker: PythonWorker) {
   const [segments, setSegments] = useState<OutputSegment[]>([])
-  const [runError, setRunError] = useState<string | null>(null)
+  const [runError, setRunError] = useState<RunError | null>(null)
+  /** Whether a Run has ended since the output was last cleared. */
+  const [runFinished, setRunFinished] = useState(false)
   const [pyodideLoading, setPyodideLoading] = useState(false)
   const [runExecuting, setRunExecuting] = useState(false)
   const [waitingForInput, setWaitingForInput] = useState(false)
   const [stdinPrompt, setStdinPrompt] = useState("")
   const workerRef = useRef<Worker | null>(null)
+  /** Set while a blocking input() waits on the stdin service worker for its line. */
+  const stdinRequestIdRef = useRef<string | null>(null)
+  const latestRunRef = useRef(0)
   const runOutputBufferRef = useRef("")
   const flushTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
-
-  const runOutput = useMemo(
-    () =>
-      segments
-        .filter((s) => s.type === "stdout")
-        .map((s) => s.text)
-        .join(""),
-    [segments],
-  )
 
   const submitStdinLine = useCallback((line: string) => {
     setSegments((prev) => {
@@ -46,38 +54,55 @@ export function useRunOutput() {
       }
       return prev
     })
-    workerRef.current?.postMessage({ type: "stdin_line", line })
+    setWaitingForInput(false)
+    setStdinPrompt("")
+    const requestId = stdinRequestIdRef.current
+    stdinRequestIdRef.current = null
+    if (requestId === null) {
+      workerRef.current?.postMessage({ type: "stdin_line", line })
+    } else {
+      void postStdinLine(requestId, line)
+    }
   }, [])
 
-  const stopRun = useCallback(() => {
-    const worker = workerRef.current
-    if (!worker) {
-      return
-    }
+  const clearFlushTimer = useCallback(() => {
     if (flushTimerRef.current !== null) {
       clearInterval(flushTimerRef.current)
       flushTimerRef.current = null
     }
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-    worker.onmessage = null
-    // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-    worker.onerror = null
+  }, [])
+
+  useEffect(() => clearFlushTimer, [clearFlushTimer])
+
+  const stopRun = useCallback(() => {
+    latestRunRef.current++
+    clearFlushTimer()
     setPyodideLoading(false)
     setRunExecuting(false)
     setWaitingForInput(false)
     setStdinPrompt("")
-    worker.terminate()
     workerRef.current = null
+    stdinRequestIdRef.current = null
+    // Python cannot be interrupted, so stopping costs the worker.
+    pythonWorker.discard()
+  }, [pythonWorker, clearFlushTimer])
+
+  /** Forgets a finished Run's output; call only while no Run is executing. */
+  const clearOutput = useCallback(() => {
+    setSegments([])
+    setRunError(null)
+    setRunFinished(false)
   }, [])
 
   const runPython = useCallback(
-    // oxlint-disable-next-line eslint/require-await -- kept async; runPython is a public hook API callers may await
-    async (contents: string) => {
+    async (contents: string, filepath: string) => {
       if (runExecuting) {
         stopRun()
       }
+      const runToken = ++latestRunRef.current
 
       setRunError(null)
+      setRunFinished(false)
       runOutputBufferRef.current = ""
       setSegments([])
       setWaitingForInput(false)
@@ -85,26 +110,29 @@ export function useRunOutput() {
       setPyodideLoading(true)
       setRunExecuting(true)
 
-      const finish = (_output: string, error: string | null) => {
+      const finish = (error: RunError | null) => {
         setRunError(error)
+        setRunFinished(true)
         setPyodideLoading(false)
         setRunExecuting(false)
         setWaitingForInput(false)
         setStdinPrompt("")
       }
 
-      let worker = workerRef.current
-      if (!worker) {
-        try {
-          worker = new Worker(getRunWorkerUrl())
-          workerRef.current = worker
-        } catch (err) {
-          finish("", err instanceof Error ? err.message : String(err))
-          return
+      let worker: Worker
+      try {
+        worker = await pythonWorker.acquire()
+      } catch (err) {
+        if (runToken === latestRunRef.current) {
+          finish({ kind: "internal", detail: err instanceof Error ? err.message : String(err) })
         }
+        return
       }
-      // `worker` is non-null past the guard above; capture it so the closures below don't need `!`.
-      const activeWorker = worker
+      if (runToken !== latestRunRef.current) {
+        return
+      }
+      workerRef.current = worker
+      setPyodideLoading(false)
 
       const flushStdout = () => {
         const pending = runOutputBufferRef.current
@@ -121,7 +149,22 @@ export function useRunOutput() {
         })
       }
 
-      const handleMessage = (e: MessageEvent) => {
+      const end = (error: RunError | null) => {
+        clearFlushTimer()
+        flushStdout()
+        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
+        worker.onmessage = null
+        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
+        worker.onerror = null
+        workerRef.current = null
+        finish(error)
+      }
+
+      clearFlushTimer()
+      flushTimerRef.current = setInterval(flushStdout, 50)
+
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- intentional property-handler
+      worker.onmessage = (e: MessageEvent) => {
         const data = e.data
         switch (data.type) {
           case "stdout":
@@ -134,79 +177,42 @@ export function useRunOutput() {
             break
           }
           case "stdin_request":
+            stdinRequestIdRef.current = typeof data.id === "string" ? data.id : null
             flushStdout()
             setSegments((prev) => [...prev, { type: "input", prompt: data.prompt ?? "", line: "" }])
             setStdinPrompt(data.prompt ?? "")
             setWaitingForInput(true)
             break
           case "run_done":
-            if (flushTimerRef.current !== null) {
-              clearInterval(flushTimerRef.current)
-              flushTimerRef.current = null
-            }
-            flushStdout()
-            // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-            activeWorker.onmessage = null
-            // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-            activeWorker.onerror = null
-            finish(data.output ?? runOutputBufferRef.current, null)
+            end(null)
             break
           case "run_error":
-            if (flushTimerRef.current !== null) {
-              clearInterval(flushTimerRef.current)
-              flushTimerRef.current = null
-            }
-            flushStdout()
-            // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-            activeWorker.onmessage = null
-            // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-            activeWorker.onerror = null
-            finish(data.output ?? runOutputBufferRef.current, data.message ?? "Unknown error")
+            end(
+              isRunError(data.error)
+                ? data.error
+                : { kind: "internal", detail: String(data.message ?? "Unknown error") },
+            )
             break
           default:
             break
         }
       }
-
-      const handleError = () => {
-        if (flushTimerRef.current !== null) {
-          clearInterval(flushTimerRef.current)
-          flushTimerRef.current = null
-        }
-        flushStdout()
-        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-        activeWorker.onmessage = null
-        // oxlint-disable-next-line unicorn/prefer-add-event-listener -- handler cleanup; `= null` has no addEventListener form
-        activeWorker.onerror = null
-        finish(runOutputBufferRef.current, "Worker error")
-      }
-
-      if (flushTimerRef.current !== null) {
-        clearInterval(flushTimerRef.current)
-        flushTimerRef.current = null
-      }
-      flushTimerRef.current = setInterval(flushStdout, 50)
-
       // oxlint-disable-next-line unicorn/prefer-add-event-listener -- intentional property-handler
-      worker.onmessage = handleMessage
-      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- intentional property-handler
-      worker.onerror = handleError
+      worker.onerror = () => {
+        end({ kind: "internal", detail: "Worker error" })
+        pythonWorker.discard()
+      }
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- postMessage has no targetOrigin param
-      worker.postMessage({ type: "run", script: contents })
+      worker.postMessage({ type: "run", source: contents, filename: filepath })
     },
-    [runExecuting, stopRun],
+    [runExecuting, stopRun, pythonWorker, clearFlushTimer],
   )
-
-  useEffect(() => {
-    return () => {
-      stopRun()
-    }
-  }, [stopRun])
 
   return {
     segments,
-    runOutput,
     runError,
+    runFinished,
+    clearOutput,
     pyodideLoading,
     runExecuting,
     runPython,

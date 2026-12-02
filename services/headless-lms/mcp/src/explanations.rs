@@ -22,6 +22,12 @@ impl From<RiskReason> for ExplainedRiskReason {
                 format!("removes exercise {exercise_id}, which has submissions"),
                 "students' answers and points for this exercise stop counting",
             ),
+            RiskReason::ExerciseTasksChangedWithSubmissions { exercise_id } => (
+                format!(
+                    "changes the tasks of exercise {exercise_id}, which has submissions"
+                ),
+                "students' earlier answers may no longer match the tasks and can lose their points",
+            ),
             RiskReason::PageWithSubmissionsRemoved => (
                 "removes the page, which has exercises with submissions".to_string(),
                 "students' answers and points on this page stop counting",
@@ -68,9 +74,9 @@ impl From<RiskReason> for ExplainedRiskReason {
                 "students lose access to the chapter until it opens again",
             ),
             RiskReason::CompletionPolicyChangedAfterCompletions => (
-                "changes the completion policy of a module that students have already completed"
+                "changes how students pass a module, its exam, or its credit registration (route, course code, credits or registration link) after students have completed it"
                     .to_string(),
-                "who completes the module changes from now on, while existing completions stay",
+                "who completes the module, or how their credits are registered, changes from now on, while existing completions stay",
             ),
             RiskReason::CompletionRequirementChangedAfterCompletions => (
                 "changes how many module completions the base module requires after completions exist"

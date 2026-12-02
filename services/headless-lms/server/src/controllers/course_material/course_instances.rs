@@ -46,7 +46,7 @@ pub(crate) struct CourseMaterialCourseInstancesApiDoc;
         (status = 200, description = "User course progress", body = Vec<UserCourseProgress>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 async fn get_user_progress_for_course_instance(
     user: AuthUser,
     course_instance_id: web::Path<Uuid>,
@@ -82,7 +82,7 @@ GET `/api/v0/course-material/course-instance/:course_instance_id/chapters/:chapt
         (status = 200, description = "Course instance chapter progress", body = UserCourseInstanceChapterProgress)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_user_progress_for_course_instance_chapter(
     user: AuthUser,
     params: web::Path<(Uuid, Uuid)>,
@@ -129,7 +129,7 @@ GET /api/v0/course-material/course-instance/:course_instance_id/chapters/:chapte
         (status = 200, description = "Course instance chapter exercise progress", body = Vec<UserCourseChapterExerciseProgress>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_user_progress_for_course_instance_chapter_exercises(
     user: AuthUser,
     params: web::Path<(Uuid, Uuid)>,
@@ -187,7 +187,7 @@ GET `/api/v0/course-material/course-instances/:course_instance_id/course-modules
         (status = 200, description = "The user's points by chapter, page and exercise", body = Vec<ChapterPointsBreakdown>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_user_points_breakdown_for_course_module(
     user: AuthUser,
     params: web::Path<(Uuid, Uuid)>,
@@ -231,7 +231,7 @@ GET `/api/v0/course-material/course-instance/{course_instance_id}/module-complet
         (status = 200, description = "User module completion statuses", body = Vec<UserModuleCompletionStatus>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 async fn get_module_completions_for_course_instance(
     user: AuthUser,
     course_instance_id: web::Path<Uuid>,
@@ -281,7 +281,7 @@ POST /api/v0/course-material/course-instance/:course_instance_id/save-course-set
         (status = 200, description = "Course instance enrollment", body = CourseInstanceEnrollment)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 async fn save_course_settings(
     pool: web::Data<PgPool>,
     course_instance_id: web::Path<Uuid>,
@@ -289,6 +289,11 @@ async fn save_course_settings(
     user: AuthUser,
 ) -> ControllerResult<web::Json<CourseInstanceEnrollment>> {
     let mut conn = pool.acquire().await?;
+    // Enrolling must not get around a draft course or a join code.
+    let course_id = models::course_instances::get_course_instance(&mut conn, *course_instance_id)
+        .await?
+        .course_id;
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
 
     let enrollment = models::library::course_instances::enroll(
         &mut conn,
@@ -297,7 +302,6 @@ async fn save_course_settings(
         payload.background_question_answers.as_slice(),
     )
     .await?;
-    let token = skip_authorize();
     token.authorized_ok(web::Json(enrollment))
 }
 
@@ -317,7 +321,7 @@ GET /course-instances/:id/course-module-completions/:user_id - Returns a list of
         (status = 200, description = "Course module completions for user", body = Vec<CourseModuleCompletion>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 
 async fn get_all_get_all_course_module_completions_for_user_by_course_instance_id(
     params: web::Path<(Uuid, Uuid)>,
@@ -362,7 +366,7 @@ GET /api/v0/course-material/course-instance/:course_instance_id/background-quest
         (status = 200, description = "Background questions and answers", body = CourseBackgroundQuestionsAndAnswers)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 async fn get_background_questions_and_answers(
     pool: web::Data<PgPool>,
     course_instance_id: web::Path<Uuid>,

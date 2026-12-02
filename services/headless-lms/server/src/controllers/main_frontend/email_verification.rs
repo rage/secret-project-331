@@ -10,6 +10,7 @@ use headless_lms_models::{
     user_details::{self, EmailVerificationMethod},
     user_email_codes::{self, CodeCheck, UserEmailCodePurpose},
 };
+use headless_lms_utils::{ip_to_country::IpToCountryMapper, services::tmc::TmcClient};
 use secrecy::ExposeSecret;
 use utoipa::{IntoParams, OpenApi, ToSchema};
 
@@ -18,6 +19,7 @@ use crate::domain::{
         MAX_CODE_ATTEMPTS, VerificationEmailOutcome, queue_verification_email,
     },
     rate_limit_middleware_builder::{RateLimit, RateLimitConfig},
+    session_verification, tmc_user_sync,
 };
 use crate::prelude::*;
 
@@ -60,6 +62,7 @@ pub enum RequestEmailVerificationOutcome {
     AlreadyVerified,
     /// A code went to this address moments ago.
     RecentlySent,
+    DailyLimitReached,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -88,7 +91,7 @@ pub enum VerifyEmailOwnershipResult {
 GET `/api/v0/main-frontend/email-verification/status` - Whether the signed-in account's address is
 proven, and what we last mailed about it.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/status",
@@ -138,7 +141,7 @@ pub async fn get_my_email_verification_status(
 POST `/api/v0/main-frontend/email-verification/request` - Mails a fresh verification code to the
 signed-in account's current address.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/request",
@@ -171,16 +174,21 @@ pub async fn request_email_verification_code(
             RequestEmailVerificationOutcome::AlreadyVerified
         }
         VerificationEmailOutcome::RecentlySent => RequestEmailVerificationOutcome::RecentlySent,
+        VerificationEmailOutcome::DailyLimitReached => {
+            RequestEmailVerificationOutcome::DailyLimitReached
+        }
     }))
 }
 
 /**
-POST `/api/v0/main-frontend/email-verification/verify` - Spends a mailed code and records the proof.
+POST `/api/v0/main-frontend/email-verification/verify` - Spends a mailed code and records the proof,
+and copies the now proven address to TMC.
 
 Authenticated and scoped to the caller's own account, so the code is the only secret involved and it
-never has to identify anybody on its own.
+never has to identify anybody on its own. Nothing is recorded if TMC refuses the address or cannot
+be reached, so the code can be tried again.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/verify",
@@ -193,11 +201,14 @@ never has to identify anybody on its own.
     )
 )]
 pub async fn verify_email_ownership(
+    req: HttpRequest,
     user: AuthUser,
     pool: web::Data<PgPool>,
+    ip_to_country_mapper: web::Data<IpToCountryMapper>,
     payload: web::Json<VerifyEmailOwnershipPayload>,
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<web::Json<VerifyEmailOwnershipResult>> {
+    tmc_client: web::Data<TmcClient>,
+) -> ControllerResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
@@ -209,10 +220,8 @@ pub async fn verify_email_ownership(
     // unverified with nothing left to type.
     let mut tx = conn.begin().await?;
 
-    let result = if user_details::get_email_verification(&mut tx, user.id)
-        .await?
-        .is_some()
-    {
+    let mut session_cookie = None;
+    let result = if user_details::has_mailbox_proof(&mut tx, user.id).await? {
         VerifyEmailOwnershipResult::AlreadyVerified
     } else if user_email_codes::check_code(
         &mut tx,
@@ -231,6 +240,31 @@ pub async fn verify_email_ownership(
             Utc::now(),
         )
         .await?;
+        // The proof can grant pending roles, which would put this browser straight in front of
+        // the session check and a second code.
+        if session_verification::applies_to(&mut tx, user.id).await? {
+            session_cookie = Some(
+                session_verification::record_verification(
+                    &mut tx,
+                    &ip_to_country_mapper,
+                    user.id,
+                    &req,
+                )
+                .await?,
+            );
+        }
+        // An email change waits for this before reaching TMC.
+        let email = user_details::get_user_details_by_user_id(&mut tx, user.id)
+            .await?
+            .email;
+        tmc_user_sync::copy_profile_to_tmc(
+            user.upstream_id(),
+            None,
+            Some(email),
+            &tmc_client,
+            &app_conf,
+        )
+        .await?;
         VerifyEmailOwnershipResult::Verified
     } else {
         VerifyEmailOwnershipResult::Invalid
@@ -238,7 +272,11 @@ pub async fn verify_email_ownership(
 
     tx.commit().await?;
 
-    token.authorized_ok(web::Json(result))
+    let mut response = HttpResponse::Ok();
+    if let Some(cookie) = session_cookie {
+        response.cookie(cookie);
+    }
+    token.authorized_ok(response.json(result))
 }
 
 /// The kinds of code the test-mode endpoint hands out.
@@ -265,7 +303,7 @@ code for `purpose`, email ownership verification by default.
 Exists because the system tests have no mail capture. 404 unless `TEST_MODE` is on, and scoped to the
 caller's own account, so an accidentally open gate only ever hands you your own code.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/test-mode-code",

@@ -13,7 +13,7 @@ import type { BlockRendererProps } from "../.."
 const FONT_SIZES: Record<string, string> = {
   small: "18px",
   normal: "22px",
-  medium: "36px",
+  medium: "26px",
   large: "30px",
   huge: "34px",
 }
@@ -68,18 +68,22 @@ const PullquoteBlock: React.FC<
           `}
           dangerouslySetInnerHTML={{ __html: sanitizeCourseMaterialHtml(value ?? "") }}
         />
-        <cite
-          className={css`
-            font-size: 20px;
-            display: inline-block;
-            font-family: ${headingFont};
-            font-style: normal;
-            text-transform: capitalize !important;
-            margin-top: 1.2rem;
-            color: ${baseTheme.colors.green[700]};
-          `}
-          dangerouslySetInnerHTML={{ __html: sanitizeCourseMaterialHtml(citation) }}
-        ></cite>
+        {citation && (
+          <figcaption>
+            <cite
+              className={css`
+                font-size: 20px;
+                display: inline-block;
+                font-family: ${headingFont};
+                font-style: normal;
+                text-transform: capitalize !important;
+                margin-top: 1.2rem;
+                color: ${baseTheme.colors.green[700]};
+              `}
+              dangerouslySetInnerHTML={{ __html: sanitizeCourseMaterialHtml(citation) }}
+            ></cite>
+          </figcaption>
+        )}
       </figure>
     </div>
   )

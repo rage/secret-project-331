@@ -1,4 +1,4 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
+import { ClientOnly, createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
 import { type ReactNode, Suspense, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -29,7 +29,11 @@ function RootComponent() {
     <RootDocument>
       <Suspense fallback={<Spinner />}>
         <ClientLayoutWrapper>
-          <Outlet />
+          {/* The SPA shell is prerendered without route content, so hydrate the outlet empty and render
+              it afterwards; otherwise React throws #418 (TanStack/router#8473). */}
+          <ClientOnly>
+            <Outlet />
+          </ClientOnly>
         </ClientLayoutWrapper>
       </Suspense>
     </RootDocument>

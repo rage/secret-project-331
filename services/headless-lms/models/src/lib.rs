@@ -8,6 +8,7 @@ Each submodule corresponds to a database table.
 pub mod agent_changeset_calls;
 pub mod agent_changeset_entities;
 pub mod agent_changesets;
+pub mod altcha_spent_challenges;
 pub mod application_task_default_language_models;
 pub mod certificate_configuration_to_requirements;
 pub mod certificate_configurations;
@@ -37,12 +38,12 @@ pub mod course_background_questions;
 pub mod course_custom_privacy_policy_checkbox_texts;
 pub mod course_designer_plan_members;
 pub mod course_designer_plans;
-pub mod course_designer_section_statuses;
 pub mod course_designer_stage_workspace;
 pub mod course_exams;
 pub mod course_instance_enrollments;
 pub mod course_instances;
 pub mod course_language_groups;
+pub mod course_model_solution_settings;
 pub mod course_module_completion_registered_to_study_registries;
 pub mod course_module_completions;
 pub mod course_module_suotar_configurations;
@@ -59,7 +60,9 @@ pub mod credit_registration_enrolment_routes;
 pub mod credit_registration_events;
 pub mod credit_registration_phase_state;
 pub mod credit_registration_roster_schedules;
+pub mod credit_registration_sisu_code_checks;
 pub mod credit_registrations;
+pub mod email_address_mail_budgets;
 pub mod email_deliveries;
 pub mod email_layouts;
 pub mod email_templates;
@@ -69,9 +72,11 @@ pub mod entity_history;
 pub mod error;
 pub mod errors;
 pub mod exams;
+pub mod exercise_answer_snapshots;
 pub mod exercise_answer_uploads;
 pub mod exercise_language_groups;
 pub mod exercise_repositories;
+pub mod exercise_repository_ssh_host_keys;
 pub mod exercise_reset_logs;
 pub mod exercise_service_info;
 pub mod exercise_services;
@@ -86,7 +91,10 @@ pub mod exercise_task_submission_files;
 pub mod exercise_task_submissions;
 pub mod exercise_tasks;
 pub mod exercises;
+pub mod external_completions;
 pub mod external_courses;
+pub mod external_credit_target_codes;
+pub mod external_credit_targets;
 pub mod feedback;
 pub mod feedback_categories;
 pub mod file_uploads;
@@ -97,6 +105,9 @@ pub mod join_code_uses;
 pub mod library;
 pub mod marketing_consents;
 pub mod material_references;
+pub mod moocfi_handoff_continuations;
+pub mod moocfi_outbound_handoffs;
+pub mod moocfi_redeemed_inbound_handoffs;
 pub mod oauth_access_token;
 pub mod oauth_auth_code;
 pub mod oauth_client;
@@ -330,11 +341,13 @@ impl PKeyPolicy<Uuid> {
 ///   `Url`: The URL that the request is sent to (the exercise service's endpoint)
 ///   `&str`: Exercise type/service slug
 ///   `Option<Value>`: The Json for the request, for example the private spec in a public spec request
+///   `Option<RepositoryExercise>`: The current version of the repository exercise the task uses
 pub trait SpecFetcher:
     for<'a> Fn(
     Url,
     &'a str,
     Option<&'a serde_json::Value>,
+    Option<&'a repository_exercises::RepositoryExercise>,
 ) -> BoxFuture<'a, ModelResult<serde_json::Value>>
 {
 }
@@ -344,6 +357,7 @@ impl<
         Url,
         &'a str,
         Option<&'a serde_json::Value>,
+        Option<&'a repository_exercises::RepositoryExercise>,
     ) -> BoxFuture<'a, ModelResult<serde_json::Value>>,
 > SpecFetcher for T
 {

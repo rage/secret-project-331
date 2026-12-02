@@ -7,7 +7,7 @@ use crate::prelude::*;
 #[openapi(paths(update, delete))]
 pub(crate) struct MainFrontendGlossaryApiDoc;
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     put,
     path = "/{term_id}",
@@ -49,7 +49,7 @@ pub(crate) async fn update(
     token.authorized_ok(HttpResponse::Ok().finish())
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     delete,
     path = "/{term_id}",

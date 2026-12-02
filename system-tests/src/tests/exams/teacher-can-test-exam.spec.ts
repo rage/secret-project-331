@@ -42,7 +42,7 @@ test("Testing exam works", async ({ page }) => {
     await page.getByRole("option", { name: "Exercise", exact: true }).click()
     await page.getByLabel("Exercise name", { exact: true }).fill("Exercise name")
 
-    await page.getByRole("button", { name: "Edit", exact: true }).click()
+    await page.getByRole("button", { name: "Edit task", exact: true }).click()
     await page.getByRole("button", { name: "Quizzes" }).click()
     const quizzesEditor = await getLocatorForNthExerciseServiceIframe(page, "quizzes", 1)
     await quizzesEditor.getByRole("button", { name: "Multiple choice Choose" }).click()
@@ -75,7 +75,7 @@ test("Testing exam works", async ({ page }) => {
     await waitForViewType(quizzesIframe, "answer-exercise")
     await quizzesIframe.getByRole("button", { name: "Correct answer" }).click()
     await page.getByRole("button", { name: "Submit" }).click()
-    await page.getByText("Your submission has been saved.").waitFor()
+    await page.getByText("Your answer has been saved.").waitFor()
     await waitForViewType(quizzesIframe, "view-submission")
   })
 
@@ -113,7 +113,7 @@ test("Testing exam works", async ({ page }) => {
     await page.waitForTimeout(100)
     await waitForViewType(quizzesIframe, "view-submission")
     await page.waitForTimeout(100)
-    await page.getByText("Your submission has been saved.").isVisible()
+    await page.getByText("Your answer has been saved.").isVisible()
     await page.waitForTimeout(100)
     await page.getByRole("checkbox", { name: "Show answers" }).check()
     await page.waitForTimeout(100)

@@ -1,4 +1,5 @@
 use crate::jwt::DEVELOPMENT_JWT_PASSWORD;
+use crate::version::Version;
 use anyhow::Context;
 use chrono::{DateTime, Utc};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
@@ -42,6 +43,17 @@ fn parse_join_base(url: &str) -> Result<Url, url::ParseError> {
     Ok(url)
 }
 
+/// Whether `BASE_URL` names a local development host, the only kind of deployment where the
+/// development flags that bypass login or HTTPS may be switched on.
+pub fn is_local_development_base_url(base_url: &str) -> bool {
+    Url::parse(base_url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_ascii_lowercase))
+        .is_some_and(|host| {
+            matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]") || host.ends_with(".local")
+        })
+}
+
 #[derive(Clone)]
 pub struct ApplicationConfiguration {
     pub base_url: String,
@@ -49,11 +61,13 @@ pub struct ApplicationConfiguration {
     pub test_chatbot: bool,
     pub test_sisu: bool,
     pub test_suotar: bool,
+    pub test_moocfi: bool,
     pub disable_embedding_vector_creation_when_seeding: bool,
     pub development_uuid_login: bool,
     pub enable_email_ownership_verification: bool,
     pub azure_configuration: Option<AzureConfiguration>,
     pub suotar_configuration: SuotarConfiguration,
+    pub moocfi_configuration: MoocfiConfiguration,
     pub tmc_account_creation_origin: Option<String>,
     pub tmc_admin_access_token: SecretString,
     pub oauth_server_configuration: OAuthServerConfiguration,
@@ -63,6 +77,11 @@ pub struct ApplicationConfiguration {
     /// owns the claims.
     pub jwt_password: SecretString,
     pub mcp_configuration: Option<McpConfiguration>,
+    /// Oldest client the exercise-services client API serves, from
+    /// `EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION`; older ones get `426 Upgrade Required`. `None`
+    /// serves every client. Compared against `X-Client-Version`, which is the tmc-langs-cli
+    /// version, not the editor extension's.
+    pub exercise_services_client_minimum_version: Option<Version>,
 }
 
 impl ApplicationConfiguration {
@@ -87,6 +106,11 @@ impl ApplicationConfiguration {
         let base_url = env::var("BASE_URL").context("BASE_URL must be defined")?;
         let test_mode = bool_env_false_by_default("TEST_MODE");
         let development_uuid_login = bool_env_false_by_default("DEVELOPMENT_UUID_LOGIN");
+        if (test_mode || development_uuid_login) && !is_local_development_base_url(&base_url) {
+            anyhow::bail!(
+                "TEST_MODE and DEVELOPMENT_UUID_LOGIN let anyone log in without a password, so they are only allowed when BASE_URL is a local development host, not {base_url}"
+            );
+        }
         let enable_email_ownership_verification =
             bool_env_false_by_default("ENABLE_EMAIL_OWNERSHIP_VERIFICATION");
         let test_chatbot = test_mode
@@ -97,6 +121,8 @@ impl ApplicationConfiguration {
 
         // No mock fallback unlike Azure: credit registration writes to the real student registry.
         let test_suotar = test_mode && bool_env_false_by_default("USE_MOCK_SUOTAR_ENDPOINT");
+
+        let test_moocfi = test_mode && bool_env_false_by_default("USE_MOCK_MOOCFI_ENDPOINT");
 
         let disable_embedding_vector_creation_when_seeding = false;
 
@@ -110,6 +136,12 @@ impl ApplicationConfiguration {
             SuotarConfiguration::mock_conf(&base_url)?
         } else {
             SuotarConfiguration::try_from_env()?
+        };
+
+        let moocfi_configuration = if test_moocfi {
+            MoocfiConfiguration::mock_conf(&base_url)?
+        } else {
+            MoocfiConfiguration::try_from_env()?
         };
 
         let tmc_account_creation_origin = Some(
@@ -136,6 +168,10 @@ impl ApplicationConfiguration {
                 .into(),
         );
         let mcp_configuration = McpConfiguration::try_from_env()?;
+        let exercise_services_client_minimum_version = parse_minimum_version(
+            non_empty_env("EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION").as_deref(),
+        )
+        .context("Invalid EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION")?;
 
         Ok(Self {
             base_url,
@@ -143,16 +179,19 @@ impl ApplicationConfiguration {
             test_chatbot,
             test_sisu,
             test_suotar,
+            test_moocfi,
             disable_embedding_vector_creation_when_seeding,
             development_uuid_login,
             enable_email_ownership_verification,
             azure_configuration,
             suotar_configuration,
+            moocfi_configuration,
             tmc_account_creation_origin,
             tmc_admin_access_token,
             oauth_server_configuration,
             jwt_password,
             mcp_configuration,
+            exercise_services_client_minimum_version,
         })
     }
 
@@ -165,9 +204,12 @@ impl ApplicationConfiguration {
         let test_chatbot = true;
         let test_sisu = true;
         let test_suotar = false;
+        let test_moocfi = false;
         let disable_embedding_vector_creation_when_seeding = true;
         let suotar_configuration = SuotarConfiguration::mock_conf("http://project-331.local")
             .expect("Failed to build the mock Suotar configuration");
+        let moocfi_configuration = MoocfiConfiguration::mock_conf("http://project-331.local")
+            .expect("Failed to build the mock mooc.fi configuration");
         let tmc_account_creation_origin = None;
         let tmc_admin_access_token = SecretString::new("mock-access-token".to_string().into());
         let oauth_server_configuration = OAuthServerConfiguration {
@@ -180,24 +222,37 @@ impl ApplicationConfiguration {
         };
         let jwt_password = SecretString::new(DEVELOPMENT_JWT_PASSWORD.to_string().into());
         let mcp_configuration = None;
+        let exercise_services_client_minimum_version = None;
         Ok(Self {
             base_url,
             test_mode,
             test_chatbot,
             test_sisu,
             test_suotar,
+            test_moocfi,
             disable_embedding_vector_creation_when_seeding,
             development_uuid_login,
             enable_email_ownership_verification,
             azure_configuration,
             suotar_configuration,
+            moocfi_configuration,
             tmc_account_creation_origin,
             tmc_admin_access_token,
             oauth_server_configuration,
             jwt_password,
             mcp_configuration,
+            exercise_services_client_minimum_version,
         })
     }
+}
+
+/// Parses an optional minimum version, failing rather than returning `None` on a malformed one so a
+/// typo cannot switch the version check off.
+fn parse_minimum_version(raw: Option<&str>) -> anyhow::Result<Option<Version>> {
+    raw.map(|raw| {
+        Version::parse(raw).with_context(|| format!("{raw:?} is not a MAJOR.MINOR.PATCH version"))
+    })
+    .transpose()
 }
 
 /// What the MCP server at `/api/v0/mcp` needs to validate agent writes: the CMS's block validator.
@@ -301,6 +356,162 @@ impl SuotarConfiguration {
             account_linking_since,
         })
     }
+}
+
+/// The only organization secret the mock mooc.fi accepts. Public on purpose; never a real one.
+pub const MOCK_MOOCFI_ORGANIZATION_SECRET: &str = "mock-moocfi-organization-secret";
+
+/// The organization slug the mock mooc.fi records our registrations under.
+pub const MOCK_MOOCFI_ORGANIZATION_SLUG: &str = "courses-mooc-fi-mock";
+
+/// The handoff secret the mock mooc.fi mints with. Public on purpose: never a real credential.
+pub const MOCK_MOOCFI_HANDOFF_SECRET: &str = "mock-moocfi-handoff-secret";
+
+/// The TMC application uids a mint accepts under the mock unless
+/// `MOOCFI_HANDOFF_TMC_APPLICATION_UIDS` says otherwise. Test-mode tokens skip the check.
+pub const MOCK_MOOCFI_HANDOFF_TMC_APPLICATION_UIDS: [&str; 2] =
+    ["mock-moocfi-frontend", "mock-elements-of-ai"];
+
+const DEFAULT_MOOCFI_URL: &str = "https://www.mooc.fi/";
+
+/// Where mooc.fi is and, when delegated credit registration is on, how courses talks to it.
+#[derive(Clone)]
+pub struct MoocfiConfiguration {
+    /// mooc.fi's backend; its GraphQL API is under it. Ends in `/`, as a [`Url::join`] base.
+    pub base_url: Url,
+    /// mooc.fi's student-facing site, for links back to a course's registration page. Ends in `/`.
+    pub frontend_url: Url,
+    /// `None` turns delegated credit registration off: no lookups, no report-back.
+    pub delegation: Option<MoocfiDelegationConfiguration>,
+    /// Bearer secret mooc.fi's backend mints handoffs with. `None` closes the mint.
+    pub handoff_secret: Option<SecretString>,
+    /// The TMC OAuth applications whose tokens a handoff mint accepts: mooc.fi's frontend and
+    /// Elements of AI, from `MOOCFI_HANDOFF_TMC_APPLICATION_UIDS`, comma separated. Empty closes
+    /// the mint.
+    pub handoff_tmc_application_uids: Vec<String>,
+}
+
+/// How courses calls mooc.fi's organization API as the organization that registers delegated
+/// completions.
+#[derive(Clone)]
+pub struct MoocfiDelegationConfiguration {
+    /// The root the `api/...` routes are joined onto; [`MoocfiConfiguration::base_url`] except
+    /// under the mock. Ends in `/`.
+    pub api_base_url: Url,
+    pub organization_secret: SecretString,
+    /// Our organization's slug on mooc.fi, which tells our registrations from other registrars'.
+    pub organization_slug: String,
+}
+
+impl MoocfiConfiguration {
+    /// Points delegation and the student-facing links at our own mock controller; the GraphQL API
+    /// stays wherever `MOOCFI_BASE_URL` says, so dev logins keep their real mooc.fi ids.
+    pub fn mock_conf(base_url: &str) -> anyhow::Result<Self> {
+        let mock_url = Url::parse(base_url)
+            .context("Invalid URL in BASE_URL")?
+            .join("/api/v0/mock-moocfi/")?;
+        Ok(Self {
+            base_url: Self::base_url_from_env()?,
+            frontend_url: mock_url.clone(),
+            delegation: Some(MoocfiDelegationConfiguration {
+                api_base_url: mock_url,
+                organization_secret: SecretString::new(
+                    MOCK_MOOCFI_ORGANIZATION_SECRET.to_string().into(),
+                ),
+                organization_slug: MOCK_MOOCFI_ORGANIZATION_SLUG.to_string(),
+            }),
+            handoff_secret: Some(SecretString::new(
+                MOCK_MOOCFI_HANDOFF_SECRET.to_string().into(),
+            )),
+            handoff_tmc_application_uids: handoff_tmc_application_uids_from_env().unwrap_or_else(
+                || {
+                    MOCK_MOOCFI_HANDOFF_TMC_APPLICATION_UIDS
+                        .map(str::to_string)
+                        .to_vec()
+                },
+            ),
+        })
+    }
+
+    /// Never fails on a missing variable: delegation is optional, and a missing secret must not
+    /// keep the server from booting. Fails only on a set value that does not parse.
+    pub fn try_from_env() -> anyhow::Result<Self> {
+        let base_url = Self::base_url_from_env()?;
+        let frontend_url = parse_join_base(
+            non_empty_env("MOOCFI_FRONTEND_URL")
+                .as_deref()
+                .unwrap_or(DEFAULT_MOOCFI_URL),
+        )
+        .context("Invalid URL in MOOCFI_FRONTEND_URL")?;
+        let delegation = match (
+            non_empty_env("MOOCFI_ORGANIZATION_SECRET"),
+            non_empty_env("MOOCFI_ORGANIZATION_SLUG"),
+        ) {
+            (Some(organization_secret), Some(organization_slug)) => {
+                Some(MoocfiDelegationConfiguration {
+                    api_base_url: base_url.clone(),
+                    organization_secret: SecretString::new(organization_secret.into()),
+                    organization_slug,
+                })
+            }
+            (None, None) => None,
+            _ => {
+                tracing::warn!(
+                    "Delegated mooc.fi credit registration is off: MOOCFI_ORGANIZATION_SECRET and MOOCFI_ORGANIZATION_SLUG must both be set"
+                );
+                None
+            }
+        };
+        Ok(Self {
+            base_url,
+            frontend_url,
+            delegation,
+            handoff_secret: non_empty_env("MOOCFI_HANDOFF_SECRET")
+                .map(|secret| SecretString::new(secret.into())),
+            handoff_tmc_application_uids: handoff_tmc_application_uids_from_env()
+                .unwrap_or_default(),
+        })
+    }
+
+    /// The origin of [`Self::frontend_url`], which a handoff's `Referer` must match to sign in
+    /// without asking.
+    pub fn frontend_origin(&self) -> String {
+        self.frontend_url.origin().ascii_serialization()
+    }
+
+    /// mooc.fi's site in the language nearest the courses UI's: Finnish for `fi`, English for
+    /// anything else, since mooc.fi has only those two. Ends in `/`.
+    pub fn localized_frontend_url(&self, ui_language: Option<&str>) -> anyhow::Result<Url> {
+        if ui_language.is_some_and(|language| language.starts_with("fi")) {
+            Ok(self.frontend_url.clone())
+        } else {
+            Ok(self.frontend_url.join("en/")?)
+        }
+    }
+
+    /// mooc.fi's GraphQL endpoint.
+    pub fn graphql_url(&self) -> anyhow::Result<Url> {
+        Ok(self.base_url.join("api")?)
+    }
+
+    fn base_url_from_env() -> anyhow::Result<Url> {
+        parse_join_base(
+            non_empty_env("MOOCFI_BASE_URL")
+                .as_deref()
+                .unwrap_or(DEFAULT_MOOCFI_URL),
+        )
+        .context("Invalid URL in MOOCFI_BASE_URL")
+    }
+}
+
+fn handoff_tmc_application_uids_from_env() -> Option<Vec<String>> {
+    non_empty_env("MOOCFI_HANDOFF_TMC_APPLICATION_UIDS").map(|uids| {
+        uids.split(',')
+            .map(str::trim)
+            .filter(|uid| !uid.is_empty())
+            .map(str::to_string)
+            .collect()
+    })
 }
 
 #[derive(Clone)]
@@ -578,6 +789,34 @@ impl OAuthServerConfiguration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_local_hosts_count_as_development() {
+        for url in [
+            "http://project-331.local",
+            "http://localhost:3000",
+            "http://127.0.0.1",
+        ] {
+            assert!(is_local_development_base_url(url), "{url}");
+        }
+        for url in [
+            "https://courses.mooc.fi",
+            "https://project-331.local.evil.com",
+            "not a url",
+        ] {
+            assert!(!is_local_development_base_url(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn minimum_version_is_optional_but_must_parse_when_set() {
+        assert_eq!(parse_minimum_version(None).unwrap(), None);
+        assert_eq!(
+            parse_minimum_version(Some("0.41.1")).unwrap(),
+            Some(Version(0, 41, 1))
+        );
+        assert!(parse_minimum_version(Some("0.41.1-beta")).is_err());
+    }
 
     #[test]
     fn suotar_configuration_has_no_mock_fallback() {

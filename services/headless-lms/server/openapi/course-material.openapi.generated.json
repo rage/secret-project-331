@@ -3904,7 +3904,6 @@
           "propose_add_task",
           "propose_update_task",
           "propose_schedule_adjustment",
-          "propose_section_status",
           "propose_vision_edit"
         ]
       },
@@ -3957,6 +3956,11 @@
             }
           }
         ]
+      },
+      "CompletionMethod": {
+        "type": "string",
+        "description": "How students get a module's completion; [`CompletionPolicy`] is the same with its thresholds.",
+        "enum": ["not_decided", "by_requirements", "by_exam", "teacher_adds"]
       },
       "CourseAiPolicy": {
         "type": "string",
@@ -6433,57 +6437,6 @@
         "type": "string",
         "enum": ["Essay", "Scale"]
       },
-      "PeerOrSelfReviewSubmission": {
-        "type": "object",
-        "required": [
-          "id",
-          "created_at",
-          "updated_at",
-          "user_id",
-          "exercise_id",
-          "course_id",
-          "peer_or_self_review_config_id",
-          "exercise_slide_submission_id"
-        ],
-        "properties": {
-          "course_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deleted_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "exercise_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "exercise_slide_submission_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "peer_or_self_review_config_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
       "PeerOrSelfReviewsReceived": {
         "type": "object",
         "required": [
@@ -6507,7 +6460,7 @@
           "peer_or_self_review_submissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/PeerOrSelfReviewSubmission"
+              "$ref": "#/components/schemas/ReceivedPeerOrSelfReviewSubmission"
             }
           }
         }
@@ -6550,6 +6503,28 @@
           },
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "ReceivedPeerOrSelfReviewSubmission": {
+        "type": "object",
+        "description": "A review as its receiver sees it: without the reviewer's identity, which peer review keeps\nanonymous.",
+        "required": ["id", "created_at", "exercise_slide_submission_id", "is_self_review"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exercise_slide_submission_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_self_review": {
+            "type": "boolean"
           }
         }
       },
@@ -7103,8 +7078,7 @@
           "course_module_name",
           "course_module_order_number",
           "score_given",
-          "automatic_completion",
-          "requires_exam"
+          "completion_method"
         ],
         "properties": {
           "attempted_exercises": {
@@ -7115,9 +7089,9 @@
             "type": ["integer", "null"],
             "format": "int32"
           },
-          "automatic_completion": {
-            "type": "boolean",
-            "description": "False when a teacher grades the module, in which case neither threshold applies."
+          "completion_method": {
+            "$ref": "#/components/schemas/CompletionMethod",
+            "description": "The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify\nthe user to take the exam that completion also needs."
           },
           "course_module_id": {
             "type": "string",
@@ -7129,10 +7103,6 @@
           "course_module_order_number": {
             "type": "integer",
             "format": "int32"
-          },
-          "requires_exam": {
-            "type": "boolean",
-            "description": "When true, the thresholds only qualify the user to sit an exam that completion also needs."
           },
           "score_given": {
             "type": "number",
@@ -7250,6 +7220,7 @@
       },
       "UserInfoPayload": {
         "type": "object",
+        "description": "The profile form as both frontends submit it.",
         "required": ["email", "first_name", "last_name", "country", "email_communication_consent"],
         "properties": {
           "country": {

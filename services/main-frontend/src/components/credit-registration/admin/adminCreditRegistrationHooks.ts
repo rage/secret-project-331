@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
+  getAccountLinkingCourseEnroleesOptions,
   getAccountLinkingCoursesOptions,
   getAccountLinkingStatsOptions,
   getAccountLinkingUnlinkedEnroleesOptions,
@@ -17,6 +18,7 @@ import {
   getCreditRegistrationPipelineHistoryOptions,
   getCreditRegistrationReconciliationOptions,
   getCreditRegistrationReconciliationQueryKey,
+  getCreditRegistrationCourseSummaryOptions,
   getCreditRegistrationStatsByCourseOptions,
   getCreditRegistrationStatsByCourseQueryKey,
   getSuotarHealthOptions,
@@ -164,6 +166,21 @@ export const useUnlinkedEnrolees = (courseId: string | null, isEnabled: boolean)
     refetchOnWindowFocus: false,
   })
 
+/**
+ * Fetches everyone on the course's or mooc.fi target's enrolment lists live from Sisu while the
+ * dialog is open; nothing is cached past it.
+ */
+export const useCourseEnrolees = (courseOrTargetId: string, isEnabled: boolean) =>
+  useQuery({
+    ...getAccountLinkingCourseEnroleesOptions({
+      path: { course_or_target_id: courseOrTargetId },
+    }),
+    enabled: isEnabled,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  })
+
 export const useAccountLinkingStats = (windowDays: number) =>
   useQuery({
     ...getAccountLinkingStatsOptions({ query: { window_days: windowDays } }),
@@ -247,7 +264,7 @@ const useOverviewCount = (select: (overview: CreditRegistrationOverview) => numb
 export const useCreditRegistrationAttentionCount = () => useOverviewCount(selectNeedsAttention)
 
 /**
- * Course modules whose current facts fail the configuration check.
+ * Course modules and mooc.fi courses whose current facts fail the configuration check.
  *
  * The same field the Courses page leads with, not the alert rule's count: a badge that disagrees
  * with the page it opens costs the reader more than it tells them.
@@ -342,6 +359,15 @@ export const useCreditRegistrationEnrolmentChecks = (windowSecs: number) =>
   useQuery({
     ...getCreditRegistrationEnrolmentChecksOptions({ query: { window_secs: windowSecs } }),
     ...polled(LIST_REFETCH_INTERVAL_MS),
+  })
+
+/** One course's or mooc.fi target's name and course codes, loaded once: they change only on edits. */
+export const useCreditRegistrationCourseSummary = (courseOrTargetId: string) =>
+  useQuery({
+    ...getCreditRegistrationCourseSummaryOptions({
+      path: { course_or_target_id: courseOrTargetId },
+    }),
+    staleTime: Infinity,
   })
 
 export const useCreditRegistrationCourseStats = () =>

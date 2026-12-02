@@ -64,7 +64,7 @@ async fn authorize_template_edit(
 /**
 GET `/api/v0/cms/email-templates/:id`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     get,
     path = "/{email_template_id}",
@@ -92,7 +92,7 @@ async fn get_email_template(
 /**
 PUT `/api/v0/cms/email-templates/:id
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     put,
     path = "/{email_template_id}",
@@ -130,7 +130,7 @@ async fn update_email_template(
 /**
 DELETE `/api/v0/cms/email-templates/:id`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     delete,
     path = "/{email_template_id}",
@@ -162,7 +162,7 @@ POST `/api/v0/cms/email-templates/:id/preview`
 
 Renders the editor's unsaved state exactly as the sender would, with sample placeholder values.
 */
-#[instrument(skip(pool, app_conf, payload))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     post,
     path = "/{email_template_id}/preview",
@@ -215,7 +215,7 @@ POST `/api/v0/cms/email-templates/:id/send-test`
 Queues the editor's unsaved state, with sample placeholder values, to the requesting user's own
 address. Returns the id of the queued delivery.
 */
-#[instrument(skip(pool, app_conf, payload))]
+#[instrument(skip_all, fields(email_template_id = ?email_template_id))]
 #[utoipa::path(
     post,
     path = "/{email_template_id}/send-test",
@@ -257,10 +257,9 @@ async fn send_test_email(
     )
     .await?
     .ok_or_else(|| {
-        ControllerError::new(
-            ControllerErrorType::TooManyRequests,
-            "Too many test emails sent in the last minute. Try again shortly.".to_string(),
-            None,
+        controller_err!(
+            TooManyRequests(None),
+            "Too many test emails sent in the last minute. Try again shortly.".to_string()
         )
     })?;
     token.authorized_ok(web::Json(delivery_id))

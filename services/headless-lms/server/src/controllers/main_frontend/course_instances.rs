@@ -51,7 +51,7 @@ pub(crate) struct MainFrontendCourseInstancesApiDoc;
 /**
 GET /course-instances/:id
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}",
@@ -82,7 +82,7 @@ async fn get_course_instance(
     token.authorized_ok(web::Json(course_instance))
 }
 
-#[instrument(skip(payload, pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     post,
     path = "/{course_instance_id}/email-templates",
@@ -126,7 +126,7 @@ async fn post_new_email_template(
     token.authorized_ok(web::Json(email_template))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/email-templates",
@@ -163,7 +163,7 @@ async fn get_email_templates_by_course_instance_id(
 /**
 GET `/api/v0/main-frontend/course-instances/${courseInstanceId}/export-points` - gets CSV of course instance points based on course_instance ID.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/export-points",
@@ -210,7 +210,7 @@ pub async fn point_export(
     .await
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/points",
@@ -246,7 +246,7 @@ async fn points(
 /**
 GET `/api/v0/main-frontend/course-instances/{course_instance_id}/completions`
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/completions",
@@ -283,7 +283,7 @@ async fn completions(
 /**
 POST `/api/v0/main-frontend/course-instances/{course_instance_id}/completions`
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     post,
     path = "/{course_instance_id}/completions",
@@ -319,7 +319,7 @@ async fn post_completions(
     token.authorized_ok(web::Json(()))
 }
 
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     post,
     path = "/{course_instance_id}/completions/preview",
@@ -358,7 +358,7 @@ async fn preview_post_completions(
 /**
 POST /course-instances/:id/edit
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     post,
     path = "/{course_instance_id}/edit",
@@ -393,7 +393,7 @@ pub async fn edit(
 /**
 POST /course-instances/:id/delete
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 #[utoipa::path(
     post,
     path = "/{course_instance_id}/delete",
@@ -426,7 +426,7 @@ async fn delete(
 /**
 GET /course-instances/:id/export-completions - gets CSV of course completion based on course_instance ID.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/export-completions",
@@ -475,7 +475,7 @@ pub async fn completions_export(
 /**
 GET /course-instances/:id/default-certificate-configurations - gets default certificate configurations of the given course instance. A default certificate configuration requires only one course module to be completed.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_instance_id = ?course_instance_id))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/default-certificate-configurations",
@@ -517,7 +517,7 @@ pub async fn certificate_configurations(
 /**
 GET /course-instances/:id/status-for-all-exercises/:user_id - Returns a status for all exercises in a course instance for a given user.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/status-for-all-exercises/{user_id}",
@@ -576,7 +576,7 @@ async fn get_all_exercise_statuses_by_course_instance_id(
 /**
 GET /course-instances/:id/course-module-completions/:user_id - Returns a list of all course module completions for a given user for this course instance.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/course-module-completions/{user_id}",
@@ -635,7 +635,7 @@ async fn get_all_get_all_course_module_completions_for_user_by_course_instance_i
 /**
  GET /api/v0/main-frontend/course-instance/:course_instance_id/progress/:user_id - returns user progress information.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 #[utoipa::path(
     get,
     path = "/{course_instance_id}/progress/{user_id}",

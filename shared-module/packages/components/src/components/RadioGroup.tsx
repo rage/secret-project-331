@@ -8,7 +8,9 @@ import { mergeProps, useRadioGroup } from "react-aria"
 import type { FieldValues, Path } from "react-hook-form"
 
 import { type RhfFieldProps, useRhfField } from "../lib/types/rhfField"
+import { ARIA_VALIDATION } from "../lib/utils/aria"
 import { omitUndefined } from "../lib/utils/nullability"
+import { FieldError } from "./primitives/FieldError"
 import {
   descriptionCss,
   errorCss,
@@ -54,10 +56,13 @@ const legendCss = css`
   margin-bottom: var(--space-3);
 `
 
-/** Roomy enough that an option's description does not read as part of the option below it. */
+/**
+ * Roomy enough that an option's description does not read as part of the option below it. A caller
+ * can widen it by setting `--radio-list-gap` through `className`; hidden options read it too.
+ */
 const radioListCss = css`
   display: grid;
-  gap: var(--space-3);
+  gap: var(--radio-list-gap, var(--space-3));
 `
 
 const radioListHorizontalCss = css`
@@ -78,6 +83,14 @@ const segmentedListCss = css`
  * `list`-variant group is likewise the subject of its own band, not a field among others in a
  * longer form, can pass it as the `label` to get the same weight.
  */
+/**
+ * For a `Reveal` that is an item of the list: cancels the list gap it would still take up while
+ * closed, reading `--radio-list-gap` like the list does.
+ */
+export const radioListRevealCss = css`
+  --reveal-collapsed-margin-top: calc(-1 * var(--radio-list-gap, var(--space-3)));
+`
+
 export const questionLegendCss = css`
   color: var(--color-gray-700);
   font-size: var(--font-size-3);
@@ -226,7 +239,11 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
   }))
 
   const state = useRadioGroupState({
-    ...(field.value === null || field.value === undefined ? {} : { value: String(field.value) }),
+    // '' means no selection; a non-null selectedValue would give every radio tabIndex -1.
+    value:
+      field.value === null || field.value === undefined || field.value === ""
+        ? null
+        : String(field.value),
     onChange: (v) => {
       field.onChange(v)
     },
@@ -234,6 +251,7 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
     isDisabled,
     isReadOnly,
     isRequired,
+    validationBehavior: ARIA_VALIDATION,
     isInvalid,
   })
 
@@ -254,6 +272,7 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
       isDisabled,
       isReadOnly,
       isRequired,
+      validationBehavior: ARIA_VALIDATION,
       isInvalid,
       ...omitUndefined({ "aria-label": ariaLabel }),
     },
@@ -323,9 +342,9 @@ export function RadioGroup<T extends FieldValues, N extends Path<T> = Path<T>>(
         >
           {!isSegmented ? descriptionBlock : null}
           {resolvedRenderedError ? (
-            <div {...errorMessageProps} className={errorCss} role="alert">
+            <FieldError {...errorMessageProps} className={errorCss}>
               {resolvedRenderedError}
-            </div>
+            </FieldError>
           ) : null}
         </div>
       ) : null}

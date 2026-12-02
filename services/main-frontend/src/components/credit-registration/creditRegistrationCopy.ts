@@ -4,6 +4,7 @@ import type {
   MyCreditRegistration,
   CreditRegistrationPendingReason,
   CreditRegistrationState,
+  MoocfiCompletionStatus,
   StudentFacingCreditRegistrationStatus,
 } from "@/generated/api/types.generated"
 import type { RegistrationStatusState } from "@/shared-module/components"
@@ -23,6 +24,7 @@ const STATUS_STATES = {
   waiting_for_completion: "upcoming",
   needs_student_number: "action-needed",
   looking_for_enrolment: "current",
+  waiting_for_prerequisite: "current",
   sending: "current",
   needs_enrolment: "action-needed",
   waiting_for_course_setup: "upcoming",
@@ -36,6 +38,7 @@ const STATUS_LABEL_KEYS = {
   waiting_for_completion: "credit-registration-status-waiting-for-completion",
   needs_student_number: "credit-registration-status-needs-student-number",
   looking_for_enrolment: "credit-registration-status-looking-for-enrolment",
+  waiting_for_prerequisite: "credit-registration-status-waiting-for-prerequisite",
   sending: "credit-registration-status-sending",
   needs_enrolment: "credit-registration-status-needs-enrolment",
   waiting_for_course_setup: "credit-registration-status-waiting-for-course-setup",
@@ -52,6 +55,7 @@ const TEACHER_STATUS_LABEL_KEYS = {
   waiting_for_completion: "credit-registration-teacher-status-waiting-for-completion",
   needs_student_number: "credit-registration-teacher-status-needs-student-number",
   looking_for_enrolment: "credit-registration-teacher-status-looking-for-enrolment",
+  waiting_for_prerequisite: "credit-registration-teacher-status-waiting-for-prerequisite",
   sending: "credit-registration-teacher-status-sending",
   needs_enrolment: "credit-registration-teacher-status-needs-enrolment",
   waiting_for_course_setup: "credit-registration-teacher-status-waiting-for-course-setup",
@@ -67,6 +71,7 @@ const STATUS_EXPLANATION_KEYS = {
   waiting_for_completion: "credit-registration-explanation-waiting-for-completion",
   needs_student_number: "credit-registration-explanation-needs-student-number",
   looking_for_enrolment: "credit-registration-explanation-looking-for-enrolment",
+  waiting_for_prerequisite: "credit-registration-explanation-waiting-for-prerequisite",
   sending: "credit-registration-explanation-sending",
   needs_enrolment: "credit-registration-explanation-needs-enrolment",
   waiting_for_course_setup: "credit-registration-explanation-waiting-for-course-setup",
@@ -80,6 +85,7 @@ const TEACHER_STATUS_EXPLANATION_KEYS = {
   waiting_for_completion: "credit-registration-teacher-explanation-waiting-for-completion",
   needs_student_number: "credit-registration-teacher-explanation-needs-student-number",
   looking_for_enrolment: "credit-registration-teacher-explanation-looking-for-enrolment",
+  waiting_for_prerequisite: "credit-registration-teacher-explanation-waiting-for-prerequisite",
   sending: "credit-registration-teacher-explanation-sending",
   needs_enrolment: "credit-registration-teacher-explanation-needs-enrolment",
   waiting_for_course_setup: "credit-registration-teacher-explanation-waiting-for-course-setup",
@@ -410,3 +416,46 @@ export const enrolmentConfirmedSentence = (
       : "credit-registration-you-told-us-you-enrolled-sisu",
     { date },
   )
+
+const MOOCFI_COMPLETION_STATUS_KEYS = {
+  // Only before the page's own sync has stored the completion, so it reads as under way.
+  registering_on_courses: {
+    heading: "credit-registration-status-sending",
+    body: "credit-registration-explanation-starting",
+  },
+  registration_paused: {
+    heading: "credit-registration-moocfi-paused-heading",
+    body: "credit-registration-moocfi-paused",
+  },
+  before_cutoff: {
+    heading: "credit-registration-moocfi-before-cutoff-heading",
+    body: "credit-registration-moocfi-before-cutoff",
+  },
+  not_eligible: {
+    heading: "credit-registration-moocfi-not-eligible-heading",
+    body: "credit-registration-moocfi-not-eligible",
+  },
+  registered_on_moocfi: {
+    heading: "credit-registration-moocfi-registered-on-moocfi-heading",
+    body: "credit-registration-moocfi-registered-on-moocfi",
+  },
+  equivalent_registered: {
+    heading: "credit-registration-moocfi-registered-on-moocfi-heading",
+    body: "credit-registration-moocfi-equivalent-registered",
+  },
+  removed_from_moocfi: {
+    heading: "credit-registration-moocfi-removed-heading",
+    body: "credit-registration-moocfi-removed",
+  },
+} as const satisfies Record<MoocfiCompletionStatus, { heading: string; body: string }>
+
+/** The heading and sentence for a mooc.fi completion that has no registration card of its own. */
+export const moocfiCompletionStatusCopy = (
+  t: CreditRegistrationTFunction,
+  status: MoocfiCompletionStatus,
+): { heading: string; body: string } => {
+  const keys =
+    widenedLookup(MOOCFI_COMPLETION_STATUS_KEYS, status) ??
+    MOOCFI_COMPLETION_STATUS_KEYS.not_eligible
+  return { heading: translateKey(t, keys.heading), body: translateKey(t, keys.body) }
+}

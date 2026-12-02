@@ -8,6 +8,7 @@ import Zoom from "react-medium-image-zoom"
 
 import type { ImageAttributes } from "@/../types/GutenbergBlockAttributes"
 import ParsedText from "@/components/course-material/ParsedText"
+import { baseTheme } from "@/shared-module/common/styles"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { richTextToPlainText } from "@/utils/course-material/richTextToPlainText"
 
@@ -68,6 +69,10 @@ const ImageBlock: React.FC<
     scale,
     focalPoint,
   } = data.attributes
+
+  // A decorative image without a caption gets no figure, role or title, so AT skips it entirely.
+  // oxlint-disable-next-line i18next/no-literal-string
+  const Figure = caption || !isDecorative ? "figure" : "div"
 
   const isRounded = Boolean(className?.includes("is-style-rounded"))
 
@@ -132,13 +137,17 @@ const ImageBlock: React.FC<
     const image = (
       <img
         ref={imageRef}
-        title={title}
+        title={isDecorative ? undefined : title}
+        // oxlint-disable-next-line i18next/no-literal-string
+        {...(isDecorative && { role: "presentation" })}
         onLoad={handleImageLoad}
         className={css`
           width: ${imageWidthCss};
           max-width: 100%;
           height: auto;
-          margin: 1rem 0;
+          margin: 0;
+          /* No baseline gap under the inline image. */
+          vertical-align: top;
           ${isRounded && `border-radius: 9999px;`}
           ${scale && `object-fit: ${scale};`}
           ${effectiveAspectRatio && `aspect-ratio: ${effectiveAspectRatio};`}
@@ -177,24 +186,20 @@ const ImageBlock: React.FC<
           align === "right" &&
           `
         float: right;
-        margin-left: 1rem;`
+        margin: 0 0 1rem 1rem;`
         }
         ${
           align === "left" &&
           `
         float: left;
-        margin-right: 1em;`
+        margin: 0 1em 1rem 0;`
         }
       `}
     >
-      <figure
+      <Figure
         className={css`
           ${align === "center" && `text-align: center;display: table;  margin: 0 auto;`}
-          ${
-            align !== "center" &&
-            `margin-top: 3rem;
-        margin-bottom: 3rem;`
-          }
+          ${align !== "center" && `margin: 0;`}
         `}
       >
         <div
@@ -212,21 +217,22 @@ const ImageBlock: React.FC<
               className: css`
                 caption-side: bottom;
                 text-align: center;
-                font-size: 0.8125rem;
-                margin-top: 0.5rem;
-                margin-bottom: 0.8125rem;
+                font-size: 0.875rem;
+                line-height: 1.4;
+                color: ${baseTheme.colors.gray[500]};
+                margin: 0.5rem 0 0;
               `,
             }}
             useWrapperElement={false}
             wrapperRef={figcaptionRef}
           />
         ) : null}
-      </figure>
+      </Figure>
     </div>
   )
 
   // A linked image should navigate on click, so it must not be wrapped in the zoom interaction.
-  return disableInteractivity || hasLink ? (
+  return disableInteractivity || hasLink || isDecorative ? (
     imageContent
   ) : (
     <StyledZoomWrapper>

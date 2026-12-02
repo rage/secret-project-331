@@ -21,6 +21,10 @@
       "message": "Dette kapittelet er ikke åpent ennå.",
       "title": "Kapittelet er stengt"
     },
+    "course_drafting_failed": {
+      "message": "KI-en rakk ikke å skrive utkast til tekstene i kurset, så ingen kurs ble opprettet. Prøv igjen.",
+      "title": "Kurset kunne ikke skrives som utkast"
+    },
     "course_slug_already_taken": {
       "message": "Et annet kurs bruker allerede denne slugen. Velg en annen.",
       "title": "Slugen er allerede i bruk"
@@ -32,6 +36,10 @@
     "foreign_key_violation": {
       "message": "Innsetting eller oppdatering i tabellen «{{table}}» feilet på grunn av begrensningen «{{constraint}}». Kontroller dataene som hører til begrensningen, og prøv igjen.",
       "title": "Brudd på fremmednøkkel"
+    },
+    "form_verification_failed": {
+      "message": "Send skjemaet på nytt.",
+      "title": "Skjemaet kunne ikke bekreftes"
     },
     "generic_sisu_error": {
       "message": "Noe gikk galt under opprettelsen av beskrivelsen",
@@ -73,7 +81,7 @@
       "message": "Kontroller det du skrev inn, og prøv igjen.",
       "title": "Ugyldig inndata"
     },
-    "validation_error_with_metadata": {
+    "validation_error_with_cms_anchor_block_id": {
       "message": "Kontroller det markerte innholdet, og prøv igjen.",
       "title": "Ugyldig inndata"
     }

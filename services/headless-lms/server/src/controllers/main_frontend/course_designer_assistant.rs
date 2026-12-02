@@ -7,14 +7,13 @@ use headless_lms_chatbot::azure_chatbot::events::ChatbotChatStreamEvent;
 use headless_lms_chatbot::azure_chatbot::turn::{
     answer_tool_call_and_resume_stream, send_chat_request_and_parse_stream,
 };
-use headless_lms_chatbot::course_designer_assistant::get_or_create_assistant_configuration;
 use headless_lms_chatbot::llm_utils::estimate_tokens;
 use headless_lms_chatbot::user_context::ChatbotTurnContext;
 use headless_lms_models::chatbot_conversations::{
     self, ChatbotConversation, ChatbotConversationInfo,
 };
 use headless_lms_models::course_designer_plans::CourseDesignerPlan;
-use headless_lms_utils::cache::Cache;
+use headless_lms_utils::{cache::Cache, services::tmc::TmcClient};
 use utoipa::{OpenApi, ToSchema};
 
 use crate::controllers::course_material::chatbot::{
@@ -36,10 +35,10 @@ pub(crate) struct MainFrontendCourseDesignerAssistantApiDoc;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, ToSchema)]
 pub struct CourseDesignerAssistantStatus {
-    /// Whether the chatbot backend is configured, i.e. whether to show the assistant at all.
+    /// Whether the chatbot backend is configured and a chatbot has been chosen as the assistant.
     pub available: bool,
-    /// Whether a guide course's chatbot is the assistant, so answers can cite guide pages. When
-    /// false the built-in assistant answers from the plan and general knowledge only.
+    /// Whether the assistant belongs to a guide course, so answers can cite guide pages. When
+    /// false the assistant answers from the plan and general knowledge only.
     pub has_guide_course: bool,
 }
 
@@ -61,7 +60,7 @@ Whether the assistant can be offered on this plan's pages.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Assistant status", body = CourseDesignerAssistantStatus))
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn get_assistant_status(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -72,12 +71,12 @@ async fn get_assistant_status(
     let (token, _plan) = authorize_plan_member(&mut conn, *plan_id, user.id).await?;
     let assistant =
         models::chatbot_configurations::get_course_designer_assistant(&mut conn).await?;
-    let available = app_conf
+    let is_backend_configured = app_conf
         .azure_configuration
         .as_ref()
         .is_some_and(|azure| azure.chatbot_config.is_some());
     token.authorized_ok(web::Json(CourseDesignerAssistantStatus {
-        available,
+        available: is_backend_configured && assistant.is_some(),
         has_guide_course: assistant.is_some_and(|c| c.course_id.is_some()),
     }))
 }
@@ -95,7 +94,7 @@ Starts a new conversation about the plan, which becomes the user's current one.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Created conversation", body = ChatbotConversation))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn post_new_conversation(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -103,7 +102,14 @@ async fn post_new_conversation(
 ) -> ControllerResult<web::Json<ChatbotConversation>> {
     let mut conn = pool.acquire().await?;
     let (token, _plan) = authorize_plan_member(&mut conn, *plan_id, user.id).await?;
-    let configuration = get_or_create_assistant_configuration(&mut conn).await?;
+    let configuration = models::chatbot_configurations::get_course_designer_assistant(&mut conn)
+        .await?
+        .ok_or_else(|| {
+            controller_err!(
+                NotFound,
+                "No chatbot has been chosen as the course design assistant.".to_string()
+            )
+        })?;
     let mut tx = conn.begin().await?;
     let conversation =
         chatbot_conversations::create_for_course_plan(&mut tx, user.id, configuration.id, *plan_id)
@@ -135,7 +141,7 @@ none yet.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Current conversation", body = Option<ChatbotConversationInfo>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn get_current_conversation(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -183,7 +189,7 @@ GET `/api/v0/main-frontend/course-plans/{plan_id}/assistant/conversations/{conve
     ),
     responses((status = 200, description = "Conversation", body = ChatbotConversationInfo))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_conversation_info(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -230,7 +236,7 @@ Sends the user's message and streams the assistant's turn, as the course materia
     )
 )]
 // The payload is not recorded: it carries what the user wrote.
-#[instrument(skip(pool, cache, app_conf, payload))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn post_send_message(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -287,13 +293,14 @@ streams the resumed turn, as the course material chatbot's `tool-response` does.
         )
     )
 )]
-#[instrument(skip(pool, cache, app_conf, payload))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn post_tool_response(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
     cache: web::Data<Cache>,
     user: AuthUser,
     app_conf: web::Data<ApplicationConfiguration>,
+    tmc_client: web::Data<TmcClient>,
     payload: web::Json<ChatbotToolResponse>,
 ) -> ControllerResult<HttpResponse> {
     let (plan_id, conversation_id) = path.into_inner();
@@ -310,6 +317,7 @@ async fn post_tool_response(
     let response_stream = answer_tool_call_and_resume_stream(
         pool.get_ref().clone(),
         &app_conf,
+        &tmc_client,
         cache.get_ref().clone(),
         conversation.chatbot_configuration_id,
         conversation_id,

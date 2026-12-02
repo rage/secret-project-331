@@ -21,6 +21,7 @@ const ExerciseCardHeader: React.FC<React.PropsWithChildren<ExerciseCardHeaderPro
   <div
     className={css`
       display: flex;
+      flex-wrap: wrap;
       gap: 5px;
       align-items: center;
       margin-bottom: 1.5rem;
@@ -28,17 +29,19 @@ const ExerciseCardHeader: React.FC<React.PropsWithChildren<ExerciseCardHeaderPro
       background: ${EXERCISE_CARD_HEADER_BACKGROUND};
       border-radius: 1rem 1rem 0 0;
       color: ${EXERCISE_CARD_HEADER_FOREGROUND};
-      flex-direction: column;
 
       ${respondToOrLarger.xxs} {
-        flex-direction: row;
+        flex-wrap: nowrap;
       }
     `}
   >
     <div
       className={css`
+        min-width: 0;
+        /* Below this the badge wraps under the title instead of squeezing it. */
+        flex: 1 1 10rem;
+
         ${respondToOrLarger.xxs} {
-          min-width: 0;
           flex: 1 1 auto;
         }
       `}
@@ -48,9 +51,8 @@ const ExerciseCardHeader: React.FC<React.PropsWithChildren<ExerciseCardHeaderPro
     {rightContent !== undefined && (
       <div
         className={css`
-          ${respondToOrLarger.xxs} {
-            flex-shrink: 0;
-          }
+          flex-shrink: 0;
+          margin-left: auto;
         `}
       >
         {rightContent}

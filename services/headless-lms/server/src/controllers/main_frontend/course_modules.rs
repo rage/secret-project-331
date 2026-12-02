@@ -38,7 +38,7 @@ Returns information about the course module.
         (status = 200, description = "Course module", body = CourseModule)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 async fn get_course_module(
     course_module_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -73,7 +73,7 @@ Gets active users's completion for the course, if it exists.
         (status = 200, description = "User completion information", body = UserCompletionInformation)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 async fn get_course_module_completion_information_for_user(
     course_module_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -113,7 +113,7 @@ GET `/api/v0/main-frontend/course-modules/{course_slug}/completion-registration-
         (status = 200, description = "Completion registration link", body = CompletionRegistrationLink)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 async fn get_course_module_completion_registration_link(
     course_module_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -197,7 +197,7 @@ Gets users's best completion for the course.
         (status = 200, description = "Best course module completion for the current user", body = Option<CourseModuleCompletion>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
 async fn get_best_course_module_completion_for_user(
     course_module_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -240,7 +240,7 @@ async fn get_best_course_module_completion_for_user(
         (status = 200, description = "Threshold created")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn insert_threshold_for_module(
     pool: web::Data<PgPool>,
     params: web::Path<Uuid>,
@@ -312,7 +312,7 @@ async fn insert_threshold_for_module(
         (status = 200, description = "Threshold deleted")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn delete_threshold_for_module(
     pool: web::Data<PgPool>,
     params: web::Path<Uuid>,

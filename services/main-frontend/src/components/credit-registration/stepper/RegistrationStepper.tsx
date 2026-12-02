@@ -13,6 +13,7 @@ import type {
 import { dateToString } from "@/shared-module/common/utils/time"
 import { Button, Infobox } from "@/shared-module/components"
 
+import { CardHeading } from "../CardHeading"
 import {
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
@@ -21,6 +22,7 @@ import {
   UNIVERSITY_OF_HELSINKI,
 } from "../constants"
 import { enrolmentConfirmedSentence, myRegistrationStatusLabel } from "../creditRegistrationCopy"
+import type { CertificateOffer, CreditRegistrationSubject } from "../creditRegistrationSubject"
 import { useRecordEnrolmentPageVisitOnce } from "../enrolmentActions"
 import { EnrolmentCheck } from "../EnrolmentCheck"
 import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
@@ -28,6 +30,7 @@ import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { CertificateChosenPage } from "./CertificateChosenPage"
+import { CoursesStatusPage } from "./CoursesStatusPage"
 import { EnrolmentPage } from "./EnrolmentPage"
 import { LinkingPage } from "./LinkingPage"
 import { OverviewPage } from "./OverviewPage"
@@ -38,11 +41,19 @@ import { StepperFaq } from "./StepperFaq"
 import { captionCss, pageCss } from "./stepperStyles"
 import {
   canWithdrawEnrolmentConfirmation,
+  courseCodeOf,
+  courseStageOf,
+  coursesStatusPageOf,
   detourRoute,
+  ectsCreditsOf,
+  isEnrollingStage,
   isReachable,
   landingPage,
+  laterCoursesOf,
   PAGE,
   type StatusPage as StatusPageKind,
+  type CourseStage,
+  type StepperCourse,
   type StepperInput,
   type StepperPage,
   statusPageOf,
@@ -58,26 +69,30 @@ const ENROLLING_PAGES: readonly (StepperPage | StatusPageKind)[] = [
   "enrolment",
   "linking",
   "waiting",
+  "courses",
 ]
 
 export interface RegistrationStepperProps {
-  courseModuleId: string
-  heading: React.ReactNode
+  subject: CreditRegistrationSubject
+  /** The course the completion is of; the card names the course instead when there is only one. */
   courseName: string
   moduleName: string | null | undefined
-  ectsCredits: number | null | undefined
-  /** `null` before the pipeline has created a ledger row for the completion. */
+  /** Every course the completion earns, each registered on its own; usually just one. */
+  courses: readonly [StepperCourse, ...StepperCourse[]]
+  /**
+   * The registration the student's own steps are about: the only course's, or the one the server
+   * picks among several. `null` before the pipeline has created it.
+   */
   registration: MyCreditRegistration | null
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
+  /** The answers the steps show, from the same course as `registration`. */
   enrolmentRoute: MyEnrolmentRoute | null
   verifiedNumber: MyVerifiedStudentNumber | null
-  certificateConfigurationId: string | null | undefined
-  creditJustification: string | null | undefined
-  /** The Sisu course to enrol on, known before the registration exists. */
-  uhCourseCode: string | null | undefined
-  /** Where an Open University student enrols, known before the registration exists. */
-  enrolmentLink: string | null | undefined
+  /** Set when a certificate could serve instead, which asks the detour questions. */
+  certificate: CertificateOffer | null
   checkedAt: string | null
+  /** Shown in the title band when the page signed the student in on their behalf. */
+  signedInEmail?: string | undefined
   /** Rendered between the card and the questions: the earlier attempts. */
   children?: React.ReactNode
 }
@@ -90,27 +105,30 @@ export interface RegistrationStepperProps {
  * registration still allows.
  */
 export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
-  courseModuleId,
-  heading,
-  courseName,
+  subject,
+  courseName: completionCourseName,
   moduleName,
-  ectsCredits,
+  courses,
   registration,
   statusBeforeRegistration,
   enrolmentRoute,
   verifiedNumber,
-  certificateConfigurationId,
-  creditJustification,
-  uhCourseCode,
-  enrolmentLink,
+  certificate,
   checkedAt,
+  signedInEmail,
   children,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const [hasSavedJustificationHere, setHasSavedJustificationHere] = useState(false)
-  const actions = useEnrolmentAnswers(courseModuleId, registration?.course_id ?? null)
+  const actions = useEnrolmentAnswers(subject, registration?.course_id ?? null)
   const { requestedPage, goTo } = useStepParam()
+
+  const [firstCourse] = courses
+  const hasSeveralCourses = courses.length > 1
+  const courseName = hasSeveralCourses ? completionCourseName : firstCourse.name
+  const ectsCredits = ectsCreditsOf(courses)
+  const laterCourses = hasSeveralCourses ? laterCoursesOf(courses) : []
 
   const hasLinkedStudentNumber = verifiedNumber !== null
   const input: StepperInput = {
@@ -118,20 +136,21 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
     statusBeforeRegistration,
     enrolmentRoute,
     hasLinkedStudentNumber,
-    hasCertificate: Boolean(certificateConfigurationId),
-    hasSavedJustification: Boolean(creditJustification) || hasSavedJustificationHere,
+    hasCertificate: certificate !== null,
+    hasSavedJustification: Boolean(certificate?.creditJustification) || hasSavedJustificationHere,
   }
-  const statusPage = statusPageOf(input)
+  const courseStages = courses.map((course) => courseStageOf(course, input))
+  const statusPage = hasSeveralCourses ? coursesStatusPageOf(courseStages) : statusPageOf(input)
   const page: StepperPage | StatusPageKind =
     statusPage ??
     (requestedPage && isReachable(requestedPage, input) ? requestedPage : landingPage(input))
   const route = detourRoute(enrolmentRoute, input.hasCertificate, input.hasSavedJustification)
   const isSisu = enrolmentRoute?.route === UNIVERSITY_OF_HELSINKI
   const studentNumber = verifiedNumber?.student_number ?? registration?.student_number ?? null
-  const courseCode = (registration?.uh_course_code ?? uhCourseCode)?.trim() || null
+  const courseCode = (registration?.uh_course_code ?? firstCourse.uhCourseCode)?.trim() || null
   const supportCourse = { courseName, moduleName }
 
-  useRecordEnrolmentPageVisitOnce(courseModuleId, ENROLLING_PAGES.includes(page))
+  useRecordEnrolmentPageVisitOnce(subject, ENROLLING_PAGES.includes(page))
 
   // A page change moves focus to its heading, so a screen reader reads where the student now is.
   const pageRef = useRef<HTMLElement>(null)
@@ -227,10 +246,8 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
       case "questions":
         return enrolmentRoute ? (
           <QuestionsPage
-            courseModuleId={courseModuleId}
             enrolmentRoute={enrolmentRoute}
-            certificateConfigurationId={certificateConfigurationId}
-            creditJustification={creditJustification}
+            certificate={certificate}
             hasSavedJustification={input.hasSavedJustification}
             onJustificationSaved={() => setHasSavedJustificationHere(true)}
             actions={actions}
@@ -241,8 +258,8 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
         return (
           <EnrolmentPage
             isSisu={route === "sisu"}
-            courseCode={courseCode}
-            openUniversityEnrolmentLink={registration?.enrolment_link ?? enrolmentLink}
+            courses={courses}
+            laterCourses={laterCourses}
             missingCourseCodeSupportMail={missingSisuCourseCodeSupportMail(
               t,
               registration,
@@ -266,7 +283,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
             }
             isSisu={isSisu}
             courseName={courseName}
-            courseCode={courseCode}
+            courseCodes={courses.flatMap((course) => courseCodeOf(course) ?? [])}
           >
             {confirmedSentence}
             {acceptanceTakesDays}
@@ -278,13 +295,33 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
       case "certificate":
         return (
           <CertificateChosenPage
-            courseModuleId={courseModuleId}
-            certificateConfigurationId={certificateConfigurationId}
+            certificate={certificate}
             isWithdrawing={actions.withdrawCertificateChoice.isPending}
             onChangeChoice={() => void changeCertificateChoice()}
           />
         )
       default:
+        if (hasSeveralCourses && (page === "waiting" || page === "courses")) {
+          return (
+            <CoursesStatusPage
+              kind={page}
+              courses={courses}
+              stages={courseStages}
+              studentNumber={studentNumber}
+              isDegreeStudent={isSisu}
+              checkedAt={checkedAt}
+            >
+              {page === "waiting" ? (
+                <>
+                  {confirmedSentence}
+                  {acceptanceTakesDays}
+                  {enrolmentCheck}
+                  {wayBack}
+                </>
+              ) : null}
+            </CoursesStatusPage>
+          )
+        }
         return (
           <StatusPage
             kind={page}
@@ -313,7 +350,12 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   return (
     <>
       <article className={bandedCardCss}>
-        {heading}
+        <CardHeading
+          courseName={courseName}
+          moduleName={moduleName}
+          ectsCredits={ectsCredits}
+          signedInEmail={signedInEmail}
+        />
         {step ? (
           <StepIndicator
             steps={stepsFor(hasLinkedStudentNumber)}
@@ -331,7 +373,28 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
         </section>
       </article>
       {children}
-      <StepperFaq page={page} isSisu={isSisu} courseName={courseName} />
+      <StepperFaq
+        page={faqPageOf(page, courseStages)}
+        isSisu={isSisu}
+        courseName={courseName}
+        laterCourses={laterCourses}
+      />
     </>
   )
+}
+
+const FAQ_WHILE_ENROLLING: StatusPageKind = "waiting"
+const FAQ_WHILE_REGISTERING: StatusPageKind = "registering"
+
+/** The page whose questions the FAQ answers: the page about several courses asks what its parts do. */
+const faqPageOf = (
+  page: StepperPage | StatusPageKind,
+  stages: readonly CourseStage[],
+): StepperPage | StatusPageKind => {
+  if (page !== "courses") {
+    return page
+  }
+  return stages.some((stage) => isEnrollingStage(stage))
+    ? FAQ_WHILE_ENROLLING
+    : FAQ_WHILE_REGISTERING
 }

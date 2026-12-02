@@ -22,21 +22,6 @@ export const zAgentChangeset = z.object({
   user_id: z.uuid(),
 })
 
-export const zAutomaticCompletionRequirements = z.object({
-  course_module_id: z.uuid(),
-  number_of_exercises_attempted_treshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  number_of_points_treshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  requires_exam: z.boolean(),
-})
-
 /**
  * One block type's registration: its attributes, where it may be nested and an example.
  */
@@ -109,6 +94,7 @@ export const zCmsPageExerciseTask = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   private_spec: z.unknown().optional(),
   private_spec_files: z.array(z.uuid()).optional(),
+  repository_exercise_id: z.uuid().nullish(),
 })
 
 export const zCodeGiveaway = z.object({
@@ -123,14 +109,42 @@ export const zCodeGiveaway = z.object({
   updated_at: z.iso.datetime(),
 })
 
+/**
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ */
+export const zCompletionRequirements = z.object({
+  course_module_id: z.uuid(),
+  number_of_exercises_attempted_treshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  number_of_points_treshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+})
+
+/**
+ * How students get a module's completion, with the thresholds the method uses.
+ */
 export const zCompletionPolicy = z.union([
-  zAutomaticCompletionRequirements.and(
+  z.object({
+    method: z.enum(["not_decided"]),
+  }),
+  zCompletionRequirements.and(
     z.object({
-      policy: z.enum(["automatic"]),
+      method: z.enum(["by_requirements"]),
+    }),
+  ),
+  zCompletionRequirements.and(
+    z.object({
+      method: z.enum(["by_exam"]),
     }),
   ),
   z.object({
-    policy: z.enum(["manual"]),
+    method: z.enum(["teacher_adds"]),
   }),
 ])
 
@@ -215,28 +229,9 @@ export const zCourseInstance = z.object({
 })
 
 /**
- * Like [CourseModulesSchema], but the automatic-completion columns are collapsed into
- * `completion_policy`.
+ * How a module's completions turn into credits.
  */
-export const zCourseModule = z.object({
-  certification_enabled: z.boolean(),
-  completion_policy: zCompletionPolicy,
-  completion_registration_link_override: z.string().nullish(),
-  completions_can_be_registered_to_sisu: z.boolean(),
-  copied_from: z.uuid().nullish(),
-  course_id: z.uuid(),
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  ects_credits: z.number().nullish(),
-  id: z.uuid(),
-  name: z.string().nullish(),
-  order_number: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  uh_course_code: z.string().nullish(),
-  updated_at: z.iso.datetime(),
-})
+export const zCreditRegistrationRoute = z.enum(["platform", "external", "certificate_only"])
 
 export const zDatabaseChapter = z.object({
   chapter_image_path: z.string().nullish(),
@@ -336,6 +331,37 @@ export const zExamInstructionsUpdate = z.object({
 })
 
 /**
+ * Whether passing a module requires an exam, and where it is held.
+ */
+export const zExamRequirement = z.enum(["none", "platform", "examinarium", "elsewhere"])
+
+/**
+ * Like [CourseModulesSchema], but the completion method and its thresholds are collapsed into
+ * `completion_policy`.
+ */
+export const zCourseModule = z.object({
+  certification_enabled: z.boolean(),
+  completion_policy: zCompletionPolicy,
+  completion_registration_link_override: z.string().nullish(),
+  copied_from: z.uuid().nullish(),
+  course_id: z.uuid(),
+  created_at: z.iso.datetime(),
+  credit_registration_route: zCreditRegistrationRoute,
+  deleted_at: z.iso.datetime().nullish(),
+  ects_credits: z.number().nullish(),
+  exam_location_description: z.string().nullish(),
+  exam_requirement: zExamRequirement,
+  id: z.uuid(),
+  name: z.string().nullish(),
+  order_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  uh_course_code: z.string().nullish(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
  * The exercise block a list of blocks is validated as the children of.
  */
 export const zExerciseContext = z.enum(["task_instructions", "review_instructions"])
@@ -370,6 +396,46 @@ export const zGutenbergBlock = z.object({
   name: z.string(),
 })
 
+/**
+ * A page as the tool shows and matches it. Deleted pages appear only in leftover links.
+ */
+export const zLanguageVersionPage = z.object({
+  chapter_id: z.uuid().nullish(),
+  chapter_name: z.string().nullish(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  course_id: z.uuid(),
+  exercise_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  id: z.uuid(),
+  is_chapter_front_page: z.boolean(),
+  is_deleted: z.boolean(),
+  language_code: z.string(),
+  page_language_group_id: z.uuid().nullish(),
+  position: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  title: z.string(),
+  url_path: z.string(),
+})
+
+/**
+ * Body of CMS POST /pages/{page_id}/language-versions/link.
+ */
+export const zLinkPageCounterpartRequest = z.object({
+  counterpart_page_id: z.uuid(),
+})
+
 export const zNewResearchForm = z.object({
   content: z.unknown(),
   course_id: z.uuid(),
@@ -402,6 +468,33 @@ export const zPageInfo = z.object({
   organization_slug: z.string().nullish(),
   page_id: z.uuid(),
   page_title: z.string(),
+})
+
+export const zPageLinkCandidate = z.object({
+  is_linked: z.boolean(),
+  is_suggested: z.boolean(),
+  page: zLanguageVersionPage,
+})
+
+/**
+ * The page's counterpart in one other language version.
+ */
+export const zPageLanguageVersion = z.object({
+  can_edit: z.boolean(),
+  counterpart: zLanguageVersionPage.nullish(),
+  course_id: z.uuid(),
+  course_name: z.string(),
+  language_code: z.string(),
+  link_candidates: z.array(zPageLinkCandidate),
+})
+
+/**
+ * A page's counterparts in the other language versions (CMS GET /pages/{page_id}/language-versions).
+ */
+export const zPageLanguageVersions = z.object({
+  can_edit_all_courses: z.boolean(),
+  page: zLanguageVersionPage,
+  versions: z.array(zPageLanguageVersion),
 })
 
 export const zPageRoutingData = z.object({
@@ -619,10 +712,15 @@ export const zContentManagementPage = z.object({
 
 export const zReasoningEffortLevel = z.enum(["none", "minimal", "low", "medium", "high", "xhigh"])
 
+/**
+ * An exercise as the exercise editor's picker lists it, and as spec and grading requests carry
+ * it as `repository_exercise`, so the field set is part of the exercise services' contract.
+ */
 export const zRepositoryExercise = z.object({
   checksum: z.array(
     z.int().gte(0).max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   ),
+  details: z.unknown().optional(),
   download_url: z.string(),
   id: z.uuid(),
   name: z.string(),
@@ -1084,6 +1182,26 @@ export const zGetCmsPageInfoPath = z.object({
  */
 export const zGetCmsPageInfoResponse = zPageInfo
 
+export const zGetCmsPageLanguageVersionsPath = z.object({
+  page_id: z.uuid(),
+})
+
+/**
+ * The page's counterparts
+ */
+export const zGetCmsPageLanguageVersionsResponse = zPageLanguageVersions
+
+export const zLinkCmsPageCounterpartBody = zLinkPageCounterpartRequest
+
+export const zLinkCmsPageCounterpartPath = z.object({
+  page_id: z.uuid(),
+})
+
+/**
+ * The page's counterparts after linking
+ */
+export const zLinkCmsPageCounterpartResponse = zPageLanguageVersions
+
 export const zGetCmsPageNavigationPath = z.object({
   page_id: z.uuid(),
 })
@@ -1101,6 +1219,15 @@ export const zGetCmsPagePendingAgentChangesPath = z.object({
  * The open changeset changing the page, if any
  */
 export const zGetCmsPagePendingAgentChangesResponse = zAgentChangeset.nullable()
+
+export const zGetCmsRepositoryExercisesForExamPath = z.object({
+  exam_id: z.uuid(),
+})
+
+/**
+ * Repository exercises for exam
+ */
+export const zGetCmsRepositoryExercisesForExamResponse = z.array(zRepositoryExercise)
 
 export const zGetCmsRepositoryExercisesForCoursePath = z.object({
   course_id: z.uuid(),

@@ -10,6 +10,8 @@ pub enum ApplicationTask {
     ChartSpecGeneration,
     PromptCreation,
     FeedbackCategorization,
+    LanguageVersionMatching,
+    CoursePlanDrafting,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]

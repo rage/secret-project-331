@@ -347,11 +347,10 @@ pub async fn apply_unlock_settings_change(
     Ok(())
 }
 
-/// Errors with `InvalidRequest`, in words a teacher can act on, if students could not reach the
-/// course's points requirements for opening chapters: some exercise is reviewed by the teacher
-/// after locking (see [`courses::chapter_unlock_conflicts`]), or the course opens chapters by
-/// points and a module with points has no requirement (see
-/// [`course_modules::get_without_unlock_points_percentage`]).
+/// Errors with a [`ChapterUnlockRefusal`] if students could not reach the course's points
+/// requirements for opening chapters: some exercise is reviewed by the teacher after locking (see
+/// [`courses::chapter_unlock_conflicts`]), or the course opens chapters by points and a module with
+/// points has no requirement (see [`course_modules::get_without_unlock_points_percentage`]).
 pub async fn validate_unlock_settings(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<()> {
     let course = courses::get_course(conn, course_id).await?;
     let conflicts = courses::chapter_unlock_conflicts(conn, course_id).await?;
@@ -504,6 +503,64 @@ fn unlock_points_percentage(state: &CourseState, chapter: &ChapterSnapshot) -> O
     })
 }
 
+/// Why a save would leave a points requirement for opening chapters that students could not
+/// reach. Each case lists what the teacher has to change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChapterUnlockRefusal {
+    /// The course would open chapters by points while these exercises are reviewed by the teacher
+    /// after locking.
+    OpenByPointsWithReviewedExercises(Vec<ChapterUnlockConflict>),
+    /// Marking a chapter as done would require points while these exercises are reviewed by the
+    /// teacher after locking.
+    DoneRequiresPointsWithReviewedExercises(Vec<ChapterUnlockConflict>),
+    /// These saved exercises are reviewed by the teacher after locking in a course whose chapters
+    /// need points to open.
+    ReviewedExercisesInPointsCourse(Vec<ChapterUnlockConflict>),
+    /// The course opens chapters by points and these modules, by name (`None` for the default
+    /// module), have exercises but no points percentage for opening the next chapter.
+    ModulesWithoutUnlockPercentage(Vec<Option<String>>),
+}
+
+impl ChapterUnlockRefusal {
+    /// The refusal in English, for logs and agents.
+    pub fn message(&self) -> String {
+        match self {
+            Self::OpenByPointsWithReviewedExercises(conflicts) => format!(
+                "Chapters can't open by points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::DoneRequiresPointsWithReviewedExercises(conflicts) => format!(
+                "Marking a chapter as done can't require points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::ReviewedExercisesInPointsCourse(conflicts) => format!(
+                "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::ModulesWithoutUnlockPercentage(names) => {
+                let names = names
+                    .iter()
+                    .map(|name| match name {
+                        Some(name) => format!("\"{name}\""),
+                        None => "the default module".to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {names}."
+                )
+            }
+        }
+    }
+}
+
+impl From<ChapterUnlockRefusal> for ModelError {
+    fn from(refusal: ChapterUnlockRefusal) -> Self {
+        let message = refusal.message();
+        ModelError::new(ModelErrorType::ChapterUnlockRefused(refusal), message, None)
+    }
+}
+
 /// The refusal for `conflicts` and for the modules, by name, that need a points percentage.
 fn unlock_settings_result(
     opens_by_points: bool,
@@ -511,34 +568,19 @@ fn unlock_settings_result(
     modules_without_percentage: &[Option<String>],
 ) -> ModelResult<()> {
     if !conflicts.is_empty() {
-        let requirement = if opens_by_points {
-            "Chapters can't open by points"
+        let conflicts = conflicts.to_vec();
+        return Err(if opens_by_points {
+            ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(conflicts)
         } else {
-            "Marking a chapter as done can't require points"
-        };
-        return Err(model_err!(
-            InvalidRequest,
-            format!(
-                "{requirement} while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
-                list_exercises(conflicts)
-            )
-        ));
+            ChapterUnlockRefusal::DoneRequiresPointsWithReviewedExercises(conflicts)
+        }
+        .into());
     }
     if !modules_without_percentage.is_empty() {
-        let names = modules_without_percentage
-            .iter()
-            .map(|name| match name {
-                Some(name) => format!("\"{name}\""),
-                None => "the default module".to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        return Err(model_err!(
-            InvalidRequest,
-            format!(
-                "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {names}."
-            )
-        ));
+        return Err(ChapterUnlockRefusal::ModulesWithoutUnlockPercentage(
+            modules_without_percentage.to_vec(),
+        )
+        .into());
     }
     Ok(())
 }
@@ -546,13 +588,7 @@ fn unlock_settings_result(
 /// The refusal for saving exercises the teacher reviews after locking in a course whose chapters
 /// need points to open.
 pub fn exercises_reviewed_after_locking_error(conflicts: &[ChapterUnlockConflict]) -> ModelError {
-    model_err!(
-        InvalidRequest,
-        format!(
-            "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
-            list_exercises(conflicts)
-        )
-    )
+    ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts.to_vec()).into()
 }
 
 fn list_exercises(conflicts: &[ChapterUnlockConflict]) -> String {
@@ -982,6 +1018,14 @@ VALUES ($1, $2, $3, 10, 'completed')
         let error = apply_unlock_settings_change(tx.as_mut(), setup.course, &before)
             .await
             .unwrap_err();
-        assert_eq!(*error.error_type(), ModelErrorType::InvalidRequest);
+        assert!(
+            matches!(
+                error.error_type(),
+                ModelErrorType::ChapterUnlockRefused(
+                    ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(conflicts)
+                ) if conflicts.len() == 1
+            ),
+            "{error}"
+        );
     }
 }

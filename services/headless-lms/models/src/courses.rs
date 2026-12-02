@@ -1520,7 +1520,7 @@ WHERE id = $2
 
 /// An exercise the teacher reviews after locking, in a course whose chapters need points to open.
 /// Such answers get points only after the review, so students could not reach the requirement.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChapterUnlockConflict {
     pub exercise_id: Uuid,
     pub exercise_name: String,

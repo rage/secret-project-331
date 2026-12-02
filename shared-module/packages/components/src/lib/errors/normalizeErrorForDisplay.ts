@@ -35,6 +35,10 @@ export type BackendMessageKey =
   | "sisu_resource_not_found"
   | "foreign_key_violation"
   | "form_verification_failed"
+  | "chapters_open_by_points_with_teacher_reviewed_exercises"
+  | "chapter_done_requires_points_with_teacher_reviewed_exercises"
+  | "teacher_reviewed_exercises_in_points_course"
+  | "modules_without_chapter_unlock_points_percentage"
 
 export interface ErrorViewIssue {
   path?: string | undefined
@@ -156,7 +160,11 @@ function isBackendMessageKey(value: unknown): value is BackendMessageKey {
     value === "generic_sisu_error" ||
     value === "sisu_resource_not_found" ||
     value === "foreign_key_violation" ||
-    value === "form_verification_failed"
+    value === "form_verification_failed" ||
+    value === "chapters_open_by_points_with_teacher_reviewed_exercises" ||
+    value === "chapter_done_requires_points_with_teacher_reviewed_exercises" ||
+    value === "teacher_reviewed_exercises_in_points_course" ||
+    value === "modules_without_chapter_unlock_points_percentage"
   )
 }
 
@@ -360,7 +368,11 @@ function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): E
       : messageKey === "validation_error" ||
           messageKey === "validation_error_with_metadata" ||
           messageKey === "course_slug_already_taken" ||
-          messageKey === "response_validation_error"
+          messageKey === "response_validation_error" ||
+          messageKey === "chapters_open_by_points_with_teacher_reviewed_exercises" ||
+          messageKey === "chapter_done_requires_points_with_teacher_reviewed_exercises" ||
+          messageKey === "teacher_reviewed_exercises_in_points_course" ||
+          messageKey === "modules_without_chapter_unlock_points_percentage"
         ? "validation"
         : messageKey === "unauthorized" ||
             messageKey === "chapter_not_open_yet" ||

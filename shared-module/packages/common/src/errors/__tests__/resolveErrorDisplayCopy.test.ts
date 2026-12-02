@@ -133,4 +133,71 @@ describe("resolveErrorDisplayCopy", () => {
     expect(resolved.title).toBe("Sign in required")
     expect(resolved.message).toBe("Please sign in to view exam exercises.")
   })
+
+  describe("chapter unlock refusals", () => {
+    const refusalTranslations: Record<string, string> = {
+      "error-message-key.chapters_open_by_points_with_teacher_reviewed_exercises.title":
+        "Chapters can't open by points",
+      "error-message-key.chapters_open_by_points_with_teacher_reviewed_exercises.message":
+        "Change these exercises first: {{exercises}}.",
+      "error-message-key.modules_without_chapter_unlock_points_percentage.title":
+        "Points needed to open chapters are missing",
+      "error-message-key.modules_without_chapter_unlock_points_percentage.message":
+        "Set it for these modules: {{modules}}.",
+      "error-metadata.exercise-in-chapter":
+        '"{{name}}" in chapter {{chapterNumber}} ({{chapterName}})',
+      "error-metadata.named-module": '"{{name}}"',
+      "error-metadata.default-module": "the default module",
+    }
+    const interpolatingT = ((key: string, options?: Record<string, unknown>): string =>
+      (refusalTranslations[key] ?? "").replaceAll(/\{\{(\w+)\}\}/g, (_, name: string) =>
+        String(options?.[name]),
+      )) as unknown as TFunction<"errors">
+
+    test("lists the exercises to change", () => {
+      const view = normalizeErrorForDisplay(
+        {
+          type: "validation_error",
+          message_key: "chapters_open_by_points_with_teacher_reviewed_exercises",
+          message: "English server message",
+          metadata: {
+            exercises: [
+              {
+                exercise_id: "e1",
+                exercise_name: "Teacher Reviewed Exercise",
+                chapter_number: 2,
+                chapter_name: "Loops",
+              },
+              { exercise_id: "e2", exercise_name: "Essay", chapter_number: 3, chapter_name: "IO" },
+            ],
+          },
+        },
+        interpolatingT,
+      )
+
+      const resolved = resolveErrorDisplayCopy(view, interpolatingT)
+
+      expect(view.category).toBe("validation")
+      expect(resolved.title).toBe("Chapters can't open by points")
+      expect(resolved.message).toBe(
+        'Change these exercises first: "Teacher Reviewed Exercise" in chapter 2 (Loops), "Essay" in chapter 3 (IO).',
+      )
+    })
+
+    test("names the default module when it has no name", () => {
+      const view = normalizeErrorForDisplay(
+        {
+          type: "validation_error",
+          message_key: "modules_without_chapter_unlock_points_percentage",
+          message: "English server message",
+          metadata: { module_names: [null, "Advanced"] },
+        },
+        interpolatingT,
+      )
+
+      const resolved = resolveErrorDisplayCopy(view, interpolatingT)
+
+      expect(resolved.message).toBe('Set it for these modules: the default module, "Advanced".')
+    })
+  })
 })

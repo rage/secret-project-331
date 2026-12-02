@@ -93,10 +93,12 @@ async function setUnlockPercentage(page: Page, percentage: string, expectWarning
   })
 }
 
-/** Gives one peer review, rating the answer as good. */
-async function reviewAnswer(student: Page) {
+/** Gives one peer review, rating the answer as good. Only the first review needs starting. */
+async function reviewAnswer(student: Page, { isFirst }: { isFirst: boolean }) {
   const region = getExerciseRegion(student, PEER_REVIEWED_EXERCISE)
-  await region.getByRole("button", { name: "Start peer review", disabled: false }).click()
+  if (isFirst) {
+    await region.getByRole("button", { name: "Start peer review", disabled: false }).click()
+  }
   const radio = region.getByRole("radio", { name: "Strongly agree" })
   await expect(async () => {
     await radio.click()
@@ -147,7 +149,7 @@ test.describe("Chapters that open by points", () => {
     await test.step("The server refuses answers in chapter 2", async () => {
       const exerciseId = seededId(POINTS_COURSE_ID, "ch2:quiz:exercise")
       const response = await student.request.post(
-        `http://project-331.local/api/v0/course-material/exercises/${exerciseId}/submit`,
+        `http://project-331.local/api/v0/course-material/exercises/${exerciseId}/submissions`,
         {
           data: {
             exercise_slide_id: seededId(POINTS_COURSE_ID, "ch2:quiz:slide"),
@@ -250,8 +252,8 @@ test.describe("Chapters that open by points", () => {
 
     await test.step("The pending review is shown while the chapter waits", async () => {
       await openCoursePage(reviewee, peerReviewUrl)
-      await reviewAnswer(reviewee)
-      await reviewAnswer(reviewee)
+      await reviewAnswer(reviewee, { isFirst: true })
+      await reviewAnswer(reviewee, { isFirst: false })
       await reviewee.reload()
       await expect(
         reviewee.getByText(
@@ -264,8 +266,8 @@ test.describe("Chapters that open by points", () => {
     // The reviewer has only the two other answers to review, so one of them is the reviewee's.
     await test.step("The review opens the chapter after the one without exercises", async () => {
       await openCoursePage(reviewer, peerReviewUrl)
-      await reviewAnswer(reviewer)
-      await reviewAnswer(reviewer)
+      await reviewAnswer(reviewer, { isFirst: true })
+      await reviewAnswer(reviewer, { isFirst: false })
       await expectChapterOpen(reviewee, `${POINTS_COURSE_URL}/chapter-4/exercise`)
     })
 

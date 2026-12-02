@@ -19,7 +19,10 @@ use headless_lms_chatbot::prelude::{ChatbotError, ChatbotErrorType};
 use headless_lms_credit_registration::error::{
     CreditRegistrationError, CreditRegistrationErrorType,
 };
-use headless_lms_models::{ModelError, ModelErrorType, prelude::UtilErrorType};
+use headless_lms_models::{
+    ModelError, ModelErrorType, library::chapter_unlocking::ChapterUnlockRefusal,
+    prelude::UtilErrorType,
+};
 use headless_lms_utils::error::util_error::{SisuErrorVariant, UtilError};
 use headless_lms_utils::http::escape_auth_param;
 use serde::{Deserialize, Serialize};
@@ -455,6 +458,7 @@ pub enum ErrorMetadata {
         constraint: Option<String>,
         table: Option<String>,
     },
+    ChapterUnlockRefusal(ChapterUnlockRefusal),
 }
 
 #[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
@@ -610,6 +614,14 @@ impl error::ResponseError for ControllerError {
             "constraint": constraint,
             "table": table })
             }
+            ErrorMetadata::ChapterUnlockRefusal(
+                ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(exercises)
+                | ChapterUnlockRefusal::DoneRequiresPointsWithReviewedExercises(exercises)
+                | ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(exercises),
+            ) => serde_json::json!({ "exercises": exercises }),
+            ErrorMetadata::ChapterUnlockRefusal(
+                ChapterUnlockRefusal::ModulesWithoutUnlockPercentage(module_names),
+            ) => serde_json::json!({ "module_names": module_names }),
         });
 
         let (error_type, message_key) = self.error_type_and_message_key();
@@ -693,6 +705,25 @@ impl ControllerError {
             ControllerErrorType::BadRequestWithData(
                 ErrorMetadata::ForeignKeyViolationMetadata { .. },
             ) => ("validation_error", "foreign_key_violation"),
+            ControllerErrorType::BadRequestWithData(ErrorMetadata::ChapterUnlockRefusal(
+                ref refusal,
+            )) => (
+                "validation_error",
+                match refusal {
+                    ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(_) => {
+                        "chapters_open_by_points_with_teacher_reviewed_exercises"
+                    }
+                    ChapterUnlockRefusal::DoneRequiresPointsWithReviewedExercises(_) => {
+                        "chapter_done_requires_points_with_teacher_reviewed_exercises"
+                    }
+                    ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(_) => {
+                        "teacher_reviewed_exercises_in_points_course"
+                    }
+                    ChapterUnlockRefusal::ModulesWithoutUnlockPercentage(_) => {
+                        "modules_without_chapter_unlock_points_percentage"
+                    }
+                },
+            ),
             ControllerErrorType::BadRequestWithReason(reason) => {
                 ("validation_error", reason.message_key())
             }
@@ -950,6 +981,15 @@ impl From<ModelError> for ControllerError {
             ),
             ModelErrorType::InvalidRequest => Self::new_with_traces(
                 ControllerErrorType::BadRequest,
+                err.message().to_string(),
+                Some(err.into()),
+                backtrace,
+                span_trace,
+            ),
+            ModelErrorType::ChapterUnlockRefused(refusal) => Self::new_with_traces(
+                ControllerErrorType::BadRequestWithData(ErrorMetadata::ChapterUnlockRefusal(
+                    refusal.clone(),
+                )),
                 err.message().to_string(),
                 Some(err.into()),
                 backtrace,
@@ -1527,6 +1567,37 @@ mod tests {
 
         assert_eq!(value["type"], "validation_error");
         assert_eq!(value["message_key"], "not_enrolled");
+    }
+
+    #[test]
+    fn test_chapter_unlock_refusal_keeps_the_message_and_lists_what_to_change() {
+        let conflict = headless_lms_models::courses::ChapterUnlockConflict {
+            exercise_id: Uuid::nil(),
+            exercise_name: "Teacher Reviewed Exercise".to_string(),
+            chapter_number: 2,
+            chapter_name: "Loops".to_string(),
+        };
+        let model_error: ModelError =
+            ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(vec![conflict]).into();
+        let message = model_error.message().to_string();
+        let response = ControllerError::from(model_error).error_response();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let bytes = actix_web::body::to_bytes(response.into_body())
+            .now_or_never()
+            .expect("response should resolve immediately")
+            .expect("body bytes");
+        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+
+        assert_eq!(
+            value["message_key"],
+            "chapters_open_by_points_with_teacher_reviewed_exercises"
+        );
+        assert_eq!(value["message"], message);
+        assert_eq!(
+            value["metadata"]["exercises"][0]["exercise_name"],
+            "Teacher Reviewed Exercise"
+        );
+        assert_eq!(value["metadata"]["exercises"][0]["chapter_number"], 2);
     }
 
     #[test]

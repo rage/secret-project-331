@@ -21,6 +21,10 @@
       "message": "Tämä luku on suljettu, joten et voi enää vastata sen tehtäviin.",
       "title": "Luku on suljettu"
     },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Luvun merkitseminen tehdyksi ei voi vaatia pisteitä, kun joitakin tehtäviä tarkistetaan lukituksen jälkeen. Niiden pisteet tulevat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Muuta ensin nämä tehtävät: {{exercises}}.",
+      "title": "Luvun merkitseminen tehdyksi ei voi vaatia pisteitä"
+    },
     "chapter_not_open_yet": {
       "message": "Tämä luku ei ole vielä avoinna.",
       "title": "Luku on suljettu"
@@ -32,6 +36,10 @@
     "chapter_points_requirement_not_met": {
       "message": "Tarvitset tästä luvusta lisää pisteitä, ennen kuin voit merkitä sen tehdyksi.",
       "title": "Pisteitä ei ole vielä tarpeeksi"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Luvut eivät voi avautua pisteillä, kun joitakin tehtäviä tarkistetaan lukituksen jälkeen. Niiden pisteet tulevat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Muuta ensin nämä tehtävät: {{exercises}}.",
+      "title": "Luvut eivät voi avautua pisteillä"
     },
     "course_drafting_failed": {
       "message": "Tekoäly ei ehtinyt luonnostella kurssin tekstejä, joten kurssia ei luotu. Yritä uudelleen.",
@@ -65,6 +73,10 @@
       "message": "Tarkista, että moduuleihin annetut Helsingin yliopiston kurssikoodit ovat kelvollisia.",
       "title": "Kuvausta ei voitu luoda"
     },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Tämän kurssin luvut avautuvat pisteillä, joten jokaiselle moduulille, jossa on tehtäviä, pitää asettaa, kuinka suuri osuus luvun pisteistä avaa seuraavan luvun. Aseta se näille moduuleille: {{modules}}.",
+      "title": "Lukujen avaamiseen tarvittavat pisteet puuttuvat"
+    },
     "not_found": {
       "message": "Pyydettyä resurssia ei löytynyt.",
       "title": "Ei löytynyt"
@@ -85,6 +97,10 @@
       "message": "Sisu-palvelusta ei löytynyt resursseja.",
       "title": "Resursseja ei löytynyt"
     },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "Tämän kurssin luvut vaativat pisteitä avautuakseen, joten sen tehtäviä ei voi tarkistaa lukituksen jälkeen. Niiden pisteet tulisivat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Poista lukituksen jälkeinen tarkistus käytöstä näistä tehtävistä: {{exercises}}.",
+      "title": "Tehtäviä ei voi tarkistaa lukituksen jälkeen"
+    },
     "unauthorized": {
       "message": "Kirjaudu sisään ja yritä uudelleen.",
       "title": "Ei käyttöoikeutta"
@@ -99,6 +115,11 @@
     }
   },
   "error-message-key-line": "Viestiavain: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "oletusmoduuli",
+    "exercise-in-chapter": "”{{name}}” luvussa {{chapterNumber}} ({{chapterName}})",
+    "named-module": "”{{name}}”"
+  },
   "error-multiple-errors-occurred": "Useita virheitä",
   "error-original-message": "Alkuperäinen viesti",
   "error-page-without-course": "Virhe: Sivu ei liity mihinkään kurssiin",

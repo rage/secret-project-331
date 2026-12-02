@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { selectOrganization } from "@/utils/organizationUtils"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../../utils/iframeLocators"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 test.use({
@@ -42,8 +42,7 @@ test.describe("Quizzes clickable multiple-choice feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await frame.getByText("Pick all the programming languages from below").waitFor()
     }
 
@@ -66,7 +65,7 @@ test.describe("Quizzes clickable multiple-choice feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
     // Unselect all the options
     await frame.getByText("Pick all the programming languages from below").waitFor()
     await frame.getByRole("button", { name: "AC" }).click()

@@ -20,7 +20,7 @@ Receives a grading update from an exercise service.
         (status = 200, description = "Grading update applied")
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 async fn grading_update(
     submission_id: web::Path<Uuid>,
     grading_result: web::Json<ExerciseTaskGradingResult>,
@@ -89,9 +89,14 @@ async fn apply_grading_update(
             "No existing grading for the submission found".to_string()
         )
     })?;
-    let grading = models::exercise_task_gradings::get_by_id(conn, grading_id).await?;
     let exercise = models::exercises::get_by_id(conn, slide.exercise_id).await?;
     let mut tx = conn.begin().await?;
+    let grading = models::exercise_task_gradings::get_by_id_for_update(&mut tx, grading_id).await?;
+    if grading.grading_progress == models::exercises::GradingProgress::Failed {
+        // The host gave up on this grading and told the student the try did not count.
+        warn!(%grading_id, "Ignored a result for a grading that had already failed");
+        return Ok(());
+    }
     models::library::grading::apply_grading_update(
         &mut tx,
         &exercise,

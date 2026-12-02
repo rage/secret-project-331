@@ -2,14 +2,15 @@
 
 import { css } from "@emotion/css"
 import { useEffect, useState } from "react"
-import { useTranslation } from "react-i18next"
 
 import type { EmbedAttributes } from "@/../types/GutenbergBlockAttributes"
 import BreakFromCentered from "@/shared-module/common/components/Centering/BreakFromCentered"
 import { baseTheme } from "@/shared-module/common/styles/theme"
-import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
+import { LoadingRegion } from "@/shared-module/components"
 import aspectRatioFromClassName from "@/utils/course-material/aspectRatioFromClassName"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
+
+import { EmbedFetchError } from "../EmbedFetchError"
 
 const VIMEO_MAX_WIDTH = 780
 
@@ -18,7 +19,6 @@ export const VimeoEmbedBlock: React.FC<
 > = (props) => {
   const [embedHtml, setEmbedHtml] = useState<string | undefined>(undefined)
   const [fetching, setFetching] = useState(true)
-  const { t } = useTranslation()
   useEffect(() => {
     const fetchEmbed = async () => {
       if (props.url) {
@@ -51,7 +51,7 @@ export const VimeoEmbedBlock: React.FC<
             className={css`
               width: 100%;
               max-width: ${VIMEO_MAX_WIDTH}px;
-              margin: 4rem auto;
+              margin: 0 auto;
             `}
           >
             <div
@@ -80,12 +80,7 @@ export const VimeoEmbedBlock: React.FC<
         </BreakFromCentered>
       )}
       {!embedHtml && !fetching && (
-        <ErrorNotice
-          error={t("could-not-fetch-embed", {
-            provider: props.providerNameSlug,
-            url: props.url ?? "undefined",
-          })}
-        />
+        <EmbedFetchError providerNameSlug={props.providerNameSlug} url={props.url} />
       )}
     </>
   )

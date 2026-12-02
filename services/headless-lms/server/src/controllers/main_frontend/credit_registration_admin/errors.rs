@@ -237,7 +237,7 @@ the stuck detectors use.
 The same values `/overview` embeds in its health block. Separate so a tab explaining "stuck after
 2 hours" can say so without reading the whole overview aggregate.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/thresholds",
@@ -272,7 +272,7 @@ Superseded attempts are outside every detector: acting on a replaced attempt is 
 `total_count` is the one Needs attention count; `/overview`'s `needs_attention_count` is the same
 number.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/attention",
@@ -425,7 +425,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 The dismissal covers the reasons the row carries now; it comes back only when a different one
 fires. Leaves the pipeline's own flag alone.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/dismiss-attention",
@@ -496,7 +496,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 
 Changes nothing else: the row stays on the Needs attention queue, counted as reacted to.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/notes",
@@ -552,7 +552,7 @@ window and the window before it, with the terminal verdicts of the same window b
 Counts events, not rows: an error that happened really happened, whether or not a later attempt
 succeeded, and hiding it would hide the configuration bug that caused it.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/errors/by-code",

@@ -55,6 +55,16 @@ pub(crate) struct MainFrontendCourseStatsApiDoc;
 
 const CACHE_DURATION: Duration = Duration::from_secs(3600);
 
+/// Endpoint name prefix of the stats cached per course language group rather than per course.
+const ALL_LANGUAGE_VERSIONS_ENDPOINT_PREFIX: &str = "all-language-versions-";
+
+fn stats_cache_key(endpoint: &str, id: Uuid, extra_params: Option<&str>) -> String {
+    match extra_params {
+        Some(params) => format!("stats:{}:{}:{}", endpoint, id, params),
+        None => format!("stats:{}:{}", endpoint, id),
+    }
+}
+
 /// Helper function to handle caching for stats endpoints
 async fn cached_stats_query<F, Fut, T>(
     cache: &Cache,
@@ -69,10 +79,7 @@ where
     Fut: std::future::Future<Output = Result<T, ModelError>>,
     T: serde::Serialize + serde::de::DeserializeOwned,
 {
-    let cache_key = match extra_params {
-        Some(params) => format!("stats:{}:{}:{}", endpoint, course_id, params),
-        None => format!("stats:{}:{}", endpoint, course_id),
-    };
+    let cache_key = stats_cache_key(endpoint, course_id, extra_params);
 
     let wrapped_f = || async {
         f().await.map_err(|err| {
@@ -92,6 +99,20 @@ where
         })
 }
 
+/// Drops the cached all-language-versions stats of the group, e.g. after a course joins or leaves
+/// it.
+pub(crate) async fn invalidate_all_language_versions_stats(
+    cache: &Cache,
+    course_language_group_id: Uuid,
+) {
+    let pattern = stats_cache_key(
+        &format!("{ALL_LANGUAGE_VERSIONS_ENDPOINT_PREFIX}*"),
+        course_language_group_id,
+        None,
+    );
+    cache.invalidate_matching(&pattern).await;
+}
+
 /// GET `/api/v0/main-frontend/{course_id}/stats/total-users-started-course`
 #[utoipa::path(
     get,
@@ -101,7 +122,7 @@ where
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users started course", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_started_course(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -142,7 +163,7 @@ async fn get_total_users_started_course(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users completed course", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_completed_course(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -183,7 +204,7 @@ async fn get_total_users_completed_course(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users returned exercises", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_returned_at_least_one_exercise(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -234,7 +255,7 @@ async fn get_total_users_returned_at_least_one_exercise(
     ),
     responses((status = 200, description = "Average time to first submission history", body = [AverageMetric]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_avg_time_to_first_submission_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -290,7 +311,7 @@ async fn get_avg_time_to_first_submission_history(
     ),
     responses((status = 200, description = "Cohort activity history", body = [CohortActivity]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_cohort_activity_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -341,7 +362,7 @@ async fn get_cohort_activity_history(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users started across all language versions", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_started_all_language_versions(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -363,7 +384,7 @@ async fn get_total_users_started_all_language_versions(
 
     let res = cached_stats_query(
         &cache,
-        "all-language-versions-total-users-started",
+        &format!("{ALL_LANGUAGE_VERSIONS_ENDPOINT_PREFIX}total-users-started"),
         language_group_id,
         None,
         CACHE_DURATION,
@@ -397,7 +418,7 @@ async fn get_total_users_started_all_language_versions(
     ),
     responses((status = 200, description = "Unique users starting history across all language versions", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_unique_users_starting_history_all_language_versions(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -419,7 +440,7 @@ async fn get_unique_users_starting_history_all_language_versions(
     let language_group_id = course.course_language_group_id;
 
     let cache_key = format!(
-        "all-language-versions-users-starting-{}-{}",
+        "{ALL_LANGUAGE_VERSIONS_ENDPOINT_PREFIX}users-starting-{}-{}",
         granularity, time_window
     );
     let res = cached_stats_query(
@@ -460,7 +481,7 @@ async fn get_unique_users_starting_history_all_language_versions(
     ),
     responses((status = 200, description = "Course completions history across all language versions", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_course_completions_history_all_language_versions(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -482,7 +503,7 @@ async fn get_course_completions_history_all_language_versions(
     let language_group_id = course.course_language_group_id;
 
     let cache_key = format!(
-        "all-language-versions-completions-{}-{}",
+        "{ALL_LANGUAGE_VERSIONS_ENDPOINT_PREFIX}completions-{}-{}",
         granularity, time_window
     );
     let res = cached_stats_query(
@@ -523,7 +544,7 @@ async fn get_course_completions_history_all_language_versions(
     ),
     responses((status = 200, description = "Course completions history", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_course_completions_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -580,7 +601,7 @@ async fn get_course_completions_history(
     ),
     responses((status = 200, description = "Users returning exercises history", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_users_returning_exercises_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -636,7 +657,7 @@ async fn get_users_returning_exercises_history(
     ),
     responses((status = 200, description = "First exercise submissions history", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_first_exercise_submissions_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -692,7 +713,7 @@ async fn get_first_exercise_submissions_history(
     ),
     responses((status = 200, description = "Unique users starting history", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_unique_users_starting_history(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -740,7 +761,7 @@ async fn get_unique_users_starting_history(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users started course by instance", body = HashMap<Uuid, CountResult>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_started_course_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -783,7 +804,7 @@ async fn get_total_users_started_course_by_instance(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users completed course by instance", body = HashMap<Uuid, CountResult>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_completed_course_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -826,7 +847,7 @@ async fn get_total_users_completed_course_by_instance(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Total users returned exercises by instance", body = HashMap<Uuid, CountResult>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_total_users_returned_at_least_one_exercise_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -877,7 +898,7 @@ async fn get_total_users_returned_at_least_one_exercise_by_instance(
     ),
     responses((status = 200, description = "Course completions history by instance", body = HashMap<Uuid, Vec<CountResult>>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_course_completions_history_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -933,7 +954,7 @@ async fn get_course_completions_history_by_instance(
     ),
     responses((status = 200, description = "Unique users starting history by instance", body = HashMap<Uuid, Vec<CountResult>>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_unique_users_starting_history_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -989,7 +1010,7 @@ async fn get_unique_users_starting_history_by_instance(
     ),
     responses((status = 200, description = "First exercise submissions history by instance", body = HashMap<Uuid, Vec<CountResult>>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_first_exercise_submissions_history_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1048,7 +1069,7 @@ async fn get_first_exercise_submissions_history_by_instance(
     ),
     responses((status = 200, description = "Users returning exercises history by instance", body = HashMap<Uuid, Vec<CountResult>>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_users_returning_exercises_history_by_instance(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1108,7 +1129,7 @@ async fn get_users_returning_exercises_history_by_instance(
     ),
     responses((status = 200, description = "Student enrollments by country", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_student_enrollments_by_country(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1171,7 +1192,7 @@ async fn get_student_enrollments_by_country(
     ),
     responses((status = 200, description = "Student completions by country", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_student_completions_by_country(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1227,7 +1248,7 @@ async fn get_student_completions_by_country(
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Students by country totals", body = [StudentsByCountryTotalsResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_students_by_country_totals(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1280,7 +1301,7 @@ async fn get_students_by_country_totals(
     ),
     responses((status = 200, description = "First exercise submissions by module", body = HashMap<Uuid, Vec<CountResult>>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_first_exercise_submissions_by_module(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1342,7 +1363,7 @@ async fn get_first_exercise_submissions_by_module(
     ),
     responses((status = 200, description = "Course completions history for custom time period", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_course_completions_history_by_custom_time_period(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1398,7 +1419,7 @@ async fn get_course_completions_history_by_custom_time_period(
     ),
     responses((status = 200, description = "Unique users starting history for custom time period", body = [CountResult]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_unique_users_starting_history_custom_time_period(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1450,7 +1471,7 @@ async fn get_unique_users_starting_history_custom_time_period(
     ),
     responses((status = 200, description = "Total users started course for custom time period", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_total_users_started_course_custom_time_period(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1502,7 +1523,7 @@ async fn get_total_users_started_course_custom_time_period(
     ),
     responses((status = 200, description = "Total users completed course for custom time period", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_total_users_completed_course_custom_time_period(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1554,7 +1575,7 @@ async fn get_total_users_completed_course_custom_time_period(
     ),
     responses((status = 200, description = "Total users returned exercises for custom time period", body = CountResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_total_users_returned_exercises_custom_time_period(
     pool: web::Data<PgPool>,
     user: AuthUser,

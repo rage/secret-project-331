@@ -5,6 +5,7 @@ import styled from "@emotion/styled"
 import { useQueryClient } from "@tanstack/react-query"
 import { CheckCircle, Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue } from "jotai"
+import { uniqBy } from "lodash"
 import { usePathname, useSearchParams } from "next/navigation"
 import { useContext, useEffect, useId, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -21,11 +22,18 @@ import {
 import { exerciseCardPillShell } from "@/components/exercise-card/exerciseCardPillShell"
 import { getCourseMaterialUserCourseProgressQueryKey } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import {
+  getCourseMaterialExercise as fetchCourseMaterialExercise,
   postStartPeerOrSelfReview,
   postSubmission,
 } from "@/generated/course-material-api/sdk.generated"
-import type { StudentExerciseSlideSubmission } from "@/generated/course-material-api/types.generated"
-import useCourseMaterialExerciseQuery from "@/hooks/course-material/useCourseMaterialExerciseQuery"
+import type {
+  CourseMaterialExerciseTask,
+  StudentExerciseSlideSubmission,
+} from "@/generated/course-material-api/types.generated"
+import useCourseMaterialExerciseQuery, {
+  courseMaterialExerciseQueryKey,
+  isGradingPending,
+} from "@/hooks/course-material/useCourseMaterialExerciseQuery"
 import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
@@ -42,6 +50,8 @@ import { storedAnswerToCapturedAnswerFields } from "@/shared-module/common/utils
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import withSuspenseBoundary from "@/shared-module/common/utils/withSuspenseBoundary"
 import { QueryResult, ErrorNotice } from "@/shared-module/components"
+import { Spinner } from "@/shared-module/components/components/Spinner"
+import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
 import {
   type CapturedExerciseTaskAnswer,
@@ -50,8 +60,8 @@ import {
 
 import type { BlockRendererProps } from "../.."
 import ExerciseStatusMessage from "./ExerciseStatusMessage"
-import ExerciseSubmitButton from "./ExerciseSubmitButton"
-import ExerciseTask from "./ExerciseTask"
+import ExerciseSubmitButton, { type SubmissionBlocker } from "./ExerciseSubmitButton"
+import ExerciseTask, { type ExerciseTaskHandle, showsExerciseTaskIframe } from "./ExerciseTask"
 import { focusHeadingAndAnnounce } from "./focusHeadingAndAnnounce"
 import OutOfTriesNotification from "./OutOfTriesNotification"
 import PeerOrSelfReviewView from "./PeerOrSelfReviewView"
@@ -69,6 +79,10 @@ interface DeadlineProps {
 
 const AWithNoDecoration = styled.a`
   text-decoration: none;
+`
+
+const buttonSpinnerStyles = css`
+  margin-left: var(--space-2);
 `
 
 export const exerciseButtonStyles = css`
@@ -155,6 +169,34 @@ const DeadlineText = styled.div<DeadlineProps>`
 
 export const getExerciseBlockBeginningScrollingId = (exerciseId: string) => exerciseId
 
+type CapturedAnswers = Map<string, CapturedExerciseTaskAnswer>
+
+/**
+ * Seeds answers from the tasks' previous submissions, keeping answers the iframes reported since:
+ * a refetch doesn't re-send state to the iframes, so they wouldn't report them again. A task in
+ * `changedSubmissionTaskIds` (its previous submission was replaced or removed, e.g. by a reset)
+ * drops its captured answer, since its iframe is sent a new state.
+ */
+function mergePreviousSubmissionAnswers(
+  answers: CapturedAnswers,
+  tasks: CourseMaterialExerciseTask[],
+  changedSubmissionTaskIds: ReadonlySet<string>,
+): CapturedAnswers {
+  const merged: CapturedAnswers = new Map()
+  for (const task of tasks) {
+    const captured = changedSubmissionTaskIds.has(task.id) ? undefined : answers.get(task.id)
+    if (captured) {
+      merged.set(task.id, captured)
+    } else if (task.previous_submission) {
+      merged.set(task.id, {
+        valid: true,
+        ...storedAnswerToCapturedAnswerFields(task.previous_submission),
+      })
+    }
+  }
+  return merged
+}
+
 // Special care taken here to ensure exercise content can have full width of
 // the page.
 const ExerciseBlock: React.FC<
@@ -169,7 +211,12 @@ const ExerciseBlock: React.FC<
     pathname + (searchParams.toString() ? `?${searchParams.toString()}` : ""),
   )
   const queryClient = useQueryClient()
-  const [answers, setAnswers] = useState<Map<string, CapturedExerciseTaskAnswer>>(new Map())
+  const [answers, setAnswers] = useState<CapturedAnswers>(new Map())
+  const previousSubmissionIdsRef = useRef<Map<string, string>>(new Map())
+  const [connectionStatuses, setConnectionStatuses] = useState<
+    Map<string, IframeConnectionState["status"]>
+  >(new Map())
+  const taskHandlesRef = useRef<Map<string, ExerciseTaskHandle>>(new Map())
   const [points, setPoints] = useState<number | null>(null)
   const { t } = useTranslation()
   const loginState = useContext(LoginStateContext)
@@ -187,7 +234,11 @@ const ExerciseBlock: React.FC<
     courseMaterialState.settings.current_course_instance_id !== courseMaterialState.instance?.id
 
   const id = props.data.attributes.id
-  const getCourseMaterialExercise = useCourseMaterialExerciseQuery(id, showExercise)
+  const getCourseMaterialExercise = useCourseMaterialExerciseQuery(
+    id,
+    showExercise,
+    postThisStateToIFrame?.every((state) => state.view_type === "view-submission") ?? false,
+  )
   const courseId =
     courseMaterialState.status === "ready" ? (courseMaterialState.course?.id ?? null) : null
   const getUserLocks = useUserChapterLocks(courseId)
@@ -216,16 +267,19 @@ const ExerciseBlock: React.FC<
       signedIn: Boolean(loginState.signedIn),
       isChapterLocked: Boolean(isChapterLocked),
     })
-    const a = new Map()
-    getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks.forEach((et) => {
-      if (et.previous_submission) {
-        a.set(et.id, {
-          valid: true,
-          ...storedAnswerToCapturedAnswerFields(et.previous_submission),
-        })
-      }
-    })
-    setAnswers(a)
+    const tasks = getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks
+    const seenSubmissionIds = previousSubmissionIdsRef.current
+    const changedSubmissionTaskIds = new Set(
+      tasks
+        .filter((task) => seenSubmissionIds.get(task.id) !== task.previous_submission?.id)
+        .map((task) => task.id),
+    )
+    previousSubmissionIdsRef.current = new Map(
+      tasks.flatMap((task) =>
+        task.previous_submission ? [[task.id, task.previous_submission.id] as const] : [],
+      ),
+    )
+    setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, changedSubmissionTaskIds))
   }, [getCourseMaterialExercise.data, loginState.signedIn, getUserLocks.data])
 
   const postSubmissionMutation = useToastMutation(
@@ -281,10 +335,15 @@ const ExerciseBlock: React.FC<
 
   const tryAgainMutation = useToastMutation(
     async () => {
-      const data = getCourseMaterialExercise.data
-      if (!data) {
+      if (!getCourseMaterialExercise.data) {
         throw new Error("No data for the try again view")
       }
+      // Try again is enabled during a pending-grading poll; a poll landing after it would put the
+      // previous submission's view back.
+      await queryClient.cancelQueries({ queryKey: courseMaterialExerciseQueryKey(id) })
+      // The cached exercise's answer file URLs expire within the hour. Fetched past the query
+      // cache, because a cache update dispatches exerciseDownloaded, which shows the submission.
+      const data = await fetchCourseMaterialExercise({ path: { exercise_id: id } })
       const exerciseChapterId = data.exercise.chapter_id
       const chapterStatus = exerciseChapterId
         ? getUserLocks.data?.find((status) => status.chapter_id === exerciseChapterId)
@@ -307,17 +366,8 @@ const ExerciseBlock: React.FC<
 
       // if answers were empty, because page refresh
       if (answers.size === 0 && courseMaterialState.settings?.user_id) {
-        await getCourseMaterialExercise.refetch()
-        const a = new Map()
-        getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks.forEach((et) => {
-          if (et.previous_submission) {
-            a.set(et.id, {
-              valid: true,
-              ...storedAnswerToCapturedAnswerFields(et.previous_submission),
-            })
-          }
-        })
-        setAnswers(a)
+        const tasks = data.current_exercise_slide.exercise_tasks
+        setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, new Set()))
       }
       makeSureComponentStaysVisibleAfterChangingView(sectionRef)
     },
@@ -445,34 +495,60 @@ const ExerciseBlock: React.FC<
         const reviewingStage = courseMaterialExercise.exercise_status?.reviewing_stage
         const gradingState = courseMaterialExercise.exercise_status?.grading_progress
 
+        const sortedTasks = courseMaterialExercise.current_exercise_slide.exercise_tasks.toSorted(
+          (a, b) => a.order_number - b.order_number,
+        )
+
+        const getTaskBlockerMessages = (task: CourseMaterialExerciseTask): string[] => {
+          const answer = answers.get(task.id)
+          if (answer?.valid) {
+            return []
+          }
+          const answerRequest = t("answer-the-exercise-before-submitting")
+          const showsIframe = showsExerciseTaskIframe({
+            exerciseTask: task,
+            canPostSubmission: courseMaterialExercise.can_post_submission,
+            isChapterLocked: Boolean(isChapterLocked),
+            signedIn: loginState.signedIn,
+          })
+          if (!showsIframe) {
+            return [answerRequest]
+          }
+          const connectionStatus = connectionStatuses.get(task.id)
+          if (connectionStatus === "failed") {
+            return [t("submission-blocked-task-not-loaded")]
+          }
+          if (answer) {
+            return answer.validityMessages?.length ? answer.validityMessages : [answerRequest]
+          }
+          if (connectionStatus === "connected") {
+            return [answerRequest]
+          }
+          return [t("submission-blocked-task-loading")]
+        }
+
         // Already-localized reasons the submit button is disabled, shown next to it so students
         // understand why (course-improvements-issues#161). Answer-specific reasons come from the
         // exercise iframe (e.g. a Timeline duplicate); host-side ones (deadline, language version,
         // cannot post) are added here.
-        const taskCount = postThisStateToIFrame?.length ?? 0
-        const answerValues = Array.from(answers.values())
-        const answersIncomplete = answers.size < taskCount || answerValues.some((a) => !a.valid)
-        const answerValidityMessages = answerValues.flatMap((a) => a.validityMessages ?? [])
-        const submissionBlockers: string[] = []
-        if (answersIncomplete) {
-          if (answerValidityMessages.length > 0) {
-            submissionBlockers.push(...answerValidityMessages)
-          } else {
-            submissionBlockers.push(t("answer-the-exercise-before-submitting"))
-          }
-        }
+        const submissionBlockers: SubmissionBlocker[] = sortedTasks.flatMap((task) =>
+          getTaskBlockerMessages(task).map((message) => ({
+            message,
+            show: () => taskHandlesRef.current.get(task.id)?.focusFirstInvalid(),
+          })),
+        )
         if (exerciseDeadline && exerciseDeadline.getTime() < Date.now()) {
-          submissionBlockers.push(
-            t("submission-blocked-deadline-passed", { deadline: deadlineAsString }),
-          )
+          submissionBlockers.push({
+            message: t("submission-blocked-deadline-passed", { deadline: deadlineAsString }),
+          })
         }
         if (userOnWrongLanguageVersion) {
-          submissionBlockers.push(t("submission-blocked-wrong-language"))
+          submissionBlockers.push({ message: t("submission-blocked-wrong-language") })
         }
         if (!courseMaterialExercise.can_post_submission) {
-          submissionBlockers.push(t("submission-blocked-cannot-submit"))
+          submissionBlockers.push({ message: t("submission-blocked-cannot-submit") })
         }
-        const uniqueSubmissionBlockers = [...new Set(submissionBlockers)]
+        const uniqueSubmissionBlockers = uniqBy(submissionBlockers, (blocker) => blocker.message)
 
         return (
           <ExerciseCardWrapper
@@ -644,7 +720,7 @@ const ExerciseBlock: React.FC<
                   </DeadlineText>
                 ) : (
                   <DeadlineText closingSoon={true}>
-                    {t("Deadline-passed-n-days-ago", { days: dateDiffInDays(exerciseDeadline) })}
+                    {t("Deadline-passed-n-days-ago", { count: dateDiffInDays(exerciseDeadline) })}
                   </DeadlineText>
                 ))}
               <ExerciseStatusMessage
@@ -658,25 +734,35 @@ const ExerciseBlock: React.FC<
               {/* Reviewing stage seems to be undefined at least for exams */}
               {reviewingStage !== "PeerReview" &&
                 reviewingStage !== "SelfReview" &&
-                courseMaterialExercise.current_exercise_slide.exercise_tasks
-                  .toSorted((a, b) => a.order_number - b.order_number)
-                  .map((task) => (
-                    <ExerciseTask
-                      key={task.id}
-                      exerciseTask={task}
-                      isExam={isExam}
-                      setAnswer={(answer) =>
-                        setAnswers((prev) => new Map([...prev, [task.id, answer]]))
+                sortedTasks.map((task) => (
+                  <ExerciseTask
+                    key={task.id}
+                    ref={(handle) => {
+                      if (handle) {
+                        taskHandlesRef.current.set(task.id, handle)
+                      } else {
+                        taskHandlesRef.current.delete(task.id)
                       }
-                      postThisStateToIFrame={postThisStateToIFrame?.find(
-                        (x) => x.exercise_task_id === task.id,
-                      )}
-                      canPostSubmission={courseMaterialExercise.can_post_submission}
-                      exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
-                      exerciseName={courseMaterialExercise.exercise.name}
-                      isChapterLocked={Boolean(isChapterLocked)}
-                    />
-                  ))}
+                    }}
+                    onConnectionStateChange={({ status }) =>
+                      setConnectionStatuses((prev) =>
+                        prev.get(task.id) === status ? prev : new Map(prev).set(task.id, status),
+                      )
+                    }
+                    exerciseTask={task}
+                    isExam={isExam}
+                    setAnswer={(answer) =>
+                      setAnswers((prev) => new Map([...prev, [task.id, answer]]))
+                    }
+                    postThisStateToIFrame={postThisStateToIFrame?.find(
+                      (x) => x.exercise_task_id === task.id,
+                    )}
+                    canPostSubmission={courseMaterialExercise.can_post_submission}
+                    exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
+                    exerciseName={courseMaterialExercise.exercise.name}
+                    isChapterLocked={Boolean(isChapterLocked)}
+                  />
+                ))}
               {reviewingStage === "PeerReview" && (
                 <PeerOrSelfReviewView
                   exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
@@ -832,12 +918,18 @@ const ExerciseBlock: React.FC<
                               tryAgainMutation.mutate()
                             }}
                             disabled={
+                              // Trying again before the grading arrives would hide its result.
+                              isGradingPending(getCourseMaterialExercise.data) ||
                               getCourseMaterialExercise.isRefetching ||
                               !courseMaterialExercise.can_post_submission ||
                               tryAgainMutation.isPending
                             }
+                            aria-busy={tryAgainMutation.isPending}
                           >
                             {t("try-again")}
+                            {tryAgainMutation.isPending && (
+                              <Spinner size="sm" className={buttonSpinnerStyles} />
+                            )}
                           </button>
                         )}
                         {needsPeerReview && (

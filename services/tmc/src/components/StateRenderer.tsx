@@ -3,79 +3,81 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
-import Button from "@/shared-module/common/components/Button"
-import { baseTheme } from "@/shared-module/common/styles"
+import { includeIf } from "@/shared-module/common/utils/nullability"
+import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
-import type { RunResult } from "@/tmc/cli"
+import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
 import AnswerExercise from "./AnswerExercise"
+import ArchiveErrorNotice from "./ArchiveErrorNotice"
+import BrowserGradingSummary from "./BrowserGradingSummary"
 import ExerciseEditor from "./ExerciseEditor"
+import GradingFeedback from "./GradingFeedback"
 import ModelSolution from "./ModelSolution"
+import SourceFiles from "./SourceFiles"
 import ViewSubmission from "./ViewSubmission"
+
+// The held height can be a long graded view; the spinner stays where the student is looking.
+const loadingCss = css`
+  align-items: flex-start;
+`
 
 interface Props {
   state: ExerciseIframeState | null
   setState: (updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null) => void
   setAnswerFiles: (files: ExerciseFile[]) => void
-  testRequestResponse: RunResult | null
+  recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
+  allowSendingAnyway: (files: ExerciseFile[]) => void
+  focusFirstInvalidRequest: number
   sendFileUploadMessage: (file: File) => void
   requestRepositoryExercises: () => void
   fileUploadResponse: UploadResultMessage | null
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
-}
-
-const ArchiveErrorNotice: React.FC<{ error: AnswerArchiveError; onRetry: () => void }> = ({
-  error,
-  onRetry,
-}) => {
-  const { t } = useTranslation()
-  return (
-    <div
-      role="alert"
-      className={css`
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
-        padding: 0.75rem 1rem;
-        border-radius: 0.5rem;
-        background-color: ${baseTheme.colors.yellow[100]};
-        color: ${baseTheme.colors.yellow[800]};
-        font-size: 0.9375rem;
-      `}
-    >
-      <span>{error === "load" ? t("answer-load-failed") : t("answer-save-failed")}</span>
-      <Button variant="secondary" size="small" onClick={onRetry}>
-        {t("try-again")}
-      </Button>
-    </div>
-  )
+  /** Height in px of the view being replaced, which the loading view keeps. */
+  loadingMinHeight: number | undefined
 }
 
 export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   setState,
   setAnswerFiles,
-  testRequestResponse,
+  recordBrowserTestRun,
+  allowSendingAnyway,
+  focusFirstInvalidRequest,
   requestRepositoryExercises,
   sendFileUploadMessage,
   fileUploadResponse,
   archiveError,
   retryArchiveOperation,
+  loadingMinHeight,
 }) => {
   const { t } = useTranslation()
+  const archiveErrorMessage = (error: AnswerArchiveError) =>
+    error === "load"
+      ? t("answer-load-failed")
+      : error === "save"
+        ? t("answer-save-failed")
+        : t("model-solution-load-failed")
+  const modelSolutionLoadFailed = archiveError === "model-solution"
 
   if (!state) {
     return archiveError === null ? (
-      <>{t("waiting-for-content")}</>
+      <LoadingRegion
+        className={loadingCss}
+        label={t("waiting-for-content")}
+        showLabel
+        {...includeIf(loadingMinHeight !== undefined, { minHeight: loadingMinHeight })}
+      />
     ) : (
-      <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
+      <ArchiveErrorNotice
+        message={archiveErrorMessage(archiveError)}
+        onRetry={retryArchiveOperation}
+      />
     )
   }
 
@@ -95,13 +97,20 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
         {/* Only the browser editor packs and uploads on its own; an editor-mode upload is manual
             and AnswerEditorExercise reports its own result. */}
         {archiveError !== null && state.public_spec.type === "browser" && (
-          <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
+          <ArchiveErrorNotice
+            message={archiveErrorMessage(archiveError)}
+            onRetry={retryArchiveOperation}
+          />
         )}
         <AnswerExercise
           publicSpec={state.public_spec}
           files={state.editor_files}
+          startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
-          testRequestResponse={testRequestResponse}
+          sendGate={sendGateStatus(state)}
+          onTestRunFinished={recordBrowserTestRun}
+          onAllowSendingAnyway={allowSendingAnyway}
+          focusFirstInvalidRequest={focusFirstInvalidRequest}
           sendFileUploadMessage={sendFileUploadMessage}
           fileUploadResponse={fileUploadResponse}
         />
@@ -111,15 +120,14 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
     if (state.public_spec.type === "browser" && state.submitted_files.length > 0) {
       return (
         <div id={EXERCISE_SERVICE_CONTENT_ID}>
-          <AnswerExercise
-            publicSpec={state.public_spec}
-            files={state.submitted_files}
-            testRequestResponse={null}
-            sendFileUploadMessage={sendFileUploadMessage}
-            fileUploadResponse={fileUploadResponse}
-            grading={state.grading}
+          <BrowserGradingSummary grading={state.grading} />
+          <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
+          <GradingFeedback grading={state.grading} showMessage={false} />
+          <ModelSolution
+            state={state}
+            loadFailed={modelSolutionLoadFailed}
+            onRetry={retryArchiveOperation}
           />
-          <ModelSolution state={state} />
         </div>
       )
     }
@@ -127,7 +135,11 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
         <ViewSubmission state={state} />
-        <ModelSolution state={state} />
+        <ModelSolution
+          state={state}
+          loadFailed={modelSolutionLoadFailed}
+          onRetry={retryArchiveOperation}
+        />
       </div>
     )
   }

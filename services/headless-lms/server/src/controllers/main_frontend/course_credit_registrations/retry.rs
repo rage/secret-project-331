@@ -57,7 +57,7 @@ POST `/api/v0/main-frontend/course-credit-registrations/registrations/{credit_re
 Authorized on the row's own course, which is why no course id appears in the path: a teacher of one
 course must not be able to pair it with a foreign registration id.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/retry",
@@ -127,7 +127,7 @@ than failing the whole call over them. The cap applies to the rows a retry can a
 refused ones are counted across the whole course, because they would otherwise sit in the batch
 forever and a course that accumulated a capful of them could never retry anything again.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/courses/{course_id}/retry-failed",

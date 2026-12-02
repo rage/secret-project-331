@@ -1,49 +1,57 @@
-import { css } from "@emotion/css"
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
+import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import { ActionButtons, EditorSection, OutputPanel, ResetConfirmDialog } from "./components"
-import { useEditorState, useRunOutput, useTestRun } from "./hooks"
-import { Card } from "./styles"
+import { ConfirmDialog } from "@/shared-module/components/components/ConfirmDialog"
+import { hasRunnableBrowserTest } from "@/util/sendGate"
+
+import {
+  ActionButtons,
+  EditorSection,
+  OutputPanel,
+  RunOutputContent,
+  TestResultsContent,
+} from "./components"
+import { useEditorState, usePythonWorker, useRunOutput, useTestRun } from "./hooks"
+import { summarizeTestResults, testProblemMessageKey } from "./hooks/useTestRun"
 import type { AnswerBrowserExerciseProps } from "./types"
-import { isSupportedForBrowserTest } from "./utils"
+
+type OutputKind = "run" | "test"
+
+const LIVE_REGION_ELEMENT = "div"
 
 const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerciseProps>> = ({
   publicSpec,
   initialState,
-  testRequestResponse: _testRequestResponse,
+  startingFiles,
   onFilesChange,
-  grading,
-  readOnly = false,
+  sendGate,
+  onTestRunFinished,
+  onAllowSendingAnyway,
+  focusTestButtonRequest,
 }) => {
   const { t } = useTranslation()
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
-  const passed =
-    grading !== null &&
-    grading !== undefined &&
-    grading.score_given >= grading.score_maximum &&
-    grading.score_maximum > 0
+  const testButtonRef = useRef<HTMLButtonElement>(null)
 
-  const { editorFiles, editorKey, setEditorState, resetToInitial } = useEditorState(
+  const { editorFiles, setEditorState, resetToStart, isAtStart } = useEditorState(
     initialState,
-    publicSpec.stub_download_url,
+    startingFiles,
     onFilesChange,
   )
-  const {
-    runOutput,
-    runError,
-    pyodideLoading,
-    runExecuting,
-    runPython,
-    stopRun,
-    waitingForInput,
-    stdinPrompt,
-    segments,
-    submitStdinLine,
-  } = useRunOutput()
-  const { testResults, testInProgress, runTests } = useTestRun(publicSpec)
-  // oxlint-disable-next-line i18next/no-literal-string -- internal state discriminant (not user-facing)
-  const [lastOutputKind, setLastOutputKind] = useState<"run" | "test">("run")
+  const pythonWorker = usePythonWorker()
+  const run = useRunOutput(pythonWorker)
+  const test = useTestRun(publicSpec, pythonWorker)
+  const [lastOutputKind, setLastOutputKind] = useState<OutputKind | null>(null)
+
+  useEffect(() => {
+    if (focusTestButtonRequest === 0) {
+      return
+    }
+    // oxlint-disable-next-line i18next/no-literal-string -- scrollIntoView option
+    testButtonRef.current?.scrollIntoView({ block: "center" })
+    testButtonRef.current?.focus({ preventScroll: true })
+  }, [focusTestButtonRequest])
 
   const firstFile = editorFiles[0]
   if (firstFile === undefined) {
@@ -52,122 +60,143 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
 
   const { filepath, contents } = firstFile
   const isPython = filepath.endsWith(".py")
-  const runDisabled = pyodideLoading || runExecuting
-  const hasBrowserTestScript =
-    publicSpec.browser_test !== undefined && publicSpec.browser_test.script.length > 0
-  const canRunBrowserTest =
-    hasBrowserTestScript &&
-    (publicSpec.browser_test?.runtime === undefined ||
-      isSupportedForBrowserTest(filepath, publicSpec.browser_test.runtime))
-  const testDisabled = runDisabled || testInProgress || !canRunBrowserTest
-  const showRun = !runExecuting && !pyodideLoading
-  const showOutput =
-    isPython &&
-    (pyodideLoading ||
-      runExecuting ||
-      !!runOutput ||
-      runError !== null ||
-      waitingForInput ||
-      testInProgress ||
-      testResults !== null)
-  const outputMode: "run" | "test-running" | "test-results" = testInProgress
-    ? // oxlint-disable-next-line i18next/no-literal-string -- internal mode value (not user-facing text)
-      "test-running"
-    : lastOutputKind === "test" && testResults !== null
-      ? // oxlint-disable-next-line i18next/no-literal-string -- internal mode value (not user-facing text)
-        "test-results"
-      : // oxlint-disable-next-line i18next/no-literal-string -- internal mode value (not user-facing text)
-        "run"
+  const isRunning = run.pyodideLoading || run.runExecuting
+  const canTest = hasRunnableBrowserTest(publicSpec, filepath)
+  const testReport = test.report
+  const testIsOutdated = testReport !== null && testReport.contents !== contents
+
+  const showTestOutput = lastOutputKind === "test" && (test.testInProgress || testReport !== null)
+  const showRunOutput =
+    lastOutputKind === "run" &&
+    (isRunning || run.runFinished || run.segments.length > 0 || run.runError !== null)
+
+  const runTitle = run.waitingForInput
+    ? t("waiting-for-input")
+    : run.pyodideLoading
+      ? t("loading-pyodide")
+      : run.runExecuting
+        ? t("running")
+        : t("output")
+
+  // Read out by screen readers when it changes; errors announce themselves as alerts.
+  const announcement = (() => {
+    if (lastOutputKind === "test") {
+      if (test.testInProgress) {
+        return t("running-tests")
+      }
+      if (testReport?.results) {
+        const { passed, total, allPassed } = summarizeTestResults(testReport.results.testResults)
+        return allPassed ? t("tests-all-passed") : t("tests-some-failed", { passed, total })
+      }
+      if (testReport?.problem) {
+        return t(testProblemMessageKey(testReport.problem))
+      }
+      return ""
+    }
+    if (lastOutputKind === "run") {
+      if (run.waitingForInput) {
+        return `${t("waiting-for-input")}. ${run.stdinPrompt}`
+      }
+      if (run.runExecuting) {
+        return t("running")
+      }
+      if (run.runFinished && run.runError === null) {
+        return t("run-finished")
+      }
+    }
+    return ""
+  })()
 
   return (
-    <Card>
-      {grading !== null && grading !== undefined && (
-        <div
-          className={css`
-            margin-bottom: 1rem;
-            padding: 0.75rem 1rem;
-            border-radius: 0.5rem;
-            background-color: ${passed ? "#dcfce7" : "#fef3c7"};
-            color: ${passed ? "#166534" : "#92400e"};
-            font-size: 0.9375rem;
-          `}
-        >
-          {passed
-            ? t("submit-result-passed", {
-                score: grading.score_given,
-                max: grading.score_maximum,
-              })
-            : t("submit-result-failed", {
-                score: grading.score_given,
-                max: grading.score_maximum,
-              })}
-          {grading.feedback_text !== null && grading.feedback_text.trim() !== "" && (
-            <div
-              className={css`
-                margin-top: 0.5rem;
-              `}
-            >
-              {grading.feedback_text}
-            </div>
-          )}
-        </div>
-      )}
+    <div>
       <EditorSection
         filepath={filepath}
         contents={contents}
-        editorKey={editorKey}
-        editorFiles={editorFiles}
-        setEditorState={setEditorState}
-        readOnly={readOnly}
+        onContentsChange={(newContents) =>
+          setEditorState(
+            editorFiles.map((file) =>
+              file.filepath === filepath ? { ...file, contents: newContents } : file,
+            ),
+          )
+        }
       />
-      {!readOnly && (
+      {isPython && (
         <ActionButtons
-          isPython={isPython}
-          runDisabled={runDisabled}
-          testDisabled={testDisabled}
-          testInProgress={testInProgress}
-          showRun={showRun}
-          contents={contents}
-          onRun={(code) => {
-            // oxlint-disable-next-line i18next/no-literal-string -- internal state discriminant
+          isRunning={isRunning}
+          // Run and Test share one Python worker, so neither may start while the other is busy.
+          runDisabled={test.testInProgress}
+          testDisabled={!canTest}
+          testInProgress={test.testInProgress}
+          testBusyReason={
+            test.testInProgress ? t("running-tests") : isRunning ? t("running") : null
+          }
+          testButtonRef={testButtonRef}
+          onRun={() => {
+            // oxlint-disable-next-line i18next/no-literal-string -- internal state value
             setLastOutputKind("run")
-            runPython(code)
+            void run.runPython(contents, filepath)
           }}
-          onStop={stopRun}
+          onStop={run.stopRun}
           onTest={async () => {
-            // oxlint-disable-next-line i18next/no-literal-string -- internal state discriminant
+            // oxlint-disable-next-line i18next/no-literal-string -- internal state value
             setLastOutputKind("test")
-            await runTests(filepath, contents)
+            const testedFiles = editorFiles
+            const outcome = await test.runTests(filepath, contents)
+            onTestRunFinished(testedFiles, outcome)
           }}
-          onResetClick={() => setResetConfirmOpen(true)}
-          testUnavailableReason={publicSpec.browser_test?.error}
+          onReset={startingFiles === null ? undefined : () => setResetConfirmOpen(true)}
+          resetDisabled={isAtStart || isRunning || test.testInProgress}
         />
       )}
-      {!readOnly && (
-        <ResetConfirmDialog
+      {startingFiles !== null && (
+        <ConfirmDialog
           open={resetConfirmOpen}
-          onCancel={() => setResetConfirmOpen(false)}
+          onClose={() => setResetConfirmOpen(false)}
+          title={t("reset-confirm-title")}
+          description={t("reset-confirm-message")}
+          confirmLabel={t("reset-confirm-button")}
+          isDestructive
           onConfirm={() => {
-            resetToInitial()
+            resetToStart()
+            run.clearOutput()
+            test.clearReport()
+            setLastOutputKind(null)
             setResetConfirmOpen(false)
           }}
         />
       )}
-      {showOutput && (
-        <OutputPanel
-          mode={outputMode}
-          pyodideLoading={pyodideLoading}
-          runExecuting={runExecuting}
-          runOutput={runOutput}
-          runError={runError}
-          waitingForInput={waitingForInput}
-          stdinPrompt={stdinPrompt}
-          segments={segments}
-          submitStdinLine={submitStdinLine}
-          testResults={testResults}
-        />
+      {showRunOutput && (
+        <OutputPanel title={runTitle} busy={isRunning && !run.waitingForInput}>
+          <RunOutputContent
+            segments={run.segments}
+            runExecuting={run.runExecuting}
+            runFinished={run.runFinished}
+            runError={run.runError}
+            waitingForInput={run.waitingForInput}
+            stdinPrompt={run.stdinPrompt}
+            submitStdinLine={run.submitStdinLine}
+          />
+        </OutputPanel>
       )}
-    </Card>
+      {showTestOutput && (
+        <OutputPanel
+          title={test.testInProgress ? t("running-tests") : t("test-results")}
+          busy={test.testInProgress}
+        >
+          {testReport !== null && (
+            <TestResultsContent
+              report={testReport}
+              isOutdated={testIsOutdated}
+              sendGate={sendGate}
+              onAllowSendingAnyway={() => onAllowSendingAnyway(editorFiles)}
+            />
+          )}
+        </OutputPanel>
+      )}
+      <VisuallyHidden elementType={LIVE_REGION_ELEMENT} role="status">
+        {announcement}
+      </VisuallyHidden>
+    </div>
   )
 }
 

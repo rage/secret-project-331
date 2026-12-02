@@ -23,7 +23,7 @@ POST `/api/v0/course-material/proposed-edits/:course-id`
         (status = 200, description = "Created proposed edit")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_proposed_edits(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,

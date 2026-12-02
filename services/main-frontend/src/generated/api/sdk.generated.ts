@@ -42,6 +42,8 @@ import type {
   AdminDismissStudyRegistryConflictData,
   AdminDismissStudyRegistryConflictErrors,
   AdminDismissStudyRegistryConflictResponses,
+  AdminGetExternalCreditTargetCodesData,
+  AdminGetExternalCreditTargetCodesResponses,
   AdminManuallyLinkStudentNumberData,
   AdminManuallyLinkStudentNumberErrors,
   AdminManuallyLinkStudentNumberResponses,
@@ -79,6 +81,9 @@ import type {
   AdminRunPhaseNowData,
   AdminRunPhaseNowErrors,
   AdminRunPhaseNowResponses,
+  AdminSaveExternalCreditTargetCodesData,
+  AdminSaveExternalCreditTargetCodesErrors,
+  AdminSaveExternalCreditTargetCodesResponses,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationErrors,
   AdminTransitionCreditRegistrationResponses,
@@ -103,8 +108,9 @@ import type {
   ChangeUserPasswordResponses,
   ChooseMyCertificateData,
   ChooseMyCertificateResponses,
-  ChooseMyExternalCompletionCertificateData,
-  ChooseMyExternalCompletionCertificateResponses,
+  ChooseMyMoocfiCompletionCertificateData,
+  ChooseMyMoocfiCompletionCertificateErrors,
+  ChooseMyMoocfiCompletionCertificateResponses,
   ClaimStudentNumberVerificationTokenData,
   ClaimStudentNumberVerificationTokenErrors,
   ClaimStudentNumberVerificationTokenResponses,
@@ -115,8 +121,9 @@ import type {
   ConfirmCourseSuspectedCheaterResponses,
   ConfirmMyEnrolmentData,
   ConfirmMyEnrolmentResponses,
-  ConfirmMyExternalCompletionEnrolmentData,
-  ConfirmMyExternalCompletionEnrolmentResponses,
+  ConfirmMyMoocfiCompletionEnrolmentData,
+  ConfirmMyMoocfiCompletionEnrolmentErrors,
+  ConfirmMyMoocfiCompletionEnrolmentResponses,
   ContinueMoocfiHandoffData,
   ContinueMoocfiHandoffErrors,
   ContinueMoocfiHandoffResponses,
@@ -213,6 +220,8 @@ import type {
   DeleteGlossaryTermData,
   DeleteGlossaryTermErrors,
   DeleteGlossaryTermResponses,
+  DeleteLanguageVersionProblemDismissalData,
+  DeleteLanguageVersionProblemDismissalResponses,
   DeleteOrganizationImageData,
   DeleteOrganizationImageResponses,
   DeletePageAudioFileData,
@@ -380,8 +389,6 @@ import type {
   GetCourseDesignerPlanResponses,
   GetCourseDesignerPlansData,
   GetCourseDesignerPlansResponses,
-  GetCourseDesignerSectionStatusesData,
-  GetCourseDesignerSectionStatusesResponses,
   GetCourseDesignerSupportAssistantChatbotsData,
   GetCourseDesignerSupportAssistantChatbotsResponses,
   GetCourseDesignerSupportPlansData,
@@ -429,6 +436,8 @@ import type {
   GetCourseLinkedExamsResponses,
   GetCourseMetadataData,
   GetCourseMetadataResponses,
+  GetCourseModelSolutionSettingsData,
+  GetCourseModelSolutionSettingsResponses,
   GetCourseModuleCompletionData,
   GetCourseModuleCompletionRegistrationLinkData,
   GetCourseModuleCompletionRegistrationLinkResponses,
@@ -547,6 +556,8 @@ import type {
   GetExamSubmissionsWithExerciseIdResponses,
   GetExamUserExerciseStateInfoData,
   GetExamUserExerciseStateInfoResponses,
+  GetExerciseAnswerSharesData,
+  GetExerciseAnswerSharesResponses,
   GetExerciseAnswersRequiringAttentionData,
   GetExerciseAnswersRequiringAttentionResponses,
   GetExerciseCsvExportTaskOptionsData,
@@ -577,6 +588,22 @@ import type {
   GetFirstExerciseSubmissionsHistoryByInstanceResponses,
   GetFirstExerciseSubmissionsHistoryData,
   GetFirstExerciseSubmissionsHistoryResponses,
+  GetLanguageVersionAiSuggestionsData,
+  GetLanguageVersionAiSuggestionsResponses,
+  GetLanguageVersionExerciseCounterpartsData,
+  GetLanguageVersionExerciseCounterpartsResponses,
+  GetLanguageVersionJoinCandidatesData,
+  GetLanguageVersionJoinCandidatesResponses,
+  GetLanguageVersionJoinPreviewData,
+  GetLanguageVersionJoinPreviewResponses,
+  GetLanguageVersionReportData,
+  GetLanguageVersionReportResponses,
+  GetLanguageVersionSplitPreviewData,
+  GetLanguageVersionSplitPreviewResponses,
+  GetLanguageVersionStructureData,
+  GetLanguageVersionStructureResponses,
+  GetLanguageVersionSuggestionsData,
+  GetLanguageVersionSuggestionsResponses,
   GetMoocfiCourseLinkData,
   GetMoocfiCourseLinkResponses,
   GetMyCertificatesData,
@@ -587,16 +614,15 @@ import type {
   GetMyCreditRegistrationEnrolmentBannersResponses,
   GetMyCreditRegistrationForCourseModuleData,
   GetMyCreditRegistrationForCourseModuleResponses,
-  GetMyCreditRegistrationForExternalCompletionData,
-  GetMyCreditRegistrationForExternalCompletionResponses,
   GetMyCreditRegistrationsData,
   GetMyCreditRegistrationsResponses,
   GetMyEmailVerificationStatusData,
   GetMyEmailVerificationStatusResponses,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponses,
-  GetMyExternalCompletionEnrolmentRouteData,
-  GetMyExternalCompletionEnrolmentRouteResponses,
+  GetMyMoocfiCompletionRegistrationData,
+  GetMyMoocfiCompletionRegistrationErrors,
+  GetMyMoocfiCompletionRegistrationResponses,
   GetMyMoocfiCreditRegistrationsData,
   GetMyMoocfiCreditRegistrationsResponses,
   GetMyOldVersionProgressData,
@@ -680,6 +706,7 @@ import type {
   GetRolesData,
   GetRolesResponses,
   GetSharedSubmissionInfoData,
+  GetSharedSubmissionInfoErrors,
   GetSharedSubmissionInfoResponses,
   GetSisuCourseLlmDescriptionsData,
   GetSisuCourseLlmDescriptionsResponses,
@@ -800,6 +827,20 @@ import type {
   MarkFeedbackAsReadResponses,
   NewCourseDesignerAssistantConversationData,
   NewCourseDesignerAssistantConversationResponses,
+  PostLanguageVersionCounterpartData,
+  PostLanguageVersionCounterpartResponses,
+  PostLanguageVersionExerciseLinksData,
+  PostLanguageVersionExerciseLinksResponses,
+  PostLanguageVersionJoinData,
+  PostLanguageVersionJoinResponses,
+  PostLanguageVersionPageLinksData,
+  PostLanguageVersionPageLinksResponses,
+  PostLanguageVersionProblemDismissalData,
+  PostLanguageVersionProblemDismissalResponses,
+  PostLanguageVersionRemoveLeftoverLinksData,
+  PostLanguageVersionRemoveLeftoverLinksResponses,
+  PostLanguageVersionSplitData,
+  PostLanguageVersionSplitResponses,
   PostOauthUserInfoData,
   PostOauthUserInfoErrors,
   PostOauthUserInfoResponses,
@@ -820,9 +861,9 @@ import type {
   RecordMyEnrolmentPageVisitData,
   RecordMyEnrolmentPageVisitErrors,
   RecordMyEnrolmentPageVisitResponses,
-  RecordMyExternalCompletionEnrolmentPageVisitData,
-  RecordMyExternalCompletionEnrolmentPageVisitErrors,
-  RecordMyExternalCompletionEnrolmentPageVisitResponses,
+  RecordMyMoocfiCompletionEnrolmentPageVisitData,
+  RecordMyMoocfiCompletionEnrolmentPageVisitErrors,
+  RecordMyMoocfiCompletionEnrolmentPageVisitResponses,
   ReleaseExamGradesData,
   ReleaseExamGradesResponses,
   RemoveCoursePlanMemberData,
@@ -883,8 +924,6 @@ import type {
   SetCourseChatbotAsNonDefaultResponses,
   SetCourseDesignerGreatMoocVisionData,
   SetCourseDesignerGreatMoocVisionResponses,
-  SetCourseDesignerSectionStatusData,
-  SetCourseDesignerSectionStatusResponses,
   SetCourseDesignerTaskAssigneeData,
   SetCourseDesignerTaskAssigneeResponses,
   SetCourseDesignerWeeklyDigestSubscriptionData,
@@ -899,13 +938,16 @@ import type {
   SetMyCreditJustificationResponses,
   SetMyEnrolmentRouteData,
   SetMyEnrolmentRouteResponses,
-  SetMyExternalCompletionCreditJustificationData,
-  SetMyExternalCompletionCreditJustificationErrors,
-  SetMyExternalCompletionCreditJustificationResponses,
-  SetMyExternalCompletionEnrolmentRouteData,
-  SetMyExternalCompletionEnrolmentRouteResponses,
+  SetMyMoocfiCompletionCreditJustificationData,
+  SetMyMoocfiCompletionCreditJustificationErrors,
+  SetMyMoocfiCompletionCreditJustificationResponses,
+  SetMyMoocfiCompletionEnrolmentRouteData,
+  SetMyMoocfiCompletionEnrolmentRouteErrors,
+  SetMyMoocfiCompletionEnrolmentRouteResponses,
   SoftDeleteOrganizationData,
   SoftDeleteOrganizationResponses,
+  SyncExerciseRepositoryData,
+  SyncExerciseRepositoryResponses,
   TeacherLockStudentChapterData,
   TeacherLockStudentChapterResponses,
   TeacherSetStudentChapterStatusData,
@@ -935,6 +977,8 @@ import type {
   UpdateCourseDesignerStageTaskResponses,
   UpdateCourseDesignerStageWorkspaceData,
   UpdateCourseDesignerStageWorkspaceResponses,
+  UpdateCourseModelSolutionSettingsData,
+  UpdateCourseModelSolutionSettingsResponses,
   UpdateCourseModulesData,
   UpdateCourseModulesErrors,
   UpdateCourseModulesResponses,
@@ -983,10 +1027,12 @@ import type {
   WithdrawMyCertificateChoiceResponses,
   WithdrawMyEnrolmentConfirmationData,
   WithdrawMyEnrolmentConfirmationResponses,
-  WithdrawMyExternalCompletionCertificateChoiceData,
-  WithdrawMyExternalCompletionCertificateChoiceResponses,
-  WithdrawMyExternalCompletionEnrolmentConfirmationData,
-  WithdrawMyExternalCompletionEnrolmentConfirmationResponses,
+  WithdrawMyMoocfiCompletionCertificateChoiceData,
+  WithdrawMyMoocfiCompletionCertificateChoiceErrors,
+  WithdrawMyMoocfiCompletionCertificateChoiceResponses,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationData,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationErrors,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationResponses,
 } from "./types.generated"
 import {
   zAddCodeGiveawayCodesResponse,
@@ -996,6 +1042,7 @@ import {
   zAdminBulkTransitionCreditRegistrationsResponse,
   zAdminCreateExternalCreditTargetResponse,
   zAdminDismissCreditRegistrationAttentionResponse,
+  zAdminGetExternalCreditTargetCodesResponse,
   zAdminManuallyLinkStudentNumberResponse,
   zAdminMaterializeCreditRegistrationsResponse,
   zAdminPausePhaseResponse,
@@ -1013,11 +1060,9 @@ import {
   zArchiveCourseDesignerPlanResponse,
   zChangeUserPasswordResponse,
   zChooseMyCertificateResponse,
-  zChooseMyExternalCompletionCertificateResponse,
   zClaimStudentNumberVerificationTokenResponse,
   zConfigureChatbotResponse,
   zConfirmMyEnrolmentResponse,
-  zConfirmMyExternalCompletionEnrolmentResponse,
   zContinueMoocfiHandoffResponse,
   zCreateAgentChangesetPreviewLinkResponse,
   zCreateChapterResponse,
@@ -1121,7 +1166,6 @@ import {
   zGetCourseDesignerAssistantStatusResponse,
   zGetCourseDesignerPlanResponse,
   zGetCourseDesignerPlansResponse,
-  zGetCourseDesignerSectionStatusesResponse,
   zGetCourseDesignerSupportAssistantChatbotsResponse,
   zGetCourseDesignerSupportPlansResponse,
   zGetCourseExercisesAndAnswersRequiringAttentionCountsResponse,
@@ -1142,6 +1186,7 @@ import {
   zGetCourseLinkableExamsResponse,
   zGetCourseLinkedExamsResponse,
   zGetCourseMetadataResponse,
+  zGetCourseModelSolutionSettingsResponse,
   zGetCourseModuleCompletionRegistrationLinkResponse,
   zGetCourseModuleCompletionResponse,
   zGetCourseModuleCompletionsForUserResponse,
@@ -1198,6 +1243,7 @@ import {
   zGetExamSubmissionsWithExamIdResponse,
   zGetExamSubmissionsWithExerciseIdResponse,
   zGetExamUserExerciseStateInfoResponse,
+  zGetExerciseAnswerSharesResponse,
   zGetExerciseAnswersRequiringAttentionResponse,
   zGetExerciseCsvExportTaskOptionsResponse,
   zGetExerciseRepositoriesForCourseResponse,
@@ -1213,16 +1259,23 @@ import {
   zGetFirstExerciseSubmissionsByModuleResponse,
   zGetFirstExerciseSubmissionsHistoryByInstanceResponse,
   zGetFirstExerciseSubmissionsHistoryResponse,
+  zGetLanguageVersionAiSuggestionsResponse,
+  zGetLanguageVersionExerciseCounterpartsResponse,
+  zGetLanguageVersionJoinCandidatesResponse,
+  zGetLanguageVersionJoinPreviewResponse,
+  zGetLanguageVersionReportResponse,
+  zGetLanguageVersionSplitPreviewResponse,
+  zGetLanguageVersionStructureResponse,
+  zGetLanguageVersionSuggestionsResponse,
   zGetMoocfiCourseLinkResponse,
   zGetMyCertificatesResponse,
   zGetMyCoursesResponse,
   zGetMyCreditRegistrationEnrolmentBannersResponse,
   zGetMyCreditRegistrationForCourseModuleResponse,
-  zGetMyCreditRegistrationForExternalCompletionResponse,
   zGetMyCreditRegistrationsResponse,
   zGetMyEmailVerificationStatusResponse,
   zGetMyEnrolmentRouteResponse,
-  zGetMyExternalCompletionEnrolmentRouteResponse,
+  zGetMyMoocfiCompletionRegistrationResponse,
   zGetMyMoocfiCreditRegistrationsResponse,
   zGetMyOldVersionProgressResponse,
   zGetMyProgressByPlatformResponse,
@@ -1315,6 +1368,13 @@ import {
   zListSuotarApiCallsResponse,
   zListVerifiedStudentNumbersForAdminResponse,
   zNewCourseDesignerAssistantConversationResponse,
+  zPostLanguageVersionCounterpartResponse,
+  zPostLanguageVersionExerciseLinksResponse,
+  zPostLanguageVersionJoinResponse,
+  zPostLanguageVersionPageLinksResponse,
+  zPostLanguageVersionProblemDismissalResponse,
+  zPostLanguageVersionRemoveLeftoverLinksResponse,
+  zPostLanguageVersionSplitResponse,
   zPreviewCourseInstanceCompletionsResponse,
   zPreviewStudentNumberVerificationTokenResponse,
   zPublishAgentChangesetResponse,
@@ -1344,14 +1404,13 @@ import {
   zSetCourseChatbotAsDefaultResponse,
   zSetCourseChatbotAsNonDefaultResponse,
   zSetCourseDesignerGreatMoocVisionResponse,
-  zSetCourseDesignerSectionStatusResponse,
   zSetCourseDesignerTaskAssigneeResponse,
   zSetCourseDesignerWeeklyDigestSubscriptionResponse,
   zSetCourseModuleCertificateGenerationResponse,
   zSetMyCreditJustificationResponse,
   zSetMyEnrolmentRouteResponse,
-  zSetMyExternalCompletionCreditJustificationResponse,
-  zSetMyExternalCompletionEnrolmentRouteResponse,
+  zSetMyMoocfiCompletionCreditJustificationResponse,
+  zSyncExerciseRepositoryResponse,
   zTeacherLockStudentChapterResponse,
   zTeacherSetStudentChapterStatusResponse,
   zTeacherUnlockStudentChapterResponse,
@@ -1363,6 +1422,7 @@ import {
   zUpdateCourseAuditingDataResponse,
   zUpdateCourseDesignerStageTaskResponse,
   zUpdateCourseDesignerStageWorkspaceResponse,
+  zUpdateCourseModelSolutionSettingsResponse,
   zUpdateCoursePeerReviewQueueReviewsReceivedResponse,
   zUpdateCourseResponse,
   zUpdateExerciseRepositoryResponse,
@@ -1379,8 +1439,6 @@ import {
   zVerifyEmailOwnershipResponse,
   zWithdrawMyCertificateChoiceResponse,
   zWithdrawMyEnrolmentConfirmationResponse,
-  zWithdrawMyExternalCompletionCertificateChoiceResponse,
-  zWithdrawMyExternalCompletionEnrolmentConfirmationResponse,
 } from "./zod.generated"
 
 export type Options<
@@ -2834,6 +2892,34 @@ export const getCourseModuleUserCompletion = <ThrowOnError extends boolean = tru
     ...options,
   })
 
+/**
+ * Creates a draft course from the plan once Design is done, with texts an AI drafts from the plan
+ * first. A plan creates at most one course.
+ *
+ * Waits for the AI, so it has an ingress with a longer timeout of its own
+ * (`kubernetes/base/ingress-ai-suggestions.yml`). When drafting fails or times out, nothing is
+ * created and the error has the reason `course_drafting_failed`; the request can be retried.
+ */
+export const createCourseFromCourseDesignerPlan = <ThrowOnError extends boolean = true>(
+  options: Options<CreateCourseFromCourseDesignerPlanData, ThrowOnError>,
+): RequestResult<CreateCourseFromCourseDesignerPlanResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    CreateCourseFromCourseDesignerPlanResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zCreateCourseFromCourseDesignerPlanResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/course-plan-courses/{plan_id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
 export const getCourseDesignerPlans = <ThrowOnError extends boolean = true>(
   options?: Options<GetCourseDesignerPlansData, ThrowOnError>,
 ): RequestResult<GetCourseDesignerPlansResponses, unknown, ThrowOnError, "data"> =>
@@ -3073,29 +3159,6 @@ export const sendCourseDesignerAssistantToolResponse = <ThrowOnError extends boo
     },
   })
 
-/**
- * Creates a draft course from the plan's course structure. A plan creates at most one course.
- */
-export const createCourseFromCourseDesignerPlan = <ThrowOnError extends boolean = true>(
-  options: Options<CreateCourseFromCourseDesignerPlanData, ThrowOnError>,
-): RequestResult<CreateCourseFromCourseDesignerPlanResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).post<
-    CreateCourseFromCourseDesignerPlanResponses,
-    unknown,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) =>
-      await zCreateCourseFromCourseDesignerPlanResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/course-plans/{plan_id}/course",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  })
-
 export const getCoursePlanMembers = <ThrowOnError extends boolean = true>(
   options: Options<GetCoursePlanMembersData, ThrowOnError>,
 ): RequestResult<GetCoursePlanMembersResponses, unknown, ThrowOnError, "data"> =>
@@ -3202,42 +3265,6 @@ export const createCourseDesignerScheduleSuggestion = <ThrowOnError extends bool
       await zCreateCourseDesignerScheduleSuggestionResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/course-plans/{plan_id}/schedule/suggestions",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  })
-
-export const getCourseDesignerSectionStatuses = <ThrowOnError extends boolean = true>(
-  options: Options<GetCourseDesignerSectionStatusesData, ThrowOnError>,
-): RequestResult<GetCourseDesignerSectionStatusesResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<
-    GetCourseDesignerSectionStatusesResponses,
-    unknown,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) =>
-      await zGetCourseDesignerSectionStatusesResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses",
-    ...options,
-  })
-
-export const setCourseDesignerSectionStatus = <ThrowOnError extends boolean = true>(
-  options: Options<SetCourseDesignerSectionStatusData, ThrowOnError>,
-): RequestResult<SetCourseDesignerSectionStatusResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).put<
-    SetCourseDesignerSectionStatusResponses,
-    unknown,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) =>
-      await zSetCourseDesignerSectionStatusResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -4172,14 +4199,6 @@ export const joinCourseWithJoinCode = <ThrowOnError extends boolean = true>(
 
 /**
  * GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language versions of the same course.
- *
- * # Example
- *
- * Request:
- * ```http
- * GET /api/v0/main-frontend/courses/fd484707-25b6-4c51-a4ff-32d8259e3e47/language-versions HTTP/1.1
- * Content-Type: application/json
- * ```
  */
 export const getCourseLanguageVersions = <ThrowOnError extends boolean = true>(
   options: Options<GetCourseLanguageVersionsData, ThrowOnError>,
@@ -4194,6 +4213,306 @@ export const getCourseLanguageVersions = <ThrowOnError extends boolean = true>(
   )
 
 /**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/counterparts` - Copies a page into another language version and links the copy.
+ */
+export const postLanguageVersionCounterpart = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionCounterpartData, ThrowOnError>,
+): RequestResult<PostLanguageVersionCounterpartResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostLanguageVersionCounterpartResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPostLanguageVersionCounterpartResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/counterparts",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * DELETE `/api/v0/main-frontend/courses/:id/language-versions/dismissals?problem_key=...` - Reports a dismissed problem again.
+ */
+export const deleteLanguageVersionProblemDismissal = <ThrowOnError extends boolean = true>(
+  options: Options<DeleteLanguageVersionProblemDismissalData, ThrowOnError>,
+): RequestResult<DeleteLanguageVersionProblemDismissalResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).delete<
+    DeleteLanguageVersionProblemDismissalResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/dismissals",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/dismissals` - Marks a problem as intended.
+ */
+export const postLanguageVersionProblemDismissal = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionProblemDismissalData, ThrowOnError>,
+): RequestResult<PostLanguageVersionProblemDismissalResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostLanguageVersionProblemDismissalResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPostLanguageVersionProblemDismissalResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/dismissals",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/exercise-counterparts` - Which exercises of this course lack counterparts.
+ */
+export const getLanguageVersionExerciseCounterparts = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionExerciseCounterpartsData, ThrowOnError>,
+): RequestResult<GetLanguageVersionExerciseCounterpartsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionExerciseCounterpartsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionExerciseCounterpartsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-counterparts",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/exercise-links` - Links or unlinks exercises across the language versions.
+ */
+export const postLanguageVersionExerciseLinks = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionExerciseLinksData, ThrowOnError>,
+): RequestResult<PostLanguageVersionExerciseLinksResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostLanguageVersionExerciseLinksResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPostLanguageVersionExerciseLinksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-links",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/join` - Joins a course into the language versions, moving its students' data.
+ */
+export const postLanguageVersionJoin = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionJoinData, ThrowOnError>,
+): RequestResult<PostLanguageVersionJoinResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<PostLanguageVersionJoinResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zPostLanguageVersionJoinResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/join-candidates` - Courses that could join the language versions.
+ *
+ * Only courses the user can edit are returned.
+ */
+export const getLanguageVersionJoinCandidates = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionJoinCandidatesData, ThrowOnError>,
+): RequestResult<GetLanguageVersionJoinCandidatesResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionJoinCandidatesResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionJoinCandidatesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join-candidates",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/join-preview/:joined_course_id` - What joining the course would change.
+ */
+export const getLanguageVersionJoinPreview = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionJoinPreviewData, ThrowOnError>,
+): RequestResult<GetLanguageVersionJoinPreviewResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionJoinPreviewResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionJoinPreviewResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/join-preview/{joined_course_id}",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/page-links` - Links or unlinks pages across the language versions.
+ */
+export const postLanguageVersionPageLinks = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionPageLinksData, ThrowOnError>,
+): RequestResult<PostLanguageVersionPageLinksResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostLanguageVersionPageLinksResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zPostLanguageVersionPageLinksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/page-links",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/remove-leftover-links` - Removes links to deleted pages and exercises.
+ */
+export const postLanguageVersionRemoveLeftoverLinks = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionRemoveLeftoverLinksData, ThrowOnError>,
+): RequestResult<PostLanguageVersionRemoveLeftoverLinksResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostLanguageVersionRemoveLeftoverLinksResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPostLanguageVersionRemoveLeftoverLinksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/remove-leftover-links",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/report` - Checks the language versions for problems.
+ *
+ * Needs `Edit` on this course only; `can_edit` per course tells which fixes the user may apply.
+ */
+export const getLanguageVersionReport = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionReportData, ThrowOnError>,
+): RequestResult<GetLanguageVersionReportResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetLanguageVersionReportResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetLanguageVersionReportResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/report",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/split` - Removes a course from the language versions, moving its students' data with it.
+ */
+export const postLanguageVersionSplit = <ThrowOnError extends boolean = true>(
+  options: Options<PostLanguageVersionSplitData, ThrowOnError>,
+): RequestResult<PostLanguageVersionSplitResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<PostLanguageVersionSplitResponses, unknown, ThrowOnError, "data">(
+    {
+      responseValidator: async (data) => await zPostLanguageVersionSplitResponse.parseAsync(data),
+      responseStyle: "data",
+      url: "/api/v0/main-frontend/courses/{course_id}/language-versions/split",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    },
+  )
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/split-preview/:split_course_id` - What removing the course from the language versions would change.
+ */
+export const getLanguageVersionSplitPreview = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionSplitPreviewData, ThrowOnError>,
+): RequestResult<GetLanguageVersionSplitPreviewResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionSplitPreviewResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionSplitPreviewResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/split-preview/{split_course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/structure` - The language versions' chapters, pages and exercises side by side.
+ */
+export const getLanguageVersionStructure = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionStructureData, ThrowOnError>,
+): RequestResult<GetLanguageVersionStructureResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionStructureResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetLanguageVersionStructureResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/structure",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/suggestions` - Suggested counterparts for this course's pages and exercises.
+ *
+ * Candidate courses outside the language versions need `Edit` too. Heuristic only; see
+ * `/api/v0/main-frontend/language-version-ai-suggestions/:id` for AI picks.
+ */
+export const getLanguageVersionSuggestions = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionSuggestionsData, ThrowOnError>,
+): RequestResult<GetLanguageVersionSuggestionsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionSuggestionsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionSuggestionsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/language-versions/suggestions",
+    ...options,
+  })
+
+/**
  * GET `/api/v0/main-frontend/courses/:id/linkable-exams` - Returns the exams of the course's organization that the user could link to the course, by name, including those linked to other courses.
  */
 export const getCourseLinkableExams = <ThrowOnError extends boolean = true>(
@@ -4204,6 +4523,50 @@ export const getCourseLinkableExams = <ThrowOnError extends boolean = true>(
     responseStyle: "data",
     url: "/api/v0/main-frontend/courses/{course_id}/linkable-exams",
     ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - When the course reveals
+ * model solutions to students who have neither solved the exercise nor used up its tries.
+ */
+export const getCourseModelSolutionSettings = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseModelSolutionSettingsData, ThrowOnError>,
+): RequestResult<GetCourseModelSolutionSettingsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseModelSolutionSettingsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseModelSolutionSettingsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/model-solution-settings",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - Sets when the course reveals
+ * model solutions to every student.
+ */
+export const updateCourseModelSolutionSettings = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateCourseModelSolutionSettingsData, ThrowOnError>,
+): RequestResult<UpdateCourseModelSolutionSettingsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).put<
+    UpdateCourseModelSolutionSettingsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zUpdateCourseModelSolutionSettingsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/model-solution-settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**
@@ -6070,6 +6433,55 @@ export const adminUpdateExternalCreditTarget = <ThrowOnError extends boolean = t
   })
 
 /**
+ * GET `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`
+ * - The live course codes of a mooc.fi target, lowest minimum tier first.
+ */
+export const adminGetExternalCreditTargetCodes = <ThrowOnError extends boolean = true>(
+  options: Options<AdminGetExternalCreditTargetCodesData, ThrowOnError>,
+): RequestResult<AdminGetExternalCreditTargetCodesResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    AdminGetExternalCreditTargetCodesResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminGetExternalCreditTargetCodesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes",
+    ...options,
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`
+ * - Replaces the course codes of a mooc.fi target in one transaction: adds, updates and deletes
+ * codes so the target has exactly the ones sent. Deleting a code withdraws its completions not yet
+ * submitted.
+ */
+export const adminSaveExternalCreditTargetCodes = <ThrowOnError extends boolean = true>(
+  options: Options<AdminSaveExternalCreditTargetCodesData, ThrowOnError>,
+): RequestResult<
+  AdminSaveExternalCreditTargetCodesResponses,
+  AdminSaveExternalCreditTargetCodesErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).put<
+    AdminSaveExternalCreditTargetCodesResponses,
+    AdminSaveExternalCreditTargetCodesErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/delete`
  * - Soft-deletes a mooc.fi target, which withdraws its completions not yet submitted.
  */
@@ -7004,56 +7416,56 @@ export const confirmMyEnrolment = <ThrowOnError extends boolean = true>(
   })
 
 /**
- * GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}` -
- * The signed-in account's registration for one mooc.fi completion, or null when the pipeline has not
- * created one yet.
+ * GET `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}` - The
+ * caller's registration of one mooc.fi completion under each course code courses registers it under,
+ * with their enrolment answers.
  */
-export const getMyCreditRegistrationForExternalCompletion = <ThrowOnError extends boolean = true>(
-  options: Options<GetMyCreditRegistrationForExternalCompletionData, ThrowOnError>,
+export const getMyMoocfiCompletionRegistration = <ThrowOnError extends boolean = true>(
+  options: Options<GetMyMoocfiCompletionRegistrationData, ThrowOnError>,
 ): RequestResult<
-  GetMyCreditRegistrationForExternalCompletionResponses,
-  unknown,
+  GetMyMoocfiCompletionRegistrationResponses,
+  GetMyMoocfiCompletionRegistrationErrors,
   ThrowOnError,
   "data"
 > =>
   (options.client ?? client).get<
-    GetMyCreditRegistrationForExternalCompletionResponses,
-    unknown,
+    GetMyMoocfiCompletionRegistrationResponses,
+    GetMyMoocfiCompletionRegistrationErrors,
     ThrowOnError,
     "data"
   >({
     responseValidator: async (data) =>
-      await zGetMyCreditRegistrationForExternalCompletionResponse.parseAsync(data),
+      await zGetMyMoocfiCompletionRegistrationResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}",
     ...options,
   })
 
 /**
- * PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification`
+ * PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification`
  * - [`set_my_credit_justification`] for a mooc.fi completion.
  *
- * Stored against the mooc.fi completion rather than this row, so the answer survives a tier change
- * that replaces the row.
+ * Stored against the mooc.fi completion rather than a code's row, so the answer survives a tier change
+ * that replaces the rows.
  */
-export const setMyExternalCompletionCreditJustification = <ThrowOnError extends boolean = true>(
-  options: Options<SetMyExternalCompletionCreditJustificationData, ThrowOnError>,
+export const setMyMoocfiCompletionCreditJustification = <ThrowOnError extends boolean = true>(
+  options: Options<SetMyMoocfiCompletionCreditJustificationData, ThrowOnError>,
 ): RequestResult<
-  SetMyExternalCompletionCreditJustificationResponses,
-  SetMyExternalCompletionCreditJustificationErrors,
+  SetMyMoocfiCompletionCreditJustificationResponses,
+  SetMyMoocfiCompletionCreditJustificationErrors,
   ThrowOnError,
   "data"
 > =>
   (options.client ?? client).put<
-    SetMyExternalCompletionCreditJustificationResponses,
-    SetMyExternalCompletionCreditJustificationErrors,
+    SetMyMoocfiCompletionCreditJustificationResponses,
+    SetMyMoocfiCompletionCreditJustificationErrors,
     ThrowOnError,
     "data"
   >({
     responseValidator: async (data) =>
-      await zSetMyExternalCompletionCreditJustificationResponse.parseAsync(data),
+      await zSetMyMoocfiCompletionCreditJustificationResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -7062,65 +7474,50 @@ export const setMyExternalCompletionCreditJustification = <ThrowOnError extends 
   })
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit`
- * - [`record_my_enrolment_page_visit`] for a mooc.fi completion.
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit`
+ * - [`record_my_enrolment_page_visit`] for a mooc.fi completion, under every code whose enrolment
+ * has not been found.
  */
-export const recordMyExternalCompletionEnrolmentPageVisit = <ThrowOnError extends boolean = true>(
-  options: Options<RecordMyExternalCompletionEnrolmentPageVisitData, ThrowOnError>,
+export const recordMyMoocfiCompletionEnrolmentPageVisit = <ThrowOnError extends boolean = true>(
+  options: Options<RecordMyMoocfiCompletionEnrolmentPageVisitData, ThrowOnError>,
 ): RequestResult<
-  RecordMyExternalCompletionEnrolmentPageVisitResponses,
-  RecordMyExternalCompletionEnrolmentPageVisitErrors,
+  RecordMyMoocfiCompletionEnrolmentPageVisitResponses,
+  RecordMyMoocfiCompletionEnrolmentPageVisitErrors,
   ThrowOnError,
   "data"
 > =>
   (options.client ?? client).post<
-    RecordMyExternalCompletionEnrolmentPageVisitResponses,
-    RecordMyExternalCompletionEnrolmentPageVisitErrors,
+    RecordMyMoocfiCompletionEnrolmentPageVisitResponses,
+    RecordMyMoocfiCompletionEnrolmentPageVisitErrors,
     ThrowOnError,
     "data"
   >({
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit",
     ...options,
   })
 
 /**
- * GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`
- * - What the caller said about where they enrol for this mooc.fi completion.
+ * PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route`
+ * - [`set_my_enrolment_route`] for a mooc.fi completion, under every code whose answers can still
+ * change.
  */
-export const getMyExternalCompletionEnrolmentRoute = <ThrowOnError extends boolean = true>(
-  options: Options<GetMyExternalCompletionEnrolmentRouteData, ThrowOnError>,
-): RequestResult<GetMyExternalCompletionEnrolmentRouteResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<
-    GetMyExternalCompletionEnrolmentRouteResponses,
-    unknown,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) =>
-      await zGetMyExternalCompletionEnrolmentRouteResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route",
-    ...options,
-  })
-
-/**
- * PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`
- * - [`set_my_enrolment_route`] for a mooc.fi completion.
- */
-export const setMyExternalCompletionEnrolmentRoute = <ThrowOnError extends boolean = true>(
-  options: Options<SetMyExternalCompletionEnrolmentRouteData, ThrowOnError>,
-): RequestResult<SetMyExternalCompletionEnrolmentRouteResponses, unknown, ThrowOnError, "data"> =>
+export const setMyMoocfiCompletionEnrolmentRoute = <ThrowOnError extends boolean = true>(
+  options: Options<SetMyMoocfiCompletionEnrolmentRouteData, ThrowOnError>,
+): RequestResult<
+  SetMyMoocfiCompletionEnrolmentRouteResponses,
+  SetMyMoocfiCompletionEnrolmentRouteErrors,
+  ThrowOnError,
+  "data"
+> =>
   (options.client ?? client).put<
-    SetMyExternalCompletionEnrolmentRouteResponses,
-    unknown,
+    SetMyMoocfiCompletionEnrolmentRouteResponses,
+    SetMyMoocfiCompletionEnrolmentRouteErrors,
     ThrowOnError,
     "data"
   >({
-    responseValidator: async (data) =>
-      await zSetMyExternalCompletionEnrolmentRouteResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -7129,99 +7526,101 @@ export const setMyExternalCompletionEnrolmentRoute = <ThrowOnError extends boole
   })
 
 /**
- * DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`
+ * DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
  * - [`withdraw_my_certificate_choice`] for a mooc.fi completion.
  */
-export const withdrawMyExternalCompletionCertificateChoice = <ThrowOnError extends boolean = true>(
-  options: Options<WithdrawMyExternalCompletionCertificateChoiceData, ThrowOnError>,
+export const withdrawMyMoocfiCompletionCertificateChoice = <ThrowOnError extends boolean = true>(
+  options: Options<WithdrawMyMoocfiCompletionCertificateChoiceData, ThrowOnError>,
 ): RequestResult<
-  WithdrawMyExternalCompletionCertificateChoiceResponses,
-  unknown,
+  WithdrawMyMoocfiCompletionCertificateChoiceResponses,
+  WithdrawMyMoocfiCompletionCertificateChoiceErrors,
   ThrowOnError,
   "data"
 > =>
   (options.client ?? client).delete<
-    WithdrawMyExternalCompletionCertificateChoiceResponses,
-    unknown,
+    WithdrawMyMoocfiCompletionCertificateChoiceResponses,
+    WithdrawMyMoocfiCompletionCertificateChoiceErrors,
     ThrowOnError,
     "data"
   >({
-    responseValidator: async (data) =>
-      await zWithdrawMyExternalCompletionCertificateChoiceResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
     ...options,
   })
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
  * - [`choose_my_certificate`] for a mooc.fi completion.
  */
-export const chooseMyExternalCompletionCertificate = <ThrowOnError extends boolean = true>(
-  options: Options<ChooseMyExternalCompletionCertificateData, ThrowOnError>,
-): RequestResult<ChooseMyExternalCompletionCertificateResponses, unknown, ThrowOnError, "data"> =>
+export const chooseMyMoocfiCompletionCertificate = <ThrowOnError extends boolean = true>(
+  options: Options<ChooseMyMoocfiCompletionCertificateData, ThrowOnError>,
+): RequestResult<
+  ChooseMyMoocfiCompletionCertificateResponses,
+  ChooseMyMoocfiCompletionCertificateErrors,
+  ThrowOnError,
+  "data"
+> =>
   (options.client ?? client).post<
-    ChooseMyExternalCompletionCertificateResponses,
-    unknown,
+    ChooseMyMoocfiCompletionCertificateResponses,
+    ChooseMyMoocfiCompletionCertificateErrors,
     ThrowOnError,
     "data"
   >({
-    responseValidator: async (data) =>
-      await zChooseMyExternalCompletionCertificateResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice",
     ...options,
   })
 
 /**
- * DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`
+ * DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
  * - [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.
  */
-export const withdrawMyExternalCompletionEnrolmentConfirmation = <
+export const withdrawMyMoocfiCompletionEnrolmentConfirmation = <
   ThrowOnError extends boolean = true,
 >(
-  options: Options<WithdrawMyExternalCompletionEnrolmentConfirmationData, ThrowOnError>,
+  options: Options<WithdrawMyMoocfiCompletionEnrolmentConfirmationData, ThrowOnError>,
 ): RequestResult<
-  WithdrawMyExternalCompletionEnrolmentConfirmationResponses,
-  unknown,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationResponses,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationErrors,
   ThrowOnError,
   "data"
 > =>
   (options.client ?? client).delete<
-    WithdrawMyExternalCompletionEnrolmentConfirmationResponses,
-    unknown,
+    WithdrawMyMoocfiCompletionEnrolmentConfirmationResponses,
+    WithdrawMyMoocfiCompletionEnrolmentConfirmationErrors,
     ThrowOnError,
     "data"
   >({
-    responseValidator: async (data) =>
-      await zWithdrawMyExternalCompletionEnrolmentConfirmationResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
     ...options,
   })
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
  * - [`confirm_my_enrolment`] for a mooc.fi completion.
  */
-export const confirmMyExternalCompletionEnrolment = <ThrowOnError extends boolean = true>(
-  options: Options<ConfirmMyExternalCompletionEnrolmentData, ThrowOnError>,
-): RequestResult<ConfirmMyExternalCompletionEnrolmentResponses, unknown, ThrowOnError, "data"> =>
+export const confirmMyMoocfiCompletionEnrolment = <ThrowOnError extends boolean = true>(
+  options: Options<ConfirmMyMoocfiCompletionEnrolmentData, ThrowOnError>,
+): RequestResult<
+  ConfirmMyMoocfiCompletionEnrolmentResponses,
+  ConfirmMyMoocfiCompletionEnrolmentErrors,
+  ThrowOnError,
+  "data"
+> =>
   (options.client ?? client).post<
-    ConfirmMyExternalCompletionEnrolmentResponses,
-    unknown,
+    ConfirmMyMoocfiCompletionEnrolmentResponses,
+    ConfirmMyMoocfiCompletionEnrolmentErrors,
     ThrowOnError,
     "data"
   >({
-    responseValidator: async (data) =>
-      await zConfirmMyExternalCompletionEnrolmentResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm",
     ...options,
   })
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff`
  * - Mints a single-use handoff that signs the caller in on mooc.fi and sends them to `destination`.
  *
  * mooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_handoffs`], learning the
@@ -7244,7 +7643,7 @@ export const createMyMoocfiHandoff = <ThrowOnError extends boolean = true>(
   >({
     responseValidator: async (data) => await zCreateMyMoocfiHandoffResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff",
+    url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -7852,6 +8251,20 @@ export const updateExerciseRepository = <ThrowOnError extends boolean = true>(
   })
 
 /**
+ * POST `/api/v0/main-frontend/exercise-repositories/:id/sync` - Queues a sync of the repository's
+ * exercises from its current contents.
+ */
+export const syncExerciseRepository = <ThrowOnError extends boolean = true>(
+  options: Options<SyncExerciseRepositoryData, ThrowOnError>,
+): RequestResult<SyncExerciseRepositoryResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<SyncExerciseRepositoryResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zSyncExerciseRepositoryResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/exercise-repositories/{id}/sync",
+    ...options,
+  })
+
+/**
  * GET `/api/v0/main-frontend/exercise-services`
  */
 export const getExerciseServices = <ThrowOnError extends boolean = true>(
@@ -8027,6 +8440,20 @@ export const getExercise = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetExerciseResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/exercises/{exercise_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/exercises/:exercise_id/answer-shares` - Lists the live share links of
+ * the exercise's answers, including the pastes students made from the editor, so staff can find them.
+ */
+export const getExerciseAnswerShares = <ThrowOnError extends boolean = true>(
+  options: Options<GetExerciseAnswerSharesData, ThrowOnError>,
+): RequestResult<GetExerciseAnswerSharesResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<GetExerciseAnswerSharesResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetExerciseAnswerSharesResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/exercises/{exercise_id}/answer-shares",
     ...options,
   })
 
@@ -8441,6 +8868,28 @@ export const updateGlossaryTerm = <ThrowOnError extends boolean = true>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * GET `/api/v0/main-frontend/language-version-ai-suggestions/:id` - Like the language versions' `/suggestions`, with AI picks from titles, names and content.
+ *
+ * Outside `/courses` so that the ingress can give it a longer timeout: it waits for the AI. When the
+ * AI is unavailable, the heuristic suggestions come back with `ai_status` saying so.
+ */
+export const getLanguageVersionAiSuggestions = <ThrowOnError extends boolean = true>(
+  options: Options<GetLanguageVersionAiSuggestionsData, ThrowOnError>,
+): RequestResult<GetLanguageVersionAiSuggestionsResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetLanguageVersionAiSuggestionsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetLanguageVersionAiSuggestionsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/language-version-ai-suggestions/{course_id}",
+    ...options,
   })
 
 /**
@@ -9987,14 +10436,25 @@ export const revokeSubmissionShare = <ThrowOnError extends boolean = true>(
  * GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to
  * render a shared submission or ungraded snapshot.
  *
- * The `token` is the unguessable share id minted by the client share endpoint. Login is
- * required, but holding the token is the only capability needed to view the submission —
- * no teacher or course role.
+ * The `token` is the unguessable share id minted by the client share endpoint. Who may open it
+ * follows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff
+ * always; any logged-in user while the student has not passed the exercise; once they have, only
+ * users who have passed it themselves.
  */
 export const getSharedSubmissionInfo = <ThrowOnError extends boolean = true>(
   options: Options<GetSharedSubmissionInfoData, ThrowOnError>,
-): RequestResult<GetSharedSubmissionInfoResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<GetSharedSubmissionInfoResponses, unknown, ThrowOnError, "data">({
+): RequestResult<
+  GetSharedSubmissionInfoResponses,
+  GetSharedSubmissionInfoErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    GetSharedSubmissionInfoResponses,
+    GetSharedSubmissionInfoErrors,
+    ThrowOnError,
+    "data"
+  >({
     responseValidator: async (data) => await zGetSharedSubmissionInfoResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/shared-submissions/{token}",

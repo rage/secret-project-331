@@ -61,7 +61,7 @@ pub struct ListVerifiedStudentNumbersQuery {
 GET `/api/v0/main-frontend/credit-registration-admin/student-numbers` - A page of the live links, for
 spot-checking and support.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/student-numbers",
@@ -105,7 +105,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/student-numbers/{id}/unlin
 A reason is required, so the request carries a body rather than being a `DELETE`. The row is
 soft-deleted: the number a student once held is part of the audit trail.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(verified_student_number_id = ?verified_student_number_id))]
 #[utoipa::path(
     post,
     path = "/student-numbers/{verified_student_number_id}/unlink",

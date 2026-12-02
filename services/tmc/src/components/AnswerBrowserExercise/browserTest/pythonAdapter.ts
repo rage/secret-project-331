@@ -1,19 +1,18 @@
-import basePath from "@/lib/basePath"
-
 import type { BrowserTestRunnerAdapter } from "./types"
 
-function getTestWorkerUrl(): string {
-  return `${basePath()}/browserTestWorker.js`
-}
+const toPythonStringLiteral = (text: string) => `"${btoa(unescape(encodeURIComponent(text)))}"`
 
 /**
- * Builds the full script for the Python runtime: injects base64-encoded user code
- * so the server-generated script can decode it (expects __webeditor_user_code_b64).
+ * Builds the full script for the Python runtime: injects the base64-encoded user code and its
+ * path, which the server-generated script reads as __webeditor_user_code_b64 and
+ * __webeditor_user_code_path_b64.
  */
-function buildScript(specScript: string, userCode: string): string {
-  const base64Code = btoa(unescape(encodeURIComponent(userCode)))
-  const safeBase64 = base64Code.replaceAll("\\", "\\\\").replaceAll('"', '\\"')
-  return `__webeditor_user_code_b64 = "${safeBase64}"\n${specScript}`
+function buildScript(specScript: string, userCode: string, filepath: string): string {
+  return [
+    `__webeditor_user_code_b64 = ${toPythonStringLiteral(userCode)}`,
+    `__webeditor_user_code_path_b64 = ${toPythonStringLiteral(filepath)}`,
+    specScript,
+  ].join("\n")
 }
 
 export function getPythonBrowserTestAdapter(): BrowserTestRunnerAdapter {
@@ -21,8 +20,6 @@ export function getPythonBrowserTestAdapter(): BrowserTestRunnerAdapter {
     canRun(filepath: string): boolean {
       return filepath.endsWith(".py")
     },
-    getCannotRunMessage: () => "Only Python files can be tested.",
     buildScript,
-    getWorkerUrl: getTestWorkerUrl,
   }
 }

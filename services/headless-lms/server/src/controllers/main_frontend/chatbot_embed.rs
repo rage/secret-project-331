@@ -26,7 +26,7 @@ pub struct CourseInfo {
         (status = 204, description = "Chatbot is embeddable")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chatbot_id = ?chatbot_id))]
 async fn get_chatbot(
     chatbot_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

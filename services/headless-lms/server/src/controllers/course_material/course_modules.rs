@@ -35,7 +35,7 @@ Returns course module id based on chapter.
         (status = 200, description = "Course module id", body = Uuid)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_course_module_id_by_chapter_id(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -66,7 +66,7 @@ Returns course module id based on chapter.
         (status = 200, description = "Default course module id", body = Uuid)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_default_course_module_id_by_course_id(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -102,7 +102,7 @@ Returns exercise submissions for user to be used in en exercise service Custom v
         )
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_user_course_module_exercises_by_exercise_type(
     path: web::Path<(Uuid, String, Uuid)>,
     pool: web::Data<PgPool>,

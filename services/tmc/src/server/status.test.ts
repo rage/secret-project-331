@@ -1,10 +1,18 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { sandboxResultsHandlers } from "./sandboxResults"
 import { handleServiceInfo } from "./serviceInfo"
 import { handleStatusUp } from "./status"
 import { handleTestrun } from "./testrun"
 import { testRuns } from "./testRuns"
+
+beforeEach(() => {
+  vi.stubEnv("TMC_GRADING_SANDBOX", "pod")
+})
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
 
 describe("GET /api/status/up", () => {
   it("returns true", async () => {
@@ -24,6 +32,7 @@ describe("GET /api/service-info", () => {
     expect(info.grade_endpoint_path.endsWith("/api/grade")).toBe(true)
     expect(info.public_spec_endpoint_path.endsWith("/api/public-spec")).toBe(true)
     expect(info.model_solution_spec_endpoint_path.endsWith("/api/model-solution")).toBe(true)
+    expect(info.private_spec_schema_endpoint_path.endsWith("/api/private-spec-schema")).toBe(true)
     // Declaring this is what makes tmc visible to the exercise-services client API.
     expect(info.supports_native_client).toBe(true)
     // Answers are uploaded project archives, which is what makes the answer-file export meaningful.
@@ -46,9 +55,11 @@ describe("GET /api/testrun", () => {
 })
 
 describe("/api/sandbox-results", () => {
-  it("returns 404 for every method", async () => {
+  it("returns 404 for every method when grading on pods", async () => {
     for (const handler of Object.values(sandboxResultsHandlers)) {
-      const res = await handler()
+      const res = await handler(
+        new Request("http://localhost/api/sandbox-results", { method: "POST", body: "{}" }),
+      )
       expect(res.status).toBe(404)
     }
   })

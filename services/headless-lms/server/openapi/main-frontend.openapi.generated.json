@@ -2662,6 +2662,48 @@
         }
       }
     },
+    "/api/v0/main-frontend/course-plan-courses/{plan_id}": {
+      "post": {
+        "tags": ["course-plans"],
+        "summary": "Creates a draft course from the plan once Design is done, with texts an AI drafts from the plan\nfirst. A plan creates at most one course.",
+        "description": "Waits for the AI, so it has an ingress with a longer timeout of its own\n(`kubernetes/base/ingress-ai-suggestions.yml`). When drafting fails or times out, nothing is\ncreated and the error has the reason `course_drafting_failed`; the request can be retried.",
+        "operationId": "createCourseFromCourseDesignerPlan",
+        "parameters": [
+          {
+            "name": "plan_id",
+            "in": "path",
+            "description": "Plan id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCourseFromPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created course",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Course"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/course-plans": {
       "get": {
         "tags": ["course-plans"],
@@ -3056,47 +3098,6 @@
         }
       }
     },
-    "/api/v0/main-frontend/course-plans/{plan_id}/course": {
-      "post": {
-        "tags": ["course-plans"],
-        "summary": "Creates a draft course from the plan's course structure. A plan creates at most one course.",
-        "operationId": "createCourseFromCourseDesignerPlan",
-        "parameters": [
-          {
-            "name": "plan_id",
-            "in": "path",
-            "description": "Plan id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCourseFromPlanRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Created course",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Course"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v0/main-frontend/course-plans/{plan_id}/members": {
       "get": {
         "tags": ["course-plans"],
@@ -3345,77 +3346,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CourseDesignerScheduleSuggestionResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses": {
-      "get": {
-        "tags": ["course-plans"],
-        "operationId": "getCourseDesignerSectionStatuses",
-        "parameters": [
-          {
-            "name": "plan_id",
-            "in": "path",
-            "description": "Plan id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Section statuses",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CourseDesignerPlanSectionStatus"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": ["course-plans"],
-        "operationId": "setCourseDesignerSectionStatus",
-        "parameters": [
-          {
-            "name": "plan_id",
-            "in": "path",
-            "description": "Plan id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetCourseDesignerSectionStatusRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Saved section status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CourseDesignerPlanSectionStatus"
                 }
               }
             }
@@ -5218,8 +5148,8 @@
     },
     "/api/v0/main-frontend/courses/{course_id}/language-versions": {
       "get": {
-        "tags": ["courses"],
-        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language versions of the same course.\n\n# Example\n\nRequest:\n```http\nGET /api/v0/main-frontend/courses/fd484707-25b6-4c51-a4ff-32d8259e3e47/language-versions HTTP/1.1\nContent-Type: application/json\n```",
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language versions of the same course.",
         "operationId": "getCourseLanguageVersions",
         "parameters": [
           {
@@ -5243,6 +5173,595 @@
                   "items": {
                     "$ref": "#/components/schemas/Course"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/counterparts": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/counterparts` - Copies a page into another language version and links the copy.",
+        "operationId": "postLanguageVersionCounterpart",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCounterpartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Counterpart created and linked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCounterpartResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/dismissals": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/dismissals` - Marks a problem as intended.",
+        "operationId": "postLanguageVersionProblemDismissal",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProblemDismissal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Problem marked as intended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDismissal"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["course-language-versions"],
+        "summary": "DELETE `/api/v0/main-frontend/courses/:id/language-versions/dismissals?problem_key=...` - Reports a dismissed problem again.",
+        "operationId": "deleteLanguageVersionProblemDismissal",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "problem_key",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dismissal removed"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-counterparts": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/exercise-counterparts` - Which exercises of this course lack counterparts.",
+        "operationId": "getLanguageVersionExerciseCounterparts",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Missing exercise counterparts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseCounterparts"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/exercise-links": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/exercise-links` - Links or unlinks exercises across the language versions.",
+        "operationId": "postLanguageVersionExerciseLinks",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterpartLinksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Links changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterpartLinksResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/join": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/join` - Joins a course into the language versions, moving its students' data.",
+        "operationId": "postLanguageVersionJoin",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinLanguageVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Course joined",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLanguageVersionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/join-candidates": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/join-candidates` - Courses that could join the language versions.\n\nOnly courses the user can edit are returned.",
+        "operationId": "getLanguageVersionJoinCandidates",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Name or slug; without it, only courses that look like translations are returned.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Join candidates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JoinCandidate"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/join-preview/{joined_course_id}": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/join-preview/:joined_course_id` - What joining the course would change.",
+        "operationId": "getLanguageVersionJoinPreview",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "joined_course_id",
+            "in": "path",
+            "description": "Course to join into the language versions",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Join preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinLanguageVersionPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/page-links": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/page-links` - Links or unlinks pages across the language versions.",
+        "operationId": "postLanguageVersionPageLinks",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterpartLinksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Links changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterpartLinksResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/remove-leftover-links": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/remove-leftover-links` - Removes links to deleted pages and exercises.",
+        "operationId": "postLanguageVersionRemoveLeftoverLinks",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveLeftoverLinksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Leftover links removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveLeftoverLinksResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/report": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/report` - Checks the language versions for problems.\n\nNeeds `Edit` on this course only; `can_edit` per course tells which fixes the user may apply.",
+        "operationId": "getLanguageVersionReport",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problems found in the language versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageVersionReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/split": {
+      "post": {
+        "tags": ["course-language-versions"],
+        "summary": "POST `/api/v0/main-frontend/courses/:id/language-versions/split` - Removes a course from the language versions, moving its students' data with it.",
+        "operationId": "postLanguageVersionSplit",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitLanguageVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Course split off",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitLanguageVersionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/split-preview/{split_course_id}": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/split-preview/:split_course_id` - What removing the course from the language versions would change.",
+        "operationId": "getLanguageVersionSplitPreview",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "split_course_id",
+            "in": "path",
+            "description": "Course to remove from the language versions",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Split preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitLanguageVersionPreview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/structure": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/structure` - The language versions' chapters, pages and exercises side by side.",
+        "operationId": "getLanguageVersionStructure",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Structure comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageVersionStructure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/language-versions/suggestions": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/courses/:id/language-versions/suggestions` - Suggested counterparts for this course's pages and exercises.\n\nCandidate courses outside the language versions need `Edit` too. Heuristic only; see\n`/api/v0/main-frontend/language-version-ai-suggestions/:id` for AI picks.",
+        "operationId": "getLanguageVersionSuggestions",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "chapter_number",
+            "in": "query",
+            "description": "Only this chapter number; all chapters when absent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "candidate_course_ids",
+            "in": "query",
+            "description": "Courses outside the language versions to include, for matching before a join.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggested links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkSuggestions"
                 }
               }
             }
@@ -5277,6 +5796,76 @@
                   "items": {
                     "$ref": "#/components/schemas/LinkableExam"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/model-solution-settings": {
+      "get": {
+        "tags": ["courses"],
+        "summary": "GET `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - When the course reveals\nmodel solutions to students who have neither solved the exercise nor used up its tries.",
+        "operationId": "getCourseModelSolutionSettings",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The course's model solution settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseModelSolutionSettings"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["courses"],
+        "summary": "PUT `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - Sets when the course reveals\nmodel solutions to every student.",
+        "operationId": "updateCourseModelSolutionSettings",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourseModelSolutionSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The stored model solution settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseModelSolutionSettings"
                 }
               }
             }
@@ -8459,7 +9048,7 @@
             }
           },
           "400": {
-            "description": "No active module or mooc.fi target with a course code"
+            "description": "No active module or mooc.fi code with a course code"
           },
           "404": {
             "description": "No such course or mooc.fi target"
@@ -8979,7 +9568,7 @@
             }
           },
           "422": {
-            "description": "Invalid configuration, overlapping tiers or a course code the mooc.fi course already has"
+            "description": "Invalid configuration, or a mooc.fi course that already has a target"
           }
         }
       }
@@ -9016,7 +9605,76 @@
             "description": "Saved"
           },
           "422": {
-            "description": "Invalid configuration, overlapping tiers, a course code the mooc.fi course already has, a cutoff change on a target with registrations, or a mooc.fi course change on a target with completions"
+            "description": "Invalid configuration, a mooc.fi course that already has a target, a cutoff change on a target with registrations, or a mooc.fi course change on a target with completions"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`\n- The live course codes of a mooc.fi target, lowest minimum tier first.",
+        "operationId": "adminGetExternalCreditTargetCodes",
+        "parameters": [
+          {
+            "name": "external_credit_target_id",
+            "in": "path",
+            "description": "mooc.fi target id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The target's codes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExternalCreditTargetCode"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["credit-registration-admin"],
+        "summary": "PUT `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`\n- Replaces the course codes of a mooc.fi target in one transaction: adds, updates and deletes\ncodes so the target has exactly the ones sent. Deleting a code withdraws its completions not yet\nsubmitted.",
+        "operationId": "adminSaveExternalCreditTargetCodes",
+        "parameters": [
+          {
+            "name": "external_credit_target_id",
+            "in": "path",
+            "description": "mooc.fi target id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminExternalCreditTargetCodesPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved"
+          },
+          "422": {
+            "description": "No reason given, an invalid configuration, a course code twice, or a prerequisite that is not another code sent, has a higher minimum tier, or leads round in a circle"
           }
         }
       }
@@ -9610,7 +10268,7 @@
           {
             "name": "course_module_id",
             "in": "query",
-            "description": "Course module or mooc.fi target filter",
+            "description": "Course module or mooc.fi code filter",
             "required": false,
             "schema": {
               "type": "string",
@@ -10610,16 +11268,16 @@
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}": {
       "get": {
         "tags": ["credit-registrations"],
-        "summary": "GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}` -\nThe signed-in account's registration for one mooc.fi completion, or null when the pipeline has not\ncreated one yet.",
-        "operationId": "getMyCreditRegistrationForExternalCompletion",
+        "summary": "GET `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}` - The\ncaller's registration of one mooc.fi completion under each course code courses registers it under,\nwith their enrolment answers.",
+        "operationId": "getMyMoocfiCompletionRegistration",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10629,35 +11287,31 @@
         ],
         "responses": {
           "200": {
-            "description": "The caller's registration for the mooc.fi completion",
+            "description": "The caller's registration of the mooc.fi completion",
             "content": {
               "application/json": {
                 "schema": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/MyCreditRegistrationForSubject"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/MyMoocfiCompletionRegistration"
                 }
               }
             }
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification": {
       "put": {
         "tags": ["credit-registrations"],
-        "summary": "PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification`\n- [`set_my_credit_justification`] for a mooc.fi completion.\n\nStored against the mooc.fi completion rather than this row, so the answer survives a tier change\nthat replaces the row.",
-        "operationId": "setMyExternalCompletionCreditJustification",
+        "summary": "PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification`\n- [`set_my_credit_justification`] for a mooc.fi completion.\n\nStored against the mooc.fi completion rather than a code's row, so the answer survives a tier change\nthat replaces the rows.",
+        "operationId": "setMyMoocfiCompletionCreditJustification",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10692,16 +11346,16 @@
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit": {
       "post": {
         "tags": ["credit-registrations"],
-        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit`\n- [`record_my_enrolment_page_visit`] for a mooc.fi completion.",
-        "operationId": "recordMyExternalCompletionEnrolmentPageVisit",
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit`\n- [`record_my_enrolment_page_visit`] for a mooc.fi completion, under every code whose enrolment\nhas not been found.",
+        "operationId": "recordMyMoocfiCompletionEnrolmentPageVisit",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10714,50 +11368,21 @@
             "description": "The visit is recorded"
           },
           "404": {
-            "description": "No such mooc.fi completion of the caller's"
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route": {
-      "get": {
-        "tags": ["credit-registrations"],
-        "summary": "GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`\n- What the caller said about where they enrol for this mooc.fi completion.",
-        "operationId": "getMyExternalCompletionEnrolmentRoute",
-        "parameters": [
-          {
-            "name": "external_completion_id",
-            "in": "path",
-            "description": "External completion id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The caller's answer for the mooc.fi completion",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
-          }
-        }
-      },
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route": {
       "put": {
         "tags": ["credit-registrations"],
-        "summary": "PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`\n- [`set_my_enrolment_route`] for a mooc.fi completion.",
-        "operationId": "setMyExternalCompletionEnrolmentRoute",
+        "summary": "PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route`\n- [`set_my_enrolment_route`] for a mooc.fi completion, under every code whose answers can still\nchange.",
+        "operationId": "setMyMoocfiCompletionEnrolmentRoute",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10777,28 +11402,24 @@
         },
         "responses": {
           "200": {
-            "description": "The stored answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
+            "description": "The answers are stored"
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice": {
       "post": {
         "tags": ["credit-registrations"],
-        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`\n- [`choose_my_certificate`] for a mooc.fi completion.",
-        "operationId": "chooseMyExternalCompletionCertificate",
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`\n- [`choose_my_certificate`] for a mooc.fi completion.",
+        "operationId": "chooseMyMoocfiCompletionCertificate",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10808,26 +11429,22 @@
         ],
         "responses": {
           "200": {
-            "description": "The stored answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
+            "description": "The answer is stored"
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       },
       "delete": {
         "tags": ["credit-registrations"],
-        "summary": "DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`\n- [`withdraw_my_certificate_choice`] for a mooc.fi completion.",
-        "operationId": "withdrawMyExternalCompletionCertificateChoice",
+        "summary": "DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`\n- [`withdraw_my_certificate_choice`] for a mooc.fi completion.",
+        "operationId": "withdrawMyMoocfiCompletionCertificateChoice",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10837,28 +11454,24 @@
         ],
         "responses": {
           "200": {
-            "description": "The stored answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
+            "description": "The answer is stored"
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm": {
       "post": {
         "tags": ["credit-registrations"],
-        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`\n- [`confirm_my_enrolment`] for a mooc.fi completion.",
-        "operationId": "confirmMyExternalCompletionEnrolment",
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`\n- [`confirm_my_enrolment`] for a mooc.fi completion.",
+        "operationId": "confirmMyMoocfiCompletionEnrolment",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10868,26 +11481,22 @@
         ],
         "responses": {
           "200": {
-            "description": "The stored answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
+            "description": "The answer is stored"
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       },
       "delete": {
         "tags": ["credit-registrations"],
-        "summary": "DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`\n- [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.",
-        "operationId": "withdrawMyExternalCompletionEnrolmentConfirmation",
+        "summary": "DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`\n- [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.",
+        "operationId": "withdrawMyMoocfiCompletionEnrolmentConfirmation",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -10897,28 +11506,24 @@
         ],
         "responses": {
           "200": {
-            "description": "The stored answer",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MyEnrolmentRoute"
-                }
-              }
-            }
+            "description": "The answer is stored"
+          },
+          "404": {
+            "description": "No mooc.fi completion of the caller's that courses registers"
           }
         }
       }
     },
-    "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff": {
+    "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff": {
       "post": {
         "tags": ["credit-registrations"],
-        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff`\n- Mints a single-use handoff that signs the caller in on mooc.fi and sends them to `destination`.\n\nmooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_handoffs`], learning the\nstudent and the course from the stored completion, never from this request. Only from the IP that\nminted it.",
+        "summary": "POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff`\n- Mints a single-use handoff that signs the caller in on mooc.fi and sends them to `destination`.\n\nmooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_handoffs`], learning the\nstudent and the course from the stored completion, never from this request. Only from the IP that\nminted it.",
         "operationId": "createMyMoocfiHandoff",
         "parameters": [
           {
-            "name": "external_completion_id",
+            "name": "moocfi_completion_id",
             "in": "path",
-            "description": "External completion id",
+            "description": "mooc.fi completion id",
             "required": true,
             "schema": {
               "type": "string",
@@ -11981,6 +12586,37 @@
         }
       }
     },
+    "/api/v0/main-frontend/exercise-repositories/{id}/sync": {
+      "post": {
+        "tags": ["exercise_repositories"],
+        "summary": "POST `/api/v0/main-frontend/exercise-repositories/:id/sync` - Queues a sync of the repository's\nexercises from its current contents.",
+        "operationId": "syncExerciseRepository",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Exercise repository id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sync queued",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/exercise-services/": {
       "get": {
         "tags": ["exercise_services"],
@@ -12339,6 +12975,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Exercise"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/exercises/{exercise_id}/answer-shares": {
+      "get": {
+        "tags": ["exercises"],
+        "summary": "GET `/api/v0/main-frontend/exercises/:exercise_id/answer-shares` - Lists the live share links of\nthe exercise's answers, including the pastes students made from the editor, so staff can find them.",
+        "operationId": "getExerciseAnswerShares",
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The exercise's live answer shares, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExerciseAnswerShare"
+                  }
                 }
               }
             }
@@ -13134,6 +13804,60 @@
           },
           "403": {
             "description": "User is not allowed to manage glossary terms"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/language-version-ai-suggestions/{course_id}": {
+      "get": {
+        "tags": ["course-language-versions"],
+        "summary": "GET `/api/v0/main-frontend/language-version-ai-suggestions/:id` - Like the language versions' `/suggestions`, with AI picks from titles, names and content.\n\nOutside `/courses` so that the ingress can give it a longer timeout: it waits for the AI. When the\nAI is unavailable, the heuristic suggestions come back with `ai_status` saying so.",
+        "operationId": "getLanguageVersionAiSuggestions",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "chapter_number",
+            "in": "query",
+            "description": "Only this chapter number; all chapters when absent.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "candidate_course_ids",
+            "in": "query",
+            "description": "Courses outside the language versions to include, for matching before a join.",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Suggested links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkSuggestions"
+                }
+              }
+            }
           }
         }
       }
@@ -15437,7 +16161,7 @@
     "/api/v0/main-frontend/shared-submissions/{token}": {
       "get": {
         "tags": ["shared_submissions"],
-        "summary": "GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to\nrender a shared submission or ungraded snapshot.\n\nThe `token` is the unguessable share id minted by the client share endpoint. Login is\nrequired, but holding the token is the only capability needed to view the submission —\nno teacher or course role.",
+        "summary": "GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to\nrender a shared submission or ungraded snapshot.\n\nThe `token` is the unguessable share id minted by the client share endpoint. Who may open it\nfollows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff\nalways; any logged-in user while the student has not passed the exercise; once they have, only\nusers who have passed it themselves.",
         "operationId": "getSharedSubmissionInfo",
         "parameters": [
           {
@@ -15461,6 +16185,9 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "The shared answer passed the exercise and the viewer has not passed it themselves"
           }
         }
       },
@@ -16684,7 +17411,7 @@
       },
       "AccountLinkingCodeModule": {
         "type": "object",
-        "description": "A module or mooc.fi target on a course code, which shares the code's enrolment list.",
+        "description": "A module or mooc.fi code on a course code, which shares the code's enrolment list.",
         "required": ["credit_unit_id", "course_name"],
         "properties": {
           "course_id": {
@@ -16703,7 +17430,7 @@
           "credit_unit_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The module's or target's id."
+            "description": "The module's or mooc.fi code's id."
           },
           "last_listed_at": {
             "type": ["string", "null"],
@@ -17738,7 +18465,7 @@
             "items": {
               "$ref": "#/components/schemas/AdminCreditUnitCourseCode"
             },
-            "description": "The course's modules that register credits, or the mooc.fi target alone."
+            "description": "The course's modules that register credits, or the mooc.fi target's codes."
           }
         }
       },
@@ -18113,7 +18840,7 @@
           },
           "current_uh_course_code": {
             "type": ["string", "null"],
-            "description": "The module's or mooc.fi target's code now; differs from `uh_course_code` after a later edit."
+            "description": "The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later\nedit."
           },
           "email": {
             "type": ["string", "null"],
@@ -18351,12 +19078,12 @@
       },
       "AdminCreditUnitCourseCode": {
         "type": "object",
-        "description": "One module that registers credits, or a mooc.fi target, with its course code.",
+        "description": "One module that registers credits, or a mooc.fi code, with its course code.",
         "required": ["credit_unit_id"],
         "properties": {
           "course_module_name": {
             "type": ["string", "null"],
-            "description": "`None` for a mooc.fi target or a course's default module."
+            "description": "The module's name, or the mooc.fi code's; `None` for a course's default module."
           },
           "credit_unit_id": {
             "type": "string",
@@ -18407,17 +19134,78 @@
           }
         }
       },
+      "AdminExternalCreditTargetCodePayload": {
+        "type": "object",
+        "description": "One course code of a mooc.fi target as the admin form sends it.",
+        "required": ["id", "name", "uh_course_code", "ects_credits", "grading"],
+        "properties": {
+          "ects_credits": {
+            "type": "number",
+            "format": "float"
+          },
+          "enrolment_link": {
+            "type": ["string", "null"]
+          },
+          "equivalent_course_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Older course codes an attainment of which counts as holding this one."
+          },
+          "grading": {
+            "$ref": "#/components/schemas/ExternalGrading"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A live code's id updates that code. Any other id adds a code with it, so a new code can be\nanother one's prerequisite in the same save; it must not be an id any code ever had."
+          },
+          "minimum_tier": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The lowest completion tier that earns the code; higher tiers earn it too. `None` for a code\nevery completion earns, tiered or not."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name students see for these credits, such as \"Building AI, intermediate\"."
+          },
+          "prerequisite_code_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The id of another code in the payload that must be in Sisu first. Its minimum tier must\nnot be above this code's, and the prerequisites must not go round in a circle."
+          },
+          "uh_course_code": {
+            "type": "string",
+            "description": "Unique among the target's live codes."
+          }
+        }
+      },
+      "AdminExternalCreditTargetCodesPayload": {
+        "type": "object",
+        "description": "Every course code a mooc.fi target is to have, as the admin form sends them, with the audit\nreason.",
+        "required": ["codes", "reason"],
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminExternalCreditTargetCodePayload"
+            },
+            "description": "A live code of the target left out is deleted."
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "AdminExternalCreditTargetPayload": {
         "type": "object",
-        "description": "A mooc.fi target's configuration as the admin form sends it, with the audit reason.",
+        "description": "A mooc.fi target's configuration as the admin form sends it, with the audit reason. Its course\ncodes are configured apart; see [`AdminExternalCreditTargetCodesPayload`].",
         "required": [
           "moocfi_course_id",
           "moocfi_course_slug",
           "name",
           "language_code",
-          "uh_course_code",
-          "ects_credits",
-          "grading",
           "delegated_at",
           "enabled",
           "reason"
@@ -18426,20 +19214,10 @@
           "delegated_at": {
             "type": "string",
             "format": "date-time",
-            "description": "Must equal mooc.fi's `credit_registration_delegated_at` and the other live targets' cutoff\nof the same mooc.fi course. Cannot change once the target has registrations."
-          },
-          "ects_credits": {
-            "type": "number",
-            "format": "float"
+            "description": "Must equal mooc.fi's `credit_registration_delegated_at`. Cannot change once the target has\nregistrations."
           },
           "enabled": {
             "type": "boolean"
-          },
-          "enrolment_link": {
-            "type": ["string", "null"]
-          },
-          "grading": {
-            "$ref": "#/components/schemas/ExternalGrading"
           },
           "language_code": {
             "type": "string",
@@ -18448,7 +19226,7 @@
           "moocfi_course_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The handler course on mooc.fi, which the completions are stored on."
+            "description": "The handler course on mooc.fi, which the completions are stored on. One live target each."
           },
           "moocfi_course_slug": {
             "type": "string"
@@ -18457,20 +19235,6 @@
             "type": "string"
           },
           "reason": {
-            "type": "string"
-          },
-          "tiers": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/TierRange",
-                "description": "`None` for an untiered course."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "uh_course_code": {
             "type": "string"
           }
         }
@@ -18981,7 +19745,7 @@
           "course_module_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "A course module, or a mooc.fi target."
+            "description": "A course module, or a mooc.fi code."
           },
           "external_credit_target_id": {
             "type": ["string", "null"],
@@ -19449,6 +20213,11 @@
             "description": "Path of the preview page in the main frontend. It stops working after a few minutes."
           }
         }
+      },
+      "AiSuggestionStatus": {
+        "type": "string",
+        "description": "Whether AI picks went into the suggestions.",
+        "enum": ["not_requested", "used", "partly_unavailable", "unavailable"]
       },
       "AnalysisCourseType": {
         "type": "string",
@@ -21411,7 +22180,6 @@
           "propose_add_task",
           "propose_update_task",
           "propose_schedule_adjustment",
-          "propose_section_status",
           "propose_vision_edit"
         ]
       },
@@ -21531,6 +22299,11 @@
               "format": "uuid"
             },
             "description": "The stored files this task's private spec references, as the exercise service declared them\nin the editor. The host cannot read the spec, so this list is the only thing keeping the\nfiles from being reclaimed as abandoned uploads — and the CMS round-trips it through a block\nattribute, so a load that leaves it empty makes the next save drop the references.\n\nOnly the private spec's. Each derived spec declares its own files in the response of the\nendpoint that produced it, since a derivation may upload files of its own."
+          },
+          "repository_exercise_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The repository exercise the exercise editor picked, as it reported it beside the spec."
           }
         }
       },
@@ -22154,6 +22927,72 @@
             "type": ["string", "null"],
             "format": "date-time",
             "description": "The start of the time period (e.g., day, week, month) associated with this count.\nFor overall totals, this will be `None`."
+          }
+        }
+      },
+      "CounterpartLinkChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Makes exactly these pages (or exercises), at most one per language version, counterparts of\neach other. Their previous counterparts that are not listed stay linked to one another.",
+            "required": ["ids", "action"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["link"]
+              },
+              "ids": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Leaves the page (or exercise) without counterparts. Content does not change.",
+            "required": ["id", "action"],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["unlink"]
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          }
+        ],
+        "description": "One change to page or exercise links."
+      },
+      "CounterpartLinksRequest": {
+        "type": "object",
+        "description": "Body of POST /page-links and /exercise-links. Applied in one transaction, in order.",
+        "required": ["changes"],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterpartLinkChange"
+            }
+          }
+        }
+      },
+      "CounterpartLinksResult": {
+        "type": "object",
+        "description": "What POST /page-links or /exercise-links changed.",
+        "required": ["linked_count", "unlinked_count"],
+        "properties": {
+          "linked_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unlinked_count": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -23094,9 +23933,81 @@
           }
         }
       },
+      "CourseDesignerAutomaticCheck": {
+        "type": "string",
+        "description": "What an automatic task checks in the plan's course; see\n[`CourseDesignerCourseStatus::passes`].",
+        "enum": ["ContentFilled", "ExercisesExist", "CoursePublished"]
+      },
+      "CourseDesignerChapterWithoutExercises": {
+        "type": "object",
+        "required": ["chapter_id", "name", "chapter_number"],
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "CourseDesignerCourseSize": {
         "type": "string",
         "enum": ["small", "medium", "large"]
+      },
+      "CourseDesignerCourseStatus": {
+        "type": "object",
+        "description": "The state of a plan's course that the plan pages and automatic tasks show. Hidden pages are\nleft out.",
+        "required": [
+          "course_id",
+          "name",
+          "slug",
+          "is_draft",
+          "chapter_count",
+          "page_count",
+          "unfilled_pages",
+          "chapters_without_exercises"
+        ],
+        "properties": {
+          "chapter_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "chapters_without_exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseDesignerChapterWithoutExercises"
+            }
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_draft": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "unfilled_pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseDesignerUnfilledPage"
+            },
+            "description": "In course order: top-level pages first, then chapter by chapter."
+          }
+        }
       },
       "CourseDesignerPlan": {
         "type": "object",
@@ -23154,8 +24065,19 @@
       },
       "CourseDesignerPlanDetails": {
         "type": "object",
-        "required": ["plan", "members", "stages", "section_statuses"],
+        "required": ["plan", "members", "stages"],
         "properties": {
+          "course_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CourseDesignerCourseStatus",
+                "description": "`None` until a course has been created from the plan."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "members": {
             "type": "array",
             "items": {
@@ -23164,12 +24086,6 @@
           },
           "plan": {
             "$ref": "#/components/schemas/CourseDesignerPlan"
-          },
-          "section_statuses": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CourseDesignerPlanSectionStatus"
-            }
           },
           "stages": {
             "type": "array",
@@ -23199,54 +24115,6 @@
             "format": "date-time"
           },
           "user_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
-      },
-      "CourseDesignerPlanSectionStatus": {
-        "type": "object",
-        "required": [
-          "id",
-          "created_at",
-          "updated_at",
-          "course_designer_plan_id",
-          "stage",
-          "section_key",
-          "status",
-          "updated_by_user_id"
-        ],
-        "properties": {
-          "comment": {
-            "type": ["string", "null"]
-          },
-          "course_designer_plan_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "section_key": {
-            "type": "string",
-            "description": "Defined by the frontend forms, e.g. `design.learning_goals`."
-          },
-          "stage": {
-            "$ref": "#/components/schemas/CourseDesignerStage"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CourseDesignerSectionStatus"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updated_by_user_id": {
             "type": "string",
             "format": "uuid"
           }
@@ -23328,6 +24196,17 @@
             "type": ["string", "null"],
             "format": "uuid",
             "description": "Always a current plan member; cleared when that member leaves."
+          },
+          "automatic_check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CourseDesignerAutomaticCheck",
+                "description": "Set on automatic tasks, whose `is_completed` comes from the plan's course and cannot be\nchanged through the API."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "completed_at": {
             "type": ["string", "null"],
@@ -23498,10 +24377,6 @@
           }
         }
       },
-      "CourseDesignerSectionStatus": {
-        "type": "string",
-        "enum": ["Ready", "Unfinished"]
-      },
       "CourseDesignerStage": {
         "type": "string",
         "enum": ["Analysis", "Design", "Development", "Implementation", "Evaluation"]
@@ -23540,7 +24415,7 @@
       "CourseDesignerSupportPlan": {
         "type": "object",
         "description": "One plan as global admins see it in the MOOC support listing.",
-        "required": ["plan", "members", "stages", "section_statuses"],
+        "required": ["plan", "members", "stages"],
         "properties": {
           "members": {
             "type": "array",
@@ -23550,12 +24425,6 @@
           },
           "plan": {
             "$ref": "#/components/schemas/CourseDesignerPlan"
-          },
-          "section_statuses": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CourseDesignerPlanSectionStatus"
-            }
           },
           "stages": {
             "type": "array",
@@ -23578,7 +24447,8 @@
         "properties": {
           "completed_task_count": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "Automatic tasks count as completed when their check passes on the plan's course."
           },
           "planned_ends_on": {
             "type": "string",
@@ -23599,6 +24469,35 @@
             "format": "int64"
           }
         }
+      },
+      "CourseDesignerUnfilledPage": {
+        "type": "object",
+        "required": ["page_id", "title", "url_path", "reason"],
+        "properties": {
+          "chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`None` for the front page and other top-level pages."
+          },
+          "page_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CourseDesignerUnfilledPageReason"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url_path": {
+            "type": "string"
+          }
+        }
+      },
+      "CourseDesignerUnfilledPageReason": {
+        "type": "string",
+        "description": "Why a page of the course does not count as written yet. When several apply, the first in\ndeclaration order is reported.",
+        "enum": ["empty", "placeholder_text", "ai_outline"]
       },
       "CourseEnrollmentInfo": {
         "type": "object",
@@ -23933,6 +24832,22 @@
             "items": {
               "$ref": "#/components/schemas/EditCoursePrerequisite"
             }
+          }
+        }
+      },
+      "CourseModelSolutionSettings": {
+        "type": "object",
+        "description": "A course's model-solution reveal settings. A course without stored settings uses\n[`CourseModelSolutionSettings::default`], which reveals nothing beyond the progress rule.",
+        "required": ["reveal_after_deadline"],
+        "properties": {
+          "reveal_after_deadline": {
+            "type": "boolean",
+            "description": "Reveal an exercise's model solution to everyone once its deadline (its own, else its\nchapter's) has passed."
+          },
+          "reveal_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Reveal every model solution to everyone from this moment on."
           }
         }
       },
@@ -24712,6 +25627,48 @@
           }
         }
       },
+      "CreateCounterpartRequest": {
+        "type": "object",
+        "description": "Body of POST /counterparts: copies a page into another language version and links the copy.",
+        "required": ["source_page_id", "target_course_id", "title"],
+        "properties": {
+          "insert_after_page_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`None` puts the page first."
+          },
+          "source_page_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "target_chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "`None` puts the page outside chapters."
+          },
+          "target_course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateCounterpartResult": {
+        "type": "object",
+        "required": ["page", "copied_exercise_count"],
+        "properties": {
+          "copied_exercise_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Exercises copied and linked to the source page's exercises."
+          },
+          "page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          }
+        }
+      },
       "CreateCourseDesignerPlanRequest": {
         "type": "object",
         "properties": {
@@ -24736,6 +25693,10 @@
         "type": "object",
         "required": ["organization_id"],
         "properties": {
+          "give_members_course_roles": {
+            "type": "boolean",
+            "description": "Gives every other plan member the Teacher role on the new course."
+          },
           "language_code": {
             "type": ["string", "null"],
             "description": "Defaults to the Analysis form's language when it reads as one, else English."
@@ -25521,7 +26482,7 @@
       },
       "CreditRegistrationCourseStats": {
         "type": "object",
-        "description": "One row of the Courses tab: a course module or a mooc.fi target.",
+        "description": "One row of the Courses tab: a course module, a mooc.fi code, or a mooc.fi target with no live\ncodes.",
         "required": [
           "credit_unit_id",
           "course_or_target_id",
@@ -25555,14 +26516,15 @@
           "course_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "`None` for a mooc.fi target, as is `course_module_id`."
+            "description": "`None` for a mooc.fi code, as is `course_module_id`."
           },
           "course_module_id": {
             "type": ["string", "null"],
             "format": "uuid"
           },
           "course_module_name": {
-            "type": ["string", "null"]
+            "type": ["string", "null"],
+            "description": "The module's name, or the mooc.fi code's."
           },
           "course_name": {
             "type": "string",
@@ -25571,12 +26533,12 @@
           "course_or_target_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The course, or the mooc.fi target, which is its own credit unit."
+            "description": "The course, or the mooc.fi target."
           },
           "credit_unit_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The module's or target's id, which the Registrations list's `course_module_id` filter takes."
+            "description": "The module's or mooc.fi code's id, which the Registrations list's `course_module_id` filter\ntakes; a codeless target's own id."
           },
           "ects_credits": {
             "type": ["number", "null"],
@@ -25585,7 +26547,7 @@
           "eligible_completion_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so\na module keeps a permanent gap against `registration_count` for the completions that predate\nthe push path. For a mooc.fi target, exactly the completions it is responsible for, withdrawn\nones left out."
+            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so\na module keeps a permanent gap against `registration_count` for the completions that predate\nthe push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn\nones left out."
           },
           "enrolment_link": {
             "type": ["string", "null"],
@@ -25595,7 +26557,18 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ExternalCreditTarget",
-                "description": "The target's configuration, for a mooc.fi target only."
+                "description": "The target's configuration, for a mooc.fi code only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "external_credit_target_code": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExternalCreditTargetCode",
+                "description": "The code's configuration; `None` on a module and on a target with no live codes."
               },
               {
                 "type": "null"
@@ -26499,12 +27472,12 @@
             "items": {
               "$ref": "#/components/schemas/CreditRegistrationCourseStats"
             },
-            "description": "Modules first, then mooc.fi targets."
+            "description": "Modules first, then mooc.fi codes."
           },
           "misconfigured_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Modules and targets whose current facts fail the check, which is the tab badge."
+            "description": "Modules and mooc.fi codes whose current facts fail the check, which is the tab badge."
           }
         }
       },
@@ -27908,7 +28881,11 @@
           "exercise_name",
           "exercise_deadline",
           "task_instructions",
-          "review_config"
+          "review_config",
+          "exercise_tasks",
+          "task_exercise_type",
+          "task_private_spec",
+          "task_repository_exercise"
         ]
       },
       "EntityRef": {
@@ -28175,6 +29152,31 @@
           }
         }
       },
+      "ExerciseAnswerShare": {
+        "type": "object",
+        "description": "A live share of an answer to an exercise, as listed to the course's staff.",
+        "required": ["share_id", "user_id", "created_at", "is_graded"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "is_graded": {
+            "type": "boolean",
+            "description": "`false` for a paste, which is never graded."
+          },
+          "share_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The token the shared view takes."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The student whose answer it is."
+          }
+        }
+      },
       "ExerciseAnswersInCourseRequiringAttentionCount": {
         "type": "object",
         "required": ["id", "name", "page_id", "order_number"],
@@ -28234,6 +29236,34 @@
         ],
         "description": "A consequence of an exercise change the reviewer should know of. Never makes the change risky."
       },
+      "ExerciseCounterparts": {
+        "type": "object",
+        "description": "Which exercises of this course lack counterparts (GET /exercise-counterparts).",
+        "required": ["language_codes", "missing_language_codes_by_exercise_id"],
+        "properties": {
+          "language_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Languages of the other language versions."
+          },
+          "missing_language_codes_by_exercise_id": {
+            "type": "object",
+            "description": "Exercises lacking a counterpart in at least one of them, with the missing language codes.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "ExerciseCsvExportTaskOption": {
         "type": "object",
         "required": [
@@ -28283,14 +29313,41 @@
           "task_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The task, for [`EntityField::TaskInstructions`]."
+            "description": "The task, for the `Task*` fields."
+          }
+        }
+      },
+      "ExerciseLinkSuggestion": {
+        "type": "object",
+        "description": "An exercise of this course and its counterpart in each other course.",
+        "required": ["reference", "counterparts"],
+        "properties": {
+          "counterparts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedExerciseCounterpart"
+            }
+          },
+          "reference": {
+            "$ref": "#/components/schemas/LanguageVersionExercise"
           }
         }
       },
       "ExerciseRepository": {
         "type": "object",
-        "required": ["id", "url", "status"],
+        "description": "A repository as teachers see it. Never carries the deploy key.",
+        "required": [
+          "id",
+          "url",
+          "status",
+          "has_deploy_key",
+          "sync_attempts",
+          "exercise_task_count"
+        ],
         "properties": {
+          "branch": {
+            "type": ["string", "null"]
+          },
           "course_id": {
             "type": ["string", "null"],
             "format": "uuid"
@@ -28302,12 +29359,42 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
+          "exercise_task_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Live exercise tasks that use one of the repository's exercises."
+          },
+          "has_deploy_key": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
           },
+          "last_sync_report": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseRepositorySyncReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_synced_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "public_key": {
+            "type": ["string", "null"]
+          },
           "status": {
             "$ref": "#/components/schemas/ExerciseRepositoryStatus"
+          },
+          "sync_attempts": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Syncs started since the last request or success, the running one included."
           },
           "url": {
             "type": "string"
@@ -28318,10 +29405,76 @@
         "type": "string",
         "enum": ["Pending", "Success", "Failure"]
       },
+      "ExerciseRepositorySyncReport": {
+        "type": "object",
+        "description": "What a sync changed. Exercises are named `part/name`.",
+        "required": [
+          "added",
+          "updated",
+          "renamed",
+          "removed",
+          "missing_but_in_use",
+          "refreshed_exercise_task_count",
+          "failed_exercise_tasks"
+        ],
+        "properties": {
+          "added": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed_exercise_tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FailedExerciseTaskRefresh"
+            }
+          },
+          "missing_but_in_use": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Gone from the repository but kept, because exercise tasks still use them."
+          },
+          "refreshed_exercise_task_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "renamed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RenamedRepositoryExercise"
+            }
+          },
+          "updated": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ExerciseRepositoryUpdate": {
         "type": "object",
         "required": ["url"],
         "properties": {
+          "branch": {
+            "type": ["string", "null"]
+          },
+          "deploy_key": {
+            "type": ["string", "null"],
+            "description": "Replaces the stored key pair when set; the stored pair is kept otherwise."
+          },
+          "public_key": {
+            "type": ["string", "null"]
+          },
           "url": {
             "type": "string"
           }
@@ -29077,7 +30230,7 @@
       },
       "ExternalCreditTarget": {
         "type": "object",
-        "description": "A mooc.fi course, or a tier range of one, whose completions courses registers under one course\ncode.",
+        "description": "A mooc.fi course whose completions courses registers, under the course codes of its\n[`ExternalCreditTargetCode`](crate::external_credit_target_codes::ExternalCreditTargetCode)s.",
         "required": [
           "id",
           "created_at",
@@ -29086,35 +30239,9 @@
           "moocfi_course_slug",
           "name",
           "language_code",
-          "uh_course_code",
-          "ects_credits",
-          "grading",
-          "delegated_at",
-          "consecutive_listing_failures"
+          "delegated_at"
         ],
         "properties": {
-          "checked_course_code": {
-            "type": ["string", "null"],
-            "description": "The course code `course_code_allowed` is a verdict on."
-          },
-          "config_check_message": {
-            "type": ["string", "null"]
-          },
-          "config_checked_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "consecutive_listing_failures": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "course_code_allowed": {
-            "type": ["boolean", "null"],
-            "description": "`None` means never checked, which is not the same as a failed check."
-          },
-          "course_code_rejection": {
-            "type": ["string", "null"]
-          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -29128,20 +30255,10 @@
             "type": ["string", "null"],
             "format": "date-time"
           },
-          "ects_credits": {
-            "type": "number",
-            "format": "float"
-          },
           "enabled_at": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "`None` keeps every phase away from the target."
-          },
-          "enrolment_link": {
-            "type": ["string", "null"]
-          },
-          "grading": {
-            "$ref": "#/components/schemas/ExternalGrading"
           },
           "id": {
             "type": "string",
@@ -29149,24 +30266,6 @@
           },
           "language_code": {
             "type": "string"
-          },
-          "last_listed_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "last_listing_attempted_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "last_listing_error": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/CreditRegistrationErrorCode"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "moocfi_course_checked_at": {
             "type": ["string", "null"],
@@ -29198,16 +30297,114 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
-          "tiers": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ExternalCreditTargetCode": {
+        "type": "object",
+        "description": "One course code of a mooc.fi target, and the completion tiers that earn it.",
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "external_credit_target_id",
+          "name",
+          "uh_course_code",
+          "ects_credits",
+          "grading",
+          "equivalent_course_codes",
+          "consecutive_listing_failures"
+        ],
+        "properties": {
+          "checked_course_code": {
+            "type": ["string", "null"],
+            "description": "The course code `course_code_allowed` is a verdict on."
+          },
+          "config_check_message": {
+            "type": ["string", "null"]
+          },
+          "config_checked_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "consecutive_listing_failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "course_code_allowed": {
+            "type": ["boolean", "null"],
+            "description": "`None` means never checked, which is not the same as a failed check."
+          },
+          "course_code_rejection": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deleted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "ects_credits": {
+            "type": "number",
+            "format": "float"
+          },
+          "enrolment_link": {
+            "type": ["string", "null"]
+          },
+          "equivalent_course_codes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Older codes an attainment of which counts as holding this one."
+          },
+          "external_credit_target_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grading": {
+            "$ref": "#/components/schemas/ExternalGrading"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_listed_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "last_listing_attempted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "last_listing_error": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/TierRange",
-                "description": "`None` for an untiered course, which registers every completion."
+                "$ref": "#/components/schemas/CreditRegistrationErrorCode"
               },
               {
                 "type": "null"
               }
             ]
+          },
+          "minimum_tier": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The lowest tier that earns the code; every higher tier earns it too. `None` for a code every\ncompletion earns, tiered or not."
+          },
+          "name": {
+            "type": "string",
+            "description": "What students see the credits called, such as the course and its level."
+          },
+          "prerequisite_code_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A code of the same target that must be in Sisu before this one is sent there."
           },
           "uh_course_code": {
             "type": "string"
@@ -29220,13 +30417,30 @@
       },
       "ExternalGrading": {
         "type": "string",
-        "description": "How a mooc.fi completion with no grade reads on a target.",
+        "description": "How a mooc.fi completion with no grade reads under a code.",
         "enum": ["pass_fail", "numeric"]
       },
       "ExternalPlatformStatus": {
         "type": "string",
         "description": "How querying an external platform for the user's courses went.",
         "enum": ["loaded", "not_queried", "unavailable"]
+      },
+      "FailedExerciseTaskRefresh": {
+        "type": "object",
+        "description": "An exercise task whose specs could not be derived again; it keeps its previous version.",
+        "required": ["exercise_task_id", "repository_exercise", "error"],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "exercise_task_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "repository_exercise": {
+            "type": "string"
+          }
+        }
       },
       "Feedback": {
         "type": "object",
@@ -29913,12 +31127,823 @@
           }
         }
       },
+      "JoinBlockedReason": {
+        "type": "string",
+        "description": "Why a course can't join the language versions.",
+        "enum": ["already_language_version", "language_already_present"]
+      },
+      "JoinCandidate": {
+        "type": "object",
+        "description": "A course that could join this course's language versions (GET /join-candidates).",
+        "required": ["course", "reasons"],
+        "properties": {
+          "blocked_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JoinBlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "course": {
+            "$ref": "#/components/schemas/LanguageVersionCourse"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinCandidateReason"
+            },
+            "description": "Empty for plain search hits that don't look like translations."
+          }
+        }
+      },
+      "JoinCandidateReason": {
+        "type": "string",
+        "description": "Why a course looks like a translation of this course.",
+        "enum": [
+          "copied_from_this_course",
+          "copied_from_same_course",
+          "same_chapter_and_page_counts",
+          "same_teachers",
+          "created_on_same_day",
+          "similar_name"
+        ]
+      },
       "JoinCourseWithJoinCodePayload": {
         "type": "object",
         "required": ["join_code"],
         "properties": {
           "join_code": {
             "type": "string"
+          }
+        }
+      },
+      "JoinLanguageVersionPreview": {
+        "type": "object",
+        "description": "What joining a course into this course's language versions would change\n(GET /join-preview/{joined_course_id}). Changes nothing.",
+        "required": [
+          "course",
+          "language_versions",
+          "left_language_versions",
+          "unlinked_page_count",
+          "unlinked_exercise_count",
+          "expected_student_count",
+          "moved_data",
+          "students_in_both_count"
+        ],
+        "properties": {
+          "blocked_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JoinBlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "course": {
+            "$ref": "#/components/schemas/LanguageVersionCourse"
+          },
+          "expected_student_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students whose data moves; send back in [JoinLanguageVersionRequest]."
+          },
+          "language_versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            }
+          },
+          "left_language_versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            },
+            "description": "The joined course's current other language versions, which it leaves. They stay language\nversions of each other and keep their students."
+          },
+          "moved_data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentDataCount"
+            }
+          },
+          "students_in_both_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students enrolled both in the joined course and in a current version. Each keeps the\nversion with the latest activity; the other enrolment setting is removed and logged."
+          },
+          "unlinked_exercise_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unlinked_page_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Pages and exercises of the joined course whose links to `left_language_versions` are\nremoved."
+          }
+        }
+      },
+      "JoinLanguageVersionRequest": {
+        "type": "object",
+        "description": "Body of POST /join.",
+        "required": ["course_id", "expected_student_count"],
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_student_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "From the preview; the join is refused if the number changed meanwhile."
+          }
+        }
+      },
+      "JoinLanguageVersionResult": {
+        "type": "object",
+        "required": ["course_language_group_id", "moved_data", "removed_enrolment_settings_count"],
+        "properties": {
+          "course_language_group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "moved_data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentDataCount"
+            }
+          },
+          "removed_enrolment_settings_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Enrolment settings of students in both that were removed (and logged)."
+          }
+        }
+      },
+      "LanguageVersionChapter": {
+        "type": "object",
+        "description": "A chapter of one language version. Chapters have no link of their own; they correspond by number.",
+        "required": ["id", "course_id", "chapter_number", "name", "page_count"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LanguageVersionCourse": {
+        "type": "object",
+        "description": "A course in, or a candidate for, a course language group, with the counts the tool shows.",
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "language_code",
+          "course_language_group_id",
+          "is_draft",
+          "created_at",
+          "chapter_count",
+          "page_count",
+          "exercise_count",
+          "can_edit"
+        ],
+        "properties": {
+          "can_edit": {
+            "type": "boolean",
+            "description": "Whether the requesting user may edit this course; fixes involving it are disabled otherwise."
+          },
+          "chapter_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Live chapters, pages and exercises."
+          },
+          "course_language_group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_draft": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "student_count": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Users whose enrolment settings point at this course. Counted only where the tool shows it:\nthe report, join candidates and join and split previews."
+          }
+        }
+      },
+      "LanguageVersionExercise": {
+        "type": "object",
+        "description": "An exercise as the tool shows and matches it. Deleted exercises appear only in leftover links.",
+        "required": [
+          "id",
+          "course_id",
+          "language_code",
+          "name",
+          "page_id",
+          "page_title",
+          "position",
+          "exercise_types",
+          "is_deleted"
+        ],
+        "properties": {
+          "chapter_number": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_language_group_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "exercise_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Distinct exercise service slugs of the exercise's tasks, e.g. `quizzes`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "page_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "page_title": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based position among the live exercises of the page."
+          }
+        }
+      },
+      "LanguageVersionPage": {
+        "type": "object",
+        "description": "A page as the tool shows and matches it. Deleted pages appear only in leftover links.",
+        "required": [
+          "id",
+          "course_id",
+          "language_code",
+          "title",
+          "url_path",
+          "position",
+          "is_chapter_front_page",
+          "exercise_count",
+          "is_deleted"
+        ],
+        "properties": {
+          "chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "chapter_name": {
+            "type": ["string", "null"]
+          },
+          "chapter_number": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "`None` for pages outside chapters (e.g. the course front page)."
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_chapter_front_page": {
+            "type": "boolean"
+          },
+          "is_deleted": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "page_language_group_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1-based position among the live pages of the chapter (or of the pages outside chapters)."
+          },
+          "title": {
+            "type": "string"
+          },
+          "url_path": {
+            "type": "string"
+          }
+        }
+      },
+      "LanguageVersionProblem": {
+        "type": "object",
+        "description": "One detected problem in a course language group.",
+        "required": ["key", "fingerprint", "severity", "kind"],
+        "properties": {
+          "dismissal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProblemDismissal",
+                "description": "Set when the teacher marked this problem, in its current state, as intended."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "Changes whenever the rows behind the problem change, so a dismissed problem comes back."
+          },
+          "key": {
+            "type": "string",
+            "description": "Stable identity of the problem across checks, used for dismissals."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LanguageVersionProblemKind"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/LanguageVersionProblemSeverity"
+          }
+        }
+      },
+      "LanguageVersionProblemKind": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Pages of `course_id` with no counterpart in `counterpart_course_id`.",
+            "required": ["course_id", "counterpart_course_id", "pages", "kind"],
+            "properties": {
+              "counterpart_course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["missing_page_counterpart"]
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionPage"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Several pages of `course_id` are linked to the same pages, so the switcher picks one at random.",
+            "required": ["course_id", "pages", "linked_pages", "kind"],
+            "properties": {
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["duplicate_pages_in_group"]
+              },
+              "linked_pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionPage"
+                },
+                "description": "Their counterparts in the other language versions."
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionPage"
+                },
+                "description": "The competing pages of `course_id`."
+              },
+              "suggested_page_id": {
+                "type": ["string", "null"],
+                "format": "uuid",
+                "description": "The page to keep linked, if one stands out."
+              },
+              "suggestion_reason": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SuggestionReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A page is also linked to a page of a course outside the language versions; students never use it.",
+            "required": ["page", "foreign_page", "foreign_course_name", "linked_pages", "kind"],
+            "properties": {
+              "foreign_course_name": {
+                "type": "string"
+              },
+              "foreign_page": {
+                "$ref": "#/components/schemas/LanguageVersionPage"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["foreign_course_link"]
+              },
+              "linked_pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionPage"
+                },
+                "description": "Counterparts within the language versions, which stay linked after the fix."
+              },
+              "page": {
+                "$ref": "#/components/schemas/LanguageVersionPage"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An exercise's counterpart is not on the counterpart of the exercise's page.",
+            "required": ["exercise", "counterpart", "kind"],
+            "properties": {
+              "counterpart": {
+                "$ref": "#/components/schemas/LanguageVersionExercise"
+              },
+              "exercise": {
+                "$ref": "#/components/schemas/LanguageVersionExercise"
+              },
+              "expected_page": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/LanguageVersionPage",
+                    "description": "The counterpart of the exercise's page in the counterpart's course, if linked."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["exercise_counterpart_on_other_page"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Exercises of `course_id` with no counterpart in any language.",
+            "required": ["course_id", "exercise_count", "suggestion_count", "kind"],
+            "properties": {
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "exercise_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["unlinked_exercises"]
+              },
+              "suggestion_count": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many of them have a suggested counterpart (GET /suggestions)."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Links whose other end is a deleted page or exercise.",
+            "required": ["pages", "exercises", "kind"],
+            "properties": {
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LeftoverExerciseLink"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["leftover_links"]
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LeftoverPageLink"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Several exercises of `course_id` are linked to the same exercises.",
+            "required": ["course_id", "exercises", "linked_exercises", "kind"],
+            "properties": {
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionExercise"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["duplicate_exercises_in_group"]
+              },
+              "linked_exercises": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionExercise"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Courses outside the language versions that look like translations of this course.",
+            "required": ["candidates", "kind"],
+            "properties": {
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JoinCandidate"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["likely_separate_language_versions"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Linked pages are in a different order in `course_id` than in the other language versions.",
+            "required": ["course_id", "chapter_number", "chapter_name", "pages", "kind"],
+            "properties": {
+              "chapter_name": {
+                "type": "string"
+              },
+              "chapter_number": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["page_order_differs"]
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PagePositionDifference"
+                },
+                "description": "Only the pages whose position differs."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Some language versions lack chapter numbers that others have.",
+            "required": ["missing_chapters", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["chapter_count_differs"]
+              },
+              "missing_chapters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MissingChapterNumbers"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Linked pages sit in chapters with different numbers.",
+            "required": ["course_id", "counterpart_course_id", "pages", "kind"],
+            "properties": {
+              "counterpart_course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["page_in_other_chapter_number"]
+              },
+              "pages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LinkedPagePair"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Exercises of `course_id` that are linked in some languages but have no counterpart in\n`counterpart_course_id`. Exercises linked to nothing are [Self::UnlinkedExercises].",
+            "required": ["course_id", "counterpart_course_id", "exercises", "kind"],
+            "properties": {
+              "counterpart_course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "course_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "exercises": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LanguageVersionExercise"
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["missing_exercise_counterparts"]
+              }
+            }
+          }
+        ],
+        "description": "What is wrong, with the rows the fix dialog shows."
+      },
+      "LanguageVersionProblemSeverity": {
+        "type": "string",
+        "description": "How urgent a problem is; the report groups problems by this.",
+        "enum": ["affects_students", "should_fix", "check_intended"]
+      },
+      "LanguageVersionReport": {
+        "type": "object",
+        "description": "The result of checking a course language group (GET /report).",
+        "required": [
+          "course_language_group_id",
+          "courses",
+          "can_edit_all_courses",
+          "problems",
+          "courses_with_open_agent_changesets",
+          "checked_at"
+        ],
+        "properties": {
+          "can_edit_all_courses": {
+            "type": "boolean",
+            "description": "False when the user lacks edit rights on some course; the UI then shows the report read-only."
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "course_language_group_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            }
+          },
+          "courses_with_open_agent_changesets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Courses with an open agent changeset, whose staged changes the fixes don't see."
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionProblem"
+            },
+            "description": "Dismissed problems are included with `dismissal` set."
+          }
+        }
+      },
+      "LanguageVersionStructure": {
+        "type": "object",
+        "description": "The language versions side by side, chapters matched by number and pages by their links\n(GET /structure).",
+        "required": ["courses", "chapters"],
+        "properties": {
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructureChapterRow"
+            },
+            "description": "Ordered by chapter number; pages outside chapters come first."
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            }
+          }
+        }
+      },
+      "LeftoverExerciseLink": {
+        "type": "object",
+        "description": "A live exercise still linked to a deleted exercise.",
+        "required": ["exercise", "deleted_exercise"],
+        "properties": {
+          "deleted_exercise": {
+            "$ref": "#/components/schemas/LanguageVersionExercise"
+          },
+          "exercise": {
+            "$ref": "#/components/schemas/LanguageVersionExercise"
+          }
+        }
+      },
+      "LeftoverPageLink": {
+        "type": "object",
+        "description": "A live page still linked to a deleted page.",
+        "required": ["page", "deleted_page"],
+        "properties": {
+          "deleted_page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          },
+          "page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
           }
         }
       },
@@ -29994,6 +32019,57 @@
           }
         }
       },
+      "LinkSuggestions": {
+        "type": "object",
+        "description": "Suggested counterparts for this course's pages and exercises (GET /suggestions).",
+        "required": [
+          "courses",
+          "pages",
+          "exercises",
+          "unmatched_pages",
+          "unmatched_exercises",
+          "ai_status"
+        ],
+        "properties": {
+          "ai_status": {
+            "$ref": "#/components/schemas/AiSuggestionStatus"
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            },
+            "description": "The courses the suggestions cover: the language versions plus any requested candidates."
+          },
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseLinkSuggestion"
+            },
+            "description": "One row per exercise of this course. Matched within linked or suggested page pairs, so a\nrow whose page pair the teacher changes may need a manual pick."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageLinkSuggestion"
+            },
+            "description": "One row per page of this course, in structure order."
+          },
+          "unmatched_exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionExercise"
+            }
+          },
+          "unmatched_pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionPage"
+            },
+            "description": "Pages of the other courses that no row links or suggests."
+          }
+        }
+      },
       "LinkableExam": {
         "type": "object",
         "description": "An exam of the course's organization that the module editor offers to link to the course.",
@@ -30057,6 +32133,19 @@
           "starts_at": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "LinkedPagePair": {
+        "type": "object",
+        "description": "Two linked pages.",
+        "required": ["page", "counterpart"],
+        "properties": {
+          "counterpart": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          },
+          "page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
           }
         }
       },
@@ -30237,6 +32326,24 @@
       "MessageRole": {
         "type": "string",
         "enum": ["assistant", "user", "developer", "system"]
+      },
+      "MissingChapterNumbers": {
+        "type": "object",
+        "description": "Chapter numbers a language version lacks.",
+        "required": ["course_id", "chapter_numbers"],
+        "properties": {
+          "chapter_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "ModelType": {
         "type": "string",
@@ -30432,8 +32539,13 @@
       },
       "MoocfiCompletionRegistration": {
         "type": "object",
-        "description": "One mooc.fi completion and what is happening to its credits.",
-        "required": ["moocfi_completion_id", "completion_date", "status", "offers_certificate"],
+        "description": "One mooc.fi completion and what is happening to the credits its tier earns.",
+        "required": [
+          "moocfi_completion_id",
+          "completion_date",
+          "credit_units",
+          "offers_certificate"
+        ],
         "properties": {
           "completion_date": {
             "type": "string",
@@ -30443,26 +32555,12 @@
             "type": ["string", "null"],
             "description": "The student's saved reason for needing the credits rather than the certificate."
           },
-          "credit_registration_id": {
-            "type": ["string", "null"],
-            "format": "uuid",
-            "description": "The live ledger row, once the pipeline has created one."
-          },
-          "credit_unit": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/MoocfiCreditUnit",
-                "description": "The course code the completion registers as, when a target covers its tier."
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "external_completion_id": {
-            "type": ["string", "null"],
-            "format": "uuid",
-            "description": "Set for completions courses has taken up."
+          "credit_units": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MoocfiCreditUnitRegistration"
+            },
+            "description": "One per course code the tier earns, lowest minimum tier first, each registered on its own.\nEmpty when the tier earns none. A code the tier no longer earns, or one since deleted, is\nlisted while it has a ledger row, so credits already registered do not vanish."
           },
           "moocfi_completion_id": {
             "type": "string",
@@ -30472,13 +32570,11 @@
             "type": "boolean",
             "description": "Whether the student may take mooc.fi's certificate instead of credits. True while mooc.fi's\nanswer is unknown: its certificate page copes with a course that has none."
           },
-          "status": {
-            "$ref": "#/components/schemas/MoocfiCompletionStatus"
-          },
           "student_facing_status": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/StudentFacingCreditRegistrationStatus"
+                "$ref": "#/components/schemas/StudentFacingCreditRegistrationStatus",
+                "description": "Where the completion as a whole stands: that of its first code courses registers that is not\nregistered yet, else of its first. `None` until such a code has a ledger row."
               },
               {
                 "type": "null"
@@ -30493,7 +32589,7 @@
       },
       "MoocfiCompletionStatus": {
         "type": "string",
-        "description": "Why a completion is or is not registered through courses.",
+        "description": "Why a completion is or is not registered under a code through courses.",
         "enum": [
           "registering_on_courses",
           "registration_paused",
@@ -30501,7 +32597,6 @@
           "not_eligible",
           "registered_on_moocfi",
           "equivalent_registered",
-          "no_credit_unit",
           "removed_from_moocfi"
         ]
       },
@@ -30554,8 +32649,8 @@
       },
       "MoocfiCreditUnit": {
         "type": "object",
-        "description": "The study-registry course a completion registers as.",
-        "required": ["external_credit_target_id", "name", "uh_course_code", "ects_credits"],
+        "description": "A study-registry course a completion registers as.",
+        "required": ["external_credit_target_code_id", "name", "uh_course_code", "ects_credits"],
         "properties": {
           "ects_credits": {
             "type": "number",
@@ -30565,15 +32660,53 @@
             "type": ["string", "null"],
             "description": "Where an Open University student enrols."
           },
-          "external_credit_target_id": {
+          "external_credit_target_code_id": {
             "type": "string",
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The name students see for these credits."
           },
           "uh_course_code": {
             "type": "string"
+          }
+        }
+      },
+      "MoocfiCreditUnitRegistration": {
+        "type": "object",
+        "description": "One course code of a completion and what is happening to its credits.",
+        "required": ["credit_unit", "status"],
+        "properties": {
+          "credit_registration_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The live ledger row, once the pipeline has created one."
+          },
+          "credit_unit": {
+            "$ref": "#/components/schemas/MoocfiCreditUnit"
+          },
+          "external_completion_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Set once courses has taken the completion up under this code."
+          },
+          "prerequisite_name": {
+            "type": ["string", "null"],
+            "description": "The name of the code that must be registered before this one is sent to Sisu."
+          },
+          "status": {
+            "$ref": "#/components/schemas/MoocfiCompletionStatus"
+          },
+          "student_facing_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StudentFacingCreditRegistrationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -30883,6 +33016,72 @@
             "type": "string",
             "format": "uuid",
             "description": "The course module completion or mooc.fi completion the answer is for."
+          }
+        }
+      },
+      "MyMoocfiCodeRegistration": {
+        "type": "object",
+        "description": "One course code of the caller's mooc.fi completion.",
+        "required": ["external_completion_id", "enrolment_route"],
+        "properties": {
+          "enrolment_route": {
+            "$ref": "#/components/schemas/MyEnrolmentRoute",
+            "description": "The code's own copy of the answers; a write goes to every code whose answers can still\nchange."
+          },
+          "external_completion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MyCreditRegistration",
+                "description": "`None` before the pipeline has created it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "MyMoocfiCompletionRegistration": {
+        "type": "object",
+        "description": "The caller's registration of one mooc.fi completion under every course code it registers\nunder, which the registration page reads as one.",
+        "required": ["moocfi_completion_id", "enrolment_route", "codes", "earlier_attempts"],
+        "properties": {
+          "codes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyMoocfiCodeRegistration"
+            },
+            "description": "One per code the completion registers under, lowest minimum tier first."
+          },
+          "earlier_attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyCreditRegistration"
+            },
+            "description": "The replaced attempts under every code."
+          },
+          "enrolment_route": {
+            "$ref": "#/components/schemas/MyEnrolmentRoute",
+            "description": "The answers the steps show: the first code's whose answers can still change, else the first\ncode's."
+          },
+          "moocfi_completion_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "registration": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MyCreditRegistration",
+                "description": "The registration the student's own steps are about: one the study registry has listed the\nstudent for, else the one of the code `enrolment_route` is from. `None` before the pipeline\nhas created it."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -31525,8 +33724,11 @@
       },
       "NewExerciseRepository": {
         "type": "object",
-        "required": ["git_url"],
+        "required": ["url"],
         "properties": {
+          "branch": {
+            "type": ["string", "null"]
+          },
           "course_id": {
             "type": ["string", "null"],
             "format": "uuid"
@@ -31538,11 +33740,11 @@
             "type": ["string", "null"],
             "format": "uuid"
           },
-          "git_url": {
-            "type": "string"
-          },
           "public_key": {
             "type": ["string", "null"]
+          },
+          "url": {
+            "type": "string"
           }
         }
       },
@@ -31690,6 +33892,19 @@
             "type": "string"
           },
           "url_path": {
+            "type": "string"
+          }
+        }
+      },
+      "NewProblemDismissal": {
+        "type": "object",
+        "description": "Body of POST /dismissals: marks a problem, as reported, as intended.",
+        "required": ["problem_key", "fingerprint"],
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "problem_key": {
             "type": "string"
           }
         }
@@ -32201,6 +34416,38 @@
           }
         }
       },
+      "PageLinkSuggestion": {
+        "type": "object",
+        "description": "A page of this course and its counterpart in each other course.",
+        "required": ["reference", "counterparts"],
+        "properties": {
+          "counterparts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuggestedPageCounterpart"
+            },
+            "description": "One entry per other course."
+          },
+          "reference": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          }
+        }
+      },
+      "PagePositionDifference": {
+        "type": "object",
+        "description": "A page whose position differs from its counterparts' position.",
+        "required": ["page", "reference_position"],
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          },
+          "reference_position": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The position its counterparts have in the other language versions."
+          }
+        }
+      },
       "PagePreview": {
         "type": "object",
         "description": "What the preview of a staged page, or of a published one, renders.",
@@ -32686,7 +34933,7 @@
                 },
                 "current_uh_course_code": {
                   "type": ["string", "null"],
-                  "description": "The module's or mooc.fi target's code now; differs from `uh_course_code` after a later edit."
+                  "description": "The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later\nedit."
                 },
                 "email": {
                   "type": ["string", "null"],
@@ -33979,6 +36226,27 @@
           }
         }
       },
+      "ProblemDismissal": {
+        "type": "object",
+        "description": "A problem the teacher marked as intended.",
+        "required": ["problem_key", "fingerprint", "created_by", "created_at"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "problem_key": {
+            "type": "string"
+          }
+        }
+      },
       "ProgressByPlatform": {
         "allOf": [
           {
@@ -34559,6 +36827,49 @@
           }
         }
       },
+      "RemoveLeftoverLinksRequest": {
+        "type": "object",
+        "description": "Body of POST /remove-leftover-links: the deleted pages and exercises whose links to remove.",
+        "required": ["deleted_page_ids", "deleted_exercise_ids"],
+        "properties": {
+          "deleted_exercise_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "deleted_page_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "RemoveLeftoverLinksResult": {
+        "type": "object",
+        "required": ["removed_count"],
+        "properties": {
+          "removed_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RenamedRepositoryExercise": {
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        }
+      },
       "ReportReason": {
         "type": "string",
         "enum": ["Spam", "HarmfulContent", "AiGenerated"]
@@ -35007,6 +37318,21 @@
           },
           {
             "type": "object",
+            "description": "An exercise on the page that has submissions gets changed tasks or slides.",
+            "required": ["exercise_id", "code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["exercise_tasks_changed_with_submissions"]
+              },
+              "exercise_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "The page is removed, with exercises that have submissions.",
             "required": ["code"],
             "properties": {
@@ -35397,26 +37723,6 @@
           }
         }
       },
-      "SetCourseDesignerSectionStatusRequest": {
-        "type": "object",
-        "required": ["stage", "section_key", "status"],
-        "properties": {
-          "comment": {
-            "type": ["string", "null"],
-            "description": "Blank or `null` stores no comment."
-          },
-          "section_key": {
-            "type": "string",
-            "description": "Stable key defined by the frontend form, e.g. `design.learning_goals`. At most 255 characters."
-          },
-          "stage": {
-            "$ref": "#/components/schemas/CourseDesignerStage"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CourseDesignerSectionStatus"
-          }
-        }
-      },
       "SetCourseDesignerTaskAssigneeRequest": {
         "type": "object",
         "properties": {
@@ -35550,6 +37856,82 @@
           }
         }
       },
+      "SplitLanguageVersionPreview": {
+        "type": "object",
+        "description": "What removing a course from the language versions would change\n(GET /split-preview/{split_course_id}). Changes nothing.",
+        "required": [
+          "course",
+          "remaining_courses",
+          "expected_student_count",
+          "moved_data",
+          "unlinked_page_count",
+          "unlinked_exercise_count"
+        ],
+        "properties": {
+          "course": {
+            "$ref": "#/components/schemas/LanguageVersionCourse"
+          },
+          "expected_student_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Students whose data moves with the course; send back in [SplitLanguageVersionRequest]."
+          },
+          "moved_data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentDataCount"
+            }
+          },
+          "remaining_courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionCourse"
+            }
+          },
+          "unlinked_exercise_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unlinked_page_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SplitLanguageVersionRequest": {
+        "type": "object",
+        "description": "Body of POST /split.",
+        "required": ["course_id", "expected_student_count"],
+        "properties": {
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_student_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SplitLanguageVersionResult": {
+        "type": "object",
+        "required": ["course_language_group_id", "unlinked_page_count", "unlinked_exercise_count"],
+        "properties": {
+          "course_language_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new group of the split-off course."
+          },
+          "unlinked_exercise_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unlinked_page_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "StreamEventError": {
         "type": "object",
         "required": ["message"],
@@ -35559,6 +37941,167 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "StructureChapterRow": {
+        "type": "object",
+        "description": "One chapter number across the language versions.",
+        "required": ["chapters", "rows"],
+        "properties": {
+          "chapter_number": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "`None` for the pages outside chapters."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionChapter"
+            },
+            "description": "The chapter of each language version that has this number."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructurePageRow"
+            },
+            "description": "Ordered by the position in this course, then the others."
+          }
+        }
+      },
+      "StructureExercise": {
+        "type": "object",
+        "description": "An exercise in the structure comparison.",
+        "required": ["exercise", "is_on_other_page"],
+        "properties": {
+          "exercise": {
+            "$ref": "#/components/schemas/LanguageVersionExercise"
+          },
+          "is_on_other_page": {
+            "type": "boolean",
+            "description": "Whether it is on another page than the row's page of its course."
+          }
+        }
+      },
+      "StructureExerciseRow": {
+        "type": "object",
+        "description": "Linked exercises, at most one per language version.",
+        "required": ["exercises"],
+        "properties": {
+          "exercises": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructureExercise"
+            }
+          }
+        }
+      },
+      "StructureNote": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["reference_position", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["different_position"]
+              },
+              "reference_position": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["reference_chapter_number", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["in_other_chapter_number"]
+              },
+              "reference_chapter_number": {
+                "type": "integer",
+                "format": "int32"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Linked to the same pages as `other_page_id` of the same course; shown on its own row.",
+            "required": ["other_page_id", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["duplicate_in_group"]
+              },
+              "other_page_id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["foreign_course_link"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["exercise_count", "kind"],
+            "properties": {
+              "exercise_count": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["exercises_on_other_page"]
+              }
+            }
+          }
+        ],
+        "description": "Something the structure comparison highlights on a page."
+      },
+      "StructurePage": {
+        "type": "object",
+        "description": "A page in the structure comparison.",
+        "required": ["page", "notes"],
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructureNote"
+            }
+          },
+          "page": {
+            "$ref": "#/components/schemas/LanguageVersionPage"
+          }
+        }
+      },
+      "StructurePageRow": {
+        "type": "object",
+        "description": "Linked pages, at most one per language version. A course without a page here has none.",
+        "required": ["pages", "exercise_rows"],
+        "properties": {
+          "exercise_rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructureExerciseRow"
+            },
+            "description": "Exercises of these pages, linked ones on the same row."
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StructurePage"
+            }
           }
         }
       },
@@ -35590,6 +38133,32 @@
           }
         }
       },
+      "StudentDataCount": {
+        "type": "object",
+        "required": ["kind", "count"],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StudentDataKind"
+          }
+        }
+      },
+      "StudentDataKind": {
+        "type": "string",
+        "description": "Kinds of per-course-group student data that join and split move.",
+        "enum": [
+          "enrolment_settings",
+          "hidden_from_my_courses",
+          "completions",
+          "marketing_consents",
+          "ai_notice_acknowledgements",
+          "mailing_list_access_tokens",
+          "mailchimp_tags"
+        ]
+      },
       "StudentFacingCreditRegistrationStatus": {
         "type": "string",
         "description": "The stage a student sees.",
@@ -35599,6 +38168,7 @@
           "looking_for_enrolment",
           "needs_enrolment",
           "waiting_for_course_setup",
+          "waiting_for_prerequisite",
           "sending",
           "waiting_for_sisu",
           "registered",
@@ -35811,6 +38381,132 @@
             "format": "uuid"
           }
         }
+      },
+      "SuggestedExerciseCounterpart": {
+        "type": "object",
+        "description": "The current or suggested counterpart of an exercise in one course.",
+        "required": ["course_id", "is_linked", "is_on_other_page", "alternatives"],
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionExercise"
+            },
+            "description": "Other exercises on the counterpart page, for \"Choose another exercise\"."
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LanguageVersionExercise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "is_linked": {
+            "type": "boolean"
+          },
+          "is_on_other_page": {
+            "type": "boolean",
+            "description": "The linked exercise is not on the counterpart of the reference's page."
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sureness": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionSureness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SuggestedPageCounterpart": {
+        "type": "object",
+        "description": "The current or suggested counterpart of a page in one course.",
+        "required": ["course_id", "is_linked", "alternatives"],
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LanguageVersionPage"
+            },
+            "description": "Other pages of the course in the same chapter number, for \"Choose another page\"."
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_linked": {
+            "type": "boolean",
+            "description": "Already linked; nothing to accept."
+          },
+          "page": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LanguageVersionPage",
+                "description": "`None` when there is neither a link nor a suggestion."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sureness": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SuggestionSureness"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SuggestionReason": {
+        "type": "string",
+        "description": "Why the tool suggests a counterpart.",
+        "enum": [
+          "already_linked",
+          "copy_history",
+          "same_position_and_exercise_count",
+          "same_position",
+          "same_position_and_exercise_types",
+          "ai",
+          "ai_and_position"
+        ]
+      },
+      "SuggestionSureness": {
+        "type": "string",
+        "description": "How sure a suggestion is.",
+        "enum": ["very_sure", "likely", "unsure", "ai_suggestion"]
       },
       "SuotarAnswer": {
         "type": "string",
@@ -36497,20 +39193,6 @@
         "properties": {
           "duration_seconds": {
             "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
-      "TierRange": {
-        "type": "object",
-        "description": "The completion tiers a target registers, both ends inclusive. `None` for an end leaves it open.",
-        "properties": {
-          "highest": {
-            "type": ["integer", "null"],
-            "format": "int32"
-          },
-          "lowest": {
-            "type": ["integer", "null"],
             "format": "int32"
           }
         }

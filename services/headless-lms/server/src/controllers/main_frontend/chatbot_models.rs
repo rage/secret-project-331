@@ -31,7 +31,7 @@ pub struct CourseInfo {
         (status = 200, description = "Chatbot model", body = ChatbotConfigurationModel)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chatbot_model_id = ?chatbot_model_id, payload = ?payload))]
 async fn get_model(
     chatbot_model_id: web::Path<Uuid>,
     payload: web::Json<Uuid>,
@@ -59,7 +59,7 @@ async fn get_model(
         (status = 200, description = "Chatbot models", body = Vec<ChatbotConfigurationModel>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_all_models(
     course_info: web::Query<CourseInfo>,
     pool: web::Data<PgPool>,

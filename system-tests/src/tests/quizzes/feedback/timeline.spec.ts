@@ -2,7 +2,7 @@ import { test } from "@playwright/test"
 
 import { NO_H1 } from "@/utils/accessibilityCheck"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 
 test.use({
@@ -34,8 +34,7 @@ test.describe("Quizzes timeline feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry && (await page.getByText("Try again").isVisible())) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await page.frameLocator("iframe").getByText("1995").first().waitFor()
     }
 
@@ -87,7 +86,7 @@ test.describe("Quizzes timeline feedback", () => {
       scrollToYCoordinate: 470,
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
     // Clear previous answers
     await page.frameLocator("iframe").locator(`[aria-label="Remove answer for year 1995"]`).click()
     await page.frameLocator("iframe").locator(`[aria-label="Remove answer for year 1998"]`).click()
@@ -122,7 +121,7 @@ test.describe("Quizzes timeline feedback", () => {
 
     // Model solution is now visible since we got full points, so we can see what feedback looks like with the model solution
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
     // Clear previous answers
     await page.frameLocator("iframe").locator(`[aria-label="Remove answer for year 1995"]`).click()
     await page.frameLocator("iframe").locator(`[aria-label="Remove answer for year 1998"]`).click()

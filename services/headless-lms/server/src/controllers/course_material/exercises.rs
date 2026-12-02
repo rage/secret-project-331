@@ -63,7 +63,7 @@ expose the correct answers to the user.
         (status = 200, description = "Course material exercise", body = CourseMaterialExercise)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -129,19 +129,15 @@ async fn get_exercise(
         .get(&course_material_exercise.current_exercise_slide.id)
         .unwrap_or(&0);
 
-    let out_of_tries = course_material_exercise.exercise.limit_number_of_tries
-        && *submission_count as i32
-            >= course_material_exercise
-                .exercise
-                .max_tries_per_slide
-                .unwrap_or(i32::MAX);
-
-    // Model solution spec should only be shown when this is the last try for the current slide or they have gotten full points from the current slide.
-    // TODO: this uses points for the whole exercise, change this to slide points when slide grading finalized
-    let has_received_full_points = score_given
-        >= course_material_exercise.exercise.score_maximum as f32
-        || (score_given - course_material_exercise.exercise.score_maximum as f32).abs() < 0.0001;
-    if !has_received_full_points && !out_of_tries {
+    if !crate::domain::exercises::reveals_model_solution(
+        &mut conn,
+        &course_material_exercise.exercise,
+        course_material_exercise.exercise.deadline,
+        score_given,
+        *submission_count,
+    )
+    .await?
+    {
         course_material_exercise.clear_model_solution_specs();
     }
     token.authorized_ok(web::Json(course_material_exercise))
@@ -201,7 +197,7 @@ This request will fail if the user is not in the peer review stage yet because t
         )
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_peer_review_for_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -261,7 +257,7 @@ GET `/api/v0/course-material/exercises/:exercise_id/peer-review-received` - Get 
         (status = 200, description = "Peer reviews received", body = PeerOrSelfReviewsReceived)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_peer_reviews_received(
     pool: web::Data<PgPool>,
     params: web::Path<(Uuid, Uuid)>,
@@ -320,7 +316,7 @@ Content-Type: application/json
         )
     )
 )]
-#[instrument(skip(pool, file_store, jwt_key, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -367,7 +363,7 @@ async fn post_submission(
         (status = 200, description = "Peer or self review started", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn start_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -435,7 +431,7 @@ async fn start_peer_or_self_review(
         (status = 200, description = "Peer or self review submitted", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn submit_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -604,7 +600,7 @@ async fn submit_peer_or_self_review(
         (status = 200, description = "Created flagged answer", body = FlaggedAnswer)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn post_flag_answer_in_peer_review(
     pool: web::Data<PgPool>,
     payload: web::Json<NewFlaggedAnswerWithToken>,

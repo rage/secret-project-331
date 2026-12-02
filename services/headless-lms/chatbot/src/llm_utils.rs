@@ -619,7 +619,7 @@ pub fn string_list_response_format(name: &str, property: &str) -> LLMRequestResp
 }
 
 /// Builds common headers for LLM requests
-#[instrument(skip(api_key), fields(api_key_length = api_key.expose_secret().len()))]
+#[instrument(skip_all, fields(api_key_length = api_key.expose_secret().len()))]
 pub fn build_llm_headers(api_key: &SecretString) -> ChatbotResult<HeaderMap> {
     trace!("Building LLM request headers");
     let mut headers = HeaderMap::new();
@@ -691,7 +691,7 @@ pub(crate) fn summarize_input_for_log(input: &[APIInputMessage]) -> String {
 }
 
 /// Estimate the number of tokens in a given text.
-#[instrument(skip(text), fields(text_length = text.len()))]
+#[instrument(skip_all, fields(text_length = text.len()))]
 pub fn estimate_tokens(text: &str) -> i32 {
     trace!("Estimating tokens for text");
     let text_length = text.chars().fold(0, |acc, c| {
@@ -713,12 +713,10 @@ pub fn estimate_tokens(text: &str) -> i32 {
 }
 
 /// Makes a non-streaming request to an LLM
-#[instrument(skip(chat_request, endpoint, api_key), fields(
-    num_messages = chat_request.input.len(),
-    temperature,
-    max_tokens,
-    endpoint = %endpoint
-))]
+#[instrument(
+    skip_all,
+    fields(num_messages = chat_request.input.len(), temperature, max_tokens, endpoint = %endpoint),
+)]
 async fn make_llm_request(
     chat_request: LLMRequest,
     endpoint: &url::Url,
@@ -789,7 +787,7 @@ fn llm_http_error(status: reqwest::StatusCode, error_text: String) -> ChatbotErr
 }
 
 /// Process a non-streaming LLM response
-#[instrument(skip(response), fields(status = %response.status()))]
+#[instrument(skip_all, fields(status = %response.status()))]
 async fn process_llm_response(
     response: Response,
     input: &[APIInputMessage],
@@ -820,11 +818,7 @@ async fn process_llm_response(
 }
 
 /// Makes a streaming request to an LLM
-#[instrument(skip(chat_request, app_config), fields(
-    num_messages = chat_request.input.len(),
-    temperature,
-    max_tokens
-))]
+#[instrument(skip_all, fields(num_messages = chat_request.input.len(), temperature, max_tokens))]
 pub async fn make_streaming_llm_request(
     chat_request: &LLMRequest,
     app_config: &ApplicationConfiguration,
@@ -884,11 +878,7 @@ pub async fn make_streaming_llm_request(
 }
 
 /// Makes a non-streaming request to an LLM using application configuration
-#[instrument(skip(chat_request, app_config), fields(
-    num_messages = chat_request.input.len(),
-    temperature,
-    max_tokens
-))]
+#[instrument(skip_all, fields(num_messages = chat_request.input.len(), temperature, max_tokens))]
 pub async fn make_blocking_llm_request(
     chat_request: LLMRequest,
     app_config: &ApplicationConfiguration,

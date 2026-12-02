@@ -26,7 +26,7 @@ GET `/api/v0/main-frontend/agent-preview/{token}` - The page a preview token poi
 published, or for a token of several pages the page `page` with the list of pages. No login: the
 short-lived random token stands in for it, while its user may still edit the course.
 */
-#[instrument(skip(pool, token))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/{token}",

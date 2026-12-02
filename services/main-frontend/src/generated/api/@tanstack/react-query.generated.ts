@@ -24,6 +24,7 @@ import {
   adminDeleteExternalCreditTarget,
   adminDismissCreditRegistrationAttention,
   adminDismissStudyRegistryConflict,
+  adminGetExternalCreditTargetCodes,
   adminManuallyLinkStudentNumber,
   adminMaterializeCreditRegistrations,
   adminPauseCourseModuleCreditRegistration,
@@ -37,6 +38,7 @@ import {
   adminResumeExternalCreditTarget,
   adminResumePhase,
   adminRunPhaseNow,
+  adminSaveExternalCreditTargetCodes,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -48,12 +50,12 @@ import {
   authorizeOauthPost,
   changeUserPassword,
   chooseMyCertificate,
-  chooseMyExternalCompletionCertificate,
+  chooseMyMoocfiCompletionCertificate,
   claimStudentNumberVerificationToken,
   configureChatbot,
   confirmCourseSuspectedCheater,
   confirmMyEnrolment,
-  confirmMyExternalCompletionEnrolment,
+  confirmMyMoocfiCompletionEnrolment,
   continueMoocfiHandoff,
   createAgentChangesetPreviewLink,
   createChapter,
@@ -100,6 +102,7 @@ import {
   deleteExerciseService,
   deleteExternalCourse,
   deleteGlossaryTerm,
+  deleteLanguageVersionProblemDismissal,
   deleteOrganizationImage,
   deletePage,
   deletePageAudioFile,
@@ -181,7 +184,6 @@ import {
   getCourseDesignerAssistantStatus,
   getCourseDesignerPlan,
   getCourseDesignerPlans,
-  getCourseDesignerSectionStatuses,
   getCourseDesignerSupportAssistantChatbots,
   getCourseDesignerSupportPlans,
   getCourseExercises,
@@ -205,6 +207,7 @@ import {
   getCourseLinkableExams,
   getCourseLinkedExams,
   getCourseMetadata,
+  getCourseModelSolutionSettings,
   getCourseModule,
   getCourseModuleCompletion,
   getCourseModuleCompletionRegistrationLink,
@@ -262,6 +265,7 @@ import {
   getExamSubmissionsWithExerciseId,
   getExamUserExerciseStateInfo,
   getExercise,
+  getExerciseAnswerShares,
   getExerciseAnswersRequiringAttention,
   getExerciseCsvExportTaskOptions,
   getExerciseRepositoriesForCourse,
@@ -276,16 +280,23 @@ import {
   getFirstExerciseSubmissionsByModule,
   getFirstExerciseSubmissionsHistory,
   getFirstExerciseSubmissionsHistoryByInstance,
+  getLanguageVersionAiSuggestions,
+  getLanguageVersionExerciseCounterparts,
+  getLanguageVersionJoinCandidates,
+  getLanguageVersionJoinPreview,
+  getLanguageVersionReport,
+  getLanguageVersionSplitPreview,
+  getLanguageVersionStructure,
+  getLanguageVersionSuggestions,
   getMoocfiCourseLink,
   getMyCertificates,
   getMyCourses,
   getMyCreditRegistrationEnrolmentBanners,
   getMyCreditRegistrationForCourseModule,
-  getMyCreditRegistrationForExternalCompletion,
   getMyCreditRegistrations,
   getMyEmailVerificationStatus,
   getMyEnrolmentRoute,
-  getMyExternalCompletionEnrolmentRoute,
+  getMyMoocfiCompletionRegistration,
   getMyMoocfiCreditRegistrations,
   getMyOldVersionProgress,
   getMyProgressByPlatform,
@@ -386,6 +397,13 @@ import {
   markFeedbackAsRead,
   newCourseDesignerAssistantConversation,
   type Options,
+  postLanguageVersionCounterpart,
+  postLanguageVersionExerciseLinks,
+  postLanguageVersionJoin,
+  postLanguageVersionPageLinks,
+  postLanguageVersionProblemDismissal,
+  postLanguageVersionRemoveLeftoverLinks,
+  postLanguageVersionSplit,
   postOauthUserInfo,
   previewCourseInstanceCompletions,
   previewStudentNumberVerificationToken,
@@ -394,7 +412,7 @@ import {
   receivePlaygroundGrading,
   recheckCreditRegistrationEnrolment,
   recordMyEnrolmentPageVisit,
-  recordMyExternalCompletionEnrolmentPageVisit,
+  recordMyMoocfiCompletionEnrolmentPageVisit,
   releaseExamGrades,
   removeCoursePlanMember,
   removeRole,
@@ -423,7 +441,6 @@ import {
   setCourseChatbotAsDefault,
   setCourseChatbotAsNonDefault,
   setCourseDesignerGreatMoocVision,
-  setCourseDesignerSectionStatus,
   setCourseDesignerTaskAssignee,
   setCourseDesignerWeeklyDigestSubscription,
   setCourseJoinCode,
@@ -431,9 +448,10 @@ import {
   setExamCourse,
   setMyCreditJustification,
   setMyEnrolmentRoute,
-  setMyExternalCompletionCreditJustification,
-  setMyExternalCompletionEnrolmentRoute,
+  setMyMoocfiCompletionCreditJustification,
+  setMyMoocfiCompletionEnrolmentRoute,
   softDeleteOrganization,
+  syncExerciseRepository,
   teacherLockStudentChapter,
   teacherSetStudentChapterStatus,
   teacherUnlockStudentChapter,
@@ -449,6 +467,7 @@ import {
   updateCourseChapterOrdering,
   updateCourseDesignerStageTask,
   updateCourseDesignerStageWorkspace,
+  updateCourseModelSolutionSettings,
   updateCourseModules,
   updateCoursePageOrdering,
   updateCoursePeerReviewQueueReviewsReceived,
@@ -471,8 +490,8 @@ import {
   verifyEmailOwnership,
   withdrawMyCertificateChoice,
   withdrawMyEnrolmentConfirmation,
-  withdrawMyExternalCompletionCertificateChoice,
-  withdrawMyExternalCompletionEnrolmentConfirmation,
+  withdrawMyMoocfiCompletionCertificateChoice,
+  withdrawMyMoocfiCompletionEnrolmentConfirmation,
 } from "../sdk.generated"
 import type {
   AddCodeGiveawayCodesData,
@@ -493,6 +512,8 @@ import type {
   AdminDismissCreditRegistrationAttentionData,
   AdminDismissCreditRegistrationAttentionResponse,
   AdminDismissStudyRegistryConflictData,
+  AdminGetExternalCreditTargetCodesData,
+  AdminGetExternalCreditTargetCodesResponse,
   AdminManuallyLinkStudentNumberData,
   AdminManuallyLinkStudentNumberResponse,
   AdminMaterializeCreditRegistrationsData,
@@ -515,6 +536,7 @@ import type {
   AdminResumePhaseResponse,
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
+  AdminSaveExternalCreditTargetCodesData,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -534,8 +556,7 @@ import type {
   ChangeUserPasswordResponse,
   ChooseMyCertificateData,
   ChooseMyCertificateResponse,
-  ChooseMyExternalCompletionCertificateData,
-  ChooseMyExternalCompletionCertificateResponse,
+  ChooseMyMoocfiCompletionCertificateData,
   ClaimStudentNumberVerificationTokenData,
   ClaimStudentNumberVerificationTokenResponse,
   ConfigureChatbotData,
@@ -543,8 +564,7 @@ import type {
   ConfirmCourseSuspectedCheaterData,
   ConfirmMyEnrolmentData,
   ConfirmMyEnrolmentResponse,
-  ConfirmMyExternalCompletionEnrolmentData,
-  ConfirmMyExternalCompletionEnrolmentResponse,
+  ConfirmMyMoocfiCompletionEnrolmentData,
   ContinueMoocfiHandoffData,
   ContinueMoocfiHandoffResponse,
   CreateAgentChangesetPreviewLinkData,
@@ -623,6 +643,7 @@ import type {
   DeleteExternalCourseData,
   DeleteExternalCourseResponse,
   DeleteGlossaryTermData,
+  DeleteLanguageVersionProblemDismissalData,
   DeleteOrganizationImageData,
   DeletePageAudioFileData,
   DeletePageData,
@@ -775,8 +796,6 @@ import type {
   GetCourseDesignerPlanResponse,
   GetCourseDesignerPlansData,
   GetCourseDesignerPlansResponse,
-  GetCourseDesignerSectionStatusesData,
-  GetCourseDesignerSectionStatusesResponse,
   GetCourseDesignerSupportAssistantChatbotsData,
   GetCourseDesignerSupportAssistantChatbotsResponse,
   GetCourseDesignerSupportPlansData,
@@ -820,6 +839,8 @@ import type {
   GetCourseLinkedExamsResponse,
   GetCourseMetadataData,
   GetCourseMetadataResponse,
+  GetCourseModelSolutionSettingsData,
+  GetCourseModelSolutionSettingsResponse,
   GetCourseModuleCompletionData,
   GetCourseModuleCompletionRegistrationLinkData,
   GetCourseModuleCompletionRegistrationLinkResponse,
@@ -932,6 +953,8 @@ import type {
   GetExamSubmissionsWithExerciseIdResponse,
   GetExamUserExerciseStateInfoData,
   GetExamUserExerciseStateInfoResponse,
+  GetExerciseAnswerSharesData,
+  GetExerciseAnswerSharesResponse,
   GetExerciseAnswersRequiringAttentionData,
   GetExerciseAnswersRequiringAttentionResponse,
   GetExerciseCsvExportTaskOptionsData,
@@ -962,6 +985,22 @@ import type {
   GetFirstExerciseSubmissionsHistoryByInstanceResponse,
   GetFirstExerciseSubmissionsHistoryData,
   GetFirstExerciseSubmissionsHistoryResponse,
+  GetLanguageVersionAiSuggestionsData,
+  GetLanguageVersionAiSuggestionsResponse,
+  GetLanguageVersionExerciseCounterpartsData,
+  GetLanguageVersionExerciseCounterpartsResponse,
+  GetLanguageVersionJoinCandidatesData,
+  GetLanguageVersionJoinCandidatesResponse,
+  GetLanguageVersionJoinPreviewData,
+  GetLanguageVersionJoinPreviewResponse,
+  GetLanguageVersionReportData,
+  GetLanguageVersionReportResponse,
+  GetLanguageVersionSplitPreviewData,
+  GetLanguageVersionSplitPreviewResponse,
+  GetLanguageVersionStructureData,
+  GetLanguageVersionStructureResponse,
+  GetLanguageVersionSuggestionsData,
+  GetLanguageVersionSuggestionsResponse,
   GetMoocfiCourseLinkData,
   GetMoocfiCourseLinkResponse,
   GetMyCertificatesData,
@@ -972,16 +1011,14 @@ import type {
   GetMyCreditRegistrationEnrolmentBannersResponse,
   GetMyCreditRegistrationForCourseModuleData,
   GetMyCreditRegistrationForCourseModuleResponse,
-  GetMyCreditRegistrationForExternalCompletionData,
-  GetMyCreditRegistrationForExternalCompletionResponse,
   GetMyCreditRegistrationsData,
   GetMyCreditRegistrationsResponse,
   GetMyEmailVerificationStatusData,
   GetMyEmailVerificationStatusResponse,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponse,
-  GetMyExternalCompletionEnrolmentRouteData,
-  GetMyExternalCompletionEnrolmentRouteResponse,
+  GetMyMoocfiCompletionRegistrationData,
+  GetMyMoocfiCompletionRegistrationResponse,
   GetMyMoocfiCreditRegistrationsData,
   GetMyMoocfiCreditRegistrationsResponse,
   GetMyOldVersionProgressData,
@@ -1173,6 +1210,20 @@ import type {
   MarkFeedbackAsReadData,
   NewCourseDesignerAssistantConversationData,
   NewCourseDesignerAssistantConversationResponse,
+  PostLanguageVersionCounterpartData,
+  PostLanguageVersionCounterpartResponse,
+  PostLanguageVersionExerciseLinksData,
+  PostLanguageVersionExerciseLinksResponse,
+  PostLanguageVersionJoinData,
+  PostLanguageVersionJoinResponse,
+  PostLanguageVersionPageLinksData,
+  PostLanguageVersionPageLinksResponse,
+  PostLanguageVersionProblemDismissalData,
+  PostLanguageVersionProblemDismissalResponse,
+  PostLanguageVersionRemoveLeftoverLinksData,
+  PostLanguageVersionRemoveLeftoverLinksResponse,
+  PostLanguageVersionSplitData,
+  PostLanguageVersionSplitResponse,
   PostOauthUserInfoData,
   PreviewCourseInstanceCompletionsData,
   PreviewCourseInstanceCompletionsResponse,
@@ -1185,7 +1236,7 @@ import type {
   RecheckCreditRegistrationEnrolmentData,
   RecheckCreditRegistrationEnrolmentResponse,
   RecordMyEnrolmentPageVisitData,
-  RecordMyExternalCompletionEnrolmentPageVisitData,
+  RecordMyMoocfiCompletionEnrolmentPageVisitData,
   ReleaseExamGradesData,
   RemoveCoursePlanMemberData,
   RemoveCoursePlanMemberResponse,
@@ -1239,8 +1290,6 @@ import type {
   SetCourseChatbotAsNonDefaultResponse,
   SetCourseDesignerGreatMoocVisionData,
   SetCourseDesignerGreatMoocVisionResponse,
-  SetCourseDesignerSectionStatusData,
-  SetCourseDesignerSectionStatusResponse,
   SetCourseDesignerTaskAssigneeData,
   SetCourseDesignerTaskAssigneeResponse,
   SetCourseDesignerWeeklyDigestSubscriptionData,
@@ -1253,11 +1302,12 @@ import type {
   SetMyCreditJustificationResponse,
   SetMyEnrolmentRouteData,
   SetMyEnrolmentRouteResponse,
-  SetMyExternalCompletionCreditJustificationData,
-  SetMyExternalCompletionCreditJustificationResponse,
-  SetMyExternalCompletionEnrolmentRouteData,
-  SetMyExternalCompletionEnrolmentRouteResponse,
+  SetMyMoocfiCompletionCreditJustificationData,
+  SetMyMoocfiCompletionCreditJustificationResponse,
+  SetMyMoocfiCompletionEnrolmentRouteData,
   SoftDeleteOrganizationData,
+  SyncExerciseRepositoryData,
+  SyncExerciseRepositoryResponse,
   TeacherLockStudentChapterData,
   TeacherLockStudentChapterResponse,
   TeacherSetStudentChapterStatusData,
@@ -1284,6 +1334,8 @@ import type {
   UpdateCourseDesignerStageTaskResponse,
   UpdateCourseDesignerStageWorkspaceData,
   UpdateCourseDesignerStageWorkspaceResponse,
+  UpdateCourseModelSolutionSettingsData,
+  UpdateCourseModelSolutionSettingsResponse,
   UpdateCourseModulesData,
   UpdateCoursePageOrderingData,
   UpdateCoursePeerReviewQueueReviewsReceivedData,
@@ -1322,10 +1374,8 @@ import type {
   WithdrawMyCertificateChoiceResponse,
   WithdrawMyEnrolmentConfirmationData,
   WithdrawMyEnrolmentConfirmationResponse,
-  WithdrawMyExternalCompletionCertificateChoiceData,
-  WithdrawMyExternalCompletionCertificateChoiceResponse,
-  WithdrawMyExternalCompletionEnrolmentConfirmationData,
-  WithdrawMyExternalCompletionEnrolmentConfirmationResponse,
+  WithdrawMyMoocfiCompletionCertificateChoiceData,
+  WithdrawMyMoocfiCompletionEnrolmentConfirmationData,
 } from "../types.generated"
 
 /**
@@ -3415,6 +3465,36 @@ export const getCourseModuleUserCompletionOptions = (
     queryKey: getCourseModuleUserCompletionQueryKey(options),
   })
 
+/**
+ * Creates a draft course from the plan once Design is done, with texts an AI drafts from the plan
+ * first. A plan creates at most one course.
+ *
+ * Waits for the AI, so it has an ingress with a longer timeout of its own
+ * (`kubernetes/base/ingress-ai-suggestions.yml`). When drafting fails or times out, nothing is
+ * created and the error has the reason `course_drafting_failed`; the request can be retried.
+ */
+export const createCourseFromCourseDesignerPlanMutation = (
+  options?: Partial<Options<CreateCourseFromCourseDesignerPlanData>>,
+): UseMutationOptions<
+  CreateCourseFromCourseDesignerPlanResponse,
+  DefaultError,
+  Options<CreateCourseFromCourseDesignerPlanData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    CreateCourseFromCourseDesignerPlanResponse,
+    DefaultError,
+    Options<CreateCourseFromCourseDesignerPlanData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await createCourseFromCourseDesignerPlan({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
 export const getCourseDesignerPlansQueryKey = (options?: Options<GetCourseDesignerPlansData>) =>
   createQueryKey("getCourseDesignerPlans", options)
 
@@ -3717,31 +3797,6 @@ export const sendCourseDesignerAssistantToolResponseMutation = (
   return mutationOptions
 }
 
-/**
- * Creates a draft course from the plan's course structure. A plan creates at most one course.
- */
-export const createCourseFromCourseDesignerPlanMutation = (
-  options?: Partial<Options<CreateCourseFromCourseDesignerPlanData>>,
-): UseMutationOptions<
-  CreateCourseFromCourseDesignerPlanResponse,
-  DefaultError,
-  Options<CreateCourseFromCourseDesignerPlanData>
-> => {
-  const mutationOptions: UseMutationOptions<
-    CreateCourseFromCourseDesignerPlanResponse,
-    DefaultError,
-    Options<CreateCourseFromCourseDesignerPlanData>
-  > = {
-    mutationFn: async (fnOptions) =>
-      await createCourseFromCourseDesignerPlan({
-        ...options,
-        ...fnOptions,
-        throwOnError: true,
-      }),
-  }
-  return mutationOptions
-}
-
 export const getCoursePlanMembersQueryKey = (options: Options<GetCoursePlanMembersData>) =>
   createQueryKey("getCoursePlanMembers", options)
 
@@ -3889,51 +3944,6 @@ export const createCourseDesignerScheduleSuggestionMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await createCourseDesignerScheduleSuggestion({
-        ...options,
-        ...fnOptions,
-        throwOnError: true,
-      }),
-  }
-  return mutationOptions
-}
-
-export const getCourseDesignerSectionStatusesQueryKey = (
-  options: Options<GetCourseDesignerSectionStatusesData>,
-) => createQueryKey("getCourseDesignerSectionStatuses", options)
-
-export const getCourseDesignerSectionStatusesOptions = (
-  options: Options<GetCourseDesignerSectionStatusesData>,
-) =>
-  queryOptions<
-    GetCourseDesignerSectionStatusesResponse,
-    DefaultError,
-    GetCourseDesignerSectionStatusesResponse,
-    ReturnType<typeof getCourseDesignerSectionStatusesQueryKey>
-  >({
-    queryFn: async ({ queryKey, signal }) =>
-      await getCourseDesignerSectionStatuses({
-        ...options,
-        ...queryKey[0],
-        signal,
-        throwOnError: true,
-      }),
-    queryKey: getCourseDesignerSectionStatusesQueryKey(options),
-  })
-
-export const setCourseDesignerSectionStatusMutation = (
-  options?: Partial<Options<SetCourseDesignerSectionStatusData>>,
-): UseMutationOptions<
-  SetCourseDesignerSectionStatusResponse,
-  DefaultError,
-  Options<SetCourseDesignerSectionStatusData>
-> => {
-  const mutationOptions: UseMutationOptions<
-    SetCourseDesignerSectionStatusResponse,
-    DefaultError,
-    Options<SetCourseDesignerSectionStatusData>
-  > = {
-    mutationFn: async (fnOptions) =>
-      await setCourseDesignerSectionStatus({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -5219,14 +5229,6 @@ export const getCourseLanguageVersionsQueryKey = (
 
 /**
  * GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language versions of the same course.
- *
- * # Example
- *
- * Request:
- * ```http
- * GET /api/v0/main-frontend/courses/fd484707-25b6-4c51-a4ff-32d8259e3e47/language-versions HTTP/1.1
- * Content-Type: application/json
- * ```
  */
 export const getCourseLanguageVersionsOptions = (options: Options<GetCourseLanguageVersionsData>) =>
   queryOptions<
@@ -5243,6 +5245,392 @@ export const getCourseLanguageVersionsOptions = (options: Options<GetCourseLangu
         throwOnError: true,
       }),
     queryKey: getCourseLanguageVersionsQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/counterparts` - Copies a page into another language version and links the copy.
+ */
+export const postLanguageVersionCounterpartMutation = (
+  options?: Partial<Options<PostLanguageVersionCounterpartData>>,
+): UseMutationOptions<
+  PostLanguageVersionCounterpartResponse,
+  DefaultError,
+  Options<PostLanguageVersionCounterpartData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionCounterpartResponse,
+    DefaultError,
+    Options<PostLanguageVersionCounterpartData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionCounterpart({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * DELETE `/api/v0/main-frontend/courses/:id/language-versions/dismissals?problem_key=...` - Reports a dismissed problem again.
+ */
+export const deleteLanguageVersionProblemDismissalMutation = (
+  options?: Partial<Options<DeleteLanguageVersionProblemDismissalData>>,
+): UseMutationOptions<
+  unknown,
+  DefaultError,
+  Options<DeleteLanguageVersionProblemDismissalData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<DeleteLanguageVersionProblemDismissalData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await deleteLanguageVersionProblemDismissal({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/dismissals` - Marks a problem as intended.
+ */
+export const postLanguageVersionProblemDismissalMutation = (
+  options?: Partial<Options<PostLanguageVersionProblemDismissalData>>,
+): UseMutationOptions<
+  PostLanguageVersionProblemDismissalResponse,
+  DefaultError,
+  Options<PostLanguageVersionProblemDismissalData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionProblemDismissalResponse,
+    DefaultError,
+    Options<PostLanguageVersionProblemDismissalData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionProblemDismissal({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLanguageVersionExerciseCounterpartsQueryKey = (
+  options: Options<GetLanguageVersionExerciseCounterpartsData>,
+) => createQueryKey("getLanguageVersionExerciseCounterparts", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/exercise-counterparts` - Which exercises of this course lack counterparts.
+ */
+export const getLanguageVersionExerciseCounterpartsOptions = (
+  options: Options<GetLanguageVersionExerciseCounterpartsData>,
+) =>
+  queryOptions<
+    GetLanguageVersionExerciseCounterpartsResponse,
+    DefaultError,
+    GetLanguageVersionExerciseCounterpartsResponse,
+    ReturnType<typeof getLanguageVersionExerciseCounterpartsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionExerciseCounterparts({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionExerciseCounterpartsQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/exercise-links` - Links or unlinks exercises across the language versions.
+ */
+export const postLanguageVersionExerciseLinksMutation = (
+  options?: Partial<Options<PostLanguageVersionExerciseLinksData>>,
+): UseMutationOptions<
+  PostLanguageVersionExerciseLinksResponse,
+  DefaultError,
+  Options<PostLanguageVersionExerciseLinksData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionExerciseLinksResponse,
+    DefaultError,
+    Options<PostLanguageVersionExerciseLinksData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionExerciseLinks({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/join` - Joins a course into the language versions, moving its students' data.
+ */
+export const postLanguageVersionJoinMutation = (
+  options?: Partial<Options<PostLanguageVersionJoinData>>,
+): UseMutationOptions<
+  PostLanguageVersionJoinResponse,
+  DefaultError,
+  Options<PostLanguageVersionJoinData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionJoinResponse,
+    DefaultError,
+    Options<PostLanguageVersionJoinData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionJoin({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLanguageVersionJoinCandidatesQueryKey = (
+  options: Options<GetLanguageVersionJoinCandidatesData>,
+) => createQueryKey("getLanguageVersionJoinCandidates", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/join-candidates` - Courses that could join the language versions.
+ *
+ * Only courses the user can edit are returned.
+ */
+export const getLanguageVersionJoinCandidatesOptions = (
+  options: Options<GetLanguageVersionJoinCandidatesData>,
+) =>
+  queryOptions<
+    GetLanguageVersionJoinCandidatesResponse,
+    DefaultError,
+    GetLanguageVersionJoinCandidatesResponse,
+    ReturnType<typeof getLanguageVersionJoinCandidatesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionJoinCandidates({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionJoinCandidatesQueryKey(options),
+  })
+
+export const getLanguageVersionJoinPreviewQueryKey = (
+  options: Options<GetLanguageVersionJoinPreviewData>,
+) => createQueryKey("getLanguageVersionJoinPreview", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/join-preview/:joined_course_id` - What joining the course would change.
+ */
+export const getLanguageVersionJoinPreviewOptions = (
+  options: Options<GetLanguageVersionJoinPreviewData>,
+) =>
+  queryOptions<
+    GetLanguageVersionJoinPreviewResponse,
+    DefaultError,
+    GetLanguageVersionJoinPreviewResponse,
+    ReturnType<typeof getLanguageVersionJoinPreviewQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionJoinPreview({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionJoinPreviewQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/page-links` - Links or unlinks pages across the language versions.
+ */
+export const postLanguageVersionPageLinksMutation = (
+  options?: Partial<Options<PostLanguageVersionPageLinksData>>,
+): UseMutationOptions<
+  PostLanguageVersionPageLinksResponse,
+  DefaultError,
+  Options<PostLanguageVersionPageLinksData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionPageLinksResponse,
+    DefaultError,
+    Options<PostLanguageVersionPageLinksData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionPageLinks({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/remove-leftover-links` - Removes links to deleted pages and exercises.
+ */
+export const postLanguageVersionRemoveLeftoverLinksMutation = (
+  options?: Partial<Options<PostLanguageVersionRemoveLeftoverLinksData>>,
+): UseMutationOptions<
+  PostLanguageVersionRemoveLeftoverLinksResponse,
+  DefaultError,
+  Options<PostLanguageVersionRemoveLeftoverLinksData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionRemoveLeftoverLinksResponse,
+    DefaultError,
+    Options<PostLanguageVersionRemoveLeftoverLinksData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionRemoveLeftoverLinks({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLanguageVersionReportQueryKey = (options: Options<GetLanguageVersionReportData>) =>
+  createQueryKey("getLanguageVersionReport", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/report` - Checks the language versions for problems.
+ *
+ * Needs `Edit` on this course only; `can_edit` per course tells which fixes the user may apply.
+ */
+export const getLanguageVersionReportOptions = (options: Options<GetLanguageVersionReportData>) =>
+  queryOptions<
+    GetLanguageVersionReportResponse,
+    DefaultError,
+    GetLanguageVersionReportResponse,
+    ReturnType<typeof getLanguageVersionReportQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionReport({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionReportQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/courses/:id/language-versions/split` - Removes a course from the language versions, moving its students' data with it.
+ */
+export const postLanguageVersionSplitMutation = (
+  options?: Partial<Options<PostLanguageVersionSplitData>>,
+): UseMutationOptions<
+  PostLanguageVersionSplitResponse,
+  DefaultError,
+  Options<PostLanguageVersionSplitData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostLanguageVersionSplitResponse,
+    DefaultError,
+    Options<PostLanguageVersionSplitData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postLanguageVersionSplit({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getLanguageVersionSplitPreviewQueryKey = (
+  options: Options<GetLanguageVersionSplitPreviewData>,
+) => createQueryKey("getLanguageVersionSplitPreview", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/split-preview/:split_course_id` - What removing the course from the language versions would change.
+ */
+export const getLanguageVersionSplitPreviewOptions = (
+  options: Options<GetLanguageVersionSplitPreviewData>,
+) =>
+  queryOptions<
+    GetLanguageVersionSplitPreviewResponse,
+    DefaultError,
+    GetLanguageVersionSplitPreviewResponse,
+    ReturnType<typeof getLanguageVersionSplitPreviewQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionSplitPreview({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionSplitPreviewQueryKey(options),
+  })
+
+export const getLanguageVersionStructureQueryKey = (
+  options: Options<GetLanguageVersionStructureData>,
+) => createQueryKey("getLanguageVersionStructure", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/structure` - The language versions' chapters, pages and exercises side by side.
+ */
+export const getLanguageVersionStructureOptions = (
+  options: Options<GetLanguageVersionStructureData>,
+) =>
+  queryOptions<
+    GetLanguageVersionStructureResponse,
+    DefaultError,
+    GetLanguageVersionStructureResponse,
+    ReturnType<typeof getLanguageVersionStructureQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionStructure({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionStructureQueryKey(options),
+  })
+
+export const getLanguageVersionSuggestionsQueryKey = (
+  options: Options<GetLanguageVersionSuggestionsData>,
+) => createQueryKey("getLanguageVersionSuggestions", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:id/language-versions/suggestions` - Suggested counterparts for this course's pages and exercises.
+ *
+ * Candidate courses outside the language versions need `Edit` too. Heuristic only; see
+ * `/api/v0/main-frontend/language-version-ai-suggestions/:id` for AI picks.
+ */
+export const getLanguageVersionSuggestionsOptions = (
+  options: Options<GetLanguageVersionSuggestionsData>,
+) =>
+  queryOptions<
+    GetLanguageVersionSuggestionsResponse,
+    DefaultError,
+    GetLanguageVersionSuggestionsResponse,
+    ReturnType<typeof getLanguageVersionSuggestionsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionSuggestions({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionSuggestionsQueryKey(options),
   })
 
 export const getCourseLinkableExamsQueryKey = (options: Options<GetCourseLinkableExamsData>) =>
@@ -5267,6 +5655,59 @@ export const getCourseLinkableExamsOptions = (options: Options<GetCourseLinkable
       }),
     queryKey: getCourseLinkableExamsQueryKey(options),
   })
+
+export const getCourseModelSolutionSettingsQueryKey = (
+  options: Options<GetCourseModelSolutionSettingsData>,
+) => createQueryKey("getCourseModelSolutionSettings", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - When the course reveals
+ * model solutions to students who have neither solved the exercise nor used up its tries.
+ */
+export const getCourseModelSolutionSettingsOptions = (
+  options: Options<GetCourseModelSolutionSettingsData>,
+) =>
+  queryOptions<
+    GetCourseModelSolutionSettingsResponse,
+    DefaultError,
+    GetCourseModelSolutionSettingsResponse,
+    ReturnType<typeof getCourseModelSolutionSettingsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseModelSolutionSettings({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseModelSolutionSettingsQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - Sets when the course reveals
+ * model solutions to every student.
+ */
+export const updateCourseModelSolutionSettingsMutation = (
+  options?: Partial<Options<UpdateCourseModelSolutionSettingsData>>,
+): UseMutationOptions<
+  UpdateCourseModelSolutionSettingsResponse,
+  DefaultError,
+  Options<UpdateCourseModelSolutionSettingsData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateCourseModelSolutionSettingsResponse,
+    DefaultError,
+    Options<UpdateCourseModelSolutionSettingsData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateCourseModelSolutionSettings({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 /**
  * POST `/api/v0/main-frontend/courses/:id/new-chapter-ordering` - Reorders chapters based on modified chapter number.#
@@ -7714,6 +8155,57 @@ export const adminUpdateExternalCreditTargetMutation = (
   return mutationOptions
 }
 
+export const adminGetExternalCreditTargetCodesQueryKey = (
+  options: Options<AdminGetExternalCreditTargetCodesData>,
+) => createQueryKey("adminGetExternalCreditTargetCodes", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`
+ * - The live course codes of a mooc.fi target, lowest minimum tier first.
+ */
+export const adminGetExternalCreditTargetCodesOptions = (
+  options: Options<AdminGetExternalCreditTargetCodesData>,
+) =>
+  queryOptions<
+    AdminGetExternalCreditTargetCodesResponse,
+    DefaultError,
+    AdminGetExternalCreditTargetCodesResponse,
+    ReturnType<typeof adminGetExternalCreditTargetCodesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await adminGetExternalCreditTargetCodes({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: adminGetExternalCreditTargetCodesQueryKey(options),
+  })
+
+/**
+ * PUT `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes`
+ * - Replaces the course codes of a mooc.fi target in one transaction: adds, updates and deletes
+ * codes so the target has exactly the ones sent. Deleting a code withdraws its completions not yet
+ * submitted.
+ */
+export const adminSaveExternalCreditTargetCodesMutation = (
+  options?: Partial<Options<AdminSaveExternalCreditTargetCodesData>>,
+): UseMutationOptions<unknown, DefaultError, Options<AdminSaveExternalCreditTargetCodesData>> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<AdminSaveExternalCreditTargetCodesData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminSaveExternalCreditTargetCodes({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/delete`
  * - Soft-deletes a mooc.fi target, which withdraws its completions not yet submitted.
@@ -8941,55 +9433,55 @@ export const confirmMyEnrolmentMutation = (
   return mutationOptions
 }
 
-export const getMyCreditRegistrationForExternalCompletionQueryKey = (
-  options: Options<GetMyCreditRegistrationForExternalCompletionData>,
-) => createQueryKey("getMyCreditRegistrationForExternalCompletion", options)
+export const getMyMoocfiCompletionRegistrationQueryKey = (
+  options: Options<GetMyMoocfiCompletionRegistrationData>,
+) => createQueryKey("getMyMoocfiCompletionRegistration", options)
 
 /**
- * GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}` -
- * The signed-in account's registration for one mooc.fi completion, or null when the pipeline has not
- * created one yet.
+ * GET `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}` - The
+ * caller's registration of one mooc.fi completion under each course code courses registers it under,
+ * with their enrolment answers.
  */
-export const getMyCreditRegistrationForExternalCompletionOptions = (
-  options: Options<GetMyCreditRegistrationForExternalCompletionData>,
+export const getMyMoocfiCompletionRegistrationOptions = (
+  options: Options<GetMyMoocfiCompletionRegistrationData>,
 ) =>
   queryOptions<
-    GetMyCreditRegistrationForExternalCompletionResponse,
+    GetMyMoocfiCompletionRegistrationResponse,
     DefaultError,
-    GetMyCreditRegistrationForExternalCompletionResponse,
-    ReturnType<typeof getMyCreditRegistrationForExternalCompletionQueryKey>
+    GetMyMoocfiCompletionRegistrationResponse,
+    ReturnType<typeof getMyMoocfiCompletionRegistrationQueryKey>
   >({
     queryFn: async ({ queryKey, signal }) =>
-      await getMyCreditRegistrationForExternalCompletion({
+      await getMyMoocfiCompletionRegistration({
         ...options,
         ...queryKey[0],
         signal,
         throwOnError: true,
       }),
-    queryKey: getMyCreditRegistrationForExternalCompletionQueryKey(options),
+    queryKey: getMyMoocfiCompletionRegistrationQueryKey(options),
   })
 
 /**
- * PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification`
+ * PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification`
  * - [`set_my_credit_justification`] for a mooc.fi completion.
  *
- * Stored against the mooc.fi completion rather than this row, so the answer survives a tier change
- * that replaces the row.
+ * Stored against the mooc.fi completion rather than a code's row, so the answer survives a tier change
+ * that replaces the rows.
  */
-export const setMyExternalCompletionCreditJustificationMutation = (
-  options?: Partial<Options<SetMyExternalCompletionCreditJustificationData>>,
+export const setMyMoocfiCompletionCreditJustificationMutation = (
+  options?: Partial<Options<SetMyMoocfiCompletionCreditJustificationData>>,
 ): UseMutationOptions<
-  SetMyExternalCompletionCreditJustificationResponse,
+  SetMyMoocfiCompletionCreditJustificationResponse,
   DefaultError,
-  Options<SetMyExternalCompletionCreditJustificationData>
+  Options<SetMyMoocfiCompletionCreditJustificationData>
 > => {
   const mutationOptions: UseMutationOptions<
-    SetMyExternalCompletionCreditJustificationResponse,
+    SetMyMoocfiCompletionCreditJustificationResponse,
     DefaultError,
-    Options<SetMyExternalCompletionCreditJustificationData>
+    Options<SetMyMoocfiCompletionCreditJustificationData>
   > = {
     mutationFn: async (fnOptions) =>
-      await setMyExternalCompletionCreditJustification({
+      await setMyMoocfiCompletionCreditJustification({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -8999,23 +9491,24 @@ export const setMyExternalCompletionCreditJustificationMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit`
- * - [`record_my_enrolment_page_visit`] for a mooc.fi completion.
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit`
+ * - [`record_my_enrolment_page_visit`] for a mooc.fi completion, under every code whose enrolment
+ * has not been found.
  */
-export const recordMyExternalCompletionEnrolmentPageVisitMutation = (
-  options?: Partial<Options<RecordMyExternalCompletionEnrolmentPageVisitData>>,
+export const recordMyMoocfiCompletionEnrolmentPageVisitMutation = (
+  options?: Partial<Options<RecordMyMoocfiCompletionEnrolmentPageVisitData>>,
 ): UseMutationOptions<
   unknown,
   DefaultError,
-  Options<RecordMyExternalCompletionEnrolmentPageVisitData>
+  Options<RecordMyMoocfiCompletionEnrolmentPageVisitData>
 > => {
   const mutationOptions: UseMutationOptions<
     unknown,
     DefaultError,
-    Options<RecordMyExternalCompletionEnrolmentPageVisitData>
+    Options<RecordMyMoocfiCompletionEnrolmentPageVisitData>
   > = {
     mutationFn: async (fnOptions) =>
-      await recordMyExternalCompletionEnrolmentPageVisit({
+      await recordMyMoocfiCompletionEnrolmentPageVisit({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9024,51 +9517,21 @@ export const recordMyExternalCompletionEnrolmentPageVisitMutation = (
   return mutationOptions
 }
 
-export const getMyExternalCompletionEnrolmentRouteQueryKey = (
-  options: Options<GetMyExternalCompletionEnrolmentRouteData>,
-) => createQueryKey("getMyExternalCompletionEnrolmentRoute", options)
-
 /**
- * GET `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`
- * - What the caller said about where they enrol for this mooc.fi completion.
+ * PUT `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route`
+ * - [`set_my_enrolment_route`] for a mooc.fi completion, under every code whose answers can still
+ * change.
  */
-export const getMyExternalCompletionEnrolmentRouteOptions = (
-  options: Options<GetMyExternalCompletionEnrolmentRouteData>,
-) =>
-  queryOptions<
-    GetMyExternalCompletionEnrolmentRouteResponse,
-    DefaultError,
-    GetMyExternalCompletionEnrolmentRouteResponse,
-    ReturnType<typeof getMyExternalCompletionEnrolmentRouteQueryKey>
-  >({
-    queryFn: async ({ queryKey, signal }) =>
-      await getMyExternalCompletionEnrolmentRoute({
-        ...options,
-        ...queryKey[0],
-        signal,
-        throwOnError: true,
-      }),
-    queryKey: getMyExternalCompletionEnrolmentRouteQueryKey(options),
-  })
-
-/**
- * PUT `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route`
- * - [`set_my_enrolment_route`] for a mooc.fi completion.
- */
-export const setMyExternalCompletionEnrolmentRouteMutation = (
-  options?: Partial<Options<SetMyExternalCompletionEnrolmentRouteData>>,
-): UseMutationOptions<
-  SetMyExternalCompletionEnrolmentRouteResponse,
-  DefaultError,
-  Options<SetMyExternalCompletionEnrolmentRouteData>
-> => {
+export const setMyMoocfiCompletionEnrolmentRouteMutation = (
+  options?: Partial<Options<SetMyMoocfiCompletionEnrolmentRouteData>>,
+): UseMutationOptions<unknown, DefaultError, Options<SetMyMoocfiCompletionEnrolmentRouteData>> => {
   const mutationOptions: UseMutationOptions<
-    SetMyExternalCompletionEnrolmentRouteResponse,
+    unknown,
     DefaultError,
-    Options<SetMyExternalCompletionEnrolmentRouteData>
+    Options<SetMyMoocfiCompletionEnrolmentRouteData>
   > = {
     mutationFn: async (fnOptions) =>
-      await setMyExternalCompletionEnrolmentRoute({
+      await setMyMoocfiCompletionEnrolmentRoute({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9078,23 +9541,23 @@ export const setMyExternalCompletionEnrolmentRouteMutation = (
 }
 
 /**
- * DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`
+ * DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
  * - [`withdraw_my_certificate_choice`] for a mooc.fi completion.
  */
-export const withdrawMyExternalCompletionCertificateChoiceMutation = (
-  options?: Partial<Options<WithdrawMyExternalCompletionCertificateChoiceData>>,
+export const withdrawMyMoocfiCompletionCertificateChoiceMutation = (
+  options?: Partial<Options<WithdrawMyMoocfiCompletionCertificateChoiceData>>,
 ): UseMutationOptions<
-  WithdrawMyExternalCompletionCertificateChoiceResponse,
+  unknown,
   DefaultError,
-  Options<WithdrawMyExternalCompletionCertificateChoiceData>
+  Options<WithdrawMyMoocfiCompletionCertificateChoiceData>
 > => {
   const mutationOptions: UseMutationOptions<
-    WithdrawMyExternalCompletionCertificateChoiceResponse,
+    unknown,
     DefaultError,
-    Options<WithdrawMyExternalCompletionCertificateChoiceData>
+    Options<WithdrawMyMoocfiCompletionCertificateChoiceData>
   > = {
     mutationFn: async (fnOptions) =>
-      await withdrawMyExternalCompletionCertificateChoice({
+      await withdrawMyMoocfiCompletionCertificateChoice({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9104,23 +9567,19 @@ export const withdrawMyExternalCompletionCertificateChoiceMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice`
  * - [`choose_my_certificate`] for a mooc.fi completion.
  */
-export const chooseMyExternalCompletionCertificateMutation = (
-  options?: Partial<Options<ChooseMyExternalCompletionCertificateData>>,
-): UseMutationOptions<
-  ChooseMyExternalCompletionCertificateResponse,
-  DefaultError,
-  Options<ChooseMyExternalCompletionCertificateData>
-> => {
+export const chooseMyMoocfiCompletionCertificateMutation = (
+  options?: Partial<Options<ChooseMyMoocfiCompletionCertificateData>>,
+): UseMutationOptions<unknown, DefaultError, Options<ChooseMyMoocfiCompletionCertificateData>> => {
   const mutationOptions: UseMutationOptions<
-    ChooseMyExternalCompletionCertificateResponse,
+    unknown,
     DefaultError,
-    Options<ChooseMyExternalCompletionCertificateData>
+    Options<ChooseMyMoocfiCompletionCertificateData>
   > = {
     mutationFn: async (fnOptions) =>
-      await chooseMyExternalCompletionCertificate({
+      await chooseMyMoocfiCompletionCertificate({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9130,23 +9589,23 @@ export const chooseMyExternalCompletionCertificateMutation = (
 }
 
 /**
- * DELETE `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`
+ * DELETE `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
  * - [`withdraw_my_enrolment_confirmation`] for a mooc.fi completion.
  */
-export const withdrawMyExternalCompletionEnrolmentConfirmationMutation = (
-  options?: Partial<Options<WithdrawMyExternalCompletionEnrolmentConfirmationData>>,
+export const withdrawMyMoocfiCompletionEnrolmentConfirmationMutation = (
+  options?: Partial<Options<WithdrawMyMoocfiCompletionEnrolmentConfirmationData>>,
 ): UseMutationOptions<
-  WithdrawMyExternalCompletionEnrolmentConfirmationResponse,
+  unknown,
   DefaultError,
-  Options<WithdrawMyExternalCompletionEnrolmentConfirmationData>
+  Options<WithdrawMyMoocfiCompletionEnrolmentConfirmationData>
 > => {
   const mutationOptions: UseMutationOptions<
-    WithdrawMyExternalCompletionEnrolmentConfirmationResponse,
+    unknown,
     DefaultError,
-    Options<WithdrawMyExternalCompletionEnrolmentConfirmationData>
+    Options<WithdrawMyMoocfiCompletionEnrolmentConfirmationData>
   > = {
     mutationFn: async (fnOptions) =>
-      await withdrawMyExternalCompletionEnrolmentConfirmation({
+      await withdrawMyMoocfiCompletionEnrolmentConfirmation({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9156,23 +9615,19 @@ export const withdrawMyExternalCompletionEnrolmentConfirmationMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm`
  * - [`confirm_my_enrolment`] for a mooc.fi completion.
  */
-export const confirmMyExternalCompletionEnrolmentMutation = (
-  options?: Partial<Options<ConfirmMyExternalCompletionEnrolmentData>>,
-): UseMutationOptions<
-  ConfirmMyExternalCompletionEnrolmentResponse,
-  DefaultError,
-  Options<ConfirmMyExternalCompletionEnrolmentData>
-> => {
+export const confirmMyMoocfiCompletionEnrolmentMutation = (
+  options?: Partial<Options<ConfirmMyMoocfiCompletionEnrolmentData>>,
+): UseMutationOptions<unknown, DefaultError, Options<ConfirmMyMoocfiCompletionEnrolmentData>> => {
   const mutationOptions: UseMutationOptions<
-    ConfirmMyExternalCompletionEnrolmentResponse,
+    unknown,
     DefaultError,
-    Options<ConfirmMyExternalCompletionEnrolmentData>
+    Options<ConfirmMyMoocfiCompletionEnrolmentData>
   > = {
     mutationFn: async (fnOptions) =>
-      await confirmMyExternalCompletionEnrolment({
+      await confirmMyMoocfiCompletionEnrolment({
         ...options,
         ...fnOptions,
         throwOnError: true,
@@ -9182,7 +9637,7 @@ export const confirmMyExternalCompletionEnrolmentMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff`
+ * POST `/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff`
  * - Mints a single-use handoff that signs the caller in on mooc.fi and sends them to `destination`.
  *
  * mooc.fi's backend redeems it through [`crate::controllers::moocfi::outbound_handoffs`], learning the
@@ -10084,6 +10539,32 @@ export const updateExerciseRepositoryMutation = (
   return mutationOptions
 }
 
+/**
+ * POST `/api/v0/main-frontend/exercise-repositories/:id/sync` - Queues a sync of the repository's
+ * exercises from its current contents.
+ */
+export const syncExerciseRepositoryMutation = (
+  options?: Partial<Options<SyncExerciseRepositoryData>>,
+): UseMutationOptions<
+  SyncExerciseRepositoryResponse,
+  DefaultError,
+  Options<SyncExerciseRepositoryData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    SyncExerciseRepositoryResponse,
+    DefaultError,
+    Options<SyncExerciseRepositoryData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await syncExerciseRepository({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
 export const getExerciseServicesQueryKey = (options?: Options<GetExerciseServicesData>) =>
   createQueryKey("getExerciseServices", options)
 
@@ -10348,6 +10829,30 @@ export const getExerciseOptions = (options: Options<GetExerciseData>) =>
         throwOnError: true,
       }),
     queryKey: getExerciseQueryKey(options),
+  })
+
+export const getExerciseAnswerSharesQueryKey = (options: Options<GetExerciseAnswerSharesData>) =>
+  createQueryKey("getExerciseAnswerShares", options)
+
+/**
+ * GET `/api/v0/main-frontend/exercises/:exercise_id/answer-shares` - Lists the live share links of
+ * the exercise's answers, including the pastes students made from the editor, so staff can find them.
+ */
+export const getExerciseAnswerSharesOptions = (options: Options<GetExerciseAnswerSharesData>) =>
+  queryOptions<
+    GetExerciseAnswerSharesResponse,
+    DefaultError,
+    GetExerciseAnswerSharesResponse,
+    ReturnType<typeof getExerciseAnswerSharesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getExerciseAnswerShares({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getExerciseAnswerSharesQueryKey(options),
   })
 
 export const getExerciseAnswersRequiringAttentionQueryKey = (
@@ -11006,6 +11511,35 @@ export const updateGlossaryTermMutation = (
   }
   return mutationOptions
 }
+
+export const getLanguageVersionAiSuggestionsQueryKey = (
+  options: Options<GetLanguageVersionAiSuggestionsData>,
+) => createQueryKey("getLanguageVersionAiSuggestions", options)
+
+/**
+ * GET `/api/v0/main-frontend/language-version-ai-suggestions/:id` - Like the language versions' `/suggestions`, with AI picks from titles, names and content.
+ *
+ * Outside `/courses` so that the ingress can give it a longer timeout: it waits for the AI. When the
+ * AI is unavailable, the heuristic suggestions come back with `ai_status` saying so.
+ */
+export const getLanguageVersionAiSuggestionsOptions = (
+  options: Options<GetLanguageVersionAiSuggestionsData>,
+) =>
+  queryOptions<
+    GetLanguageVersionAiSuggestionsResponse,
+    DefaultError,
+    GetLanguageVersionAiSuggestionsResponse,
+    ReturnType<typeof getLanguageVersionAiSuggestionsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getLanguageVersionAiSuggestions({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getLanguageVersionAiSuggestionsQueryKey(options),
+  })
 
 export const getMyMoocfiCreditRegistrationsQueryKey = (
   options: Options<GetMyMoocfiCreditRegistrationsData>,
@@ -13238,9 +13772,10 @@ export const getSharedSubmissionInfoQueryKey = (options: Options<GetSharedSubmis
  * GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to
  * render a shared submission or ungraded snapshot.
  *
- * The `token` is the unguessable share id minted by the client share endpoint. Login is
- * required, but holding the token is the only capability needed to view the submission —
- * no teacher or course role.
+ * The `token` is the unguessable share id minted by the client share endpoint. Who may open it
+ * follows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff
+ * always; any logged-in user while the student has not passed the exercise; once they have, only
+ * users who have passed it themselves.
  */
 export const getSharedSubmissionInfoOptions = (options: Options<GetSharedSubmissionInfoData>) =>
   queryOptions<

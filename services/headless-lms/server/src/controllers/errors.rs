@@ -22,7 +22,7 @@ Accessible to both authenticated and anonymous users. If the user is logged in, 
         (status = 204, description = "Error recorded successfully")
     )
 )]
-#[instrument(skip(pool, user, payload))]
+#[instrument(skip_all)]
 pub async fn post_error(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,

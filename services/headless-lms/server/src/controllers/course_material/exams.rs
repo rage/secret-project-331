@@ -54,7 +54,7 @@ GET /api/v0/course-material/exams/:id/enrollment
         (status = 200, description = "Exam enrollment", body = Option<ExamEnrollment>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn enrollment(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -87,7 +87,7 @@ POST /api/v0/course-material/exams/:id/enroll
         (status = 200, description = "Enrollment created", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn enroll(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -190,7 +190,7 @@ GET /api/v0/course-material/exams/:id
         (status = 200, description = "Exam data", body = ExamData)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn fetch_exam_for_user(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -245,7 +245,11 @@ pub async fn fetch_exam_for_user(
                     &mut conn, user.id, *exam_id,
                 )
                 .await?;
-                let teacher_grading_decisions = teachers_grading_decisions_list.clone();
+                let teacher_grading_decisions: Vec<_> = teachers_grading_decisions_list
+                    .iter()
+                    .filter(|decision| decision.hidden == Some(false))
+                    .cloned()
+                    .collect();
 
                 let exam_exercises =
                     exercises::get_exercises_by_exam_id(&mut conn, *exam_id).await?;
@@ -415,7 +419,7 @@ Fetches an exam for testing.
         (status = 200, description = "Exam data for testing", body = ExamData)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn fetch_exam_for_testing(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -501,7 +505,7 @@ Used for testing an exam, updates wheter exercise answers are shown.
         (status = 200, description = "Show answers flag updated", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn update_show_exercise_answers(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -532,7 +536,7 @@ Used for testing an exam, resets exercise submissions and restarts the exam time
         (status = 200, description = "Exam progress reset", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn reset_exam_progress(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -567,7 +571,7 @@ Used for marking the students exam as ended in the exam enrollment
         (status = 200, description = "Exam end time updated", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn end_exam_time(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,

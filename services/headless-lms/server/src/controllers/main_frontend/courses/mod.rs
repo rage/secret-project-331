@@ -2,6 +2,7 @@
 
 pub mod chatbots;
 pub mod completion_overview;
+pub mod language_versions;
 pub mod stats;
 pub mod students;
 
@@ -74,6 +75,8 @@ use crate::domain::csv_export::users_export::UsersExportOperation;
 #[openapi(
     paths(
         get_course,
+        get_model_solution_settings,
+        update_model_solution_settings,
         get_course_breadcrumb_info,
         get_all_exercise_statuses_by_course_id,
         get_all_course_module_completions_for_user_by_course_id,
@@ -91,7 +94,6 @@ use crate::domain::csv_export::users_export::UsersExportOperation;
         get_linked_exams,
         get_linkable_exams,
         get_all_exercises_and_count_of_answers_requiring_attention,
-        get_all_course_language_versions,
         create_course_copy,
         get_daily_submission_counts,
         get_daily_user_counts_with_submissions,
@@ -147,6 +149,7 @@ use crate::domain::csv_export::users_export::UsersExportOperation;
     nest(
         (path = "/{course_id}/chatbots", api = chatbots::MainFrontendCourseChatbotsApiDoc),
         (path = "/{course_id}/completion-overview", api = completion_overview::MainFrontendCourseCompletionOverviewApiDoc),
+        (path = "/{course_id}/language-versions", api = language_versions::MainFrontendCourseLanguageVersionsApiDoc),
         (path = "/{course_id}/stats", api = stats::MainFrontendCourseStatsApiDoc),
         (path = "/{course_id}/students", api = students::MainFrontendCourseStudentsApiDoc)
     )
@@ -168,7 +171,7 @@ GET `/api/v0/main-frontend/courses/:course_id` - Get course.
         (status = 200, description = "Course", body = Course)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -195,7 +198,7 @@ GET `/api/v0/main-frontend/courses/:course_id/breadcrumb-info` - Get information
         (status = 200, description = "Course breadcrumb information", body = CourseBreadcrumbInfo)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_breadcrumb_info(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -224,7 +227,7 @@ GET `/api/v0/main-frontend/courses/:course_id/status-for-all-exercises/:user_id`
         (status = 200, description = "Exercise statuses for course user", body = [ExerciseStatusSummaryForUser])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_all_exercise_statuses_by_course_id(
     params: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -262,7 +265,7 @@ GET `/api/v0/main-frontend/courses/:course_id/course-module-completions/:user_id
         (status = 200, description = "Course module completions for course user", body = [CourseModuleCompletion])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_all_course_module_completions_for_user_by_course_id(
     params: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -379,7 +382,7 @@ GET `/api/v0/main-frontend/courses/:course_id/progress/:user_id` - Returns user 
         (status = 200, description = "User progress for course", body = [UserCourseProgress])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_user_progress_for_course(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -405,6 +408,73 @@ async fn get_user_progress_for_course(
 }
 
 /**
+GET `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - When the course reveals
+model solutions to students who have neither solved the exercise nor used up its tries.
+*/
+#[utoipa::path(
+    get,
+    path = "/{course_id}/model-solution-settings",
+    operation_id = "getCourseModelSolutionSettings",
+    tag = "courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    responses(
+        (status = 200, description = "The course's model solution settings", body = models::course_model_solution_settings::CourseModelSolutionSettings)
+    )
+)]
+#[instrument(skip_all, fields(course_id = ?course_id))]
+async fn get_model_solution_settings(
+    course_id: web::Path<Uuid>,
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+) -> ControllerResult<web::Json<models::course_model_solution_settings::CourseModelSolutionSettings>>
+{
+    let mut conn = pool.acquire().await?;
+    let token = authorize(
+        &mut conn,
+        Act::Teach,
+        Some(user.id),
+        Res::Course(*course_id),
+    )
+    .await?;
+    let settings = models::course_model_solution_settings::get(&mut conn, *course_id).await?;
+    token.authorized_ok(web::Json(settings))
+}
+
+/**
+PUT `/api/v0/main-frontend/courses/:course_id/model-solution-settings` - Sets when the course reveals
+model solutions to every student.
+*/
+#[utoipa::path(
+    put,
+    path = "/{course_id}/model-solution-settings",
+    operation_id = "updateCourseModelSolutionSettings",
+    tag = "courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    request_body = models::course_model_solution_settings::CourseModelSolutionSettings,
+    responses(
+        (status = 200, description = "The stored model solution settings", body = models::course_model_solution_settings::CourseModelSolutionSettings)
+    )
+)]
+#[instrument(skip_all, fields(course_id = ?course_id))]
+async fn update_model_solution_settings(
+    course_id: web::Path<Uuid>,
+    settings: web::Json<models::course_model_solution_settings::CourseModelSolutionSettings>,
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+) -> ControllerResult<web::Json<models::course_model_solution_settings::CourseModelSolutionSettings>>
+{
+    let mut conn = pool.acquire().await?;
+    let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
+    let settings =
+        models::course_model_solution_settings::upsert(&mut conn, *course_id, &settings).await?;
+    token.authorized_ok(web::Json(settings))
+}
+
+/**
 GET `/api/v0/main-frontend/courses/:course_id/user-settings/:user_id` - Get current course settings for a specific user.
 */
 #[utoipa::path(
@@ -420,7 +490,7 @@ GET `/api/v0/main-frontend/courses/:course_id/user-settings/:user_id` - Get curr
         (status = 200, description = "User course settings", body = Option<UserCourseSettings>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_user_course_settings(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -455,7 +525,7 @@ Reprocesses all module completions for the given course instance. Only available
         (status = 200, description = "Course completions reprocessed", body = bool)
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_reprocess_module_completions(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -493,7 +563,7 @@ Content-Type: application/json
         (status = 200, description = "Created course", body = Course)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(request_id = ?request_id))]
 async fn post_new_course(
     request_id: RequestId,
     pool: web::Data<PgPool>,
@@ -578,7 +648,7 @@ Content-Type: application/json
         (status = 200, description = "Updated course", body = Course)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn update_course(
     payload: web::Json<CourseUpdate>,
     app_conf: web::Data<ApplicationConfiguration>,
@@ -622,7 +692,7 @@ DELETE `/api/v0/main-frontend/courses/:course_id` - Delete a course.
         (status = 200, description = "Deleted course", body = serde_json::Value)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn delete_course(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -699,7 +769,7 @@ GET `/api/v0/main-frontend/courses/:course_id/structure` - Returns the structure
         (status = 200, description = "Course structure", body = CourseStructure)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_structure(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -756,7 +826,7 @@ BINARY_DATA
         (status = 200, description = "Uploaded media result", body = UploadResult)
     )
 )]
-#[instrument(skip(payload, request, pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn add_media_for_course(
     course_id: web::Path<Uuid>,
     payload: Multipart,
@@ -798,7 +868,7 @@ GET `/api/v0/main-frontend/courses/:id/exercises` - Returns all exercises for th
         (status = 200, description = "Exercises for course", body = [Exercise])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_all_exercises(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -838,7 +908,7 @@ GET `/api/v0/main-frontend/courses/:id/exams` - Returns the exams linked to the 
         (status = 200, description = "Exams linked to the course", body = [LinkedExam])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_linked_exams(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -897,7 +967,7 @@ GET `/api/v0/main-frontend/courses/:id/linkable-exams` - Returns the exams of th
         (status = 200, description = "Exams the user can link to the course", body = [LinkableExam])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_linkable_exams(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -966,7 +1036,7 @@ GET `/api/v0/main-frontend/courses/:id/exercises-and-count-of-answers-requiring-
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_all_exercises_and_count_of_answers_requiring_attention(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -977,44 +1047,6 @@ async fn get_all_exercises_and_count_of_answers_requiring_attention(
     let _exercises = models::exercises::get_exercises_by_course_id(&mut conn, *course_id).await?;
     let count_of_answers_requiring_attention = models::exercise_slide_submissions::get_count_of_answers_requiring_attention_in_exercise_by_course_id(&mut conn, *course_id).await?;
     token.authorized_ok(web::Json(count_of_answers_requiring_attention))
-}
-
-/**
-GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language versions of the same course.
-
-# Example
-
-Request:
-```http
-GET /api/v0/main-frontend/courses/fd484707-25b6-4c51-a4ff-32d8259e3e47/language-versions HTTP/1.1
-Content-Type: application/json
-```
-*/
-#[utoipa::path(
-    get,
-    path = "/{course_id}/language-versions",
-    operation_id = "getCourseLanguageVersions",
-    tag = "courses",
-    params(
-        ("course_id" = Uuid, Path, description = "Course id")
-    ),
-    responses(
-        (status = 200, description = "Course language versions", body = [Course])
-    )
-)]
-#[instrument(skip(pool))]
-async fn get_all_course_language_versions(
-    pool: web::Data<PgPool>,
-    course_id: web::Path<Uuid>,
-    user: AuthUser,
-) -> ControllerResult<web::Json<Vec<Course>>> {
-    let mut conn = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
-    let course = models::courses::get_course(&mut conn, *course_id).await?;
-    let language_versions =
-        models::courses::get_all_language_versions_of_course(&mut conn, &course).await?;
-
-    token.authorized_ok(web::Json(language_versions))
 }
 
 #[derive(Deserialize, Debug, utoipa::ToSchema)]
@@ -1094,7 +1126,7 @@ Content-Type: application/json
         (status = 200, description = "Created course copy", body = Course)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn create_course_copy(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1195,7 +1227,7 @@ GET `/api/v0/main-frontend/courses/:id/daily-submission-counts` - Returns submis
         (status = 200, description = "Course daily submission counts", body = [ExerciseSlideSubmissionCount])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_daily_submission_counts(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1232,7 +1264,7 @@ GET `/api/v0/main-frontend/courses/:id/daily-users-who-have-submitted-something`
         (status = 200, description = "Course daily user submission counts", body = [ExerciseSlideSubmissionCount])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_daily_user_counts_with_submissions(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1270,7 +1302,7 @@ GET `/api/v0/main-frontend/courses/:id/weekday-hour-submission-counts` - Returns
         (status = 200, description = "Course weekday and hour submission counts", body = [ExerciseSlideSubmissionCountByWeekAndHour])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_weekday_hour_submission_counts(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1308,7 +1340,7 @@ GET `/api/v0/main-frontend/courses/:id/submission-counts-by-exercise` - Returns 
         (status = 200, description = "Course submission counts by exercise", body = [ExerciseSlideSubmissionCountByExercise])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_submission_counts_by_exercise(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1346,7 +1378,7 @@ GET `/api/v0/main-frontend/courses/:id/course-instances` - Returns all course in
         (status = 200, description = "Course instances", body = [CourseInstance])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_instances(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1399,7 +1431,7 @@ GET `/api/v0/main-frontend/courses/:id/feedback?read=true` - Returns feedback fo
         (status = 200, description = "Feedback for the course", body = [Feedback])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn get_feedback(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1452,7 +1484,7 @@ GET `/api/v0/main-frontend/courses/:id/feedback-count` - Returns the amount of f
         (status = 200, description = "Feedback and edit proposal counts for the course", body = FeedbackEditProposalCounts)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn get_feedback_edit_proposals_count(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1499,7 +1531,7 @@ GET `/api/v0/main-frontend/courses/:id/feedback-categories` - Returns all the fe
         (status = 200, description = "All feedback categories used in feedback for the course", body = Vec<FeedbackCategory>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn get_feedback_categories(
     course_id: web::Path<Uuid>,
     read: web::Query<GetFeedbackCategoriesQuery>,
@@ -1535,7 +1567,7 @@ POST `/api/v0/main-frontend/courses/:id/new-course-instance`
         (status = 200, description = "Created course instance id", body = Uuid)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn new_course_instance(
     form: web::Json<CourseInstanceForm>,
     course_id: web::Path<Uuid>,
@@ -1560,7 +1592,7 @@ async fn new_course_instance(
     token.authorized_ok(web::Json(ci.id))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/glossary",
@@ -1589,7 +1621,7 @@ pub(crate) async fn glossary(
 
 // unused?
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn _new_term(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -1602,7 +1634,7 @@ async fn _new_term(
     token.authorized_ok(web::Json(glossary))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     post,
     path = "/{course_id}/glossary",
@@ -1647,7 +1679,7 @@ GET `/api/v0/main-frontend/courses/:id/course-users-counts-by-exercise` - Return
         (status = 200, description = "Course users counts by exercise", body = [ExerciseUserCounts])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn get_course_users_counts_by_exercise(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1690,7 +1722,7 @@ Creates redirects if url_path changes.
         (status = 200, description = "Course page ordering updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn post_new_page_ordering(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1724,7 +1756,7 @@ Creates redirects if url_path changes.
         (status = 200, description = "Course chapter ordering updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn post_new_chapter_ordering(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1752,7 +1784,7 @@ pub async fn post_new_chapter_ordering(
         (status = 200, description = "Course references", body = [MaterialReference])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_material_references_by_course_id(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1779,7 +1811,7 @@ async fn get_material_references_by_course_id(
         (status = 200, description = "Course references created")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn insert_material_references(
     course_id: web::Path<Uuid>,
     payload: web::Json<Vec<NewMaterialReference>>,
@@ -1808,7 +1840,7 @@ async fn insert_material_references(
         (status = 200, description = "Course reference updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn update_material_reference(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -1842,7 +1874,7 @@ async fn update_material_reference(
         (status = 200, description = "Course reference deleted")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn delete_material_reference_by_id(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -1871,7 +1903,7 @@ async fn delete_material_reference_by_id(
         (status = 400, description = "A module or chapter is not in the course, or a completion registration link is not https")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn update_modules(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -1942,7 +1974,7 @@ Updates reviews received for all the students in the peer review queue for a spe
         (status = 200, description = "Peer review queue updated", body = bool)
     )
 )]
-#[instrument(skip(pool, user))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_update_peer_review_queue_reviews_received(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -1974,7 +2006,7 @@ gets SCV of course exercise submissions
         (status = 200, description = "Course submissions CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn submission_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2028,7 +2060,7 @@ gets SCV of user details for all users having submitted an exercise in the cours
         (status = 200, description = "Course user details CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn user_details_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2078,7 +2110,7 @@ gets SCV all exercise-tasks' private specs in course
         (status = 200, description = "Course exercise tasks CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn exercise_tasks_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2128,7 +2160,7 @@ gets SCV course instances for course
         (status = 200, description = "Course instances CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn course_instances_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2178,7 +2210,7 @@ gets SCV course specific research form questions and user answers for course
         (status = 200, description = "Course user consents CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn course_consent_form_answers_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2228,7 +2260,7 @@ gets CSV for course specific user exercise states
         (status = 200, description = "Course user exercise states CSV", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn user_exercise_states_export(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2553,7 +2585,7 @@ pub struct GetSuspectedCheatersQuery {
         (status = 200, description = "Suspected cheaters for course", body = [SuspectedCheaters])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_all_suspected_cheaters(
     user: AuthUser,
     params: web::Path<Uuid>,
@@ -2590,7 +2622,7 @@ async fn get_all_suspected_cheaters(
         (status = 200, description = "Number of suspected cheaters awaiting review", body = i64, content_type = "application/json")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_flagged_suspected_cheaters_count(
     user: AuthUser,
     params: web::Path<Uuid>,
@@ -2626,7 +2658,7 @@ async fn get_flagged_suspected_cheaters_count(
         (status = 200, description = "Course thresholds", body = Vec<CourseModuleThresholdInfo>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_all_thresholds(
     user: AuthUser,
     params: web::Path<Uuid>,
@@ -2659,7 +2691,7 @@ async fn get_all_thresholds(
         (status = 200, description = "Suspicion dismissed")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn teacher_dismiss_suspected_cheater(
     user: AuthUser,
     path: web::Path<(Uuid, Uuid)>,
@@ -2693,7 +2725,7 @@ async fn teacher_dismiss_suspected_cheater(
         (status = 200, description = "Cheating confirmed")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn teacher_confirm_suspected_cheater(
     user: AuthUser,
     path: web::Path<(Uuid, Uuid)>,
@@ -2752,7 +2784,7 @@ POST /courses/:course_id/join-course-with-join-code - Adds the user to join_code
         (status = 200, description = "Joined course id", body = Uuid)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn add_user_to_course_with_join_code(
     course_id: web::Path<Uuid>,
     payload: web::Json<JoinCourseWithJoinCodePayload>,
@@ -2784,7 +2816,7 @@ async fn add_user_to_course_with_join_code(
         (status = 200, description = "Course join code set")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn set_join_code_for_course(
     id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2824,10 +2856,10 @@ GET /courses/join/:join_code - Gets the course related to join code
         (status = 200, description = "Course for join code", body = Course)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_course_with_join_code(
     join_code: web::Path<String>,
-    user: AuthUser,
+    _user: AuthUser,
     pool: web::Data<PgPool>,
 ) -> ControllerResult<web::Json<Course>> {
     let mut conn = pool.acquire().await?;
@@ -2854,7 +2886,7 @@ async fn get_course_with_join_code(
         (status = 200, description = "Partners block", body = serde_json::Value)
     )
 )]
-#[instrument(skip(payload, pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn post_partners_block(
     path: web::Path<Uuid>,
     payload: web::Json<Option<serde_json::Value>>,
@@ -2888,7 +2920,7 @@ GET /courses/:course_id/partners_blocks - Gets a partners block related to a cou
         (status = 200, description = "Partners block", body = serde_json::Value)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_partners_block(
     path: web::Path<Uuid>,
     user: AuthUser,
@@ -2930,7 +2962,7 @@ DELETE `/api/v0/main-frontend/courses/:course_id` - Delete a partners block in a
         (status = 200, description = "Deleted partners block", body = serde_json::Value)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn delete_partners_block(
     path: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -2968,7 +3000,7 @@ Returns LLM generated descriptions for a course based on information from Sisu A
         (status = 200, description = "Sisu course LLM descriptions", body = SisuDescriptionResponse)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_sisu_course_llm_descriptions(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -3029,7 +3061,7 @@ POST `/api/v0/main-frontend/courses/:course_id/update-metadata` - Update metadat
         (status = 200, description = "Updated metadata", body = CourseMetadata)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn update_metadata(
     payload: web::Json<CourseMetadataUpdate>,
     app_conf: web::Data<ApplicationConfiguration>,
@@ -3068,7 +3100,7 @@ get `/api/v0/main-frontend/courses/:course_id/get-course-prerequisites` - Get co
         (status = 200, description = "Course prerequisites", body = Vec<CoursePrerequisite>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_prerequisites(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -3098,7 +3130,7 @@ get `/api/v0/main-frontend/courses/:course_id/get-course-audiences` - Get course
         (status = 200, description = "Course audiences", body = Vec<CourseAudience>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_audiences(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -3127,7 +3159,7 @@ get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course 
         (status = 200, description = "Course metadata", body = CompleteCourseMetadata)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_metadata(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -3153,7 +3185,7 @@ Returns all courses.
         (status = 200, description = "All courses", body = Vec<Course>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_all_courses(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -3179,7 +3211,18 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
                 .configure(completion_overview::_add_routes),
         )
         .service(web::scope("/{course_id}/students").configure(students::_add_routes))
+        .service(
+            web::scope("/{course_id}/language-versions").configure(language_versions::_add_routes),
+        )
         .route("/{course_id}", web::get().to(get_course))
+        .route(
+            "/{course_id}/model-solution-settings",
+            web::get().to(get_model_solution_settings),
+        )
+        .route(
+            "/{course_id}/model-solution-settings",
+            web::put().to(update_model_solution_settings),
+        )
         .route("", web::post().to(post_new_course))
         .route("/{course_id}", web::put().to(update_course))
         .route("/{course_id}", web::delete().to(delete_course))
@@ -3220,10 +3263,6 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/{course_id}/structure",
             web::get().to(get_course_structure),
-        )
-        .route(
-            "/{course_id}/language-versions",
-            web::get().to(get_all_course_language_versions),
         )
         .route(
             "/{course_id}/create-copy",

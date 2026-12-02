@@ -27,7 +27,7 @@ pub(crate) struct MainFrontendOauthUserInfoApiDoc;
 /// - Returns `sub` always; `first_name`/`last_name` with `profile`; `email` with `email`
 ///
 /// Follows OIDC Core §5.3.
-#[instrument(skip(pool, app_conf, req))]
+#[instrument(skip_all)]
 pub async fn user_info(
     pool: web::Data<sqlx::PgPool>,
     req: actix_web::HttpRequest,

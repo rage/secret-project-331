@@ -40,7 +40,7 @@ pub struct UserDetailsRequest {
 GET `/api/v0/main-frontend/user-details/{course_id}/user/{user_id}` - Find user details by user id with course permission check
 Only returns user details if the user is enrolled in the specified course
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     get,
     path = "/{course_id}/user/{user_id}",
@@ -79,7 +79,7 @@ pub async fn get_user_details(
 POST `/api/v0/main-frontend/user-details/user-by-courses` - Find user details by user id with multi-course permission check
 Returns user details if the user has permission to view user details through any of the specified courses
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/user-by-courses",
@@ -170,7 +170,7 @@ pub async fn get_user_details_by_courses(
 /**
 POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/search-exact",
@@ -203,7 +203,7 @@ pub async fn search_users_exact(
 /**
 POST `/api/v0/main-frontend/user-details/search-fuzzy` - Typo-tolerant search by name or email
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/search-fuzzy",
@@ -270,7 +270,7 @@ pub async fn get_users_by_course_id(
 POST `/api/v0/main-frontend/user-details/bulk-user-details` - Get user details for a list of user IDs with course permission check
 Only returns user details for users who are actually enrolled in the specified course
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/bulk-user-details",
@@ -307,7 +307,7 @@ pub async fn get_bulk_user_details(
 /**
 GET `/api/v0/main-frontend/user-details/user-details-for-user` - Get authenticated user's own details
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/user-details-for-user",
@@ -364,7 +364,7 @@ A new email reaches TMC only once it is verified, through
 [`crate::controllers::main_frontend::email_verification::verify_email_ownership`], unless email
 ownership verification is off.
 */
-#[instrument(skip(pool, app_conf, tmc_client))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/update-user-info",

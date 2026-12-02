@@ -2,7 +2,7 @@ import { test } from "@playwright/test"
 
 import { NO_H1 } from "@/utils/accessibilityCheck"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import { getExerciseTaskFrame } from "../../../utils/iframeLocators"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 
@@ -26,8 +26,7 @@ test.describe("Quizzes vector feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry && (await page.getByText("Try again").isVisible())) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await getExerciseTaskFrame(page, 1).getByLabel("X", { exact: true }).waitFor()
     }
 

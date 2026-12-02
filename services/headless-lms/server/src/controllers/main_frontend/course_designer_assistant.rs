@@ -60,7 +60,7 @@ Whether the assistant can be offered on this plan's pages.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Assistant status", body = CourseDesignerAssistantStatus))
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn get_assistant_status(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -94,7 +94,7 @@ Starts a new conversation about the plan, which becomes the user's current one.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Created conversation", body = ChatbotConversation))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn post_new_conversation(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -141,7 +141,7 @@ none yet.
     params(("plan_id" = Uuid, Path, description = "Plan id")),
     responses((status = 200, description = "Current conversation", body = Option<ChatbotConversationInfo>))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 async fn get_current_conversation(
     plan_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -189,7 +189,7 @@ GET `/api/v0/main-frontend/course-plans/{plan_id}/assistant/conversations/{conve
     ),
     responses((status = 200, description = "Conversation", body = ChatbotConversationInfo))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_conversation_info(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -236,7 +236,7 @@ Sends the user's message and streams the assistant's turn, as the course materia
     )
 )]
 // The payload is not recorded: it carries what the user wrote.
-#[instrument(skip(pool, cache, app_conf, payload))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn post_send_message(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -293,7 +293,7 @@ streams the resumed turn, as the course material chatbot's `tool-response` does.
         )
     )
 )]
-#[instrument(skip(pool, cache, app_conf, payload, tmc_client))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn post_tool_response(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,

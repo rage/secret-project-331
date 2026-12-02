@@ -73,7 +73,7 @@ test.describe("An exercise that has self review but no peer review works", () =>
       await getExerciseTaskFrame(student1Page, 1).getByRole("button", { name: "cargo" }).click()
       await student1Page.getByRole("button", { name: "Submit" }).click()
       await getExerciseTaskFrame(student1Page, 1).getByText("Your answer was correct.").waitFor()
-      await student1Page.getByRole("button", { name: "Start self review" }).click()
+      await student1Page.getByRole("button", { name: "Start self-review" }).click()
       await student1Page.getByText("In this review, you have to do x.").waitFor()
       await student1Page
         .getByRole("textbox", { name: "General feedback" })

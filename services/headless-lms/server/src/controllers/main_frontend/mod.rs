@@ -69,6 +69,7 @@ use utoipa::OpenApi;
         (path = "/course-credit-registrations", api = course_credit_registrations::MainFrontendCourseCreditRegistrationsApiDoc),
         (path = "/course-plans", api = course_designer::MainFrontendCourseDesignerApiDoc),
         (path = "/course-plans/{plan_id}/assistant", api = course_designer_assistant::MainFrontendCourseDesignerAssistantApiDoc),
+        (path = "/course-plan-courses", api = course_designer::MainFrontendCoursePlanCoursesApiDoc),
         (path = "/course-instances", api = course_instances::MainFrontendCourseInstancesApiDoc),
         (path = "/course-modules", api = course_modules::MainFrontendCourseModulesApiDoc),
         (path = "/courses", api = courses::MainFrontendCoursesApiDoc),
@@ -84,6 +85,7 @@ use utoipa::OpenApi;
         (path = "/feedback", api = feedback::MainFrontendFeedbackApiDoc),
         (path = "/global-stats", api = global_stats::MainFrontendGlobalStatsApiDoc),
         (path = "/glossary", api = glossary::MainFrontendGlossaryApiDoc),
+        (path = "/language-version-ai-suggestions", api = courses::language_versions::MainFrontendLanguageVersionAiSuggestionsApiDoc),
         (path = "/moocfi-credit-registrations", api = moocfi_credit_registrations::MainFrontendMoocfiCreditRegistrationsApiDoc),
         (path = "/moocfi-handoffs", api = moocfi_handoffs::MainFrontendMoocfiHandoffsApiDoc),
         (path = "/oauth", api = oauth::MainFrontendOauthApiDoc),
@@ -125,6 +127,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
                 .configure(course_designer_assistant::_add_routes),
         )
         .service(web::scope("/course-plans").configure(course_designer::_add_routes))
+        .service(
+            web::scope("/course-plan-courses")
+                .configure(course_designer::_add_course_creation_routes),
+        )
         .service(web::scope("/course-modules").configure(course_modules::_add_routes))
         .service(web::scope("/courses").configure(courses::_add_routes))
         .service(
@@ -149,6 +155,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .service(web::scope("/users").configure(users::_add_routes))
         .service(web::scope("/exams").configure(exams::_add_routes))
         .service(web::scope("/glossary").configure(glossary::_add_routes))
+        .service(
+            web::scope("/language-version-ai-suggestions")
+                .configure(courses::language_versions::_add_ai_suggestion_routes),
+        )
         .service(web::scope("/roles").configure(roles::_add_routes))
         .service(web::scope("/exercise-repositories").configure(exercise_repositories::_add_routes))
         .service(web::scope("/regradings").configure(regradings::_add_routes))

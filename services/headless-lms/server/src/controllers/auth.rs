@@ -75,7 +75,7 @@ POST `/api/v0/auth/authorize` checks whether user can perform specified action o
         (status = 200, description = "Whether the action is allowed for the current user", body = bool)
     )
 )]
-#[instrument(skip(pool, payload,))]
+#[instrument(skip_all)]
 pub async fn authorize_action_on_resource(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -147,7 +147,7 @@ Content-Type: application/json
         (status = 400, description = "Cannot sign up (e.g. already signed in or validation error)")
     )
 )]
-#[instrument(skip(session, pool, payload, app_conf))]
+#[instrument(skip_all)]
 pub async fn signup(
     session: Session,
     payload: web::Json<CreateAccountDetails>,
@@ -342,7 +342,7 @@ the format the ALTCHA widget fetches.
         (status = 200, description = "A signed ALTCHA challenge", body = serde_json::Value)
     )
 )]
-#[instrument]
+#[instrument(skip_all)]
 pub async fn altcha_challenge(
     query: web::Query<AltchaChallengeQuery>,
 ) -> ControllerResult<HttpResponse> {
@@ -485,7 +485,7 @@ Returns booleans for the authorizations in the same order as the input.
         (status = 200, description = "Authorization result for each input action, in order", body = Vec<bool>)
     )
 )]
-#[instrument(skip(pool, payload,))]
+#[instrument(skip_all)]
 pub async fn authorize_multiple_actions_on_resources(
     pool: web::Data<PgPool>,
     user: Option<AuthUser>,
@@ -537,7 +537,7 @@ Returns LoginResponse indicating success, email verification required, or failur
         (status = 200, description = "Login outcome", body = LoginResponse)
     )
 )]
-#[instrument(skip(session, pool, client, payload, app_conf, tmc_client))]
+#[instrument(skip_all)]
 pub async fn login(
     session: Session,
     pool: web::Data<PgPool>,
@@ -749,7 +749,7 @@ POST `/api/v0/auth/logout` Logs out.
     operation_id = "postAuthLogout",
     responses((status = 200, description = "Session cleared"))
 )]
-#[instrument(skip(session))]
+#[instrument(skip_all)]
 #[allow(clippy::async_yields_async)]
 pub async fn logout(session: Session) -> HttpResponse {
     authentication::forget(&session);
@@ -768,7 +768,7 @@ GET `/api/v0/auth/logged-in` Returns the current user's login status.
         (status = 200, description = "True when an authenticated session exists", body = bool)
     )
 )]
-#[instrument(skip(session))]
+#[instrument(skip_all)]
 pub async fn logged_in(session: Session, pool: web::Data<PgPool>) -> web::Json<bool> {
     let logged_in = authentication::has_auth_user_session(&session, pool).await;
     web::Json(logged_in)
@@ -798,7 +798,7 @@ GET `/api/v0/auth/user-info` Returns the current user's info.
         (status = 200, description = "Profile when signed in; null when anonymous", body = Option<UserInfo>)
     )
 )]
-#[instrument(skip(auth_user, pool))]
+#[instrument(skip_all)]
 pub async fn user_info(
     auth_user: Option<AuthUser>,
     pool: web::Data<PgPool>,
@@ -854,7 +854,7 @@ POST `/api/v0/auth/send-email-code` If users password is correct, sends a code t
         (status = 200, description = "What the request did", body = SendDeleteUserEmailCodeResult)
     )
 )]
-#[instrument(skip(pool, payload, auth_user, app_conf))]
+#[instrument(skip_all)]
 pub async fn send_delete_user_email_code(
     auth_user: AuthUser,
     pool: web::Data<PgPool>,
@@ -1048,7 +1048,7 @@ POST `/api/v0/auth/delete-user-account` If users single-use code is correct then
         (status = 200, description = "Outcome of submitting the code", body = DeleteUserAccountResult)
     )
 )]
-#[instrument(skip(pool, payload, auth_user, session, cache, app_conf))]
+#[instrument(skip_all)]
 pub async fn delete_user_account(
     auth_user: AuthUser,
     pool: web::Data<PgPool>,
@@ -1266,7 +1266,7 @@ POST `/api/v0/auth/verify-email` Verifies email verification code and completes 
         (status = 200, description = "Whether verification succeeded", body = bool)
     )
 )]
-#[instrument(skip(req, session, pool, ip_to_country_mapper, payload))]
+#[instrument(skip_all)]
 pub async fn verify_email(
     req: HttpRequest,
     session: Session,
@@ -1424,7 +1424,7 @@ enforces it.
         (status = 200, description = "Whether the session needs confirming", body = SessionStatus)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf))]
+#[instrument(skip_all)]
 pub async fn session_status(
     req: HttpRequest,
     user: Option<AuthUser>,
@@ -1499,7 +1499,7 @@ session, when [`session_status`] asks for one and no usable code is out already.
         (status = 200, description = "What the request did", body = SessionEmailCodeResult)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf, payload))]
+#[instrument(skip_all)]
 pub async fn send_session_email_code(
     req: HttpRequest,
     user: AuthUser,
@@ -1573,7 +1573,7 @@ this browser and network for the signed-in user.
         (status = 200, description = "Outcome of submitting the code", body = SessionVerifyResult)
     )
 )]
-#[instrument(skip(req, pool, ip_to_country_mapper, app_conf, payload))]
+#[instrument(skip_all)]
 pub async fn verify_session(
     req: HttpRequest,
     user: AuthUser,
@@ -1696,7 +1696,11 @@ pub fn changes_session(path: &str) -> bool {
 }
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {
-    cfg.service(
+    cfg.route(
+        "/signup",
+        web::post().to(domain::removed_routes::log_removed_route_request),
+    )
+    .service(
         web::resource("/create-account")
             .wrap(RateLimit::new(RateLimitConfig {
                 per_minute: Some(15),

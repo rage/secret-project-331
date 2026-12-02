@@ -12,6 +12,10 @@ const headerCss = css`
   padding: var(--space-3) var(--space-4);
   background: var(--color-clear-100);
   border-bottom: 1px solid var(--color-clear-400);
+
+  @media (max-width: 479.98px) {
+    padding-inline: var(--space-3);
+  }
 `
 
 const titleCss = css`
@@ -26,6 +30,10 @@ const bodyCss = css`
 
   &:empty {
     display: none;
+  }
+
+  @media (max-width: 479.98px) {
+    padding: var(--space-3);
   }
 `
 

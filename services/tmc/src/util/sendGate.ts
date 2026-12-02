@@ -3,8 +3,11 @@ import isEqual from "lodash/isEqual"
 import { getBrowserTestAdapter } from "@/components/AnswerBrowserExercise/browserTest"
 import type { AnswerExerciseState, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
-/** How a browser test run ended: "inconclusive" when it produced no test results at all. */
-export type BrowserTestOutcome = "passed" | "failed" | "inconclusive"
+/**
+ * How a browser test run ended: "inconclusive" when it produced no test results at all for a
+ * reason that is not the student's code, "timed-out" when the tests did not finish in time.
+ */
+export type BrowserTestOutcome = "passed" | "failed" | "timed-out" | "inconclusive"
 
 /** The latest browser test run: the files it tested and how it ended. */
 export interface BrowserTestRun {
@@ -16,7 +19,7 @@ export interface BrowserTestRun {
  * Whether the editor's current files may be sent: "open", or why not yet. Only the browser tests
  * gate sending; the archive upload is checked separately.
  */
-export type SendGateStatus = "open" | "untested" | "tests-failed"
+export type SendGateStatus = "open" | "untested" | "tests-failed" | "timed-out"
 
 /** Whether `publicSpec` has browser tests that can run on the file at `filepath`. */
 export function hasRunnableBrowserTest(
@@ -38,7 +41,8 @@ export function hasRunnableBrowserTest(
 
 /**
  * Sending needs the browser tests to pass on exactly the files being sent, or the student's choice
- * to send them anyway. A run that produced no results does not block: the server still grades.
+ * to send them anyway. A timeout blocks like failed tests, since it usually means an infinite loop;
+ * a run that produced no results for any other reason does not block: the server still grades.
  */
 export function sendGateStatus(state: AnswerExerciseState): SendGateStatus {
   if (!hasRunnableBrowserTest(state.public_spec, state.editor_files[0]?.filepath)) {
@@ -51,5 +55,9 @@ export function sendGateStatus(state: AnswerExerciseState): SendGateStatus {
   if (run === null || !isEqual(run.files, state.editor_files)) {
     return "untested"
   }
-  return run.outcome === "failed" ? "tests-failed" : "open"
+  return run.outcome === "failed"
+    ? "tests-failed"
+    : run.outcome === "timed-out"
+      ? "timed-out"
+      : "open"
 }

@@ -45,6 +45,7 @@ const answerState = (uploadedArchiveId: string | null): AnswerExerciseState => (
   previous_submission: null,
   browser_test_run: null,
   send_anyway_files: null,
+  activity: null,
 })
 
 /** Returns the key, so assertions name the message rather than its wording. */
@@ -121,11 +122,88 @@ describe("currentStateMessage", () => {
       })
     })
 
+    it("blocks a timed-out run like failed tests, until the student sends it anyway", () => {
+      const timedOut = tested({ browser_test_run: { files, outcome: "timed-out" } })
+      expect(currentStateMessage(timedOut, t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-timed-out"],
+      })
+      expect(currentStateMessage({ ...timedOut, send_anyway_files: files }, t)).toMatchObject({
+        valid: true,
+      })
+    })
+
+    it("says what to wait for while the editor loads, a program runs or tests run", () => {
+      for (const [activity, reason] of [
+        ["editor-loading", "send-blocked-editor-loading"],
+        ["running", "send-blocked-running"],
+        ["testing", "send-blocked-testing"],
+      ] as const) {
+        expect(currentStateMessage(tested({ activity }), t)).toMatchObject({
+          valid: false,
+          validityMessages: [reason],
+        })
+      }
+      const failed = tested({ browser_test_run: { files, outcome: "failed" } })
+      expect(currentStateMessage({ ...failed, activity: "testing" }, t)).toMatchObject({
+        validityMessages: ["send-blocked-testing"],
+      })
+    })
+
+    it("does not block passed code while the student runs it", () => {
+      const passed = tested({ browser_test_run: { files, outcome: "passed" } })
+      expect(currentStateMessage({ ...passed, activity: "running" }, t)).toMatchObject({
+        valid: true,
+      })
+    })
+
+    it("asks for the answer to be saved again after a failed save", () => {
+      const passed = tested({ browser_test_run: { files, outcome: "passed" } })
+      expect(currentStateMessage(passed, t, "save")).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-save-failed"],
+      })
+    })
+
     it("does not wait for tests that cannot run on a notebook", () => {
       const notebook = [{ filepath: "src/main.ipynb", contents: "{}" }]
       expect(
         currentStateMessage(tested({ editor_files: notebook, starting_files: notebook }), t),
       ).toMatchObject({ valid: true })
+    })
+  })
+
+  it("reports a failed load before there is an answer, so the parent does not ask for one", () => {
+    expect(currentStateMessage(null, t, "load")).toEqual({
+      message: "current-state",
+      data: null,
+      valid: false,
+      validityMessages: ["send-blocked-load-failed"],
+    })
+    expect(currentStateMessage(null, t)).toBeNull()
+  })
+
+  it("says an answer without files cannot be sent until the exercise is fixed", () => {
+    expect(currentStateMessage({ ...answerState(null), editor_files: [] }, t)).toMatchObject({
+      valid: false,
+      validityMessages: ["send-blocked-no-files"],
+    })
+  })
+
+  it("never sends a Visual Studio Code answer from the page, even with a previous archive", () => {
+    expect(
+      currentStateMessage(
+        {
+          ...answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"),
+          public_spec: EDITOR_PUBLIC_SPEC,
+        },
+        t,
+      ),
+    ).toEqual({
+      message: "current-state",
+      data: null,
+      valid: false,
+      validityMessages: ["send-blocked-vscode"],
     })
   })
 
@@ -185,6 +263,7 @@ describe("currentStateMessage", () => {
           exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
           grading: null,
           submitted_files: [],
+          submitted_files_status: "unreadable",
           submitted_archive_url: null,
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,
@@ -263,27 +342,45 @@ const PREVIOUS_ARCHIVE: AnswerFileRef = {
 }
 
 describe("useIframeProtocol", () => {
-  it("posts a valid answer naming the previous submission's archive when one is seeded", async () => {
-    renderHook(() => useIframeProtocol())
-    const host = connectAsHost()
+  it("posts a Visual Studio Code answer as one sent from there, with or without a previous one", async () => {
+    for (const previous of [[PREVIOUS_ARCHIVE], []]) {
+      renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
 
-    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+      await act(() => host.postAndSettle(setStateMessage(previous)))
 
-    expect(host.received.at(-1)).toEqual({
-      message: "current-state",
-      data: null,
-      files: [PREVIOUS_ARCHIVE.id],
-      valid: true,
-    })
+      // i18next is not initialised here; the reason keys are checked in the currentStateMessage tests.
+      expect(host.received.at(-1)).toEqual({
+        message: "current-state",
+        data: null,
+        valid: false,
+        validityMessages: [undefined],
+      })
+    }
   })
 
-  it("posts an invalid answer when there is no previous submission to seed from", async () => {
-    renderHook(() => useIframeProtocol())
-    const host = connectAsHost()
+  it("posts the reason when the answer's files cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
 
-    await act(() => host.postAndSettle(setStateMessage([])))
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
 
-    expect(host.received.at(-1)).toEqual({ message: "current-state", data: null, valid: false })
+      await waitFor(() => expect(result.current.archiveError).toBe("load"))
+      // i18next is not initialised here; the reason keys are checked in the currentStateMessage tests.
+      expect(host.received.at(-1)).toEqual({
+        message: "current-state",
+        data: null,
+        valid: false,
+        validityMessages: [undefined],
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it("shows the load error instead of the graded answer when the answer to retry cannot be read", async () => {

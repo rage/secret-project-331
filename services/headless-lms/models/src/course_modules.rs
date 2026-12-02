@@ -295,6 +295,10 @@ pub struct NewModule {
     exam_location_description: Option<String>,
     completion_registration_link_override: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
+    /// Percentage of a chapter's points needed to open the chapters after it; the base module's
+    /// when absent. Per-chapter completion percentages travel in `completion_policy`.
+    #[serde(default)]
+    chapter_unlock_points_percentage: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -309,6 +313,11 @@ pub struct ModifiedModule {
     exam_location_description: Option<String>,
     completion_registration_link_override: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
+    /// Percentage of a chapter's points needed to open the chapters after it; `null` removes the
+    /// requirement, so it must be sent back unchanged to keep it. Per-chapter completion
+    /// percentages travel in `completion_policy`.
+    #[schema(required = true)]
+    chapter_unlock_points_percentage: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -1219,6 +1228,14 @@ pub struct CourseModuleCompletionSetup {
     /// returns thresholds for.
     pub automatic_completion_number_of_points_treshold: Option<i32>,
     pub automatic_completion_number_of_exercises_attempted_treshold: Option<i32>,
+    pub requirement_scope: RequirementScope,
+    /// Stored for every method, but only meaningful for per-chapter modules whose method has
+    /// thresholds.
+    pub chapter_points_percentage_threshold: Option<i32>,
+    pub chapter_exercises_attempted_percentage_threshold: Option<i32>,
+    pub chapter_unlock_points_percentage: Option<i32>,
+    /// Non-deleted chapters of the module with at least one non-deleted exercise.
+    pub chapters_with_exercises: i64,
     pub exam_requirement: ExamRequirement,
     pub credit_registration_route: CreditRegistrationRoute,
     pub uh_course_code: Option<String>,
@@ -1245,6 +1262,22 @@ SELECT cm.id,
   cm.completion_method,
   cm.automatic_completion_number_of_points_treshold,
   cm.automatic_completion_number_of_exercises_attempted_treshold,
+  cm.requirement_scope AS "requirement_scope!",
+  cm.chapter_points_percentage_threshold,
+  cm.chapter_exercises_attempted_percentage_threshold,
+  cm.chapter_unlock_points_percentage,
+  (
+    SELECT COUNT(*)
+    FROM chapters ch
+    WHERE ch.course_module_id = cm.id
+      AND ch.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM exercises e
+        WHERE e.chapter_id = ch.id
+          AND e.deleted_at IS NULL
+      )
+  ) AS "chapters_with_exercises!",
   cm.exam_requirement,
   cm.credit_registration_route,
   cm.uh_course_code,
@@ -1667,6 +1700,7 @@ pub async fn update_modules(
             exam_location_description,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
         } = module;
         let current = ModuleSnapshot::from(get_by_id(&mut tx, id).await?);
         let snapshot = ModuleSnapshot {
@@ -1679,6 +1713,7 @@ pub async fn update_modules(
             ects_credits,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
             ..current.clone()
         };
         validate_completion_settings_if_changed(Some(&current), &snapshot)?;
@@ -1702,6 +1737,7 @@ pub async fn update_modules(
             exam_location_description,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
         } = new;
         let snapshot = NewCourseModule::new(course_id, Some(name), order_number)
             .set_completion_policy(completion_policy)
@@ -1710,7 +1746,9 @@ pub async fn update_modules(
             .set_ects_credits(ects_credits)
             .set_completion_registration_link_override(completion_registration_link_override)
             .set_credit_registration_route(credit_registration_route)
-            .set_chapter_unlock_points_percentage(base_module_unlock_points_percentage)
+            .set_chapter_unlock_points_percentage(
+                chapter_unlock_points_percentage.or(base_module_unlock_points_percentage),
+            )
             .into_snapshot(Uuid::new_v4());
         validate_completion_settings_if_changed(None, &snapshot)?;
         upsert_from_snapshot(&mut tx, &snapshot, actor_user_id).await?;

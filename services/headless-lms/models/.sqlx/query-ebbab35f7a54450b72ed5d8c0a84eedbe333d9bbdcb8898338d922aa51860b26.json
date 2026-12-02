@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cm.id,\n  cm.name,\n  cm.order_number,\n  cm.completion_method,\n  cm.automatic_completion_number_of_points_treshold,\n  cm.automatic_completion_number_of_exercises_attempted_treshold,\n  cm.exam_requirement,\n  cm.credit_registration_route,\n  cm.uh_course_code,\n  cm.ects_credits,\n  cm.certification_enabled,\n  cm.completion_registration_link_override,\n  EXISTS (\n    SELECT 1\n    FROM course_module_completions cmc\n    WHERE cmc.course_module_id = cm.id\n      AND cmc.course_id = cm.course_id\n      AND cmc.deleted_at IS NULL\n  ) AS \"has_completions!\",\n  c.course_code_allowed AS \"credit_registration_course_code_allowed?\",\n  c.paused_at AS \"credit_registration_paused_at?\",\n  c.pause_reason AS \"credit_registration_pause_reason?\"\nFROM course_modules cm\n  LEFT JOIN course_module_suotar_configurations c ON c.course_module_id = cm.id\n  AND c.deleted_at IS NULL\nWHERE cm.course_id = $1\n  AND cm.deleted_at IS NULL\nORDER BY cm.order_number\n        ",
+  "query": "\nSELECT cm.id,\n  cm.name,\n  cm.order_number,\n  cm.completion_method,\n  cm.automatic_completion_number_of_points_treshold,\n  cm.automatic_completion_number_of_exercises_attempted_treshold,\n  cm.requirement_scope AS \"requirement_scope!\",\n  cm.chapter_points_percentage_threshold,\n  cm.chapter_exercises_attempted_percentage_threshold,\n  cm.chapter_unlock_points_percentage,\n  (\n    SELECT COUNT(*)\n    FROM chapters ch\n    WHERE ch.course_module_id = cm.id\n      AND ch.deleted_at IS NULL\n      AND EXISTS (\n        SELECT 1\n        FROM exercises e\n        WHERE e.chapter_id = ch.id\n          AND e.deleted_at IS NULL\n      )\n  ) AS \"chapters_with_exercises!\",\n  cm.exam_requirement,\n  cm.credit_registration_route,\n  cm.uh_course_code,\n  cm.ects_credits,\n  cm.certification_enabled,\n  cm.completion_registration_link_override,\n  EXISTS (\n    SELECT 1\n    FROM course_module_completions cmc\n    WHERE cmc.course_module_id = cm.id\n      AND cmc.course_id = cm.course_id\n      AND cmc.deleted_at IS NULL\n  ) AS \"has_completions!\",\n  c.course_code_allowed AS \"credit_registration_course_code_allowed?\",\n  c.paused_at AS \"credit_registration_paused_at?\",\n  c.pause_reason AS \"credit_registration_pause_reason?\"\nFROM course_modules cm\n  LEFT JOIN course_module_suotar_configurations c ON c.course_module_id = cm.id\n  AND c.deleted_at IS NULL\nWHERE cm.course_id = $1\n  AND cm.deleted_at IS NULL\nORDER BY cm.order_number\n        ",
   "describe": {
     "columns": [
       {
@@ -83,6 +83,66 @@
       },
       {
         "ordinal": 6,
+        "name": "requirement_scope!",
+        "type_info": {
+          "Custom": {
+            "name": "course_module_requirement_scope",
+            "kind": {
+              "Enum": [
+                "overall",
+                "per_chapter"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "requirement_scope"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "chapter_points_percentage_threshold",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_points_percentage_threshold"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "chapter_exercises_attempted_percentage_threshold",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_exercises_attempted_percentage_threshold"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "chapter_unlock_points_percentage",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_unlock_points_percentage"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "chapters_with_exercises!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
         "name": "exam_requirement",
         "type_info": {
           "Custom": {
@@ -105,7 +165,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 12,
         "name": "credit_registration_route",
         "type_info": {
           "Custom": {
@@ -127,7 +187,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 13,
         "name": "uh_course_code",
         "type_info": "Varchar",
         "origin": {
@@ -138,7 +198,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 14,
         "name": "ects_credits",
         "type_info": "Float4",
         "origin": {
@@ -149,7 +209,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 15,
         "name": "certification_enabled",
         "type_info": "Bool",
         "origin": {
@@ -160,7 +220,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 16,
         "name": "completion_registration_link_override",
         "type_info": "Varchar",
         "origin": {
@@ -171,13 +231,13 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 17,
         "name": "has_completions!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 13,
+        "ordinal": 18,
         "name": "credit_registration_course_code_allowed?",
         "type_info": "Bool",
         "origin": {
@@ -188,7 +248,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 19,
         "name": "credit_registration_paused_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -199,7 +259,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 20,
         "name": "credit_registration_pause_reason?",
         "type_info": "Text",
         "origin": {
@@ -223,6 +283,11 @@
       true,
       true,
       false,
+      true,
+      true,
+      true,
+      null,
+      false,
       false,
       true,
       true,
@@ -234,5 +299,5 @@
       true
     ]
   },
-  "hash": "1454c6b801667cfe4b0fb3c915d64960828acd202b7dba3bc3e1e26b91bb4690"
+  "hash": "ebbab35f7a54450b72ed5d8c0a84eedbe333d9bbdcb8898338d922aa51860b26"
 }

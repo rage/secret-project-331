@@ -179,6 +179,8 @@ pub struct CourseMaterialCourse {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
 impl From<Course> for CourseMaterialCourse {
@@ -206,6 +208,7 @@ impl From<Course> for CourseMaterialCourse {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
         }
     }
 }
@@ -1202,6 +1205,9 @@ pub struct CourseUpdate {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and
+    /// opening of chapters as [`write_settings`].
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
 /// Lets the rest of the transaction swap chapter numbers, module and page order numbers, page
@@ -1242,6 +1248,7 @@ impl From<&Course> for CourseUpdate {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
         }
     }
 }
@@ -1274,6 +1281,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
     } = course_update;
     let edit = move |live: &CourseSettingsSnapshot| CourseSettingsSnapshot {
         name: name.clone(),
@@ -1292,6 +1300,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
         ..live.clone()
     };
     let live = load_settings(conn, course_id).await?;

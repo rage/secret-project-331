@@ -368,6 +368,7 @@
   "table-width-customizer": "Table width customizer",
   "task": "Task",
   "teacher-reviews-answer-after-locking": "Teacher reviews answer after locking",
+  "teacher-reviews-answer-after-locking-points-requirement": "Chapters in this course need points to open or to be marked as done. Answers reviewed by the teacher after locking get points only after the review, so students could not reach the requirement.",
   "template-name-helper-text": "This template requires the following placeholders: {{placeholders}}. Make sure to include them in paragraph blocks within the email content.",
   "template-name-helper-text-generic": "The template name identifies this email template. Some template names support placeholders that will be replaced when emails are sent.",
   "template-type-helper-text": "This template type requires the following placeholders: {{placeholders}}. They can be used in any block of the email content and in the subject.",

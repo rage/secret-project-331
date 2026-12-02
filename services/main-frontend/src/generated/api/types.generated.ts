@@ -1793,6 +1793,56 @@ export type ChapterLockStatusActionPayload = {
 export type ChapterLockingStatus = "unlocked" | "completed_and_locked" | "not_unlocked_yet"
 
 /**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export type ChapterProgress = {
+  /**
+   * Exercises the student has submitted or completed.
+   */
+  attempted_exercises: number
+  /**
+   * Exercises the per-chapter completion requirement asks the student to attempt; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  attempted_required?: number | null
+  chapter_id: string
+  chapter_name: string
+  chapter_number: number
+  /**
+   * Whether the student meets this chapter's per-chapter completion requirement; true when it
+   * has none.
+   */
+  meets_requirement: boolean
+  /**
+   * Whether the student has the points `unlock_points_required` asks for; true when it is
+   * `None`.
+   */
+  meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
+   * when the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * Answers in this chapter whose points wait for a peer, self or teacher review.
+   */
+  pending_review_count: number
+  score_given: number
+  score_maximum: number
+  /**
+   * Points the module's per-chapter completion requirement asks of this chapter; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  score_required?: number | null
+  total_exercises: number
+  /**
+   * Points needed in this chapter to open the chapters after it, or to lock it; `None` when
+   * nothing is required. Unrelated to the completion requirement.
+   */
+  unlock_points_required?: number | null
+}
+
+/**
  * Requirements every chapter with exercises must meet, as percentages of that chapter.
  *
  * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
@@ -3216,6 +3266,24 @@ export type CourseModuleCompletion = {
  */
 export type CourseModuleCompletionOverview = {
   certification_enabled: boolean
+  /**
+   * 1-100; set only for `per_chapter` modules passed by requirements or an exam.
+   */
+  chapter_exercises_attempted_percentage_threshold?: number | null
+  /**
+   * 1-100; set only for `per_chapter` modules passed by requirements or an exam. A chapter's
+   * override replaces it.
+   */
+  chapter_points_percentage_threshold?: number | null
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it, or to lock it;
+   * `None` means no requirement. A chapter's override replaces it.
+   */
+  chapter_unlock_points_percentage?: number | null
+  /**
+   * Chapters of the module with at least one exercise, which per-chapter requirements count.
+   */
+  chapters_with_exercises: number
   completion_method: CompletionMethod
   /**
    * `None` until Sisu has been asked about the course code.
@@ -3246,6 +3314,12 @@ export type CourseModuleCompletionOverview = {
    * By requirements, the points needed to pass; by an exam, to take the exam.
    */
   points_threshold?: number | null
+  /**
+   * Whether the thresholds count over the whole module or in every chapter with exercises. In
+   * `per_chapter` modules `points_threshold` and `exercises_attempted_threshold` are unset and
+   * the percentages below apply.
+   */
+  requirement_scope: RequirementScope
   uh_course_code?: string | null
 }
 
@@ -3415,6 +3489,10 @@ export type CourseStudentListRow = {
 export type CourseStudentsProgressStructure = {
   chapter_availability: Array<ChapterAvailability>
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on.
+   */
+  chapter_unlock_rule: ChapterUnlockRule
   chapters: Array<DatabaseChapter>
 }
 
@@ -3422,8 +3500,17 @@ export type CourseStudentsProgressStructure = {
  * Per-user progress detail for the Progress tab, scoped to the requested `user_ids`.
  */
 export type CourseStudentsProgressUsers = {
+  /**
+   * Stored statuses only; a chapter without a row has not been opened for the user. Rows with
+   * `locked_by_teacher` set were closed by a teacher.
+   */
   user_chapter_locking_statuses: Array<UserChapterLockingStatus>
   user_chapter_progress: Array<UserChapterProgress>
+  /**
+   * One row per requested user and chapter with exercises, whether or not the user has answered
+   * anything in it.
+   */
+  user_chapter_requirements: Array<UserChapterRequirementStatus>
 }
 
 export type CourseUpdate = {
@@ -3431,6 +3518,11 @@ export type CourseUpdate = {
   ask_marketing_consent: boolean
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and
+   * opening of chapters as [`write_settings`].
+   */
+  chapter_unlock_rule: ChapterUnlockRule
   closed_additional_message?: string | null
   closed_at?: string | null
   closed_course_successor_id?: string | null
@@ -6400,6 +6492,12 @@ export type MissingChapterNumbers = {
 export type ModelType = "GPTThinking" | "GPTNonThinking" | "GPTHardThinking" | "Mistral"
 
 export type ModifiedModule = {
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it; `null` removes the
+   * requirement, so it must be sent back unchanged to keep it. Per-chapter completion
+   * percentages travel in `completion_policy`.
+   */
+  chapter_unlock_points_percentage: number | null
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
   credit_registration_route: CreditRegistrationRoute
@@ -7072,6 +7170,11 @@ export type NewMaterialReference = {
 }
 
 export type NewModule = {
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it; the base module's
+   * when absent. Per-chapter completion percentages travel in `completion_policy`.
+   */
+  chapter_unlock_points_percentage?: number | null
   chapters: Array<string>
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
@@ -8197,6 +8300,11 @@ export type RequestEmailVerificationPayload = {
    */
   language: string
 }
+
+/**
+ * Whether a module's completion requirements count over the whole module or in every chapter.
+ */
+export type RequirementScope = "overall" | "per_chapter"
 
 export type ResearchFormQuestionAnswer = {
   course_id: string
@@ -9341,6 +9449,31 @@ export type UserChapterProgress = {
   user_id: string
 }
 
+/**
+ * Whether a student meets what a chapter with exercises asks of them.
+ */
+export type UserChapterRequirementStatus = {
+  chapter_id: string
+  /**
+   * Whether the module's per-chapter completion requirement applies to the chapter.
+   */
+  has_completion_requirement: boolean
+  /**
+   * Whether the chapter asks for points before the chapters after it open.
+   */
+  has_unlock_requirement: boolean
+  /**
+   * Whether the student meets the completion requirement; true when it does not apply.
+   */
+  meets_completion_requirement: boolean
+  /**
+   * Whether the student has the points the unlock requirement asks for; true when it does not
+   * apply.
+   */
+  meets_unlock_requirement: boolean
+  user_id: string
+}
+
 export type UserCompletionInformation = {
   /**
    * `Some` only when the student can generate a certificate for this module right now, which is
@@ -9393,6 +9526,29 @@ export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
   /**
+   * 1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it.
+   */
+  chapter_exercises_attempted_percentage_threshold?: number | null
+  /**
+   * 1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it. A chapter's
+   * override replaces it in that chapter's `score_required`.
+   */
+  chapter_points_percentage_threshold?: number | null
+  /**
+   * The module's chapters with exercises, in chapter order, including those the student has not
+   * opened.
+   */
+  chapters: Array<ChapterProgress>
+  /**
+   * Chapters of this module that have a per-chapter requirement the student meets.
+   */
+  chapters_meeting_requirement: number
+  /**
+   * Chapters of this module that have a per-chapter requirement; 0 unless `requirement_scope`
+   * is `per_chapter`.
+   */
+  chapters_with_requirement: number
+  /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
    */
@@ -9400,6 +9556,11 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
+  /**
+   * Whether the requirements count over the whole module (the absolute thresholds above) or in
+   * every chapter with exercises (the percentages below).
+   */
+  requirement_scope: RequirementScope
   score_given: number
   score_maximum?: number | null
   score_required?: number | null

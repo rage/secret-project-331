@@ -9,14 +9,15 @@ import { useTranslation } from "react-i18next"
 import CourseClosingFields from "@/components/course-closing/CourseClosingFields"
 import { useOrganizationClosingSuccessorCandidates } from "@/components/course-closing/useClosingSuccessorCandidates"
 import { updateCourse } from "@/generated/api/sdk.generated"
-import type { Course, UpdateCourseData } from "@/generated/api/types.generated"
+import type { ChapterUnlockRule, Course, UpdateCourseData } from "@/generated/api/types.generated"
 import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRenderIfPermissions"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { formatDateForDateTimeLocalInputs } from "@/shared-module/common/utils/time"
-import { Checkbox, Dialog, TextArea, TextField } from "@/shared-module/components"
+import { Checkbox, Dialog, ErrorNotice, TextArea, TextField } from "@/shared-module/components"
 
 import AiPolicyFields from "./AiPolicyFields"
+import ChapterOpeningFields from "./ChapterOpeningFields"
 
 const FieldContainer = styled.div`
   margin-bottom: 1rem;
@@ -31,7 +32,15 @@ interface EditCourseFormProps {
 
 type CourseUpdateBody = UpdateCourseData["body"]
 
-export type EditCourseFormValues = CourseUpdateBody & { set_course_closed_at: boolean }
+/** The settings form's one choice for `chapter_locking_enabled` and `chapter_unlock_rule`. */
+export type ChapterOpening = "all_open" | ChapterUnlockRule
+
+const ALL_OPEN: ChapterOpening = "all_open"
+
+export type EditCourseFormValues = CourseUpdateBody & {
+  set_course_closed_at: boolean
+  chapter_opening: ChapterOpening
+}
 
 const buildFormValues = (course: Course): EditCourseFormValues => ({
   name: course.name,
@@ -43,6 +52,8 @@ const buildFormValues = (course: Course): EditCourseFormValues => ({
   is_joinable_by_code_only: course.is_joinable_by_code_only,
   ask_marketing_consent: course.ask_marketing_consent,
   chapter_locking_enabled: course.chapter_locking_enabled,
+  chapter_unlock_rule: course.chapter_unlock_rule,
+  chapter_opening: course.chapter_locking_enabled ? course.chapter_unlock_rule : ALL_OPEN,
   flagged_answers_threshold: course.flagged_answers_threshold ?? 3,
   flagged_answers_skip_manual_review_and_allow_retry:
     course.flagged_answers_skip_manual_review_and_allow_retry,
@@ -92,7 +103,9 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
           can_add_chatbot: data.can_add_chatbot,
           is_joinable_by_code_only: data.is_joinable_by_code_only,
           ask_marketing_consent: data.ask_marketing_consent,
-          chapter_locking_enabled: data.chapter_locking_enabled,
+          chapter_locking_enabled: data.chapter_opening !== ALL_OPEN,
+          chapter_unlock_rule:
+            data.chapter_opening === ALL_OPEN ? course.chapter_unlock_rule : data.chapter_opening,
           flagged_answers_threshold: data.flagged_answers_threshold,
           flagged_answers_skip_manual_review_and_allow_retry:
             data.flagged_answers_skip_manual_review_and_allow_retry,
@@ -115,7 +128,8 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
       onSubmitForm()
       onClose()
     },
-    { method: "PUT", notify: true },
+    // The refusals explain what to change, which is too long for a toast.
+    { method: "PUT", notify: true, isErrorHandledByCaller: () => true },
   )
 
   const onSubmit = handleSubmit((data) => {
@@ -138,6 +152,11 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
         ]}
       >
         <div>
+          {updateCourseMutation.isError && (
+            <FieldContainer>
+              <ErrorNotice error={updateCourseMutation.error} headingLevel={3} />
+            </FieldContainer>
+          )}
           <FieldContainer>
             <TextField
               isRequired
@@ -188,13 +207,7 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
               label={t("label-ask-for-marketing-consent")}
             />
           </FieldContainer>
-          <FieldContainer>
-            <Checkbox
-              name="chapter_locking_enabled"
-              control={control}
-              label={t("label-chapter-locking-enabled")}
-            />
-          </FieldContainer>
+          <ChapterOpeningFields />
           <FieldContainer>
             <TextField
               type={"number"}

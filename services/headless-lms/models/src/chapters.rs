@@ -1,4 +1,7 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
 
 use crate::CourseOrExamId;
 use crate::entity_history::{self, HistoryAuthor};
@@ -1320,6 +1323,28 @@ ORDER BY cm.order_number,
                 Some(through_first_holding_back(&module[index + 1..], rule).0)
             })
             .unwrap_or_default()
+    }
+
+    /// For each chapter the points requirement of another chapter holds back, in
+    /// `points_in_previous`, the chapter whose requirement does: the last one before it that holds
+    /// back the next.
+    pub fn points_gating_chapters(&self) -> HashMap<Uuid, Uuid> {
+        let holding_back: HashSet<Uuid> = self
+            .base_module
+            .iter()
+            .chain(self.additional_modules.iter().flatten())
+            .filter(|c| c.holds_back_next(ChapterUnlockRule::PointsInPrevious))
+            .map(|c| c.id)
+            .collect();
+        let mut gating = HashMap::new();
+        for chapter_id in self.chapter_ids().filter(|id| holding_back.contains(id)) {
+            for opened in
+                self.chapters_opened_after(chapter_id, ChapterUnlockRule::PointsInPrevious, false)
+            {
+                gating.insert(opened, chapter_id);
+            }
+        }
+        gating
     }
 
     /// The chapter's requirement as `percentage * score_maximum`, comparable with the student's

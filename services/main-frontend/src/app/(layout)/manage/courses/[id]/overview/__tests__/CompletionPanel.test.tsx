@@ -18,6 +18,21 @@ jest.mock("@/generated/api/sdk.generated", () => ({
   getCourseCompletionOverview: () => mockOverview(),
 }))
 
+// Shows the values the how-sentence is built from, so the phrase the panel picks can be checked.
+jest.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: Record<string, unknown>) => {
+      const shown = ["requirements", "percentage", "points", "exercises"].filter(
+        (name) => options?.[name] !== undefined,
+      )
+      return shown.length === 0
+        ? key
+        : `${key}(${shown.map((name) => String(options?.[name])).join(", ")})`
+    },
+    i18n: { language: "en", changeLanguage: () => Promise.resolve() },
+  }),
+}))
+
 const course = { id: "course-1", is_draft: false } as Course
 
 const moduleWith = (
@@ -29,6 +44,11 @@ const moduleWith = (
   completion_method: "by_requirements",
   points_threshold: 10,
   exercises_attempted_threshold: null,
+  requirement_scope: "overall",
+  chapter_points_percentage_threshold: null,
+  chapter_exercises_attempted_percentage_threshold: null,
+  chapters_with_exercises: 3,
+  chapter_unlock_points_percentage: null,
   exam_requirement: "none",
   credit_registration_route: "platform",
   uh_course_code: "TKT-12345",
@@ -60,6 +80,71 @@ describe("CompletionPanel", () => {
     renderPanel({ modules: [moduleWith({})], exams: NO_EXAMS, can_view_registrations: true })
     expect(await screen.findByText("completion-all-set")).toBeInTheDocument()
     expect(screen.queryByText("needs-action-prefix")).not.toBeInTheDocument()
+  })
+
+  it("words a per-chapter requirement as a share of every chapter", async () => {
+    renderPanel({
+      modules: [
+        moduleWith({
+          points_threshold: null,
+          requirement_scope: "per_chapter",
+          chapter_points_percentage_threshold: 25,
+        }),
+      ],
+      exams: NO_EXAMS,
+      can_view_registrations: true,
+    })
+    expect(
+      await screen.findByText(
+        "completion-how-by-requirements(requirement-phrase-per-chapter-points(25%))",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("words both per-chapter requirements in one phrase", async () => {
+    renderPanel({
+      modules: [
+        moduleWith({
+          points_threshold: null,
+          requirement_scope: "per_chapter",
+          chapter_points_percentage_threshold: 25,
+          chapter_exercises_attempted_percentage_threshold: 50,
+        }),
+      ],
+      exams: NO_EXAMS,
+      can_view_registrations: true,
+    })
+    expect(
+      await screen.findByText(
+        "completion-how-by-requirements(requirement-phrase-per-chapter-both(25%, 50%))",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("flags a per-chapter module with no chapter to count", async () => {
+    renderPanel({
+      modules: [
+        moduleWith({
+          points_threshold: null,
+          requirement_scope: "per_chapter",
+          chapter_points_percentage_threshold: 25,
+          chapters_with_exercises: 0,
+        }),
+      ],
+      exams: NO_EXAMS,
+      can_view_registrations: true,
+    })
+    expect(await screen.findByText("check-per-chapter-without-exercises")).toBeInTheDocument()
+  })
+
+  it("doesn't flag an overall module without chapters with exercises", async () => {
+    renderPanel({
+      modules: [moduleWith({ chapters_with_exercises: 0 })],
+      exams: NO_EXAMS,
+      can_view_registrations: true,
+    })
+    expect(await screen.findByText("completion-all-set")).toBeInTheDocument()
+    expect(screen.queryByText("check-per-chapter-without-exercises")).not.toBeInTheDocument()
   })
 
   it("counts each problem once and keeps reminders apart", async () => {

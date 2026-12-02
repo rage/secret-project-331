@@ -20,6 +20,12 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
   attempted_exercises: 3,
   attempted_exercises_required: 5,
   completion_method: "by_requirements",
+  requirement_scope: "overall",
+  chapter_points_percentage_threshold: null,
+  chapter_exercises_attempted_percentage_threshold: null,
+  chapters_meeting_requirement: 0,
+  chapters_with_requirement: 0,
+  chapters: [],
   ...overrides,
 })
 

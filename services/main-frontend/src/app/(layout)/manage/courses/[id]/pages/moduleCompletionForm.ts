@@ -2,6 +2,7 @@ import type {
   CompletionMethod,
   CreditRegistrationRoute,
   ExamRequirement,
+  RequirementScope,
 } from "@/generated/api/types.generated"
 
 import type { ExamLocation, ModuleCompletionSettings } from "./moduleCompletionSettings"
@@ -20,10 +21,15 @@ export interface CourseModuleFormState {
   exam_location: ExamLocation | ""
   exam_location_description: string
   pass_method: PassMethod
+  requirement_scope: RequirementScope
+  /** Whether points are required, module-wide or per chapter depending on `requirement_scope`. */
   requires_points: boolean
   number_of_points_treshold: number | null
+  chapter_points_percentage_threshold: number | null
   requires_exercises: boolean
   number_of_exercises_attempted_treshold: number | null
+  chapter_exercises_attempted_percentage_threshold: number | null
+  chapter_unlock_points_percentage: number | null
   credit_registration_route: CreditRegistrationRoute
   certification_enabled: boolean
   uh_course_code: string
@@ -45,6 +51,7 @@ export const formStateOf = (
   ends: number,
 ): CourseModuleFormState => {
   const method = module.completion_method
+  const isPerChapter = module.requirement_scope === "per_chapter"
   return {
     name: module.name,
     starts: String(starts),
@@ -53,10 +60,19 @@ export const formStateOf = (
     exam_location: module.exam_requirement === "none" ? "" : module.exam_requirement,
     exam_location_description: module.exam_location_description ?? "",
     pass_method: method === "by_requirements" || method === "by_exam" ? "automatic" : method,
-    requires_points: module.number_of_points_treshold !== null,
+    requirement_scope: module.requirement_scope,
+    requires_points: isPerChapter
+      ? module.chapter_points_percentage_threshold !== null
+      : module.number_of_points_treshold !== null,
     number_of_points_treshold: module.number_of_points_treshold,
-    requires_exercises: module.number_of_exercises_attempted_treshold !== null,
+    chapter_points_percentage_threshold: module.chapter_points_percentage_threshold,
+    requires_exercises: isPerChapter
+      ? module.chapter_exercises_attempted_percentage_threshold !== null
+      : module.number_of_exercises_attempted_treshold !== null,
     number_of_exercises_attempted_treshold: module.number_of_exercises_attempted_treshold,
+    chapter_exercises_attempted_percentage_threshold:
+      module.chapter_exercises_attempted_percentage_threshold,
+    chapter_unlock_points_percentage: module.chapter_unlock_points_percentage,
     credit_registration_route: module.credit_registration_route,
     certification_enabled: module.certification_enabled,
     uh_course_code: module.uh_course_code ?? "",
@@ -73,10 +89,15 @@ export const examRequirementOf = (
 
 const trimmedOrNull = (value: string): string | null => value.trim() || null
 
-/** The settings the editor's answers amount to; thresholds are dropped unless students pass by them. */
+/**
+ * The settings the editor's answers amount to; thresholds are dropped unless students pass by
+ * them, and only the chosen scope's thresholds are kept.
+ */
 export const formFieldsOf = (state: CourseModuleFormState): CourseModuleFormFields => {
   const exam_requirement = examRequirementOf(state)
   const isAutomatic = state.pass_method === "automatic"
+  const isOverall = isAutomatic && state.requirement_scope === "overall"
+  const isPerChapter = isAutomatic && state.requirement_scope === "per_chapter"
   const completion_method: CompletionMethod =
     state.pass_method !== "automatic"
       ? state.pass_method
@@ -88,10 +109,18 @@ export const formFieldsOf = (state: CourseModuleFormState): CourseModuleFormFiel
     starts: Number(state.starts),
     ends: Number(state.ends),
     completion_method,
+    requirement_scope: isPerChapter ? "per_chapter" : "overall",
     number_of_points_treshold:
-      isAutomatic && state.requires_points ? state.number_of_points_treshold : null,
+      isOverall && state.requires_points ? state.number_of_points_treshold : null,
     number_of_exercises_attempted_treshold:
-      isAutomatic && state.requires_exercises ? state.number_of_exercises_attempted_treshold : null,
+      isOverall && state.requires_exercises ? state.number_of_exercises_attempted_treshold : null,
+    chapter_points_percentage_threshold:
+      isPerChapter && state.requires_points ? state.chapter_points_percentage_threshold : null,
+    chapter_exercises_attempted_percentage_threshold:
+      isPerChapter && state.requires_exercises
+        ? state.chapter_exercises_attempted_percentage_threshold
+        : null,
+    chapter_unlock_points_percentage: state.chapter_unlock_points_percentage,
     exam_requirement,
     exam_location_description:
       exam_requirement === "elsewhere" ? trimmedOrNull(state.exam_location_description) : null,

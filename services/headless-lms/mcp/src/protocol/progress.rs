@@ -5,10 +5,9 @@ use rmcp::model::{
     JsonRpcNotification, JsonRpcVersion2_0, ProgressNotification, ProgressNotificationParam,
     ProgressToken,
 };
+use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
-use serde_json::Value;
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Well under the 60 s that Claude Code and the ingress wait for a response to start.
@@ -65,13 +64,12 @@ impl ProgressReporter {
     }
 
     fn keep_alive(&self) {
-        let last_sent = *self.last_sent.lock().unwrap_or_else(|e| e.into_inner());
+        let mut last_sent = self.last_sent.lock().unwrap_or_else(|e| e.into_inner());
         // The smallest possible step, so the tool's own next report still counts as an increase.
-        self.report(
-            last_sent.map_or(0.0, f64::next_up),
-            None,
-            Some("still working"),
-        );
+        let progress = last_sent.map_or(0.0, f64::next_up);
+        if self.send(progress, None, Some("still working")) {
+            *last_sent = Some(progress);
+        }
     }
 
     fn send(&self, progress: f64, total: Option<f64>, message: Option<&str>) -> bool {

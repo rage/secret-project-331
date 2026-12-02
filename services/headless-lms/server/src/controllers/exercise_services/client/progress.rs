@@ -10,7 +10,7 @@ pub(super) async fn exercise_progress(
     state: Option<&UserExerciseState>,
 ) -> models::ModelResult<api::ExerciseProgress> {
     let reads = ProgressReads::load(conn, user_id, course.id, [(exercise, state)]).await?;
-    Ok(reads.exercise_progress(exercise, course, state))
+    Ok(reads.progress(exercise, course, state))
 }
 
 /// The rows a user's exercise progress is derived from besides their exercise states, read for many
@@ -62,16 +62,14 @@ impl ProgressReads {
                 user_id,
             )
             .await?;
-            for slide in
-                models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, &try_limited_ids)
-                    .await?
-            {
-                reads
-                    .slide_ids
-                    .entry(slide.exercise_id)
-                    .or_default()
-                    .push(slide.id);
-            }
+            reads.slide_ids = models::exercise_slides::get_exercise_slides_by_exercise_ids(
+                conn,
+                &try_limited_ids,
+            )
+            .await?
+            .into_iter()
+            .map(|slide| (slide.exercise_id, slide.id))
+            .into_group_map();
         }
         if !attempted_ids.is_empty() {
             reads.teacher_decisions =
@@ -86,7 +84,7 @@ impl ProgressReads {
     }
 
     /// The user's progress on `exercise`, one of the exercises these reads were loaded for.
-    pub(super) fn exercise_progress(
+    pub(super) fn progress(
         &self,
         exercise: &models::exercises::Exercise,
         course: &models::courses::Course,
@@ -383,7 +381,7 @@ pub(super) async fn get_course_progress(
     let mut exercises = Vec::new();
     let mut closed_chapter_exercises: HashMap<Uuid, Vec<api::ExerciseProgress>> = HashMap::new();
     for (exercise, chapter_id) in served_exercises {
-        let progress = reads.exercise_progress(
+        let progress = reads.progress(
             exercise,
             &course,
             state_by_exercise.get(&exercise.id).copied(),

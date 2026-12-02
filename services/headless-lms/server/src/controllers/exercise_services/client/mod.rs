@@ -22,6 +22,7 @@ use headless_lms_base::version::Version;
 use headless_lms_models::exercises::{ActivityProgress, GradingProgress};
 use headless_lms_models::user_exercise_states::{ReviewingStage, UserExerciseState};
 use headless_lms_utils::course_url::course_page_url;
+use itertools::Itertools;
 use models::CourseOrExamId;
 use models::chapters::DatabaseChapter;
 use models::exercise_answer_snapshots::{ExerciseAnswerSnapshot, SnapshotPurpose};
@@ -531,15 +532,12 @@ async fn user_course_exercise_slides(
     } else {
         HashMap::new()
     };
-    let mut slide_ids_by_exercise: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
-    for slide in
-        models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, &exercise_ids).await?
-    {
-        slide_ids_by_exercise
-            .entry(slide.exercise_id)
-            .or_default()
-            .push(slide.id);
-    }
+    let slide_ids_by_exercise =
+        models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, &exercise_ids)
+            .await?
+            .into_iter()
+            .map(|slide| (slide.exercise_id, slide.id))
+            .into_group_map();
 
     let mut known_slides: HashMap<Uuid, Uuid> = HashMap::new();
     let mut unselected = Vec::new();
@@ -571,17 +569,11 @@ async fn user_course_exercise_slides(
     }
 
     let known_slide_ids: Vec<Uuid> = known_slides.values().copied().collect();
-    let mut tasks_by_slide: HashMap<Uuid, Vec<models::exercise_tasks::ExerciseTask>> =
-        HashMap::new();
-    for task in
+    let mut tasks_by_slide =
         models::exercise_tasks::get_exercise_tasks_by_exercise_slide_ids(conn, &known_slide_ids)
             .await?
-    {
-        tasks_by_slide
-            .entry(task.exercise_slide_id)
-            .or_default()
-            .push(task);
-    }
+            .into_iter()
+            .into_group_map_by(|task| task.exercise_slide_id);
     let mut user_slides: HashMap<Uuid, UserSlide> = known_slides
         .into_iter()
         .map(|(exercise_id, slide_id)| {

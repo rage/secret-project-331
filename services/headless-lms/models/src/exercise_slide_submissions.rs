@@ -1177,41 +1177,15 @@ pub async fn get_exercise_slide_submission_counts_for_exercise_user(
     course_id_or_exam_id: CourseOrExamId,
     user_id: Uuid,
 ) -> ModelResult<HashMap<Uuid, i64>> {
-    let ci_id_or_e_id = match course_id_or_exam_id {
-        CourseOrExamId::Course(id) => id,
-        CourseOrExamId::Exam(id) => id,
-    };
-    let res = sqlx::query!(
-        r#"
-SELECT ess.exercise_slide_id,
-  COUNT(*) as count
-FROM exercise_slide_submissions AS ess
-WHERE ess.exercise_id = $1
-  AND (ess.course_id = $2 OR ess.exam_id = $2)
-  AND ess.user_id = $3
-  AND ess.deleted_at IS NULL
-  AND NOT EXISTS (
-    SELECT 1
-    FROM exercise_task_submissions AS ets
-      JOIN exercise_task_gradings AS etg ON etg.id = ets.exercise_task_grading_id
-    WHERE ets.exercise_slide_submission_id = ess.id
-      AND ets.deleted_at IS NULL
-      AND etg.deleted_at IS NULL
-      AND etg.grading_progress = 'failed'
-  )
-GROUP BY ess.exercise_slide_id;
-    "#,
-        exercise_id,
-        ci_id_or_e_id,
-        user_id
+    Ok(get_exercise_slide_submission_counts_for_exercises_user(
+        conn,
+        &[exercise_id],
+        course_id_or_exam_id,
+        user_id,
     )
-    .fetch_all(conn)
     .await?
-    .iter()
-    .map(|row| (row.exercise_slide_id, row.count.unwrap_or(0)))
-    .collect::<HashMap<Uuid, i64>>();
-
-    Ok(res)
+    .remove(&exercise_id)
+    .unwrap_or_default())
 }
 
 pub async fn get_exercise_slide_submission_info(

@@ -65,13 +65,16 @@ pub async fn redeem_outbound_handoff(
 ) -> ControllerResult<HttpResponse> {
     let token = skip_authorize();
     let Some(handoff_secret) = &app_conf.moocfi_configuration.handoff_secret else {
-        return token.authorized_ok(refusal(StatusCode::SERVICE_UNAVAILABLE, "not_configured"));
+        return token.authorized_ok(super::refusal(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not_configured",
+        ));
     };
     if !super::is_authorized(&request, handoff_secret) {
-        return token.authorized_ok(refusal(StatusCode::UNAUTHORIZED, "unauthorized"));
+        return token.authorized_ok(super::refusal(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     if super::is_over_global_cap() {
-        return token.authorized_ok(rate_limited(None));
+        return token.authorized_ok(super::rate_limited(None));
     }
     let Some(handoff) = payload
         .token
@@ -82,14 +85,14 @@ pub async fn redeem_outbound_handoff(
                 && handoff.bytes().all(|b| b.is_ascii_alphanumeric())
         })
     else {
-        return token.authorized_ok(refusal(StatusCode::BAD_REQUEST, "invalid"));
+        return token.authorized_ok(super::refusal(StatusCode::BAD_REQUEST, "invalid"));
     };
     let Some(client_ip) = payload
         .client_ip
         .as_deref()
         .and_then(|client_ip| client_ip.trim().parse::<IpAddr>().ok())
     else {
-        return token.authorized_ok(refusal(StatusCode::BAD_REQUEST, "invalid"));
+        return token.authorized_ok(super::refusal(StatusCode::BAD_REQUEST, "invalid"));
     };
 
     let mut conn = pool.acquire().await?;
@@ -97,10 +100,10 @@ pub async fn redeem_outbound_handoff(
     let Some(student_id) =
         models::moocfi_outbound_handoffs::get_student_id(&mut conn, &digest).await?
     else {
-        return token.authorized_ok(refusal(StatusCode::BAD_REQUEST, "invalid"));
+        return token.authorized_ok(super::refusal(StatusCode::BAD_REQUEST, "invalid"));
     };
     if let Err(retry_after) = PER_STUDENT_LIMITS.check_key(student_id.to_string()) {
-        return token.authorized_ok(rate_limited(Some(retry_after)));
+        return token.authorized_ok(super::rate_limited(Some(retry_after)));
     }
     match models::moocfi_outbound_handoffs::redeem(
         &mut conn,
@@ -118,28 +121,16 @@ pub async fn redeem_outbound_handoff(
             }))
         }
         Err(RedeemRefusal::IpMismatch) => {
-            token.authorized_ok(refusal(StatusCode::GONE, "ip_mismatch"))
+            token.authorized_ok(super::refusal(StatusCode::GONE, "ip_mismatch"))
         }
-        Err(RedeemRefusal::Spent) => token.authorized_ok(refusal(StatusCode::GONE, "spent")),
+        Err(RedeemRefusal::Spent) => token.authorized_ok(super::refusal(StatusCode::GONE, "spent")),
         Err(RedeemRefusal::Unknown) => {
-            token.authorized_ok(refusal(StatusCode::BAD_REQUEST, "invalid"))
+            token.authorized_ok(super::refusal(StatusCode::BAD_REQUEST, "invalid"))
         }
     }
 }
 
 /// A refused redeem, logged under `kind`, which the body's `type` repeats.
-fn refusal(status: StatusCode, kind: &'static str) -> HttpResponse {
-    warn!(outcome = kind, "Refused to redeem a handoff to mooc.fi");
-    HttpResponse::build(status).json(serde_json::json!({ "type": kind }))
-}
-
-fn rate_limited(retry_after: Option<std::time::Duration>) -> HttpResponse {
-    super::with_retry_after(
-        refusal(StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
-        retry_after,
-    )
-}
-
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/redeem", web::post().to(redeem_outbound_handoff));
 }

@@ -7,6 +7,7 @@ for every student.
 */
 
 pub mod credit_registration_handoffs;
+pub mod credit_registration_statuses;
 pub mod outbound_handoffs;
 
 use once_cell::sync::Lazy;
@@ -53,6 +54,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.service(
         web::scope("/credit-registration-handoffs")
             .configure(credit_registration_handoffs::_add_routes),
+    )
+    .service(
+        web::scope("/credit-registration-statuses")
+            .configure(credit_registration_statuses::_add_routes),
     )
     .service(web::scope("/outbound-handoffs").configure(outbound_handoffs::_add_routes));
 }

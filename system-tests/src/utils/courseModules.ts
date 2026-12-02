@@ -13,9 +13,7 @@ const REQUIRED_CREDIT_FIELDS = [
 export async function editModule(page: Page, courseId: string, moduleName: string) {
   await page.goto(`http://project-331.local/manage/courses/${courseId}/modules`)
   await page.getByRole("button", { name: `Edit module ${moduleName}`, exact: true }).click()
-  const form: Locator = page
-    .getByRole("button", { name: "Done" })
-    .locator("xpath=ancestor::form[1]")
+  const form: Locator = page.getByRole("form", { name: `Edit module ${moduleName}`, exact: true })
   for (const [name, value] of REQUIRED_CREDIT_FIELDS) {
     const field = form.getByRole("textbox", { name, exact: true })
     if ((await field.inputValue()) === "") {

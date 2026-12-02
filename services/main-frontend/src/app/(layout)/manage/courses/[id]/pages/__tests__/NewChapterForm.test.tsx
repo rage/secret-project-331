@@ -180,7 +180,8 @@ describe("NewChapterForm", () => {
   it("tells the module's percentages the overrides replace", () => {
     renderForm({ courseModule: PER_CHAPTER_MODULE, chapterUnlockRule: "points_in_previous" })
 
-    expect(screen.getAllByText("chapter-override-help-with-module-value")).toHaveLength(2)
+    expect(screen.getAllByText("chapter-unlock-override-help-with-module-value")).toHaveLength(1)
+    expect(screen.getAllByText("chapter-override-help-with-module-value")).toHaveLength(1)
   })
 
   it("greys out overrides that have no effect, saying why", () => {

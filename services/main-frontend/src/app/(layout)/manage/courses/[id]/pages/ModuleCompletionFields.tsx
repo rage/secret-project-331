@@ -39,6 +39,8 @@ import {
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
+import { PERCENT_UNIT } from "@/utils/percent"
+import { isWithinPercentageRange, MODULE_CHAPTER_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
 
 import ExamLinkPicker, { useExamDetails } from "./ExamLinkPicker"
 import type { CourseModuleFormState } from "./moduleCompletionForm"
@@ -111,8 +113,6 @@ const CROSS_CHECKED_FIELDS: Path<CourseModuleFormState>[] = [
   "chapter_exercises_attempted_percentage_threshold",
   "completion_registration_link_override",
 ]
-
-const PERCENT_UNIT = "%"
 
 const nestedCss = css`
   display: grid;
@@ -581,15 +581,15 @@ const ModuleCompletionFields: React.FC<Props> = ({
               control={control}
               label={<VisuallyHidden elementType={HIDDEN_TEXT_ELEMENT}>{label}</VisuallyHidden>}
               unit={PERCENT_UNIT}
-              minValue={1}
-              maxValue={100}
+              minValue={MODULE_CHAPTER_PERCENTAGE_RANGE.min}
+              maxValue={MODULE_CHAPTER_PERCENTAGE_RANGE.max}
               step={1}
               rules={{
                 validate: (current, values) =>
                   values.pass_method !== "automatic" ||
                   values.requirement_scope !== "per_chapter" ||
                   !values[fields.enabled] ||
-                  (typeof current === "number" && current >= 1 && current <= 100) ||
+                  isWithinPercentageRange(MODULE_CHAPTER_PERCENTAGE_RANGE, current) ||
                   t("error-enter-a-percentage"),
               }}
             />
@@ -956,8 +956,8 @@ const ModuleCompletionFields: React.FC<Props> = ({
                   : t("unlock-points-percentage-help-lock")
               }
               isRequired={opensByPoints}
-              minValue={1}
-              maxValue={100}
+              minValue={MODULE_CHAPTER_PERCENTAGE_RANGE.min}
+              maxValue={MODULE_CHAPTER_PERCENTAGE_RANGE.max}
               step={1}
               rules={{
                 validate: (value) => {
@@ -969,7 +969,10 @@ const ModuleCompletionFields: React.FC<Props> = ({
                       t("error-unlock-points-percentage-required")
                     )
                   }
-                  return (value >= 1 && value <= 100) || t("error-enter-a-percentage")
+                  return (
+                    isWithinPercentageRange(MODULE_CHAPTER_PERCENTAGE_RANGE, value) ||
+                    t("error-enter-a-percentage")
+                  )
                 },
               }}
             />

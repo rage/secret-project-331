@@ -10,11 +10,7 @@ import {
   describeLockRequirement,
   describeUnlockHint,
 } from "../chapterOpeningText"
-import {
-  describeChapterRequirement,
-  describeModuleChapterRequirement,
-  formatPercentage,
-} from "../progressText"
+import { describeChapterRequirement, describeModuleChapterRequirement } from "../progressText"
 
 // Intl separates a Finnish percent sign with a no-break space.
 const normalizeSpaces = (text: string) => text.replaceAll(" ", " ")
@@ -45,17 +41,11 @@ const chapter = (overrides: Partial<ChapterProgress> = {}): ChapterProgress => (
   attempted_required: null,
   meets_requirement: true,
   unlock_points_required: 6,
+  unlock_points_percentage: 25,
   meets_unlock_requirement: false,
   opens_after_chapter_id: null,
   pending_review_count: 0,
   ...overrides,
-})
-
-describe("formatPercentage", () => {
-  it("writes the percent sign as each language does", () => {
-    expect(formatPercentage(25, "en")).toBe("25%")
-    expect(normalizeSpaces(formatPercentage(25, "fi"))).toBe("25 %")
-  })
 })
 
 describe("describeChapterRequirement", () => {
@@ -89,17 +79,14 @@ describe("describeChapterRequirement", () => {
 
 describe("describeModuleChapterRequirement", () => {
   it("states the percentages for passing and for the exam", () => {
-    const both = {
-      chapter_points_percentage_threshold: 25,
-      chapter_exercises_attempted_percentage_threshold: 50,
-    }
+    const both = { points_percentage: 25, exercises_attempted_percentage: 50 }
     expect(describeModuleChapterRequirement(both, enT, "en", false)).toBe(
       "To pass, you need at least 25% of the points and 50% of the exercises attempted in every chapter that has exercises.",
     )
     expect(
       normalizeSpaces(
         describeModuleChapterRequirement(
-          { ...both, chapter_exercises_attempted_percentage_threshold: null },
+          { ...both, exercises_attempted_percentage: null },
           fiT,
           "fi",
           true,
@@ -113,10 +100,7 @@ describe("describeModuleChapterRequirement", () => {
   it("says nothing without percentages", () => {
     expect(
       describeModuleChapterRequirement(
-        {
-          chapter_points_percentage_threshold: null,
-          chapter_exercises_attempted_percentage_threshold: null,
-        },
+        { points_percentage: null, exercises_attempted_percentage: null },
         enT,
         "en",
         false,
@@ -128,19 +112,19 @@ describe("describeModuleChapterRequirement", () => {
 describe("chapter opening texts", () => {
   it("explains a closed chapter from the chapter that holds it back", () => {
     expect(describeChapterOpening(chapter(), enT, "en")).toBe(
-      "To open this chapter, get at least 25% of the points in chapter 2. That is 6 of its 24 points. You have 3 points.",
+      "To open this chapter, get at least 6 of the 24 points in chapter 2. You have 3 points.",
     )
     expect(normalizeSpaces(describeChapterOpening(chapter(), fiT, "fi"))).toBe(
-      "Tämä luku avautuu, kun sinulla on vähintään 25 % luvun 2 pisteistä. Se on 6 pistettä luvun 24 pisteestä. Sinulla on nyt 3 pistettä.",
+      "Tämä luku avautuu, kun sinulla on luvusta 2 vähintään 6 pistettä (24 pisteestä). Sinulla on nyt 3 pistettä.",
     )
   })
 
   it("has a short form for the chapter grid", () => {
     expect(describeChapterOpeningShort(chapter(), enT, "en")).toBe(
-      "Opens when you have 6 points in chapter 2. You have 3.",
+      "Opens when you have at least 6 of the 24 points in chapter 2. You have 3.",
     )
     expect(describeChapterOpeningShort(chapter(), fiT, "fi")).toBe(
-      "Avautuu, kun sinulla on 6 pistettä luvusta 2. Sinulla on nyt 3.",
+      "Avautuu, kun sinulla on luvusta 2 vähintään 6 pistettä (24 pisteestä). Sinulla on nyt 3.",
     )
   })
 
@@ -168,15 +152,32 @@ describe("chapter opening texts", () => {
   })
 
   it("explains the points needed before a chapter can be marked as done", () => {
-    const preview = { points_given: 3, points_maximum: 24, points_required: 6 }
+    const preview = {
+      points_given: 3,
+      points_required: 6,
+      points_required_percentage: 25,
+      meets_points_requirement: false,
+    }
     expect(describeLockRequirement(preview, enT, "en")).toEqual({
       isMet: false,
       text: "You can mark this chapter as done when you have at least 25% of its points. That is 6 points. You have 3.",
     })
-    expect(describeLockRequirement({ ...preview, points_given: 6 }, fiT, "fi")).toEqual({
+    expect(
+      describeLockRequirement(
+        { ...preview, points_given: 6, meets_points_requirement: true },
+        fiT,
+        "fi",
+      ),
+    ).toEqual({
       isMet: true,
       text: "Sinulla on tarpeeksi pisteitä, joten voit merkitä luvun tehdyksi.",
     })
-    expect(describeLockRequirement({ ...preview, points_required: null }, enT, "en")).toBeNull()
+    expect(
+      describeLockRequirement(
+        { ...preview, points_required: null, points_required_percentage: null },
+        enT,
+        "en",
+      ),
+    ).toBeNull()
   })
 })

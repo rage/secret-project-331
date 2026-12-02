@@ -3,13 +3,13 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::library::agent_changesets::StagedEntity;
 use headless_lms_models::library::agent_changesets::course_state::{CourseState, CourseView};
-use headless_lms_models::library::chapter_unlocking::{
-    ChapterUnlockSettings, load_exercise_unlock_facts, validate_staged_unlock_settings,
+use headless_lms_models::library::entity_snapshots::{ContentEntityType, EntitySnapshot};
+use headless_lms_models::{
+    exercises::get_unlock_facts_by_course_id,
+    library::chapter_unlocking::{ChapterUnlockSettings, UnlockValidationInput},
 };
-use headless_lms_models::library::entity_snapshots::EntitySnapshot;
 use headless_lms_utils::document_schema_processor::{
     GutenbergBlock, blocks_not_allowed_in_top_level_pages,
 };
@@ -299,19 +299,28 @@ fn collect_validation_targets(
 }
 
 /// Refuses a call that changes what opens chapters (locking, the rule, a module's percentage, a
-/// chapter's override or which chapters there are) into settings students could not reach, with
-/// the rules publishing applies. `writes` are the call's entity writes, whose pages may hold
-/// exercise copies not saved yet.
+/// chapter's override, which chapters there are or their exercises' points) into settings students
+/// could not reach, with the rules publishing applies. `writes` are the call's entity writes, whose
+/// pages may hold exercise copies not saved yet.
 pub async fn validate_unlock_settings(
     conn: &mut PgConnection,
     view: &CourseView,
     after: &CourseState,
     writes: &[StagedEntity],
 ) -> Result<(), ToolError> {
-    if ChapterUnlockSettings::of_state(&view.staged) == ChapterUnlockSettings::of_state(after) {
+    let may_change_unlock_settings = writes.iter().any(|write| {
+        matches!(
+            write.key().entity_type,
+            ContentEntityType::Page
+                | ContentEntityType::Chapter
+                | ContentEntityType::Module
+                | ContentEntityType::CourseSettings
+        )
+    });
+    if !may_change_unlock_settings {
         return Ok(());
     }
-    let mut exercises = load_exercise_unlock_facts(conn, view.course.id).await?;
+    let mut exercises = get_unlock_facts_by_course_id(conn, view.course.id).await?;
     let staged_pages = view
         .staged_entities
         .values()
@@ -330,9 +339,14 @@ pub async fn validate_unlock_settings(
                 .map(|exercise| (exercise.id, exercise.into())),
         );
     }
-    validate_staged_unlock_settings(after, &exercises).map_err(|error| {
+    if ChapterUnlockSettings::of_state(&view.staged, &exercises)
+        == ChapterUnlockSettings::of_state(after, &exercises)
+    {
+        return Ok(());
+    }
+    UnlockValidationInput::of_state(after, &exercises).validate().map_err(|refusal| {
         ToolError::Edit(
-            EditError::new(EditErrorCode::InvalidValue, error.message().to_string()).with_fix(
+            EditError::new(EditErrorCode::InvalidValue, refusal.message()).with_fix(
                 "set the course's rule, the modules' chapter_unlock_points_percentage and the exercises' review setting so they fit together; settings that depend on each other go in one call",
             ),
         )

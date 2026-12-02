@@ -817,7 +817,7 @@ const ExerciseBlock: React.FC<
                         {isChapterClosedByTeacher
                           ? t("chapter-closed-by-teacher")
                           : isChapterNotAccessible
-                            ? course?.chapter_unlock_rule === "points_in_previous"
+                            ? course?.chapters_open_by_points === true
                               ? t("exercise-answerable-when-chapter-opens")
                               : t("chapter-locked-complete-previous")
                             : t("chapter-locked-description")}

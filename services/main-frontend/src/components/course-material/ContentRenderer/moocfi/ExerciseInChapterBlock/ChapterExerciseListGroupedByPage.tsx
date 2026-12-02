@@ -41,7 +41,7 @@ const ChapterExerciseListGroupedByPage: React.FC<
   const lockingNotice =
     course?.chapter_locking_enabled !== true
       ? null
-      : course.chapter_unlock_rule === "points_in_previous" ||
+      : course?.chapters_open_by_points === true ||
           chapterLockMessage?.reason === "closed_by_teacher"
         ? (chapterLockMessage?.text ?? null)
         : t("exercises-done-through-locking-notification")

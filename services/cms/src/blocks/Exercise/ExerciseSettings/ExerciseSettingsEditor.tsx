@@ -8,14 +8,13 @@ import { useWatch } from "react-hook-form"
 
 import type { ExerciseAttributes } from "@/blocks/Exercise"
 import {
-  getAllChaptersByCourseIdOptions,
-  getCmsCourseModulesOptions,
+  getCmsCourseChapterPointsRequirementOptions,
   getCmsCourseOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import { Checkbox, Disclosure, TextField } from "@/shared-module/components"
-import { hasChapterPointsRequirement } from "@/utils/chapterPointsRequirement"
 import RegisteredInnerBlocks from "@/utils/Gutenberg/RegisteredInnerBlocks"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
 import { useAttributeForm } from "@/utils/useAttributeForm"
@@ -143,7 +142,7 @@ const SettingsFields: React.FC<SettingsFieldsProps> = ({
           control={control}
           label={t("teacher-reviews-answer-after-locking")}
           isDisabled={teacherReviewDisabledReason !== null}
-          {...(teacherReviewDisabledReason !== null && {
+          {...includeIf(teacherReviewDisabledReason !== null, {
             description: teacherReviewDisabledReason,
           })}
           className={css`
@@ -174,28 +173,15 @@ const ExerciseSettingsEditor = () => {
   )
   const course = courseQuery.data
   const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
-  // Lock-to-continue needs points only if some module or chapter asks for them.
-  const needsUnlockPercentages =
-    chapterLockingEnabled && course?.chapter_unlock_rule === "lock_previous"
-  const modulesQuery = useQuery(
+  const pointsRequirementQuery = useQuery(
     optionalGeneratedQueryOptions({
       value: courseId,
-      enabled: needsUnlockPercentages,
+      enabled: chapterLockingEnabled,
       isReady: (value): value is string => Boolean(value),
-      build: (value) => getCmsCourseModulesOptions({ path: { course_id: value } }),
+      build: (value) => getCmsCourseChapterPointsRequirementOptions({ path: { course_id: value } }),
     }),
   )
-  const chaptersQuery = useQuery(
-    optionalGeneratedQueryOptions({
-      value: courseId,
-      enabled: needsUnlockPercentages,
-      isReady: (value): value is string => Boolean(value),
-      build: (value) => getAllChaptersByCourseIdOptions({ path: { course_id: value } }),
-    }),
-  )
-  const hasPointsRequirement =
-    course !== undefined &&
-    hasChapterPointsRequirement(course, modulesQuery.data ?? [], chaptersQuery.data ?? [])
+  const hasPointsRequirement = pointsRequirementQuery.data?.chapters_need_points === true
   const teacherReviewsAnswerAfterLocking = attributes?.teacher_reviews_answer_after_locking
   useEffect(() => {
     // The setting defaults to on, which the server refuses in a course that needs points.

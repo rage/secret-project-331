@@ -2,7 +2,6 @@
 
 import { css } from "@emotion/css"
 import React, { useEffect } from "react"
-import { useNumberFormatter } from "react-aria"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
@@ -19,12 +18,14 @@ import type {
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { dateToDateTimeLocalString } from "@/shared-module/common/utils/time"
 import { Checkbox, DateTimeLocalField, NumberField, TextField } from "@/shared-module/components"
+import { formatPercent, PERCENT_UNIT } from "@/utils/percent"
+import { CHAPTER_OVERRIDE_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
 
 import { settingsOfPolicy } from "./moduleCompletionSettings"
 
 const DEFAULT_COLOR = "#000000"
-const PERCENT_UNIT = "%"
-const PERCENT_FORMAT = { style: "percent", maximumFractionDigits: 0 } as const
+/** Wide enough for the floating label, which the default 7rem input truncates. */
+const OVERRIDE_INPUT_WIDTH = "min(20rem, calc(100% - 2rem))"
 
 // Shared with ChapterFormDialog.tsx, whose footer submit button targets this form by id.
 export const NEW_CHAPTER_FORM_ID = "new-chapter-form"
@@ -66,17 +67,22 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
   chapterUnlockRule,
   onCanSubmitChange,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const moduleSettings = courseModule ? settingsOfPolicy(courseModule.completion_policy) : null
   const isPerChapterModule = moduleSettings?.requirement_scope === "per_chapter"
   const moduleUnlockPercentage = courseModule?.chapter_unlock_points_percentage ?? null
   const moduleCompletionPercentage = moduleSettings?.chapter_points_percentage_threshold ?? null
-  const percentFormatter = useNumberFormatter(PERCENT_FORMAT)
   const overrideHelp = (modulePercentage: number | null) =>
     modulePercentage === null
       ? t("chapter-override-help")
       : t("chapter-override-help-with-module-value", {
-          percentage: percentFormatter.format(modulePercentage / 100),
+          percentage: formatPercent(modulePercentage, i18n.language),
+        })
+  const unlockOverrideHelp = (modulePercentage: number | null) =>
+    modulePercentage === null
+      ? t("chapter-unlock-override-help")
+      : t("chapter-unlock-override-help-with-module-value", {
+          percentage: formatPercent(modulePercentage, i18n.language),
         })
   const {
     control,
@@ -265,12 +271,13 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
           description={
             chapterUnlockRule === null
               ? t("chapter-unlock-override-disabled-no-locking")
-              : overrideHelp(moduleUnlockPercentage)
+              : unlockOverrideHelp(moduleUnlockPercentage)
           }
           isDisabled={chapterUnlockRule === null}
           unit={PERCENT_UNIT}
-          minValue={0}
-          maxValue={100}
+          inputWidth={OVERRIDE_INPUT_WIDTH}
+          minValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.min}
+          maxValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.max}
           step={1}
         />
         <NumberField
@@ -284,8 +291,9 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
           }
           isDisabled={!isPerChapterModule}
           unit={PERCENT_UNIT}
-          minValue={0}
-          maxValue={100}
+          inputWidth={OVERRIDE_INPUT_WIDTH}
+          minValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.min}
+          maxValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.max}
           step={1}
         />
       </div>

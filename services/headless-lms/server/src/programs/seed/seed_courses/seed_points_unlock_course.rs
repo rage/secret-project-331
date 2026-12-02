@@ -18,13 +18,16 @@ use crate::programs::seed::{
     builder::{
         chapter::ChapterBuilder,
         context::SeedContext,
-        course::{CourseBuilder, CourseInstanceConfig},
+        course::CourseBuilder,
         exercise::{ExerciseBuilder, ExerciseIds},
         json_source::JsonSource,
         module::ModuleBuilder,
         page::PageBuilder,
     },
-    seed_courses::{CommonCourseData, seed_agent_changesets::stage_module_edit_by_agent},
+    seed_courses::{
+        CommonCourseData, seed_agent_changesets::stage_module_edit_by_agent,
+        seed_credit_registration::instance_config,
+    },
     seed_helpers::paragraph,
 };
 
@@ -74,7 +77,7 @@ pub async fn seed_points_unlock_course(
         .course_id(course_id)
         .chapter_locking_enabled(true)
         .chapter_unlock_rule(ChapterUnlockRule::PointsInPrevious)
-        .instance(default_instance(&cx))
+        .instance(instance_config(cx.v5(b"instance:default")))
         .role(teacher_user_id, UserRole::Teacher)
         .module(
             ModuleBuilder::new()
@@ -152,7 +155,7 @@ pub async fn seed_points_lock_course(
         .desc("Course where marking a chapter as done needs points.")
         .course_id(course_id)
         .chapter_locking_enabled(true)
-        .instance(default_instance(&cx))
+        .instance(instance_config(cx.v5(b"instance:default")))
         .role(teacher_user_id, UserRole::Teacher)
         .module(
             ModuleBuilder::new()
@@ -233,7 +236,7 @@ pub async fn seed_chapter_unlock_conflict_course(
         .desc("Course with an exercise the teacher reviews after locking.")
         .course_id(course_id)
         .chapter_locking_enabled(true)
-        .instance(default_instance(&cx))
+        .instance(instance_config(cx.v5(b"instance:default")))
         .role(teacher_user_id, UserRole::Teacher)
         .module(
             ModuleBuilder::new().order(0).chapter(
@@ -253,19 +256,6 @@ pub async fn seed_chapter_unlock_conflict_course(
 
     let (course, _instance, _module) = course.seed(&mut conn, app_config, &cx).await?;
     Ok(course.id)
-}
-
-pub(crate) fn default_instance(cx: &SeedContext) -> CourseInstanceConfig {
-    CourseInstanceConfig {
-        name: None,
-        description: None,
-        support_email: None,
-        teacher_in_charge_name: "admin".to_string(),
-        teacher_in_charge_email: "admin@example.com".to_string(),
-        opening_time: None,
-        closing_time: None,
-        instance_id: Some(cx.v5(b"instance:default")),
-    }
 }
 
 fn lock_chapter_block(cx: &SeedContext, key: &str) -> GutenbergBlock {

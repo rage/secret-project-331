@@ -1836,10 +1836,33 @@ export type ChapterProgress = {
   score_required?: number | null
   total_exercises: number
   /**
+   * The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it.
+   */
+  unlock_points_percentage?: number | null
+  /**
    * Points needed in this chapter to open the chapters after it, or to lock it; `None` when
    * nothing is required. Unrelated to the completion requirement.
    */
   unlock_points_required?: number | null
+}
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export type ChapterRequirementCounts = {
+  /**
+   * Chapters with a requirement the student meets.
+   */
+  met: number
+  /**
+   * Chapters with a requirement.
+   */
+  total: number
+  /**
+   * Numbers of the chapters whose requirement the student does not meet yet, ascending.
+   */
+  unmet_chapter_numbers: Array<number>
 }
 
 /**
@@ -3267,15 +3290,6 @@ export type CourseModuleCompletion = {
 export type CourseModuleCompletionOverview = {
   certification_enabled: boolean
   /**
-   * 1-100; set only for `per_chapter` modules passed by requirements or an exam.
-   */
-  chapter_exercises_attempted_percentage_threshold?: number | null
-  /**
-   * 1-100; set only for `per_chapter` modules passed by requirements or an exam. A chapter's
-   * override replaces it.
-   */
-  chapter_points_percentage_threshold?: number | null
-  /**
    * Percentage of a chapter's points needed to open the chapters after it, or to lock it;
    * `None` means no requirement. A chapter's override replaces it.
    */
@@ -3310,16 +3324,11 @@ export type CourseModuleCompletionOverview = {
    */
   not_yet_registered_count: number
   order_number: number
+  per_chapter?: ChapterRequirements | null
   /**
    * By requirements, the points needed to pass; by an exam, to take the exam.
    */
   points_threshold?: number | null
-  /**
-   * Whether the thresholds count over the whole module or in every chapter with exercises. In
-   * `per_chapter` modules `points_threshold` and `exercises_attempted_threshold` are unset and
-   * the percentages below apply.
-   */
-  requirement_scope: RequirementScope
   uh_course_code?: string | null
 }
 
@@ -3519,8 +3528,7 @@ export type CourseUpdate = {
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
   /**
-   * Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and
-   * opening of chapters as [`write_settings`].
+   * Only meaningful when `chapter_locking_enabled` is on.
    */
   chapter_unlock_rule: ChapterUnlockRule
   closed_additional_message?: string | null
@@ -6939,14 +6947,7 @@ export type MyStudiesCourseModule = {
    * manually or sets no attempt threshold.
    */
   attempted_exercises_required?: number | null
-  /**
-   * Chapters with a per-chapter requirement the student meets; 0 for `overall` modules.
-   */
-  chapters_meeting_requirement: number
-  /**
-   * Chapters with a per-chapter requirement; 0 for `overall` modules.
-   */
-  chapters_with_requirement: number
+  chapter_requirement_counts: ChapterRequirementCounts
   completion?: MyStudiesCompletion | null
   /**
    * The thresholds say something only for `by_requirements`, and for `by_exam`, where they
@@ -6965,10 +6966,7 @@ export type MyStudiesCourseModule = {
    */
   name?: string | null
   order_number: number
-  /**
-   * In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply.
-   */
-  requirement_scope: RequirementScope
+  per_chapter?: ChapterRequirements | null
   /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
@@ -6993,11 +6991,6 @@ export type MyStudiesCourseModule = {
    */
   total_exercises?: number | null
   uh_course_code?: string | null
-  /**
-   * Numbers of the chapters whose per-chapter requirement the student does not meet yet, in
-   * ascending order.
-   */
-  unmet_chapter_numbers: Array<number>
 }
 
 /**
@@ -8326,11 +8319,6 @@ export type RequestEmailVerificationPayload = {
   language: string
 }
 
-/**
- * Whether a module's completion requirements count over the whole module or in every chapter.
- */
-export type RequirementScope = "overall" | "per_chapter"
-
 export type ResearchFormQuestionAnswer = {
   course_id: string
   created_at: string
@@ -9556,29 +9544,13 @@ export type UserCompletionInformation = {
 export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
-  /**
-   * 1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it.
-   */
-  chapter_exercises_attempted_percentage_threshold?: number | null
-  /**
-   * 1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it. A chapter's
-   * override replaces it in that chapter's `score_required`.
-   */
-  chapter_points_percentage_threshold?: number | null
+  chapter_requirement_counts: ChapterRequirementCounts
   /**
    * The module's chapters with exercises, in chapter order, including those the student has not
-   * opened.
+   * opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+   * asked for, though the counts above still include them.
    */
   chapters: Array<ChapterProgress>
-  /**
-   * Chapters of this module that have a per-chapter requirement the student meets.
-   */
-  chapters_meeting_requirement: number
-  /**
-   * Chapters of this module that have a per-chapter requirement; 0 unless `requirement_scope`
-   * is `per_chapter`.
-   */
-  chapters_with_requirement: number
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
@@ -9587,11 +9559,7 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
-  /**
-   * Whether the requirements count over the whole module (the absolute thresholds above) or in
-   * every chapter with exercises (the percentages below).
-   */
-  requirement_scope: RequirementScope
+  per_chapter?: ChapterRequirements | null
   score_given: number
   score_maximum?: number | null
   score_required?: number | null

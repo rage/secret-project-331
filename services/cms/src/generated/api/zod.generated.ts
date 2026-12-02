@@ -62,6 +62,13 @@ export const zBlockValidationError = z.object({
 })
 
 /**
+ * Whether students need points to open the course's chapters or to mark them done.
+ */
+export const zChapterPointsRequirement = z.object({
+  chapters_need_points: z.boolean(),
+})
+
+/**
  * Requirements every chapter with exercises must meet, as percentages of that chapter.
  *
  * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
@@ -986,6 +993,15 @@ export const zGetCmsCoursePath = z.object({
  * Course
  */
 export const zGetCmsCourseResponse = zCourse
+
+export const zGetCmsCourseChapterPointsRequirementPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Whether the course's chapters need points
+ */
+export const zGetCmsCourseChapterPointsRequirementResponse = zChapterPointsRequirement
 
 export const zGetCmsCourseInstancesPath = z.object({
   course_id: z.uuid(),

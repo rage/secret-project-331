@@ -8,7 +8,7 @@ use crate::{
     user_context::ChatbotTurnContext,
 };
 use headless_lms_models::chatbot_configurations::ToolCategory;
-use headless_lms_models::course_modules::{CompletionMethod, RequirementScope};
+use headless_lms_models::course_modules::{ChapterRequirements, CompletionMethod};
 use headless_lms_models::user_exercise_states::UserCourseProgress;
 use headless_lms_utils::cache::Cache;
 
@@ -201,8 +201,10 @@ fn push_exercises_scores_progress(
         }
         res += ".";
     }
-    if automatic_completion && module_progress.requirement_scope == RequirementScope::PerChapter {
-        return res + &push_per_chapter_progress(module_progress, course_or_module) + "\n";
+    if automatic_completion && let Some(per_chapter) = &module_progress.per_chapter {
+        return res
+            + &push_per_chapter_progress(module_progress, per_chapter, course_or_module)
+            + "\n";
     }
     if automatic_completion && score_required.is_none() && attempted_exercises_required.is_none() {
         res += &format!(
@@ -291,6 +293,7 @@ fn push_exercises_scores_progress(
 
 fn push_per_chapter_progress(
     module_progress: &UserCourseProgress,
+    per_chapter: &ChapterRequirements,
     course_or_module: &str,
 ) -> String {
     let pass = if module_progress.completion_method == CompletionMethod::ByExam {
@@ -302,11 +305,11 @@ fn push_per_chapter_progress(
     };
     let mut res = format!(
         "{pass} the user must meet a requirement in each chapter that has one, {} chapters in total.",
-        module_progress.chapters_with_requirement
+        module_progress.chapter_requirement_counts.total
     );
     match (
-        module_progress.chapter_points_percentage_threshold,
-        module_progress.chapter_exercises_attempted_percentage_threshold,
+        per_chapter.points_percentage,
+        per_chapter.exercises_attempted_percentage,
     ) {
         (Some(p), Some(a)) => {
             res += &format!(
@@ -321,7 +324,7 @@ fn push_per_chapter_progress(
     }
     res += &format!(
         " The user meets the requirement in {} of those chapters.",
-        module_progress.chapters_meeting_requirement
+        module_progress.chapter_requirement_counts.met
     );
     for chapter in module_progress
         .chapters
@@ -349,7 +352,7 @@ fn push_per_chapter_progress(
 
 #[cfg(test)]
 mod tests {
-    use headless_lms_models::user_exercise_states::ChapterProgress;
+    use headless_lms_models::user_exercise_states::{ChapterProgress, ChapterRequirementCounts};
     use uuid::Uuid;
 
     use super::*;
@@ -379,6 +382,7 @@ mod tests {
             attempted_required: None,
             meets_requirement,
             unlock_points_required: None,
+            unlock_points_percentage: None,
             meets_unlock_requirement: true,
             opens_after_chapter_id: None,
             pending_review_count: 0,
@@ -394,11 +398,15 @@ mod tests {
             attempted_exercises: Some(4),
             attempted_exercises_required: None,
             completion_method: CompletionMethod::ByExam,
-            requirement_scope: RequirementScope::PerChapter,
-            chapter_points_percentage_threshold: Some(50),
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 1,
-            chapters_with_requirement: 2,
+            per_chapter: Some(ChapterRequirements {
+                points_percentage: Some(50),
+                exercises_attempted_percentage: None,
+            }),
+            chapter_requirement_counts: ChapterRequirementCounts {
+                met: 1,
+                total: 2,
+                unmet_chapter_numbers: vec![2],
+            },
             chapters: vec![chapter(1, 6.0, true), chapter(2, 2.0, false)],
         };
         let output = push_exercises_scores_progress(&progress, "course");
@@ -425,12 +433,7 @@ mod tests {
             attempted_exercises: Some(4),
             attempted_exercises_required: Some(10),
             completion_method: CompletionMethod::ByRequirements,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -457,12 +460,7 @@ Instructions for describing the output: [instructions]Describe this information 
                 attempted_exercises: None,
                 attempted_exercises_required: Some(5),
                 completion_method: CompletionMethod::ByRequirements,
-                requirement_scope: RequirementScope::Overall,
-                chapter_points_percentage_threshold: None,
-                chapter_exercises_attempted_percentage_threshold: None,
-                chapters_meeting_requirement: 0,
-                chapters_with_requirement: 0,
-                chapters: vec![],
+                ..Default::default()
             },
             UserCourseProgress {
                 course_module_id: Uuid::nil(),
@@ -475,12 +473,7 @@ Instructions for describing the output: [instructions]Describe this information 
                 attempted_exercises: Some(5),
                 attempted_exercises_required: Some(5),
                 completion_method: CompletionMethod::ByRequirements,
-                requirement_scope: RequirementScope::Overall,
-                chapter_points_percentage_threshold: None,
-                chapter_exercises_attempted_percentage_threshold: None,
-                chapters_meeting_requirement: 0,
-                chapters_with_requirement: 0,
-                chapters: vec![],
+                ..Default::default()
             },
             UserCourseProgress {
                 course_module_id: Uuid::nil(),
@@ -493,12 +486,7 @@ Instructions for describing the output: [instructions]Describe this information 
                 attempted_exercises: Some(4),
                 attempted_exercises_required: Some(5),
                 completion_method: CompletionMethod::ByRequirements,
-                requirement_scope: RequirementScope::Overall,
-                chapter_points_percentage_threshold: None,
-                chapter_exercises_attempted_percentage_threshold: None,
-                chapters_meeting_requirement: 0,
-                chapters_with_requirement: 0,
-                chapters: vec![],
+                ..Default::default()
             },
             UserCourseProgress {
                 course_module_id: Uuid::nil(),
@@ -511,12 +499,7 @@ Instructions for describing the output: [instructions]Describe this information 
                 attempted_exercises: Some(2),
                 attempted_exercises_required: None,
                 completion_method: CompletionMethod::ByRequirements,
-                requirement_scope: RequirementScope::Overall,
-                chapter_points_percentage_threshold: None,
-                chapter_exercises_attempted_percentage_threshold: None,
-                chapters_meeting_requirement: 0,
-                chapters_with_requirement: 0,
-                chapters: vec![],
+                ..Default::default()
             },
         ];
 
@@ -563,12 +546,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: None,
             attempted_exercises_required: None,
             completion_method: CompletionMethod::ByRequirements,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -595,12 +573,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises_required: Some(10),
             // cannot be completed automatically
             completion_method: CompletionMethod::TeacherAdds,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -626,12 +599,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: None,
             attempted_exercises_required: None,
             completion_method: CompletionMethod::ByRequirements,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -657,12 +625,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: None,
             attempted_exercises_required: Some(10),
             completion_method: CompletionMethod::ByRequirements,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -688,12 +651,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: None,
             attempted_exercises_required: Some(10),
             completion_method: CompletionMethod::ByExam,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -719,12 +677,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: Some(10),
             attempted_exercises_required: Some(10),
             completion_method: CompletionMethod::ByExam,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();
@@ -750,12 +703,7 @@ Instructions for describing the output: [instructions]Describe this information 
             attempted_exercises: Some(10),
             attempted_exercises_required: None,
             completion_method: CompletionMethod::ByExam,
-            requirement_scope: RequirementScope::Overall,
-            chapter_points_percentage_threshold: None,
-            chapter_exercises_attempted_percentage_threshold: None,
-            chapters_meeting_requirement: 0,
-            chapters_with_requirement: 0,
-            chapters: vec![],
+            ..Default::default()
         }];
         let tool = CourseProgressTool::new_mock("Advanced Chatbot Course".to_string(), progress);
         let output = tool.get_tool_output();

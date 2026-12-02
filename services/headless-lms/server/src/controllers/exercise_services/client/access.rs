@@ -191,13 +191,11 @@ pub(super) async fn chapter_locking_statuses(
         return Ok(HashMap::new());
     }
     Ok(
-        models::user_chapter_locking_statuses::get_or_derive_all_for_course(
-            conn, user_id, course.id,
-        )
-        .await?
-        .into_iter()
-        .map(|(chapter_id, status)| (chapter_id, to_api_chapter_locking_status(status)))
-        .collect(),
+        models::user_chapter_locking_statuses::get_or_derive_all_for_course(conn, user_id, course)
+            .await?
+            .into_iter()
+            .map(|(chapter_id, status)| (chapter_id, to_api_chapter_locking_status(status)))
+            .collect(),
     )
 }
 

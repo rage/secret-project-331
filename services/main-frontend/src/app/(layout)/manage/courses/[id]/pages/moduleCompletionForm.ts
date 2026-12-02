@@ -2,10 +2,13 @@ import type {
   CompletionMethod,
   CreditRegistrationRoute,
   ExamRequirement,
-  RequirementScope,
 } from "@/generated/api/types.generated"
 
-import type { ExamLocation, ModuleCompletionSettings } from "./moduleCompletionSettings"
+import type {
+  ExamLocation,
+  ModuleCompletionSettings,
+  RequirementScope,
+} from "./moduleCompletionSettings"
 
 /** "By requirements" and "By the exam" are one option; which one depends on the exam. */
 export type PassMethod = "not_decided" | "automatic" | "teacher_adds"

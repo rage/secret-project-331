@@ -212,13 +212,10 @@ async fn user_is_eligible_for_automatic_completion(
 ) -> ModelResult<bool> {
     match &course_module.completion_policy {
         CompletionPolicy::ByRequirements(requirements) | CompletionPolicy::ByExam(requirements) => {
-            let eligible = user_meets_completion_requirements(
-                conn,
-                user_id,
-                requirements,
-                course_module.course_id,
-            )
-            .await?;
+            let eligible =
+                check_completion_requirements(conn, user_id, requirements, course_module.course_id)
+                    .await?
+                    .is_met;
             if eligible {
                 // Do not grant an automatic completion while the user still has answers in this
                 // module waiting for manual grading; a teacher must review them first.
@@ -305,15 +302,20 @@ pub async fn get_exam_eligibility(
     // User can take the exam by default if course_ids is an empty array.
     let mut can_take_exam = true;
     let mut unmet_chapters = Vec::new();
+    let mut has_listed_unstarted_course = false;
     for course_id in course_ids {
         let default_module = course_modules::get_default_by_course_id(conn, course_id).await?;
         if let Some(requirements) = default_module.completion_policy.requirements()
             && requirements.has_any_threshold()
         {
             let is_current_course = settings.iter().any(|x| x.current_course_id == course_id);
-            // A student who hasn't started any linked course still gets the chapters listed;
-            // once they have, other language versions would only repeat them.
-            if is_current_course || (settings.is_empty() && requirements.per_chapter.is_some()) {
+            // A student who hasn't started any linked course still gets the chapters of one of
+            // them listed: other language versions would only repeat them.
+            let lists_unstarted_course = settings.is_empty()
+                && requirements.per_chapter.is_some()
+                && !has_listed_unstarted_course;
+            if is_current_course || lists_unstarted_course {
+                has_listed_unstarted_course |= lists_unstarted_course;
                 let standing =
                     check_completion_requirements(conn, user_id, requirements, course_id).await?;
                 if standing.is_met && is_current_course {
@@ -368,26 +370,13 @@ pub async fn user_has_passed_exam_for_the_course_based_on_points(
     Ok(false)
 }
 
-/// Whether the student meets a module's completion requirements, which also gate its exam.
-async fn user_meets_completion_requirements(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    requirements: &CompletionRequirements,
-    course_id: Uuid,
-) -> ModelResult<bool> {
-    Ok(
-        check_completion_requirements(conn, user_id, requirements, course_id)
-            .await?
-            .is_met,
-    )
-}
-
 struct RequirementsCheck {
     is_met: bool,
     /// Only per-chapter modules list chapters.
     unmet_chapters: Vec<UserChapterStanding>,
 }
 
+/// Whether the student meets a module's completion requirements, which also gate its exam.
 async fn check_completion_requirements(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -1472,9 +1461,10 @@ mod tests {
             .await
             .unwrap();
             assert!(
-                user_meets_completion_requirements(tx.as_mut(), user, &requirements, course)
+                check_completion_requirements(tx.as_mut(), user, &requirements, course)
                     .await
                     .unwrap()
+                    .is_met
             );
         }
 

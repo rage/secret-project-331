@@ -4,7 +4,7 @@ import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { InfoCircle, PauseCircle } from "@vectopus/atlas-icons-react"
 import React from "react"
-import { useDateFormatter, useNumberFormatter, VisuallyHidden } from "react-aria"
+import { useDateFormatter, VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { DAY_AND_MONTH_FORMAT, formatDateWindow } from "@/components/credit-registration/constants"
@@ -30,6 +30,7 @@ import {
   TONE,
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
+import { formatPercent } from "@/utils/percent"
 
 import { MODULE_PARAM } from "../students/StudentsContext"
 import type { ModuleCompletionState, ModuleProblem, ModuleStatus } from "./completionProblems"
@@ -165,19 +166,17 @@ interface Thresholds {
 }
 
 const thresholdsOf = (module: CourseModuleCompletionOverview): Thresholds =>
-  module.requirement_scope === "per_chapter"
+  module.per_chapter
     ? {
         isPerChapter: true,
-        points: module.chapter_points_percentage_threshold ?? null,
-        exercises: module.chapter_exercises_attempted_percentage_threshold ?? null,
+        points: module.per_chapter.points_percentage ?? null,
+        exercises: module.per_chapter.exercises_attempted_percentage ?? null,
       }
     : {
         isPerChapter: false,
         points: module.points_threshold ?? null,
         exercises: module.exercises_attempted_threshold ?? null,
       }
-
-const PERCENT_FORMAT = { style: "percent", maximumFractionDigits: 0 } as const
 
 interface Props {
   course: Course
@@ -188,12 +187,11 @@ interface Props {
  * needs the teacher's attention. Quiet when everything is in order.
  */
 const CompletionPanel: React.FC<Props> = ({ course }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const overviewQuery = useQuery(
     getCourseCompletionOverviewOptions({ path: { course_id: course.id } }),
   )
   const dateFormatter = useDateFormatter(DAY_AND_MONTH_FORMAT)
-  const percentFormatter = useNumberFormatter(PERCENT_FORMAT)
 
   const formatDate = (iso: string) => dateFormatter.format(new Date(iso))
 
@@ -205,9 +203,9 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
   const requirementsPhrase = (thresholds: Thresholds): string | null => {
     if (thresholds.isPerChapter) {
       const points =
-        thresholds.points === null ? null : percentFormatter.format(thresholds.points / 100)
+        thresholds.points === null ? null : formatPercent(thresholds.points, i18n.language)
       const exercises =
-        thresholds.exercises === null ? null : percentFormatter.format(thresholds.exercises / 100)
+        thresholds.exercises === null ? null : formatPercent(thresholds.exercises, i18n.language)
       if (points !== null && exercises !== null) {
         return t("requirement-phrase-per-chapter-both", { points, exercises })
       }
@@ -392,6 +390,12 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
               <Link href={modulesHref}>{t("problem-registration-link-missing-fix")}</Link>
             </>
           )}
+          {problem.kind === "per-chapter-without-exercises" && (
+            <>
+              {t("problem-per-chapter-without-exercises")}{" "}
+              <Link href={modulesHref}>{t("problem-per-chapter-without-exercises-fix")}</Link>
+            </>
+          )}
           {problem.kind === "registered-outside" && (
             <>
               {problem.isExaminarium
@@ -421,8 +425,6 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
           {problem.kind === "examinarium-access" && t("check-examinarium-access")}
           {problem.kind === "certificate-only" && t("check-certificate-only")}
           {problem.kind === "no-exam-has-pass-mark" && t("check-no-exam-has-pass-mark")}
-          {problem.kind === "per-chapter-without-exercises" &&
-            t("check-per-chapter-without-exercises")}
         </span>
       </p>
     )

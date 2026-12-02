@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT c.id,\n  cm.id AS module_id,\n  cm.order_number AS module_order_number,\n  COUNT(e.id) > 0 AS \"has_exercises!\",\n  COALESCE(SUM(e.score_maximum), 0)::bigint AS \"score_maximum!\",\n  COALESCE(\n    c.unlock_points_percentage_override,\n    cm.chapter_unlock_points_percentage\n  ) AS unlock_points_percentage\nFROM chapters c\n  JOIN course_modules cm ON cm.id = c.course_module_id\n  AND cm.deleted_at IS NULL\n  LEFT JOIN exercises e ON e.chapter_id = c.id\n  AND e.deleted_at IS NULL\nWHERE c.course_id = $1\n  AND c.deleted_at IS NULL\nGROUP BY c.id,\n  cm.id\nORDER BY cm.order_number,\n  cm.id,\n  c.chapter_number\n            ",
+  "query": "\nSELECT c.id,\n  cm.id AS module_id,\n  cm.order_number AS module_order_number,\n  COUNT(e.id) > 0 AS \"has_exercises!\",\n  COALESCE(SUM(e.score_maximum), 0)::bigint AS \"score_maximum!\",\n  c.unlock_points_percentage_override,\n  cm.chapter_unlock_points_percentage AS module_unlock_points_percentage\nFROM chapters c\n  JOIN course_modules cm ON cm.id = c.course_module_id\n  AND cm.deleted_at IS NULL\n  LEFT JOIN exercises e ON e.chapter_id = c.id\n  AND e.deleted_at IS NULL\nWHERE c.course_id = $1\n  AND c.deleted_at IS NULL\nGROUP BY c.id,\n  cm.id\nORDER BY cm.order_number,\n  cm.id,\n  c.chapter_number,\n  c.id\n            ",
   "describe": {
     "columns": [
       {
@@ -50,9 +50,25 @@
       },
       {
         "ordinal": 5,
-        "name": "unlock_points_percentage",
+        "name": "unlock_points_percentage_override",
         "type_info": "Int4",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "unlock_points_percentage_override"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "module_unlock_points_percentage",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_unlock_points_percentage"
+          }
+        }
       }
     ],
     "parameters": {
@@ -66,8 +82,9 @@
       false,
       null,
       null,
-      null
+      true,
+      true
     ]
   },
-  "hash": "85277c29ac4cdeb00f78196ab06d3c94469df31c7e1e30b0a03321c5eebd2a54"
+  "hash": "2fbb79004de9677f784aa8af6b8c27bce547b46a1474a7d56bfb4e378d03363b"
 }

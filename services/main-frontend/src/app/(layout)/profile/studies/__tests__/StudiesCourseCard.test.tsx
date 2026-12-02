@@ -27,10 +27,8 @@ const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCours
   attempted_exercises: 6,
   attempted_exercises_required: 8,
   completion_method: "by_requirements",
-  requirement_scope: "overall",
-  chapters_meeting_requirement: 0,
-  chapters_with_requirement: 0,
-  unmet_chapter_numbers: [],
+  per_chapter: null,
+  chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
   completion: null,
   ...overrides,
 })
@@ -327,12 +325,10 @@ describe("StudiesCourseCard", () => {
       <StudiesCourseCard
         course={course([
           courseModule({
-            requirement_scope: "per_chapter",
+            per_chapter: { points_percentage: 25 },
             score_required: null,
             attempted_exercises_required: null,
-            chapters_meeting_requirement: 4,
-            chapters_with_requirement: 7,
-            unmet_chapter_numbers: [3, 5, 6],
+            chapter_requirement_counts: { met: 4, total: 7, unmet_chapter_numbers: [3, 5, 6] },
           }),
         ])}
         registrationByCourseModuleId={noRegistrations}
@@ -348,12 +344,10 @@ describe("StudiesCourseCard", () => {
       <StudiesCourseCard
         course={course([
           courseModule({
-            requirement_scope: "per_chapter",
+            per_chapter: { points_percentage: 25 },
             score_required: null,
             attempted_exercises_required: null,
-            chapters_meeting_requirement: 7,
-            chapters_with_requirement: 7,
-            unmet_chapter_numbers: [],
+            chapter_requirement_counts: { met: 7, total: 7, unmet_chapter_numbers: [] },
           }),
         ])}
         registrationByCourseModuleId={noRegistrations}

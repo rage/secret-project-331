@@ -84,9 +84,7 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
     const lockStatuses = new Map<string, UserChapterLockingStatus>(
       (getUserLocks.data ?? []).map((status) => [status.chapter_id, status]),
     )
-    const opensByPoints =
-      course?.chapter_locking_enabled === true &&
-      course.chapter_unlock_rule === "points_in_previous"
+    const opensByPoints = course?.chapters_open_by_points === true
     const chapterIds = new Set([...standings.keys(), ...lockStatuses.keys()])
     return new Map<string, ChapterCardProgress>(
       [...chapterIds].map((chapterId) => [

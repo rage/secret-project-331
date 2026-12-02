@@ -228,7 +228,7 @@ async fn stage(conn: &mut PgConnection, call: StageCall<'_>) -> ModelResult<Stag
         let prior = match existing_rows.remove(&key) {
             Some(row) => PriorState::Staged {
                 before: row.after_snapshot,
-                base: bases.remove(&key),
+                base: bases.remove(&key).map(Box::new),
             },
             None => PriorState::Live(live_bases.remove(&key).flatten()),
         };
@@ -304,7 +304,7 @@ enum PriorState {
     /// staged on.
     Staged {
         before: Option<EntitySnapshot>,
-        base: Option<EntitySnapshot>,
+        base: Option<Box<EntitySnapshot>>,
     },
     /// The changeset doesn't have it; this is its live state.
     Live(Option<EntitySnapshot>),
@@ -347,14 +347,14 @@ fn plan_entity(
             } else {
                 None
             };
-            if base.as_ref() == after {
+            if base.as_deref() == after {
                 Ok(EntityPlan::Dropped { change })
             } else {
                 Ok(EntityPlan::Restaged {
                     row: RestagedEntity {
                         key,
                         after_json,
-                        label: EntityRef::of(key, after, base.as_ref()).label,
+                        label: EntityRef::of(key, after, base.as_deref()).label,
                     },
                     change,
                 })

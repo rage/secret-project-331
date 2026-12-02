@@ -1,13 +1,13 @@
-use crate::email_processor::email_blocks::error::EmailBlockResult;
 use crate::email_processor::email_blocks::{EmailBlockFormat, EmailBlockLoadDataInput};
+use crate::email_result::EmailResult;
 
 use crate::prelude::*;
 
-use headless_lms_models::email_deliveries::Email;
 use models::courses::all_courses_with_role_teacher_for_user;
 use models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_by_email_delivery_id;
 use models::teacher_newsletter_items::{TeacherNewsletterItem, get_newsletter_items};
 
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct TeacherNewsletterEmailBlock {
     pub newsletter_items: Vec<TeacherNewsletterItem>,
 }
@@ -15,7 +15,7 @@ pub(crate) struct TeacherNewsletterEmailBlock {
 impl TeacherNewsletterEmailBlock {
     fn section_block(
         &self,
-        format: EmailBlockFormat,
+        format: &EmailBlockFormat,
         count_total: i64,
         count_period: i64,
         title: &str,
@@ -58,7 +58,7 @@ impl TeacherNewsletterEmailBlock {
         }
     }
 
-    fn stats_block(&self, format: EmailBlockFormat, count: i64, label: &str) -> String {
+    fn stats_block(&self, format: &EmailBlockFormat, count: i64, label: &str) -> String {
         match format {
             EmailBlockFormat::Html => {
                 format!(
@@ -85,13 +85,79 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
     }
 
     fn render(&self, format: EmailBlockFormat) -> String {
-        "Hello world".to_string()
+        let mut result: Vec<String> = Vec::new();
+        for item in &self.newsletter_items {
+            let cheaters = &self.section_block(
+                &format,
+                item.flagged_cheaters_count_total,
+                item.flagged_cheaters_count_period,
+                "Suspected cheaters",
+                "Students flagged by automatic detection as possible cheaters.",
+                format!("/manage/courses//other/cheaters/suspected"),
+            );
+
+            let feedback = &self.section_block(
+                &format,
+                item.unread_feedback_count_total,
+                item.unread_feedback_count_period,
+                "Feedback",
+                "Unread feedback from students.",
+                format!("/manage/courses//feedback/feedback/unread"),
+            );
+
+            let proposals = &self.section_block(
+                &format,
+                item.proposal_count_total,
+                item.proposal_count_period,
+                "Proposals",
+                "Proposals suggested by students regarding course material.",
+                format!("/manage/courses//feedback/feedback/unread"),
+            );
+
+            let returned = &self.stats_block(
+                &format,
+                item.returned_exercises_count,
+                "Students returned exercises",
+            );
+
+            let completed = &self.stats_block(
+                &format,
+                item.completed_course_count,
+                "Students completed course",
+            );
+
+            let started = &self.stats_block(
+                &format,
+                item.started_course_count,
+                "Students started course",
+            );
+
+            let aa = match format {
+                EmailBlockFormat::Html => format!(
+                    r#"<h2 style="font-family: sans-serif; font-size: 24px; margin: 24px 0 12px; color: #1a2333;">{}</h2>
+                {cheaters}
+                {feedback}
+                {proposals}
+                <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; padding-bottom: 24px;">
+                    <tbody>
+                        <tr>{returned}{completed}{started}</tr>
+                    </tbody>
+                </table>"#,
+                    "escape_html(course_name)"
+                ),
+                EmailBlockFormat::Text => format!(
+                    "course_name\n\n{cheaters}{feedback}{proposals}{started}{returned}{completed}\n\n"
+                ),
+            };
+            result.push(aa);
+        }
+        result.join(" ")
     }
 
     async fn load_data(
         conn: &mut PgConnection,
-        email_block_load_data_input: super::EmailBlockLoadDataInput,
-    ) -> EmailBlockResult<Self> {
+        email_block_load_data_input: EmailBlockLoadDataInput,
+    ) -> EmailResult<Self> {
         let EmailBlockLoadDataInput {
             email_delivery_id,
             user_id,
@@ -112,3 +178,104 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
         Ok(Self { newsletter_items })
     }
 }
+
+// use headless_lms_utils::strings::escape_html;
+// use uuid::Uuid;
+
+// use crate::programs::teacher_newsletter::blocks::{section_block, stats_block};
+
+// #[derive(Clone, Copy)]
+// pub enum TeacherNewsletterItemFormat {
+//     Html,
+//     Text,
+// }
+
+// pub struct TeacherNewsletterItem {
+//     pub base_url: String,
+//     pub course_id: Uuid,
+//     pub course_name: String,
+//     pub returned_exercises_count: i64,
+//     pub completed_course_count: i64,
+//     pub started_course_count: i64,
+//     pub flagged_cheaters_count_period: i64,
+//     pub flagged_cheaters_count_total: i64,
+//     pub unread_feedback_count_period: i64,
+//     pub unread_feedback_count_total: i64,
+//     pub proposal_count_period: i64,
+//     pub proposal_count_total: i64,
+// }
+
+// impl TeacherNewsletterItem {
+//     pub fn as_html(&self) -> String {
+//         self.render(TeacherNewsletterItemFormat::Html)
+//     }
+
+//     pub fn as_text(&self) -> String {
+//         self.render(TeacherNewsletterItemFormat::Text)
+//     }
+
+//     fn render(&self, format: TeacherNewsletterItemFormat) -> String {
+//         let course_name = &self.course_name;
+//         let base_url = &self.base_url;
+//         let course_id = &self.course_id;
+
+//         let cheaters = section_block(
+//             format,
+//             self.flagged_cheaters_count_total,
+//             self.flagged_cheaters_count_period,
+//             "Suspected cheaters",
+//             "Students flagged by automatic detection as possible cheaters.",
+//             format!("{base_url}/manage/courses/{course_id}/other/cheaters/suspected"),
+//         );
+
+//         let feedback = section_block(
+//             format,
+//             self.unread_feedback_count_total,
+//             self.unread_feedback_count_period,
+//             "Feedback",
+//             "Unread feedback from students.",
+//             format!("{base_url}/manage/courses/{course_id}/feedback/feedback/unread"),
+//         );
+
+//         let proposals = section_block(
+//             format,
+//             self.proposal_count_total,
+//             self.proposal_count_period,
+//             "Proposals",
+//             "Proposals suggested by students regarding course material.",
+//             format!("{base_url}/manage/courses/{course_id}/feedback/change-requests/pending"),
+//         );
+
+//         let returned = stats_block(
+//             format,
+//             self.returned_exercises_count,
+//             "Students returned exercises",
+//         );
+
+//         let completed = stats_block(
+//             format,
+//             self.completed_course_count,
+//             "Students completed course",
+//         );
+
+//         let started = stats_block(format, self.started_course_count, "Students started course");
+
+//         match format {
+//             TeacherNewsletterItemFormat::Html => format!(
+//                 r#"<h2 style="font-family: sans-serif; font-size: 24px; margin: 24px 0 12px; color: #1a2333;">{}</h2>
+//                 {cheaters}
+//                 {feedback}
+//                 {proposals}
+//                 <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; padding-bottom: 24px;">
+//                     <tbody>
+//                         <tr>{returned}{completed}{started}</tr>
+//                     </tbody>
+//                 </table>"#,
+//                 escape_html(course_name)
+//             ),
+//             TeacherNewsletterItemFormat::Text => format!(
+//                 "{course_name}\n\n{cheaters}{feedback}{proposals}{started}{returned}{completed}\n\n"
+//             ),
+//         }
+//     }
+// }

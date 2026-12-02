@@ -1,9 +1,9 @@
-pub mod error;
 pub mod teacher_newsletter;
 
+use crate::email_result::EmailResult;
 use crate::prelude::*;
-use error::EmailBlockResult;
 
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct EmailBlockLoadDataInput {
     pub email_delivery_id: Uuid,
     pub user_id: Uuid,
@@ -16,7 +16,7 @@ pub(crate) trait EmailBlock: Sized {
     async fn load_data(
         conn: &mut PgConnection,
         email_block_load_data_input: EmailBlockLoadDataInput,
-    ) -> EmailBlockResult<Self>;
+    ) -> EmailResult<Self>;
 }
 
 pub(crate) enum EmailBlockFormat {

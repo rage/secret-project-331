@@ -1,9 +1,6 @@
 use crate::config::program_config::ProgramConfig;
 use crate::setup_tracing;
 
-mod blocks;
-pub mod newsletter_item;
-
 use headless_lms_models as models;
 use headless_lms_models::teacher_newsletter_items::CourseStats;
 
@@ -85,7 +82,7 @@ pub async fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-// Gives period from last week Monday to Sunday
+/// Gives period from last week Monday to Sunday
 pub fn get_newsletter_period() -> UtilResult<(DateTime<Utc>, DateTime<Utc>)> {
     let date_previous_week = Utc::now() - Days::new(7);
 

@@ -1,5 +1,5 @@
 /*!
-Contains error and result types for all email block functions.
+Contains error and result types for all email functions.
 */
 
 use std::fmt::Display;
@@ -12,21 +12,24 @@ use headless_lms_models::prelude::anyhow;
 use tracing_error::SpanTrace;
 
 /**
-Used as the result types for all email blocks functions.
+Used as the result types for all email functions.
 */
-pub type EmailBlockResult<T> = Result<T, EmailBlockError>;
+pub type EmailResult<T> = Result<T, EmailError>;
 
-/// The type of [EmailBlockError] that occured.
+/// The type of [EmailError] that occured.
 #[derive(Debug, PartialEq, Eq)]
-pub enum EmailBlockErrorType {
+pub enum EmailErrorType {
+    EmailModelError,
     LoadingDataError,
+    ProcessContentToHtmlError,
+    ProcessContentToTextError,
 }
 
 /**
 Error type used by the email blocks.
  */
-pub struct EmailBlockError {
-    error_type: EmailBlockErrorType,
+pub struct EmailError {
+    error_type: EmailErrorType,
     message: String,
     /// Original error that caused this error.
     source: Option<anyhow::Error>,
@@ -39,9 +42,9 @@ pub struct EmailBlockError {
 }
 
 // Generate the clean developer `Debug`/`clean_string` and a cause resolver.
-headless_lms_base::impl_clean_debug!(EmailBlockError, [EmailBlockError, ModelError]);
+headless_lms_base::impl_clean_debug!(EmailError, [EmailError, ModelError]);
 
-impl std::error::Error for EmailBlockError {
+impl std::error::Error for EmailError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.source
             .as_deref()
@@ -53,18 +56,14 @@ impl std::error::Error for EmailBlockError {
     }
 }
 
-impl Display for EmailBlockError {
+impl Display for EmailError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "EmailBlockError {:?} {:?}",
-            self.error_type, self.message
-        )
+        write!(f, "EmailError {:?} {:?}", self.error_type, self.message)
     }
 }
 
-impl BackendError for EmailBlockError {
-    type ErrorType = EmailBlockErrorType;
+impl BackendError for EmailError {
+    type ErrorType = EmailErrorType;
 
     fn backtrace(&self) -> Option<&Backtrace> {
         Some(&self.backtrace)
@@ -105,13 +104,9 @@ impl BackendError for EmailBlockError {
     }
 }
 
-impl From<ModelError> for EmailBlockError {
+impl From<ModelError> for EmailError {
     fn from(err: ModelError) -> Self {
         let message = err.message().to_string();
-        Self::new(
-            EmailBlockErrorType::LoadingDataError,
-            message,
-            Some(err.into()),
-        )
+        Self::new(EmailErrorType::EmailModelError, message, Some(err.into()))
     }
 }

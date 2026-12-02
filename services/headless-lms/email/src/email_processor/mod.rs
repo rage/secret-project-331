@@ -3,6 +3,7 @@
 pub mod email_blocks;
 
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
+use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
 use crate::prelude::*;
 
 use once_cell::sync::Lazy;
@@ -640,7 +641,11 @@ async fn block_to_html(
                 process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
             ))
         }
-        EmailBlockName::TeacherNewsletter => Ok(String::new())
+        EmailBlockName::TeacherNewsletter => {
+            let block = TeacherNewsletterEmailBlock::load_data(conn, email_block_load_data_input.clone()).await?;
+
+            Ok(block.as_html())
+        }
     }
 }
 
@@ -880,7 +885,7 @@ pub async fn render_email(
 ) -> anyhow::Result<RenderedEmail> {
     let email_block_load_data_input = EmailBlockLoadDataInput {
         email_delivery_id,
-        user_id: Uuid::nil(),
+        user_id: user_id.unwrap(),
     };
 
     let EmailRenderInput {

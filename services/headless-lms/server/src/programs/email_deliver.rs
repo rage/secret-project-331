@@ -2,13 +2,12 @@ use std::{error::Error as StdError, time::Duration};
 
 use crate::config::program_config::ProgramConfig;
 use crate::prelude::*;
-use crate::programs::teacher_newsletter::newsletter_item::TeacherNewsletterItem;
 use crate::setup_tracing;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use futures::{FutureExt, StreamExt};
 use headless_lms_email::email_processor::{
-    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail, TeacherNewsletterContent,
+    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail,
 };
 use headless_lms_models::email_deliveries::{
     Email, EmailDeliveryErrorInsert, FETCH_LIMIT, RETRY_WINDOW_SECS, fetch_emails,
@@ -17,7 +16,6 @@ use headless_lms_models::email_deliveries::{
 };
 use headless_lms_models::email_layouts::{self, EmailLayout, ResolvedLayout};
 use headless_lms_models::email_templates::EmailTemplateType;
-use headless_lms_models::teacher_newsletter_items::get_newsletter_items;
 use headless_lms_models::user_email_codes::UserEmailCodePurpose;
 use headless_lms_models::user_passwords::get_unused_reset_password_token_with_user_id;
 use headless_lms_utils::backoff;

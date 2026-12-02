@@ -451,9 +451,9 @@ dependencies = [
 
 [[package]]
 name = "ammonia"
-version = "4.2.4"
+version = "4.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1f45dfa685e1ec33b1bf1a3b93b8047cbdbef41b6040deebbe6bea7720a45574"
+checksum = "b34ca49e407c06daac53f0c4debe8ff5df9cc2a4e9369d164a5d86ef8c219319"
 dependencies = [
  "cssparser",
  "html5ever",
@@ -3130,6 +3130,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "headless-lms-email"
+version = "0.1.0"
+dependencies = [
+ "ammonia",
+ "backtrace",
+ "css-inline",
+ "headless-lms-base",
+ "headless-lms-models",
+ "headless-lms-utils",
+ "once_cell",
+ "pretty_assertions",
+ "regex",
+ "serde",
+ "tokio",
+ "tracing",
+ "tracing-error",
+]
+
+[[package]]
 name = "headless-lms-entrypoint"
 version = "0.1.0"
 dependencies = [
@@ -3266,6 +3285,7 @@ dependencies = [
  "headless-lms-certificates",
  "headless-lms-chatbot",
  "headless-lms-credit-registration",
+ "headless-lms-email",
  "headless-lms-mcp",
  "headless-lms-models",
  "headless-lms-utils",
@@ -3322,7 +3342,6 @@ dependencies = [
 name = "headless-lms-utils"
 version = "0.1.0"
 dependencies = [
- "ammonia",
  "anyhow",
  "async-stream",
  "async-trait",
@@ -3330,7 +3349,6 @@ dependencies = [
  "blake3",
  "bytes",
  "chrono",
- "css-inline",
  "diff",
  "flate2",
  "futures",

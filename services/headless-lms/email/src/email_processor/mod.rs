@@ -1,15 +1,21 @@
 //! Renders email bodies, stored as the Gutenberg blocks the CMS email editor saves, into the HTML and
 //! plain-text parts of a message.
+pub mod email_blocks;
 
-use std::borrow::Cow;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
+use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
+use crate::prelude::*;
 
 use once_cell::sync::Lazy;
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use std::borrow::Cow;
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::strings::escape_html;
+use models::email_layouts::EmailTheme;
+
+use utils::strings::{decode_html_entities, escape_html};
 
 static ALL_TAG_REGEX: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"<.+?>").expect("invalid all_tags regex"));
@@ -72,23 +78,6 @@ const UNCHANGED_ALT_TEXT: &str = "Add alt";
 /// The width of the content column of the shells: 640px minus 40px padding on both sides.
 const MAX_IMAGE_WIDTH_PX: f64 = 560.0;
 
-/// The shell used when no `email_layouts` row applies.
-pub const DEFAULT_EMAIL_LAYOUT: &str = include_str!("email_layout_default.html");
-
-/// Colours the renderer writes inline, as `#RRGGBB`. Outlook desktop and clients that strip
-/// `<style>` read only these, so a shell's CSS alone cannot rebrand them.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EmailTheme<'a> {
-    pub button_background_color: &'a str,
-    pub button_text_color: &'a str,
-}
-
-/// The theme of `DEFAULT_EMAIL_LAYOUT`. Must match the column defaults of `email_layouts`.
-pub const DEFAULT_EMAIL_THEME: EmailTheme<'static> = EmailTheme {
-    button_background_color: "#1F6964",
-    button_text_color: "#FFFFFF",
-};
-
 /// Where the images the renderer links to are served from: `services/main-frontend/public/static/email`.
 /// Sent emails keep linking to these files, so they must never be renamed or removed.
 const EMAIL_ASSET_BASE_URL: &str = "https://courses.mooc.fi/static/email";
@@ -138,6 +127,8 @@ pub enum EmailBlockName {
     Callout,
     #[serde(rename = "moocfi/email-one-time-code")]
     OneTimeCode,
+    #[serde(rename = "moocfi/email-teacher-newsletter")]
+    TeacherNewsletter,
 }
 
 const DEFAULT_SPACER_HEIGHT_PX: u32 = 32;
@@ -148,6 +139,8 @@ const MAX_SPACER_HEIGHT_PX: f64 = 160.0;
 #[derive(Debug, Deserialize, Serialize, PartialEq, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct EmailGutenbergBlock {
+    #[serde(rename = "clientId")]
+    pub client_id: Uuid,
     pub name: EmailBlockName,
     #[serde(default)]
     pub attributes: Map<String, Value>,
@@ -165,9 +158,12 @@ impl EmailBlockName {
             Self::Button => key == "text",
             Self::Quote => matches!(key, "value" | "citation"),
             Self::Callout => key == "title",
-            Self::List | Self::Buttons | Self::Separator | Self::Spacer | Self::OneTimeCode => {
-                false
-            }
+            Self::List
+            | Self::Buttons
+            | Self::Separator
+            | Self::Spacer
+            | Self::OneTimeCode
+            | Self::TeacherNewsletter => false,
         }
     }
 }
@@ -423,21 +419,45 @@ fn replace_placeholders<'a>(
 }
 
 /// Renders a body into the HTML a shell's `{{CONTENT}}` is replaced with.
-pub fn process_content_to_html(blocks: &[EmailGutenbergBlock], theme: EmailTheme) -> String {
-    blocks
-        .iter()
-        .map(|block| block_to_html(block, theme))
-        .collect()
+pub(crate) async fn process_content_to_html(
+    blocks: &[EmailGutenbergBlock],
+    theme: EmailTheme<'_>,
+    email_block_load_data_input: &EmailBlockLoadDataInput,
+    conn: &mut PgConnection,
+) -> anyhow::Result<String> {
+    let mut html = String::new();
+
+    for block in blocks {
+        let block_html = Box::pin(block_to_html(
+            block,
+            theme,
+            email_block_load_data_input,
+            conn,
+        ))
+        .await?;
+        html.push_str(&block_html);
+    }
+
+    Ok(html)
 }
 
-fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
+// async fn get_block_rendering_data(blocks: &[EmailGutenbergBlock]) -> HashMap<Uuid, ()> {
+
+// }
+
+async fn block_to_html(
+    block: &EmailGutenbergBlock,
+    theme: EmailTheme<'_>,
+    email_block_load_data_input: &EmailBlockLoadDataInput,
+    conn: &mut PgConnection,
+) -> anyhow::Result<String> {
     match block.name {
         // Inline, not `h1 + p` in the shell: Gmail and Outlook ignore sibling selectors.
-        EmailBlockName::Paragraph if block.has_style("lead") => format!(
+        EmailBlockName::Paragraph if block.has_style("lead") => Ok(format!(
             r#"<p class="email-lead" style="font-size: 18px; line-height: 28px;">{}</p>"#,
             block.rich_text("content")
-        ),
-        EmailBlockName::Paragraph => format!("<p>{}</p>", block.rich_text("content")),
+        )),
+        EmailBlockName::Paragraph => Ok(format!("<p>{}</p>", block.rich_text("content"))),
         EmailBlockName::Heading => {
             let level = block
                 .attributes
@@ -445,7 +465,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                 .and_then(Value::as_u64)
                 .filter(|level| (1..=6).contains(level))
                 .unwrap_or(2);
-            format!("<h{level}>{}</h{level}>", block.rich_text("content"))
+            Ok(format!("<h{level}>{}</h{level}>", block.rich_text("content")))
         }
         EmailBlockName::Image => {
             // The width attribute is for Outlook desktop, which ignores CSS widths on images.
@@ -467,29 +487,29 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                 _ => img,
             };
             match block.rich_text("caption").as_str() {
-                "" => img,
-                caption => format!(
+                "" => Ok(img),
+                caption => Ok(format!(
                     r#"<div class="email-image">{img}<p class="email-image-caption">{caption}</p></div>"#
-                ),
+                )),
             }
         }
         EmailBlockName::List => {
-            let items = process_content_to_html(&block.inner_blocks, theme);
+            let items = process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?;
             if !block.is_ordered() {
-                return format!("<ul>{items}</ul>");
+                return Ok(format!("<ul>{items}</ul>"));
             }
             let start = match block.attributes.get("start").and_then(Value::as_i64) {
                 Some(start) => format!(r#" start="{start}""#),
                 None => String::new(),
             };
             let reversed = if block.is_reversed() { " reversed" } else { "" };
-            format!("<ol{start}{reversed}>{items}</ol>")
+            Ok(format!("<ol{start}{reversed}>{items}</ol>"))
         }
-        EmailBlockName::ListItem => format!(
+        EmailBlockName::ListItem => Ok(format!(
             "<li>{}{}</li>",
             block.rich_text("content"),
-            process_content_to_html(&block.inner_blocks, theme)
-        ),
+            process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
+        )),
         EmailBlockName::Table => {
             let section = |name: &str, tag: &str| {
                 let rows = block.table_rows(name);
@@ -525,17 +545,17 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                 "" => String::new(),
                 caption => format!("<caption>{caption}</caption>"),
             };
-            format!(
+            Ok(format!(
                 "<table>{caption}{}{}{}</table>",
                 section("head", "thead"),
                 section("body", "tbody"),
                 section("foot", "tfoot")
-            )
+            ))
         }
-        EmailBlockName::Buttons => format!(
+        EmailBlockName::Buttons => Ok(format!(
             r#"<div class="email-buttons">{}</div>"#,
-            process_content_to_html(&block.inner_blocks, theme)
-        ),
+            process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
+        )),
         // Outlook desktop drops padding and background on <a>, so the cell repeats them in bgcolor
         // and `mso-padding-alt`, which only Outlook reads. The arrow is text because Gmail and
         // Outlook drop CSS `::after`.
@@ -545,7 +565,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                     Some(url) => (format!(r#"a href="{}""#, escape_html(url)), "a"),
                     None => ("span".to_string(), "span"),
                 };
-            format!(
+            Ok(format!(
                 r#"<table role="presentation" class="email-button" cellpadding="0" cellspacing="0" border="0"><tr><td class="email-button-cell" bgcolor="{background}" style="background-color: {background}; border-radius: 6px; mso-padding-alt: 14px 26px;"><{open_tag} class="email-button-link" style="display: inline-block; padding: 14px 26px; font-size: 16px; line-height: 20px; font-weight: 600; color: {text}; text-decoration: none;">{}{}</{close_tag}></td></tr></table>"#,
                 block.rich_text("text"),
                 if block.has_style("arrow") {
@@ -555,7 +575,7 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                 },
                 background = escape_html(theme.button_background_color),
                 text = escape_html(theme.button_text_color),
-            )
+            ))
         }
         // A cell, not <blockquote>: Outlook desktop ignores padding on a blockquote, so its text would
         // touch the bar.
@@ -569,34 +589,34 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
             let body = if block.inner_blocks.is_empty() {
                 sanitize_rich_text(block.str_attribute("value"), &QUOTE_VALUE_SANITIZER)
             } else {
-                process_content_to_html(&block.inner_blocks, theme)
+                process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
             };
-            format!(
+            Ok(format!(
                 r#"<table role="presentation" class="email-quote" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin: 0 0 18px;"><tr><td style="padding: 0 0 0 16px; border: 0; border-left: 4px solid {QUOTE_BORDER_COLOR}; font-size: 16px; line-height: 26px; color: {QUOTE_TEXT_COLOR};">{body}{citation}</td></tr></table>"#
-            )
+            ))
         }
         // Tables, not <hr> or a sized <div>: Outlook desktop ignores their borders, heights and margins.
-        EmailBlockName::Separator => r##"<table role="presentation" class="email-separator" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" style="height: 1px; font-size: 1px; line-height: 1px; mso-line-height-rule: exactly; border-top: 1px solid #DDDEE0;">&nbsp;</td></tr></table>"##.to_string(),
+        EmailBlockName::Separator => Ok(r##"<table role="presentation" class="email-separator" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" style="height: 1px; font-size: 1px; line-height: 1px; mso-line-height-rule: exactly; border-top: 1px solid #DDDEE0;">&nbsp;</td></tr></table>"##.to_string()),
         EmailBlockName::Spacer => {
             let height = block.spacer_height_px();
-            format!(
+            Ok(format!(
                 r#"<table role="presentation" class="email-spacer" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="{height}" style="height: {height}px; font-size: {height}px; line-height: {height}px; mso-line-height-rule: exactly; padding: 0; border: 0;">&nbsp;</td></tr></table>"#
-            )
+            ))
         }
-        EmailBlockName::Code => format!(
+        EmailBlockName::Code => Ok(format!(
             "<pre class=\"email-code\"><code>{}</code></pre>",
             block.rich_text("content").replace("<br>", "\n")
-        ),
+        )),
         EmailBlockName::OneTimeCode => {
             let code = block.str_attribute("code").trim();
             if code.is_empty() {
-                return String::new();
+                return Ok(String::new());
             }
             // The extra left padding offsets the letter-spacing trailing the last character.
-            format!(
+            Ok(format!(
                 r#"<table role="presentation" class="email-one-time-code" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{ONE_TIME_CODE_BACKGROUND_COLOR}" style="width: 100%; margin: 0 0 18px; background-color: {ONE_TIME_CODE_BACKGROUND_COLOR}; border: 1px solid {ONE_TIME_CODE_BORDER_COLOR}; border-radius: 6px; border-collapse: separate;"><tr><td align="center" style="padding: 16px 16px 16px 20px; border: 0; text-align: center; font-family: {ONE_TIME_CODE_FONT_FAMILY}; font-size: 22px; line-height: 30px; mso-line-height-rule: exactly; font-weight: 600; letter-spacing: 4px; color: {ONE_TIME_CODE_TEXT_COLOR}; overflow-wrap: anywhere; word-break: break-word; user-select: all;">{}</td></tr></table>"#,
                 escape_html(code)
-            )
+            ))
         }
         EmailBlockName::Callout => {
             let icon_cell = match callout_icon_file(block.str_attribute("icon")) {
@@ -616,10 +636,15 @@ fn block_to_html(block: &EmailGutenbergBlock, theme: EmailTheme) -> String {
                     r#"<p class="email-callout-title" style="margin: 0 0 6px;"><strong>{title}</strong></p>"#
                 ),
             };
-            format!(
+            Ok(format!(
                 r#"<table role="presentation" class="email-callout" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{CALLOUT_BACKGROUND_COLOR}" style="width: 100%; background-color: {CALLOUT_BACKGROUND_COLOR}; border: 1px solid {CALLOUT_BORDER_COLOR}; border-radius: 8px; border-collapse: separate;"><tr>{icon_cell}<td class="email-callout-body" valign="top" style="padding: {body_padding}; border: 0;">{title}{}</td></tr></table>"#,
-                process_content_to_html(&block.inner_blocks, theme)
-            )
+                process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
+            ))
+        }
+        EmailBlockName::TeacherNewsletter => {
+            let block = TeacherNewsletterEmailBlock::load_data(conn, email_block_load_data_input.clone()).await?;
+
+            Ok(block.as_html())
         }
     }
 }
@@ -639,7 +664,7 @@ fn callout_icon_file(icon: &str) -> Option<&'static str> {
 pub fn process_content_to_plaintext(blocks: &[EmailGutenbergBlock]) -> String {
     blocks
         .iter()
-        .map(block_to_plaintext)
+        .map(|b| block_to_plaintext(b))
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
@@ -692,7 +717,7 @@ fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
         EmailBlockName::Buttons => block
             .inner_blocks
             .iter()
-            .map(block_to_plaintext)
+            .map(|b| block_to_plaintext(b))
             .collect::<Vec<_>>()
             .join("\n"),
         EmailBlockName::Button => {
@@ -736,6 +761,7 @@ fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n"),
+        EmailBlockName::TeacherNewsletter => String::new(),
     }
 }
 
@@ -792,7 +818,7 @@ fn html_to_preformatted_text(html: &str) -> String {
     });
     let with_breaks = with_links.replace("<br>", "\n");
     let text = ALL_TAG_REGEX.replace_all(&with_breaks, "");
-    crate::strings::decode_html_entities(&text)
+    decode_html_entities(&text)
         .trim_start_matches(['\r', '\n'])
         .trim_end()
         .to_string()
@@ -834,6 +860,11 @@ pub struct EmailRenderInput<'a> {
     pub replacements: &'a HashMap<String, String>,
 }
 
+pub struct TeacherNewsletterContent {
+    pub html: String,
+    pub text: String,
+}
+
 /// A message ready to hand to the mail relay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderedEmail {
@@ -846,7 +877,17 @@ pub struct RenderedEmail {
 
 /// Renders a whole message. The one path both sending and previewing go through, so a preview shows
 /// what is sent.
-pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
+pub async fn render_email(
+    input: EmailRenderInput<'_>,
+    email_delivery_id: Uuid,
+    user_id: Option<Uuid>,
+    conn: &mut PgConnection,
+) -> anyhow::Result<RenderedEmail> {
+    let email_block_load_data_input = EmailBlockLoadDataInput {
+        email_delivery_id,
+        user_id: user_id.unwrap(),
+    };
+
     let EmailRenderInput {
         layout_html,
         theme,
@@ -855,6 +896,7 @@ pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
         language,
         replacements,
     } = input;
+
     let mut unfilled_placeholders = fill_placeholders(&mut body, replacements);
     // Not escaped: the subject header is not HTML, and `wrap_in_layout` escapes it for the shell.
     let subject =
@@ -863,18 +905,24 @@ pub fn render_email(input: EmailRenderInput) -> RenderedEmail {
     let html = wrap_in_layout(
         layout_html,
         &EmailLayoutFields {
-            content_html: &process_content_to_html(&body, theme),
+            content_html: &process_content_to_html(
+                &body,
+                theme,
+                &email_block_load_data_input,
+                conn,
+            )
+            .await?,
             subject: &subject,
             preheader: &preheader(&body),
             language,
         },
     );
-    RenderedEmail {
+    Ok(RenderedEmail {
         html: inline_css(html),
         plain_text: process_content_to_plaintext(&body),
         subject,
         unfilled_placeholders,
-    }
+    })
 }
 
 /// Copies the `<style>` rules onto the elements they match, for clients that drop `<style>`.
@@ -911,6 +959,9 @@ pub fn layout_warnings(layout_html: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod email_processor_tests {
+    use headless_lms_models::insert_data;
+    use headless_lms_models::test_helper::Conn;
+    use models::email_layouts::DEFAULT_EMAIL_THEME;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -983,46 +1034,95 @@ mod email_processor_tests {
         );
     }
 
-    #[test]
-    fn it_converts_paragraph_correctly_to_html() {
+    #[tokio::test]
+    async fn it_converts_paragraph_correctly_to_html() {
+        let email_block_load_data_input = EmailBlockLoadDataInput {
+            email_delivery_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+        };
+
+        insert_data!(:tx);
         let input = blocks(json!([paragraph("testi paragraph.")]));
         assert_eq!(
             "<p>testi paragraph.</p>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(
+                &input,
+                DEFAULT_EMAIL_THEME,
+                &email_block_load_data_input,
+                tx.as_mut() as &mut PgConnection
+            )
+            .await
+            .unwrap()
         );
     }
 
-    #[test]
-    fn it_converts_heading_correctly_to_html() {
+    #[tokio::test]
+    async fn it_converts_heading_correctly_to_html() {
+        let email_block_load_data_input = EmailBlockLoadDataInput {
+            email_delivery_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+        };
+        insert_data!(:tx);
         let input = blocks(
             json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 3 } }]),
         );
         assert_eq!(
             "<h3>Email heading</h3>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(
+                &input,
+                DEFAULT_EMAIL_THEME,
+                &email_block_load_data_input,
+                tx.as_mut() as &mut PgConnection
+            )
+            .await
+            .unwrap()
         );
     }
 
-    #[test]
-    fn it_converts_image_correctly_to_html() {
+    #[tokio::test]
+    async fn it_converts_image_correctly_to_html() {
+        let email_block_load_data_input = EmailBlockLoadDataInput {
+            email_delivery_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+        };
+        insert_data!(:tx);
         let input = blocks(
             json!([{ "name": "core/image", "attributes": { "alt": "A \"title\"", "url": "https://example.com/a.png" } }]),
         );
         assert_eq!(
             r#"<img src="https://example.com/a.png" alt="A &quot;title&quot;" width="560" style="width: 100%; max-width: 560px; height: auto;">"#,
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(
+                &input,
+                DEFAULT_EMAIL_THEME,
+                &email_block_load_data_input,
+                tx.as_mut() as &mut PgConnection
+            )
+            .await
+            .unwrap()
         );
     }
 
-    #[test]
-    fn it_converts_lists_correctly_to_html() {
+    #[tokio::test]
+    async fn it_converts_lists_correctly_to_html() {
+        let email_block_load_data_input = EmailBlockLoadDataInput {
+            email_delivery_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+        };
+        insert_data!(:tx);
         let input = blocks(json!([
             list(false, &["<code>1</code>", "2"]),
             list(true, &["first", "second"])
         ]));
         assert_eq!(
             "<ul><li><code>1</code></li><li>2</li></ul><ol><li>first</li><li>second</li></ol>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME)
+            process_content_to_html(
+                &input,
+                DEFAULT_EMAIL_THEME,
+                &email_block_load_data_input,
+                tx.as_mut() as &mut PgConnection
+            )
+            .await
+            .unwrap()
         );
     }
 }

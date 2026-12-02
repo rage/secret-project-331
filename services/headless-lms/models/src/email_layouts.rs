@@ -1,8 +1,23 @@
 //! The HTML shells outgoing emails are wrapped in. See `email_processor::wrap_in_layout`.
 
-use headless_lms_utils::email_processor::{self, DEFAULT_EMAIL_THEME, EmailTheme};
-
 use crate::prelude::*;
+
+/// Colors the renderer writes inline, as `#RRGGBB`. Outlook desktop and clients that strip
+/// `<style>` read only these, so a shell's CSS alone cannot rebrand them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmailTheme<'a> {
+    pub button_background_color: &'a str,
+    pub button_text_color: &'a str,
+}
+
+/// The theme of `DEFAULT_EMAIL_LAYOUT`. Must match the column defaults of `email_layouts`.
+pub const DEFAULT_EMAIL_THEME: EmailTheme<'static> = EmailTheme {
+    button_background_color: "#1F6964",
+    button_text_color: "#FFFFFF",
+};
+
+/// The shell used when no `email_layouts` row applies.
+pub const DEFAULT_EMAIL_LAYOUT: &str = include_str!("../templates/email_layout_default.html");
 
 /// A configured shell, as opposed to the default bundled in the code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +101,7 @@ impl<'a> ResolvedLayout<'a> {
                 },
             },
             None => Self {
-                html: email_processor::DEFAULT_EMAIL_LAYOUT,
+                html: DEFAULT_EMAIL_LAYOUT,
                 theme: DEFAULT_EMAIL_THEME,
             },
         }

@@ -24,7 +24,6 @@ const resetSlotCss = css`
   margin-left: auto;
 
   @media (max-width: ${NARROW_MAX_WIDTH_PX}px) {
-    order: -1;
     display: flex;
     flex: 1 0 100%;
     justify-content: flex-end;

@@ -1444,6 +1444,8 @@ async fn both_exercise_views_serve_the_chapter_deadline_unless_the_exercise_has_
             deadline: Some(chapter_deadline),
             opens_at: chapter.opens_at,
             course_module_id: Some(chapter.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
     )
@@ -1579,6 +1581,8 @@ async fn insert_next_chapter(
             deadline: None,
             opens_at: None,
             course_module_id: Some(previous.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
         |_, _, _, _| unimplemented!(),

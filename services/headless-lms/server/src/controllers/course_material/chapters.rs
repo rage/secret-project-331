@@ -6,7 +6,9 @@ use models::user_chapter_locking_statuses::{self, ChapterLockingStatus};
 use utoipa::OpenApi;
 
 use crate::domain::authorization::authorize_access_to_course_material;
+use crate::domain::error::ForbiddenReason;
 use crate::prelude::*;
+use headless_lms_utils::numbers::f32_to_two_decimals;
 
 #[derive(OpenApi)]
 #[openapi(paths(
@@ -170,7 +172,8 @@ async fn get_chapters_pages_without_main_frontpage(
 /**
 GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
 
-Returns information about unreturned exercises in the chapter before locking.
+Returns information about unreturned exercises in the chapter before locking, and the user's
+points against the chapter's points requirement.
 **/
 #[utoipa::path(
     get,
@@ -220,6 +223,8 @@ Validates that:
 - Course has chapter_locking_enabled
 - Chapter is currently unlocked (student can work on it)
 - All previous chapters in the same module are completed (sequential completion)
+- The user has the share of the chapter's points the course requires, if any (403 with
+  `chapter_points_requirement_not_met` otherwise)
 - Moves all exercises to manual review
 - Unlocks next chapters for the user
 **/
@@ -317,6 +322,28 @@ async fn lock_chapter(
                 // Previous chapter is completed, continue
             }
         }
+    }
+
+    let standing = models::library::chapter_unlocking::get_user_chapter_standing(
+        &mut tx,
+        user.id,
+        *chapter_id,
+    )
+    .await?;
+    if let Some(standing) = standing.filter(|s| !s.meets_unlock_requirement())
+        && let (Some(percentage), Some(points_required)) = (
+            standing.unlock_points_percentage,
+            standing.unlock_points_required(),
+        )
+    {
+        return Err(controller_err!(
+            ForbiddenWithReason(ForbiddenReason::ChapterPointsRequirementNotMet),
+            format!(
+                "You can mark this chapter as done when you have at least {percentage}% of its points. That is {} points. You have {}.",
+                f32_to_two_decimals(points_required),
+                f32_to_two_decimals(standing.score_given),
+            )
+        ));
     }
 
     models::chapters::move_chapter_exercises_to_manual_review(

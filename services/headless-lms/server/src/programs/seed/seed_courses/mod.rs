@@ -186,6 +186,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: Some(Utc.with_ymd_and_hms(2225, 1, 1, 23, 59, 59).unwrap()),
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_1, _front_page_1) = library::content_management::create_new_chapter(
         &mut conn,
@@ -209,6 +211,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_2, _front_page_2) = library::content_management::create_new_chapter(
         &mut conn,
@@ -237,6 +241,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_3, _front_page_3) = library::content_management::create_new_chapter(
         &mut conn,
@@ -265,6 +271,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_4, _front_page_4) = library::content_management::create_new_chapter(
         &mut conn,
@@ -302,6 +310,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(second_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (_m1_chapter_1, _m1c1_front_page) = library::content_management::create_new_chapter(
         &mut conn,
@@ -324,6 +334,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(second_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (_m1_chapter_2, _m1c2_front_page) = library::content_management::create_new_chapter(
         &mut conn,
@@ -352,6 +364,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (_m2_chapter_1, _m2c1_front_page) = library::content_management::create_new_chapter(
         &mut conn,
@@ -374,6 +388,8 @@ pub async fn seed_sample_course(
         opens_at: None,
         deadline: None,
         course_module_id: Some(module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (_m2_chapter_2, _m2c2_front_page) = library::content_management::create_new_chapter(
         &mut conn,
@@ -2426,6 +2442,8 @@ pub async fn seed_cs_course_material(
         opens_at: None,
         deadline: None,
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_1, front_page_ch_1) = library::content_management::create_new_chapter(
         &mut conn,
@@ -2595,6 +2613,8 @@ pub async fn seed_cs_course_material(
         opens_at: None,
         deadline: None,
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
     let (chapter_2, front_page_ch_2) = library::content_management::create_new_chapter(
         &mut conn,
@@ -3051,6 +3071,8 @@ pub async fn seed_peer_review_course_without_submissions(
         deadline: Some(Utc.with_ymd_and_hms(2225, 1, 1, 23, 59, 59).unwrap()),
 
         course_module_id: Some(default_module.id),
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
     };
 
     let (chapter_1, _front_page_1) = library::content_management::create_new_chapter(

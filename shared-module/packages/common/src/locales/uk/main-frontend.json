@@ -2056,7 +2056,6 @@
   "label-attempted-exercises-required": "Потрібні спроби вправ",
   "label-background-svg": "Фон SVG",
   "label-background-svg-current": "Фон SVG (зараз {{path}})",
-  "label-chapter-locking-enabled": "Блокування розділів увімкнено",
   "label-codes-one-per-line": "Коди, по одному на рядок",
   "label-completed": "Завершено",
   "label-completion-date": "Дата завершення (необов’язково) – якщо вказано, буде встановлено за замовчанням для кожного завершення без установленої дати.",

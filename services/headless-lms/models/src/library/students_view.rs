@@ -1,5 +1,6 @@
 //! Contains helper functions needed for student view
 use crate::chapters::{self, ChapterAvailability, DatabaseChapter, UserChapterProgress};
+use crate::courses::ChapterUnlockRule;
 use crate::credit_registrations::CreditRegistrationState;
 use crate::library::credit_registration::{StageMatch, StudentFacingCreditRegistrationStatus};
 use crate::prelude::*;
@@ -484,6 +485,8 @@ LEFT JOIN user_certs uc ON uc.user_id = e.user_id
 
 pub struct CourseStudentsProgressStructure {
     pub chapter_locking_enabled: bool,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
     pub chapters: Vec<DatabaseChapter>,
     pub chapter_availability: Vec<ChapterAvailability>,
 }
@@ -493,7 +496,28 @@ pub struct CourseStudentsProgressStructure {
 
 pub struct CourseStudentsProgressUsers {
     pub user_chapter_progress: Vec<UserChapterProgress>,
+    /// Stored statuses only; a chapter without a row has not been opened for the user. Rows with
+    /// `locked_by_teacher` set were closed by a teacher.
     pub user_chapter_locking_statuses: Vec<UserChapterLockingStatus>,
+    /// One row per requested user and chapter with exercises, whether or not the user has answered
+    /// anything in it.
+    pub user_chapter_requirements: Vec<UserChapterRequirementStatus>,
+}
+
+/// Whether a student meets what a chapter with exercises asks of them.
+#[derive(Clone, PartialEq, Deserialize, Serialize, ToSchema)]
+pub struct UserChapterRequirementStatus {
+    pub user_id: Uuid,
+    pub chapter_id: Uuid,
+    /// Whether the module's per-chapter completion requirement applies to the chapter.
+    pub has_completion_requirement: bool,
+    /// Whether the student meets the completion requirement; true when it does not apply.
+    pub meets_completion_requirement: bool,
+    /// Whether the chapter asks for points before the chapters after it open.
+    pub has_unlock_requirement: bool,
+    /// Whether the student has the points the unlock requirement asks for; true when it does not
+    /// apply.
+    pub meets_unlock_requirement: bool,
 }
 
 /// Returns the course-level chapter structure shared by every page of the Progress tab.
@@ -507,6 +531,7 @@ pub async fn get_progress_structure(
 
     Ok(CourseStudentsProgressStructure {
         chapter_locking_enabled: course.chapter_locking_enabled,
+        chapter_unlock_rule: course.chapter_unlock_rule,
         chapters,
         chapter_availability,
     })
@@ -525,8 +550,23 @@ pub async fn get_progress_for_users(
         crate::user_chapter_locking_statuses::get_for_users_and_course(conn, user_ids, &course)
             .await?;
 
+    let user_chapter_requirements =
+        crate::user_exercise_states::get_user_chapter_standings(conn, &[course_id], user_ids, None)
+            .await?
+            .into_iter()
+            .map(|standing| UserChapterRequirementStatus {
+                user_id: standing.user_id,
+                chapter_id: standing.chapter_id,
+                has_completion_requirement: standing.has_completion_requirement(),
+                meets_completion_requirement: standing.meets_completion_requirements(),
+                has_unlock_requirement: standing.unlock_points_required().is_some(),
+                meets_unlock_requirement: standing.meets_unlock_requirement(),
+            })
+            .collect();
+
     Ok(CourseStudentsProgressUsers {
         user_chapter_progress,
         user_chapter_locking_statuses,
+        user_chapter_requirements,
     })
 }

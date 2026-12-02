@@ -335,6 +335,27 @@
             "name": "course_material_ai_instructions"
           }
         }
+      },
+      {
+        "ordinal": 29,
+        "name": "chapter_unlock_rule",
+        "type_info": {
+          "Custom": {
+            "name": "chapter_unlock_rule",
+            "kind": {
+              "Enum": [
+                "lock_previous",
+                "points_in_previous"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "chapter_unlock_rule"
+          }
+        }
       }
     ],
     "parameters": {
@@ -371,7 +392,8 @@
       false,
       false,
       false,
-      true
+      true,
+      false
     ]
   },
   "hash": "10d754abaa7ec75853aa560a8ae8489d7ef5110186c11cdfaba1bfd7c2fc94d5"

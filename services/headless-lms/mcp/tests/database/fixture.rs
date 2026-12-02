@@ -198,6 +198,8 @@ impl Fixture {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user_id,
             |_, _, _, _| unimplemented!(),

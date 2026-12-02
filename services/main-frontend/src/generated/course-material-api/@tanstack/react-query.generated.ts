@@ -372,6 +372,8 @@ export const getCourseMaterialChapterPagesWithExercisesOptions = (
  * - Course has chapter_locking_enabled
  * - Chapter is currently unlocked (student can work on it)
  * - All previous chapters in the same module are completed (sequential completion)
+ * - The user has the share of the chapter's points the course requires, if any (403 with
+ * `chapter_points_requirement_not_met` otherwise)
  * - Moves all exercises to manual review
  * - Unlocks next chapters for the user
  * *
@@ -405,7 +407,8 @@ export const getCourseMaterialChapterLockPreviewQueryKey = (
 /**
  * GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
  *
- * Returns information about unreturned exercises in the chapter before locking.
+ * Returns information about unreturned exercises in the chapter before locking, and the user's
+ * points against the chapter's points requirement.
  * *
  */
 export const getCourseMaterialChapterLockPreviewOptions = (

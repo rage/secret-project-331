@@ -1913,6 +1913,28 @@ RETURNING id,
         page_update.retain_ids,
     )
     .await?;
+    if let Some(course_id) = page.course_id
+        && remapped_exercises
+            .values()
+            .any(|exercise| exercise.teacher_reviews_answer_after_locking)
+    {
+        let conflicts: Vec<_> = crate::courses::chapter_unlock_conflicts(&mut tx, course_id)
+            .await?
+            .into_iter()
+            .filter(|conflict| {
+                remapped_exercises
+                    .values()
+                    .any(|exercise| exercise.id == conflict.exercise_id)
+            })
+            .collect();
+        if !conflicts.is_empty() {
+            return Err(
+                crate::library::chapter_unlocking::exercises_reviewed_after_locking_error(
+                    &conflicts,
+                ),
+            );
+        }
+    }
 
     // Exercise slides
     let existing_exercise_slide_ids =

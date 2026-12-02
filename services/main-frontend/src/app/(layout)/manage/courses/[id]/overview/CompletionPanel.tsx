@@ -4,7 +4,7 @@ import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { InfoCircle, PauseCircle } from "@vectopus/atlas-icons-react"
 import React from "react"
-import { useDateFormatter, VisuallyHidden } from "react-aria"
+import { useDateFormatter, useNumberFormatter, VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { DAY_AND_MONTH_FORMAT, formatDateWindow } from "@/components/credit-registration/constants"
@@ -157,15 +157,27 @@ const whyListCss = css`
   color: var(--color-gray-600);
 `
 
+/** Module-wide counts, or for `isPerChapter` percentages of every chapter's. */
 interface Thresholds {
+  isPerChapter: boolean
   points: number | null
   exercises: number | null
 }
 
-const thresholdsOf = (module: CourseModuleCompletionOverview): Thresholds => ({
-  points: module.points_threshold ?? null,
-  exercises: module.exercises_attempted_threshold ?? null,
-})
+const thresholdsOf = (module: CourseModuleCompletionOverview): Thresholds =>
+  module.requirement_scope === "per_chapter"
+    ? {
+        isPerChapter: true,
+        points: module.chapter_points_percentage_threshold ?? null,
+        exercises: module.chapter_exercises_attempted_percentage_threshold ?? null,
+      }
+    : {
+        isPerChapter: false,
+        points: module.points_threshold ?? null,
+        exercises: module.exercises_attempted_threshold ?? null,
+      }
+
+const PERCENT_FORMAT = { style: "percent", maximumFractionDigits: 0 } as const
 
 interface Props {
   course: Course
@@ -181,6 +193,7 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
     getCourseCompletionOverviewOptions({ path: { course_id: course.id } }),
   )
   const dateFormatter = useDateFormatter(DAY_AND_MONTH_FORMAT)
+  const percentFormatter = useNumberFormatter(PERCENT_FORMAT)
 
   const formatDate = (iso: string) => dateFormatter.format(new Date(iso))
 
@@ -190,6 +203,22 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
     `${completionsHref}?${new URLSearchParams({ [MODULE_PARAM]: moduleId })}`
 
   const requirementsPhrase = (thresholds: Thresholds): string | null => {
+    if (thresholds.isPerChapter) {
+      const points =
+        thresholds.points === null ? null : percentFormatter.format(thresholds.points / 100)
+      const exercises =
+        thresholds.exercises === null ? null : percentFormatter.format(thresholds.exercises / 100)
+      if (points !== null && exercises !== null) {
+        return t("requirement-phrase-per-chapter-both", { points, exercises })
+      }
+      if (points !== null) {
+        return t("requirement-phrase-per-chapter-points", { percentage: points })
+      }
+      if (exercises !== null) {
+        return t("requirement-phrase-per-chapter-exercises", { percentage: exercises })
+      }
+      return null
+    }
     const parts = [
       thresholds.points === null
         ? null
@@ -392,6 +421,8 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
           {problem.kind === "examinarium-access" && t("check-examinarium-access")}
           {problem.kind === "certificate-only" && t("check-certificate-only")}
           {problem.kind === "no-exam-has-pass-mark" && t("check-no-exam-has-pass-mark")}
+          {problem.kind === "per-chapter-without-exercises" &&
+            t("check-per-chapter-without-exercises")}
         </span>
       </p>
     )

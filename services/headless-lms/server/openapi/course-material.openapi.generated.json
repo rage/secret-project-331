@@ -107,7 +107,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock": {
       "post": {
         "tags": ["course-material-chapters"],
-        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
+        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- The user has the share of the chapter's points the course requires, if any (403 with\n  `chapter_points_requirement_not_met` otherwise)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
         "operationId": "lockCourseMaterialChapter",
         "parameters": [
           {
@@ -138,7 +138,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock-preview": {
       "get": {
         "tags": ["course-material-chapters"],
-        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking.\n*",
+        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking, and the user's\npoints against the chapter's points requirement.\n*",
         "operationId": "getCourseMaterialChapterLockPreview",
         "parameters": [
           {
@@ -3129,11 +3129,32 @@
         "required": [
           "has_unreturned_exercises",
           "unreturned_exercises_count",
-          "unreturned_exercises"
+          "unreturned_exercises",
+          "points_given",
+          "points_maximum",
+          "pending_review_count"
         ],
         "properties": {
           "has_unreturned_exercises": {
             "type": "boolean"
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in the chapter whose points wait for a peer, self or teacher review."
+          },
+          "points_given": {
+            "type": "number",
+            "format": "float"
+          },
+          "points_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the student needs before they may mark the chapter done; `None` without a\nrequirement."
           },
           "unreturned_exercises": {
             "type": "array",
@@ -3190,9 +3211,93 @@
           }
         }
       },
+      "ChapterProgress": {
+        "type": "object",
+        "description": "A student's progress in one chapter with exercises, with what the chapter asks of them.",
+        "required": [
+          "chapter_id",
+          "chapter_number",
+          "chapter_name",
+          "score_given",
+          "score_maximum",
+          "attempted_exercises",
+          "total_exercises",
+          "meets_requirement",
+          "meets_unlock_requirement",
+          "pending_review_count"
+        ],
+        "properties": {
+          "attempted_exercises": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exercises the student has submitted or completed."
+          },
+          "attempted_required": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Exercises the per-chapter completion requirement asks the student to attempt; `None` when\nthe module counts overall or the chapter is exempt."
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meets_requirement": {
+            "type": "boolean",
+            "description": "Whether the student meets this chapter's per-chapter completion requirement; true when it\nhas none."
+          },
+          "meets_unlock_requirement": {
+            "type": "boolean",
+            "description": "Whether the student has the points `unlock_points_required` asks for; true when it is\n`None`."
+          },
+          "opens_after_chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only\nwhen the course opens chapters by points."
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in this chapter whose points wait for a peer, self or teacher review."
+          },
+          "score_given": {
+            "type": "number",
+            "format": "float"
+          },
+          "score_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the module's per-chapter completion requirement asks of this chapter; `None` when\nthe module counts overall or the chapter is exempt."
+          },
+          "total_exercises": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlock_points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points needed in this chapter to open the chapters after it, or to lock it; `None` when\nnothing is required. Unrelated to the completion requirement."
+          }
+        }
+      },
       "ChapterStatus": {
         "type": "string",
         "enum": ["open", "closed"]
+      },
+      "ChapterUnlockRule": {
+        "type": "string",
+        "description": "How chapters open for students when `chapter_locking_enabled` is on.",
+        "enum": ["lock_previous", "points_in_previous"]
       },
       "ChapterWithStatus": {
         "type": "object",
@@ -4238,7 +4343,8 @@
           "is_joinable_by_code_only",
           "ask_marketing_consent",
           "chapter_locking_enabled",
-          "ai_policy"
+          "ai_policy",
+          "chapter_unlock_rule"
         ],
         "properties": {
           "ai_policy": {
@@ -4253,6 +4359,10 @@
           },
           "chapter_locking_enabled": {
             "type": "boolean"
+          },
+          "chapter_unlock_rule": {
+            "$ref": "#/components/schemas/ChapterUnlockRule",
+            "description": "Only meaningful when `chapter_locking_enabled` is on."
           },
           "closed_additional_message": {
             "type": ["string", "null"]
@@ -5097,7 +5207,7 @@
           {
             "type": "object",
             "description": "The student has not enrolled to the exam yet. However, the the exam is open.",
-            "required": ["can_enroll", "tag"],
+            "required": ["can_enroll", "unmet_chapters", "tag"],
             "properties": {
               "can_enroll": {
                 "type": "boolean"
@@ -5105,6 +5215,13 @@
               "tag": {
                 "type": "string",
                 "enum": ["NotEnrolled"]
+              },
+              "unmet_chapters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnmetChapter"
+                },
+                "description": "Chapters where the student hasn't met the per-chapter requirements for taking the exam."
               }
             }
           },
@@ -6532,6 +6649,11 @@
         "type": "string",
         "enum": ["Spam", "HarmfulContent", "AiGenerated"]
       },
+      "RequirementScope": {
+        "type": "string",
+        "description": "Whether a module's completion requirements count over the whole module or in every chapter.",
+        "enum": ["overall", "per_chapter"]
+      },
       "ResearchForm": {
         "type": "object",
         "required": ["id", "course_id", "content", "created_at", "updated_at"],
@@ -6926,6 +7048,20 @@
         "description": "Who answers a tool call, which decides what happens to a call that has no output yet.",
         "enum": ["function", "azure_ai_search", "client_tool"]
       },
+      "UnmetChapter": {
+        "type": "object",
+        "description": "A chapter whose per-chapter completion requirements the student hasn't met yet.",
+        "required": ["chapter_number", "name"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "UnreturnedExercise": {
         "type": "object",
         "required": ["id", "name"],
@@ -6948,7 +7084,8 @@
           "user_id",
           "chapter_id",
           "course_id",
-          "status"
+          "status",
+          "locked_by_teacher"
         ],
         "properties": {
           "chapter_id": {
@@ -6970,6 +7107,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "locked_by_teacher": {
+            "type": "boolean",
+            "description": "Set when a teacher closed the chapter; automatic unlocking by points skips such rows."
           },
           "status": {
             "$ref": "#/components/schemas/ChapterLockingStatus"
@@ -7078,7 +7219,11 @@
           "course_module_name",
           "course_module_order_number",
           "score_given",
-          "completion_method"
+          "completion_method",
+          "requirement_scope",
+          "chapters_meeting_requirement",
+          "chapters_with_requirement",
+          "chapters"
         ],
         "properties": {
           "attempted_exercises": {
@@ -7088,6 +7233,33 @@
           "attempted_exercises_required": {
             "type": ["integer", "null"],
             "format": "int32"
+          },
+          "chapter_exercises_attempted_percentage_threshold": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it."
+          },
+          "chapter_points_percentage_threshold": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it. A chapter's\noverride replaces it in that chapter's `score_required`."
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterProgress"
+            },
+            "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened."
+          },
+          "chapters_meeting_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters of this module that have a per-chapter requirement the student meets."
+          },
+          "chapters_with_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters of this module that have a per-chapter requirement; 0 unless `requirement_scope`\nis `per_chapter`."
           },
           "completion_method": {
             "$ref": "#/components/schemas/CompletionMethod",
@@ -7103,6 +7275,10 @@
           "course_module_order_number": {
             "type": "integer",
             "format": "int32"
+          },
+          "requirement_scope": {
+            "$ref": "#/components/schemas/RequirementScope",
+            "description": "Whether the requirements count over the whole module (the absolute thresholds above) or in\nevery chapter with exercises (the percentages below)."
           },
           "score_given": {
             "type": "number",

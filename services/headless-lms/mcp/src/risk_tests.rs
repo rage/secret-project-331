@@ -296,6 +296,7 @@ fn settings_rules() {
             course_module_id: id(module),
             number_of_exercises_attempted_treshold: Some(1),
             number_of_points_treshold: None,
+            per_chapter: None,
         })
     };
     let with_policy = |module: &str| {

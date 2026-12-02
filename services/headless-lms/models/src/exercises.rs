@@ -1806,6 +1806,8 @@ mod test {
                 deadline: Some(chapter_deadline),
                 opens_at: chapter.opens_at,
                 course_module_id: Some(chapter.course_module_id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user_id,
         )

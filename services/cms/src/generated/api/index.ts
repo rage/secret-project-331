@@ -52,6 +52,8 @@ export type {
   BlockSchemas,
   BlockValidationError,
   BlockValidationErrorCode,
+  ChapterRequirements,
+  ChapterUnlockRule,
   ChartSpecGenerationRequest,
   ChartSpecGenerationResponse,
   ChatbotConfiguration,

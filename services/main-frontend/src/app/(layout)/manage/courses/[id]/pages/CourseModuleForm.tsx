@@ -22,6 +22,7 @@ import {
 import { getCourseExercisesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CompletionMethod,
+  Course,
   CourseModuleCreditRegistrationConfig,
   Exercise,
   LinkedExam,
@@ -47,6 +48,7 @@ interface Props {
   creditRegistrationConfig: CourseModuleCreditRegistrationConfig | undefined
   linkedExams: LinkedExam[]
   courseId: string
+  course: Course
   /** For placing the course's exercises in chapters, to total up the module's. */
   chapterNumberById: ReadonlyMap<string, number>
   links: ModuleCompletionLinks
@@ -119,23 +121,30 @@ const totalsOf = (
   chapterNumberById: ReadonlyMap<string, number>,
   firstChapter: number,
   lastChapter: number,
-): ModuleTotals =>
-  exercises.reduce(
-    (totals, exercise) => {
+): ModuleTotals => {
+  const chaptersWithExercises = new Set<number>()
+  const totals = exercises.reduce(
+    (sum, exercise) => {
       const chapterNumber = exercise.chapter_id
         ? chapterNumberById.get(exercise.chapter_id)
         : undefined
-      return chapterNumber !== undefined &&
-        firstChapter <= chapterNumber &&
-        chapterNumber <= lastChapter
-        ? {
-            exercises: totals.exercises + 1,
-            points: totals.points + exercise.score_maximum,
-          }
-        : totals
+      if (
+        chapterNumber === undefined ||
+        chapterNumber < firstChapter ||
+        lastChapter < chapterNumber
+      ) {
+        return sum
+      }
+      chaptersWithExercises.add(chapterNumber)
+      return {
+        exercises: sum.exercises + 1,
+        points: sum.points + exercise.score_maximum,
+      }
     },
     { exercises: 0, points: 0 },
   )
+  return { ...totals, chaptersWithExercises: chaptersWithExercises.size }
+}
 
 const COMPLETION_METHOD_LABEL_KEYS = {
   not_decided: "pass-method-not-decided",
@@ -180,6 +189,7 @@ const CourseModuleForm: React.FC<Props> = ({
   creditRegistrationConfig,
   linkedExams,
   courseId,
+  course,
   chapterNumberById,
   links,
   canToggleCertificates,
@@ -217,8 +227,7 @@ const CourseModuleForm: React.FC<Props> = ({
   const hasNoRequirement = lacksRequirement(formState)
   const exercisesQuery = useQuery({
     ...getCourseExercisesOptions({ path: { course_id: courseId } }),
-    // Only the requirement fields use the totals.
-    enabled: editing && formState.pass_method === "automatic",
+    enabled: editing,
   })
   const exercises = exercisesQuery.data
   const moduleTotals = useMemo(
@@ -351,6 +360,11 @@ const CourseModuleForm: React.FC<Props> = ({
             <div>
               <ModuleCompletionFields
                 courseId={courseId}
+                chapterUnlockRule={
+                  course.chapter_locking_enabled ? course.chapter_unlock_rule : null
+                }
+                isCourseDraft={course.is_draft}
+                savedUnlockPercentage={isCreate ? null : module.chapter_unlock_points_percentage}
                 linkedExams={linkedExams}
                 hasNoRequirement={hasNoRequirement}
                 moduleTotals={moduleTotals}

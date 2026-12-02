@@ -10,6 +10,7 @@ use crate::{
     },
     entity_history::{self, HistoryAuthor},
     error::missing_model_error,
+    library::chapter_unlocking::{self, ChapterUnlockSettings},
     library::entity_snapshots::{
         self, ContentEntityType, CourseAudienceSnapshot, CourseSettingsSnapshot,
     },
@@ -87,6 +88,27 @@ pub enum CourseAiPolicy {
     Required,
 }
 
+/// How chapters open for students when `chapter_locking_enabled` is on.
+#[derive(
+    Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default, sqlx::Type, ToSchema,
+)]
+#[sqlx(type_name = "chapter_unlock_rule", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ChapterUnlockRule {
+    /// The student marks the previous chapter done, which locks it, to open the next one.
+    #[default]
+    LockPrevious,
+    /// The next chapter opens once the student has enough of the previous chapter's points.
+    PointsInPrevious,
+}
+
+impl ChapterUnlockRule {
+    /// Whether this is the default rule, which course settings snapshots leave out.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 
 pub struct Course {
@@ -119,6 +141,7 @@ pub struct Course {
     pub cheater_detection_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 impl Course {
     pub fn is_closed(&self) -> bool {
@@ -156,6 +179,8 @@ pub struct CourseMaterialCourse {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
 impl From<Course> for CourseMaterialCourse {
@@ -183,6 +208,7 @@ impl From<Course> for CourseMaterialCourse {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
         }
     }
 }
@@ -885,7 +911,8 @@ SELECT
     c.chapter_locking_enabled,
     c.cheater_detection_enabled,
     c.ai_policy,
-    c.course_material_ai_instructions
+    c.course_material_ai_instructions,
+    c.chapter_unlock_rule
 FROM courses as c
     LEFT JOIN course_instances as ci on c.id = ci.course_id
 WHERE
@@ -1104,7 +1131,8 @@ SELECT courses.id,
   courses.chapter_locking_enabled,
   courses.cheater_detection_enabled,
   courses.ai_policy,
-  courses.course_material_ai_instructions
+  courses.course_material_ai_instructions,
+  courses.chapter_unlock_rule
 FROM courses
 WHERE courses.organization_id = $1
   AND (
@@ -1177,6 +1205,9 @@ pub struct CourseUpdate {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and
+    /// opening of chapters as [`write_settings`].
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
 /// Lets the rest of the transaction swap chapter numbers, module and page order numbers, page
@@ -1217,6 +1248,7 @@ impl From<&Course> for CourseUpdate {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
         }
     }
 }
@@ -1249,6 +1281,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
     } = course_update;
     let edit = move |live: &CourseSettingsSnapshot| CourseSettingsSnapshot {
         name: name.clone(),
@@ -1267,6 +1300,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
         ..live.clone()
     };
     let live = load_settings(conn, course_id).await?;
@@ -1305,8 +1339,37 @@ async fn load_settings(
 /// write, and the audiences that differ from `live`, the current settings. Embeddings of the
 /// changed name, description and audiences come from `embeddings` where it has them. Errors with
 /// `PreconditionFailed` if the snapshot is of another course, or if it changes `can_add_chatbot`
-/// and `can_change_chatbot` is false.
+/// and `can_change_chatbot` is false, and with `InvalidRequest` if it changes how chapters open
+/// into settings students could not meet (see
+/// [`crate::library::chapter_unlocking::apply_unlock_settings_change`], which also opens the
+/// chapters the change opens).
 pub async fn write_settings(
+    conn: &mut PgConnection,
+    app_config: &ApplicationConfiguration,
+    settings: &CourseSettingsSnapshot,
+    live: &CourseSettingsSnapshot,
+    can_change_chatbot: bool,
+    embeddings: &TextEmbeddings,
+) -> ModelResult<Course> {
+    let mut tx = conn.begin().await?;
+    let before = ChapterUnlockSettings::load(&mut tx, settings.course_id).await?;
+    let course = write_settings_without_unlocking(
+        &mut tx,
+        app_config,
+        settings,
+        live,
+        can_change_chatbot,
+        embeddings,
+    )
+    .await?;
+    chapter_unlocking::apply_unlock_settings_change(&mut tx, settings.course_id, &before).await?;
+    tx.commit().await?;
+    Ok(course)
+}
+
+/// [`write_settings`] without validating or applying a change to how chapters open, for a caller
+/// that writes more of the course in the same transaction and does that once at its end.
+pub(crate) async fn write_settings_without_unlocking(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
     settings: &CourseSettingsSnapshot,
@@ -1348,8 +1411,9 @@ SET name = $1,
   chapter_locking_enabled = $14,
   ai_policy = $15,
   course_material_ai_instructions = $16,
-  base_module_completion_requires_n_submodule_completions = $17
-WHERE id = $18
+  base_module_completion_requires_n_submodule_completions = $17,
+  chapter_unlock_rule = $18
+WHERE id = $19
   AND deleted_at IS NULL
 RETURNING *
     "#,
@@ -1370,6 +1434,7 @@ RETURNING *
         settings.ai_policy as CourseAiPolicy,
         settings.course_material_ai_instructions,
         settings.base_module_completion_requires_n_submodule_completions,
+        settings.chapter_unlock_rule as ChapterUnlockRule,
         course_id
     )
     .fetch_one(&mut *tx)
@@ -1451,6 +1516,87 @@ WHERE id = $2
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+/// Such answers get points only after the review, so students could not reach the requirement.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ChapterUnlockConflict {
+    pub exercise_id: Uuid,
+    pub exercise_name: String,
+    pub chapter_number: i32,
+    pub chapter_name: String,
+}
+
+/// The exercises that conflict with the course's points requirement for opening chapters: those
+/// with `teacher_reviews_answer_after_locking`, when the course locks chapters and either opens
+/// them by points or requires points in some chapter before it can be locked. Empty otherwise.
+pub async fn chapter_unlock_conflicts(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<Vec<ChapterUnlockConflict>> {
+    let conflicts = sqlx::query_as!(
+        ChapterUnlockConflict,
+        r#"
+SELECT e.id AS exercise_id,
+  e.name AS exercise_name,
+  c.chapter_number,
+  c.name AS chapter_name
+FROM exercises e
+  JOIN chapters c ON c.id = e.chapter_id
+  AND c.deleted_at IS NULL
+  JOIN courses co ON co.id = e.course_id
+WHERE e.course_id = $1
+  AND e.deleted_at IS NULL
+  AND e.teacher_reviews_answer_after_locking
+  AND co.chapter_locking_enabled
+  AND (
+    co.chapter_unlock_rule = 'points_in_previous'
+    OR EXISTS (
+      SELECT 1
+      FROM chapters rc
+        JOIN course_modules cm ON cm.id = rc.course_module_id
+      WHERE rc.course_id = $1
+        AND rc.deleted_at IS NULL
+        AND COALESCE(
+          rc.unlock_points_percentage_override,
+          cm.chapter_unlock_points_percentage
+        ) > 0
+    )
+  )
+ORDER BY c.chapter_number,
+  e.order_number,
+  e.name
+        "#,
+        course_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(conflicts)
+}
+
+/// Sets how chapters open, without recording history or opening any chapters. For seeding courses
+/// that have no students yet.
+pub async fn set_chapter_unlock_rule(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    chapter_unlock_rule: ChapterUnlockRule,
+) -> ModelResult<Course> {
+    let course = sqlx::query_as!(
+        Course,
+        "
+UPDATE courses
+SET chapter_unlock_rule = $1
+WHERE id = $2
+  AND deleted_at IS NULL
+RETURNING *
+        ",
+        chapter_unlock_rule as ChapterUnlockRule,
+        course_id,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(course)
 }
 
 pub async fn update_course_base_module_completion_count_requirement(

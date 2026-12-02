@@ -357,6 +357,8 @@ async fn outline_continuations_carry_only_further_chapters() {
             opens_at: None,
             deadline: None,
             course_module_id: None,
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
     )
     .await

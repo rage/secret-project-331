@@ -129,6 +129,9 @@ pub enum ForbiddenReason {
     /// The user has completed and locked the chapter.
     #[display("Chapter completed and locked")]
     ChapterCompletedAndLocked,
+    /// The user does not yet have the share of the chapter's points needed to mark it done.
+    #[display("Chapter points requirement not met")]
+    ChapterPointsRequirementNotMet,
     /// The user's exercise state takes no more answers, though the chapter may be open again.
     #[display("Exercise locked")]
     ExerciseLocked,
@@ -147,6 +150,7 @@ impl ForbiddenReason {
             Self::ChapterNotOpenYet => "chapter_not_open_yet",
             Self::ChapterNotUnlockedYet => "chapter_not_unlocked_yet",
             Self::ChapterCompletedAndLocked => "chapter_completed_and_locked",
+            Self::ChapterPointsRequirementNotMet => "chapter_points_requirement_not_met",
             Self::ExerciseLocked => "exercise_locked",
             Self::InsufficientScope => "insufficient_scope",
             Self::NoAccess => "no_access",
@@ -1536,6 +1540,10 @@ mod tests {
             (
                 ForbiddenReason::ChapterCompletedAndLocked,
                 "chapter_completed_and_locked",
+            ),
+            (
+                ForbiddenReason::ChapterPointsRequirementNotMet,
+                "chapter_points_requirement_not_met",
             ),
             (ForbiddenReason::ExerciseLocked, "exercise_locked"),
         ] {

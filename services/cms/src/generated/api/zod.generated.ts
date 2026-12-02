@@ -61,6 +61,31 @@ export const zBlockValidationError = z.object({
   path: z.array(z.unknown()),
 })
 
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export const zChapterRequirements = z.object({
+  exercises_attempted_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+})
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export const zChapterUnlockRule = z.enum(["lock_previous", "points_in_previous"])
+
 export const zChartSpecGenerationRequest = z.object({
   current_spec: z.string().nullish(),
   data_format: z.string().nullish(),
@@ -110,7 +135,8 @@ export const zCodeGiveaway = z.object({
 })
 
 /**
- * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact
+ * counts over the whole module, or percentages per chapter when `per_chapter` is set.
  */
 export const zCompletionRequirements = z.object({
   course_module_id: z.uuid(),
@@ -124,6 +150,7 @@ export const zCompletionRequirements = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  per_chapter: zChapterRequirements.nullish(),
 })
 
 /**
@@ -170,6 +197,7 @@ export const zCourse = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   can_add_chatbot: z.boolean(),
   chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
   cheater_detection_enabled: z.boolean(),
   closed_additional_message: z.string().nullish(),
   closed_at: z.iso.datetime().nullish(),
@@ -240,6 +268,11 @@ export const zDatabaseChapter = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   color: z.string().nullish(),
+  completion_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   copied_from: z.uuid().nullish(),
   course_id: z.uuid(),
   course_module_id: z.uuid(),
@@ -250,6 +283,11 @@ export const zDatabaseChapter = z.object({
   id: z.uuid(),
   name: z.string(),
   opens_at: z.iso.datetime().nullish(),
+  unlock_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   updated_at: z.iso.datetime(),
 })
 
@@ -341,6 +379,11 @@ export const zExamRequirement = z.enum(["none", "platform", "examinarium", "else
  */
 export const zCourseModule = z.object({
   certification_enabled: z.boolean(),
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   completion_policy: zCompletionPolicy,
   completion_registration_link_override: z.string().nullish(),
   copied_from: z.uuid().nullish(),

@@ -34,6 +34,28 @@ const identity = {
 }
 
 let chapterLockingEnabled = true
+let chapterUnlockRule = "lock_previous"
+let lockStatuses: {
+  user_id: string
+  chapter_id: string
+  status: string
+  locked_by_teacher: boolean
+}[] = []
+let requirements: {
+  user_id: string
+  chapter_id: string
+  has_completion_requirement: boolean
+  meets_completion_requirement: boolean
+  has_unlock_requirement: boolean
+  meets_unlock_requirement: boolean
+}[] = []
+
+const UNLOCKED = {
+  user_id: USER_ID,
+  chapter_id: CHAPTER_ID,
+  status: "unlocked",
+  locked_by_teacher: false,
+}
 
 jest.mock("../../studentsQueries", () => ({
   PROGRESS_SORT_COLUMNS: [],
@@ -46,6 +68,7 @@ jest.mock("../../studentsQueries", () => ({
         { chapter_id: CHAPTER_ID, exercises_available: 4, points_available: 4 },
       ],
       chapter_locking_enabled: chapterLockingEnabled,
+      chapter_unlock_rule: chapterUnlockRule,
     },
     isError: false,
     isPending: false,
@@ -61,9 +84,8 @@ jest.mock("../../studentsQueries", () => ({
           exercises_attempted: 3,
         },
       ],
-      user_chapter_locking_statuses: [
-        { user_id: USER_ID, chapter_id: CHAPTER_ID, status: "unlocked" },
-      ],
+      user_chapter_locking_statuses: lockStatuses,
+      user_chapter_requirements: requirements,
     },
     isError: false,
     isPending: false,
@@ -75,6 +97,13 @@ const cellTexts = (container: HTMLElement) =>
   [...container.querySelectorAll("tbody td")].map((cell) => cell.textContent)
 
 describe("ProgressTabContent", () => {
+  beforeEach(() => {
+    chapterLockingEnabled = true
+    chapterUnlockRule = "lock_previous"
+    lockStatuses = [UNLOCKED]
+    requirements = []
+  })
+
   it("renders the per-chapter attempts count with its lock status", () => {
     chapterLockingEnabled = true
     const { container } = render(<ProgressTabContent />)
@@ -133,6 +162,59 @@ describe("ProgressTabContent", () => {
       HTMLCanvasElement.prototype.getContext = originalGetContext
       clearMeasurementCacheForTests()
     }
+  })
+
+  it("words lock statuses as open or not open yet when chapters open by points", () => {
+    chapterUnlockRule = "points_in_previous"
+    const { container, unmount } = render(<ProgressTabContent />)
+    expect(cellTexts(container)).toContain("3 (chapter-status-open)")
+    unmount()
+
+    lockStatuses = []
+    const { container: withoutRow } = render(<ProgressTabContent />)
+    expect(cellTexts(withoutRow)).toContain("3 (chapter-status-not-open-yet)")
+  })
+
+  it("marks a chapter the teacher has closed", () => {
+    chapterUnlockRule = "points_in_previous"
+    lockStatuses = [{ ...UNLOCKED, status: "not_unlocked_yet", locked_by_teacher: true }]
+    const { container } = render(<ProgressTabContent />)
+
+    expect(cellTexts(container)).toContain("3 (chapter-status-closed-by-teacher)")
+  })
+
+  it("marks whether the student meets each requirement of the chapter", () => {
+    requirements = [
+      {
+        user_id: USER_ID,
+        chapter_id: CHAPTER_ID,
+        has_completion_requirement: true,
+        meets_completion_requirement: false,
+        has_unlock_requirement: true,
+        meets_unlock_requirement: true,
+      },
+    ]
+    render(<ProgressTabContent />)
+
+    expect(screen.getByText("chapter-completion-requirement-not-met")).toBeInTheDocument()
+    expect(screen.getByText("chapter-unlock-requirement-met")).toBeInTheDocument()
+  })
+
+  it("renders a bare points count when the chapter asks nothing", () => {
+    requirements = [
+      {
+        user_id: USER_ID,
+        chapter_id: CHAPTER_ID,
+        has_completion_requirement: false,
+        meets_completion_requirement: true,
+        has_unlock_requirement: false,
+        meets_unlock_requirement: true,
+      },
+    ]
+    const { container } = render(<ProgressTabContent />)
+
+    expect(screen.queryByText(/requirement-(not-)?met/)).not.toBeInTheDocument()
+    expect(cellTexts(container)).toContain("2")
   })
 
   it("renders a bare attempts count when chapter locking is disabled", () => {

@@ -415,6 +415,8 @@ mod tests {
                     opens_at: None,
                     deadline: None,
                     course_module_id: Some(course_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
                 },
             )
             .await?;

@@ -156,6 +156,28 @@
             "name": "color"
           }
         }
+      },
+      {
+        "ordinal": 14,
+        "name": "unlock_points_percentage_override",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "unlock_points_percentage_override"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "completion_points_percentage_override",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "completion_points_percentage_override"
+          }
+        }
       }
     ],
     "parameters": {
@@ -178,6 +200,8 @@
       true,
       true,
       false,
+      true,
+      true,
       true
     ]
   },

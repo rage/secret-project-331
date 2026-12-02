@@ -3,9 +3,15 @@
 
 import { css } from "@emotion/css"
 import type { ColumnDef } from "@tanstack/react-table"
+import { CheckCircle, XmarkCircle } from "@vectopus/atlas-icons-react"
+import type { TFunction } from "i18next"
 import React, { useDeferredValue, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import type {
+  ChapterUnlockRule,
+  UserChapterRequirementStatus,
+} from "@/generated/api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
 import type { TeacherChapterLockStatus } from "@/utils/chapterLockingStatus"
@@ -37,6 +43,83 @@ type ProgressRow = {
 } & Partial<Record<ChapterCellKey, number>>
 
 const round2 = (n: number) => Math.round(n * 100) / 100
+
+const NOT_OPEN_STATUS: TeacherChapterLockStatus = "not_unlocked_yet"
+const MARKER_ICON_SIZE = 14
+/** Room for two marker icons and their gaps, which text measurement can't see. */
+const MARKERS_EXTRA_PX = 2 * (MARKER_ICON_SIZE + 8)
+
+interface ChapterLock {
+  status: TeacherChapterLockStatus
+  lockedByTeacher: boolean
+}
+
+interface RequirementMarker {
+  isMet: boolean
+  text: string
+}
+
+/** What a chapter asks of the student and whether they meet it, for the points cell. */
+const requirementMarkersOf = (
+  t: TFunction,
+  requirement: UserChapterRequirementStatus | undefined,
+): RequirementMarker[] => {
+  if (!requirement) {
+    return []
+  }
+  const markers: RequirementMarker[] = []
+  if (requirement.has_completion_requirement) {
+    markers.push({
+      isMet: requirement.meets_completion_requirement,
+      text: requirement.meets_completion_requirement
+        ? t("chapter-completion-requirement-met")
+        : t("chapter-completion-requirement-not-met"),
+    })
+  }
+  if (requirement.has_unlock_requirement) {
+    markers.push({
+      isMet: requirement.meets_unlock_requirement,
+      text: requirement.meets_unlock_requirement
+        ? t("chapter-unlock-requirement-met")
+        : t("chapter-unlock-requirement-not-met"),
+    })
+  }
+  return markers
+}
+
+/**
+ * The lock status as the course's rule words it. Opening by points has no row until a chapter
+ * opens, so a missing row means the chapter is not open yet.
+ */
+const chapterLockLabel = (
+  t: TFunction,
+  rule: ChapterUnlockRule,
+  lock: ChapterLock | undefined,
+): string => {
+  let label = getTeacherChapterLockLabel(t, lock?.status)
+  if (rule === "points_in_previous") {
+    if (lock === undefined || lock.status === "not_unlocked_yet") {
+      label = t("chapter-status-not-open-yet")
+    } else if (lock.status === "unlocked") {
+      label = t("chapter-status-open")
+    }
+  }
+  return lock?.lockedByTeacher ? t("chapter-status-closed-by-teacher", { status: label }) : label
+}
+
+const markerListCss = css`
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin-left: 0.5rem;
+`
+
+const markerCss = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+`
 
 const lockStatusColor = (status: TeacherChapterLockStatus | undefined) => {
   switch (status) {
@@ -85,9 +168,22 @@ export const ProgressTabContent: React.FC = () => {
       }
     }
 
-    const { chapters, chapter_availability, chapter_locking_enabled } = structure
-    const { user_chapter_progress, user_chapter_locking_statuses } = detail
+    const { chapters, chapter_availability, chapter_locking_enabled, chapter_unlock_rule } =
+      structure
+    const { user_chapter_progress, user_chapter_locking_statuses, user_chapter_requirements } =
+      detail
     const chapterLockStatuses = user_chapter_locking_statuses ?? []
+
+    const requirementByUserChapter: Record<
+      string,
+      Record<string, UserChapterRequirementStatus>
+    > = {}
+    for (const requirement of user_chapter_requirements ?? []) {
+      const byChapter = (requirementByUserChapter[requirement.user_id] ??= {})
+      byChapter[requirement.chapter_id] = requirement
+    }
+    const markersOf = (userId: string, chapterId: string) =>
+      requirementMarkersOf(t, requirementByUserChapter[userId]?.[chapterId])
 
     // --- maxima lookups (per chapter, not per user)
     const maxPointsByChapter: Record<string, number | undefined> = {}
@@ -108,13 +204,16 @@ export const ProgressTabContent: React.FC = () => {
       (a, b) => (a.chapter_number ?? 0) - (b.chapter_number ?? 0),
     )
 
-    const lockStatusByUserChapter: Record<string, Record<string, TeacherChapterLockStatus>> = {}
+    const lockByUserChapter: Record<string, Record<string, ChapterLock>> = {}
     for (const lockStatus of chapterLockStatuses) {
       const uid = lockStatus.user_id
-      if (!lockStatusByUserChapter[uid]) {
-        lockStatusByUserChapter[uid] = {}
+      if (!lockByUserChapter[uid]) {
+        lockByUserChapter[uid] = {}
       }
-      lockStatusByUserChapter[uid][lockStatus.chapter_id] = lockStatus.status
+      lockByUserChapter[uid][lockStatus.chapter_id] = {
+        status: lockStatus.status,
+        lockedByTeacher: lockStatus.locked_by_teacher,
+      }
     }
 
     // --- columns: Student | Total | per-chapter with maxima in subheaders
@@ -150,15 +249,56 @@ export const ProgressTabContent: React.FC = () => {
         const ptsMax = maxPointsByChapter[ch.id]
         const attMax = maxAttemptsByChapter[ch.id]
         // oxlint-disable-next-line i18next/no-literal-string
+        const pointsKey: ChapterCellKey = `ch_${ch.id}_points`
+        // oxlint-disable-next-line i18next/no-literal-string
         const attemptsKey: ChapterCellKey = `ch_${ch.id}_attempts`
         return {
           header: `${ch.name ?? "-"}`,
           columns: [
             {
               header: `${t("points")} /${ptsMax ?? "0"}`,
-              // oxlint-disable-next-line i18next/no-literal-string
-              accessorKey: `ch_${ch.id}_points`,
+              accessorKey: pointsKey,
               enableSorting: false,
+              meta: {
+                measureValue: (row: ProgressRow) =>
+                  [
+                    String(row[pointsKey] ?? 0),
+                    ...markersOf(row.user_id, ch.id).map((marker) => marker.text),
+                  ].join(" "),
+                measureExtraPx: MARKERS_EXTRA_PX,
+              },
+              cell: ({ row }) => {
+                const points = row.original[pointsKey] ?? 0
+                const markers = markersOf(row.original.user_id, ch.id)
+                if (markers.length === 0) {
+                  return points
+                }
+                return (
+                  <span>
+                    {points}
+                    <span className={markerListCss}>
+                      {markers.map((marker) => (
+                        <span key={marker.text} className={markerCss}>
+                          {marker.isMet ? (
+                            <CheckCircle
+                              size={MARKER_ICON_SIZE}
+                              color={baseTheme.colors.green[700]}
+                              aria-hidden
+                            />
+                          ) : (
+                            <XmarkCircle
+                              size={MARKER_ICON_SIZE}
+                              color={baseTheme.colors.crimson[700]}
+                              aria-hidden
+                            />
+                          )}{" "}
+                          {marker.text}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                )
+              },
             },
             {
               header: `${t("attempts")} /${attMax ?? "0"}`,
@@ -170,8 +310,8 @@ export const ProgressTabContent: React.FC = () => {
                   if (chapter_locking_enabled !== true) {
                     return String(attempts)
                   }
-                  const status = lockStatusByUserChapter[row.user_id]?.[ch.id]
-                  return `${attempts} (${getTeacherChapterLockLabel(t, status)})`
+                  const lock = lockByUserChapter[row.user_id]?.[ch.id]
+                  return `${attempts} (${chapterLockLabel(t, chapter_unlock_rule, lock)})`
                 },
               },
               cell: ({ row }) => {
@@ -179,16 +319,20 @@ export const ProgressTabContent: React.FC = () => {
                 if (chapter_locking_enabled !== true) {
                   return attempts
                 }
-                const lockStatus = lockStatusByUserChapter[row.original.user_id]?.[ch.id]
+                const lock = lockByUserChapter[row.original.user_id]?.[ch.id]
+                const status =
+                  lock === undefined && chapter_unlock_rule === "points_in_previous"
+                    ? NOT_OPEN_STATUS
+                    : lock?.status
                 return (
                   <span>
                     {attempts} (
                     <span
                       className={css`
-                        color: ${lockStatusColor(lockStatus)};
+                        color: ${lockStatusColor(status)};
                       `}
                     >
-                      {getTeacherChapterLockLabel(t, lockStatus)}
+                      {chapterLockLabel(t, chapter_unlock_rule, lock)}
                     </span>
                     )
                   </span>

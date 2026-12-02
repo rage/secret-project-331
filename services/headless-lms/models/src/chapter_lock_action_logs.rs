@@ -46,3 +46,38 @@ RETURNING *
     .await?;
     Ok(row)
 }
+
+/// Records chapters the system opened for a user, such as by points, with no actor.
+pub async fn insert_opened_by_system(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    target_user_id: Uuid,
+    chapter_ids: &[Uuid],
+) -> ModelResult<()> {
+    if chapter_ids.is_empty() {
+        return Ok(());
+    }
+    sqlx::query!(
+        r#"
+INSERT INTO chapter_lock_action_logs (
+    actor_user_id,
+    target_user_id,
+    course_id,
+    chapter_id,
+    status
+  )
+SELECT NULL,
+  $1,
+  $2,
+  ch.chapter_id,
+  'unlocked'
+FROM UNNEST($3::uuid []) AS ch(chapter_id)
+        "#,
+        target_user_id,
+        course_id,
+        chapter_ids,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}

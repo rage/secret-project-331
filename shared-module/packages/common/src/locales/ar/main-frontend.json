@@ -2150,7 +2150,6 @@
   "label-attempted-exercises-required": "التمارين المطلوبة",
   "label-background-svg": "خلفية SVG",
   "label-background-svg-current": "خلفية SVG (حاليًا {{path}})",
-  "label-chapter-locking-enabled": "تم تفعيل قفل الفصل",
   "label-codes-one-per-line": "الأكواد، واحد لكل سطر",
   "label-completed": "مكتمل",
   "label-completion-date": "تاريخ الإكمال (اختياري) - إذا تم توفيره، سيكون الافتراضي لكل إكمال بدون تاريخ محدد.",

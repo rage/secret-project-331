@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use headless_lms_models::{
-    course_modules::{CompletionMethod, CompletionPolicy, CompletionRequirements},
+    course_modules::{
+        ChapterRequirements, CompletionMethod, CompletionPolicy, CompletionRequirements,
+    },
     courses::{Course, CourseAiPolicy},
     library::agent_changesets::course_state::{CourseState, PageRecord},
     library::entity_snapshots::{
@@ -329,12 +331,18 @@ impl From<AiPolicy> for CourseAiPolicy {
     }
 }
 
-/// The policy the settings document's method and thresholds describe.
-fn completion_policy(module_id: Uuid, settings: &ModuleSettings) -> CompletionPolicy {
+/// The policy the settings document's method and thresholds describe. The document does not carry
+/// per-chapter requirements, so `per_chapter` keeps the module's current ones.
+fn completion_policy(
+    module_id: Uuid,
+    settings: &ModuleSettings,
+    per_chapter: Option<ChapterRequirements>,
+) -> CompletionPolicy {
     let requirements = CompletionRequirements {
         course_module_id: module_id,
         number_of_exercises_attempted_treshold: settings.exercises_attempted_threshold,
         number_of_points_treshold: settings.points_threshold,
+        per_chapter,
     };
     match settings.completion_method {
         CompletionMethod::NotDecided => CompletionPolicy::NotDecided,
@@ -422,7 +430,11 @@ pub fn apply_settings(state: &mut CourseState, document: &CourseSettings) {
             .iter_mut()
             .find(|m| m.id == module_settings.id)
         {
-            module.completion_policy = completion_policy(module.id, module_settings);
+            let per_chapter = module
+                .completion_policy
+                .requirements()
+                .and_then(|requirements| requirements.per_chapter.clone());
+            module.completion_policy = completion_policy(module.id, module_settings, per_chapter);
             module.exam_requirement = module_settings.exam_requirement;
             module.exam_location_description = module_settings.exam_location_description.clone();
             module.credit_registration_route = module_settings.credit_registration_route;

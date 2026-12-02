@@ -402,11 +402,7 @@ pub fn settings_document(state: &CourseState, course: &Course) -> CourseSettings
                     exam_requirement: m.exam_requirement,
                     exam_location_description: m.exam_location_description.clone(),
                     completion_method: m.completion_policy.method(),
-                    requirement_scope: if per_chapter.is_some() {
-                        RequirementScope::PerChapter
-                    } else {
-                        RequirementScope::Overall
-                    },
+                    requirement_scope: m.completion_policy.requirement_scope(),
                     points_threshold: requirements.and_then(|r| r.number_of_points_treshold),
                     exercises_attempted_threshold: requirements
                         .and_then(|r| r.number_of_exercises_attempted_treshold),

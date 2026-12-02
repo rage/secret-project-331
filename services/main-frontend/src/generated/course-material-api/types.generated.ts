@@ -1459,7 +1459,8 @@ export type UserCourseProgress = {
   chapter_points_percentage_threshold?: number | null
   /**
    * The module's chapters with exercises, in chapter order, including those the student has not
-   * opened.
+   * opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+   * asked for, though the counts above still include them.
    */
   chapters: Array<ChapterProgress>
   /**

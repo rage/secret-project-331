@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next"
 
+import { formatPercent } from "@/components/credit-registration/admin/percent"
 import type {
   ChapterProgress,
   UserCourseProgress,
@@ -104,13 +105,6 @@ export function describeProgress(
   return { valueText, explanations }
 }
 
-/** A whole percentage, 1-100, as the locale writes it: "25%" in English, "25 %" in Finnish. */
-export function formatPercentage(percentage: number, locale: string | undefined): string {
-  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(
-    percentage / 100,
-  )
-}
-
 /** Compared as the backend compares chapter points: to two decimals. */
 export const hasEnoughPoints = (given: number, required: number): boolean =>
   Math.round(given * 100) >= Math.round(required * 100)
@@ -176,9 +170,8 @@ export function describeModuleChapterRequirement(
 ): string | null {
   const pointsPercentage = module.chapter_points_percentage_threshold ?? null
   const exercisesPercentage = module.chapter_exercises_attempted_percentage_threshold ?? null
-  const points = pointsPercentage === null ? null : formatPercentage(pointsPercentage, locale)
-  const exercises =
-    exercisesPercentage === null ? null : formatPercentage(exercisesPercentage, locale)
+  const points = pointsPercentage === null ? null : formatPercent(pointsPercentage, locale)
+  const exercises = exercisesPercentage === null ? null : formatPercent(exercisesPercentage, locale)
   if (points !== null && exercises !== null) {
     return requiresExam
       ? t("chapter-requirement-for-exam-both", { points, exercises })

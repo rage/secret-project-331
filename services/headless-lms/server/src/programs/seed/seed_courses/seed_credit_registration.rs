@@ -535,7 +535,7 @@ fn seeded_enrolment_link(course_code: &str) -> String {
     format!("https://www.avoin.helsinki.fi/palvelut/esittely.aspx?s=seed-{course_code}")
 }
 
-fn instance_config(instance_id: Uuid) -> CourseInstanceConfig {
+pub(crate) fn instance_config(instance_id: Uuid) -> CourseInstanceConfig {
     CourseInstanceConfig {
         name: None,
         description: None,

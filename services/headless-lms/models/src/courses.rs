@@ -1339,8 +1339,8 @@ async fn load_settings(
 /// write, and the audiences that differ from `live`, the current settings. Embeddings of the
 /// changed name, description and audiences come from `embeddings` where it has them. Errors with
 /// `PreconditionFailed` if the snapshot is of another course, or if it changes `can_add_chatbot`
-/// and `can_change_chatbot` is false, and with `InvalidRequest` if it changes how chapters open
-/// into settings students could not meet (see
+/// and `can_change_chatbot` is false, and with `ChapterUnlockRefused` if it changes how chapters
+/// open into settings students could not meet (see
 /// [`crate::library::chapter_unlocking::apply_unlock_settings_change`], which also opens the
 /// chapters the change opens).
 pub async fn write_settings(

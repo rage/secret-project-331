@@ -39747,7 +39747,7 @@
             "items": {
               "$ref": "#/components/schemas/ChapterProgress"
             },
-            "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened."
+            "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened. Without the chapters whose `opens_at` is in the future when only open chapters were\nasked for, though the counts above still include them."
           },
           "chapters_meeting_requirement": {
             "type": "integer",

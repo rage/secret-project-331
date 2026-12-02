@@ -18,6 +18,7 @@ import {
   refetchUserChapterLocks,
   useUserChapterLocks,
 } from "@/hooks/course-material/useUserChapterLocks"
+import { opensChaptersByPoints } from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme, primaryFont } from "@/shared-module/common/styles"
 import { LoadingRegion, useDialog, ErrorNotice } from "@/shared-module/components"
 import { courseMaterialAtom } from "@/state/course-material"
@@ -54,7 +55,7 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
   const getUserLocks = useUserChapterLocks(courseId)
 
   const course = courseMaterialState.course
-  const opensByPoints = course?.chapter_unlock_rule === "points_in_previous"
+  const opensByPoints = opensChaptersByPoints(course)
   const lockMessage = useChapterLockMessage(chapterId)
   const getLockPreview = useQuery({
     ...getCourseMaterialChapterLockPreviewOptions({ path: { chapter_id: chapterId } }),

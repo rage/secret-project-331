@@ -21,9 +21,8 @@ use crate::programs::seed::{
         page::PageBuilder,
     },
     seed_courses::{
-        CommonCourseData,
-        seed_agent_changesets::stage_module_edit_by_agent,
-        seed_points_unlock_course::{default_instance, quiz},
+        CommonCourseData, seed_agent_changesets::stage_module_edit_by_agent,
+        seed_credit_registration::instance_config, seed_points_unlock_course::quiz,
     },
     seed_helpers::{create_exam, paragraph},
 };
@@ -98,7 +97,7 @@ pub async fn seed_per_chapter_completion_course(
         CourseBuilder::new(course_name, course_slug)
             .desc("Course whose modules count their requirements per chapter.")
             .course_id(course_id)
-            .instance(default_instance(&cx))
+            .instance(instance_config(cx.v5(b"instance:default")))
             .role(teacher_user_id, UserRole::Teacher)
             .module(
                 ModuleBuilder::new()
@@ -194,7 +193,7 @@ pub async fn seed_per_chapter_exam_course(
     let course = CourseBuilder::new(course_name, course_slug)
         .desc("Course whose exam needs points in every chapter.")
         .course_id(course_id)
-        .instance(default_instance(&cx))
+        .instance(instance_config(cx.v5(b"instance:default")))
         .role(teacher_user_id, UserRole::Teacher)
         .module(
             ModuleBuilder::new()

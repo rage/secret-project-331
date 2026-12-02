@@ -348,8 +348,8 @@ pub fn page_path_segment(url_path: &str, chapter_number: i32) -> Option<&str> {
 }
 
 /// Saves the chapter's editable fields and records the result in its history. A missing
-/// `course_module_id` keeps the chapter's module. Errors with `InvalidRequest` if the change
-/// leaves the course with points requirements students could not meet; see
+/// `course_module_id` keeps the chapter's module. Errors with `ChapterUnlockRefused` if the
+/// change leaves the course with points requirements students could not meet; see
 /// [`crate::library::chapter_unlocking::apply_unlock_settings_change`].
 pub async fn update_chapter(
     conn: &mut PgConnection,

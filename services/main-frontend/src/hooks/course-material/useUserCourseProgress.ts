@@ -7,10 +7,20 @@ import { useContext } from "react"
 import { getCourseMaterialUserCourseProgressOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import type {
   ChapterProgress,
+  CourseMaterialCourse,
   UserCourseProgress,
 } from "@/generated/course-material-api/types.generated"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
+
+/** Whether the course opens each chapter by the student's points in the one before it. */
+export const opensChaptersByPoints = (
+  course:
+    | Pick<CourseMaterialCourse, "chapter_locking_enabled" | "chapter_unlock_rule">
+    | null
+    | undefined,
+): boolean =>
+  course?.chapter_locking_enabled === true && course.chapter_unlock_rule === "points_in_previous"
 
 /**
  * The signed-in student's progress in every module of a course instance, with each chapter's

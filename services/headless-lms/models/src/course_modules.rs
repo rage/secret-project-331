@@ -1661,9 +1661,8 @@ SELECT NOT EXISTS (
 /// Rejects the whole update if any referenced module or chapter is not in the course, if a module
 /// fails [`upsert_from_snapshot`]'s checks, or if the update leaves points requirements for opening
 /// chapters that students could not meet (see
-/// [`chapter_unlocking::apply_unlock_settings_change`]). New modules start with the default
-/// module's unlock percentage. `actor_user_id` is the author of the history rows and of the
-/// registrations [`upsert_from_snapshot`] cancels.
+/// [`chapter_unlocking::apply_unlock_settings_change`]). `actor_user_id` is the author of the
+/// history rows and of the registrations [`upsert_from_snapshot`] cancels.
 pub async fn update_modules(
     conn: &mut PgConnection,
     course_id: Uuid,

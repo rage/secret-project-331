@@ -263,7 +263,9 @@ pub async fn create_new_chapter(
     .await
 }
 
-/// Creates a new chapter with a front page and optional custom content.
+/// Creates a new chapter with a front page and optional custom content. Errors with
+/// `ChapterUnlockRefused` if the chapter leaves the course with points requirements students could
+/// not meet; see [`crate::library::chapter_unlocking::apply_unlock_settings_change`].
 pub async fn create_new_chapter_with_content(
     conn: &mut PgConnection,
     pkey_policy: PKeyPolicy<(Uuid, Uuid)>,
@@ -274,6 +276,11 @@ pub async fn create_new_chapter_with_content(
     custom_front_page_content: Option<Vec<GutenbergBlock>>,
 ) -> ModelResult<(DatabaseChapter, Page)> {
     let mut tx = conn.begin().await?;
+    let unlock_settings_before = crate::library::chapter_unlocking::ChapterUnlockSettings::load(
+        &mut tx,
+        new_chapter.course_id,
+    )
+    .await?;
     let chapter_id = chapters::insert(&mut tx, pkey_policy.map_ref(|x| x.0), new_chapter).await?;
     let chapter = chapters::get_chapter(&mut tx, chapter_id).await?;
 
@@ -359,6 +366,12 @@ pub async fn create_new_chapter_with_content(
         ContentEntityType::Chapter,
         chapter.id,
         HistoryAuthor::user(user),
+    )
+    .await?;
+    crate::library::chapter_unlocking::apply_unlock_settings_change(
+        &mut tx,
+        chapter.course_id,
+        &unlock_settings_before,
     )
     .await?;
 

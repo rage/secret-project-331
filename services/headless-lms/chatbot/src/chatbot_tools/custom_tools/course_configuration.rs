@@ -920,11 +920,7 @@ fn module_to_info(module: &headless_lms_models::course_modules::CourseModule) ->
         name: module.name.clone(),
         order_number: module.order_number,
         completion_method: module.completion_policy.method(),
-        requirement_scope: if per_chapter.is_some() {
-            RequirementScope::PerChapter
-        } else {
-            RequirementScope::Overall
-        },
+        requirement_scope: module.completion_policy.requirement_scope(),
         exercises_attempted_threshold: requirements
             .and_then(|r| r.number_of_exercises_attempted_treshold),
         points_threshold: requirements.and_then(|r| r.number_of_points_treshold),

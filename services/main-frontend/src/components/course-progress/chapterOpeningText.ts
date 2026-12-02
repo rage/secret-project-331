@@ -1,12 +1,13 @@
 import type { TFunction } from "i18next"
 
+import { formatPercent } from "@/components/credit-registration/admin/percent"
 import type {
   ChapterLockPreview,
   ChapterProgress,
 } from "@/generated/course-material-api/types.generated"
 import { formatPoints } from "@/utils/completionThresholds"
 
-import { formatPercentage, hasEnoughPoints } from "./progressText"
+import { hasEnoughPoints } from "./progressText"
 
 /** The points to two decimals, without float noise. */
 const roundPoints = (points: number) => Math.round(points * 100) / 100
@@ -28,7 +29,7 @@ export function describeChapterOpening(
   const format = (value: number) => formatPoints(value, locale)
   return [
     t("chapter-opens-with-points-percentage", {
-      percentage: formatPercentage(percentageOfMaximum(required, gating.score_maximum), locale),
+      percentage: formatPercent(percentageOfMaximum(required, gating.score_maximum), locale),
       number: gating.chapter_number,
     }),
     t("chapter-opens-with-points-amount", {
@@ -104,7 +105,7 @@ export function describeLockRequirement(
   return {
     isMet: false,
     text: t("lock-chapter-points-requirement", {
-      percentage: formatPercentage(percentageOfMaximum(required, preview.points_maximum), locale),
+      percentage: formatPercent(percentageOfMaximum(required, preview.points_maximum), locale),
       required: formatPoints(required, locale),
       given: formatPoints(preview.points_given, locale),
       count: required,

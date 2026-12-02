@@ -197,7 +197,8 @@ pub struct UserCourseProgress {
     /// is `per_chapter`.
     pub chapters_with_requirement: i32,
     /// The module's chapters with exercises, in chapter order, including those the student has not
-    /// opened.
+    /// opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+    /// asked for, though the counts above still include them.
     pub chapters: Vec<ChapterProgress>,
 }
 
@@ -697,15 +698,12 @@ pub async fn get_user_course_progress(
     } else {
         course_modules::get_by_course_id(conn, course_id).await?
     };
-    let now = Utc::now();
     let mut chapters_by_module: HashMap<Uuid, Vec<UserChapterStanding>> = HashMap::new();
     for standing in get_user_chapter_standings(conn, &[course_id], &[user_id], None).await? {
-        if !only_open_chapters || chapters::is_open_at(standing.opens_at, now) {
-            chapters_by_module
-                .entry(standing.course_module_id)
-                .or_default()
-                .push(standing);
-        }
+        chapters_by_module
+            .entry(standing.course_module_id)
+            .or_default()
+            .push(standing);
     }
     let pending_review_counts = count_pending_reviews_by_chapter(conn, user_id, course_id).await?;
     let gating_chapters = if crate::library::chapter_unlocking::opens_by_points(&course) {
@@ -720,9 +718,12 @@ pub async fn get_user_course_progress(
         &course_metrics,
         &user_metrics,
         &course.name,
-        &chapters_by_module,
-        &pending_review_counts,
-        &gating_chapters,
+        &ChapterProgressInputs {
+            standings_by_course_module_id: chapters_by_module,
+            list_only_open_at: only_open_chapters.then(Utc::now),
+            pending_review_counts_by_chapter_id: pending_review_counts,
+            gating_chapter_by_chapter_id: gating_chapters,
+        },
     )
 }
 
@@ -941,15 +942,29 @@ fn count_chapters_meeting_requirement(standings: &[UserChapterStanding]) -> i32 
         .count() as i32
 }
 
+/// The user's per-chapter standing that [`merge_modules_with_metrics`] lists under each module.
+#[derive(Default)]
+struct ChapterProgressInputs {
+    standings_by_course_module_id: HashMap<Uuid, Vec<UserChapterStanding>>,
+    /// Lists only the chapters open at this time; unopened ones still count towards requirements.
+    list_only_open_at: Option<DateTime<Utc>>,
+    pending_review_counts_by_chapter_id: HashMap<Uuid, i32>,
+    gating_chapter_by_chapter_id: HashMap<Uuid, Uuid>,
+}
+
 fn merge_modules_with_metrics(
     course_modules: Vec<CourseModule>,
     course_metrics_by_course_module_id: &HashMap<Uuid, CourseExerciseMetrics>,
     user_metrics_by_course_module_id: &HashMap<Uuid, UserCourseMetrics>,
     default_course_module_name_placeholder: &str,
-    chapter_standings_by_course_module_id: &HashMap<Uuid, Vec<UserChapterStanding>>,
-    pending_review_counts_by_chapter_id: &HashMap<Uuid, i32>,
-    gating_chapter_by_chapter_id: &HashMap<Uuid, Uuid>,
+    chapters: &ChapterProgressInputs,
 ) -> ModelResult<Vec<UserCourseProgress>> {
+    let ChapterProgressInputs {
+        standings_by_course_module_id: chapter_standings_by_course_module_id,
+        list_only_open_at: list_only_chapters_open_at,
+        pending_review_counts_by_chapter_id,
+        gating_chapter_by_chapter_id,
+    } = chapters;
     course_modules
         .into_iter()
         .map(|course_module| {
@@ -963,6 +978,10 @@ fn merge_modules_with_metrics(
                 .unwrap_or_default();
             let chapters: Vec<ChapterProgress> = standings
                 .iter()
+                .filter(|standing| {
+                    list_only_chapters_open_at
+                        .is_none_or(|now| chapters::is_open_at(standing.opens_at, now))
+                })
                 .map(|standing| {
                     ChapterProgress::new(
                         standing,
@@ -2130,9 +2149,7 @@ mod tests {
             &course_metrics_by_course_module_id,
             &user_metrics_by_course_module_id,
             "Default module",
-            &HashMap::new(),
-            &HashMap::new(),
-            &HashMap::new(),
+            &ChapterProgressInputs::default(),
         )
         .unwrap();
         assert_eq!(metrics.len(), 1);

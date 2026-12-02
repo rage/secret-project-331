@@ -10,11 +10,7 @@ import {
   describeLockRequirement,
   describeUnlockHint,
 } from "../chapterOpeningText"
-import {
-  describeChapterRequirement,
-  describeModuleChapterRequirement,
-  formatPercentage,
-} from "../progressText"
+import { describeChapterRequirement, describeModuleChapterRequirement } from "../progressText"
 
 // Intl separates a Finnish percent sign with a no-break space.
 const normalizeSpaces = (text: string) => text.replaceAll(" ", " ")
@@ -49,13 +45,6 @@ const chapter = (overrides: Partial<ChapterProgress> = {}): ChapterProgress => (
   opens_after_chapter_id: null,
   pending_review_count: 0,
   ...overrides,
-})
-
-describe("formatPercentage", () => {
-  it("writes the percent sign as each language does", () => {
-    expect(formatPercentage(25, "en")).toBe("25%")
-    expect(normalizeSpaces(formatPercentage(25, "fi"))).toBe("25 %")
-  })
 })
 
 describe("describeChapterRequirement", () => {

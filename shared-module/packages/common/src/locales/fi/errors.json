@@ -17,9 +17,21 @@
       "message": "Kirjaudu sisään nähdäksesi tenttitehtävät.",
       "title": "Kirjautuminen vaaditaan"
     },
+    "chapter_completed_and_locked": {
+      "message": "Tämä luku on suljettu, joten et voi enää vastata sen tehtäviin.",
+      "title": "Luku on suljettu"
+    },
     "chapter_not_open_yet": {
       "message": "Tämä luku ei ole vielä avoinna.",
       "title": "Luku on suljettu"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "Tämä luku ei ole vielä auki, joten et voi vastata sen tehtäviin.",
+      "title": "Luku ei ole vielä auki"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Tarvitset tästä luvusta lisää pisteitä, ennen kuin voit merkitä sen tehdyksi.",
+      "title": "Pisteitä ei ole vielä tarpeeksi"
     },
     "course_drafting_failed": {
       "message": "Tekoäly ei ehtinyt luonnostella kurssin tekstejä, joten kurssia ei luotu. Yritä uudelleen.",

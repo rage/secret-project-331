@@ -1,17 +1,24 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
 import CircularProgress from "@/components/course-progress/CircularProgress"
 import ProgressBar from "@/components/course-progress/ProgressBar"
-import { describeProgress, PROGRESS_UNIT } from "@/components/course-progress/progressText"
-import { getCourseMaterialChapterProgress } from "@/generated/course-material-api/sdk.generated"
-import type { UserCourseInstanceChapterProgress } from "@/generated/course-material-api/types.generated"
+import {
+  describeProgress,
+  PROGRESS_UNIT,
+  withoutEmptyThreshold,
+} from "@/components/course-progress/progressText"
+import { useChapterProgress } from "@/hooks/course-material/useChapterProgress"
+import {
+  chapterStandingsById,
+  useUserCourseProgress,
+} from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
+import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { QueryResult } from "@/shared-module/components"
 
 interface ChapterProgressProps {
@@ -24,34 +31,43 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
   courseInstanceId,
 }) => {
   const { t, i18n } = useTranslation()
-  const getUserChapterProgress = useQuery({
-    queryKey: [`course-instance-${courseInstanceId}-chapter-${chapterId}-progress`],
-    queryFn: (): Promise<UserCourseInstanceChapterProgress> =>
-      getCourseMaterialChapterProgress({
-        path: {
-          chapter_id: chapterId,
-          course_instance_id: courseInstanceId,
-        },
-      }),
-  })
+  const getUserChapterProgress = useChapterProgress(courseInstanceId, chapterId)
+  // Requirements live in the course-wide progress, which other blocks on the page share.
+  const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
+  const standing = chapterStandingsById(getUserCourseProgress.data).get(chapterId)
+  const requiresExam = standing?.completionMethod === "by_exam"
 
   return (
     <div>
       <QueryResult query={getUserChapterProgress}>
         {(data) => {
-          const points = { given: data.score_given, max: data.score_maximum, required: null }
-          const exercises = {
+          const points = withoutEmptyThreshold({
+            given: data.score_given,
+            max: data.score_maximum,
+            required: standing?.isPerChapterModule
+              ? (standing.chapter.score_required ?? null)
+              : null,
+          })
+          const exercises = withoutEmptyThreshold({
             given: data.attempted_exercises ?? null,
             max: data.total_exercises ?? null,
-            required: null,
-          }
-          const pointsText = describeProgress(PROGRESS_UNIT.POINTS, points, t, i18n.language, false)
+            required: standing?.isPerChapterModule
+              ? (standing.chapter.attempted_required ?? null)
+              : null,
+          })
+          const pointsText = describeProgress(
+            PROGRESS_UNIT.POINTS,
+            points,
+            t,
+            i18n.language,
+            requiresExam,
+          )
           const exercisesText = describeProgress(
             PROGRESS_UNIT.EXERCISES,
             exercises,
             t,
             i18n.language,
-            false,
+            requiresExam,
           )
           return (
             <div
@@ -65,6 +81,7 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
             >
               <CircularProgress
                 max={data.score_maximum}
+                {...omitUndefined({ required: points.required ?? undefined })}
                 given={data.score_given}
                 label={t("chapter-progress")}
                 valueText={pointsText.valueText}
@@ -81,6 +98,7 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
                 <ProgressBar
                   exercisesAttempted={exercises.given}
                   exercisesTotal={exercises.max}
+                  {...omitUndefined({ required: exercises.required ?? undefined })}
                   label={t("exercises-attempted")}
                   valueText={exercisesText.valueText}
                   explanations={exercisesText.explanations}

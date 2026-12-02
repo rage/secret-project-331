@@ -40,6 +40,7 @@ describe("Chapter grid list semantics (issue #72)", () => {
         organizationSlug="org"
         previewable={false}
         lockedChapterIds={new Set()}
+        progressByChapterId={new Map()}
       />,
     )
 

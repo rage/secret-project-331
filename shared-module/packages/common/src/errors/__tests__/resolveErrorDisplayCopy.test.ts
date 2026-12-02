@@ -15,6 +15,9 @@ const translations: Record<string, string> = {
   "error-message-key.course_slug_already_taken.title": "Slug is already in use",
   "error-message-key.course_slug_already_taken.message":
     "Another course is already using this slug. Please choose a different one.",
+  "error-message-key.chapter_points_requirement_not_met.title": "Not enough points yet",
+  "error-message-key.chapter_points_requirement_not_met.message":
+    "You need more points in this chapter before you can mark it as done.",
   "error-issue-code.missing_exercise_type.message": "Missing exercise type for exercise task.",
 }
 
@@ -72,6 +75,25 @@ describe("resolveErrorDisplayCopy", () => {
 
     expect(resolved.title).toBe("Chapter is closed")
     expect(resolved.message).toBe("This chapter is not open yet.")
+  })
+
+  test("uses localized copy when marking a chapter as done needs more points", () => {
+    const view = normalizeErrorForDisplay(
+      {
+        type: "forbidden",
+        message_key: "chapter_points_requirement_not_met",
+        message: "Chapter points requirement not met",
+        errors: [],
+      },
+      t,
+    )
+
+    const resolved = resolveErrorDisplayCopy(view, t)
+
+    expect(resolved.title).toBe("Not enough points yet")
+    expect(resolved.message).toBe(
+      "You need more points in this chapter before you can mark it as done.",
+    )
   })
 
   test("uses localized copy for course_slug_already_taken message key", () => {

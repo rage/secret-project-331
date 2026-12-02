@@ -1,14 +1,11 @@
 "use client"
 
-import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useContext } from "react"
 import { useTranslation } from "react-i18next"
 
-import { getCourseMaterialUserCourseProgress } from "@/generated/course-material-api/sdk.generated"
-import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import { useUserCourseProgress } from "@/hooks/course-material/useUserCourseProgress"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
-import { assertNotNullOrUndefined } from "@/shared-module/common/utils/nullability"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Infobox, LoadingRegion, QueryResult } from "@/shared-module/components"
 import { courseMaterialAtom } from "@/state/course-material"
@@ -21,16 +18,7 @@ const CourseProgressBlock: React.FC<React.PropsWithChildren<BlockRendererProps<u
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const courseInstanceId = courseMaterialState.instance?.id
   const loginStateContext = useContext(LoginStateContext)
-  const getUserCourseProgress = useQuery({
-    queryKey: [`course-instance-${courseInstanceId}-progress`],
-    queryFn: (): Promise<UserCourseProgress[]> =>
-      getCourseMaterialUserCourseProgress({
-        path: {
-          course_instance_id: assertNotNullOrUndefined(courseInstanceId),
-        },
-      }),
-    enabled: !!courseInstanceId && loginStateContext.signedIn === true,
-  })
+  const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
 
   if (courseMaterialState.status !== "ready" || loginStateContext.isLoading) {
     return <LoadingRegion />

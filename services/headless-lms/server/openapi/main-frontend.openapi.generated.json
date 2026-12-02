@@ -33258,7 +33258,11 @@
           "is_credit_registration_starting",
           "score_given",
           "attempted_exercises",
-          "completion_method"
+          "completion_method",
+          "requirement_scope",
+          "chapters_meeting_requirement",
+          "chapters_with_requirement",
+          "unmet_chapter_numbers"
         ],
         "properties": {
           "attempted_exercises": {
@@ -33270,6 +33274,16 @@
             "type": ["integer", "null"],
             "format": "int32",
             "description": "Attempted exercises an automatic completion requires. `None` when the module is completed\nmanually or sets no attempt threshold."
+          },
+          "chapters_meeting_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a per-chapter requirement the student meets; 0 for `overall` modules."
+          },
+          "chapters_with_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a per-chapter requirement; 0 for `overall` modules."
           },
           "completion": {
             "oneOf": [
@@ -33306,6 +33320,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "requirement_scope": {
+            "$ref": "#/components/schemas/RequirementScope",
+            "description": "In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply."
+          },
           "score_given": {
             "type": "number",
             "format": "float",
@@ -33334,6 +33352,14 @@
           },
           "uh_course_code": {
             "type": ["string", "null"]
+          },
+          "unmet_chapter_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Numbers of the chapters whose per-chapter requirement the student does not meet yet, in\nascending order."
           }
         }
       },

@@ -23,6 +23,9 @@ export type BackendMessageKey =
   | "not_found"
   | "unauthorized"
   | "chapter_not_open_yet"
+  | "chapter_not_unlocked_yet"
+  | "chapter_completed_and_locked"
+  | "chapter_points_requirement_not_met"
   | "authentication_required_for_exam_exercise"
   | "forbidden"
   | "rate_limited"
@@ -142,6 +145,9 @@ function isBackendMessageKey(value: unknown): value is BackendMessageKey {
     value === "not_found" ||
     value === "unauthorized" ||
     value === "chapter_not_open_yet" ||
+    value === "chapter_not_unlocked_yet" ||
+    value === "chapter_completed_and_locked" ||
+    value === "chapter_points_requirement_not_met" ||
     value === "authentication_required_for_exam_exercise" ||
     value === "forbidden" ||
     value === "rate_limited" ||
@@ -358,6 +364,9 @@ function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): E
         ? "validation"
         : messageKey === "unauthorized" ||
             messageKey === "chapter_not_open_yet" ||
+            messageKey === "chapter_not_unlocked_yet" ||
+            messageKey === "chapter_completed_and_locked" ||
+            messageKey === "chapter_points_requirement_not_met" ||
             messageKey === "authentication_required_for_exam_exercise" ||
             messageKey === "forbidden"
           ? "auth"

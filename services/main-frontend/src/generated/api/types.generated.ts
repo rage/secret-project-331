@@ -6931,6 +6931,14 @@ export type MyStudiesCourseModule = {
    * manually or sets no attempt threshold.
    */
   attempted_exercises_required?: number | null
+  /**
+   * Chapters with a per-chapter requirement the student meets; 0 for `overall` modules.
+   */
+  chapters_meeting_requirement: number
+  /**
+   * Chapters with a per-chapter requirement; 0 for `overall` modules.
+   */
+  chapters_with_requirement: number
   completion?: MyStudiesCompletion | null
   /**
    * The thresholds say something only for `by_requirements`, and for `by_exam`, where they
@@ -6949,6 +6957,10 @@ export type MyStudiesCourseModule = {
    */
   name?: string | null
   order_number: number
+  /**
+   * In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply.
+   */
+  requirement_scope: RequirementScope
   /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
@@ -6973,6 +6985,11 @@ export type MyStudiesCourseModule = {
    */
   total_exercises?: number | null
   uh_course_code?: string | null
+  /**
+   * Numbers of the chapters whose per-chapter requirement the student does not meet yet, in
+   * ascending order.
+   */
+  unmet_chapter_numbers: Array<number>
 }
 
 /**

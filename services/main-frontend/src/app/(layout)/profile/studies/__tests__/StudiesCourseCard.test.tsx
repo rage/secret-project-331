@@ -27,6 +27,10 @@ const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCours
   attempted_exercises: 6,
   attempted_exercises_required: 8,
   completion_method: "by_requirements",
+  requirement_scope: "overall",
+  chapters_meeting_requirement: 0,
+  chapters_with_requirement: 0,
+  unmet_chapter_numbers: [],
   completion: null,
   ...overrides,
 })
@@ -316,5 +320,45 @@ describe("StudiesCourseCard", () => {
 
     expect(screen.queryByText("x-to-complete-this-course")).not.toBeInTheDocument()
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+  })
+
+  it("names the chapters a per-chapter module still misses", () => {
+    render(
+      <StudiesCourseCard
+        course={course([
+          courseModule({
+            requirement_scope: "per_chapter",
+            score_required: null,
+            attempted_exercises_required: null,
+            chapters_meeting_requirement: 4,
+            chapters_with_requirement: 7,
+            unmet_chapter_numbers: [3, 5, 6],
+          }),
+        ])}
+        registrationByCourseModuleId={noRegistrations}
+      />,
+    )
+    expect(screen.getByText("requirement-met-in-chapters")).toBeInTheDocument()
+    expect(screen.getByText("still-missing-chapters")).toBeInTheDocument()
+    expect(screen.queryByText("label-requirements-met")).not.toBeInTheDocument()
+  })
+
+  it("calls a per-chapter module met once no chapter is missing", () => {
+    render(
+      <StudiesCourseCard
+        course={course([
+          courseModule({
+            requirement_scope: "per_chapter",
+            score_required: null,
+            attempted_exercises_required: null,
+            chapters_meeting_requirement: 7,
+            chapters_with_requirement: 7,
+            unmet_chapter_numbers: [],
+          }),
+        ])}
+        registrationByCourseModuleId={noRegistrations}
+      />,
+    )
+    expect(screen.getByText("label-requirements-met")).toBeInTheDocument()
   })
 })

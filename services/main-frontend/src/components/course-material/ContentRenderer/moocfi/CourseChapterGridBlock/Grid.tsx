@@ -5,6 +5,7 @@ import { css } from "@emotion/css"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 
+import type { ChapterCardProgress } from "./chapterCardProgress"
 import StyledCard from "./StyledCard"
 
 export interface GridProps {
@@ -14,6 +15,8 @@ export interface GridProps {
   organizationSlug: string
   previewable: boolean
   lockedChapterIds: Set<string>
+  /** Chapters without an entry show no points. */
+  progressByChapterId: ReadonlyMap<string, ChapterCardProgress>
 }
 
 const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
@@ -23,6 +26,7 @@ const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
   organizationSlug,
   previewable,
   lockedChapterIds,
+  progressByChapterId,
 }) => {
   return (
     <ul
@@ -59,6 +63,7 @@ const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
               organizationSlug={organizationSlug}
               previewable={previewable}
               isLocked={lockedChapterIds.has(chapter.id)}
+              progress={progressByChapterId.get(chapter.id) ?? null}
             />
           </li>
         ))}

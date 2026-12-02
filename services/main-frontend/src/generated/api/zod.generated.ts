@@ -5113,65 +5113,6 @@ export const zMyStudiesCompletion = z.object({
 })
 
 /**
- * A course module as the student's own profile shows it, with their best visible completion.
- */
-export const zMyStudiesCourseModule = z.object({
-  attempted_exercises: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  attempted_exercises_required: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  completion: zMyStudiesCompletion.nullish(),
-  completion_method: zCompletionMethod,
-  course_module_id: z.uuid(),
-  ects_credits: z.number().nullish(),
-  is_credit_registration_starting: z.boolean(),
-  name: z.string().nullish(),
-  order_number: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  score_given: z.number(),
-  score_maximum: z
-    .int()
-    .gte(0)
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  score_required: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  supports_credit_registration: z.boolean(),
-  total_exercises: z
-    .int()
-    .gte(0)
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  uh_course_code: z.string().nullish(),
-})
-
-export const zMyStudiesCourse = z.object({
-  course_id: z.uuid(),
-  course_name: z.string(),
-  course_slug: z.string(),
-  current_course_instance_id: z.uuid().nullish(),
-  current_course_instance_name: z.string().nullish(),
-  exam_passed: z.boolean().nullish(),
-  first_enrolled_at: z.iso.datetime(),
-  hidden: z.boolean(),
-  is_current: z.boolean(),
-  language_code: z.string(),
-  modules: z.array(zMyStudiesCourseModule),
-  organization_slug: z.string(),
-  supports_credit_registration: z.boolean(),
-})
-
-/**
  * Summarises the courses the profile lists, i.e. the non-hidden ones.
  */
 export const zMyStudiesTotals = z.object({
@@ -5184,12 +5125,6 @@ export const zMyStudiesTotals = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   ects: z.number(),
-})
-
-export const zMyStudies = z.object({
-  any_module_supports_credit_registration: z.boolean(),
-  courses: z.array(zMyStudiesCourse),
-  totals: zMyStudiesTotals,
 })
 
 /**
@@ -6560,6 +6495,86 @@ export const zCourseCompletionOverview = z.object({
   can_view_registrations: z.boolean(),
   exams: zCourseExamsOverview,
   modules: z.array(zCourseModuleCompletionOverview),
+})
+
+/**
+ * A course module as the student's own profile shows it, with their best visible completion.
+ */
+export const zMyStudiesCourseModule = z.object({
+  attempted_exercises: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  attempted_exercises_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  chapters_meeting_requirement: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  chapters_with_requirement: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  completion: zMyStudiesCompletion.nullish(),
+  completion_method: zCompletionMethod,
+  course_module_id: z.uuid(),
+  ects_credits: z.number().nullish(),
+  is_credit_registration_starting: z.boolean(),
+  name: z.string().nullish(),
+  order_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  requirement_scope: zRequirementScope,
+  score_given: z.number(),
+  score_maximum: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  score_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  supports_credit_registration: z.boolean(),
+  total_exercises: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  uh_course_code: z.string().nullish(),
+  unmet_chapter_numbers: z.array(
+    z
+      .int()
+      .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+      .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  ),
+})
+
+export const zMyStudiesCourse = z.object({
+  course_id: z.uuid(),
+  course_name: z.string(),
+  course_slug: z.string(),
+  current_course_instance_id: z.uuid().nullish(),
+  current_course_instance_name: z.string().nullish(),
+  exam_passed: z.boolean().nullish(),
+  first_enrolled_at: z.iso.datetime(),
+  hidden: z.boolean(),
+  is_current: z.boolean(),
+  language_code: z.string(),
+  modules: z.array(zMyStudiesCourseModule),
+  organization_slug: z.string(),
+  supports_credit_registration: z.boolean(),
+})
+
+export const zMyStudies = z.object({
+  any_module_supports_credit_registration: z.boolean(),
+  courses: z.array(zMyStudiesCourse),
+  totals: zMyStudiesTotals,
 })
 
 export const zResearchFormQuestionAnswer = z.object({

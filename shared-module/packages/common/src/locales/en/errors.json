@@ -17,9 +17,21 @@
       "message": "Please sign in to view exam exercises.",
       "title": "Sign in required"
     },
+    "chapter_completed_and_locked": {
+      "message": "This chapter is closed, so you can't answer its exercises anymore.",
+      "title": "Chapter is closed"
+    },
     "chapter_not_open_yet": {
       "message": "This chapter is not open yet.",
       "title": "Chapter is closed"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "This chapter is not open yet, so you can't answer its exercises.",
+      "title": "Chapter is not open yet"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "You need more points in this chapter before you can mark it as done.",
+      "title": "Not enough points yet"
     },
     "course_drafting_failed": {
       "message": "The AI could not draft the course texts in time, so no course was created. Try again.",

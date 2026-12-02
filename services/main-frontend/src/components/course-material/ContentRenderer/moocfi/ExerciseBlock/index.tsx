@@ -34,6 +34,7 @@ import useCourseMaterialExerciseQuery, {
   isGradingPending,
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
 import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import { invalidateChapterStandings } from "@/hooks/course-material/useUserCourseProgress"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -319,6 +320,7 @@ const ExerciseBlock: React.FC<
         )
         await getCourseMaterialExercise.refetch()
         makeSureComponentStaysVisibleAfterChangingView(sectionRef)
+        void invalidateChapterStandings(queryClient)
       },
     },
   )
@@ -448,6 +450,9 @@ const ExerciseBlock: React.FC<
         const isChapterNotAccessible =
           chapterId && chapterLockingEnabled && chapterStatus?.status === "not_unlocked_yet"
         const isChapterLocked = isChapterCompleted || isChapterNotAccessible
+        const isChapterClosedByTeacher = Boolean(
+          isChapterCompleted && chapterStatus?.locked_by_teacher,
+        )
 
         const isExam = !!courseMaterialState.examData
 
@@ -796,6 +801,7 @@ const ExerciseBlock: React.FC<
                 reviewingStage !== "Locked" &&
                 reviewingStage !== "NotAnsweredAndLocked" &&
                 (isChapterNotAccessible ||
+                  isChapterClosedByTeacher ||
                   courseMaterialExercise.exercise.teacher_reviews_answer_after_locking !==
                     false) && (
                   <YellowBox>
@@ -808,9 +814,13 @@ const ExerciseBlock: React.FC<
                     >
                       <Padlock size={24} />
                       <div>
-                        {isChapterNotAccessible
-                          ? t("chapter-locked-complete-previous")
-                          : t("chapter-locked-description")}
+                        {isChapterClosedByTeacher
+                          ? t("chapter-closed-by-teacher")
+                          : isChapterNotAccessible
+                            ? course?.chapter_unlock_rule === "points_in_previous"
+                              ? t("exercise-answerable-when-chapter-opens")
+                              : t("chapter-locked-complete-previous")
+                            : t("chapter-locked-description")}
                       </div>
                     </div>
                   </YellowBox>

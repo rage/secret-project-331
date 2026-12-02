@@ -377,6 +377,15 @@ pub struct MyStudiesCourseModule {
     /// The thresholds say something only for `by_requirements`, and for `by_exam`, where they
     /// qualify the student to take the exam rather than complete the module.
     pub completion_method: models::course_modules::CompletionMethod,
+    /// In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply.
+    pub requirement_scope: models::course_modules::RequirementScope,
+    /// Chapters with a per-chapter requirement the student meets; 0 for `overall` modules.
+    pub chapters_meeting_requirement: i32,
+    /// Chapters with a per-chapter requirement; 0 for `overall` modules.
+    pub chapters_with_requirement: i32,
+    /// Numbers of the chapters whose per-chapter requirement the student does not meet yet, in
+    /// ascending order.
+    pub unmet_chapter_numbers: Vec<i32>,
     /// `None` when no completion may be shown to the student. May be a failed one, so check `passed`.
     pub completion: Option<MyStudiesCompletion>,
 }
@@ -569,6 +578,17 @@ async fn get_my_studies(
                         models::course_modules::CompletionMethod::ByRequirements,
                         |progress| progress.completion_method,
                     ),
+                    requirement_scope: progress.map_or(
+                        models::course_modules::RequirementScope::Overall,
+                        |progress| progress.requirement_scope,
+                    ),
+                    chapters_meeting_requirement: progress
+                        .map_or(0, |progress| progress.chapters_meeting_requirement),
+                    chapters_with_requirement: progress
+                        .map_or(0, |progress| progress.chapters_with_requirement),
+                    unmet_chapter_numbers: progress
+                        .map(|progress| progress.unmet_chapter_numbers.clone())
+                        .unwrap_or_default(),
                     completion: best_completion_by_module.remove(&course_module.id),
                 }
             })

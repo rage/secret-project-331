@@ -423,7 +423,7 @@ async fn update_block_status(
         let pool2 = pool.clone();
         tokio::spawn(async move {
             let mut conn = pool2.acquire().await?;
-
+            // Delete over week old idempotency keys for block view status batches
             models::page_status_idempotency_keys::delete_expired_idempotency_keys(&mut conn)
                 .await?;
             Ok::<(), ControllerError>(())

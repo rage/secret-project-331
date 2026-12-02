@@ -11,23 +11,54 @@ export interface ResolvedErrorDisplayCopy {
   message: string | null
 }
 
-function resolveIssueCodeMessage(error: ErrorViewModel, t: TFunction<"errors">): string | null {
-  const firstIssueCode = error.issues.find((issue) => typeof issue.code === "string")?.code
-  if (!firstIssueCode) {
-    return null
-  }
-  const localized = t(`error-issue-code.${firstIssueCode}.message`, { defaultValue: "" })
-  return localized.trim() === "" ? null : localized
+interface NormalizedMessageKey {
+  key: string
+  translationVariables?: Record<string, unknown> | undefined
+  databaseConstraint?: string
 }
 
-/** Renders the lists in a chapter unlock refusal's metadata as text the message can interpolate. */
-function formatMetadataLists(
-  metadata: Record<string, unknown>,
+function normalizeMessageKey(value: unknown): NormalizedMessageKey | null {
+  if (typeof value === "string") {
+    return value ? { key: value } : null
+  }
+
+  if (!isRecord(value)) {
+    return null
+  }
+
+  if ("database_constraint" in value) {
+    const databaseConstraint = value.database_constraint
+
+    if (isRecord(databaseConstraint) && typeof databaseConstraint.constraint === "string") {
+      return {
+        key: databaseConstraint.constraint,
+        databaseConstraint: databaseConstraint.constraint,
+      }
+    }
+
+    return null
+  }
+
+  const [key, variables] = Object.entries(value)[0] ?? []
+
+  if (!key) {
+    return null
+  }
+
+  return {
+    key,
+    translationVariables: isRecord(variables) ? variables : undefined,
+  }
+}
+
+/** Renders the lists in a chapter unlock refusal's variables as text the message can interpolate. */
+function formatListVariables(
+  variables: Record<string, unknown>,
   t: TFunction<"errors">,
 ): Record<string, string> {
   const lists: Record<string, string> = {}
-  if (Array.isArray(metadata.exercises)) {
-    lists.exercises = metadata.exercises
+  if (Array.isArray(variables.exercises)) {
+    lists.exercises = variables.exercises
       .filter(isRecord)
       .map((exercise) =>
         t("error-metadata.exercise-in-chapter", {
@@ -38,8 +69,8 @@ function formatMetadataLists(
       )
       .join(", ")
   }
-  if (Array.isArray(metadata.module_names)) {
-    lists.modules = metadata.module_names
+  if (Array.isArray(variables.module_names)) {
+    lists.modules = variables.module_names
       .map((name) =>
         typeof name === "string"
           ? t("error-metadata.named-module", { name })
@@ -50,6 +81,36 @@ function formatMetadataLists(
   return lists
 }
 
+function translateMessageKey(
+  t: TFunction<"errors">,
+  messageKey: NormalizedMessageKey,
+  type: "title" | "message",
+  defaultValue: string,
+): string {
+  const namespace = messageKey.databaseConstraint
+    ? "database-constraint-error"
+    : "error-message-key"
+
+  const key = messageKey.databaseConstraint ? messageKey.databaseConstraint : messageKey.key
+
+  return t(`${namespace}.${key}.${type}`, {
+    defaultValue,
+    replace: messageKey.translationVariables && {
+      ...messageKey.translationVariables,
+      ...formatListVariables(messageKey.translationVariables, t),
+    },
+  })
+}
+
+function resolveIssueCodeMessage(error: ErrorViewModel, t: TFunction<"errors">): string | null {
+  const firstIssueCode = error.issues.find((issue) => typeof issue.code === "string")?.code
+  if (!firstIssueCode) {
+    return null
+  }
+  const localized = t(`error-issue-code.${firstIssueCode}.message`, { defaultValue: "" })
+  return localized.trim() === "" ? null : localized
+}
+
 /**
  * Resolves localized user-facing title and message from normalized error data.
  */
@@ -57,37 +118,32 @@ export function resolveErrorDisplayCopy(
   error: ErrorViewModel,
   t: TFunction<"errors">,
 ): ResolvedErrorDisplayCopy {
-  const localizedTitle = error.messageKey
-    ? t(`error-message-key.${error.messageKey}.title`, { defaultValue: error.title })
-    : error.title
+  const messageKey = normalizeMessageKey(error.messageKey)
+
+  const title = messageKey ? translateMessageKey(t, messageKey, "title", error.title) : error.title
 
   const issueCodeMessage = resolveIssueCodeMessage(error, t)
+
   if (issueCodeMessage) {
     return {
-      title: localizedTitle,
+      title,
       message: issueCodeMessage,
     }
   }
 
-  const translationVariables = isRecord(error.metadata)
-    ? { ...error.metadata, ...formatMetadataLists(error.metadata, t) }
-    : null
+  if (messageKey) {
+    const localizedMessage = translateMessageKey(t, messageKey, "message", "")
 
-  if (error.messageKey) {
-    const localizedMessage = t(`error-message-key.${error.messageKey}.message`, {
-      defaultValue: "",
-      ...translationVariables,
-    })
-    if (localizedMessage.trim() !== "") {
+    if (localizedMessage.trim()) {
       return {
-        title: localizedTitle,
+        title,
         message: localizedMessage,
       }
     }
   }
 
   return {
-    title: localizedTitle,
+    title,
     message: error.message,
   }
 }

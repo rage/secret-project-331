@@ -554,6 +554,25 @@ impl ChapterUnlockRefusal {
     }
 }
 
+impl From<ChapterUnlockRefusal> for crate::errors::MessageKey {
+    fn from(refusal: ChapterUnlockRefusal) -> Self {
+        match refusal {
+            ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(exercises) => {
+                Self::ChaptersOpenByPointsWithTeacherReviewedExercises { exercises }
+            }
+            ChapterUnlockRefusal::DoneRequiresPointsWithReviewedExercises(exercises) => {
+                Self::ChapterDoneRequiresPointsWithTeacherReviewedExercises { exercises }
+            }
+            ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(exercises) => {
+                Self::TeacherReviewedExercisesInPointsCourse { exercises }
+            }
+            ChapterUnlockRefusal::ModulesWithoutUnlockPercentage(module_names) => {
+                Self::ModulesWithoutChapterUnlockPointsPercentage { module_names }
+            }
+        }
+    }
+}
+
 impl From<ChapterUnlockRefusal> for ModelError {
     fn from(refusal: ChapterUnlockRefusal) -> Self {
         let message = refusal.message();

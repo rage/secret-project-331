@@ -57,7 +57,7 @@ const MOOCFI_COURSE_FIXED = "external_credit_target_moocfi_course_fixed"
 /** The form-wide message for a refusal the backend names by message key, if it names one. */
 const rootErrorMessage = (
   t: CreditRegistrationTFunction,
-  messageKey: string | null,
+  messageKey: string | object | null,
 ): string | null => {
   switch (messageKey) {
     case "external_credit_target_course_code_taken":

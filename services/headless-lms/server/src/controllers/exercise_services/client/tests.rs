@@ -328,9 +328,10 @@ fn not_enrolled_submit_error_maps_to_422_not_enrolled() {
     use futures_util::FutureExt;
 
     let err = controller_err!(
-        BadRequestWithReason(BadRequestReason::NotEnrolled),
+        BadRequest,
         "User is not enrolled to this exercise's course".to_string()
-    );
+    )
+    .with_message_key(MessageKey::NotEnrolled);
     let response = err.error_response();
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 

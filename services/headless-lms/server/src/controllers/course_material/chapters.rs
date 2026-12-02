@@ -6,8 +6,8 @@ use models::user_chapter_locking_statuses::{self, ChapterLockingStatus};
 use utoipa::OpenApi;
 
 use crate::domain::authorization::authorize_access_to_course_material;
-use crate::domain::error::ForbiddenReason;
 use crate::prelude::*;
+use headless_lms_models::errors::MessageKey;
 use headless_lms_utils::numbers::f32_to_two_decimals;
 
 #[derive(OpenApi)]
@@ -344,13 +344,14 @@ async fn lock_chapter(
         )
     {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ChapterPointsRequirementNotMet),
+            Forbidden,
             format!(
                 "You can mark this chapter as done when you have at least {percentage}% of its points. That is {} points. You have {}.",
                 f32_to_two_decimals(points_required),
                 f32_to_two_decimals(standing.score_given),
             )
-        ));
+        )
+        .with_message_key(MessageKey::ChapterPointsRequirementNotMet));
     }
 
     models::chapters::move_chapter_exercises_to_manual_review(

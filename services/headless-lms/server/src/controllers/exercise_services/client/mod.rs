@@ -11,7 +11,6 @@ declares `supports_native_client` in its service info. The course/exercise queri
 capability, and submit rejects a task whose service lacks it.
 */
 use crate::controllers::helpers::file_uploading;
-use crate::domain::error::{BadRequestReason, ForbiddenReason, bad_request_with_reason};
 use crate::domain::exercise_services::token::UserFromOAuthToken;
 use crate::domain::models_requests::{self, JwtKey};
 use crate::domain::rate_limit_middleware_builder::{EndpointLimiters, RateLimitConfig};
@@ -19,6 +18,7 @@ use crate::prelude::*;
 use actix_web::FromRequest;
 use exercise_services_api as api;
 use headless_lms_base::version::Version;
+use headless_lms_models::errors::MessageKey;
 use headless_lms_models::exercises::{ActivityProgress, GradingProgress};
 use headless_lms_models::user_exercise_states::{ReviewingStage, UserExerciseState};
 use headless_lms_utils::course_url::course_page_url;

@@ -132,6 +132,16 @@ pub fn outline(
                         ("color", old.color != chapter.color),
                         ("opens_at", old.opens_at != chapter.opens_at),
                         ("deadline", old.deadline != chapter.deadline),
+                        (
+                            "unlock_points_percentage_override",
+                            old.unlock_points_percentage_override
+                                != chapter.unlock_points_percentage_override,
+                        ),
+                        (
+                            "completion_points_percentage_override",
+                            old.completion_points_percentage_override
+                                != chapter.completion_points_percentage_override,
+                        ),
                     ] {
                         if is_changed {
                             parts.push(format!("{field} changed"));

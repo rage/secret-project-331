@@ -110,4 +110,64 @@ describe("CourseProgress", () => {
     renderProgress({ score_required: null, attempted_exercises_required: null })
     expect(screen.queryByRole("heading", { name: /requirements/ })).not.toBeInTheDocument()
   })
+
+  it("lists each chapter's standing in a per-chapter module", () => {
+    renderProgress({
+      requirement_scope: "per_chapter",
+      score_required: null,
+      attempted_exercises_required: null,
+      chapter_points_percentage_threshold: 25,
+      chapters_meeting_requirement: 1,
+      chapters_with_requirement: 2,
+      chapters: [
+        {
+          chapter_id: "chapter-1",
+          chapter_name: "Basics",
+          chapter_number: 1,
+          score_given: 10,
+          score_maximum: 12,
+          attempted_exercises: 4,
+          total_exercises: 4,
+          score_required: 3,
+          attempted_required: null,
+          meets_requirement: true,
+          unlock_points_required: null,
+          meets_unlock_requirement: true,
+          opens_after_chapter_id: null,
+          pending_review_count: 0,
+        },
+        {
+          chapter_id: "chapter-2",
+          chapter_name: "Loops",
+          chapter_number: 2,
+          score_given: 1,
+          score_maximum: 12,
+          attempted_exercises: 1,
+          total_exercises: 4,
+          score_required: 3,
+          attempted_required: null,
+          meets_requirement: false,
+          unlock_points_required: null,
+          meets_unlock_requirement: true,
+          opens_after_chapter_id: null,
+          pending_review_count: 1,
+        },
+      ],
+    })
+    expect(
+      screen.getByRole("heading", { name: "chapter-requirement-headline" }),
+    ).toBeInTheDocument()
+    expect(screen.getByText("chapter-requirement-to-pass-points")).toBeInTheDocument()
+    const rows = screen.getAllByRole("listitem")
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent("chapter-requirement-met")
+    expect(rows[1]).toHaveTextContent("chapter-requirement-points-status")
+    expect(rows[1]).toHaveTextContent("chapter-pending-reviews")
+    expect(screen.getByRole("progressbar", { name: "course-progress" })).toBeInTheDocument()
+  })
+
+  it("leaves out the chapter list in modules that count overall", () => {
+    renderProgress()
+    expect(screen.queryByRole("heading", { name: "chapter-requirement-headline" })).toBeNull()
+  })
 })

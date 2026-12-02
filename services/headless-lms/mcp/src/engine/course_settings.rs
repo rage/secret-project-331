@@ -1,8 +1,9 @@
 //! `patch_course_settings`: course and module settings. Publishing switches stay read-only.
 
 use headless_lms_models::course_modules::{
-    CompletionMethod, CreditRegistrationRoute, ExamRequirement,
+    CompletionMethod, CreditRegistrationRoute, ExamRequirement, RequirementScope,
 };
+use headless_lms_models::courses::ChapterUnlockRule;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -34,6 +35,8 @@ pub struct CourseSettingsCourse {
     pub is_test_mode: bool,
     pub is_unlisted: bool,
     pub chapter_locking_enabled: bool,
+    /// How chapters open while `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
     pub base_module_completion_requires_n_submodule_completions: i32,
     pub ai_policy: AiPolicy,
     pub audiences: Vec<Audience>,
@@ -71,9 +74,18 @@ pub struct ModuleSettings {
     /// Where the exam is held when `exam_requirement` is `elsewhere`.
     pub exam_location_description: Option<String>,
     pub completion_method: CompletionMethod,
-    /// Exact counts; only `by_requirements` and `by_exam` have them.
+    /// `per_chapter` uses the chapter percentages instead of the exact counts; only
+    /// `by_requirements` and `by_exam` can be `per_chapter`.
+    pub requirement_scope: RequirementScope,
+    /// Exact counts over the whole module, for the `overall` scope.
     pub points_threshold: Option<i32>,
     pub exercises_attempted_threshold: Option<i32>,
+    /// 1–100, for the `per_chapter` scope; chapters can override the points percentage.
+    pub chapter_points_percentage_threshold: Option<i32>,
+    pub chapter_exercises_attempted_percentage_threshold: Option<i32>,
+    /// 1–100 % of a chapter's points that opens the next chapter, or, when students mark chapters
+    /// done, that marking one done needs. Chapters can override it.
+    pub chapter_unlock_points_percentage: Option<i32>,
     pub credit_registration_route: CreditRegistrationRoute,
     pub uh_course_code: Option<String>,
     pub ects_credits: Option<f32>,
@@ -90,11 +102,12 @@ pub struct SettingsResult {
 }
 
 /// Course fields agents may set.
-pub(crate) const EDITABLE_COURSE_FIELDS: [&str; 6] = [
+pub(crate) const EDITABLE_COURSE_FIELDS: [&str; 7] = [
     "name",
     "description",
     "is_unlisted",
     "chapter_locking_enabled",
+    "chapter_unlock_rule",
     "base_module_completion_requires_n_submodule_completions",
     "ai_policy",
 ];
@@ -108,12 +121,16 @@ pub(crate) const READ_ONLY_COURSE_FIELDS: [&str; 6] = [
     "closed_at",
 ];
 /// Module fields agents may set with this tool; the structure tool renames modules.
-pub(crate) const EDITABLE_MODULE_FIELDS: [&str; 10] = [
+pub(crate) const EDITABLE_MODULE_FIELDS: [&str; 14] = [
     "exam_requirement",
     "exam_location_description",
     "completion_method",
+    "requirement_scope",
     "points_threshold",
     "exercises_attempted_threshold",
+    "chapter_points_percentage_threshold",
+    "chapter_exercises_attempted_percentage_threshold",
+    "chapter_unlock_points_percentage",
     "credit_registration_route",
     "uh_course_code",
     "ects_credits",
@@ -257,6 +274,9 @@ fn course_op(
         }
         "is_unlisted" => course.is_unlisted = boolean(Some(value), field)?,
         "chapter_locking_enabled" => course.chapter_locking_enabled = boolean(Some(value), field)?,
+        "chapter_unlock_rule" => {
+            course.chapter_unlock_rule = enum_value(value, field, &CHAPTER_UNLOCK_RULES)?
+        }
         "base_module_completion_requires_n_submodule_completions" => {
             course.base_module_completion_requires_n_submodule_completions = whole_number(value)
                 .ok_or_else(|| {
@@ -320,9 +340,17 @@ fn module_op(module: &mut ModuleSettings, op: &Op, rest: &[String]) -> Result<()
         "completion_method" => {
             module.completion_method = enum_value(value, field, &COMPLETION_METHODS)?;
             if !has_thresholds(module.completion_method) {
+                set_requirement_scope(module, RequirementScope::Overall);
                 module.points_threshold = None;
                 module.exercises_attempted_threshold = None;
             }
+        }
+        "requirement_scope" => {
+            let scope = enum_value(value, field, &REQUIREMENT_SCOPES)?;
+            if scope == RequirementScope::PerChapter && !has_thresholds(module.completion_method) {
+                return Err(no_thresholds_error());
+            }
+            set_requirement_scope(module, scope);
         }
         "points_threshold" | "exercises_attempted_threshold" => {
             let threshold = match value {
@@ -334,17 +362,29 @@ fn module_op(module: &mut ModuleSettings, op: &Op, rest: &[String]) -> Result<()
                     )
                 })?),
             };
-            if threshold.is_some() && !has_thresholds(module.completion_method) {
-                return Err(EditError::new(
-                    EditErrorCode::InvalidValue,
-                    "only by_requirements and by_exam have thresholds; set completion_method first",
-                ));
+            if threshold.is_some() {
+                require_scope(module, RequirementScope::Overall, field)?;
             }
             if field == "points_threshold" {
                 module.points_threshold = threshold;
             } else {
                 module.exercises_attempted_threshold = threshold;
             }
+        }
+        "chapter_points_percentage_threshold"
+        | "chapter_exercises_attempted_percentage_threshold" => {
+            let threshold = percentage(value, field, 1)?;
+            if threshold.is_some() {
+                require_scope(module, RequirementScope::PerChapter, field)?;
+            }
+            if field == "chapter_points_percentage_threshold" {
+                module.chapter_points_percentage_threshold = threshold;
+            } else {
+                module.chapter_exercises_attempted_percentage_threshold = threshold;
+            }
+        }
+        "chapter_unlock_points_percentage" => {
+            module.chapter_unlock_points_percentage = percentage(value, field, 1)?
         }
         "credit_registration_route" => {
             module.credit_registration_route =
@@ -381,6 +421,65 @@ fn unknown_module_field(path: &str) -> EditError {
         format!("a module has no setting \"{path}\""),
     )
     .with_fix(format!("settings: {}", EDITABLE_MODULE_FIELDS.join(", ")))
+}
+
+/// Switches the module to `scope`, clearing the thresholds of the other scope.
+fn set_requirement_scope(module: &mut ModuleSettings, scope: RequirementScope) {
+    if scope != module.requirement_scope {
+        module.points_threshold = None;
+        module.exercises_attempted_threshold = None;
+        module.chapter_points_percentage_threshold = None;
+        module.chapter_exercises_attempted_percentage_threshold = None;
+    }
+    module.requirement_scope = scope;
+}
+
+/// Thresholds of `field`'s kind need `scope` and a method that has thresholds.
+fn require_scope(
+    module: &ModuleSettings,
+    scope: RequirementScope,
+    field: &str,
+) -> Result<(), EditError> {
+    if !has_thresholds(module.completion_method) {
+        return Err(no_thresholds_error());
+    }
+    if module.requirement_scope != scope {
+        let scope = match scope {
+            RequirementScope::Overall => "overall",
+            RequirementScope::PerChapter => "per_chapter",
+        };
+        return Err(EditError::new(
+            EditErrorCode::InvalidValue,
+            format!("{field} belongs to requirement_scope {scope}"),
+        )
+        .with_fix(format!(
+            "set requirement_scope to {scope} first; switching scope clears the other scope's thresholds"
+        )));
+    }
+    Ok(())
+}
+
+fn no_thresholds_error() -> EditError {
+    EditError::new(
+        EditErrorCode::InvalidValue,
+        "only by_requirements and by_exam have thresholds; set completion_method first",
+    )
+}
+
+/// A percentage from `min` to 100, or null.
+pub(crate) fn percentage(value: &Value, field: &str, min: i32) -> Result<Option<i32>, EditError> {
+    match value {
+        Value::Null => Ok(None),
+        value => whole_number(value)
+            .filter(|n| (min..=100).contains(n))
+            .map(Some)
+            .ok_or_else(|| {
+                EditError::new(
+                    EditErrorCode::InvalidValue,
+                    format!("{field} is a whole number from {min} to 100, or null"),
+                )
+            }),
+    }
 }
 
 /// Whether the method uses the points and exercises-attempted thresholds.
@@ -436,6 +535,8 @@ fn ai_policy_names() -> Vec<String> {
 const EXAM_REQUIREMENTS: [&str; 4] = ["none", "platform", "examinarium", "elsewhere"];
 const COMPLETION_METHODS: [&str; 4] = ["not_decided", "by_requirements", "by_exam", "teacher_adds"];
 const CREDIT_REGISTRATION_ROUTES: [&str; 3] = ["platform", "external", "certificate_only"];
+const REQUIREMENT_SCOPES: [&str; 2] = ["overall", "per_chapter"];
+const CHAPTER_UNLOCK_RULES: [&str; 2] = ["lock_previous", "points_in_previous"];
 
 /// The value as a whole number from 0 to `i32::MAX`.
 fn whole_number(value: &Value) -> Option<i32> {
@@ -476,6 +577,7 @@ mod tests {
                 is_test_mode: false,
                 is_unlisted: false,
                 chapter_locking_enabled: false,
+                chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
                 base_module_completion_requires_n_submodule_completions: 0,
                 ai_policy: AiPolicy::NoAi,
                 audiences: vec![Audience {
@@ -491,8 +593,12 @@ mod tests {
                     exam_requirement: ExamRequirement::None,
                     exam_location_description: None,
                     completion_method: CompletionMethod::ByRequirements,
+                    requirement_scope: RequirementScope::Overall,
                     points_threshold: Some(60),
                     exercises_attempted_threshold: None,
+                    chapter_points_percentage_threshold: None,
+                    chapter_exercises_attempted_percentage_threshold: None,
+                    chapter_unlock_points_percentage: None,
                     credit_registration_route: CreditRegistrationRoute::Platform,
                     uh_course_code: Some("TKT-101".into()),
                     ects_credits: Some(5.0),
@@ -505,8 +611,12 @@ mod tests {
                     exam_requirement: ExamRequirement::None,
                     exam_location_description: None,
                     completion_method: CompletionMethod::TeacherAdds,
+                    requirement_scope: RequirementScope::Overall,
                     points_threshold: None,
                     exercises_attempted_threshold: None,
+                    chapter_points_percentage_threshold: None,
+                    chapter_exercises_attempted_percentage_threshold: None,
+                    chapter_unlock_points_percentage: None,
                     credit_registration_route: CreditRegistrationRoute::Platform,
                     uh_course_code: None,
                     ects_credits: None,
@@ -696,6 +806,112 @@ mod tests {
             fields(&document["modules"][0]),
             declared(&[&EDITABLE_MODULE_FIELDS, &["id", "name"]])
         );
+    }
+
+    #[test]
+    fn chapter_unlock_rule_and_percentage() {
+        let result = run(json!([
+            {"op":"replace","path":"/course/chapter_unlock_rule","value":"points_in_previous"},
+            {"op":"replace","path":format!("{}/chapter_unlock_points_percentage", p("m2")),"value":50},
+        ]))
+        .unwrap();
+        assert_eq!(
+            result.settings.course.chapter_unlock_rule,
+            ChapterUnlockRule::PointsInPrevious
+        );
+        assert_eq!(
+            result.settings.modules[1].chapter_unlock_points_percentage,
+            Some(50)
+        );
+        for value in [json!(0), json!(101), json!(12.5)] {
+            let error = run(json!([
+                {"op":"replace","path":format!("{}/chapter_unlock_points_percentage", p("m1")),"value":value},
+            ]))
+            .unwrap_err();
+            assert_eq!(error.code, EditErrorCode::InvalidValue, "{value}");
+        }
+        let error =
+            run(json!([{"op":"replace","path":"/course/chapter_unlock_rule","value":"points"}]))
+                .unwrap_err();
+        assert_eq!(
+            error.message,
+            "chapter_unlock_rule is one of lock_previous, points_in_previous"
+        );
+    }
+
+    #[test]
+    fn switching_scope_clears_the_other_scopes_thresholds() {
+        let result = run(json!([
+            {"op":"replace","path":format!("{}/requirement_scope", p("m1")),"value":"per_chapter"},
+            {"op":"replace","path":format!("{}/chapter_points_percentage_threshold", p("m1")),"value":50},
+            {"op":"replace","path":format!("{}/chapter_exercises_attempted_percentage_threshold", p("m1")),"value":80},
+        ]))
+        .unwrap();
+        let module = &result.settings.modules[0];
+        assert_eq!(module.requirement_scope, RequirementScope::PerChapter);
+        assert_eq!(module.points_threshold, None);
+        assert_eq!(module.chapter_points_percentage_threshold, Some(50));
+        assert_eq!(
+            module.chapter_exercises_attempted_percentage_threshold,
+            Some(80)
+        );
+
+        let mut doc = sample();
+        doc.modules[0] = module.clone();
+        let ops = crate::test_fixtures::ops(
+            json!([{"op":"replace","path":format!("{}/requirement_scope", p("m1")),"value":"overall"}]),
+            PatchTarget::CourseSettings,
+        )
+        .unwrap();
+        let back = apply(&doc, &ops, &SequentialIds::default()).unwrap();
+        let module = &back.settings.modules[0];
+        assert_eq!(module.requirement_scope, RequirementScope::Overall);
+        assert_eq!(module.chapter_points_percentage_threshold, None);
+        assert_eq!(
+            module.chapter_exercises_attempted_percentage_threshold,
+            None
+        );
+
+        let ops = crate::test_fixtures::ops(
+            json!([{"op":"replace","path":format!("{}/completion_method", p("m1")),"value":"teacher_adds"}]),
+            PatchTarget::CourseSettings,
+        )
+        .unwrap();
+        let teacher_adds = apply(&doc, &ops, &SequentialIds::default()).unwrap();
+        let module = &teacher_adds.settings.modules[0];
+        assert_eq!(module.requirement_scope, RequirementScope::Overall);
+        assert_eq!(module.chapter_points_percentage_threshold, None);
+    }
+
+    #[test]
+    fn thresholds_must_match_the_scope() {
+        let error = run(json!([
+            {"op":"replace","path":format!("{}/chapter_points_percentage_threshold", p("m1")),"value":50},
+        ]))
+        .unwrap_err();
+        assert!(
+            error
+                .fix
+                .unwrap()
+                .contains("requirement_scope to per_chapter")
+        );
+        let error = run(json!([
+            {"op":"replace","path":format!("{}/requirement_scope", p("m1")),"value":"per_chapter"},
+            {"op":"replace","path":format!("{}/points_threshold", p("m1")),"value":5},
+        ]))
+        .unwrap_err();
+        assert!(error.fix.unwrap().contains("requirement_scope to overall"));
+        let error = run(json!([
+            {"op":"replace","path":format!("{}/requirement_scope", p("m2")),"value":"per_chapter"},
+        ]))
+        .unwrap_err();
+        assert!(error.message.contains("completion_method"));
+        let error = run(json!([
+            {"op":"replace","path":format!("{}/requirement_scope", p("m1")),"value":"per_chapter"},
+            {"op":"replace","path":format!("{}/chapter_points_percentage_threshold", p("m1")),"value":0},
+        ]))
+        .unwrap_err();
+        assert_eq!(error.code, EditErrorCode::InvalidValue);
     }
 
     #[test]

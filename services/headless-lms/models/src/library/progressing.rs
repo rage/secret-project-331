@@ -310,15 +310,13 @@ pub async fn get_exam_eligibility(
         if let Some(requirements) = default_module.completion_policy.requirements()
             && requirements.has_any_threshold()
         {
-            if let Some(s) = settings.iter().find(|x| x.current_course_id == course_id) {
-                let standing = check_completion_requirements(
-                    conn,
-                    s.user_id,
-                    requirements,
-                    s.current_course_id,
-                )
-                .await?;
-                if standing.is_met {
+            let is_current_course = settings.iter().any(|x| x.current_course_id == course_id);
+            // A student who hasn't started any linked course still gets the chapters listed;
+            // once they have, other language versions would only repeat them.
+            if is_current_course || (settings.is_empty() && requirements.per_chapter.is_some()) {
+                let standing =
+                    check_completion_requirements(conn, user_id, requirements, course_id).await?;
+                if standing.is_met && is_current_course {
                     // Only one current instance needs to pass the tresholds.
                     return Ok(ExamEligibility {
                         can_take_exam: true,
@@ -1477,6 +1475,93 @@ mod tests {
                 user_meets_completion_requirements(tx.as_mut(), user, &requirements, course)
                     .await
                     .unwrap()
+            );
+        }
+
+        #[tokio::test]
+        async fn exam_names_unmet_chapters_before_the_student_starts_the_course() {
+            insert_data!(:tx, :user, :org, :course);
+            let default_module = course_modules::get_default_by_course_id(tx.as_mut(), course)
+                .await
+                .unwrap();
+            course_modules::update_completion_policy(
+                tx.as_mut(),
+                default_module.id,
+                &CompletionPolicy::ByRequirements(CompletionRequirements {
+                    course_module_id: default_module.id,
+                    number_of_exercises_attempted_treshold: None,
+                    number_of_points_treshold: None,
+                    per_chapter: Some(ChapterRequirements {
+                        points_percentage: Some(50),
+                        exercises_attempted_percentage: None,
+                    }),
+                }),
+                ExamRequirement::None,
+            )
+            .await
+            .unwrap();
+            let (chapter, page) = content_management::create_new_chapter(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &NewChapter {
+                    name: "Loops".to_string(),
+                    color: None,
+                    course_id: course,
+                    chapter_number: 1,
+                    front_page_id: None,
+                    opens_at: None,
+                    deadline: None,
+                    course_module_id: Some(default_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
+                },
+                user,
+                |_, _, _, _| unimplemented!(),
+                |_| unimplemented!(),
+            )
+            .await
+            .unwrap();
+            crate::exercises::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                course,
+                "",
+                page.id,
+                chapter.id,
+                0,
+            )
+            .await
+            .unwrap();
+            let exam = crate::exams::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &crate::exams::NewExam {
+                    name: "exam".to_string(),
+                    starts_at: None,
+                    ends_at: None,
+                    time_minutes: 60,
+                    organization_id: org,
+                    minimum_points_treshold: 0,
+                    grade_manually: false,
+                },
+            )
+            .await
+            .unwrap();
+            course_exams::upsert(tx.as_mut(), exam, course)
+                .await
+                .unwrap();
+
+            let eligibility = get_exam_eligibility(tx.as_mut(), exam, user).await.unwrap();
+
+            assert_eq!(
+                eligibility,
+                ExamEligibility {
+                    can_take_exam: false,
+                    unmet_chapters: vec![UnmetChapter {
+                        chapter_number: 1,
+                        name: "Loops".to_string(),
+                    }],
+                }
             );
         }
     }

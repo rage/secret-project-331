@@ -35,6 +35,11 @@ const mockFocusFirstInvalid = jest.fn<void, [string]>()
 const mockFetchExercise = jest.fn<Promise<CourseMaterialExercise>, []>()
 const mockFetchLocks = jest.fn<Promise<unknown[]>, []>()
 const mockPostSubmission = jest.fn()
+const mockCourse: {
+  id: string
+  chapter_locking_enabled: boolean
+  chapter_unlock_rule: "lock_previous" | "points_in_previous"
+} = { id: "course-1", chapter_locking_enabled: false, chapter_unlock_rule: "lock_previous" }
 
 jest.mock("@react-aria/live-announcer", () => ({ announce: jest.fn() }))
 
@@ -50,7 +55,7 @@ jest.mock("jotai", () => ({
     status: "ready",
     error: null,
     page: { id: "page-1" },
-    course: { id: "course-1", chapter_locking_enabled: false },
+    course: mockCourse,
     instance: { id: "instance-1" },
     settings: {
       current_course_instance_id: "instance-1",
@@ -85,6 +90,7 @@ jest.mock("@/hooks/course-material/useCourseMaterialExerciseQuery", () => {
 jest.mock("@/hooks/course-material/useUserChapterLocks", () => {
   const { useQuery } = jest.requireActual("@tanstack/react-query")
   return {
+    ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),
     useUserChapterLocks: function useUserChapterLocks(courseId: string | null) {
       return useQuery({ queryKey: ["locks", courseId], queryFn: () => mockFetchLocks() })
     },
@@ -308,6 +314,8 @@ beforeEach(() => {
   mockFetchExercise.mockReset()
   mockFetchLocks.mockReset().mockResolvedValue([])
   mockPostSubmission.mockReset()
+  mockCourse.chapter_locking_enabled = false
+  mockCourse.chapter_unlock_rule = "lock_previous"
   mockFetch.mockClear()
   global.fetch = mockFetch as unknown as typeof fetch
   jest.mocked(announce).mockClear()
@@ -752,5 +760,82 @@ describe("ExerciseBlock iframe failure reporting", () => {
       message: "Exercise iframe requested a reload (survey)",
       details: { failure: "reload-requested", stage: "port-sent", elapsed_ms: 900 },
     })
+  })
+})
+
+const lockedChapterExercise = () =>
+  makeExercise([makeTask("task-1", 0)], {
+    exercise: {
+      ...makeExercise([]).exercise,
+      chapter_id: "chapter-2",
+    },
+  })
+
+// A closed chapter renders no iframes, so `renderExerciseBlock` would wait for them in vain.
+const renderLocked = () => {
+  mockFetchExercise.mockResolvedValue(lockedChapterExercise())
+  render(<ExerciseBlockUnderTest />)
+}
+
+const lockStatus = (status: string, lockedByTeacher: boolean) => ({
+  chapter_id: "chapter-2",
+  status,
+  locked_by_teacher: lockedByTeacher,
+})
+
+describe("ExerciseBlock in a closed chapter", () => {
+  it("says the exercise can be answered once a chapter that opens by points opens", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockCourse.chapter_unlock_rule = "points_in_previous"
+    mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
+    renderLocked()
+
+    expect(await screen.findByText("exercise-answerable-when-chapter-opens")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "submit-button" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the lock-to-continue wording when chapters are marked as done", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
+    renderLocked()
+
+    expect(await screen.findByText("chapter-locked-complete-previous")).toBeInTheDocument()
+  })
+
+  it("says the teacher closed the chapter", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockCourse.chapter_unlock_rule = "points_in_previous"
+    mockFetchLocks.mockResolvedValue([lockStatus("completed_and_locked", true)])
+    renderLocked()
+
+    expect(await screen.findByText("chapter-closed-by-teacher")).toBeInTheDocument()
+  })
+})
+
+describe("ExerciseBlock after grading", () => {
+  it("refetches the course progress, which can have opened chapters", async () => {
+    const progressKey = [{ _id: "getCourseMaterialUserCourseProgress" }]
+    queryClient.setQueryData(progressKey, [])
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    const submission = makeStoredSubmission("sub-1", "task-1", { a: 1 })
+    mockPostSubmission.mockResolvedValue({
+      exercise_status: { score_given: 1, reviewing_stage: "NotStarted" },
+      exercise_task_submission_results: [
+        {
+          submission,
+          grading: null,
+          model_solution_spec: null,
+          exercise_task_exercise_service_slug: "survey",
+        },
+      ],
+      user_course_instance_exercise_service_variables: [],
+    } as unknown as StudentExerciseSlideSubmissionResult)
+    mockFetchExercise.mockResolvedValue(makeExercise([makeTask("task-1", 0, submission)]))
+    expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(false)
+
+    fireEvent.click(submitButton())
+
+    await waitFor(() => expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(true))
   })
 })

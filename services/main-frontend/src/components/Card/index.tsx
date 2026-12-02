@@ -24,6 +24,10 @@ export interface CardExtraProps {
   deadline?: string | null
   exerciseDeadline?: string | null
   exerciseDeadlinesMultiple?: boolean
+  /** Sentences about the student's standing in the chapter, shown under the title. */
+  notes?: string[]
+  /** Points against a per-chapter requirement; drawn above `notes`, which must say the same. */
+  requirementBar?: { given: number; max: number; required: number } | null
 }
 
 export type CardProps = React.ButtonHTMLAttributes<HTMLDivElement> & CardExtraProps

@@ -8,6 +8,7 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { stringToRandomNumber } from "@/shared-module/common/utils/strings"
 
+import type { ChapterCardProgress } from "./chapterCardProgress"
 import ChapterGridCard from "./ChapterGridCard"
 
 const COLORS_ARRAY = [
@@ -31,6 +32,7 @@ export interface StyledCardProps {
   organizationSlug: string
   previewable: boolean
   isLocked: boolean
+  progress: ChapterCardProgress | null
 }
 
 /**
@@ -44,6 +46,7 @@ const StyledCard: React.FC<React.PropsWithChildren<StyledCardProps>> = ({
   organizationSlug,
   previewable,
   isLocked,
+  progress,
 }) => {
   const randomNumber = stringToRandomNumber(chapter.id) % COLORS_ARRAY.length
   // randomNumber is a modulo of COLORS_ARRAY.length, so the index is always in range;
@@ -75,6 +78,7 @@ const StyledCard: React.FC<React.PropsWithChildren<StyledCardProps>> = ({
         organizationSlug={organizationSlug}
         previewable={previewable}
         isLocked={isLocked}
+        progress={progress}
       />
     </div>
   )

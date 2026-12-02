@@ -325,6 +325,15 @@ pub struct ChapterLockState {
     pub locked_by_teacher: bool,
 }
 
+impl From<&UserChapterLockingStatus> for ChapterLockState {
+    fn from(row: &UserChapterLockingStatus) -> Self {
+        Self {
+            status: row.status,
+            locked_by_teacher: row.locked_by_teacher,
+        }
+    }
+}
+
 impl ChapterLockState {
     const NOT_UNLOCKED_YET: Self = Self {
         status: ChapterLockingStatus::NotUnlockedYet,
@@ -351,16 +360,8 @@ pub async fn get_or_derive_all_for_course(
     let mut states: HashMap<Uuid, ChapterLockState> =
         get_all_for_user_and_course(conn, user_id, course_id)
             .await?
-            .into_iter()
-            .map(|s| {
-                (
-                    s.chapter_id,
-                    ChapterLockState {
-                        status: s.status,
-                        locked_by_teacher: s.locked_by_teacher,
-                    },
-                )
-            })
+            .iter()
+            .map(|s| (s.chapter_id, ChapterLockState::from(s)))
             .collect();
     for chapter in crate::chapters::get_course_chapters(conn, course_id).await? {
         states

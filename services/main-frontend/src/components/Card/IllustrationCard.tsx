@@ -16,6 +16,7 @@ import type { CardExtraProps } from "."
 import CardDeadlineOverlay, { cardTopBandStyle } from "./CardDeadlineOverlay"
 import CardOpensText from "./CardOpensText"
 import CardOpensTextOverlay from "./CardOpenTextOverlay"
+import CardProgressNotes from "./CardProgressNotes"
 
 export interface BackgroundProps {
   bg: string | undefined
@@ -75,6 +76,8 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
   deadline,
   exerciseDeadline,
   exerciseDeadlinesMultiple,
+  notes,
+  requirementBar,
 }) => {
   const { t } = useTranslation()
 
@@ -289,6 +292,11 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
               <span className="chapter-title">{title}</span>
             </>
           )}
+          <CardProgressNotes
+            notes={notes ?? []}
+            requirementBar={requirementBar ?? null}
+            isOnColour={false}
+          />
         </div>
       </CardContentWrapper>
     </div>

@@ -18,6 +18,7 @@ import {
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
+import ChapterRequirementList from "./ChapterRequirementList"
 import CompletionRequirementsTabulation from "./CompletionRequirementsTabulation"
 
 export interface CourseModuleProgressBarsProps {
@@ -78,6 +79,7 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
             overflow: hidden;
           `}
         >
+          <ChapterRequirementList courseModuleProgress={courseModuleProgress} />
           <CircularProgress
             max={points.max}
             {...omitUndefined({ required: points.required ?? undefined })}

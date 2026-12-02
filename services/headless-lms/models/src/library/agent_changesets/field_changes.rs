@@ -6,7 +6,7 @@ use utoipa::ToSchema;
 
 use crate::{
     course_modules::{CompletionPolicy, CreditRegistrationRoute, ExamRequirement},
-    courses::CourseAiPolicy,
+    courses::{ChapterUnlockRule, CourseAiPolicy},
     library::{
         agent_changesets::course_state::{
             CourseState, ExerciseRecord, ExerciseTaskRecord, PageRecord, ReviewConfigKind,
@@ -38,6 +38,10 @@ pub enum EntityField {
     OpensAt,
     Deadline,
     ChapterImagePath,
+    /// Percentage of the chapter's points that opens the next chapter, replacing its module's.
+    UnlockPointsPercentageOverride,
+    /// Percentage of the chapter's points a per-chapter module needs, replacing its module's.
+    CompletionPointsPercentageOverride,
     CompletionPolicy,
     ExamRequirement,
     ExamLocationDescription,
@@ -46,6 +50,8 @@ pub enum EntityField {
     EctsCredits,
     CompletionRegistrationLinkOverride,
     CreditRegistrationRoute,
+    /// Percentage of each chapter's points that opens the next chapter.
+    ChapterUnlockPointsPercentage,
     Description,
     IsDraft,
     IsTestMode,
@@ -59,6 +65,7 @@ pub enum EntityField {
     ClosedAdditionalMessage,
     ClosedCourseSuccessorId,
     ChapterLockingEnabled,
+    ChapterUnlockRule,
     AiPolicy,
     CourseMaterialAiInstructions,
     BaseModuleCompletionRequiresNSubmoduleCompletions,
@@ -115,6 +122,7 @@ pub enum FieldValue {
     ExamRequirement(ExamRequirement),
     CreditRegistrationRoute(CreditRegistrationRoute),
     AiPolicy(CourseAiPolicy),
+    ChapterUnlockRule(ChapterUnlockRule),
     /// Blocks, as stored.
     Blocks(serde_json::Value),
     ReviewConfig(ReviewConfigKind),
@@ -232,8 +240,8 @@ impl HasFields for ChapterSnapshot {
             opens_at,
             deadline,
             chapter_image_path,
-            unlock_points_percentage_override: _,
-            completion_points_percentage_override: _,
+            unlock_points_percentage_override,
+            completion_points_percentage_override,
         } = self;
         vec![
             (EntityField::Name, text(name)),
@@ -252,6 +260,14 @@ impl HasFields for ChapterSnapshot {
             (
                 EntityField::ChapterImagePath,
                 optional_text(chapter_image_path),
+            ),
+            (
+                EntityField::UnlockPointsPercentageOverride,
+                unlock_points_percentage_override.and_then(number),
+            ),
+            (
+                EntityField::CompletionPointsPercentageOverride,
+                completion_points_percentage_override.and_then(number),
             ),
         ]
     }
@@ -272,7 +288,7 @@ impl HasFields for ModuleSnapshot {
             ects_credits,
             completion_registration_link_override,
             credit_registration_route,
-            chapter_unlock_points_percentage: _,
+            chapter_unlock_points_percentage,
         } = self;
         vec![
             (EntityField::Name, optional_text(name)),
@@ -305,6 +321,10 @@ impl HasFields for ModuleSnapshot {
                     *credit_registration_route,
                 )),
             ),
+            (
+                EntityField::ChapterUnlockPointsPercentage,
+                chapter_unlock_points_percentage.and_then(number),
+            ),
         ]
     }
 }
@@ -327,7 +347,7 @@ impl HasFields for CourseSettingsSnapshot {
             closed_additional_message,
             closed_course_successor_id,
             chapter_locking_enabled,
-            chapter_unlock_rule: _,
+            chapter_unlock_rule,
             ai_policy,
             course_material_ai_instructions,
             base_module_completion_requires_n_submodule_completions,
@@ -371,6 +391,10 @@ impl HasFields for CourseSettingsSnapshot {
             (
                 EntityField::ChapterLockingEnabled,
                 flag(*chapter_locking_enabled),
+            ),
+            (
+                EntityField::ChapterUnlockRule,
+                Some(FieldValue::ChapterUnlockRule(*chapter_unlock_rule)),
             ),
             (
                 EntityField::AiPolicy,

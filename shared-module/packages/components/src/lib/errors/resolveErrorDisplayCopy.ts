@@ -20,6 +20,36 @@ function resolveIssueCodeMessage(error: ErrorViewModel, t: TFunction<"errors">):
   return localized.trim() === "" ? null : localized
 }
 
+/** Renders the lists in a chapter unlock refusal's metadata as text the message can interpolate. */
+function formatMetadataLists(
+  metadata: Record<string, unknown>,
+  t: TFunction<"errors">,
+): Record<string, string> {
+  const lists: Record<string, string> = {}
+  if (Array.isArray(metadata.exercises)) {
+    lists.exercises = metadata.exercises
+      .filter(isRecord)
+      .map((exercise) =>
+        t("error-metadata.exercise-in-chapter", {
+          name: exercise.exercise_name,
+          chapterNumber: exercise.chapter_number,
+          chapterName: exercise.chapter_name,
+        }),
+      )
+      .join(", ")
+  }
+  if (Array.isArray(metadata.module_names)) {
+    lists.modules = metadata.module_names
+      .map((name) =>
+        typeof name === "string"
+          ? t("error-metadata.named-module", { name })
+          : t("error-metadata.default-module"),
+      )
+      .join(", ")
+  }
+  return lists
+}
+
 /**
  * Resolves localized user-facing title and message from normalized error data.
  */
@@ -39,7 +69,9 @@ export function resolveErrorDisplayCopy(
     }
   }
 
-  const translationVariables = isRecord(error.metadata) ? error.metadata : null
+  const translationVariables = isRecord(error.metadata)
+    ? { ...error.metadata, ...formatMetadataLists(error.metadata, t) }
+    : null
 
   if (error.messageKey) {
     const localizedMessage = t(`error-message-key.${error.messageKey}.message`, {

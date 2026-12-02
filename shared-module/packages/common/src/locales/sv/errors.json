@@ -17,9 +17,29 @@
       "message": "Logga in för att se tentamensövningar.",
       "title": "Inloggning krävs"
     },
+    "chapter_completed_and_locked": {
+      "message": "Det här kapitlet är stängt, så du kan inte längre svara på övningarna i det.",
+      "title": "Kapitlet är stängt"
+    },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Att markera ett kapitel som klart kan inte kräva poäng så länge läraren granskar svaren på vissa uppgifter efter låsning. Sådana svar ger poäng först efter granskningen, så studenterna skulle inte kunna uppfylla kravet. Ändra först de här uppgifterna: {{exercises}}.",
+      "title": "Att markera ett kapitel som klart kan inte kräva poäng"
+    },
     "chapter_not_open_yet": {
       "message": "Det här kapitlet är inte öppet ännu.",
       "title": "Kapitlet är stängt"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "Det här kapitlet är inte öppet än, så du kan inte svara på övningarna i det.",
+      "title": "Kapitlet är inte öppet än"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Du behöver fler poäng i det här kapitlet innan du kan markera det som klart.",
+      "title": "Inte tillräckligt med poäng än"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Kapitlen kan inte öppnas med poäng så länge läraren granskar svaren på vissa uppgifter efter låsning. Sådana svar ger poäng först efter granskningen, så studenterna skulle inte kunna uppfylla kravet. Ändra först de här uppgifterna: {{exercises}}.",
+      "title": "Kapitlen kan inte öppnas med poäng"
     },
     "course_drafting_failed": {
       "message": "AI:n hann inte skriva utkast till kursens texter, så ingen kurs skapades. Försök igen.",
@@ -53,6 +73,10 @@
       "message": "Kontrollera att kurskoderna från Helsingfors universitet i modulerna är giltiga.",
       "title": "Det gick inte att skapa beskrivningen"
     },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Kapitlen i den här kursen öppnas med poäng, så varje modul med uppgifter behöver den andel av ett kapitels poäng som öppnar nästa kapitel. Ange den för de här modulerna: {{modules}}.",
+      "title": "Poängen som öppnar kapitel saknas"
+    },
     "not_found": {
       "message": "Den begärda resursen hittades inte.",
       "title": "Hittades inte"
@@ -73,6 +97,10 @@
       "message": "Det gick inte att hitta resurser i Sisu.",
       "title": "Resurserna hittades inte"
     },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "Kapitlen i den här kursen kräver poäng för att öppnas, så läraren kan inte granska svaren på dess uppgifter efter låsning. Sådana svar skulle ge poäng först efter granskningen, så studenterna skulle inte kunna uppfylla kravet. Stäng av granskning efter låsning i de här uppgifterna: {{exercises}}.",
+      "title": "Uppgifterna kan inte granskas efter låsning"
+    },
     "unauthorized": {
       "message": "Logga in och försök igen.",
       "title": "Inte inloggad"
@@ -87,6 +115,11 @@
     }
   },
   "error-message-key-line": "Meddelandenyckel: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "standardmodulen",
+    "exercise-in-chapter": "”{{name}}” i kapitel {{chapterNumber}} ({{chapterName}})",
+    "named-module": "”{{name}}”"
+  },
   "error-multiple-errors-occurred": "Flera fel inträffade",
   "error-original-message": "Originalmeddelande",
   "error-page-without-course": "Fel: Sidan är inte associerad med någon kurs",

@@ -28889,6 +28889,8 @@
           "opens_at",
           "deadline",
           "chapter_image_path",
+          "unlock_points_percentage_override",
+          "completion_points_percentage_override",
           "completion_policy",
           "exam_requirement",
           "exam_location_description",
@@ -28897,6 +28899,7 @@
           "ects_credits",
           "completion_registration_link_override",
           "credit_registration_route",
+          "chapter_unlock_points_percentage",
           "description",
           "is_draft",
           "is_test_mode",
@@ -28910,6 +28913,7 @@
           "closed_additional_message",
           "closed_course_successor_id",
           "chapter_locking_enabled",
+          "chapter_unlock_rule",
           "ai_policy",
           "course_material_ai_instructions",
           "base_module_completion_requires_n_submodule_completions",
@@ -30812,6 +30816,19 @@
               },
               "value": {
                 "$ref": "#/components/schemas/CourseAiPolicy"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["value", "type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["chapter_unlock_rule"]
+              },
+              "value": {
+                "$ref": "#/components/schemas/ChapterUnlockRule"
               }
             }
           },
@@ -33258,7 +33275,11 @@
           "is_credit_registration_starting",
           "score_given",
           "attempted_exercises",
-          "completion_method"
+          "completion_method",
+          "requirement_scope",
+          "chapters_meeting_requirement",
+          "chapters_with_requirement",
+          "unmet_chapter_numbers"
         ],
         "properties": {
           "attempted_exercises": {
@@ -33270,6 +33291,16 @@
             "type": ["integer", "null"],
             "format": "int32",
             "description": "Attempted exercises an automatic completion requires. `None` when the module is completed\nmanually or sets no attempt threshold."
+          },
+          "chapters_meeting_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a per-chapter requirement the student meets; 0 for `overall` modules."
+          },
+          "chapters_with_requirement": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a per-chapter requirement; 0 for `overall` modules."
           },
           "completion": {
             "oneOf": [
@@ -33306,6 +33337,10 @@
             "type": "integer",
             "format": "int32"
           },
+          "requirement_scope": {
+            "$ref": "#/components/schemas/RequirementScope",
+            "description": "In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply."
+          },
           "score_given": {
             "type": "number",
             "format": "float",
@@ -33334,6 +33369,14 @@
           },
           "uh_course_code": {
             "type": ["string", "null"]
+          },
+          "unmet_chapter_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Numbers of the chapters whose per-chapter requirement the student does not meet yet, in\nascending order."
           }
         }
       },
@@ -33841,13 +33884,14 @@
           "chapters",
           "completion_policy",
           "exam_requirement",
-          "credit_registration_route"
+          "credit_registration_route",
+          "chapter_unlock_points_percentage"
         ],
         "properties": {
           "chapter_unlock_points_percentage": {
             "type": ["integer", "null"],
             "format": "int32",
-            "description": "Percentage of a chapter's points needed to open the chapters after it; the base module's\nwhen absent. Per-chapter completion percentages travel in `completion_policy`."
+            "description": "Percentage of a chapter's points needed to open the chapters after it; `null` sets no\nrequirement. Per-chapter completion percentages travel in `completion_policy`."
           },
           "chapters": {
             "type": "array",
@@ -37533,7 +37577,7 @@
           },
           {
             "type": "object",
-            "description": "How students pass the module, its exam or its credit registration (route, course code,\ncredits or registration link) changes after students have completed it.",
+            "description": "How students pass the module (method, thresholds, requirement scope or per-chapter\npercentages), its exam or its credit registration (route, course code, credits or\nregistration link) changes after students have completed it.",
             "required": ["code"],
             "properties": {
               "code": {
@@ -37564,6 +37608,28 @@
               },
               "is_enabled": {
                 "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What opens chapters changes (the course's rule, a module's points percentage or a\nchapter's unlock override) while chapters are locked and students are enrolled.",
+            "required": ["code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["chapter_unlock_requirement_changed"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The chapter's completion override changes after students have completed its module.",
+            "required": ["code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["chapter_completion_override_changed_after_completions"]
               }
             }
           }

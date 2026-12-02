@@ -406,8 +406,6 @@ pub struct UserChapterStanding {
     /// Exercises the student has submitted or completed.
     pub attempted_exercises: i32,
     pub total_exercises: i32,
-    pub unlock_points_percentage_override: Option<i32>,
-    pub completion_points_percentage_override: Option<i32>,
     /// Percentage of this chapter's points needed to open the chapters after it, or to lock it;
     /// `None` means no requirement.
     pub unlock_points_percentage: Option<i32>,
@@ -497,8 +495,6 @@ WITH chapter_totals AS (
     c.chapter_number,
     c.name AS chapter_name,
     c.opens_at,
-    c.unlock_points_percentage_override,
-    c.completion_points_percentage_override,
     COALESCE(
       c.unlock_points_percentage_override,
       cm.chapter_unlock_points_percentage
@@ -555,8 +551,6 @@ SELECT u.user_id AS "user_id!",
   ct.score_maximum AS "score_maximum!",
   COALESCE(ut.attempted_exercises, 0) AS "attempted_exercises!",
   ct.total_exercises AS "total_exercises!",
-  ct.unlock_points_percentage_override AS "unlock_points_percentage_override?",
-  ct.completion_points_percentage_override AS "completion_points_percentage_override?",
   ct.unlock_points_percentage AS "unlock_points_percentage?",
   ct.completion_points_percentage AS "completion_points_percentage?",
   ct.completion_exercises_attempted_percentage AS "completion_exercises_attempted_percentage?"
@@ -865,9 +859,7 @@ GROUP BY chapters.course_module_id
                 attempted_exercises_required: requirements
                     .and_then(|x| x.number_of_exercises_attempted_treshold),
                 completion_method: course_module.completion_policy.method(),
-                requirement_scope: requirement_scope_of(
-                    requirements.is_some_and(|x| x.per_chapter.is_some()),
-                ),
+                requirement_scope: course_module.completion_policy.requirement_scope(),
                 chapters_meeting_requirement: count_chapters_meeting_requirement(standings),
                 chapters_with_requirement: count_chapters_with_requirement(standings),
                 unmet_chapter_numbers: standings
@@ -932,14 +924,6 @@ impl ChapterProgress {
             opens_after_chapter_id,
             pending_review_count,
         }
-    }
-}
-
-fn requirement_scope_of(is_per_chapter: bool) -> RequirementScope {
-    if is_per_chapter {
-        RequirementScope::PerChapter
-    } else {
-        RequirementScope::Overall
     }
 }
 
@@ -1018,7 +1002,7 @@ fn merge_modules_with_metrics(
                 attempted_exercises_required: requirements
                     .and_then(|x| x.number_of_exercises_attempted_treshold),
                 completion_method: course_module.completion_policy.method(),
-                requirement_scope: requirement_scope_of(per_chapter.is_some()),
+                requirement_scope: course_module.completion_policy.requirement_scope(),
                 chapter_points_percentage_threshold: per_chapter.and_then(|x| x.points_percentage),
                 chapter_exercises_attempted_percentage_threshold: per_chapter
                     .and_then(|x| x.exercises_attempted_percentage),
@@ -2065,8 +2049,6 @@ mod tests {
                 score_maximum: 40,
                 attempted_exercises,
                 total_exercises: 4,
-                unlock_points_percentage_override: None,
-                completion_points_percentage_override: None,
                 unlock_points_percentage: None,
                 completion_points_percentage: Some(25),
                 completion_exercises_attempted_percentage: Some(50),

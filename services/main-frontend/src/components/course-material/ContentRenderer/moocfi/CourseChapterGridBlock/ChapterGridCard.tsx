@@ -2,13 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration } from "date-fns"
-import { useAtomValue } from "jotai"
 
 import Card from "@/components/Card"
 import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRenderers"
 import { getCourseMaterialPageUrlPath } from "@/generated/course-material-api/sdk.generated"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
-import { useChapterProgress } from "@/hooks/course-material/useChapterProgress"
 import Circle from "@/shared-module/common/img/card-defualt-bg/circle.svg"
 import Cross from "@/shared-module/common/img/card-defualt-bg/cross.svg"
 import DotCircle from "@/shared-module/common/img/card-defualt-bg/dot-circle.svg"
@@ -20,8 +18,9 @@ import Triangle from "@/shared-module/common/img/card-defualt-bg/triangle.svg"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult } from "@/shared-module/components"
-import { materialInstanceAtom } from "@/state/course-material/selectors"
 import { coursePageRoute } from "@/utils/course-material/routing"
+
+import type { ChapterCardProgress } from "./chapterCardProgress"
 
 interface ChapterProps {
   now: Date
@@ -32,6 +31,7 @@ interface ChapterProps {
   previewable: boolean
   backgroundImage?: string | null
   isLocked: boolean
+  progress: ChapterCardProgress | null
 }
 
 const OPEN = "open"
@@ -58,9 +58,8 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
   previewable,
   backgroundImage,
   isLocked,
+  progress,
 }) => {
-  const courseInstance = useAtomValue(materialInstanceAtom)
-
   const getChapterPageUrl = useQuery({
     queryKey: [`chapter-grid-chapter`, chapter.id, chapter.front_page_id, chapter.chapter_number],
     queryFn: () => {
@@ -74,8 +73,6 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
       return `/chapter-${chapter.chapter_number}`
     },
   })
-
-  const getChapterProgress = useChapterProgress(courseInstance?.id, chapter.id)
 
   return (
     <QueryResult query={getChapterPageUrl} renderBlockingError={renderReadOnlyBlockingError}>
@@ -106,13 +103,7 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             ? coursePageRoute(organizationSlug, courseSlug, chapterPageUrl)
             : undefined
 
-        const pointsData =
-          (open || previewable) && getChapterProgress.data
-            ? {
-                awarded: getChapterProgress.data.score_given,
-                max: getChapterProgress.data.score_maximum,
-              }
-            : undefined
+        const pointsData = (open || previewable) && progress?.points ? progress.points : undefined
 
         const cardBg = chapter.color !== null ? chapter.color : bg
         const cardBackgroundImage = backgroundImage
@@ -135,6 +126,8 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             {...omitUndefined({ bg: cardBg })}
             {...omitUndefined({ backgroundImage: cardBackgroundImage })}
             {...omitUndefined({ points: pointsData })}
+            notes={progress?.notes ?? []}
+            requirementBar={progress?.requirementBar ?? null}
             showLock={showLock}
             isLocked={isLocked}
             deadline={chapter.deadline ?? null}

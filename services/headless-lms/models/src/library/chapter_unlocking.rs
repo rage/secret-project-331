@@ -8,6 +8,8 @@ use crate::{
     chapters::{self, ChapterOpeningOrder},
     course_modules,
     courses::{self, ChapterUnlockConflict, ChapterUnlockRule, Course},
+    library::{agent_changesets::course_state::CourseState, entity_snapshots::ChapterSnapshot},
+    pages::CmsPageExercise,
     prelude::*,
     user_chapter_locking_statuses::{self, ChapterLockState, ChapterLockingStatus},
     user_exercise_states::{self, UserChapterStanding},
@@ -15,8 +17,11 @@ use crate::{
 
 /// Whether the course opens chapters by points.
 pub fn opens_by_points(course: &Course) -> bool {
-    course.chapter_locking_enabled
-        && course.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious
+    settings_open_by_points(course.chapter_locking_enabled, course.chapter_unlock_rule)
+}
+
+fn settings_open_by_points(chapter_locking_enabled: bool, rule: ChapterUnlockRule) -> bool {
+    chapter_locking_enabled && rule == ChapterUnlockRule::PointsInPrevious
 }
 
 /// The user's standing in the chapter; `None` for a chapter without exercises.
@@ -81,7 +86,11 @@ pub async fn chapters_to_open_by_points(
     user_id: Uuid,
     states: &HashMap<Uuid, ChapterLockState>,
 ) -> ModelResult<Vec<Uuid>> {
-    if !opens_by_points(course) {
+    if !opens_by_points(course)
+        || !states
+            .values()
+            .any(ChapterLockState::can_be_opened_automatically)
+    {
         return Ok(Vec::new());
     }
     let order = ChapterOpeningOrder::load(conn, course.id).await?;
@@ -107,16 +116,8 @@ pub async fn open_chapters_by_points_if_met(
     let states: HashMap<Uuid, ChapterLockState> =
         user_chapter_locking_statuses::get_all_for_user_and_course(conn, user_id, course.id)
             .await?
-            .into_iter()
-            .map(|s| {
-                (
-                    s.chapter_id,
-                    ChapterLockState {
-                        status: s.status,
-                        locked_by_teacher: s.locked_by_teacher,
-                    },
-                )
-            })
+            .iter()
+            .map(|s| (s.chapter_id, ChapterLockState::from(s)))
             .collect();
     if states.is_empty() {
         return Ok(Vec::new());
@@ -223,14 +224,17 @@ pub struct ChapterUnlockSettings {
     chapter_unlock_rule: ChapterUnlockRule,
     /// Each chapter's unlock override, else its module's percentage.
     unlock_points_percentages: HashMap<Uuid, Option<i32>>,
+    /// `(module id, chapter id)` in opening order: which chapter gates which depends on it.
+    chapter_order: Vec<(Uuid, Uuid)>,
 }
 
 impl ChapterUnlockSettings {
     pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
         let course = courses::get_course(conn, course_id).await?;
-        let unlock_points_percentages = sqlx::query!(
+        let rows = sqlx::query!(
             r#"
 SELECT c.id,
+  c.course_module_id,
   COALESCE(
     c.unlock_points_percentage_override,
     cm.chapter_unlock_points_percentage
@@ -239,34 +243,65 @@ FROM chapters c
   JOIN course_modules cm ON cm.id = c.course_module_id
 WHERE c.course_id = $1
   AND c.deleted_at IS NULL
+ORDER BY cm.order_number,
+  cm.id,
+  c.chapter_number,
+  c.id
             "#,
             course_id
         )
         .fetch_all(conn)
-        .await?
-        .into_iter()
-        .map(|row| (row.id, row.unlock_points_percentage))
-        .collect();
+        .await?;
         Ok(Self {
             chapter_locking_enabled: course.chapter_locking_enabled,
             chapter_unlock_rule: course.chapter_unlock_rule,
-            unlock_points_percentages,
+            unlock_points_percentages: rows
+                .iter()
+                .map(|row| (row.id, row.unlock_points_percentage))
+                .collect(),
+            chapter_order: rows
+                .iter()
+                .map(|row| (row.course_module_id, row.id))
+                .collect(),
         })
     }
 
+    /// The settings of `state`, which may be unsaved, such as an agent's staged changes.
+    pub fn of_state(state: &CourseState) -> Self {
+        Self {
+            chapter_locking_enabled: state.settings.chapter_locking_enabled,
+            chapter_unlock_rule: state.settings.chapter_unlock_rule,
+            unlock_points_percentages: state
+                .chapters
+                .iter()
+                .map(|chapter| (chapter.id, unlock_points_percentage(state, chapter)))
+                .collect(),
+            chapter_order: state
+                .modules_in_order()
+                .into_iter()
+                .flat_map(|module| {
+                    state
+                        .chapters_in_order(module.id)
+                        .into_iter()
+                        .map(move |chapter| (module.id, chapter.id))
+                })
+                .collect(),
+        }
+    }
+
     fn opens_by_points(&self) -> bool {
-        self.chapter_locking_enabled
-            && self.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious
+        settings_open_by_points(self.chapter_locking_enabled, self.chapter_unlock_rule)
     }
 
     /// Whether going from `before` to these settings can open chapters for students who have
     /// already earned their points. Raising a requirement never closes anything, so only
-    /// starting to open by points, or lowering or removing a chapter's requirement, counts.
+    /// starting to open by points, lowering or removing a chapter's requirement, or removing,
+    /// moving or reordering chapters counts. Added chapters have no stored statuses to open.
     fn may_open_more_than(&self, before: &Self) -> bool {
         if !self.opens_by_points() {
             return false;
         }
-        if !before.opens_by_points() {
+        if !before.opens_by_points() || self.chapters_moved_or_removed_since(before) {
             return true;
         }
         self.unlock_points_percentages
@@ -278,6 +313,16 @@ WHERE c.course_id = $1
                     _ => false,
                 }
             })
+    }
+
+    fn chapters_moved_or_removed_since(&self, before: &Self) -> bool {
+        let now: HashSet<Uuid> = self.chapter_order.iter().map(|(_, id)| *id).collect();
+        let was: HashSet<Uuid> = before.chapter_order.iter().map(|(_, id)| *id).collect();
+        if !was.is_subset(&now) {
+            return true;
+        }
+        let kept_now = self.chapter_order.iter().filter(|(_, id)| was.contains(id));
+        !kept_now.eq(before.chapter_order.iter())
     }
 }
 
@@ -302,46 +347,240 @@ pub async fn apply_unlock_settings_change(
     Ok(())
 }
 
-/// Errors with `InvalidRequest`, in words a teacher can act on, if students could not reach the
-/// course's points requirements for opening chapters: some exercise is reviewed by the teacher
-/// after locking (see [`courses::chapter_unlock_conflicts`]), or the course opens chapters by
-/// points and a module with points has no requirement (see
-/// [`course_modules::get_without_unlock_points_percentage`]).
+/// Errors with a [`ChapterUnlockRefusal`] if students could not reach the course's points
+/// requirements for opening chapters: some exercise is reviewed by the teacher after locking (see
+/// [`courses::chapter_unlock_conflicts`]), or the course opens chapters by points and a module with
+/// points has no requirement (see [`course_modules::get_without_unlock_points_percentage`]).
 pub async fn validate_unlock_settings(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<()> {
     let course = courses::get_course(conn, course_id).await?;
     let conflicts = courses::chapter_unlock_conflicts(conn, course_id).await?;
-    if !conflicts.is_empty() {
-        let requirement = if opens_by_points(&course) {
-            "Chapters can't open by points"
-        } else {
-            "Marking a chapter as done can't require points"
-        };
-        return Err(model_err!(
-            InvalidRequest,
-            format!(
-                "{requirement} while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
-                list_exercises(&conflicts)
-            )
-        ));
+    let modules_without_percentage = if opens_by_points(&course) {
+        course_modules::get_without_unlock_points_percentage(conn, course_id)
+            .await?
+            .into_iter()
+            .map(|module| module.name)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    unlock_settings_result(
+        opens_by_points(&course),
+        &conflicts,
+        &modules_without_percentage,
+    )
+}
+
+/// What [`validate_staged_unlock_settings`] needs to know of an exercise. Agents can't change it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExerciseUnlockFacts {
+    pub name: String,
+    pub score_maximum: i32,
+    pub teacher_reviews_answer_after_locking: bool,
+}
+
+impl From<&CmsPageExercise> for ExerciseUnlockFacts {
+    fn from(exercise: &CmsPageExercise) -> Self {
+        Self {
+            name: exercise.name.clone(),
+            score_maximum: exercise.score_maximum,
+            teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
+        }
     }
-    if opens_by_points(&course) {
-        let modules = course_modules::get_without_unlock_points_percentage(conn, course_id).await?;
-        if !modules.is_empty() {
-            let names = modules
+}
+
+/// The facts of the course's saved exercises, by id.
+pub async fn load_exercise_unlock_facts(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<HashMap<Uuid, ExerciseUnlockFacts>> {
+    let rows = sqlx::query!(
+        "
+SELECT id,
+  name,
+  score_maximum,
+  teacher_reviews_answer_after_locking
+FROM exercises
+WHERE course_id = $1
+  AND deleted_at IS NULL
+        ",
+        course_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.id,
+                ExerciseUnlockFacts {
+                    name: row.name,
+                    score_maximum: row.score_maximum,
+                    teacher_reviews_answer_after_locking: row.teacher_reviews_answer_after_locking,
+                },
+            )
+        })
+        .collect())
+}
+
+/// [`validate_unlock_settings`] for a course state that isn't saved, such as an agent's staged
+/// changes, where exercises are placed by the pages that hold their blocks. `exercises` has the
+/// facts of those exercises by id; an exercise it lacks counts as worth nothing and not reviewed
+/// by the teacher.
+pub fn validate_staged_unlock_settings(
+    state: &CourseState,
+    exercises: &HashMap<Uuid, ExerciseUnlockFacts>,
+) -> ModelResult<()> {
+    let settings = &state.settings;
+    let opens_by_points = settings_open_by_points(
+        settings.chapter_locking_enabled,
+        settings.chapter_unlock_rule,
+    );
+    let needs_points = settings.chapter_locking_enabled
+        && (opens_by_points
+            || state
+                .chapters
                 .iter()
-                .map(|module| match &module.name {
-                    Some(name) => format!("\"{name}\""),
-                    None => "the default module".to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Err(model_err!(
-                InvalidRequest,
+                .any(|chapter| unlock_points_percentage(state, chapter).is_some_and(|p| p > 0)));
+    let mut chapter_exercises: HashMap<Uuid, Vec<(Uuid, &ExerciseUnlockFacts)>> = HashMap::new();
+    for (exercise_id, page_id) in state.exercise_page_ids() {
+        if let (Some(chapter_id), Some(facts)) = (
+            state.page(page_id).and_then(|page| page.chapter_id),
+            exercises.get(&exercise_id),
+        ) {
+            chapter_exercises
+                .entry(chapter_id)
+                .or_default()
+                .push((exercise_id, facts));
+        }
+    }
+    let mut conflicts = Vec::new();
+    if needs_points {
+        for chapter in &state.chapters {
+            for (exercise_id, facts) in chapter_exercises.get(&chapter.id).into_iter().flatten() {
+                if facts.teacher_reviews_answer_after_locking {
+                    conflicts.push(ChapterUnlockConflict {
+                        exercise_id: *exercise_id,
+                        exercise_name: facts.name.clone(),
+                        chapter_number: chapter.chapter_number,
+                        chapter_name: chapter.name.clone(),
+                    });
+                }
+            }
+        }
+        conflicts.sort_by(|a, b| {
+            (a.chapter_number, &a.exercise_name).cmp(&(b.chapter_number, &b.exercise_name))
+        });
+    }
+    let mut modules_without_percentage = Vec::new();
+    if opens_by_points {
+        for module in state.modules_in_order() {
+            let is_missing = state.chapters_in_order(module.id).iter().any(|chapter| {
+                unlock_points_percentage(state, chapter).is_none()
+                    && chapter_exercises
+                        .get(&chapter.id)
+                        .into_iter()
+                        .flatten()
+                        .map(|(_, facts)| facts.score_maximum)
+                        .sum::<i32>()
+                        > 0
+            });
+            if is_missing {
+                modules_without_percentage.push(module.name.clone());
+            }
+        }
+    }
+    unlock_settings_result(opens_by_points, &conflicts, &modules_without_percentage)
+}
+
+/// The chapter's unlock override, else its module's percentage.
+fn unlock_points_percentage(state: &CourseState, chapter: &ChapterSnapshot) -> Option<i32> {
+    chapter.unlock_points_percentage_override.or_else(|| {
+        state
+            .modules
+            .iter()
+            .find(|module| module.id == chapter.course_module_id)
+            .and_then(|module| module.chapter_unlock_points_percentage)
+    })
+}
+
+/// Why a save would leave a points requirement for opening chapters that students could not
+/// reach. Each case lists what the teacher has to change.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChapterUnlockRefusal {
+    /// The course would open chapters by points while these exercises are reviewed by the teacher
+    /// after locking.
+    OpenByPointsWithReviewedExercises(Vec<ChapterUnlockConflict>),
+    /// Marking a chapter as done would require points while these exercises are reviewed by the
+    /// teacher after locking.
+    DoneRequiresPointsWithReviewedExercises(Vec<ChapterUnlockConflict>),
+    /// These saved exercises are reviewed by the teacher after locking in a course whose chapters
+    /// need points to open.
+    ReviewedExercisesInPointsCourse(Vec<ChapterUnlockConflict>),
+    /// The course opens chapters by points and these modules, by name (`None` for the default
+    /// module), have exercises but no points percentage for opening the next chapter.
+    ModulesWithoutUnlockPercentage(Vec<Option<String>>),
+}
+
+impl ChapterUnlockRefusal {
+    /// The refusal in English, for logs and agents.
+    pub fn message(&self) -> String {
+        match self {
+            Self::OpenByPointsWithReviewedExercises(conflicts) => format!(
+                "Chapters can't open by points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::DoneRequiresPointsWithReviewedExercises(conflicts) => format!(
+                "Marking a chapter as done can't require points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::ReviewedExercisesInPointsCourse(conflicts) => format!(
+                "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
+                list_exercises(conflicts)
+            ),
+            Self::ModulesWithoutUnlockPercentage(names) => {
+                let names = names
+                    .iter()
+                    .map(|name| match name {
+                        Some(name) => format!("\"{name}\""),
+                        None => "the default module".to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
                 format!(
                     "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {names}."
                 )
-            ));
+            }
         }
+    }
+}
+
+impl From<ChapterUnlockRefusal> for ModelError {
+    fn from(refusal: ChapterUnlockRefusal) -> Self {
+        let message = refusal.message();
+        ModelError::new(ModelErrorType::ChapterUnlockRefused(refusal), message, None)
+    }
+}
+
+/// The refusal for `conflicts` and for the modules, by name, that need a points percentage.
+fn unlock_settings_result(
+    opens_by_points: bool,
+    conflicts: &[ChapterUnlockConflict],
+    modules_without_percentage: &[Option<String>],
+) -> ModelResult<()> {
+    if !conflicts.is_empty() {
+        let conflicts = conflicts.to_vec();
+        return Err(if opens_by_points {
+            ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(conflicts)
+        } else {
+            ChapterUnlockRefusal::DoneRequiresPointsWithReviewedExercises(conflicts)
+        }
+        .into());
+    }
+    if !modules_without_percentage.is_empty() {
+        return Err(ChapterUnlockRefusal::ModulesWithoutUnlockPercentage(
+            modules_without_percentage.to_vec(),
+        )
+        .into());
     }
     Ok(())
 }
@@ -349,13 +588,7 @@ pub async fn validate_unlock_settings(conn: &mut PgConnection, course_id: Uuid) 
 /// The refusal for saving exercises the teacher reviews after locking in a course whose chapters
 /// need points to open.
 pub fn exercises_reviewed_after_locking_error(conflicts: &[ChapterUnlockConflict]) -> ModelError {
-    model_err!(
-        InvalidRequest,
-        format!(
-            "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
-            list_exercises(conflicts)
-        )
-    )
+    ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts.to_vec()).into()
 }
 
 fn list_exercises(conflicts: &[ChapterUnlockConflict]) -> String {
@@ -658,6 +891,55 @@ VALUES ($1, $2, $3, $4, 'completed')
     }
 
     #[tokio::test]
+    async fn deleting_a_chapter_opens_what_it_held_back() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+        let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+        give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::NotUnlockedYet
+        );
+
+        chapters::delete_chapter(
+            tx.as_mut(),
+            setup.chapters[1],
+            crate::entity_history::HistoryAuthor::user(user),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::Unlocked
+        );
+    }
+
+    #[tokio::test]
+    async fn moving_a_chapter_away_opens_what_it_held_back() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+        let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+        give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+
+        let before = ChapterUnlockSettings::load(tx.as_mut(), setup.course)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE chapters SET course_module_id = $1 WHERE id = $2")
+            .bind(course_module.id)
+            .bind(setup.chapters[1])
+            .execute(&mut **tx.as_mut())
+            .await
+            .unwrap();
+        apply_unlock_settings_change(tx.as_mut(), setup.course, &before)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::Unlocked
+        );
+    }
+
+    #[tokio::test]
     async fn derived_statuses_match_initialized_ones() {
         insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
         let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
@@ -736,6 +1018,14 @@ VALUES ($1, $2, $3, 10, 'completed')
         let error = apply_unlock_settings_change(tx.as_mut(), setup.course, &before)
             .await
             .unwrap_err();
-        assert_eq!(*error.error_type(), ModelErrorType::InvalidRequest);
+        assert!(
+            matches!(
+                error.error_type(),
+                ModelErrorType::ChapterUnlockRefused(
+                    ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(conflicts)
+                ) if conflicts.len() == 1
+            ),
+            "{error}"
+        );
     }
 }

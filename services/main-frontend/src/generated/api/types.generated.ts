@@ -5145,6 +5145,8 @@ export type EntityField =
   | "opens_at"
   | "deadline"
   | "chapter_image_path"
+  | "unlock_points_percentage_override"
+  | "completion_points_percentage_override"
   | "completion_policy"
   | "exam_requirement"
   | "exam_location_description"
@@ -5153,6 +5155,7 @@ export type EntityField =
   | "ects_credits"
   | "completion_registration_link_override"
   | "credit_registration_route"
+  | "chapter_unlock_points_percentage"
   | "description"
   | "is_draft"
   | "is_test_mode"
@@ -5166,6 +5169,7 @@ export type EntityField =
   | "closed_additional_message"
   | "closed_course_successor_id"
   | "chapter_locking_enabled"
+  | "chapter_unlock_rule"
   | "ai_policy"
   | "course_material_ai_instructions"
   | "base_module_completion_requires_n_submodule_completions"
@@ -5845,6 +5849,10 @@ export type FieldValue =
   | {
       type: "ai_policy"
       value: CourseAiPolicy
+    }
+  | {
+      type: "chapter_unlock_rule"
+      value: ChapterUnlockRule
     }
   | {
       type: "blocks"
@@ -6931,6 +6939,14 @@ export type MyStudiesCourseModule = {
    * manually or sets no attempt threshold.
    */
   attempted_exercises_required?: number | null
+  /**
+   * Chapters with a per-chapter requirement the student meets; 0 for `overall` modules.
+   */
+  chapters_meeting_requirement: number
+  /**
+   * Chapters with a per-chapter requirement; 0 for `overall` modules.
+   */
+  chapters_with_requirement: number
   completion?: MyStudiesCompletion | null
   /**
    * The thresholds say something only for `by_requirements`, and for `by_exam`, where they
@@ -6949,6 +6965,10 @@ export type MyStudiesCourseModule = {
    */
   name?: string | null
   order_number: number
+  /**
+   * In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply.
+   */
+  requirement_scope: RequirementScope
   /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
@@ -6973,6 +6993,11 @@ export type MyStudiesCourseModule = {
    */
   total_exercises?: number | null
   uh_course_code?: string | null
+  /**
+   * Numbers of the chapters whose per-chapter requirement the student does not meet yet, in
+   * ascending order.
+   */
+  unmet_chapter_numbers: Array<number>
 }
 
 /**
@@ -7171,10 +7196,10 @@ export type NewMaterialReference = {
 
 export type NewModule = {
   /**
-   * Percentage of a chapter's points needed to open the chapters after it; the base module's
-   * when absent. Per-chapter completion percentages travel in `completion_policy`.
+   * Percentage of a chapter's points needed to open the chapters after it; `null` sets no
+   * requirement. Per-chapter completion percentages travel in `completion_policy`.
    */
-  chapter_unlock_points_percentage?: number | null
+  chapter_unlock_points_percentage: number | null
   chapters: Array<string>
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
@@ -8559,6 +8584,12 @@ export type RiskReason =
   | {
       code: "chapter_locking_toggled"
       is_enabled: boolean
+    }
+  | {
+      code: "chapter_unlock_requirement_changed"
+    }
+  | {
+      code: "chapter_completion_override_changed_after_completions"
     }
 
 export type Role = {

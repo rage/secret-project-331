@@ -133,6 +133,14 @@ const dimensionsCss = css`
   gap: var(--space-3-5) var(--space-5);
 `
 
+const perChapterStatusCss = cx(
+  noteCss,
+  css`
+    display: grid;
+    gap: var(--space-1);
+  `,
+)
+
 const examResultCss = css`
   color: var(--color-gray-700);
   font-weight: 600;
@@ -401,6 +409,10 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
   }
 
+  if (module.requirement_scope === "per_chapter" && module.chapters_with_requirement > 0) {
+    return <PerChapterStatus module={module} />
+  }
+
   const remaining = remainingRequirements(
     module.score_required ?? null,
     module.score_given,
@@ -426,6 +438,40 @@ const ModuleStatus: React.FC<{
         : isCourseItself
           ? t("x-to-complete-this-course", { requirements })
           : t("x-to-complete-this-module", { requirements })}
+    </span>
+  )
+}
+
+/** A per-chapter module's headline: how many chapters meet the requirement, and which don't. */
+const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module }) => {
+  const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
+  const unmet = module.unmet_chapter_numbers
+  if (unmet.length === 0) {
+    return (
+      <span className={achievedCss}>
+        {module.completion_method === "by_exam"
+          ? t("label-ready-to-take-the-exam")
+          : t("label-requirements-met")}
+      </span>
+    )
+  }
+  return (
+    <span className={perChapterStatusCss}>
+      <span>
+        {t("requirement-met-in-chapters", {
+          met: module.chapters_meeting_requirement,
+          count: module.chapters_with_requirement,
+        })}
+      </span>
+      <span>
+        {t("still-missing-chapters", {
+          chapters: new Intl.ListFormat(i18n.language, {
+            style: "long",
+            type: "conjunction",
+          }).format(unmet.map(String)),
+          count: unmet.length,
+        })}
+      </span>
     </span>
   )
 }

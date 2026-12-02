@@ -220,7 +220,7 @@ POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mar
 Completes a chapter for the authenticated user (marks it as done).
 
 Validates that:
-- Course has chapter_locking_enabled
+- Course has chapter_locking_enabled and opens chapters by marking them done, not by points
 - Chapter is currently unlocked (student can work on it)
 - All previous chapters in the same module are completed (sequential completion)
 - The user has the share of the chapter's points the course requires, if any (403 with
@@ -257,6 +257,13 @@ async fn lock_chapter(
         return Err(ControllerError::new(
             ControllerErrorType::BadRequest,
             "Chapter locking is not enabled for this course.".to_string(),
+            None,
+        ));
+    }
+    if course.chapter_unlock_rule == models::courses::ChapterUnlockRule::PointsInPrevious {
+        return Err(ControllerError::new(
+            ControllerErrorType::BadRequest,
+            "Chapters in this course open by points and can't be marked as done.".to_string(),
             None,
         ));
     }

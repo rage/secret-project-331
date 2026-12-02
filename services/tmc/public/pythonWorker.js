@@ -110,7 +110,7 @@ async function run({ source, filename }) {
     globals: runner,
   })
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no targetOrigin
-  self.postMessage(error ? { type: "run_error", message: error } : { type: "run_done" })
+  self.postMessage(error ? { type: "run_error", error: JSON.parse(error) } : { type: "run_done" })
 }
 
 async function test({ script }) {

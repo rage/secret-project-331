@@ -42,7 +42,7 @@ Query parameters:
         (status = 200, description = "Global completion stats", body = [GlobalStatEntry])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_number_of_people_completed_a_course(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -89,7 +89,7 @@ Query parameters:
         (status = 200, description = "Study registry completion stats", body = [GlobalStatEntry])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_number_of_people_registered_completion_to_study_registry(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -132,7 +132,7 @@ Query parameters:
         (status = 200, description = "Exercise participation stats", body = [GlobalStatEntry])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_number_of_people_done_at_least_one_exercise(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -179,7 +179,7 @@ Query parameters:
         (status = 200, description = "Course start stats", body = [GlobalStatEntry])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_number_of_people_started_course(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -228,7 +228,7 @@ async fn get_number_of_people_started_course(
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_course_module_stats_by_completions_registered_to_study_registry(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -275,7 +275,7 @@ async fn get_course_module_stats_by_completions_registered_to_study_registry(
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_completion_stats_by_email_domain(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -322,7 +322,7 @@ async fn get_completion_stats_by_email_domain(
         )
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_course_completion_stats_for_email_domain(
     pool: web::Data<PgPool>,
     user: AuthUser,

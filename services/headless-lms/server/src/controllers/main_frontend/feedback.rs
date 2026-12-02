@@ -29,7 +29,7 @@ POST `/api/v0/main-frontend/feedback/:id` - Creates new feedback.
         (status = 200, description = "Feedback read state updated")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(feedback_id = ?feedback_id))]
 pub async fn mark_as_read(
     feedback_id: web::Path<Uuid>,
     mark_as_read: web::Json<MarkAsRead>,

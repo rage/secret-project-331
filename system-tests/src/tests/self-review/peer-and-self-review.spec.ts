@@ -180,8 +180,8 @@ test.describe("Peer review followed by self review works", () => {
     })
 
     await test.step(`Student 3 self reviews`, async () => {
-      await student3Page.getByRole("heading", { name: "Self review", exact: true }).waitFor()
-      await student3Page.getByRole("heading", { name: "Self review instructions" }).waitFor()
+      await student3Page.getByRole("heading", { name: "Self-review", exact: true }).waitFor()
+      await student3Page.getByRole("heading", { name: "Self-review instructions" }).waitFor()
       await student3Page.getByText("Here's what you will do: x.").waitFor()
       await student3Page
         .getByRole("textbox", { name: "The answer was hard to read" })
@@ -226,7 +226,7 @@ test.describe("Peer review followed by self review works", () => {
       await student3Page.getByText("Received reviews").click()
       await student3Page
         .getByLabel("Exercise:Best quizzes exercise")
-        .getByText("Self review")
+        .getByText("Self-review")
         .waitFor()
       await student3Page.getByText("I agree with myself. I am the best!").waitFor()
       await student3Page.getByText("Peer review #1").waitFor()

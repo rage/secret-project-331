@@ -55,7 +55,7 @@ GET `/api/v0/main-frontend/oauth/consent-info` - What the consent screen shows: 
 and a checkbox state per requested scope. The client must already be known, which the authorize
 endpoint ensures before redirecting to the consent screen.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/consent-info",
@@ -125,7 +125,7 @@ pub async fn get_consent_info(
 /// ```json
 /// {"redirect_uri": "/api/v0/main-frontend/oauth/authorize?client_id=..."}
 /// ```
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/consent",
@@ -205,7 +205,7 @@ pub async fn approve_consent(
 /// ```json
 /// {"redirect_uri": "http://localhost?error=access_denied&state=random123&iss=..."}
 /// ```
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/consent/deny",

@@ -1,93 +1,53 @@
-import React from "react"
-import { useTranslation } from "react-i18next"
+import { css } from "@emotion/css"
+import React, { useId } from "react"
 
-import Spinner from "@/shared-module/common/components/Spinner"
-import type { RunResult } from "@/tmc/cli"
+import { Spinner } from "@/shared-module/components/components/Spinner"
 
-import type { OutputSegment } from "../hooks/useRunOutput"
-import { OutputBody, OutputContainer, OutputHeader, OutputHeaderText } from "../styles"
-import { RunOutputContent } from "./RunOutputContent"
-import { TestResultsContent } from "./TestResultsContent"
+import { regionCss } from "../styles"
 
-export type OutputPanelMode = "run" | "test-running" | "test-results"
+const headerCss = css`
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-clear-100);
+  border-bottom: 1px solid var(--color-clear-400);
+`
 
-type OutputPanelProps =
-  | {
-      mode: "run"
-      pyodideLoading?: boolean
-      runExecuting?: boolean
-      runOutput?: string
-      runError?: string | null
-      waitingForInput?: boolean
-      stdinPrompt?: string
-      segments?: OutputSegment[]
-      submitStdinLine?: (line: string) => void
-    }
-  | {
-      mode: "test-running"
-    }
-  | {
-      mode: "test-results"
-      testResults: RunResult | null
-    }
+const titleCss = css`
+  margin: 0;
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  color: var(--color-gray-700);
+`
 
-export const OutputPanel: React.FC<OutputPanelProps> = (props) => {
-  const { mode } = props
-  const pyodideLoading = mode === "run" ? (props.pyodideLoading ?? false) : false
-  const runExecuting = mode === "run" ? (props.runExecuting ?? false) : false
-  const runOutput = mode === "run" ? (props.runOutput ?? "") : ""
-  const runError = mode === "run" ? (props.runError ?? null) : null
-  const waitingForInput = mode === "run" ? (props.waitingForInput ?? false) : false
-  const stdinPrompt = mode === "run" ? (props.stdinPrompt ?? "") : ""
-  const segments = mode === "run" ? (props.segments ?? []) : []
-  const submitStdinLine = mode === "run" ? props.submitStdinLine : undefined
-  const testResults = mode === "test-results" ? props.testResults : null
-  const { t } = useTranslation()
-  const headerOrange =
-    (mode === "run" && (pyodideLoading || runExecuting || waitingForInput)) ||
-    mode === "test-running"
-  const headerTitle = (() => {
-    if (mode === "test-running") {
-      return t("running-tests")
-    }
-    if (mode === "test-results") {
-      return t("test-results")
-    }
-    if (waitingForInput) {
-      return t("waiting-for-input")
-    }
-    if (pyodideLoading) {
-      return t("loading-pyodide")
-    }
-    if (runExecuting) {
-      return t("running")
-    }
-    return t("output")
-  })()
+const bodyCss = css`
+  padding: var(--space-4);
 
+  &:empty {
+    display: none;
+  }
+`
+
+interface OutputPanelProps {
+  title: string
+  /** Shows a spinner next to the title. */
+  busy: boolean
+  children?: React.ReactNode
+}
+
+/** The titled box under the buttons that shows a Run's output or the test results. */
+export const OutputPanel: React.FC<OutputPanelProps> = ({ title, busy, children }) => {
+  const titleId = useId()
   return (
-    <OutputContainer>
-      <OutputHeader color={headerOrange ? "orange" : "gray"}>
-        <OutputHeaderText>{headerTitle}</OutputHeaderText>
-      </OutputHeader>
-      <OutputBody>
-        {mode === "test-running" && <Spinner />}
-        {mode === "test-results" && testResults !== null && (
-          <TestResultsContent testResults={testResults} />
-        )}
-        {mode === "run" && (
-          <RunOutputContent
-            pyodideLoading={pyodideLoading}
-            runExecuting={runExecuting}
-            runOutput={runOutput}
-            runError={runError}
-            waitingForInput={waitingForInput}
-            stdinPrompt={stdinPrompt}
-            segments={segments}
-            submitStdinLine={submitStdinLine}
-          />
-        )}
-      </OutputBody>
-    </OutputContainer>
+    <section className={regionCss} aria-labelledby={titleId}>
+      <div className={headerCss}>
+        <h3 id={titleId} className={titleCss}>
+          {title}
+        </h3>
+        {busy && <Spinner size="sm" />}
+      </div>
+      <div className={bodyCss}>{children}</div>
+    </section>
   )
 }

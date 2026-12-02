@@ -72,15 +72,6 @@ const ExerciseStatusMessage: React.FC<React.PropsWithChildren<ExerciseStatusMess
   )
   const justification = teacherGradingDecision?.justification?.trim() || null
 
-  if (
-    resetMessageText === null &&
-    statusMessageText === null &&
-    decisionExplanation === null &&
-    justification === null
-  ) {
-    return null
-  }
-
   return (
     <>
       {resetMessageText && (
@@ -88,11 +79,15 @@ const ExerciseStatusMessage: React.FC<React.PropsWithChildren<ExerciseStatusMess
           <p>{resetMessageText}</p>
         </YellowBox>
       )}
-      {statusMessageText && (
-        <YellowBox>
-          <p>{statusMessageText}</p>
-        </YellowBox>
-      )}
+      {/* Mounted while empty too, so a change such as grading finishing is announced. */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a live region; <output> would be read as a form control */}
+      <div role="status">
+        {statusMessageText && (
+          <YellowBox>
+            <p>{statusMessageText}</p>
+          </YellowBox>
+        )}
+      </div>
       {(decisionExplanation || justification) && (
         <YellowBox>
           <p className={feedbackHeadingCss}>{t("label-feedback")}</p>
@@ -160,12 +155,12 @@ function getStatusMessageText(
   if (peerOrSelfReviewConfig && reviewingStage === "NotStarted") {
     if (exercise.needs_peer_review && exercise.needs_self_review) {
       return t("help-text-exercise-involves-peer-review-and-self-review", {
-        peer_reviews_to_give: peerOrSelfReviewConfig.peer_reviews_to_give,
+        count: peerOrSelfReviewConfig.peer_reviews_to_give,
       })
     }
     if (exercise.needs_peer_review) {
       return t("help-text-exercise-involves-only-peer-review", {
-        peer_reviews_to_give: peerOrSelfReviewConfig.peer_reviews_to_give,
+        count: peerOrSelfReviewConfig.peer_reviews_to_give,
       })
     }
     if (exercise.needs_self_review) {

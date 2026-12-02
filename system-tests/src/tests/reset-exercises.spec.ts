@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { ChapterSelector } from "@/utils/components/ChapterSelector"
 import {
+  clickTryAgain,
   navigateToNextPageInMaterial,
   selectCourseInstanceIfPrompted,
 } from "@/utils/courseMaterialActions"
@@ -66,8 +67,7 @@ test("Can manually reset exercises", async () => {
   await getExerciseTaskFrame(firstExercise, 1).getByRole("checkbox", { name: "c" }).click()
   await firstExercise.getByRole("button", { name: "Submit" }).click()
   await firstExercise.getByRole("button", { name: "Try again" }).waitFor({ state: "visible" })
-  await firstExercise.getByRole("button", { name: "Try again" }).click()
-  await firstExercise.getByRole("button", { name: "Try again" }).waitFor({ state: "hidden" })
+  await clickTryAgain(firstExercise.getByRole("button", { name: "Try again" }))
 
   await scrollLocatorsParentIframeToViewIfNeeded(
     getExerciseTaskFrame(secondExercise, 1).getByRole("checkbox", { name: "b" }),

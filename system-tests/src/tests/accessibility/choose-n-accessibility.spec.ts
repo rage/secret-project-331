@@ -74,7 +74,7 @@ test.describe("Choose N exercise accessibility", () => {
       await expect(liveRegion).toBeVisible()
       const announcementText = await liveRegion.textContent()
       expect(announcementText).toContain("You have already chosen")
-      expect(announcementText).toContain("Please remove a choice")
+      expect(announcementText).toContain("Remove one to choose another")
       await expect(thirdButton).toHaveAttribute("aria-pressed", "false")
     })
 

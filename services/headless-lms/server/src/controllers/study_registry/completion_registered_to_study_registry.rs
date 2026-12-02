@@ -39,7 +39,7 @@ Content-Type: application/json
 ]
 ```
 */
-#[instrument(skip(req, pool))]
+#[instrument(skip_all)]
 async fn post_completions(
     req: HttpRequest,
     payload: web::Json<Vec<RegisteredCompletion>>,

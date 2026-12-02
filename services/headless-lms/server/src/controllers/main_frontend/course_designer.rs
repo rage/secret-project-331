@@ -153,7 +153,7 @@ fn sanitize_optional_name(name: Option<String>) -> Option<String> {
     })
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "",
@@ -184,7 +184,7 @@ async fn post_new_plan(
     token.authorized_ok(web::Json(plan))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "",
@@ -203,7 +203,7 @@ async fn get_plans(
     token.authorized_ok(web::Json(plans))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     get,
     path = "/{plan_id}",
@@ -225,7 +225,7 @@ async fn get_plan(
     token.authorized_ok(web::Json(plan))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/schedule/suggestions",
@@ -254,7 +254,7 @@ async fn post_schedule_suggestion(
     }))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     put,
     path = "/{plan_id}/schedule",
@@ -284,7 +284,7 @@ async fn put_schedule(
     token.authorized_ok(web::Json(details))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/schedule/finalize",
@@ -307,7 +307,7 @@ async fn post_finalize_schedule(
     token.authorized_ok(web::Json(plan))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/stages/{stage_id}/tasks",
@@ -341,7 +341,7 @@ async fn post_stage_task(
     token.authorized_ok(web::Json(task))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     patch,
     path = "/{plan_id}/tasks/{task_id}",
@@ -376,7 +376,7 @@ async fn patch_task(
     token.authorized_ok(web::Json(task))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     delete,
     path = "/{plan_id}/tasks/{task_id}",
@@ -412,7 +412,7 @@ fn parse_stage(path_stage: &str) -> Result<CourseDesignerStage, ControllerError>
         )
     })
 }
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/stages/{stage}/extend",
@@ -446,7 +446,7 @@ async fn post_extend_stage(
     token.authorized_ok(web::Json(details))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/stages/advance",
@@ -469,7 +469,7 @@ async fn post_advance_stage(
     token.authorized_ok(web::Json(details))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     patch,
     path = "/{plan_id}/stages/{stage}/workspace",
@@ -514,7 +514,7 @@ pub struct AddPlanMemberRequest {
     pub email: String,
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     get,
     path = "/{plan_id}/members",
@@ -537,7 +537,7 @@ async fn get_plan_members(
     token.authorized_ok(web::Json(members))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/members",
@@ -565,7 +565,7 @@ async fn post_plan_member(
     token.authorized_ok(web::Json(member))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     delete,
     path = "/{plan_id}/members/{user_id}",
@@ -595,7 +595,7 @@ async fn delete_plan_member(
     token.authorized_ok(HttpResponse::NoContent().finish())
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     put,
     path = "/{plan_id}/vision",
@@ -624,7 +624,7 @@ async fn put_great_mooc_vision(
 }
 
 /// Read-only overview of every plan for global admins doing MOOC support.
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/support/plans",
@@ -643,7 +643,7 @@ async fn get_support_plans(
 }
 
 /// Course chatbots a global admin can choose as the course design assistant.
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/support/assistant-chatbots",
@@ -667,7 +667,7 @@ async fn get_support_assistant_chatbots(
     token.authorized_ok(web::Json(chatbots))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     put,
     path = "/{plan_id}/tasks/{task_id}/assignee",
@@ -701,7 +701,7 @@ async fn put_task_assignee(
 }
 
 /// Changes the dates of stages that are not completed while the plan is in progress.
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     put,
     path = "/{plan_id}/schedule/adjustment",
@@ -729,7 +729,7 @@ async fn put_schedule_adjustment(
     token.authorized_ok(web::Json(details))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/archive",
@@ -751,7 +751,7 @@ async fn post_archive_plan(
     token.authorized_ok(web::Json(plan))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}/unarchive",
@@ -774,7 +774,7 @@ async fn post_unarchive_plan(
 }
 
 /// Opts the current user in or out of the plan's weekly progress email.
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(plan_id = ?plan_id))]
 #[utoipa::path(
     put,
     path = "/{plan_id}/weekly-digest-subscription",
@@ -808,7 +808,7 @@ async fn put_weekly_digest_subscription(
 /// Waits for the AI, so it has an ingress with a longer timeout of its own
 /// (`kubernetes/base/ingress-ai-suggestions.yml`). When drafting fails or times out, nothing is
 /// created and the error has the reason `course_drafting_failed`; the request can be retried.
-#[instrument(skip(pool, app_conf, jwt_key))]
+#[instrument(skip_all, fields(request_id = ?request_id, plan_id = ?plan_id))]
 #[utoipa::path(
     post,
     path = "/{plan_id}",

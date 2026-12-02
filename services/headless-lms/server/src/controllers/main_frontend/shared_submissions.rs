@@ -37,7 +37,7 @@ users who have passed it themselves.
         (status = 403, description = "The shared answer passed the exercise and the viewer has not passed it themselves")
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(token = ?token))]
 async fn get_shared_submission_info(
     token: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -229,7 +229,7 @@ newest first, so they can be reviewed and withdrawn.
         (status = 200, description = "The caller's live shares, newest first", body = Vec<ExerciseSlideSubmissionShare>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn list_own_shares(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -261,7 +261,7 @@ Revoking an unknown or already-revoked share is a no-op, reported as `false`.
         (status = 200, description = "Whether a live share was withdrawn", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(token = ?token))]
 async fn revoke_share(
     token: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -291,7 +291,7 @@ share the current user has minted for one submission or snapshot.
         (status = 200, description = "How many shares were withdrawn", body = i64)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 async fn revoke_shares_of_submission(
     submission_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

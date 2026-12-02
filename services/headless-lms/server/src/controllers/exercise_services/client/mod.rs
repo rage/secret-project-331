@@ -195,7 +195,7 @@ impl FromRequest for SupportedClient {
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_current_user(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,
@@ -239,7 +239,7 @@ async fn get_current_user(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 async fn get_courses(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,
@@ -306,7 +306,7 @@ fn to_api_course(course: models::courses::ClientCourse, base_url: &str) -> api::
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course = ?course))]
 async fn get_course(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,
@@ -395,7 +395,7 @@ fn to_api_ai_policy(policy: models::courses::CourseAiPolicy) -> api::CourseAiPol
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course = ?course))]
 async fn get_course_exercises(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,
@@ -528,7 +528,7 @@ fn sort_in_material_order(
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise(
     pool: web::Data<PgPool>,
     user: UserFromOAuthToken,

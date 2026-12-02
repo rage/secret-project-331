@@ -56,7 +56,7 @@ GET `/api/v0/main-frontend/exams/:id
         (status = 200, description = "Exam", body = Exam)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn get_exam(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -92,7 +92,7 @@ POST `/api/v0/main-frontend/exams/:id/set`
         (status = 200, description = "Course set for exam")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn set_course(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -138,7 +138,7 @@ POST `/api/v0/main-frontend/exams/:id/unset`
         (status = 200, description = "Course unset from exam")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn unset_course(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -183,7 +183,7 @@ GET `/api/v0/main-frontend/exams/:id/export-points`
         (status = 200, description = "Exam points CSV export", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn export_points(
     exam_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -222,7 +222,7 @@ GET `/api/v0/main-frontend/exams/:id/export-submissions`
         (status = 200, description = "Exam submissions CSV export", body = String, content_type = "text/csv")
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn export_submissions(
     exam_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -268,7 +268,7 @@ pub async fn export_submissions(
         (status = 200, description = "Exam duplicated", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn duplicate_exam(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -325,7 +325,7 @@ POST `/api/v0/main-frontend/organizations/{organization_id}/edit-exam` - edits a
         (status = 200, description = "Exam edited")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn edit_exam(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -362,7 +362,7 @@ GET `/api/v0/main-frontend/exam/:exercise_id/submissions-with-exercise_id` - Ret
         (status = 200, description = "Exercise submissions with exercise id", body = ExerciseSlideSubmissionAndUserExerciseStateList)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise_slide_submissions_and_user_exercise_states_with_exercise_id(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -416,7 +416,7 @@ GET `/api/v0/main-frontend/exam/:exam_id/submissions-with-exam-id` - Returns all
         (status = 200, description = "Exercise submissions with exam id", body = Vec<Vec<ExerciseSlideSubmissionAndUserExerciseState>>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn get_exercise_slide_submissions_and_user_exercise_states_with_exam_id(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -461,7 +461,7 @@ GET `/api/v0/main-frontend/exam/:exam_id/exam-exercises` - Returns all the exerc
         (status = 200, description = "Exam exercises", body = Vec<Exercise>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn get_exercises_with_exam_id(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -491,7 +491,7 @@ POST `/api/v0/main-frontend/exam/:exam_id/release-grades` - Publishes grading re
         (status = 200, description = "Exam grades released")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id, payload = ?payload))]
 async fn release_grades(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,

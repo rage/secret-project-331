@@ -1,19 +1,18 @@
 import cloneDeep from "lodash/cloneDeep"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 
 import type { ExerciseFile } from "@/util/stateInterfaces"
 
 export function useEditorState(
   initialState: ExerciseFile[],
   startingFiles: ExerciseFile[] | null,
-  onFilesChange?: (files: ExerciseFile[]) => void,
+  onFilesChange: (files: ExerciseFile[]) => void,
 ) {
   const [editorFiles, setEditorFiles] = useState(initialState)
-  const [editorKey, setEditorKey] = useState(0)
 
   const setEditorState = (files: ExerciseFile[]) => {
     setEditorFiles(files)
-    onFilesChange?.(files)
+    onFilesChange(files)
   }
 
   const resetToStart = () => {
@@ -21,8 +20,18 @@ export function useEditorState(
       return
     }
     setEditorState(cloneDeep(startingFiles))
-    setEditorKey((k) => k + 1)
   }
 
-  return { editorFiles, editorKey, setEditorState, resetToStart }
+  const isAtStart = useMemo(
+    () =>
+      startingFiles !== null &&
+      editorFiles.every(
+        (file) =>
+          startingFiles.find((start) => start.filepath === file.filepath)?.contents ===
+          file.contents,
+      ),
+    [editorFiles, startingFiles],
+  )
+
+  return { editorFiles, setEditorState, resetToStart, isAtStart }
 }

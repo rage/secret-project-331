@@ -199,7 +199,7 @@ fn derive_new_reviewing_stage(
     }
 }
 
-#[instrument(skip(input_data))]
+#[instrument(skip_all)]
 fn get_peer_or_self_review_opinion(
     input_data: &UserExerciseStateUpdateRequiredData,
 ) -> Option<PeerOrSelfReviewOpinion> {

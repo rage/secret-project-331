@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { selectOrganization } from "@/utils/organizationUtils"
 
-import { selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
+import { clickTryAgain, selectCourseInstanceIfPrompted } from "../../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../../utils/iframeLocators"
 import expectScreenshotsToMatchSnapshots from "../../../utils/screenshot"
 test.use({
@@ -43,8 +43,7 @@ test.describe("Quizzes multiple-choice feedback", () => {
 
     // oxlint-disable-next-line playwright/no-conditional-in-test
     if (testInfo.retry && (await page.getByText("Try again").isVisible())) {
-      await page.getByText("Try again").click()
-      await page.getByText("Try again").waitFor({ state: "hidden" })
+      await clickTryAgain(page.getByText("Try again"))
       await frame.getByText("Which one is the Rust package manager?").waitFor()
     }
 
@@ -63,7 +62,7 @@ test.describe("Quizzes multiple-choice feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Which one is the Rust package manager?").waitFor()
 
@@ -83,7 +82,7 @@ test.describe("Quizzes multiple-choice feedback", () => {
       ],
     })
 
-    await page.getByText("Try again").click()
+    await clickTryAgain(page.getByText("Try again"))
 
     await frame.getByText("Which one is the Rust package manager?").waitFor()
 

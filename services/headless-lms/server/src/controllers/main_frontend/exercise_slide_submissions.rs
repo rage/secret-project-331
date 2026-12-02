@@ -27,7 +27,7 @@ GET `/api/v0/main-frontend/exercise-slide-submissions/{submission_id}/info"`- Re
         (status = 200, description = "Exercise slide submission info", body = ExerciseSlideSubmissionInfo)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 async fn get_submission_info(
     submission_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -87,7 +87,7 @@ GET `/api/v0/main-frontend/exercise-slide-submissions/{exam_id}/{exercise_id}/{u
         (status = 200, description = "User exercise state for the exam submission", body = UserExerciseState)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn get_user_exercise_state_info(
     exam_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -121,7 +121,7 @@ PUT `/api/v0/main-frontend/exercise-slide-submissions/add_teacher_grading"` - Ad
         (status = 200, description = "Created teacher grading decision", body = TeacherGradingDecision)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn add_teacher_grading(
     payload: web::Json<NewTeacherGradingDecision>,
     pool: web::Data<PgPool>,

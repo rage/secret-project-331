@@ -20,7 +20,7 @@ Receives a grading update from an exercise service.
         (status = 200, description = "Grading update applied")
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 async fn grading_update(
     submission_id: web::Path<Uuid>,
     grading_result: web::Json<ExerciseTaskGradingResult>,

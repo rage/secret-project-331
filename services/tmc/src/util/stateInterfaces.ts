@@ -7,6 +7,7 @@ import type {
   ExerciseTaskSubmission,
   RepositoryExercise,
 } from "@/util/exerciseServiceApi"
+import type { BrowserTestRun } from "@/util/sendGate"
 
 export type ExerciseIframeState = ExerciseEditorState | AnswerExerciseState | ViewSubmissionState
 
@@ -41,6 +42,10 @@ export interface AnswerExerciseState {
    */
   uploaded_archive_id: string | null
   previous_submission: ExerciseTaskSubmission | null
+  /** Null until the student runs the browser tests in this view. */
+  browser_test_run: BrowserTestRun | null
+  /** Files the student chose to send although their browser tests failed. */
+  send_anyway_files: ExerciseFile[] | null
 }
 
 export interface ViewSubmissionState {

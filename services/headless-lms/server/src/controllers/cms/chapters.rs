@@ -12,7 +12,7 @@ pub(crate) struct CmsChaptersApiDoc;
 /**
 GET `/api/v0/cms/chapters/{course_id}/all-chapters-for-course` - Gets all chapters with a course_id
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/all-chapters-for-course",

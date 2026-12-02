@@ -91,7 +91,7 @@ pub enum VerifyEmailOwnershipResult {
 GET `/api/v0/main-frontend/email-verification/status` - Whether the signed-in account's address is
 proven, and what we last mailed about it.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/status",
@@ -141,7 +141,7 @@ pub async fn get_my_email_verification_status(
 POST `/api/v0/main-frontend/email-verification/request` - Mails a fresh verification code to the
 signed-in account's current address.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/request",
@@ -188,7 +188,7 @@ Authenticated and scoped to the caller's own account, so the code is the only se
 never has to identify anybody on its own. Nothing is recorded if TMC refuses the address or cannot
 be reached, so the code can be tried again.
 */
-#[instrument(skip(req, pool, ip_to_country_mapper, payload, app_conf, tmc_client))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/verify",
@@ -303,7 +303,7 @@ code for `purpose`, email ownership verification by default.
 Exists because the system tests have no mail capture. 404 unless `TEST_MODE` is on, and scoped to the
 caller's own account, so an accidentally open gate only ever hands you your own code.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/test-mode-code",

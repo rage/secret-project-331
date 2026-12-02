@@ -37,7 +37,7 @@ async function replaceCode(page: Page, frame: FrameLocator, code: string) {
 /** Clicks Run and answers the program's one `input()` call. */
 async function runWithInput(frame: FrameLocator, line: string) {
   await frame.getByRole("button", { name: "Run" }).click()
-  const input = frame.getByRole("textbox", { name: "Program input" })
+  const input = frame.getByRole("textbox", { name: "Type the input and press Enter." })
   await expect(input).toBeVisible({ timeout: 60_000 })
   await input.fill(line)
   await input.press("Enter")
@@ -57,10 +57,12 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
 
   await test.step("a draft survives a reload", async () => {
     await replaceCode(page, frame, SOLUTION)
-    // Blocked first, so the unblock is the edit's upload and not the stub's.
-    const submit = page.getByRole("button", { name: "Submit" })
-    await expect(submit).toHaveAttribute("aria-disabled", "true")
-    await expect(submit).toHaveAttribute("aria-disabled", "false")
+    // Untested code cannot be sent; the draft is saved on every edit.
+    await expect(page.getByText("Test your program before sending it.")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Submit" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    )
     await page.reload()
     await expect(exerciseFrame(page).locator(".monaco-editor")).toContainText("Hello")
   })
@@ -79,13 +81,20 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
 
   await test.step("Test runs the exercise's tests in the browser", async () => {
     await frame.getByRole("button", { name: "Test" }).click()
-    await expect(frame.getByText(/^Passed: /)).toBeVisible({ timeout: 30_000 })
-    await expect(frame.getByText(/^Failed: /)).toHaveCount(0)
+    // Scoped to the panel: the live region repeats the summary for screen readers.
+    await expect(
+      frame.getByRole("region", { name: "Test results" }).getByText(/^All tests passed\./),
+    ).toBeVisible({ timeout: 30_000 })
+    await expect(frame.getByText("Failed", { exact: true })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: "Submit" })).toHaveAttribute(
+      "aria-disabled",
+      "false",
+    )
   })
 
   await test.step("the graded result appears without a reload", async () => {
     await page.getByRole("button", { name: "Submit" }).click()
-    await expect(frame.getByText("All tests passed! Score: 1/1.")).toBeVisible({
+    await expect(frame.getByText("All tests passed. You received 1 out of 1 points.")).toBeVisible({
       timeout: 150_000,
     })
   })
@@ -93,8 +102,10 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
   await test.step("the submission is shown after a reload", async () => {
     await page.reload()
     const reloaded = exerciseFrame(page)
-    await expect(reloaded.getByText("All tests passed! Score: 1/1.")).toBeVisible()
-    await expect(reloaded.locator(".monaco-editor")).toContainText("Hello")
-    await expect(reloaded.locator(".monaco-editor")).not.toContainText("tests_timeout_ms")
+    await expect(
+      reloaded.getByText("All tests passed. You received 1 out of 1 points."),
+    ).toBeVisible()
+    await expect(reloaded.locator("figure").first()).toContainText("Hello")
+    await expect(reloaded.locator("figure").first()).not.toContainText("tests_timeout_ms")
   })
 })

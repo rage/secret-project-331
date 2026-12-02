@@ -1,5 +1,5 @@
 import { test } from "@playwright/test"
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 
 /* oxlint-disable playwright/no-wait-for-timeout */
 import { omitUndefined } from "../shared-module/common/utils/nullability"
@@ -140,4 +140,14 @@ export async function navigateToNextPageInMaterial(page: Page) {
 
 export function getExerciseRegion(page: Page, exerciseName: string) {
   return page.getByRole("region", { name: exerciseName })
+}
+
+/**
+ * Clicks an exercise's Try again and waits for the answer view. The exercise is fetched again
+ * before the view changes, so an iframe control clicked straight after could still belong to the
+ * submission view.
+ */
+export async function clickTryAgain(tryAgainButton: Locator): Promise<void> {
+  await tryAgainButton.click()
+  await tryAgainButton.waitFor({ state: "hidden" })
 }

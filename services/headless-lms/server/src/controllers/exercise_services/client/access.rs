@@ -165,7 +165,7 @@ async fn user_may_act_on_course(
 /// Answers an access check's plain `403` with the `no_access` key, so a client can tell it apart
 /// from a token that lacks the scope.
 pub(super) fn keyed_no_access(err: impl Into<ControllerError>) -> ControllerError {
-    err.into().with_forbidden_reason(ForbiddenReason::NoAccess)
+    err.into().with_forbidden_reason(MessageKey::NoAccess)
 }
 
 /// Rejects a user who may not view the course's material, a draft or code-only course among them.
@@ -245,9 +245,10 @@ pub(super) async fn authorize_access_to_exercise_chapter(
     .await?
     {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ChapterNotOpenYet),
+            Forbidden,
             "This exercise's chapter is not open yet.".to_string()
-        ));
+        )
+        .with_message_key(MessageKey::ChapterNotOpenYet));
     }
     Ok(())
 }
@@ -295,10 +296,11 @@ pub(super) async fn verify_was_enrolled(
 
 /// The refusal both enrollment checks report, with the `not_enrolled` key clients branch on.
 pub(super) fn not_enrolled_error() -> ControllerError {
-    bad_request_with_reason(
-        BadRequestReason::NotEnrolled,
-        "User is not enrolled to this exercise's course".to_string(),
+    controller_err!(
+        BadRequest,
+        "User is not enrolled to this exercise's course".to_string()
     )
+    .with_message_key(MessageKey::NotEnrolled)
 }
 
 /// Rejects a user who may not answer the exercise here: a course exercise needs an enrollment (one
@@ -363,10 +365,9 @@ pub(super) fn verify_submission_owner(
     forbidden_message: String,
 ) -> Result<(), ControllerError> {
     if submission_user_id != user_id {
-        return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::NoAccess),
-            forbidden_message
-        ));
+        return Err(
+            controller_err!(Forbidden, forbidden_message).with_message_key(MessageKey::NoAccess)
+        );
     }
     Ok(())
 }

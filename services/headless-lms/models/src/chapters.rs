@@ -5,11 +5,13 @@ use crate::entity_history::{self, HistoryAuthor};
 use crate::exercise_slide_submissions;
 use crate::exercises;
 use crate::exercises::GradingProgress;
+use crate::library::chapter_unlocking::ChapterUnlockSettings;
 use crate::library::entity_snapshots::{ChapterSnapshot, ContentEntityType};
 use crate::library::user_exercise_state_updater;
 use crate::user_exercise_states::{self, ReviewingStage};
 use crate::{
-    course_modules, courses,
+    course_modules,
+    courses::{self, ChapterUnlockRule},
     pages::{PageMetadata, PageWithExercises},
     prelude::*,
 };
@@ -36,6 +38,12 @@ pub struct DatabaseChapter {
     pub deadline: Option<DateTime<Utc>>,
     pub copied_from: Option<Uuid>,
     pub course_module_id: Uuid,
+    /// Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+    /// in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+    pub unlock_points_percentage_override: Option<i32>,
+    /// Percentage of this chapter's points needed for a per-chapter module's completion, in place
+    /// of the module's; 0 exempts the chapter from both per-chapter requirements.
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 impl DatabaseChapter {
@@ -68,6 +76,12 @@ pub struct Chapter {
     pub deadline: Option<DateTime<Utc>>,
     pub copied_from: Option<Uuid>,
     pub course_module_id: Uuid,
+    /// Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+    /// in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+    pub unlock_points_percentage_override: Option<i32>,
+    /// Percentage of this chapter's points needed for a per-chapter module's completion, in place
+    /// of the module's; 0 exempts the chapter from both per-chapter requirements.
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 impl Chapter {
@@ -95,6 +109,8 @@ impl Chapter {
             copied_from: chapter.copied_from,
             deadline: chapter.deadline,
             course_module_id: chapter.course_module_id,
+            unlock_points_percentage_override: chapter.unlock_points_percentage_override,
+            completion_points_percentage_override: chapter.completion_points_percentage_override,
         }
     }
 }
@@ -134,6 +150,8 @@ pub struct NewChapter {
     /// If undefined when creating a chapter, will use the course default one.
     /// CHANGE TO NON NULL WHEN FRONTEND MODULE EDITING IMPLEMENTED
     pub course_module_id: Option<Uuid>,
+    pub unlock_points_percentage_override: Option<i32>,
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -146,6 +164,8 @@ pub struct ChapterUpdate {
     pub opens_at: Option<DateTime<Utc>>,
     /// CHANGE TO NON NULL WHEN FRONTEND MODULE EDITING IMPLEMENTED
     pub course_module_id: Option<Uuid>,
+    pub unlock_points_percentage_override: Option<i32>,
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 pub struct ChapterInfo {
@@ -181,9 +201,11 @@ INSERT INTO chapters(
     chapter_number,
     deadline,
     opens_at,
-    course_module_id
+    course_module_id,
+    unlock_points_percentage_override,
+    completion_points_percentage_override
   )
-VALUES($1, $2, $3, $4, $5, $6, $7, $8)
+VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 RETURNING id
         ",
         pkey_policy.into_uuid(),
@@ -194,6 +216,8 @@ RETURNING id
         new_chapter.deadline,
         new_chapter.opens_at,
         course_module_id,
+        new_chapter.unlock_points_percentage_override,
+        new_chapter.completion_points_percentage_override,
     )
     .fetch_one(conn)
     .await?;
@@ -324,7 +348,9 @@ pub fn page_path_segment(url_path: &str, chapter_number: i32) -> Option<&str> {
 }
 
 /// Saves the chapter's editable fields and records the result in its history. A missing
-/// `course_module_id` keeps the chapter's module.
+/// `course_module_id` keeps the chapter's module. Errors with `InvalidRequest` if the change
+/// leaves the course with points requirements students could not meet; see
+/// [`crate::library::chapter_unlocking::apply_unlock_settings_change`].
 pub async fn update_chapter(
     conn: &mut PgConnection,
     chapter_id: Uuid,
@@ -338,18 +364,33 @@ pub async fn update_chapter(
         deadline,
         opens_at,
         course_module_id,
+        unlock_points_percentage_override,
+        completion_points_percentage_override,
     } = chapter_update;
-    save_edit(conn, chapter_id, author_user_id, |current| {
+    let mut tx = conn.begin().await?;
+    let course_id = get_course_id(&mut tx, chapter_id).await?;
+    let unlock_settings_before = ChapterUnlockSettings::load(&mut tx, course_id).await?;
+    let chapter = save_edit(&mut tx, chapter_id, author_user_id, |current| {
         ChapterSnapshot {
             name,
             color,
             deadline,
             opens_at,
             course_module_id: course_module_id.unwrap_or(current.course_module_id),
+            unlock_points_percentage_override,
+            completion_points_percentage_override,
             ..current
         }
     })
-    .await
+    .await?;
+    crate::library::chapter_unlocking::apply_unlock_settings_change(
+        &mut tx,
+        course_id,
+        &unlock_settings_before,
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(chapter)
 }
 
 /// Sets the chapter's image and records the result in its history.
@@ -595,7 +636,9 @@ SELECT id,
   opens_at,
   copied_from,
   deadline,
-  course_module_id
+  course_module_id,
+  unlock_points_percentage_override,
+  completion_points_percentage_override
 FROM chapters
 WHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)
   AND deleted_at IS NULL;
@@ -816,6 +859,7 @@ WITH base AS (
   SELECT ues.user_id,
     ex.chapter_id,
     ues.exercise_id,
+    ues.activity_progress,
     COALESCE(ues.score_given, 0)::double precision AS points
   FROM user_exercise_states ues
     JOIN exercises ex ON ex.id = ues.exercise_id
@@ -829,9 +873,12 @@ SELECT b.user_id AS user_id,
   c.chapter_number AS chapter_number,
   c.name AS chapter_name,
   COALESCE(SUM(b.points), 0)::double precision AS "points_obtained!",
-  COALESCE(COUNT(DISTINCT b.exercise_id), 0)::bigint AS "exercises_attempted!"
+  COUNT(DISTINCT b.exercise_id) FILTER (
+    WHERE b.activity_progress IN ('completed', 'submitted')
+  )::bigint AS "exercises_attempted!"
 FROM base b
   JOIN chapters c ON c.id = b.chapter_id
+  AND c.deleted_at IS NULL
 GROUP BY b.user_id,
   c.id,
   c.chapter_number,
@@ -859,7 +906,7 @@ SELECT c.id AS chapter_id,
   c.chapter_number AS chapter_number,
   c.name AS chapter_name,
   COALESCE(COUNT(ex.id), 0)::bigint AS "exercises_available!",
-  COALESCE(COUNT(ex.id), 0)::bigint AS "points_available!"
+  COALESCE(SUM(ex.score_maximum), 0)::bigint AS "points_available!"
 FROM chapters c
   JOIN exercises ex ON ex.chapter_id = c.id
 WHERE c.course_id = $1
@@ -941,6 +988,13 @@ pub struct ChapterLockPreview {
     pub has_unreturned_exercises: bool,
     pub unreturned_exercises_count: i32,
     pub unreturned_exercises: Vec<UnreturnedExercise>,
+    pub points_given: f32,
+    pub points_maximum: i32,
+    /// Points the student needs before they may mark the chapter done; `None` without a
+    /// requirement.
+    pub points_required: Option<f32>,
+    /// Answers in the chapter whose points wait for a peer, self or teacher review.
+    pub pending_review_count: i32,
 }
 
 pub async fn get_chapter_lock_preview(
@@ -949,29 +1003,26 @@ pub async fn get_chapter_lock_preview(
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<ChapterLockPreview> {
+    let standing =
+        crate::library::chapter_unlocking::get_user_chapter_standing(conn, user_id, chapter_id)
+            .await?;
+    let pending_review_count =
+        user_exercise_states::count_pending_reviews_in_chapter(conn, user_id, chapter_id).await?;
     let exercises = crate::exercises::get_exercises_by_chapter_id(conn, chapter_id).await?;
-
-    if exercises.is_empty() {
-        return Ok(ChapterLockPreview {
-            has_unreturned_exercises: false,
-            unreturned_exercises_count: 0,
-            unreturned_exercises: Vec::new(),
-        });
-    }
-
     let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
-
-    let returned_exercise_ids =
+    let returned_ids: std::collections::HashSet<Uuid> = if exercise_ids.is_empty() {
+        Default::default()
+    } else {
         crate::user_exercise_states::get_returned_exercise_ids_for_user_and_course(
             conn,
             &exercise_ids,
             user_id,
             course_id,
         )
-        .await?;
-
-    let returned_ids: std::collections::HashSet<Uuid> = returned_exercise_ids.into_iter().collect();
-
+        .await?
+        .into_iter()
+        .collect()
+    };
     let unreturned_exercises: Vec<UnreturnedExercise> = exercises
         .into_iter()
         .filter(|e| !returned_ids.contains(&e.id))
@@ -980,14 +1031,16 @@ pub async fn get_chapter_lock_preview(
             name: e.name,
         })
         .collect();
-
     let count = unreturned_exercises.len() as i32;
-    let has_unreturned = count > 0;
 
     Ok(ChapterLockPreview {
-        has_unreturned_exercises: has_unreturned,
+        has_unreturned_exercises: count > 0,
         unreturned_exercises_count: count,
         unreturned_exercises,
+        points_given: standing.as_ref().map_or(0.0, |s| s.score_given),
+        points_maximum: standing.as_ref().map_or(0, |s| s.score_maximum),
+        points_required: standing.as_ref().and_then(|s| s.unlock_points_required()),
+        pending_review_count,
     })
 }
 
@@ -1113,211 +1166,229 @@ pub async fn move_chapter_exercises_to_manual_review(
     Ok(())
 }
 
-/// The chapters a student starts chapter locking with: the base module's chapters up to and
-/// including the first one with exercises. Errors with `NotFound` if the course has no base
-/// module.
+/// A course's chapters in the order chapter locking opens them: the base module's chapters, then
+/// each additional module's, each in chapter number order.
+#[derive(Debug, Clone, Default)]
+pub struct ChapterOpeningOrder {
+    base_module: Vec<OrderedChapter>,
+    additional_modules: Vec<Vec<OrderedChapter>>,
+}
+
+#[derive(Debug, Clone)]
+struct OrderedChapter {
+    id: Uuid,
+    has_exercises: bool,
+    score_maximum: i64,
+    /// The chapter's unlock override, else its module's percentage.
+    unlock_points_percentage: Option<i32>,
+}
+
+impl OrderedChapter {
+    /// Whether opening stops at this chapter until the student has done what it asks: marked it
+    /// done in `lock_previous`, or met its points requirement in `points_in_previous`.
+    fn holds_back_next(&self, rule: ChapterUnlockRule) -> bool {
+        match rule {
+            ChapterUnlockRule::LockPrevious => self.has_exercises,
+            ChapterUnlockRule::PointsInPrevious => {
+                self.score_maximum > 0 && self.unlock_points_percentage.is_some_and(|p| p > 0)
+            }
+        }
+    }
+}
+
+/// The chapters from the start of `chapters` through the first one that holds back the next, and
+/// whether there was one.
+fn through_first_holding_back(
+    chapters: &[OrderedChapter],
+    rule: ChapterUnlockRule,
+) -> (Vec<Uuid>, bool) {
+    let mut ids = Vec::new();
+    for chapter in chapters {
+        ids.push(chapter.id);
+        if chapter.holds_back_next(rule) {
+            return (ids, true);
+        }
+    }
+    (ids, false)
+}
+
+impl ChapterOpeningOrder {
+    pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
+        let rows = sqlx::query!(
+            r#"
+SELECT c.id,
+  cm.id AS module_id,
+  cm.order_number AS module_order_number,
+  COUNT(e.id) > 0 AS "has_exercises!",
+  COALESCE(SUM(e.score_maximum), 0)::bigint AS "score_maximum!",
+  COALESCE(
+    c.unlock_points_percentage_override,
+    cm.chapter_unlock_points_percentage
+  ) AS unlock_points_percentage
+FROM chapters c
+  JOIN course_modules cm ON cm.id = c.course_module_id
+  AND cm.deleted_at IS NULL
+  LEFT JOIN exercises e ON e.chapter_id = c.id
+  AND e.deleted_at IS NULL
+WHERE c.course_id = $1
+  AND c.deleted_at IS NULL
+GROUP BY c.id,
+  cm.id
+ORDER BY cm.order_number,
+  cm.id,
+  c.chapter_number
+            "#,
+            course_id
+        )
+        .fetch_all(conn)
+        .await?;
+        let mut order = Self::default();
+        let mut current_module = None;
+        for row in rows {
+            let chapter = OrderedChapter {
+                id: row.id,
+                has_exercises: row.has_exercises,
+                score_maximum: row.score_maximum,
+                unlock_points_percentage: row.unlock_points_percentage,
+            };
+            if row.module_order_number == 0 {
+                order.base_module.push(chapter);
+            } else {
+                if current_module != Some(row.module_id) {
+                    order.additional_modules.push(Vec::new());
+                    current_module = Some(row.module_id);
+                }
+                order
+                    .additional_modules
+                    .last_mut()
+                    .expect("pushed above")
+                    .push(chapter);
+            }
+        }
+        Ok(order)
+    }
+
+    /// Every chapter, in opening order. A chapter opens only chapters after it in this order.
+    pub fn chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.base_module
+            .iter()
+            .chain(self.additional_modules.iter().flatten())
+            .map(|chapter| chapter.id)
+    }
+
+    /// The chapters a student starts with: the base module's chapters through the first one that
+    /// holds back the next. In `points_in_previous`, a base module where none does also opens the
+    /// start of every additional module.
+    pub fn first_chapters(&self, rule: ChapterUnlockRule) -> Vec<Uuid> {
+        let (mut ids, held_back) = through_first_holding_back(&self.base_module, rule);
+        if rule == ChapterUnlockRule::PointsInPrevious && !held_back {
+            ids.extend(self.starts_of_additional_modules(rule));
+        }
+        ids
+    }
+
+    /// The chapters that open once the student is done with `chapter_id`: the following chapters
+    /// of its module through the first one that holds back the next. The end of the base module
+    /// opens the start of every additional module instead; in `lock_previous` that needs
+    /// `base_module_completed` (every base chapter completed and locked), which is ignored
+    /// otherwise. Additional modules never open each other.
+    pub fn chapters_opened_after(
+        &self,
+        chapter_id: Uuid,
+        rule: ChapterUnlockRule,
+        base_module_completed: bool,
+    ) -> Vec<Uuid> {
+        if let Some(index) = self.base_module.iter().position(|c| c.id == chapter_id) {
+            if rule == ChapterUnlockRule::LockPrevious {
+                return if base_module_completed {
+                    self.starts_of_additional_modules(rule)
+                } else {
+                    through_first_holding_back(&self.base_module[index + 1..], rule).0
+                };
+            }
+            let (mut ids, held_back) =
+                through_first_holding_back(&self.base_module[index + 1..], rule);
+            if !held_back {
+                ids.extend(self.starts_of_additional_modules(rule));
+            }
+            return ids;
+        }
+        self.additional_modules
+            .iter()
+            .find_map(|module| {
+                let index = module.iter().position(|c| c.id == chapter_id)?;
+                Some(through_first_holding_back(&module[index + 1..], rule).0)
+            })
+            .unwrap_or_default()
+    }
+
+    /// The chapter's requirement as `percentage * score_maximum`, comparable with the student's
+    /// points times 100 rounded to an integer; 0 when nothing is required.
+    pub fn points_needed_times_100(&self, chapter_id: Uuid) -> i64 {
+        self.base_module
+            .iter()
+            .chain(self.additional_modules.iter().flatten())
+            .find(|c| c.id == chapter_id)
+            .map_or(0, |c| {
+                i64::from(c.unlock_points_percentage.unwrap_or(0)) * c.score_maximum
+            })
+    }
+
+    pub fn is_in_base_module(&self, chapter_id: Uuid) -> bool {
+        self.base_module.iter().any(|c| c.id == chapter_id)
+    }
+
+    fn base_module_chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.base_module.iter().map(|c| c.id)
+    }
+
+    fn starts_of_additional_modules(&self, rule: ChapterUnlockRule) -> Vec<Uuid> {
+        self.additional_modules
+            .iter()
+            .flat_map(|module| through_first_holding_back(module, rule).0)
+            .collect()
+    }
+}
+
+/// The chapters a student starts chapter locking with; see [`ChapterOpeningOrder::first_chapters`].
 pub async fn first_chapters_to_unlock(
     conn: &mut PgConnection,
     course_id: Uuid,
 ) -> ModelResult<Vec<Uuid>> {
-    use crate::{course_modules, exercises};
-
-    let all_modules = course_modules::get_by_course_id(conn, course_id).await?;
-    let base_module = all_modules
-        .into_iter()
-        .find(|m| m.order_number == 0)
-        .ok_or_else(|| {
-            ModelError::new(
-                ModelErrorType::NotFound,
-                "Base module not found".to_string(),
-                None,
-            )
-        })?;
-
-    let module_chapter_ids = get_for_module(conn, base_module.id).await?;
-    let mut module_chapters = get_course_chapters(conn, course_id)
+    let course = courses::get_course(conn, course_id).await?;
+    Ok(ChapterOpeningOrder::load(conn, course_id)
         .await?
-        .into_iter()
-        .filter(|c| module_chapter_ids.contains(&c.id))
-        .collect::<Vec<_>>();
-    module_chapters.sort_by_key(|c| c.chapter_number);
-
-    let mut chapters_to_unlock = Vec::new();
-
-    for chapter in &module_chapters {
-        let exercises = exercises::get_exercises_by_chapter_id(conn, chapter.id).await?;
-        let has_exercises = !exercises.is_empty();
-
-        if has_exercises {
-            chapters_to_unlock.push(chapter.id);
-            break;
-        } else {
-            chapters_to_unlock.push(chapter.id);
-        }
-    }
-    Ok(chapters_to_unlock)
+        .first_chapters(course.chapter_unlock_rule))
 }
 
-/// Unlocks the next chapter(s) for a user after they complete a chapter.
-/// If the completed chapter is the last in a base module (order_number == 0), unlocks the first chapter
-/// of all additional modules (order_number != 0). Otherwise, unlocks the next chapter in the same module.
-/// Note: If a module has no chapters with exercises, all chapters in that module will be unlocked.
-/// This is intentional to allow progression through content-only chapters.
+/// Opens the chapters that follow `chapter_id` after the user has marked it done. Returns the
+/// chapters that were opened; teacher-closed ones stay closed.
 pub async fn unlock_next_chapters_for_user(
     conn: &mut PgConnection,
     user_id: Uuid,
     chapter_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<Vec<Uuid>> {
-    use crate::{course_modules, exercises, user_chapter_locking_statuses};
+    use crate::user_chapter_locking_statuses::{self, ChapterLockingStatus};
 
-    let completed_chapter = get_chapter(conn, chapter_id).await?;
-    let module = course_modules::get_by_id(conn, completed_chapter.course_module_id).await?;
-
-    let module_chapters = get_for_module(conn, completed_chapter.course_module_id).await?;
-    let mut all_module_chapters = get_course_chapters(conn, course_id)
-        .await?
-        .into_iter()
-        .filter(|c| module_chapters.contains(&c.id))
-        .collect::<Vec<_>>();
-    all_module_chapters.sort_by_key(|c| c.chapter_number);
-
-    let mut chapters_to_unlock = Vec::new();
-
-    let is_base_module = module.order_number == 0;
-
-    let course = courses::get_course(conn, course_id).await?;
-    let mut all_module_chapters_completed = true;
-    for chapter in &all_module_chapters {
-        let status = user_chapter_locking_statuses::get_or_init_status(
-            conn,
-            user_id,
-            chapter.id,
-            Some(course_id),
-            Some(course.chapter_locking_enabled),
-        )
-        .await?;
-        if !matches!(
-            status,
-            Some(user_chapter_locking_statuses::ChapterLockingStatus::CompletedAndLocked)
-        ) {
-            all_module_chapters_completed = false;
-            break;
-        }
-    }
-
-    if is_base_module && all_module_chapters_completed {
-        let all_modules = course_modules::get_by_course_id(conn, course_id).await?;
-        let additional_modules: Vec<_> = all_modules
-            .into_iter()
-            .filter(|m| m.order_number != 0)
-            .collect();
-
-        let mut all_additional_module_chapter_ids = Vec::new();
-        for additional_module in &additional_modules {
-            let module_chapter_ids = get_for_module(conn, additional_module.id).await?;
-            all_additional_module_chapter_ids.extend(module_chapter_ids);
-        }
-
-        let all_exercises = if !all_additional_module_chapter_ids.is_empty() {
-            exercises::get_exercises_by_chapter_ids(conn, &all_additional_module_chapter_ids)
-                .await?
-        } else {
-            Vec::new()
-        };
-
-        let exercises_by_chapter: std::collections::HashMap<Uuid, Vec<_>> = all_exercises
-            .into_iter()
-            .fold(std::collections::HashMap::new(), |mut acc, ex| {
-                if let Some(ch_id) = ex.chapter_id {
-                    acc.entry(ch_id).or_insert_with(Vec::new).push(ex);
-                }
-                acc
-            });
-
-        for additional_module in additional_modules {
-            let module_chapter_ids = get_for_module(conn, additional_module.id).await?;
-            let mut module_chapters = get_course_chapters(conn, course_id)
+    let order = ChapterOpeningOrder::load(conn, course_id).await?;
+    let base_module_completed = order.is_in_base_module(chapter_id) && {
+        let statuses: HashMap<Uuid, ChapterLockingStatus> =
+            user_chapter_locking_statuses::get_all_for_user_and_course(conn, user_id, course_id)
                 .await?
                 .into_iter()
-                .filter(|c| module_chapter_ids.contains(&c.id))
-                .collect::<Vec<_>>();
-            module_chapters.sort_by_key(|c| c.chapter_number);
-
-            for chapter in &module_chapters {
-                let has_exercises = exercises_by_chapter
-                    .get(&chapter.id)
-                    .map(|exs| !exs.is_empty())
-                    .unwrap_or(false);
-
-                if has_exercises {
-                    chapters_to_unlock.push(chapter.id);
-                    break;
-                } else {
-                    chapters_to_unlock.push(chapter.id);
-                }
-            }
-        }
-    } else {
-        let module_chapter_ids = get_for_module(conn, completed_chapter.course_module_id).await?;
-        let mut module_chapters = get_course_chapters(conn, course_id)
-            .await?
-            .into_iter()
-            .filter(|c| module_chapter_ids.contains(&c.id))
-            .collect::<Vec<_>>();
-        module_chapters.sort_by_key(|c| c.chapter_number);
-        let mut found_completed = false;
-        let mut candidate_chapter_ids = Vec::new();
-
-        for chapter in &module_chapters {
-            if chapter.id == completed_chapter.id {
-                found_completed = true;
-                continue;
-            }
-
-            if !found_completed {
-                continue;
-            }
-
-            candidate_chapter_ids.push(chapter.id);
-        }
-
-        let all_exercises = if !candidate_chapter_ids.is_empty() {
-            exercises::get_exercises_by_chapter_ids(conn, &candidate_chapter_ids).await?
-        } else {
-            Vec::new()
-        };
-
-        let exercises_by_chapter: std::collections::HashMap<Uuid, Vec<_>> = all_exercises
-            .into_iter()
-            .fold(std::collections::HashMap::new(), |mut acc, ex| {
-                if let Some(ch_id) = ex.chapter_id {
-                    acc.entry(ch_id).or_insert_with(Vec::new).push(ex);
-                }
-                acc
-            });
-
-        for chapter_id in candidate_chapter_ids {
-            let has_exercises = exercises_by_chapter
-                .get(&chapter_id)
-                .map(|exs| !exs.is_empty())
-                .unwrap_or(false);
-
-            if has_exercises {
-                chapters_to_unlock.push(chapter_id);
-                break;
-            } else {
-                chapters_to_unlock.push(chapter_id);
-            }
-        }
-    }
-
-    for chapter_id in &chapters_to_unlock {
-        user_chapter_locking_statuses::unlock_chapter(conn, user_id, *chapter_id, course_id)
-            .await?;
-    }
-
-    Ok(chapters_to_unlock)
+                .map(|s| (s.chapter_id, s.status))
+                .collect();
+        order
+            .base_module_chapter_ids()
+            .all(|id| statuses.get(&id) == Some(&ChapterLockingStatus::CompletedAndLocked))
+    };
+    let chapter_ids = order.chapters_opened_after(
+        chapter_id,
+        ChapterUnlockRule::LockPrevious,
+        base_module_completed,
+    );
+    user_chapter_locking_statuses::open_chapters(conn, user_id, course_id, &chapter_ids).await
 }
 
 /// Writes every field of the snapshot to the chapter, creating it with the snapshot's id if it does
@@ -1338,9 +1409,11 @@ INSERT INTO chapters (
     front_page_id,
     opens_at,
     deadline,
-    chapter_image_path
+    chapter_image_path,
+    unlock_points_percentage_override,
+    completion_points_percentage_override
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (id) DO
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO
 UPDATE
 SET course_module_id = EXCLUDED.course_module_id,
   name = EXCLUDED.name,
@@ -1350,6 +1423,8 @@ SET course_module_id = EXCLUDED.course_module_id,
   opens_at = EXCLUDED.opens_at,
   deadline = EXCLUDED.deadline,
   chapter_image_path = EXCLUDED.chapter_image_path,
+  unlock_points_percentage_override = EXCLUDED.unlock_points_percentage_override,
+  completion_points_percentage_override = EXCLUDED.completion_points_percentage_override,
   deleted_at = NULL
 WHERE chapters.course_id = EXCLUDED.course_id
         "#,
@@ -1363,6 +1438,8 @@ WHERE chapters.course_id = EXCLUDED.course_id
         snapshot.opens_at,
         snapshot.deadline,
         snapshot.chapter_image_path,
+        snapshot.unlock_points_percentage_override,
+        snapshot.completion_points_percentage_override,
     )
     .execute(conn)
     .await?;
@@ -1661,6 +1738,8 @@ mod tests {
                     opens_at: None,
                     deadline: None,
                     course_module_id: Some(course_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
                 },
             )
             .await;

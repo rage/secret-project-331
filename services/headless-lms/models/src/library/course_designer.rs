@@ -376,6 +376,8 @@ pub async fn create_course_from_plan(
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(default_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user_id,
             &spec_fetcher,

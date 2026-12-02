@@ -107,7 +107,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock": {
       "post": {
         "tags": ["course-material-chapters"],
-        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
+        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- The user has the share of the chapter's points the course requires, if any (403 with\n  `chapter_points_requirement_not_met` otherwise)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
         "operationId": "lockCourseMaterialChapter",
         "parameters": [
           {
@@ -138,7 +138,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock-preview": {
       "get": {
         "tags": ["course-material-chapters"],
-        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking.\n*",
+        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking, and the user's\npoints against the chapter's points requirement.\n*",
         "operationId": "getCourseMaterialChapterLockPreview",
         "parameters": [
           {
@@ -3129,11 +3129,32 @@
         "required": [
           "has_unreturned_exercises",
           "unreturned_exercises_count",
-          "unreturned_exercises"
+          "unreturned_exercises",
+          "points_given",
+          "points_maximum",
+          "pending_review_count"
         ],
         "properties": {
           "has_unreturned_exercises": {
             "type": "boolean"
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in the chapter whose points wait for a peer, self or teacher review."
+          },
+          "points_given": {
+            "type": "number",
+            "format": "float"
+          },
+          "points_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the student needs before they may mark the chapter done; `None` without a\nrequirement."
           },
           "unreturned_exercises": {
             "type": "array",
@@ -5097,7 +5118,7 @@
           {
             "type": "object",
             "description": "The student has not enrolled to the exam yet. However, the the exam is open.",
-            "required": ["can_enroll", "tag"],
+            "required": ["can_enroll", "unmet_chapters", "tag"],
             "properties": {
               "can_enroll": {
                 "type": "boolean"
@@ -5105,6 +5126,13 @@
               "tag": {
                 "type": "string",
                 "enum": ["NotEnrolled"]
+              },
+              "unmet_chapters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnmetChapter"
+                },
+                "description": "Chapters where the student hasn't met the per-chapter requirements for taking the exam."
               }
             }
           },
@@ -6926,6 +6954,20 @@
         "description": "Who answers a tool call, which decides what happens to a call that has no output yet.",
         "enum": ["function", "azure_ai_search", "client_tool"]
       },
+      "UnmetChapter": {
+        "type": "object",
+        "description": "A chapter whose per-chapter completion requirements the student hasn't met yet.",
+        "required": ["chapter_number", "name"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "UnreturnedExercise": {
         "type": "object",
         "required": ["id", "name"],
@@ -6948,7 +6990,8 @@
           "user_id",
           "chapter_id",
           "course_id",
-          "status"
+          "status",
+          "locked_by_teacher"
         ],
         "properties": {
           "chapter_id": {
@@ -6970,6 +7013,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "locked_by_teacher": {
+            "type": "boolean",
+            "description": "Set when a teacher closed the chapter; automatic unlocking by points skips such rows."
           },
           "status": {
             "$ref": "#/components/schemas/ChapterLockingStatus"

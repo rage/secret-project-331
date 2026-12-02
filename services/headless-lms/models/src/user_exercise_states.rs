@@ -340,6 +340,169 @@ WHERE chapters.course_module_id = $1
     Ok(res)
 }
 
+/// A student's points and attempts in one chapter with exercises, with the chapter's requirements
+/// resolved from its overrides and its module.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UserChapterStanding {
+    pub user_id: Uuid,
+    pub course_id: Uuid,
+    pub course_module_id: Uuid,
+    pub chapter_id: Uuid,
+    pub chapter_number: i32,
+    pub chapter_name: String,
+    pub opens_at: Option<DateTime<Utc>>,
+    pub score_given: f32,
+    pub score_maximum: i32,
+    /// Exercises the student has submitted or completed.
+    pub attempted_exercises: i32,
+    pub total_exercises: i32,
+    pub unlock_points_percentage_override: Option<i32>,
+    pub completion_points_percentage_override: Option<i32>,
+    /// Percentage of this chapter's points needed to open the chapters after it, or to lock it;
+    /// `None` means no requirement.
+    pub unlock_points_percentage: Option<i32>,
+    /// Set only in per-chapter modules, and unset in chapters exempted by a completion override of 0.
+    pub completion_points_percentage: Option<i32>,
+    /// Set only in per-chapter modules, and unset in chapters exempted by a completion override of 0.
+    pub completion_exercises_attempted_percentage: Option<i32>,
+}
+
+impl UserChapterStanding {
+    /// Whether the student has at least `percentage` % of this chapter's points. Points are
+    /// rounded to two decimals as the UI shows them. Always true for a chapter worth no points.
+    pub fn has_points_percentage(&self, percentage: i32) -> bool {
+        (f64::from(self.score_given) * 100.0).round()
+            >= f64::from(percentage) * f64::from(self.score_maximum)
+    }
+
+    /// Points needed in this chapter to open the chapters after it, or to lock it; `None` when
+    /// nothing is required.
+    pub fn unlock_points_required(&self) -> Option<f32> {
+        self.unlock_points_percentage
+            .filter(|percentage| *percentage > 0 && self.score_maximum > 0)
+            .map(|percentage| (percentage * self.score_maximum) as f32 / 100.0)
+    }
+
+    /// Whether the student has the points this chapter asks for before the chapters after it open,
+    /// or before they may lock it.
+    pub fn meets_unlock_requirement(&self) -> bool {
+        self.unlock_points_percentage
+            .is_none_or(|percentage| self.has_points_percentage(percentage))
+    }
+
+    /// Whether the student meets this chapter's part of a per-chapter module's completion
+    /// requirements; always true outside per-chapter modules.
+    pub fn meets_completion_requirements(&self) -> bool {
+        self.completion_points_percentage
+            .is_none_or(|percentage| self.has_points_percentage(percentage))
+            && self
+                .completion_exercises_attempted_percentage
+                .is_none_or(|percentage| {
+                    i64::from(self.attempted_exercises) * 100
+                        >= i64::from(percentage) * i64::from(self.total_exercises)
+                })
+    }
+}
+
+/// Every given user's standing in every non-deleted chapter with exercises of the given courses,
+/// optionally only in one module. Users without answers in a chapter get a row with zeros. Ordered
+/// by user, course and chapter number.
+pub async fn get_user_chapter_standings(
+    conn: &mut PgConnection,
+    course_ids: &[Uuid],
+    user_ids: &[Uuid],
+    course_module_id: Option<Uuid>,
+) -> ModelResult<Vec<UserChapterStanding>> {
+    let res = sqlx::query_as!(
+        UserChapterStanding,
+        r#"
+WITH chapter_totals AS (
+  SELECT c.id AS chapter_id,
+    c.course_id,
+    c.course_module_id,
+    c.chapter_number,
+    c.name AS chapter_name,
+    c.opens_at,
+    c.unlock_points_percentage_override,
+    c.completion_points_percentage_override,
+    COALESCE(
+      c.unlock_points_percentage_override,
+      cm.chapter_unlock_points_percentage
+    ) AS unlock_points_percentage,
+    CASE
+      WHEN cm.requirement_scope = 'per_chapter'
+      AND c.completion_points_percentage_override IS DISTINCT FROM 0 THEN COALESCE(
+        c.completion_points_percentage_override,
+        cm.chapter_points_percentage_threshold
+      )
+    END AS completion_points_percentage,
+    CASE
+      WHEN cm.requirement_scope = 'per_chapter'
+      AND c.completion_points_percentage_override IS DISTINCT FROM 0 THEN cm.chapter_exercises_attempted_percentage_threshold
+    END AS completion_exercises_attempted_percentage,
+    COUNT(e.id)::integer AS total_exercises,
+    SUM(e.score_maximum)::integer AS score_maximum
+  FROM chapters c
+    JOIN course_modules cm ON cm.id = c.course_module_id
+    JOIN exercises e ON e.chapter_id = c.id
+    AND e.deleted_at IS NULL
+  WHERE c.course_id = ANY($1)
+    AND c.deleted_at IS NULL
+    AND (
+      $3::uuid IS NULL
+      OR c.course_module_id = $3
+    )
+  GROUP BY c.id,
+    cm.id
+),
+user_totals AS (
+  SELECT ues.user_id,
+    e.chapter_id,
+    SUM(ues.score_given) AS score_given,
+    COUNT(*)::integer AS attempted_exercises
+  FROM user_exercise_states ues
+    JOIN exercises e ON e.id = ues.exercise_id
+    AND e.deleted_at IS NULL
+  WHERE ues.course_id = ANY($1)
+    AND ues.user_id = ANY($2)
+    AND ues.deleted_at IS NULL
+    AND ues.activity_progress IN ('completed', 'submitted')
+  GROUP BY ues.user_id,
+    e.chapter_id
+)
+SELECT u.user_id AS "user_id!",
+  ct.course_id AS "course_id!",
+  ct.course_module_id AS "course_module_id!",
+  ct.chapter_id AS "chapter_id!",
+  ct.chapter_number AS "chapter_number!",
+  ct.chapter_name AS "chapter_name!",
+  ct.opens_at AS "opens_at?",
+  COALESCE(ut.score_given, 0) AS "score_given!",
+  ct.score_maximum AS "score_maximum!",
+  COALESCE(ut.attempted_exercises, 0) AS "attempted_exercises!",
+  ct.total_exercises AS "total_exercises!",
+  ct.unlock_points_percentage_override AS "unlock_points_percentage_override?",
+  ct.completion_points_percentage_override AS "completion_points_percentage_override?",
+  ct.unlock_points_percentage AS "unlock_points_percentage?",
+  ct.completion_points_percentage AS "completion_points_percentage?",
+  ct.completion_exercises_attempted_percentage AS "completion_exercises_attempted_percentage?"
+FROM chapter_totals ct
+  CROSS JOIN UNNEST($2::uuid []) AS u(user_id)
+  LEFT JOIN user_totals ut ON ut.user_id = u.user_id
+  AND ut.chapter_id = ct.chapter_id
+ORDER BY u.user_id,
+  ct.course_id,
+  ct.chapter_number
+        "#,
+        course_ids,
+        user_ids,
+        course_module_id,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_user_course_metrics(
     conn: &mut PgConnection,
     course_id: Uuid,
@@ -1003,6 +1166,36 @@ SELECT EXISTS (
     Ok(pending_manual_reviews)
 }
 
+/// The user's answers in the chapter whose points wait for a peer, self or teacher review.
+pub async fn count_pending_reviews_in_chapter(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    chapter_id: Uuid,
+) -> ModelResult<i32> {
+    let count = sqlx::query_scalar!(
+        r#"
+SELECT COUNT(*)::integer AS "count!"
+FROM user_exercise_states ues
+  JOIN exercises e ON e.id = ues.exercise_id
+WHERE ues.user_id = $1
+  AND e.chapter_id = $2
+  AND ues.reviewing_stage IN (
+    'peer_review',
+    'self_review',
+    'waiting_for_peer_reviews',
+    'waiting_for_manual_grading'
+  )
+  AND ues.deleted_at IS NULL
+  AND e.deleted_at IS NULL
+        "#,
+        user_id,
+        chapter_id
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(count)
+}
+
 /// Returns true when the user has exercises in the given course module pending teacher review.
 pub async fn has_pending_manual_reviews_in_module(
     conn: &mut PgConnection,
@@ -1609,6 +1802,61 @@ mod tests {
         test_helper::*,
     };
 
+    mod chapter_standing_requirements {
+        use super::*;
+
+        fn standing(score_given: f32, attempted_exercises: i32) -> UserChapterStanding {
+            UserChapterStanding {
+                user_id: Uuid::nil(),
+                course_id: Uuid::nil(),
+                course_module_id: Uuid::nil(),
+                chapter_id: Uuid::nil(),
+                chapter_number: 1,
+                chapter_name: "Chapter".to_string(),
+                opens_at: None,
+                score_given,
+                score_maximum: 40,
+                attempted_exercises,
+                total_exercises: 4,
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
+                unlock_points_percentage: None,
+                completion_points_percentage: Some(25),
+                completion_exercises_attempted_percentage: Some(50),
+            }
+        }
+
+        #[test]
+        fn compares_points_rounded_to_two_decimals() {
+            assert!(standing(9.999, 2).meets_completion_requirements());
+            assert!(!standing(9.99, 2).meets_completion_requirements());
+        }
+
+        #[test]
+        fn needs_both_percentages() {
+            assert!(!standing(40.0, 1).meets_completion_requirements());
+            assert!(standing(10.0, 2).meets_completion_requirements());
+        }
+
+        #[test]
+        fn skips_points_rule_in_chapter_without_points() {
+            let mut chapter = standing(0.0, 1);
+            chapter.score_maximum = 0;
+            assert!(chapter.has_points_percentage(100));
+            assert!(!chapter.meets_completion_requirements());
+            chapter.attempted_exercises = 2;
+            assert!(chapter.meets_completion_requirements());
+        }
+
+        #[test]
+        fn passes_without_requirements() {
+            let mut chapter = standing(0.0, 0);
+            chapter.completion_points_percentage = None;
+            chapter.completion_exercises_attempted_percentage = None;
+            assert!(chapter.meets_completion_requirements());
+        }
+    }
+
     mod getting_single_module_course_metrics {
         use super::*;
 
@@ -1690,6 +1938,8 @@ mod tests {
                     .to_utc(),
                 ),
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user,
             |_, _, _, _| unimplemented!(),
@@ -1756,6 +2006,8 @@ mod tests {
                     .to_utc(),
                 ),
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user,
             |_, _, _, _| unimplemented!(),
@@ -1847,6 +2099,8 @@ mod tests {
                     .to_utc(),
                 ),
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user,
             |_, _, _, _| unimplemented!(),

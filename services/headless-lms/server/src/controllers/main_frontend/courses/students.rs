@@ -397,11 +397,12 @@ async fn teacher_lock_student_chapter(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::complete_and_lock_chapter(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,
         course_id,
+        ChapterLockingStatus::CompletedAndLocked,
     )
     .await?;
     chapter_lock_action_logs::insert(
@@ -468,11 +469,12 @@ async fn teacher_unlock_student_chapter(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::unlock_chapter(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,
         course_id,
+        ChapterLockingStatus::Unlocked,
     )
     .await?;
     models::user_exercise_states::reopen_unanswered_locked_in_chapter(
@@ -548,7 +550,7 @@ async fn teacher_set_student_chapter_status(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::set_chapter_status(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,

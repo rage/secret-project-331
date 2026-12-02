@@ -394,6 +394,8 @@ macro_rules! insert_data {
                 deadline: None,
                 opens_at: None,
                 course_module_id: Some($course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             $user,
             |_, _, _, _| unimplemented!(),

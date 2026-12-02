@@ -614,6 +614,8 @@ where
     // Staged entities may swap numbers, paths and citation keys, which are unique only once all
     // are written and deleted, and new chapters point at front pages written after them.
     crate::courses::defer_structure_constraints(conn).await?;
+    let unlock_settings_before =
+        crate::library::chapter_unlocking::ChapterUnlockSettings::load(conn, course.id).await?;
 
     for module in &writes.modules {
         let author = authors.of(EntityKey::new(ContentEntityType::Module, module.id))?;
@@ -662,7 +664,10 @@ where
         // Agents can't edit can_add_chatbot, and a live change to it is a conflict.
         saved(
             || entity_ref(*settings),
-            crate::courses::write_settings(conn, app_conf, settings, live, false, embeddings).await,
+            crate::courses::write_settings_without_unlocking(
+                conn, app_conf, settings, live, false, embeddings,
+            )
+            .await,
         )?;
         authors.record_saved(conn, *settings).await?;
     }
@@ -695,6 +700,15 @@ where
 
     move_block_references(conn, changeset.course_id, &writes).await?;
     delete_removed(conn, &writes, &authors).await?;
+    saved(
+        || None,
+        crate::library::chapter_unlocking::apply_unlock_settings_change(
+            conn,
+            course.id,
+            &unlock_settings_before,
+        )
+        .await,
+    )?;
     // Pairing is checked when staged, but a discard, revert or another editor's publish can give
     // the course its version of the page since.
     for (page, _) in writes.pages.iter().filter(|(_, live)| live.is_none()) {

@@ -2,6 +2,7 @@ use crate::prelude::*;
 use utoipa::ToSchema;
 
 pub mod agent_changesets;
+pub mod chapter_unlocking;
 pub mod content_management;
 pub mod copying;
 pub mod course_designer;

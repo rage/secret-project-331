@@ -47,6 +47,17 @@ export type AnswerKind = "json" | "file"
 
 export type ChapterLockPreview = {
   has_unreturned_exercises: boolean
+  /**
+   * Answers in the chapter whose points wait for a peer, self or teacher review.
+   */
+  pending_review_count: number
+  points_given: number
+  points_maximum: number
+  /**
+   * Points the student needs before they may mark the chapter done; `None` without a
+   * requirement.
+   */
+  points_required?: number | null
   unreturned_exercises: Array<UnreturnedExercise>
   unreturned_exercises_count: number
 }
@@ -712,6 +723,10 @@ export type ExamEnrollmentData =
   | {
       can_enroll: boolean
       tag: "NotEnrolled"
+      /**
+       * Chapters where the student hasn't met the per-chapter requirements for taking the exam.
+       */
+      unmet_chapters: Array<UnmetChapter>
     }
   | {
       tag: "NotYetStarted"
@@ -1313,6 +1328,14 @@ export type TermUpdate = {
  */
 export type ToolKind = "function" | "azure_ai_search" | "client_tool"
 
+/**
+ * A chapter whose per-chapter completion requirements the student hasn't met yet.
+ */
+export type UnmetChapter = {
+  chapter_number: number
+  name: string
+}
+
 export type UnreturnedExercise = {
   id: string
   name: string
@@ -1324,6 +1347,10 @@ export type UserChapterLockingStatus = {
   created_at: string
   deleted_at?: string | null
   id: string
+  /**
+   * Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+   */
+  locked_by_teacher: boolean
   status: ChapterLockingStatus
   updated_at: string
   user_id: string

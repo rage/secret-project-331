@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT COUNT(*)::integer AS \"count!\"\nFROM user_exercise_states ues\n  JOIN exercises e ON e.id = ues.exercise_id\nWHERE ues.user_id = $1\n  AND e.chapter_id = $2\n  AND ues.reviewing_stage IN (\n    'peer_review',\n    'self_review',\n    'waiting_for_peer_reviews',\n    'waiting_for_manual_grading'\n  )\n  AND ues.deleted_at IS NULL\n  AND e.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0ce8ff560eb2a06a2b19af8aeb687013e728636b9eebbe3d3015e623bea38a2c"
+}

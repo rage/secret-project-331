@@ -232,6 +232,8 @@ impl HasFields for ChapterSnapshot {
             opens_at,
             deadline,
             chapter_image_path,
+            unlock_points_percentage_override: _,
+            completion_points_percentage_override: _,
         } = self;
         vec![
             (EntityField::Name, text(name)),
@@ -270,6 +272,7 @@ impl HasFields for ModuleSnapshot {
             ects_credits,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage: _,
         } = self;
         vec![
             (EntityField::Name, optional_text(name)),
@@ -324,6 +327,7 @@ impl HasFields for CourseSettingsSnapshot {
             closed_additional_message,
             closed_course_successor_id,
             chapter_locking_enabled,
+            chapter_unlock_rule: _,
             ai_policy,
             course_material_ai_instructions,
             base_module_completion_requires_n_submodule_completions,

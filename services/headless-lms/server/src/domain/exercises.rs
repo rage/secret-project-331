@@ -338,9 +338,10 @@ fn has_earned_model_solution(
             .is_some_and(|limit| slide_submission_count >= limit)
 }
 
-/// Rejects answering in a chapter the user has not unlocked yet, or has already locked, on courses
-/// that use chapter locking. Lives here so every submit and upload route enforces it.
-async fn enforce_chapter_locking(
+/// Rejects answering, or reviewing, in a chapter the user has not unlocked yet, or has already
+/// locked, on courses that use chapter locking. Every submit, upload and peer or self review route
+/// calls it.
+pub(crate) async fn enforce_chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: &Exercise,
@@ -354,10 +355,18 @@ async fn enforce_chapter_locking(
     )
     .await?
     {
+        let course = models::courses::get_course(conn, course_id).await?;
+        let message = match course.chapter_unlock_rule {
+            models::courses::ChapterUnlockRule::LockPrevious => {
+                "Complete and lock the previous chapter to unlock exercises in this chapter."
+            }
+            models::courses::ChapterUnlockRule::PointsInPrevious => {
+                "This chapter is not open yet. Get more points in the previous chapter to open it."
+            }
+        };
         return Err(controller_err!(
             ForbiddenWithReason(ForbiddenReason::ChapterNotUnlockedYet),
-            "Complete and lock the previous chapter to unlock exercises in this chapter."
-                .to_string()
+            message.to_string()
         ));
     }
     if models::user_chapter_locking_statuses::is_chapter_exercises_locked(

@@ -1755,6 +1755,11 @@ export type Chapter = {
   chapter_image_url?: string | null
   chapter_number: number
   color?: string | null
+  /**
+   * Percentage of this chapter's points needed for a per-chapter module's completion, in place
+   * of the module's; 0 exempts the chapter from both per-chapter requirements.
+   */
+  completion_points_percentage_override?: number | null
   copied_from?: string | null
   course_id: string
   course_module_id: string
@@ -1765,6 +1770,11 @@ export type Chapter = {
   id: string
   name: string
   opens_at?: string | null
+  /**
+   * Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+   * in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+   */
+  unlock_points_percentage_override?: number | null
   updated_at: string
 }
 
@@ -1782,13 +1792,37 @@ export type ChapterLockStatusActionPayload = {
 
 export type ChapterLockingStatus = "unlocked" | "completed_and_locked" | "not_unlocked_yet"
 
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export type ChapterRequirements = {
+  /**
+   * 1–100.
+   */
+  exercises_attempted_percentage?: number | null
+  /**
+   * 1–100; chapters can override it with their completion override.
+   */
+  points_percentage?: number | null
+}
+
 export type ChapterScore = DatabaseChapter & {
   score_given: number
   score_total: number
 }
 
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export type ChapterUnlockRule = "lock_previous" | "points_in_previous"
+
 export type ChapterUpdate = {
   color?: string | null
+  completion_points_percentage_override?: number | null
   /**
    * CHANGE TO NON NULL WHEN FRONTEND MODULE EDITING IMPLEMENTED
    */
@@ -1797,6 +1831,7 @@ export type ChapterUpdate = {
   front_page_id?: string | null
   name: string
   opens_at?: string | null
+  unlock_points_percentage_override?: number | null
 }
 
 export type ChatbotChatStreamEvent =
@@ -2285,7 +2320,8 @@ export type CompletionRegistrationLink = {
 }
 
 /**
- * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact
+ * counts over the whole module, or percentages per chapter when `per_chapter` is set.
  */
 export type CompletionRequirements = {
   /**
@@ -2294,6 +2330,7 @@ export type CompletionRequirements = {
   course_module_id: string
   number_of_exercises_attempted_treshold?: number | null
   number_of_points_treshold?: number | null
+  per_chapter?: ChapterRequirements | null
 }
 
 export type ConsentData = {
@@ -2459,6 +2496,7 @@ export type Course = {
   base_module_completion_requires_n_submodule_completions: number
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
+  chapter_unlock_rule: ChapterUnlockRule
   cheater_detection_enabled: boolean
   closed_additional_message?: string | null
   closed_at?: string | null
@@ -3121,6 +3159,11 @@ export type CourseModelSolutionSettings = {
  */
 export type CourseModule = {
   certification_enabled: boolean
+  /**
+   * Percentage of a chapter's points a student needs before the chapters after it open (or
+   * before they may lock it); `None` means no points requirement. Chapters can override it.
+   */
+  chapter_unlock_points_percentage?: number | null
   completion_policy: CompletionPolicy
   /**
    * If set, use this link rather than the default one when registering course completions.
@@ -4470,6 +4513,11 @@ export type DatabaseChapter = {
   chapter_image_path?: string | null
   chapter_number: number
   color?: string | null
+  /**
+   * Percentage of this chapter's points needed for a per-chapter module's completion, in place
+   * of the module's; 0 exempts the chapter from both per-chapter requirements.
+   */
+  completion_points_percentage_override?: number | null
   copied_from?: string | null
   course_id: string
   course_module_id: string
@@ -4480,6 +4528,11 @@ export type DatabaseChapter = {
   id: string
   name: string
   opens_at?: string | null
+  /**
+   * Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+   * in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+   */
+  unlock_points_percentage_override?: number | null
   updated_at: string
 }
 
@@ -6906,6 +6959,7 @@ export type NeverEnteredCompletion = {
 export type NewChapter = {
   chapter_number: number
   color?: string | null
+  completion_points_percentage_override?: number | null
   course_id: string
   /**
    * If undefined when creating a chapter, will use the course default one.
@@ -6916,6 +6970,7 @@ export type NewChapter = {
   front_page_id?: string | null
   name: string
   opens_at?: string | null
+  unlock_points_percentage_override?: number | null
 }
 
 export type NewChatbotConf = {
@@ -9268,6 +9323,10 @@ export type UserChapterLockingStatus = {
   created_at: string
   deleted_at?: string | null
   id: string
+  /**
+   * Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+   */
+  locked_by_teacher: boolean
   status: ChapterLockingStatus
   updated_at: string
   user_id: string

@@ -1569,6 +1569,27 @@
           "disallowed_markup"
         ]
       },
+      "ChapterRequirements": {
+        "type": "object",
+        "description": "Requirements every chapter with exercises must meet, as percentages of that chapter.\n\nModule-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or\nexercises are added; a per-chapter percentage stays contained to its chapter, so it is easier\nfor the teacher to reason about.",
+        "properties": {
+          "exercises_attempted_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1–100."
+          },
+          "points_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1–100; chapters can override it with their completion override."
+          }
+        }
+      },
+      "ChapterUnlockRule": {
+        "type": "string",
+        "description": "How chapters open for students when `chapter_locking_enabled` is on.",
+        "enum": ["lock_previous", "points_in_previous"]
+      },
       "ChartSpecGenerationRequest": {
         "type": "object",
         "required": ["prompt"],
@@ -2164,7 +2185,7 @@
       },
       "CompletionRequirements": {
         "type": "object",
-        "description": "Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.",
+        "description": "Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact\ncounts over the whole module, or percentages per chapter when `per_chapter` is set.",
         "required": ["course_module_id"],
         "properties": {
           "course_module_id": {
@@ -2179,6 +2200,17 @@
           "number_of_points_treshold": {
             "type": ["integer", "null"],
             "format": "int32"
+          },
+          "per_chapter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRequirements",
+                "description": "Set for [`RequirementScope::PerChapter`], which leaves the module-wide thresholds unset.\nOmitted when unset so stored snapshots of overall modules keep their digests."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2254,7 +2286,8 @@
           "flagged_answers_skip_manual_review_and_allow_retry",
           "chapter_locking_enabled",
           "cheater_detection_enabled",
-          "ai_policy"
+          "ai_policy",
+          "chapter_unlock_rule"
         ],
         "properties": {
           "ai_policy": {
@@ -2272,6 +2305,9 @@
           },
           "chapter_locking_enabled": {
             "type": "boolean"
+          },
+          "chapter_unlock_rule": {
+            "$ref": "#/components/schemas/ChapterUnlockRule"
           },
           "cheater_detection_enabled": {
             "type": "boolean"
@@ -2456,6 +2492,11 @@
           "certification_enabled": {
             "type": "boolean"
           },
+          "chapter_unlock_points_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Percentage of a chapter's points a student needs before the chapters after it open (or\nbefore they may lock it); `None` means no points requirement. Chapters can override it."
+          },
           "completion_policy": {
             "$ref": "#/components/schemas/CompletionPolicy"
           },
@@ -2540,6 +2581,11 @@
           "color": {
             "type": ["string", "null"]
           },
+          "completion_points_percentage_override": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Percentage of this chapter's points needed for a per-chapter module's completion, in place\nof the module's; 0 exempts the chapter from both per-chapter requirements."
+          },
           "copied_from": {
             "type": ["string", "null"],
             "format": "uuid"
@@ -2578,6 +2624,11 @@
           "opens_at": {
             "type": ["string", "null"],
             "format": "date-time"
+          },
+          "unlock_points_percentage_override": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Percentage of this chapter's points needed to open the chapters after it (or to lock it),\nin place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement."
           },
           "updated_at": {
             "type": "string",

@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT e.id AS exercise_id,\n  e.name AS exercise_name,\n  c.chapter_number,\n  c.name AS chapter_name\nFROM exercises e\n  JOIN chapters c ON c.id = e.chapter_id\n  AND c.deleted_at IS NULL\n  JOIN courses co ON co.id = e.course_id\nWHERE e.course_id = $1\n  AND e.deleted_at IS NULL\n  AND e.teacher_reviews_answer_after_locking\n  AND co.chapter_locking_enabled\n  AND (\n    co.chapter_unlock_rule = 'points_in_previous'\n    OR EXISTS (\n      SELECT 1\n      FROM chapters rc\n        JOIN course_modules cm ON cm.id = rc.course_module_id\n      WHERE rc.course_id = $1\n        AND rc.deleted_at IS NULL\n        AND COALESCE(\n          rc.unlock_points_percentage_override,\n          cm.chapter_unlock_points_percentage\n        ) > 0\n    )\n  )\nORDER BY c.chapter_number,\n  e.order_number,\n  e.name\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exercise_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "chapter_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "chapter_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "chapter_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "387166007cfdc58ef669a7d8a6bd2f4b24046bcb98d0373213c92e013ad26367"
+}

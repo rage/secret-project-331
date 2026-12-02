@@ -671,17 +671,14 @@ fn merge_modules_with_metrics(
                 && !*answered_module_end_questions
                 && if let Some(req) = requirements
                     && let Some(u_m) = user_metrics
+                    && (CompletionMethod::ByExam == completion_method
+                        || CompletionMethod::ByRequirements == completion_method)
                 {
-                    // if exam is required, has the user passed it?
-                    if CompletionMethod::ByExam == completion_method && !has_passed_course_exam {
-                        false
-                    } else {
-                        // does the user meet the exercise requirements to pass?
-                        u_m.score_given.unwrap_or(0_f32)
-                            >= req.number_of_points_treshold.unwrap_or(0_i32) as f32
-                            && u_m.attempted_exercises.unwrap_or(0)
-                                >= req.number_of_exercises_attempted_treshold.unwrap_or(0) as i64
-                    }
+                    // does the user meet the exercise requirements to pass?
+                    u_m.score_given.unwrap_or(0_f32)
+                        >= req.number_of_points_treshold.unwrap_or(0_i32) as f32
+                        && u_m.attempted_exercises.unwrap_or(0)
+                            >= req.number_of_exercises_attempted_treshold.unwrap_or(0) as i64
                 } else {
                     false
                 };

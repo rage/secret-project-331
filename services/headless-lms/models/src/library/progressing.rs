@@ -578,7 +578,6 @@ pub async fn add_manual_completions(
     course_instance: &CourseInstance,
     manual_completion_request: &TeacherManualCompletionRequest,
 ) -> ModelResult<()> {
-    // check that user has answered end questionnaire
     let course_module =
         course_modules::get_by_id(conn, manual_completion_request.course_module_id).await?;
     if course_module.course_id != course_instance.course_id {
@@ -714,7 +713,6 @@ pub async fn get_manual_completion_result_preview(
     course_instance: &CourseInstance,
     manual_completion_request: &TeacherManualCompletionRequest,
 ) -> ModelResult<ManualCompletionPreview> {
-    // maybe check end questions status?
     let course_module =
         course_modules::get_by_id(conn, manual_completion_request.course_module_id).await?;
     if course_module.course_id != course_instance.course_id {

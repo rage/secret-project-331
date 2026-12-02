@@ -1,5 +1,3 @@
-CREATE TYPE end_question_type AS ENUM ('free-text', 'select', 'multi-select');
-
 CREATE TABLE course_module_ending_questions (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
@@ -9,7 +7,6 @@ CREATE TABLE course_module_ending_questions (
   question_serial_number INTEGER NOT NULL,
   question_text VARCHAR(255) NOT NULL,
   question_free_text_instruction VARCHAR(255),
-  --question_type end_question_type NOT NULL,
   select_labels TEXT ARRAY,
   multi_select_labels TEXT ARRAY,
   UNIQUE NULLS NOT DISTINCT (course_id, question_serial_number)
@@ -50,7 +47,8 @@ CREATE TABLE course_module_ending_questions_answers (
   course_module_id UUID NOT NULL REFERENCES course_modules(id),
   answer_text_value TEXT,
   answer_select_value VARCHAR(255),
-  answer_multi_select_value TEXT ARRAY
+  answer_multi_select_value TEXT ARRAY,
+  UNIQUE NULLS NOT DISTINCT (user_id, question_id, deleted_at)
 );
 
 CREATE TRIGGER set_timestamp BEFORE

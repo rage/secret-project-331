@@ -50,9 +50,26 @@ pub async fn insert(
     course_module_id: &Uuid,
     input: &NewCourseModuleEndingQuestionsAnswer,
 ) -> ModelResult<CourseModuleEndingQuestionsAnswer> {
-    // todo validate!!!!!
-    // check that the answer fields are not null based on
-    // what the questions were
+    let question =
+        crate::course_module_ending_questions::get_by_id(conn, &input.question_id).await?;
+
+    // check that:
+    // if the question has select labels, the answer has a select value, and vice versa.
+    let valid = (input.answer_select_value.is_some() != question.select_labels.is_none())
+    // the same for multible select values
+        && (input.answer_multi_select_value.is_some() != question.multi_select_labels.is_none())
+        // if the question has no select or multi select labels, then the answer
+        // text value has to be some
+        && (question.select_labels.is_none()
+            && question.multi_select_labels.is_none()
+            && input.answer_text_value.is_some());
+
+    if !valid {
+        return Err(model_err!(
+            InvalidRequest,
+            "The fields for the end question don't match the answer fields in the request."
+        ));
+    }
 
     let res = sqlx::query_as!(
         CourseModuleEndingQuestionsAnswer,
@@ -157,21 +174,29 @@ RETURNING *
 }
  */
 
+/// Check whether this module requires end questions to be answered,
+/// and if yes, if the user has answered
+/// Outputs:
+///     True if no end questions required
+///     True if end questions are required AND answered by user
+///     False if end questions are required AND NOT answered by user.
 pub async fn user_has_answered_all_questions_for_module_id(
     conn: &mut PgConnection,
     course_module_id: &Uuid,
     course_id: &Uuid,
     user_id: &Uuid,
 ) -> ModelResult<bool> {
-    // todo verify if works
-    // todo if more answers than questions
+    // the user is allowed to answer the end questions only once and it happens in
+    // a transaction, so the n of answers should always be 0 or the n on questions
     let res = sqlx::query!(
         r#"
-SELECT COUNT(questions) = COUNT(user_answers) AS has_answered
+SELECT (COUNT(required = true) = 0 OR COUNT(questions) = COUNT(user_answers)) AS has_answered
 FROM (
     SELECT DISTINCT q.id AS questions,
-      a.question_id AS user_answers
+      a.question_id AS user_answers,
+      cm.ending_questions_required AS required
     FROM course_module_ending_questions AS q
+      LEFT JOIN course_modules AS cm ON cm.id = $3
       LEFT JOIN course_module_ending_questions_answers AS a ON a.question_id = q.id
       AND a.user_id = $1
       AND a.course_module_id = $3
@@ -179,6 +204,7 @@ FROM (
       OR q.course_id IS NULL
       AND q.deleted_at IS NULL
       AND a.deleted_at IS NULL
+      AND cm.deleted_at IS NULL
   )
         "#,
         user_id,
@@ -196,26 +222,25 @@ pub async fn user_has_answered_all_questions_for_course_indexed_by_module_id(
     course_id: &Uuid,
     user_id: &Uuid,
 ) -> ModelResult<HashMap<Uuid, bool>> {
-    // todo this is bad and only a placeholder
     let res = sqlx::query!(
         r#"
-SELECT COUNT( DISTINCT a.question_id) = COUNT(DISTINCT q.id) AS lol, cm.id AS cm_id  FROM
-course_modules AS cm
-FULL OUTER JOIN
-(
-	SELECT q.id FROM course_module_ending_questions AS q
-	WHERE q.course_id = $1
-	OR q.course_id IS NULL
-) AS q ON TRUE
-FULL OUTER JOIN
-(
-	SELECT a.question_id, a.course_module_id FROM course_module_ending_questions_answers AS a
-	WHERE a.user_id = $2
-) AS a ON TRUE
+SELECT COUNT(DISTINCT a.question_id) = COUNT(DISTINCT q.id) AS has_answered,
+  cm.id AS cm_id
+FROM course_modules AS cm
+  FULL OUTER JOIN (
+    SELECT q.id
+    FROM course_module_ending_questions AS q
+    WHERE q.course_id = $1
+      OR q.course_id IS NULL
+  ) AS q ON TRUE
+  FULL OUTER JOIN (
+    SELECT a.question_id,
+      a.course_module_id
+    FROM course_module_ending_questions_answers AS a
+    WHERE a.user_id = $2
+  ) AS a ON a.course_module_id = cm.id
 WHERE cm.course_id = $1
-	AND cm.id = a.course_module_id
-GROUP BY cm_id
-
+GROUP BY cm.id
         "#,
         course_id,
         user_id
@@ -223,7 +248,7 @@ GROUP BY cm_id
     .fetch_all(&mut *conn)
     .await?
     .iter()
-    .map(|x| (x.cm_id, x.lol.unwrap_or(false)))
+    .map(|x| (x.cm_id, x.has_answered.unwrap_or(false)))
     .collect::<HashMap<Uuid, bool>>();
     Ok(res)
 }

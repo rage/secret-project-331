@@ -22,6 +22,54 @@ pub struct CourseModuleEndingQuestion {
     pub multi_select_labels: Option<Vec<String>>,
 }
 
+pub async fn insert(
+    conn: &mut PgConnection,
+    question: &CourseModuleEndingQuestion,
+) -> ModelResult<CourseModuleEndingQuestion> {
+    let res = sqlx::query_as!(
+        CourseModuleEndingQuestion,
+        r#"
+INSERT INTO course_module_ending_questions (
+    question_text,
+    question_serial_number,
+    select_labels,
+    multi_select_labels,
+    question_free_text_instruction
+  )
+VALUES ($1, $2, $3, $4, $5)
+RETURNING *
+        "#,
+        question.question_text,
+        question.question_serial_number,
+        question.select_labels.as_deref(),
+        question.multi_select_labels.as_deref(),
+        question.question_free_text_instruction
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(res)
+}
+
+pub async fn get_by_id(
+    conn: &mut PgConnection,
+    course_id: &Uuid,
+) -> ModelResult<CourseModuleEndingQuestion> {
+    let res = sqlx::query_as!(
+        CourseModuleEndingQuestion,
+        r#"
+SELECT *
+FROM course_module_ending_questions
+WHERE id = $1
+    AND deleted_at IS NULL
+        "#,
+        course_id,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_by_course_id(
     conn: &mut PgConnection,
     course_id: &Uuid,

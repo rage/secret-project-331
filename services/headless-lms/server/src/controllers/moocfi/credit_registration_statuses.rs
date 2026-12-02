@@ -76,20 +76,23 @@ pub async fn get_credit_registration_statuses(
 ) -> ControllerResult<HttpResponse> {
     let token = skip_authorize();
     let Some(handoff_secret) = &app_conf.moocfi_configuration.handoff_secret else {
-        return token.authorized_ok(refusal(StatusCode::SERVICE_UNAVAILABLE, "not_configured"));
+        return token.authorized_ok(super::refusal(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "not_configured",
+        ));
     };
     if !super::is_authorized(&request, handoff_secret) {
-        return token.authorized_ok(refusal(StatusCode::UNAUTHORIZED, "unauthorized"));
+        return token.authorized_ok(super::refusal(StatusCode::UNAUTHORIZED, "unauthorized"));
     }
     if let Err(retry_after) = STATUS_LIMITS.check_key(String::new()) {
-        return token.authorized_ok(rate_limited(Some(retry_after)));
+        return token.authorized_ok(super::rate_limited(Some(retry_after)));
     }
     if super::is_over_global_cap() {
-        return token.authorized_ok(rate_limited(None));
+        return token.authorized_ok(super::rate_limited(None));
     }
     let moocfi_completion_ids = &payload.moocfi_completion_ids;
     if !(1..=MAX_COMPLETIONS_PER_REQUEST).contains(&moocfi_completion_ids.len()) {
-        return token.authorized_ok(refusal(StatusCode::BAD_REQUEST, "invalid_request"));
+        return token.authorized_ok(super::refusal(StatusCode::BAD_REQUEST, "invalid_request"));
     }
 
     let mut conn = pool.acquire().await?;
@@ -122,22 +125,6 @@ pub async fn get_credit_registration_statuses(
     }
 
     token.authorized_ok(HttpResponse::Ok().json(CreditRegistrationStatuses { completions }))
-}
-
-/// A refused request, logged under `kind`, which the body's `type` repeats.
-fn refusal(status: StatusCode, kind: &'static str) -> HttpResponse {
-    warn!(
-        outcome = kind,
-        "Refused a mooc.fi credit registration status request"
-    );
-    HttpResponse::build(status).json(serde_json::json!({ "type": kind }))
-}
-
-fn rate_limited(retry_after: Option<std::time::Duration>) -> HttpResponse {
-    super::with_retry_after(
-        refusal(StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
-        retry_after,
-    )
 }
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {

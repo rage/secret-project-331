@@ -86,7 +86,7 @@ impl StudentFacingCreditRegistrationStatus {
         state: CreditRegistrationState,
         prerequisite_met: bool,
     ) -> Self {
-        if state == CreditRegistrationState::CheckingEnrolment && !prerequisite_met {
+        if is_held_for_prerequisite(state, prerequisite_met) {
             Self::WaitingForPrerequisite
         } else {
             self
@@ -155,6 +155,11 @@ impl StageMatch {
         }
         matched
     }
+}
+
+/// Whether a row is held in `checking_enrolment` until its prerequisite code is registered.
+pub fn is_held_for_prerequisite(state: CreditRegistrationState, prerequisite_met: bool) -> bool {
+    state == CreditRegistrationState::CheckingEnrolment && !prerequisite_met
 }
 
 #[cfg(test)]

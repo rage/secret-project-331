@@ -10,6 +10,7 @@ use crate::external_credit_target_codes::{self, ExternalCreditTargetCode, Extern
 use crate::external_credit_targets;
 use crate::library::credit_registration::PendingPreconditions;
 use crate::library::credit_registration::moocfi_grade::parse_moocfi_grade;
+use crate::library::credit_registration::student_facing_status::is_held_for_prerequisite;
 use crate::library::credit_registration::timeline::TimelineStep;
 use crate::prelude::*;
 
@@ -499,9 +500,9 @@ impl ExternalCompletionTimelineStatus {
     /// The prerequisite code's course code while the row is held in `checking_enrolment` until
     /// that code is registered; the timeline shows such a row as sending.
     pub fn waits_for_uh_course_code(&self) -> Option<&str> {
-        (self.state == Some(CreditRegistrationState::CheckingEnrolment) && !self.prerequisite_met)
-            .then_some(self.prerequisite_uh_course_code.as_deref())
-            .flatten()
+        self.state
+            .filter(|state| is_held_for_prerequisite(*state, self.prerequisite_met))
+            .and(self.prerequisite_uh_course_code.as_deref())
     }
 }
 
@@ -551,7 +552,7 @@ FROM external_completions ec
   LEFT JOIN LATERAL (
     SELECT latest.*
     FROM credit_registrations latest
-    WHERE latest.external_completion_id = ec.id
+    WHERE latest.subject_id = ec.id
       AND latest.deleted_at IS NULL
       AND latest.superseded_by_id IS NULL
     ORDER BY latest.attempt_number DESC

@@ -519,9 +519,10 @@ SELECT ec.moocfi_completion_id,
   ec.created_at,
   TRIM(COALESCE(cr.uh_course_code, code.uh_course_code)) AS "uh_course_code!",
   cr.id AS "credit_registration_id?",
-  cr.state AS "state?: CreditRegistrationState",
+  cr.state AS "state?",
   e.subject_id IS NOT NULL AS "is_registrable!",
-  t.enabled_at IS NOT NULL AS "is_target_enabled!",
+  t.enabled_at IS NOT NULL
+  AND t.deleted_at IS NULL AS "is_target_enabled!",
   COALESCE(cr.selected_enrolment_id IS NOT NULL, FALSE) AS "enrolment_resolved!",
   -- Without a ledger row, the fallbacks restate credit_registration_preconditions; keep them in step.
   COALESCE(
@@ -543,8 +544,11 @@ SELECT ec.moocfi_completion_id,
   COALESCE(p.prerequisite_met, TRUE) AS "prerequisite_met!",
   prerequisite.uh_course_code AS "prerequisite_uh_course_code?"
 FROM external_completions ec
+  -- Deleted codes and targets are joined still: their completions are withdrawn and reported as
+  -- not registering, where leaving them out would read on mooc.fi as not started.
   JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id
   LEFT JOIN external_credit_target_codes prerequisite ON prerequisite.id = code.prerequisite_code_id
+  AND prerequisite.deleted_at IS NULL
   JOIN external_credit_targets t ON t.id = ec.external_credit_target_id
   LEFT JOIN credit_registration_eligible_completions e ON e.subject_id = ec.id
   LEFT JOIN verified_student_numbers vsn ON vsn.user_id = ec.user_id

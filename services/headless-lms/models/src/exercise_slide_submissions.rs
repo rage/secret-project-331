@@ -1121,6 +1121,56 @@ SELECT counts.*, exercises.name exercise_name
 
 /// The user's tries used on each slide of the exercise. A submission whose grading failed uses no
 /// try: an exercise service reports a failure only when it could not grade the answer at all.
+/// [`get_exercise_slide_submission_counts_for_exercise_user`] for many exercises at once: counts
+/// by slide id, by exercise id. Exercises without counted submissions are left out.
+pub async fn get_exercise_slide_submission_counts_for_exercises_user(
+    conn: &mut PgConnection,
+    exercise_ids: &[Uuid],
+    course_id_or_exam_id: CourseOrExamId,
+    user_id: Uuid,
+) -> ModelResult<HashMap<Uuid, HashMap<Uuid, i64>>> {
+    let ci_id_or_e_id = match course_id_or_exam_id {
+        CourseOrExamId::Course(id) => id,
+        CourseOrExamId::Exam(id) => id,
+    };
+    let rows = sqlx::query!(
+        r#"
+SELECT ess.exercise_id,
+  ess.exercise_slide_id,
+  COUNT(*) as count
+FROM exercise_slide_submissions AS ess
+WHERE ess.exercise_id = ANY($1)
+  AND (ess.course_id = $2 OR ess.exam_id = $2)
+  AND ess.user_id = $3
+  AND ess.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM exercise_task_submissions AS ets
+      JOIN exercise_task_gradings AS etg ON etg.id = ets.exercise_task_grading_id
+    WHERE ets.exercise_slide_submission_id = ess.id
+      AND ets.deleted_at IS NULL
+      AND etg.deleted_at IS NULL
+      AND etg.grading_progress = 'failed'
+  )
+GROUP BY ess.exercise_id,
+  ess.exercise_slide_id;
+    "#,
+        exercise_ids,
+        ci_id_or_e_id,
+        user_id
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut counts: HashMap<Uuid, HashMap<Uuid, i64>> = HashMap::new();
+    for row in rows {
+        counts
+            .entry(row.exercise_id)
+            .or_default()
+            .insert(row.exercise_slide_id, row.count.unwrap_or(0));
+    }
+    Ok(counts)
+}
+
 pub async fn get_exercise_slide_submission_counts_for_exercise_user(
     conn: &mut PgConnection,
     exercise_id: Uuid,

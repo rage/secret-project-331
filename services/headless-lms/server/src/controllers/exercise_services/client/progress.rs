@@ -1,8 +1,7 @@
 use super::*;
 
 /// The user's progress on an exercise of the given course, with `state` their exercise state
-/// (absent when they have never touched the exercise). Reads the submission counts only for an
-/// exercise that limits tries.
+/// (absent when they have never touched the exercise).
 pub(super) async fn exercise_progress(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -10,79 +9,154 @@ pub(super) async fn exercise_progress(
     course: &models::courses::Course,
     state: Option<&UserExerciseState>,
 ) -> models::ModelResult<api::ExerciseProgress> {
-    let course_id = course.id;
-    let pending_teacher_review = pending_teacher_review(
-        course.chapter_locking_enabled && exercise.teacher_reviews_answer_after_locking,
-        state,
-    );
-    let may_be_out_of_tries =
-        !has_received_full_points(state.and_then(|s| s.score_given), exercise.score_maximum)
-            && !is_being_graded(state)
-            && !is_in_peer_or_self_review(state)
-            && pending_teacher_review.is_none();
-    let (try_counts, is_out_of_tries) = match exercise.try_limit() {
-        Some(max) => {
-            let submission_counts = models::exercise_slide_submissions::get_exercise_slide_submission_counts_for_exercise_user(
+    let reads = ProgressReads::load(conn, user_id, course.id, [(exercise, state)]).await?;
+    Ok(reads.exercise_progress(exercise, course, state))
+}
+
+/// The rows a user's exercise progress is derived from besides their exercise states, read for many
+/// exercises in a fixed number of queries.
+pub(super) struct ProgressReads {
+    /// Counted slide submissions by slide id, by exercise id; read only for exercises that limit
+    /// tries.
+    submission_counts: HashMap<Uuid, HashMap<Uuid, i64>>,
+    /// Read only for exercises that limit tries.
+    slide_ids: HashMap<Uuid, Vec<Uuid>>,
+    /// Read only for exercises the user has attempted.
+    teacher_decisions: HashMap<Uuid, models::teacher_grading_decisions::TeacherGradingDecision>,
+}
+
+impl ProgressReads {
+    /// Reads what the progress of `exercises`, each with the user's state on it, needs. Progress can
+    /// then be derived for those exercises only.
+    pub(super) async fn load<'a>(
+        conn: &mut PgConnection,
+        user_id: Uuid,
+        course_id: Uuid,
+        exercises: impl IntoIterator<
+            Item = (
+                &'a models::exercises::Exercise,
+                Option<&'a UserExerciseState>,
+            ),
+        >,
+    ) -> models::ModelResult<Self> {
+        let mut try_limited_ids = Vec::new();
+        let mut attempted_ids = Vec::new();
+        for (exercise, state) in exercises {
+            if exercise.try_limit().is_some() {
+                try_limited_ids.push(exercise.id);
+            }
+            if state.is_some_and(|s| s.activity_progress != ActivityProgress::Initialized) {
+                attempted_ids.push(exercise.id);
+            }
+        }
+        let mut reads = Self {
+            submission_counts: HashMap::new(),
+            slide_ids: HashMap::new(),
+            teacher_decisions: HashMap::new(),
+        };
+        if !try_limited_ids.is_empty() {
+            reads.submission_counts = models::exercise_slide_submissions::get_exercise_slide_submission_counts_for_exercises_user(
                 conn,
-                exercise.id,
+                &try_limited_ids,
                 CourseOrExamId::Course(course_id),
                 user_id,
             )
             .await?;
-            // A user who has no slide selected has not submitted to any.
-            let used = state
-                .and_then(|s| s.selected_exercise_slide_id)
-                .and_then(|slide_id| submission_counts.get(&slide_id).copied())
-                .unwrap_or(0);
-            let try_counts = TryCounts {
-                max: i32::try_from(max).unwrap_or(i32::MAX),
-                left: i32::try_from((max - used).max(0)).unwrap_or_default(),
-            };
-            let is_out_of_tries = may_be_out_of_tries
-                && domain::exercises::is_out_of_tries_given(
+            for slide in
+                models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, &try_limited_ids)
+                    .await?
+            {
+                reads
+                    .slide_ids
+                    .entry(slide.exercise_id)
+                    .or_default()
+                    .push(slide.id);
+            }
+        }
+        if !attempted_ids.is_empty() {
+            reads.teacher_decisions =
+                models::teacher_grading_decisions::get_latest_grading_decisions_still_addressed_to_student(
                     conn,
-                    exercise.id,
-                    max,
-                    &submission_counts,
+                    user_id,
+                    &attempted_ids,
                 )
                 .await?;
-            (Some(try_counts), is_out_of_tries)
         }
-        None => (None, false),
-    };
-    let mut progress = derive_exercise_progress(
-        exercise.id,
-        exercise.score_maximum,
-        state,
-        is_out_of_tries,
-        try_counts,
-        pending_teacher_review,
-    );
-    if state.is_some_and(|s| s.activity_progress != ActivityProgress::Initialized) {
-        progress.teacher_review = teacher_review(conn, user_id, exercise.id).await?;
+        Ok(reads)
     }
-    Ok(progress)
+
+    /// The user's progress on `exercise`, one of the exercises these reads were loaded for.
+    pub(super) fn exercise_progress(
+        &self,
+        exercise: &models::exercises::Exercise,
+        course: &models::courses::Course,
+        state: Option<&UserExerciseState>,
+    ) -> api::ExerciseProgress {
+        let pending_teacher_review = pending_teacher_review(
+            course.chapter_locking_enabled && exercise.teacher_reviews_answer_after_locking,
+            state,
+        );
+        let may_be_out_of_tries =
+            !has_received_full_points(state.and_then(|s| s.score_given), exercise.score_maximum)
+                && !is_being_graded(state)
+                && !is_in_peer_or_self_review(state)
+                && pending_teacher_review.is_none();
+        let (try_counts, is_out_of_tries) = match exercise.try_limit() {
+            Some(max) => {
+                let no_submissions = HashMap::new();
+                let submission_counts = self
+                    .submission_counts
+                    .get(&exercise.id)
+                    .unwrap_or(&no_submissions);
+                // A user who has no slide selected has not submitted to any.
+                let used = state
+                    .and_then(|s| s.selected_exercise_slide_id)
+                    .and_then(|slide_id| submission_counts.get(&slide_id).copied())
+                    .unwrap_or(0);
+                let try_counts = TryCounts {
+                    max: i32::try_from(max).unwrap_or(i32::MAX),
+                    left: i32::try_from((max - used).max(0)).unwrap_or_default(),
+                };
+                let is_out_of_tries = may_be_out_of_tries
+                    && domain::exercises::is_out_of_tries_on_slides(
+                        self.slide_ids
+                            .get(&exercise.id)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                        max,
+                        submission_counts,
+                    );
+                (Some(try_counts), is_out_of_tries)
+            }
+            None => (None, false),
+        };
+        let mut progress = derive_exercise_progress(
+            exercise.id,
+            exercise.score_maximum,
+            state,
+            is_out_of_tries,
+            try_counts,
+            pending_teacher_review,
+        );
+        if state.is_some_and(|s| s.activity_progress != ActivityProgress::Initialized) {
+            progress.teacher_review = self
+                .teacher_decisions
+                .get(&exercise.id)
+                .and_then(to_api_teacher_review);
+        }
+        progress
+    }
 }
 
-/// The teacher's grading the course material shows the user for their current answer.
-async fn teacher_review(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    exercise_id: Uuid,
-) -> models::ModelResult<Option<api::TeacherReview>> {
+/// The teacher's grading the course material shows the user for their current answer, given the
+/// latest decision still addressed to them.
+fn to_api_teacher_review(
+    decision: &models::teacher_grading_decisions::TeacherGradingDecision,
+) -> Option<api::TeacherReview> {
     use models::teacher_grading_decisions::TeacherDecisionType as Db;
-    let Some(decision) = models::teacher_grading_decisions::try_to_get_latest_grading_decision_still_addressed_to_student(
-        conn,
-        user_id,
-        exercise_id,
-    )
-    .await?
-    else {
-        return Ok(None);
-    };
     let api_decision = match decision.teacher_decision {
         // The course material shows no decision for full points either.
-        Db::FullPoints => return Ok(None),
+        Db::FullPoints => return None,
         Db::ZeroPoints => api::TeacherDecision::ZeroPoints,
         Db::CustomPoints => api::TeacherDecision::CustomPoints,
         Db::SuspectedPlagiarism => api::TeacherDecision::SuspectedPlagiarism,
@@ -92,14 +166,14 @@ async fn teacher_review(
         Db::Other => api::TeacherDecision::Other,
     };
     if decision.hidden == Some(true) {
-        return Ok(None);
+        return None;
     }
-    Ok(Some(api::TeacherReview {
+    Some(api::TeacherReview {
         decision: api_decision,
         score_given: decision.score_given,
-        justification: decision.justification,
+        justification: decision.justification.clone(),
         created_at: decision.created_at,
-    }))
+    })
 }
 
 /// The client form of an answer's review stage; `None` while the user can still answer.
@@ -291,25 +365,30 @@ pub(super) async fn get_course_progress(
     let capable_exercise_ids =
         client_capable_exercise_ids(&mut conn, &chaptered_exercise_ids, &capable_slugs).await?;
 
+    let served_exercises: Vec<(&models::exercises::Exercise, Uuid)> = course_exercises
+        .iter()
+        .filter(|exercise| capable_exercise_ids.contains(&exercise.id))
+        .filter_map(|exercise| Some((exercise, exercise.chapter_id?)))
+        .collect();
+    let reads = ProgressReads::load(
+        &mut conn,
+        user.id,
+        course.id,
+        served_exercises
+            .iter()
+            .map(|(exercise, _)| (*exercise, state_by_exercise.get(&exercise.id).copied())),
+    )
+    .await?;
+
     let mut exercises = Vec::new();
     let mut closed_chapter_exercises: HashMap<Uuid, Vec<api::ExerciseProgress>> = HashMap::new();
-    for exercise in course_exercises {
-        let Some(chapter_id) = exercise.chapter_id else {
-            continue;
-        };
-        if !capable_exercise_ids.contains(&exercise.id) {
-            continue;
-        }
-        let is_open = chapters.open.contains_key(&chapter_id);
-        let progress = exercise_progress(
-            &mut conn,
-            user.id,
-            &exercise,
+    for (exercise, chapter_id) in served_exercises {
+        let progress = reads.exercise_progress(
+            exercise,
             &course,
             state_by_exercise.get(&exercise.id).copied(),
-        )
-        .await?;
-        if is_open {
+        );
+        if chapters.open.contains_key(&chapter_id) {
             exercises.push(progress);
         } else {
             closed_chapter_exercises

@@ -424,7 +424,7 @@ async fn get_course_exercises(
         .into_iter()
         .map(|page| (page.id, page.url_path))
         .collect();
-    let mut open_chapter_exercises: Vec<_> =
+    let open_chapter_exercises: Vec<_> =
         models::exercises::get_exercises_by_course_id(&mut conn, course.id)
             .await?
             .into_iter()
@@ -434,54 +434,176 @@ async fn get_course_exercises(
                     .unwrap_or_default()
             })
             .collect();
-    sort_in_material_order(
-        &mut open_chapter_exercises,
-        &open_chapters,
-        &page_order_numbers,
-    );
-    for open_exercise in open_chapter_exercises {
-        let (slide, _) = models::exercises::get_or_select_exercise_slide(
-            &mut conn,
-            Some(user.id),
-            &open_exercise,
-            models_requests::fetch_service_info,
-            file_store.as_ref(),
-            app_conf.as_ref(),
-        )
-        .await?;
-        // The per-user "reveal once solved" gate lives in `get_exercise`, so this list view
-        // never reveals model solutions.
-        let tasks = client_tasks_from_slide(slide.exercise_tasks, &capable_slugs, false);
-        if !tasks.is_empty() {
-            let chapter = open_exercise
-                .chapter_id
-                .and_then(|id| open_chapters.get(&id));
-            let deadline = open_exercise.effective_deadline(chapter.and_then(|c| c.deadline));
-            slides.push(api::ExerciseSlide {
-                slide_id: slide.id,
-                exercise_id: open_exercise.id,
-                course_id: course.id,
-                exam_id: None,
-                exercise_name: open_exercise.name,
-                exercise_order_number: open_exercise.order_number,
-                deadline,
-                tasks,
-                page_url: page_url_paths
-                    .get(&open_exercise.page_id)
-                    .and_then(|url_path| {
-                        course_page_url(
-                            &app_conf.base_url,
-                            &organization.slug,
-                            &course.slug,
-                            url_path,
-                        )
-                    }),
-                chapter: chapter.map(|c| exercise_chapter(c, &locking_statuses)),
-            });
+    let open_exercise_ids: Vec<Uuid> = open_chapter_exercises.iter().map(|e| e.id).collect();
+    let capable_exercise_ids =
+        client_capable_exercise_ids(&mut conn, &open_exercise_ids, &capable_slugs).await?;
+    let mut exercises: Vec<_> = open_chapter_exercises
+        .into_iter()
+        .filter(|e| capable_exercise_ids.contains(&e.id))
+        .collect();
+    sort_in_material_order(&mut exercises, &open_chapters, &page_order_numbers);
+    let mut user_slides = user_course_exercise_slides(
+        &mut conn,
+        user.id,
+        course.id,
+        &exercises,
+        &capable_slugs,
+        file_store.as_ref(),
+        app_conf.as_ref(),
+    )
+    .await?;
+    for exercise in exercises {
+        let Some(slide) = user_slides.remove(&exercise.id) else {
+            continue;
+        };
+        if slide.tasks.is_empty() {
+            continue;
         }
+        let chapter = exercise.chapter_id.and_then(|id| open_chapters.get(&id));
+        let deadline = exercise.effective_deadline(chapter.and_then(|c| c.deadline));
+        slides.push(api::ExerciseSlide {
+            slide_id: slide.id,
+            exercise_id: exercise.id,
+            course_id: course.id,
+            exam_id: None,
+            exercise_name: exercise.name,
+            exercise_order_number: exercise.order_number,
+            deadline,
+            tasks: slide.tasks,
+            page_url: page_url_paths.get(&exercise.page_id).and_then(|url_path| {
+                course_page_url(
+                    &app_conf.base_url,
+                    &organization.slug,
+                    &course.slug,
+                    url_path,
+                )
+            }),
+            chapter: chapter.map(|c| exercise_chapter(c, &locking_statuses)),
+        });
     }
 
     token.authorized_ok(web::Json(slides))
+}
+
+/// The slide a course exercise shows the user, with its tasks in the client shape; no tasks when
+/// the client cannot answer it.
+struct UserSlide {
+    id: Uuid,
+    tasks: Vec<api::ExerciseTask>,
+}
+
+/// The slide each of the course's `exercises` shows the user, the one
+/// [`models::exercises::get_or_select_exercise_slide`] picks, keyed by exercise id. Model solutions
+/// are stripped: the per-user reveal gate lives in `get_exercise`.
+///
+/// A slide already selected for the user, or an exercise's only slide, is read without writing
+/// anything. Only an exercise with several slides and none selected goes through
+/// `get_or_select_exercise_slide`, which stores a random pick for an enrolled user so the course
+/// material shows them the same slide. A user with no settings for the course goes through it too,
+/// and is refused there.
+async fn user_course_exercise_slides(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Uuid,
+    exercises: &[models::exercises::Exercise],
+    capable_slugs: &[String],
+    file_store: &dyn FileStore,
+    app_conf: &ApplicationConfiguration,
+) -> ModelResult<HashMap<Uuid, UserSlide>> {
+    let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
+    let has_course_settings = models::user_course_settings::get_user_course_settings_by_course_id(
+        conn, user_id, course_id,
+    )
+    .await?
+    .is_some();
+    let selected_slides: HashMap<Uuid, Uuid> = if has_course_settings {
+        models::user_exercise_states::get_all_for_user_and_course_or_exam(
+            conn,
+            user_id,
+            CourseOrExamId::Course(course_id),
+        )
+        .await?
+        .into_iter()
+        .filter_map(|state| Some((state.exercise_id, state.selected_exercise_slide_id?)))
+        .collect()
+    } else {
+        HashMap::new()
+    };
+    let mut slide_ids_by_exercise: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    for slide in
+        models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, &exercise_ids).await?
+    {
+        slide_ids_by_exercise
+            .entry(slide.exercise_id)
+            .or_default()
+            .push(slide.id);
+    }
+
+    let mut known_slides: HashMap<Uuid, Uuid> = HashMap::new();
+    let mut unselected = Vec::new();
+    for exercise in exercises {
+        let known_slide = if has_course_settings {
+            selected_slides.get(&exercise.id).copied().or_else(|| {
+                match slide_ids_by_exercise.get(&exercise.id).map(Vec::as_slice) {
+                    Some([only]) => Some(*only),
+                    _ => None,
+                }
+            })
+        } else {
+            None
+        };
+        match known_slide {
+            Some(slide_id) => {
+                known_slides.insert(exercise.id, slide_id);
+            }
+            None => unselected.push(exercise),
+        }
+    }
+
+    let known_slide_ids: Vec<Uuid> = known_slides.values().copied().collect();
+    let mut tasks_by_slide: HashMap<Uuid, Vec<models::exercise_tasks::ExerciseTask>> =
+        HashMap::new();
+    for task in
+        models::exercise_tasks::get_exercise_tasks_by_exercise_slide_ids(conn, &known_slide_ids)
+            .await?
+    {
+        tasks_by_slide
+            .entry(task.exercise_slide_id)
+            .or_default()
+            .push(task);
+    }
+    let mut user_slides: HashMap<Uuid, UserSlide> = known_slides
+        .into_iter()
+        .map(|(exercise_id, slide_id)| {
+            let tasks = tasks_by_slide.remove(&slide_id).unwrap_or_default();
+            (
+                exercise_id,
+                UserSlide {
+                    id: slide_id,
+                    tasks: client_tasks_from_stored_slide(tasks, capable_slugs, false),
+                },
+            )
+        })
+        .collect();
+    for exercise in unselected {
+        let (slide, _) = models::exercises::get_or_select_exercise_slide(
+            conn,
+            Some(user_id),
+            exercise,
+            models_requests::fetch_service_info,
+            file_store,
+            app_conf,
+        )
+        .await?;
+        user_slides.insert(
+            exercise.id,
+            UserSlide {
+                id: slide.id,
+                tasks: client_tasks_from_slide(slide.exercise_tasks, capable_slugs, false),
+            },
+        );
+    }
+    Ok(user_slides)
 }
 
 /// Sorts a course's exercises as its material lists them: by chapter, then page, then position on

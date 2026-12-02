@@ -423,7 +423,11 @@ impl<S: Send + Sync + 'static> McpServer<S> {
             retry,
             progress,
         };
-        match tool.handler.call_with_json(state, &ctx, arguments).await {
+        let outcome = ctx
+            .progress
+            .keep_alive_during(tool.handler.call_with_json(state, &ctx, arguments))
+            .await;
+        match outcome {
             Ok(ToolOutcome::Complete(result)) if result.is_error => {
                 Ok(self.failed(name, result.with_hints(skill_hint)))
             }

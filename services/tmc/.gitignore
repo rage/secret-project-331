@@ -12,8 +12,9 @@
 /dist
 .tanstack
 
-# Pyodide self-hosted assets are generated from the npm package at build/dev time.
+# Self-hosted Pyodide and Monaco assets are copied from their npm packages on install.
 /public/pyodide/
+/public/monaco-editor/
 
 # production
 /build

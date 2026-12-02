@@ -397,10 +397,11 @@ pub struct OutdatedExerciseTask {
 }
 
 /// Live exercise tasks, course or exam, whose specs were derived from another version of one of
-/// the repository's exercises than its current one.
+/// the repository's exercises than its current one, or all of them with `include_up_to_date`.
 pub async fn get_outdated_exercise_tasks(
     conn: &mut PgConnection,
     repository_id: Uuid,
+    include_up_to_date: bool,
 ) -> ModelResult<Vec<OutdatedExerciseTask>> {
     let tasks = sqlx::query_as!(
         OutdatedExerciseTask,
@@ -418,9 +419,13 @@ FROM exercise_tasks et
   JOIN exercises e ON e.id = es.exercise_id
   AND e.deleted_at IS NULL
 WHERE et.deleted_at IS NULL
-  AND et.repository_exercise_checksum IS DISTINCT FROM re.checksum
+  AND (
+    $2
+    OR et.repository_exercise_checksum IS DISTINCT FROM re.checksum
+  )
 "#,
-        repository_id
+        repository_id,
+        include_up_to_date
     )
     .fetch_all(conn)
     .await?;

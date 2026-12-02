@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT et.id,\n  et.exercise_type,\n  et.private_spec,\n  re.id AS repository_exercise_id\nFROM exercise_tasks et\n  JOIN repository_exercises re ON re.id = et.repository_exercise_id\n  AND re.repository_id = $1\n  AND re.deleted_at IS NULL\n  JOIN exercise_slides es ON es.id = et.exercise_slide_id\n  AND es.deleted_at IS NULL\n  JOIN exercises e ON e.id = es.exercise_id\n  AND e.deleted_at IS NULL\nWHERE et.deleted_at IS NULL\n  AND et.repository_exercise_checksum IS DISTINCT FROM re.checksum\n",
+  "query": "\nSELECT et.id,\n  et.exercise_type,\n  et.private_spec,\n  re.id AS repository_exercise_id\nFROM exercise_tasks et\n  JOIN repository_exercises re ON re.id = et.repository_exercise_id\n  AND re.repository_id = $1\n  AND re.deleted_at IS NULL\n  JOIN exercise_slides es ON es.id = et.exercise_slide_id\n  AND es.deleted_at IS NULL\n  JOIN exercises e ON e.id = es.exercise_id\n  AND e.deleted_at IS NULL\nWHERE et.deleted_at IS NULL\n  AND (\n    $2\n    OR et.repository_exercise_checksum IS DISTINCT FROM re.checksum\n  )\n",
   "describe": {
     "columns": [
       {
@@ -50,7 +50,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Bool"
       ]
     },
     "nullable": [
@@ -60,5 +61,5 @@
       false
     ]
   },
-  "hash": "d16fc2473a2f2f289e9adedef20b35bcdef9611ef694f2a543c29815e6e5162b"
+  "hash": "860dedd7daf7998a9f67d9c401e78c74fa28d3712c7e90984b6a42d51c245a7c"
 }

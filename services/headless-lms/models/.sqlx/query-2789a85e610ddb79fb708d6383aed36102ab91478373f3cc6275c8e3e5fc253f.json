@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE exercise_repositories\nSET status = 'pending',\n  sync_requested_at = clock_timestamp(),\n  sync_attempts = 0,\n  error_message = NULL,\n  refresh_all_specs = refresh_all_specs OR $2\nWHERE id = $1\n  AND deleted_at IS NULL\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2789a85e610ddb79fb708d6383aed36102ab91478373f3cc6275c8e3e5fc253f"
+}

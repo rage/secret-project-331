@@ -21,6 +21,7 @@ import {
 } from "@/components/exercise-card"
 import { exerciseCardPillShell } from "@/components/exercise-card/exerciseCardPillShell"
 import {
+  getCourseMaterialExercise as fetchCourseMaterialExercise,
   postStartPeerOrSelfReview,
   postSubmission,
 } from "@/generated/course-material-api/sdk.generated"
@@ -48,6 +49,7 @@ import { storedAnswerToCapturedAnswerFields } from "@/shared-module/common/utils
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import withSuspenseBoundary from "@/shared-module/common/utils/withSuspenseBoundary"
 import { QueryResult, ErrorNotice } from "@/shared-module/components"
+import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
 import {
@@ -76,6 +78,10 @@ interface DeadlineProps {
 
 const AWithNoDecoration = styled.a`
   text-decoration: none;
+`
+
+const buttonSpinnerStyles = css`
+  margin-left: var(--space-2);
 `
 
 export const exerciseButtonStyles = css`
@@ -319,10 +325,15 @@ const ExerciseBlock: React.FC<
 
   const tryAgainMutation = useToastMutation(
     async () => {
-      const data = getCourseMaterialExercise.data
-      if (!data) {
+      if (!getCourseMaterialExercise.data) {
         throw new Error("No data for the try again view")
       }
+      // Try again is enabled during a pending-grading poll; a poll landing after it would put the
+      // previous submission's view back.
+      await queryClient.cancelQueries({ queryKey: courseMaterialExerciseQueryKey(id) })
+      // The cached exercise's answer file URLs expire within the hour. Fetched past the query
+      // cache, because a cache update dispatches exerciseDownloaded, which shows the submission.
+      const data = await fetchCourseMaterialExercise({ path: { exercise_id: id } })
       const exerciseChapterId = data.exercise.chapter_id
       const chapterStatus = exerciseChapterId
         ? getUserLocks.data?.find((status) => status.chapter_id === exerciseChapterId)
@@ -332,9 +343,6 @@ const ExerciseBlock: React.FC<
         chapterLockingEnabled &&
         (chapterStatus?.status === "completed_and_locked" ||
           chapterStatus?.status === "not_unlocked_yet")
-      // Try again is enabled during a pending-grading poll; a poll landing after it would put the
-      // previous submission's view back.
-      await queryClient.cancelQueries({ queryKey: courseMaterialExerciseQueryKey(id) })
       makeSureComponentStaysVisibleAfterChangingView(sectionRef)
       dispatch({
         type: "tryAgain",
@@ -348,8 +356,7 @@ const ExerciseBlock: React.FC<
 
       // if answers were empty, because page refresh
       if (answers.size === 0 && courseMaterialState.settings?.user_id) {
-        const refetched = await getCourseMaterialExercise.refetch()
-        const tasks = (refetched.data ?? data).current_exercise_slide.exercise_tasks
+        const tasks = data.current_exercise_slide.exercise_tasks
         setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, new Set()))
       }
       makeSureComponentStaysVisibleAfterChangingView(sectionRef)
@@ -703,7 +710,7 @@ const ExerciseBlock: React.FC<
                   </DeadlineText>
                 ) : (
                   <DeadlineText closingSoon={true}>
-                    {t("Deadline-passed-n-days-ago", { days: dateDiffInDays(exerciseDeadline) })}
+                    {t("Deadline-passed-n-days-ago", { count: dateDiffInDays(exerciseDeadline) })}
                   </DeadlineText>
                 ))}
               <ExerciseStatusMessage
@@ -901,14 +908,18 @@ const ExerciseBlock: React.FC<
                               tryAgainMutation.mutate()
                             }}
                             disabled={
-                              // Polling for a pending grading refetches every few seconds.
-                              (getCourseMaterialExercise.isRefetching &&
-                                !isGradingPending(getCourseMaterialExercise.data)) ||
+                              // Trying again before the grading arrives would hide its result.
+                              isGradingPending(getCourseMaterialExercise.data) ||
+                              getCourseMaterialExercise.isRefetching ||
                               !courseMaterialExercise.can_post_submission ||
                               tryAgainMutation.isPending
                             }
+                            aria-busy={tryAgainMutation.isPending}
                           >
                             {t("try-again")}
+                            {tryAgainMutation.isPending && (
+                              <Spinner size="sm" className={buttonSpinnerStyles} />
+                            )}
                           </button>
                         )}
                         {needsPeerReview && (

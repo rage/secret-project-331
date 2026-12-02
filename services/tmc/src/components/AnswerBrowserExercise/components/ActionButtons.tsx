@@ -1,77 +1,94 @@
-import React from "react"
+import { css } from "@emotion/css"
+import { Play, Stop } from "@vectopus/atlas-icons-react"
+import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import { EyeIcon, PlayIcon, StopIcon } from "../icons"
-import {
-  ButtonRow,
-  ResetButton,
-  RunButton,
-  StopButton,
-  TestButton,
-  TestButtonLabel,
-  TestUnavailableHint,
-} from "../styles"
+import { includeIf } from "@/shared-module/common/utils/nullability"
+import { Button } from "@/shared-module/components/components/Button"
+import { Spinner } from "@/shared-module/components/components/Spinner"
+
+import { hintCss } from "../styles"
+
+const rowCss = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+`
+
+const resetCss = css`
+  margin-left: auto;
+`
 
 interface ActionButtonsProps {
-  isPython: boolean
+  /** Loading Python or running the program: Run turns into Stop. */
+  isRunning: boolean
   runDisabled: boolean
+  /** The exercise has no browser tests this file can run. */
   testDisabled: boolean
   testInProgress: boolean
-  showRun: boolean
-  contents: string
-  onRun: (contents: string) => void
+  /**
+   * Why Test is unavailable for now (a run or a test in progress). It stays focusable then, so
+   * pressing it keeps keyboard focus and the host can still focus it when sending is blocked.
+   */
+  testBusyReason: string | null
+  onRun: () => void
   onStop: () => void
-  onTest: () => Promise<void>
+  onTest: () => void
   /** Omitted when there is no starting code to reset to. */
-  onResetClick?: (() => void) | undefined
-  /** When Test is disabled because the server could not build the test script (e.g. template missing test/tmc). */
-  testUnavailableReason?: string | undefined
+  onReset?: (() => void) | undefined
+  resetDisabled: boolean
+  testButtonRef: React.Ref<HTMLButtonElement>
 }
 
 export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
   const { t } = useTranslation()
+  const unavailableHintId = useId()
   return (
     <>
-      <ButtonRow>
-        {p.isPython &&
-          (p.showRun ? (
-            <RunButton
-              type="button"
-              disabled={p.runDisabled}
-              onClick={() => p.onRun(p.contents)}
-              data-cy="run-btn"
-            >
-              <PlayIcon />
-              <span>{t("run")}</span>
-            </RunButton>
-          ) : (
-            <StopButton type="button" onClick={p.onStop} data-cy="stop-btn">
-              <StopIcon />
-              <span>{t("stop")}</span>
-            </StopButton>
-          ))}
-        {p.isPython && (
-          <TestButton
-            type="button"
-            disabled={p.testDisabled}
-            onClick={p.onTest}
-            data-cy="test-btn"
-            title={p.testUnavailableReason ?? undefined}
+      <div className={rowCss}>
+        {/* One element for Run and Stop, so focus stays on it when it changes. */}
+        <Button
+          variant="secondary"
+          size="small"
+          icon={p.isRunning ? <Stop size={14} /> : <Play size={14} />}
+          disabled={!p.isRunning && p.runDisabled}
+          onPress={p.isRunning ? p.onStop : p.onRun}
+          data-testid={p.isRunning ? "stop-btn" : "run-btn"}
+        >
+          {p.isRunning ? t("stop") : t("run")}
+        </Button>
+        <Button
+          ref={p.testButtonRef}
+          variant="secondary"
+          size="small"
+          icon={p.testInProgress ? <Spinner size="sm" /> : undefined}
+          disabled={p.testDisabled}
+          disabledReason={p.testBusyReason ?? undefined}
+          onPress={p.onTest}
+          data-testid="test-btn"
+          {...includeIf(p.testDisabled, { "aria-describedby": unavailableHintId })}
+        >
+          {t("test")}
+        </Button>
+        {p.onReset !== undefined && (
+          <Button
+            className={resetCss}
+            variant="tertiary"
+            size="small"
+            disabled={p.resetDisabled}
+            onPress={p.onReset}
+            data-testid="reset-btn"
           >
-            <EyeIcon />
-            <TestButtonLabel>{t("test")}</TestButtonLabel>
-          </TestButton>
-        )}
-        {p.onResetClick !== undefined && (
-          <ResetButton type="button" data-cy="reset-btn" onClick={p.onResetClick}>
             {t("reset")}
-          </ResetButton>
+          </Button>
         )}
-      </ButtonRow>
-      {p.testUnavailableReason && (
-        <TestUnavailableHint>
-          {t("tests-unavailable")}: {p.testUnavailableReason}
-        </TestUnavailableHint>
+      </div>
+      {p.testDisabled && (
+        <p id={unavailableHintId} className={hintCss}>
+          {t("tests-unavailable")}
+        </p>
       )}
     </>
   )

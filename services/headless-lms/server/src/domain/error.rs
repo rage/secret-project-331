@@ -380,13 +380,10 @@ impl error::ResponseError for ControllerError {
 
         let status = self.status_code();
 
-        let (error_type, default_message_key) = self.error_type_and_message_key();
+        let (error_type, default_message_key) = self.error_type_and_default_message_key();
         let errors = self.validation_issues();
 
-        let message_key = match self.message_key.clone() {
-            Some(key) => key,
-            None => default_message_key,
-        };
+        let message_key = self.message_key.clone().unwrap_or(default_message_key);
 
         let error_response = ApiErrorResponse {
             error_type: error_type.to_string(),
@@ -452,7 +449,7 @@ impl ControllerError {
         self
     }
 
-    fn error_type_and_message_key(&self) -> (&'static str, MessageKey) {
+    fn error_type_and_default_message_key(&self) -> (&'static str, MessageKey) {
         match self.error_type {
             ControllerErrorType::InternalServerError => {
                 ("internal_error", MessageKey::InternalError)

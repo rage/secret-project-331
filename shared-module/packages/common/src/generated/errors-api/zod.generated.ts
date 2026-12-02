@@ -7,6 +7,12 @@ import * as z from "zod"
 
 export const zErrorSource = z.enum(["backend", "frontend"])
 
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
 export const zMessageKey = z.union([
   z.enum(["internal_error"]),
   z.enum(["validation_error"]),

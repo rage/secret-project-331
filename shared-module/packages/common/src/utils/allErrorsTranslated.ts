@@ -18,11 +18,7 @@ type TranslatedErrors = keyof (typeof errors)["error-message-key"]
  * "Type 'AllMessageKeys' does not satisfy the expected type...
  * Type '"forbidden"' is not assignable to type...".
  */
-function checkAllErrorsTranslated(keys?: AllMessageKeys) {
-  if (!keys) {
-    return
-  }
+// @ts-expect-error: Intentional type check: any missing translation should give an error.
+function _checkAllErrorsTranslated(keys: AllMessageKeys) {
   keys satisfies TranslatedErrors
 }
-
-checkAllErrorsTranslated()

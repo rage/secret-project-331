@@ -44,6 +44,13 @@ pub struct NewErrorReport {
     pub details: Option<serde_json::Value>,
 }
 
+/**
+Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+and error-specific behavior, independent of the human-readable message.
+*/
+
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum MessageKey {

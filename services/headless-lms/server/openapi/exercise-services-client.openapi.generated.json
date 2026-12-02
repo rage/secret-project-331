@@ -2214,7 +2214,8 @@
             "description": "The user may not view the course, exercise or submission.",
             "enum": ["no_access"]
           }
-        ]
+        ],
+        "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."
       },
       "NewAnswerSnapshot": {
         "type": "object",

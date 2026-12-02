@@ -17,9 +17,21 @@
       "message": "Logga in för att se tentamensövningar.",
       "title": "Inloggning krävs"
     },
+    "chapter_completed_and_locked": {
+      "message": "Det här kapitlet är stängt, så du kan inte längre svara på övningarna i det.",
+      "title": "Kapitlet är stängt"
+    },
     "chapter_not_open_yet": {
       "message": "Det här kapitlet är inte öppet ännu.",
       "title": "Kapitlet är stängt"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "Det här kapitlet är inte öppet än, så du kan inte svara på övningarna i det.",
+      "title": "Kapitlet är inte öppet än"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Du behöver fler poäng i det här kapitlet innan du kan markera det som klart.",
+      "title": "Inte tillräckligt med poäng än"
     },
     "course_drafting_failed": {
       "message": "AI:n hann inte skriva utkast till kursens texter, så ingen kurs skapades. Försök igen.",

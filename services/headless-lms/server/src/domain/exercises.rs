@@ -354,6 +354,7 @@ pub(crate) async fn enforce_chapter_locking(
         conn, user_id, chapter_id, course_id,
     )
     .await?
+        && !is_opened_on_settling_statuses(conn, user_id, chapter_id, course_id).await?
     {
         let course = models::courses::get_course(conn, course_id).await?;
         let message = match course.chapter_unlock_rule {
@@ -380,6 +381,24 @@ pub(crate) async fn enforce_chapter_locking(
         ));
     }
     Ok(())
+}
+
+/// Whether the chapter is open once the user's stored statuses catch up with what the read paths
+/// derive: stored statuses lag when chapters, exercises or points requirements change.
+async fn is_opened_on_settling_statuses(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    chapter_id: Uuid,
+    course_id: Uuid,
+) -> Result<bool, ControllerError> {
+    let statuses =
+        models::user_chapter_locking_statuses::get_or_init_all_for_course(conn, user_id, course_id)
+            .await?;
+    Ok(statuses.iter().any(|s| {
+        s.chapter_id == chapter_id
+            && s.status
+                != models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet
+    }))
 }
 
 /// Returns an error if the chapter's or exercise's deadline has passed.

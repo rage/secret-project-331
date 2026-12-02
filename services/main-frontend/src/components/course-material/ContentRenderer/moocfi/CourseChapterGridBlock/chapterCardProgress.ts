@@ -1,9 +1,16 @@
 import type { TFunction } from "i18next"
 
 import { describeChapterOpeningShort } from "@/components/course-progress/chapterOpeningText"
-import { describeChapterRequirement } from "@/components/course-progress/progressText"
+import {
+  describeChapterRequirement,
+  hasChapterRequirement,
+} from "@/components/course-progress/progressText"
 import type { UserChapterLockingStatus } from "@/generated/course-material-api/types.generated"
-import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
+import { isClosedByTeacher } from "@/hooks/course-material/useUserChapterLocks"
+import {
+  type ChapterStanding,
+  gatingChapterOf,
+} from "@/hooks/course-material/useUserCourseProgress"
 
 /** What a chapter grid card says about the student's standing in its chapter. */
 export interface ChapterCardProgress {
@@ -29,14 +36,13 @@ export function chapterCardProgress(
   const pendingReviewNote = (count: number) =>
     count > 0 ? [t("chapter-card-pending-reviews", { count })] : []
 
-  if (lockStatus?.status === "completed_and_locked" && lockStatus.locked_by_teacher) {
+  if (isClosedByTeacher(lockStatus)) {
     return { ...NO_PROGRESS, points, notes: [t("chapter-card-closed-by-teacher")] }
   }
 
   if (opensByPoints && lockStatus?.status === "not_unlocked_yet") {
-    const gatingId = chapter?.opens_after_chapter_id ?? null
-    const gating = gatingId === null ? undefined : standings.get(gatingId)?.chapter
-    if (!gating || (gating.unlock_points_required ?? null) === null) {
+    const gating = gatingChapterOf(standings, chapterId)
+    if (!gating) {
       return { ...NO_PROGRESS, points }
     }
     return {
@@ -49,9 +55,7 @@ export function chapterCardProgress(
     }
   }
 
-  const hasRequirement =
-    (chapter?.score_required ?? null) !== null || (chapter?.attempted_required ?? null) !== null
-  if (!standing?.isPerChapterModule || !chapter || !hasRequirement) {
+  if (!standing?.isPerChapterModule || !chapter || !hasChapterRequirement(chapter)) {
     return { ...NO_PROGRESS, points }
   }
   const status = describeChapterRequirement(chapter, t, locale)

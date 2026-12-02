@@ -6,6 +6,11 @@ ALTER TABLE chapters DROP COLUMN unlock_points_percentage_override,
   DROP COLUMN completion_points_percentage_override;
 
 ALTER TABLE course_modules DROP CONSTRAINT course_module_completion_requirements_validity;
+-- Without absolute thresholds these rows would fail the restored CHECK.
+UPDATE course_modules
+SET completion_method = 'not_decided'
+WHERE requirement_scope = 'per_chapter'
+  AND completion_method = 'by_requirements';
 ALTER TABLE course_modules DROP COLUMN chapter_unlock_points_percentage,
   DROP COLUMN requirement_scope,
   DROP COLUMN chapter_points_percentage_threshold,

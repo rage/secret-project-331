@@ -15,13 +15,17 @@ import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOpt
 /**
  * The signed-in student's progress in every module of a course instance, with each chapter's
  * standing and requirements. Shared by every block on the page, so one request serves them all.
+ * `isNeeded: false` skips the request for callers that only need it in some courses.
  */
-export const useUserCourseProgress = (courseInstanceId: string | null | undefined) => {
+export const useUserCourseProgress = (
+  courseInstanceId: string | null | undefined,
+  isNeeded = true,
+) => {
   const loginStateContext = useContext(LoginStateContext)
   return useQuery(
     optionalGeneratedQueryOptions({
       value: courseInstanceId,
-      enabled: loginStateContext.signedIn === true,
+      enabled: isNeeded && loginStateContext.signedIn === true,
       isReady: (id): id is string => Boolean(id),
       build: (id) =>
         getCourseMaterialUserCourseProgressOptions({ path: { course_instance_id: id } }),
@@ -65,6 +69,19 @@ export const chapterOpenedBy = (
     .map(({ chapter }) => chapter)
     .filter((chapter) => chapter.opens_after_chapter_id === gatingChapterId)
     .toSorted((a, b) => a.chapter_number - b.chapter_number)[0] ?? null
+
+/**
+ * The chapter whose points requirement keeps `chapterId` closed; `null` when no requirement does,
+ * or the chapter has no exercises and so no standing.
+ */
+export const gatingChapterOf = (
+  standings: ReadonlyMap<string, ChapterStanding>,
+  chapterId: string,
+): ChapterProgress | null => {
+  const gatingId = standings.get(chapterId)?.chapter.opens_after_chapter_id ?? null
+  const gating = gatingId === null ? undefined : standings.get(gatingId)?.chapter
+  return gating && (gating.unlock_points_required ?? null) !== null ? gating : null
+}
 
 const STANDING_QUERY_IDS: ReadonlySet<string> = new Set([
   "getCourseMaterialUserCourseProgress",

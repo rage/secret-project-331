@@ -90,6 +90,7 @@ jest.mock("@/hooks/course-material/useCourseMaterialExerciseQuery", () => {
 jest.mock("@/hooks/course-material/useUserChapterLocks", () => {
   const { useQuery } = jest.requireActual("@tanstack/react-query")
   return {
+    ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),
     useUserChapterLocks: function useUserChapterLocks(courseId: string | null) {
       return useQuery({ queryKey: ["locks", courseId], queryFn: () => mockFetchLocks() })
     },

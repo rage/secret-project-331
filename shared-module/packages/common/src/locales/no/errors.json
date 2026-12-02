@@ -17,9 +17,21 @@
       "message": "Logg inn for å se eksamensoppgaver.",
       "title": "Innlogging kreves"
     },
+    "chapter_completed_and_locked": {
+      "message": "Dette kapittelet er stengt, så du kan ikke lenger svare på oppgavene i det.",
+      "title": "Kapittelet er stengt"
+    },
     "chapter_not_open_yet": {
       "message": "Dette kapittelet er ikke åpent ennå.",
       "title": "Kapittelet er stengt"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "Dette kapittelet er ikke åpnet ennå, så du kan ikke svare på oppgavene i det.",
+      "title": "Kapittelet er ikke åpnet ennå"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Du trenger flere poeng i dette kapittelet før du kan markere det som ferdig.",
+      "title": "Ikke nok poeng ennå"
     },
     "course_drafting_failed": {
       "message": "KI-en rakk ikke å skrive utkast til tekstene i kurset, så ingen kurs ble opprettet. Prøv igjen.",

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import {
   describeChapterRequirement,
   describeModuleChapterRequirement,
+  hasChapterRequirement,
 } from "@/components/course-progress/progressText"
 import RequirementBar from "@/components/course-progress/RequirementBar"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
@@ -33,10 +34,7 @@ const ChapterRequirementList: React.FC<{ courseModuleProgress: UserCourseProgres
     i18n.language,
     courseModuleProgress.completion_method === "by_exam",
   )
-  const chapters = courseModuleProgress.chapters.filter(
-    (chapter) =>
-      (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null,
-  )
+  const chapters = courseModuleProgress.chapters.filter(hasChapterRequirement)
 
   return (
     <section

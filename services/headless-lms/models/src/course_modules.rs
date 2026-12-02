@@ -295,9 +295,9 @@ pub struct NewModule {
     exam_location_description: Option<String>,
     completion_registration_link_override: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
-    /// Percentage of a chapter's points needed to open the chapters after it; the base module's
-    /// when absent. Per-chapter completion percentages travel in `completion_policy`.
-    #[serde(default)]
+    /// Percentage of a chapter's points needed to open the chapters after it; `null` sets no
+    /// requirement. Per-chapter completion percentages travel in `completion_policy`.
+    #[schema(required = true)]
     chapter_unlock_points_percentage: Option<i32>,
 }
 
@@ -564,6 +564,14 @@ impl CompletionPolicy {
         }
     }
 
+    pub fn requirement_scope(&self) -> RequirementScope {
+        if self.requirements().is_some_and(|r| r.per_chapter.is_some()) {
+            RequirementScope::PerChapter
+        } else {
+            RequirementScope::Overall
+        }
+    }
+
     fn to_database_fields(&self) -> CompletionColumns {
         let requirements = self.requirements();
         let per_chapter = requirements.and_then(|r| r.per_chapter.as_ref());
@@ -572,11 +580,7 @@ impl CompletionPolicy {
             exercises_attempted_treshold: requirements
                 .and_then(|r| r.number_of_exercises_attempted_treshold),
             points_treshold: requirements.and_then(|r| r.number_of_points_treshold),
-            requirement_scope: if per_chapter.is_some() {
-                RequirementScope::PerChapter
-            } else {
-                RequirementScope::Overall
-            },
+            requirement_scope: self.requirement_scope(),
             chapter_points_percentage_threshold: per_chapter.and_then(|c| c.points_percentage),
             chapter_exercises_attempted_percentage_threshold: per_chapter
                 .and_then(|c| c.exercises_attempted_percentage),
@@ -1720,10 +1724,6 @@ pub async fn update_modules(
         upsert_from_snapshot(&mut tx, &snapshot, actor_user_id).await?;
         written_module_ids.push(id);
     }
-    let base_module_unlock_points_percentage = get_default_by_course_id(&mut tx, course_id)
-        .await
-        .optional()?
-        .and_then(|module| module.chapter_unlock_points_percentage);
     for new in updates.new_modules {
         // destructure so new fields cause a compilation error here
         let NewModule {
@@ -1746,9 +1746,7 @@ pub async fn update_modules(
             .set_ects_credits(ects_credits)
             .set_completion_registration_link_override(completion_registration_link_override)
             .set_credit_registration_route(credit_registration_route)
-            .set_chapter_unlock_points_percentage(
-                chapter_unlock_points_percentage.or(base_module_unlock_points_percentage),
-            )
+            .set_chapter_unlock_points_percentage(chapter_unlock_points_percentage)
             .into_snapshot(Uuid::new_v4());
         validate_completion_settings_if_changed(None, &snapshot)?;
         upsert_from_snapshot(&mut tx, &snapshot, actor_user_id).await?;

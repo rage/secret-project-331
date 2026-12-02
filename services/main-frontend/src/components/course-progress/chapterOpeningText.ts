@@ -6,9 +6,9 @@ import type {
 } from "@/generated/course-material-api/types.generated"
 import { formatPoints } from "@/utils/completionThresholds"
 
-import { formatPercentage } from "./progressText"
+import { formatPercentage, hasEnoughPoints } from "./progressText"
 
-/** The points rounded to two decimals, as the backend compares them. */
+/** The points to two decimals, without float noise. */
 const roundPoints = (points: number) => Math.round(points * 100) / 100
 
 /** The requirement as a percentage of the chapter's points; the API sends only the points. */
@@ -98,7 +98,7 @@ export function describeLockRequirement(
   if (required === null) {
     return null
   }
-  if (roundPoints(preview.points_given) >= roundPoints(required)) {
+  if (hasEnoughPoints(preview.points_given, required)) {
     return { isMet: true, text: t("lock-chapter-points-requirement-met") }
   }
   return {

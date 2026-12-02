@@ -7196,10 +7196,10 @@ export type NewMaterialReference = {
 
 export type NewModule = {
   /**
-   * Percentage of a chapter's points needed to open the chapters after it; the base module's
-   * when absent. Per-chapter completion percentages travel in `completion_policy`.
+   * Percentage of a chapter's points needed to open the chapters after it; `null` sets no
+   * requirement. Per-chapter completion percentages travel in `completion_policy`.
    */
-  chapter_unlock_points_percentage?: number | null
+  chapter_unlock_points_percentage: number | null
   chapters: Array<string>
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null

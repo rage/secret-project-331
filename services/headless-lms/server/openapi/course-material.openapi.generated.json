@@ -107,7 +107,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock": {
       "post": {
         "tags": ["course-material-chapters"],
-        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- The user has the share of the chapter's points the course requires, if any (403 with\n  `chapter_points_requirement_not_met` otherwise)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
+        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled and opens chapters by marking them done, not by points\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- The user has the share of the chapter's points the course requires, if any (403 with\n  `chapter_points_requirement_not_met` otherwise)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
         "operationId": "lockCourseMaterialChapter",
         "parameters": [
           {

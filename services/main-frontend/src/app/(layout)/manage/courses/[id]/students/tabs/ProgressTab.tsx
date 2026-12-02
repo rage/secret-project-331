@@ -88,8 +88,8 @@ const requirementMarkersOf = (
 }
 
 /**
- * The lock status as the course's rule words it. Opening by points has no row until a chapter
- * opens, so a missing row means the chapter is not open yet.
+ * The lock status as the course's rule words it. In opening by points, a chapter without a status
+ * row is not open yet.
  */
 const chapterLockLabel = (
   t: TFunction,

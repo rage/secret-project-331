@@ -6,8 +6,12 @@ import { useTranslation } from "react-i18next"
 import { describeChapterOpening } from "@/components/course-progress/chapterOpeningText"
 import { courseMaterialAtom } from "@/state/course-material"
 
-import { useUserChapterLocks } from "./useUserChapterLocks"
-import { chapterStandingsById, useUserCourseProgress } from "./useUserCourseProgress"
+import { isClosedByTeacher, useUserChapterLocks } from "./useUserChapterLocks"
+import {
+  chapterStandingsById,
+  gatingChapterOf,
+  useUserCourseProgress,
+} from "./useUserCourseProgress"
 
 /** Why the student can't answer in a chapter, worded for how the course opens chapters. */
 export interface ChapterLockMessage {
@@ -25,13 +29,16 @@ export const useChapterLockMessage = (chapterId: string): ChapterLockMessage | n
   const course = courseMaterialState.course
   const courseId = courseMaterialState.status === "ready" ? (course?.id ?? null) : null
   const getUserLocks = useUserChapterLocks(courseId)
-  const getUserCourseProgress = useUserCourseProgress(courseMaterialState.instance?.id)
+  const getUserCourseProgress = useUserCourseProgress(
+    courseMaterialState.instance?.id,
+    course?.chapter_locking_enabled === true && course.chapter_unlock_rule === "points_in_previous",
+  )
 
   if (!course?.chapter_locking_enabled) {
     return null
   }
   const lockStatus = getUserLocks.data?.find((status) => status.chapter_id === chapterId)
-  if (lockStatus?.status === "completed_and_locked" && lockStatus.locked_by_teacher) {
+  if (isClosedByTeacher(lockStatus)) {
     return { reason: "closed_by_teacher", text: t("chapter-closed-by-teacher") }
   }
   if (lockStatus?.status !== "not_unlocked_yet") {
@@ -40,10 +47,8 @@ export const useChapterLockMessage = (chapterId: string): ChapterLockMessage | n
   if (course.chapter_unlock_rule !== "points_in_previous") {
     return { reason: "not_open", text: t("chapter-locked-complete-previous") }
   }
-  const standings = chapterStandingsById(getUserCourseProgress.data)
-  const gatingId = standings.get(chapterId)?.chapter.opens_after_chapter_id ?? null
-  const gating = gatingId === null ? undefined : standings.get(gatingId)?.chapter
-  if (!gating || (gating.unlock_points_required ?? null) === null) {
+  const gating = gatingChapterOf(chapterStandingsById(getUserCourseProgress.data), chapterId)
+  if (!gating) {
     return { reason: "not_open", text: t("chapter-not-open-yet-get-points") }
   }
   const pendingReviews =

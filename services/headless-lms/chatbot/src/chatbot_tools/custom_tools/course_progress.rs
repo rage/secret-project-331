@@ -8,7 +8,7 @@ use crate::{
     user_context::ChatbotTurnContext,
 };
 use headless_lms_models::chatbot_configurations::ToolCategory;
-use headless_lms_models::course_modules::CompletionMethod;
+use headless_lms_models::course_modules::{CompletionMethod, RequirementScope};
 use headless_lms_models::user_exercise_states::UserCourseProgress;
 use headless_lms_utils::cache::Cache;
 
@@ -201,6 +201,9 @@ fn push_exercises_scores_progress(
         }
         res += ".";
     }
+    if automatic_completion && module_progress.requirement_scope == RequirementScope::PerChapter {
+        return res + &push_per_chapter_progress(module_progress, course_or_module) + "\n";
+    }
     if automatic_completion && score_required.is_none() && attempted_exercises_required.is_none() {
         res += &format!(
             " It's not required to attempt exercises or gain points to pass this {course_or_module}."
@@ -286,9 +289,67 @@ fn push_exercises_scores_progress(
     res + "\n"
 }
 
+fn push_per_chapter_progress(
+    module_progress: &UserCourseProgress,
+    course_or_module: &str,
+) -> String {
+    let pass = if module_progress.completion_method == CompletionMethod::ByExam {
+        format!(
+            " To pass this {course_or_module}, it's required to complete an exam. To be qualified to take the exam,"
+        )
+    } else {
+        format!(" To pass this {course_or_module},")
+    };
+    let mut res = format!(
+        "{pass} the user must meet a requirement in each chapter that has one, {} chapters in total.",
+        module_progress.chapters_with_requirement
+    );
+    match (
+        module_progress.chapter_points_percentage_threshold,
+        module_progress.chapter_exercises_attempted_percentage_threshold,
+    ) {
+        (Some(p), Some(a)) => {
+            res += &format!(
+                " By default a chapter asks for {p}% of its points and attempting {a}% of its exercises."
+            )
+        }
+        (Some(p), None) => res += &format!(" By default a chapter asks for {p}% of its points."),
+        (None, Some(a)) => {
+            res += &format!(" By default a chapter asks for attempting {a}% of its exercises.")
+        }
+        (None, None) => {}
+    }
+    res += &format!(
+        " The user meets the requirement in {} of those chapters.",
+        module_progress.chapters_meeting_requirement
+    );
+    for chapter in module_progress
+        .chapters
+        .iter()
+        .filter(|c| !c.meets_requirement)
+    {
+        res += &format!(
+            " Chapter {} ({}) is not met yet: the user has {:.1} points",
+            chapter.chapter_number, chapter.chapter_name, chapter.score_given
+        );
+        if let Some(points) = chapter.score_required {
+            res += &format!(" of the {points:.1} required");
+        }
+        res += &format!(
+            " and has attempted {} exercises",
+            chapter.attempted_exercises
+        );
+        if let Some(attempted) = chapter.attempted_required {
+            res += &format!(" of the {attempted} required");
+        }
+        res += ".";
+    }
+    res
+}
+
 #[cfg(test)]
 mod tests {
-    use headless_lms_models::course_modules::RequirementScope;
+    use headless_lms_models::user_exercise_states::ChapterProgress;
     use uuid::Uuid;
 
     use super::*;
@@ -302,6 +363,53 @@ mod tests {
                 },
             }
         }
+    }
+
+    #[test]
+    fn per_chapter_module_describes_chapter_requirements() {
+        let chapter = |number: i32, score_given: f32, meets_requirement: bool| ChapterProgress {
+            chapter_id: Uuid::nil(),
+            chapter_number: number,
+            chapter_name: format!("Chapter {number}"),
+            score_given,
+            score_maximum: 10,
+            attempted_exercises: 2,
+            total_exercises: 4,
+            score_required: Some(5.0),
+            attempted_required: None,
+            meets_requirement,
+            unlock_points_required: None,
+            meets_unlock_requirement: true,
+            opens_after_chapter_id: None,
+            pending_review_count: 0,
+        };
+        let progress = UserCourseProgress {
+            course_module_id: Uuid::nil(),
+            course_module_name: "Base".to_string(),
+            course_module_order_number: 0,
+            score_given: 8.0,
+            score_required: None,
+            score_maximum: Some(20),
+            total_exercises: Some(8),
+            attempted_exercises: Some(4),
+            attempted_exercises_required: None,
+            completion_method: CompletionMethod::ByExam,
+            requirement_scope: RequirementScope::PerChapter,
+            chapter_points_percentage_threshold: Some(50),
+            chapter_exercises_attempted_percentage_threshold: None,
+            chapters_meeting_requirement: 1,
+            chapters_with_requirement: 2,
+            chapters: vec![chapter(1, 6.0, true), chapter(2, 2.0, false)],
+        };
+        let output = push_exercises_scores_progress(&progress, "course");
+        assert!(!output.contains("regardless of their progress"));
+        assert!(!output.contains("not required"));
+        assert!(output.contains("asks for 50% of its points"));
+        assert!(output.contains("meets the requirement in 1 of those chapters"));
+        assert!(output.contains(
+            "Chapter 2 (Chapter 2) is not met yet: the user has 2.0 points of the 5.0 required"
+        ));
+        assert!(!output.contains("Chapter 1 (Chapter 1)"));
     }
 
     #[test]

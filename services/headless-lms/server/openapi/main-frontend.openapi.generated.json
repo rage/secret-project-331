@@ -33884,13 +33884,14 @@
           "chapters",
           "completion_policy",
           "exam_requirement",
-          "credit_registration_route"
+          "credit_registration_route",
+          "chapter_unlock_points_percentage"
         ],
         "properties": {
           "chapter_unlock_points_percentage": {
             "type": ["integer", "null"],
             "format": "int32",
-            "description": "Percentage of a chapter's points needed to open the chapters after it; the base module's\nwhen absent. Per-chapter completion percentages travel in `completion_policy`."
+            "description": "Percentage of a chapter's points needed to open the chapters after it; `null` sets no\nrequirement. Per-chapter completion percentages travel in `completion_policy`."
           },
           "chapters": {
             "type": "array",

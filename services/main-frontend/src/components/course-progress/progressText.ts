@@ -111,9 +111,13 @@ export function formatPercentage(percentage: number, locale: string | undefined)
   )
 }
 
-/** Compared as the backend compares them: points to two decimals. */
-const hasPoints = (given: number, required: number): boolean =>
+/** Compared as the backend compares chapter points: to two decimals. */
+export const hasEnoughPoints = (given: number, required: number): boolean =>
   Math.round(given * 100) >= Math.round(required * 100)
+
+/** Whether the chapter has a per-chapter completion requirement in its module. */
+export const hasChapterRequirement = (chapter: ChapterProgress): boolean =>
+  (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null
 
 /** Whether a student meets one chapter's per-chapter requirement, and what is left if not. */
 export interface ChapterRequirementStatus {
@@ -133,7 +137,7 @@ export function describeChapterRequirement(
   const format = (value: number) => formatPoints(value, locale)
   const texts: string[] = []
   const pointsRequired = chapter.score_required ?? null
-  if (pointsRequired !== null && !hasPoints(chapter.score_given, pointsRequired)) {
+  if (pointsRequired !== null && !hasEnoughPoints(chapter.score_given, pointsRequired)) {
     texts.push(
       t("chapter-requirement-points-status", {
         given: format(chapter.score_given),

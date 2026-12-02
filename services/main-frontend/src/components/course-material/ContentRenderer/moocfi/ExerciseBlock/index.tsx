@@ -33,7 +33,7 @@ import useCourseMaterialExerciseQuery, {
   courseMaterialExerciseQueryKey,
   isGradingPending,
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
-import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import { invalidateChapterStandings } from "@/hooks/course-material/useUserCourseProgress"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
@@ -451,7 +451,7 @@ const ExerciseBlock: React.FC<
           chapterId && chapterLockingEnabled && chapterStatus?.status === "not_unlocked_yet"
         const isChapterLocked = isChapterCompleted || isChapterNotAccessible
         const isChapterClosedByTeacher = Boolean(
-          isChapterCompleted && chapterStatus?.locked_by_teacher,
+          chapterLockingEnabled && isClosedByTeacher(chapterStatus ?? undefined),
         )
 
         const isExam = !!courseMaterialState.examData

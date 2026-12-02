@@ -7,6 +7,7 @@ import {
   getCourseMaterialUserChapterLocksOptions,
   getCourseMaterialUserChapterLocksQueryKey,
 } from "@/generated/course-material-api/@tanstack/react-query.generated"
+import type { UserChapterLockingStatus } from "@/generated/course-material-api/types.generated"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
 
 /**
@@ -29,6 +30,10 @@ export const useUserChapterLocks = (courseId: string | null | undefined) => {
     }),
   )
 }
+
+/** Whether a teacher closed the chapter for the student, whether or not it had opened. */
+export const isClosedByTeacher = (status: UserChapterLockingStatus | undefined): boolean =>
+  status !== undefined && status.status !== "unlocked" && status.locked_by_teacher
 
 /**
  * Refetches user chapter locking statuses for a course.

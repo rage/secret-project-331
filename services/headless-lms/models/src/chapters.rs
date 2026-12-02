@@ -1,7 +1,4 @@
-use std::{
-    collections::{HashMap, HashSet},
-    path::PathBuf,
-};
+use std::{collections::HashMap, path::PathBuf};
 
 use crate::CourseOrExamId;
 use crate::entity_history::{self, HistoryAuthor};
@@ -654,7 +651,8 @@ WHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)
 }
 
 /// Deletes the chapter with its pages and exercises, and records the deletions in the history of
-/// the chapter and its pages.
+/// the chapter and its pages. Opens the chapters it held back for students with enough points in
+/// the chapter before it.
 pub async fn delete_chapter(
     conn: &mut PgConnection,
     chapter_id: Uuid,
@@ -695,6 +693,11 @@ RETURNING *;
         chapter_id
     )
     .execute(&mut *tx)
+    .await?;
+    crate::library::chapter_unlocking::open_chapters_by_points_for_course(
+        &mut tx,
+        deleted.course_id,
+    )
     .await?;
     tx.commit().await?;
     Ok(deleted)
@@ -1271,12 +1274,15 @@ ORDER BY cm.order_number,
         Ok(order)
     }
 
-    /// Every chapter, in opening order. A chapter opens only chapters after it in this order.
-    pub fn chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
+    fn chapters(&self) -> impl Iterator<Item = &OrderedChapter> {
         self.base_module
             .iter()
             .chain(self.additional_modules.iter().flatten())
-            .map(|chapter| chapter.id)
+    }
+
+    /// Every chapter, in opening order. A chapter opens only chapters after it in this order.
+    pub fn chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
+        self.chapters().map(|chapter| chapter.id)
     }
 
     /// The chapters a student starts with: the base module's chapters through the first one that
@@ -1329,15 +1335,12 @@ ORDER BY cm.order_number,
     /// `points_in_previous`, the chapter whose requirement does: the last one before it that holds
     /// back the next.
     pub fn points_gating_chapters(&self) -> HashMap<Uuid, Uuid> {
-        let holding_back: HashSet<Uuid> = self
-            .base_module
-            .iter()
-            .chain(self.additional_modules.iter().flatten())
+        let mut gating = HashMap::new();
+        for chapter_id in self
+            .chapters()
             .filter(|c| c.holds_back_next(ChapterUnlockRule::PointsInPrevious))
             .map(|c| c.id)
-            .collect();
-        let mut gating = HashMap::new();
-        for chapter_id in self.chapter_ids().filter(|id| holding_back.contains(id)) {
+        {
             for opened in
                 self.chapters_opened_after(chapter_id, ChapterUnlockRule::PointsInPrevious, false)
             {
@@ -1350,13 +1353,9 @@ ORDER BY cm.order_number,
     /// The chapter's requirement as `percentage * score_maximum`, comparable with the student's
     /// points times 100 rounded to an integer; 0 when nothing is required.
     pub fn points_needed_times_100(&self, chapter_id: Uuid) -> i64 {
-        self.base_module
-            .iter()
-            .chain(self.additional_modules.iter().flatten())
-            .find(|c| c.id == chapter_id)
-            .map_or(0, |c| {
-                i64::from(c.unlock_points_percentage.unwrap_or(0)) * c.score_maximum
-            })
+        self.chapters().find(|c| c.id == chapter_id).map_or(0, |c| {
+            i64::from(c.unlock_points_percentage.unwrap_or(0)) * c.score_maximum
+        })
     }
 
     pub fn is_in_base_module(&self, chapter_id: Uuid) -> bool {

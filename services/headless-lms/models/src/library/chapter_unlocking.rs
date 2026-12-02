@@ -17,8 +17,11 @@ use crate::{
 
 /// Whether the course opens chapters by points.
 pub fn opens_by_points(course: &Course) -> bool {
-    course.chapter_locking_enabled
-        && course.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious
+    settings_open_by_points(course.chapter_locking_enabled, course.chapter_unlock_rule)
+}
+
+fn settings_open_by_points(chapter_locking_enabled: bool, rule: ChapterUnlockRule) -> bool {
+    chapter_locking_enabled && rule == ChapterUnlockRule::PointsInPrevious
 }
 
 /// The user's standing in the chapter; `None` for a chapter without exercises.
@@ -83,7 +86,11 @@ pub async fn chapters_to_open_by_points(
     user_id: Uuid,
     states: &HashMap<Uuid, ChapterLockState>,
 ) -> ModelResult<Vec<Uuid>> {
-    if !opens_by_points(course) {
+    if !opens_by_points(course)
+        || !states
+            .values()
+            .any(ChapterLockState::can_be_opened_automatically)
+    {
         return Ok(Vec::new());
     }
     let order = ChapterOpeningOrder::load(conn, course.id).await?;
@@ -109,16 +116,8 @@ pub async fn open_chapters_by_points_if_met(
     let states: HashMap<Uuid, ChapterLockState> =
         user_chapter_locking_statuses::get_all_for_user_and_course(conn, user_id, course.id)
             .await?
-            .into_iter()
-            .map(|s| {
-                (
-                    s.chapter_id,
-                    ChapterLockState {
-                        status: s.status,
-                        locked_by_teacher: s.locked_by_teacher,
-                    },
-                )
-            })
+            .iter()
+            .map(|s| (s.chapter_id, ChapterLockState::from(s)))
             .collect();
     if states.is_empty() {
         return Ok(Vec::new());
@@ -225,14 +224,17 @@ pub struct ChapterUnlockSettings {
     chapter_unlock_rule: ChapterUnlockRule,
     /// Each chapter's unlock override, else its module's percentage.
     unlock_points_percentages: HashMap<Uuid, Option<i32>>,
+    /// `(module id, chapter id)` in opening order: which chapter gates which depends on it.
+    chapter_order: Vec<(Uuid, Uuid)>,
 }
 
 impl ChapterUnlockSettings {
     pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
         let course = courses::get_course(conn, course_id).await?;
-        let unlock_points_percentages = sqlx::query!(
+        let rows = sqlx::query!(
             r#"
 SELECT c.id,
+  c.course_module_id,
   COALESCE(
     c.unlock_points_percentage_override,
     cm.chapter_unlock_points_percentage
@@ -241,18 +243,26 @@ FROM chapters c
   JOIN course_modules cm ON cm.id = c.course_module_id
 WHERE c.course_id = $1
   AND c.deleted_at IS NULL
+ORDER BY cm.order_number,
+  cm.id,
+  c.chapter_number,
+  c.id
             "#,
             course_id
         )
         .fetch_all(conn)
-        .await?
-        .into_iter()
-        .map(|row| (row.id, row.unlock_points_percentage))
-        .collect();
+        .await?;
         Ok(Self {
             chapter_locking_enabled: course.chapter_locking_enabled,
             chapter_unlock_rule: course.chapter_unlock_rule,
-            unlock_points_percentages,
+            unlock_points_percentages: rows
+                .iter()
+                .map(|row| (row.id, row.unlock_points_percentage))
+                .collect(),
+            chapter_order: rows
+                .iter()
+                .map(|row| (row.course_module_id, row.id))
+                .collect(),
         })
     }
 
@@ -266,22 +276,32 @@ WHERE c.course_id = $1
                 .iter()
                 .map(|chapter| (chapter.id, unlock_points_percentage(state, chapter)))
                 .collect(),
+            chapter_order: state
+                .modules_in_order()
+                .into_iter()
+                .flat_map(|module| {
+                    state
+                        .chapters_in_order(module.id)
+                        .into_iter()
+                        .map(move |chapter| (module.id, chapter.id))
+                })
+                .collect(),
         }
     }
 
     fn opens_by_points(&self) -> bool {
-        self.chapter_locking_enabled
-            && self.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious
+        settings_open_by_points(self.chapter_locking_enabled, self.chapter_unlock_rule)
     }
 
     /// Whether going from `before` to these settings can open chapters for students who have
     /// already earned their points. Raising a requirement never closes anything, so only
-    /// starting to open by points, or lowering or removing a chapter's requirement, counts.
+    /// starting to open by points, lowering or removing a chapter's requirement, or removing,
+    /// moving or reordering chapters counts. Added chapters have no stored statuses to open.
     fn may_open_more_than(&self, before: &Self) -> bool {
         if !self.opens_by_points() {
             return false;
         }
-        if !before.opens_by_points() {
+        if !before.opens_by_points() || self.chapters_moved_or_removed_since(before) {
             return true;
         }
         self.unlock_points_percentages
@@ -293,6 +313,16 @@ WHERE c.course_id = $1
                     _ => false,
                 }
             })
+    }
+
+    fn chapters_moved_or_removed_since(&self, before: &Self) -> bool {
+        let now: HashSet<Uuid> = self.chapter_order.iter().map(|(_, id)| *id).collect();
+        let was: HashSet<Uuid> = before.chapter_order.iter().map(|(_, id)| *id).collect();
+        if !was.is_subset(&now) {
+            return true;
+        }
+        let kept_now = self.chapter_order.iter().filter(|(_, id)| was.contains(id));
+        !kept_now.eq(before.chapter_order.iter())
     }
 }
 
@@ -402,8 +432,10 @@ pub fn validate_staged_unlock_settings(
     exercises: &HashMap<Uuid, ExerciseUnlockFacts>,
 ) -> ModelResult<()> {
     let settings = &state.settings;
-    let opens_by_points = settings.chapter_locking_enabled
-        && settings.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious;
+    let opens_by_points = settings_open_by_points(
+        settings.chapter_locking_enabled,
+        settings.chapter_unlock_rule,
+    );
     let needs_points = settings.chapter_locking_enabled
         && (opens_by_points
             || state
@@ -819,6 +851,55 @@ VALUES ($1, $2, $3, $4, 'completed')
         assert_eq!(
             status(tx.as_mut(), user, setup.chapters[3]).await,
             ChapterLockingStatus::NotUnlockedYet
+        );
+    }
+
+    #[tokio::test]
+    async fn deleting_a_chapter_opens_what_it_held_back() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+        let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+        give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::NotUnlockedYet
+        );
+
+        chapters::delete_chapter(
+            tx.as_mut(),
+            setup.chapters[1],
+            crate::entity_history::HistoryAuthor::user(user),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::Unlocked
+        );
+    }
+
+    #[tokio::test]
+    async fn moving_a_chapter_away_opens_what_it_held_back() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+        let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+        give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+
+        let before = ChapterUnlockSettings::load(tx.as_mut(), setup.course)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE chapters SET course_module_id = $1 WHERE id = $2")
+            .bind(course_module.id)
+            .bind(setup.chapters[1])
+            .execute(&mut **tx.as_mut())
+            .await
+            .unwrap();
+        apply_unlock_settings_change(tx.as_mut(), setup.course, &before)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            status(tx.as_mut(), user, setup.chapters[2]).await,
+            ChapterLockingStatus::Unlocked
         );
     }
 

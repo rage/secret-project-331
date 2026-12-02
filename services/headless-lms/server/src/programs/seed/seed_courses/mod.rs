@@ -7,6 +7,8 @@ pub mod seed_course_design_guide;
 pub mod seed_lock_chapter_course;
 pub use seed_lock_chapter_course::seed_lock_chapter_course;
 pub mod seed_material_reference_course;
+pub mod seed_per_chapter_completion_course;
+pub mod seed_points_unlock_course;
 pub use seed_material_reference_course::seed_material_reference_course;
 pub mod seed_course_with_peer_review;
 pub mod seed_credit_registration;

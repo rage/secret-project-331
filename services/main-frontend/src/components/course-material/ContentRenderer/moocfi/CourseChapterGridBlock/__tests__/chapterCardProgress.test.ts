@@ -106,6 +106,18 @@ describe("chapterCardProgress", () => {
     expect(progress.notes).toEqual(["chapter-card-closed-by-teacher"])
   })
 
+  it("says the teacher closed a chapter that has not opened, whatever the points", () => {
+    const progress = chapterCardProgress(
+      "chapter-2",
+      standings([{ ...gating, meets_unlock_requirement: true }, closed]),
+      lock("chapter-2", "not_unlocked_yet", true),
+      true,
+      t,
+      "en",
+    )
+    expect(progress.notes).toEqual(["chapter-card-closed-by-teacher"])
+  })
+
   it("shows a per-chapter requirement with a bar", () => {
     const unmet = chapter({ meets_requirement: false, score_required: 10, score_maximum: 40 })
     const progress = chapterCardProgress(

@@ -228,3 +228,33 @@ test.describe("review settings", () => {
     })
   })
 })
+
+// The changesets `seed_points_unlock_course.rs` and `seed_per_chapter_completion_course.rs` stage
+// for the teacher.
+test.describe("chapter requirements", () => {
+  test.use({ storageState: "src/states/teacher@example.com.json" })
+
+  test("lowering the points that open chapters affects students", async ({ page }) => {
+    await openSeededAgentChangeset(page, "7d2e8a61-3f4b-4e0c-8b57-1c9a6e2f4d22")
+    const moduleChange = agentEntityChange(page, "Module: Default module")
+    await expect(
+      moduleChange.getByRole("row", {
+        name: /Points needed in each chapter to open the next one/,
+      }),
+    ).toBeVisible()
+    await expect(moduleChange.getByTestId("agent-risk-reasons")).toContainText(
+      "Changes what students need to open chapters while students are enrolled.",
+    )
+  })
+
+  test("counting a completed module's requirements differently affects students", async ({
+    page,
+  }) => {
+    await openSeededAgentChangeset(page, "c9a2f8e3-1d5b-4f69-a7c0-4e8b1d3f2a55")
+    await expect(
+      agentEntityChange(page, "Module: Default module").getByTestId("agent-risk-reasons"),
+    ).toContainText(
+      "Changes how students complete a module, its requirements, or its credit registration settings, after some students have already completed it.",
+    )
+  })
+})

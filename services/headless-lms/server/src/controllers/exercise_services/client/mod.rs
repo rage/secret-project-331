@@ -496,11 +496,12 @@ struct UserSlide {
 /// [`models::exercises::get_or_select_exercise_slide`] picks, keyed by exercise id. Model solutions
 /// are stripped: the per-user reveal gate lives in `get_exercise`.
 ///
-/// A slide already selected for the user, or an exercise's only slide, is read without writing
-/// anything. Only an exercise with several slides and none selected goes through
-/// `get_or_select_exercise_slide`, which stores a random pick for an enrolled user so the course
-/// material shows them the same slide. A user with no settings for the course goes through it too,
-/// and is refused there.
+/// A slide already selected for the user, or an exercise's only slide, is read from stored rows; an
+/// only slide is stored as the selection of a user enrolled on this course, because submitting
+/// needs a selection and the client submits straight from this list. Only an exercise with several
+/// slides and none selected goes through `get_or_select_exercise_slide`, which stores a random pick
+/// for an enrolled user so the course material shows them the same slide. A user with no settings
+/// for the course goes through it too, and is refused there.
 async fn user_course_exercise_slides(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -511,11 +512,12 @@ async fn user_course_exercise_slides(
     app_conf: &ApplicationConfiguration,
 ) -> ModelResult<HashMap<Uuid, UserSlide>> {
     let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
-    let has_course_settings = models::user_course_settings::get_user_course_settings_by_course_id(
+    let course_settings = models::user_course_settings::get_user_course_settings_by_course_id(
         conn, user_id, course_id,
     )
-    .await?
-    .is_some();
+    .await?;
+    let has_course_settings = course_settings.is_some();
+    let is_enrolled_on_course = course_settings.is_some_and(|s| s.current_course_id == course_id);
     let selected_slides: HashMap<Uuid, Uuid> = if has_course_settings {
         models::user_exercise_states::get_all_for_user_and_course_or_exam(
             conn,
@@ -542,21 +544,29 @@ async fn user_course_exercise_slides(
     let mut known_slides: HashMap<Uuid, Uuid> = HashMap::new();
     let mut unselected = Vec::new();
     for exercise in exercises {
-        let known_slide = if has_course_settings {
-            selected_slides.get(&exercise.id).copied().or_else(|| {
-                match slide_ids_by_exercise.get(&exercise.id).map(Vec::as_slice) {
-                    Some([only]) => Some(*only),
-                    _ => None,
-                }
-            })
-        } else {
-            None
+        let only_slide = match slide_ids_by_exercise.get(&exercise.id).map(Vec::as_slice) {
+            Some([only]) => Some(*only),
+            _ => None,
         };
-        match known_slide {
-            Some(slide_id) => {
+        match (selected_slides.get(&exercise.id).copied(), only_slide) {
+            (Some(slide_id), _) => {
                 known_slides.insert(exercise.id, slide_id);
             }
-            None => unselected.push(exercise),
+            (None, Some(slide_id)) if has_course_settings => {
+                if is_enrolled_on_course {
+                    models::user_exercise_states::upsert_selected_exercise_slide_id(
+                        conn,
+                        user_id,
+                        exercise.id,
+                        Some(course_id),
+                        None,
+                        Some(slide_id),
+                    )
+                    .await?;
+                }
+                known_slides.insert(exercise.id, slide_id);
+            }
+            _ => unselected.push(exercise),
         }
     }
 

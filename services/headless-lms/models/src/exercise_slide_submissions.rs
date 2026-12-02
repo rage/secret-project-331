@@ -1119,8 +1119,6 @@ SELECT counts.*, exercises.name exercise_name
     Ok(res)
 }
 
-/// The user's tries used on each slide of the exercise. A submission whose grading failed uses no
-/// try: an exercise service reports a failure only when it could not grade the answer at all.
 /// [`get_exercise_slide_submission_counts_for_exercise_user`] for many exercises at once: counts
 /// by slide id, by exercise id. Exercises without counted submissions are left out.
 pub async fn get_exercise_slide_submission_counts_for_exercises_user(
@@ -1171,6 +1169,8 @@ GROUP BY ess.exercise_id,
     Ok(counts)
 }
 
+/// The user's tries used on each slide of the exercise. A submission whose grading failed uses no
+/// try: an exercise service reports a failure only when it could not grade the answer at all.
 pub async fn get_exercise_slide_submission_counts_for_exercise_user(
     conn: &mut PgConnection,
     exercise_id: Uuid,

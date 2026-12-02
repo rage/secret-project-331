@@ -2650,15 +2650,16 @@ async fn selected_slide(
 }
 
 /// The list serves each exercise the slide and tasks the single-exercise path
-/// (`get_or_select_exercise_slide`) serves, and stores a slide choice only for an exercise that
-/// has several slides to choose from.
+/// (`get_or_select_exercise_slide`) serves, and stores the slide of every exercise it serves, which
+/// a submit requires.
 #[actix_web::test]
 async fn the_exercise_list_serves_the_slides_the_course_material_shows() {
     let (fixture, _, _) = servable_exercise_fixture().await;
     let mut conn = PgConnection::connect(&dev_database_url())
         .await
         .expect("connection");
-    let (single_slide, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[true]]).await;
+    let (single_slide, single_slide_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true]]).await;
     let (unservable, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[false]]).await;
     let (mixed, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[true, false]]).await;
     let (unselected_choice, _) =
@@ -2686,7 +2687,11 @@ async fn the_exercise_list_serves_the_slides_the_course_material_shows() {
 
     let listed: Vec<api::ExerciseSlide> = get_json(&app, &fixture.token, uri.clone()).await;
 
-    for exercise in [single_slide, unservable, mixed] {
+    assert_eq!(
+        selected_slide(&mut conn, &fixture, single_slide).await,
+        Some(single_slide_slides[0])
+    );
+    for exercise in [unservable, mixed] {
         assert_eq!(selected_slide(&mut conn, &fixture, exercise).await, None);
     }
     let stored_choice = selected_slide(&mut conn, &fixture, unselected_choice)

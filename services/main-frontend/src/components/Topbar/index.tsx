@@ -205,15 +205,12 @@ const Topbar: React.FC<TopbarProps> = ({
                   {t("answer-to-complete-course")}
                 </span>
 
-                {
-                  // todo!! fix
-                  courseId && (
-                    <EndQuestionnaireDialog
-                      courseId={courseId}
-                      courseModuleId={showEndQuestionnaireModuleId}
-                    />
-                  )
-                }
+                {courseId && (
+                  <EndQuestionnaireDialog
+                    courseId={courseId}
+                    courseModuleId={showEndQuestionnaireModuleId}
+                  />
+                )}
               </div>
             )}
 

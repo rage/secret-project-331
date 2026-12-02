@@ -153,7 +153,7 @@ const CourseModuleCompletionsSection: React.FC<CourseModuleCompletionsSectionPro
               <ModuleCard key={courseModuleCompletion.id}>
                 <ModuleHeader>
                   <ModuleTitle>
-                    {courseModule?.name ?? t("default-module")}{" "}
+                    {courseModule?.name ?? t("default-module")}
                     {courseModule?.uh_course_code && ` (${courseModule.uh_course_code})`}
                   </ModuleTitle>
                   <CompletionDate>

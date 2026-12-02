@@ -85,7 +85,7 @@ const Value = styled.span`
   font-weight: 600;
 `
 
-const lol = css`
+const numbersStyle = css`
   display: flex;
   justify-content: space-between;
 `
@@ -243,10 +243,10 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
                       </Value>
                     </InfoItem>
                     <InfoItem>
-                      <Label className={lol}>
+                      <Label className={numbersStyle}>
                         <span>{t("label-points")}</span> <span>{t("required")}</span>
                       </Label>
-                      <Value className={lol}>
+                      <Value className={numbersStyle}>
                         <span>
                           {courseInstanceProgress.score_given} /{" "}
                           {courseInstanceProgress.score_maximum ?? 0}{" "}
@@ -257,10 +257,10 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
                       <ProgressValue>{Math.round(pointsProgress)}%</ProgressValue>
                     </InfoItem>
                     <InfoItem>
-                      <Label className={lol}>
+                      <Label className={numbersStyle}>
                         <span>{t("label-attempted-exercises")}</span> <span>{t("required")}</span>
                       </Label>
-                      <Value className={lol}>
+                      <Value className={numbersStyle}>
                         <span>
                           {courseInstanceProgress.attempted_exercises ?? 0} /{" "}
                           {courseInstanceProgress.total_exercises ?? 0}

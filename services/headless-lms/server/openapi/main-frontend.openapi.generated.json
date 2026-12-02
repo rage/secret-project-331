@@ -28889,6 +28889,8 @@
           "opens_at",
           "deadline",
           "chapter_image_path",
+          "unlock_points_percentage_override",
+          "completion_points_percentage_override",
           "completion_policy",
           "exam_requirement",
           "exam_location_description",
@@ -28897,6 +28899,7 @@
           "ects_credits",
           "completion_registration_link_override",
           "credit_registration_route",
+          "chapter_unlock_points_percentage",
           "description",
           "is_draft",
           "is_test_mode",
@@ -28910,6 +28913,7 @@
           "closed_additional_message",
           "closed_course_successor_id",
           "chapter_locking_enabled",
+          "chapter_unlock_rule",
           "ai_policy",
           "course_material_ai_instructions",
           "base_module_completion_requires_n_submodule_completions",
@@ -30812,6 +30816,19 @@
               },
               "value": {
                 "$ref": "#/components/schemas/CourseAiPolicy"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["value", "type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["chapter_unlock_rule"]
+              },
+              "value": {
+                "$ref": "#/components/schemas/ChapterUnlockRule"
               }
             }
           },
@@ -37559,7 +37576,7 @@
           },
           {
             "type": "object",
-            "description": "How students pass the module, its exam or its credit registration (route, course code,\ncredits or registration link) changes after students have completed it.",
+            "description": "How students pass the module (method, thresholds, requirement scope or per-chapter\npercentages), its exam or its credit registration (route, course code, credits or\nregistration link) changes after students have completed it.",
             "required": ["code"],
             "properties": {
               "code": {
@@ -37590,6 +37607,28 @@
               },
               "is_enabled": {
                 "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "What opens chapters changes (the course's rule, a module's points percentage or a\nchapter's unlock override) while chapters are locked and students are enrolled.",
+            "required": ["code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["chapter_unlock_requirement_changed"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The chapter's completion override changes after students have completed its module.",
+            "required": ["code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["chapter_completion_override_changed_after_completions"]
               }
             }
           }

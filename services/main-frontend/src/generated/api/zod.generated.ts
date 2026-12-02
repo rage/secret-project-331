@@ -3693,6 +3693,8 @@ export const zEntityField = z.enum([
   "opens_at",
   "deadline",
   "chapter_image_path",
+  "unlock_points_percentage_override",
+  "completion_points_percentage_override",
   "completion_policy",
   "exam_requirement",
   "exam_location_description",
@@ -3701,6 +3703,7 @@ export const zEntityField = z.enum([
   "ects_credits",
   "completion_registration_link_override",
   "credit_registration_route",
+  "chapter_unlock_points_percentage",
   "description",
   "is_draft",
   "is_test_mode",
@@ -3714,6 +3717,7 @@ export const zEntityField = z.enum([
   "closed_additional_message",
   "closed_course_successor_id",
   "chapter_locking_enabled",
+  "chapter_unlock_rule",
   "ai_policy",
   "course_material_ai_instructions",
   "base_module_completion_requires_n_submodule_completions",
@@ -6900,6 +6904,10 @@ export const zFieldValue = z.union([
     value: zCourseAiPolicy,
   }),
   z.object({
+    type: z.enum(["chapter_unlock_rule"]),
+    value: zChapterUnlockRule,
+  }),
+  z.object({
     type: z.enum(["blocks"]),
     value: z.unknown(),
   }),
@@ -7002,6 +7010,12 @@ export const zRiskReason = z.union([
   z.object({
     code: z.enum(["chapter_locking_toggled"]),
     is_enabled: z.boolean(),
+  }),
+  z.object({
+    code: z.enum(["chapter_unlock_requirement_changed"]),
+  }),
+  z.object({
+    code: z.enum(["chapter_completion_override_changed_after_completions"]),
   }),
 ])
 

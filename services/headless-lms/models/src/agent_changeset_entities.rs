@@ -69,14 +69,20 @@ pub enum RiskReason {
     },
     /// The open chapter opens again only later.
     OpeningMovedLater { opens_at: DateTime<Utc> },
-    /// How students pass the module, its exam or its credit registration (route, course code,
-    /// credits or registration link) changes after students have completed it.
+    /// How students pass the module (method, thresholds, requirement scope or per-chapter
+    /// percentages), its exam or its credit registration (route, course code, credits or
+    /// registration link) changes after students have completed it.
     CompletionPolicyChangedAfterCompletions,
     /// The number of module completions the base module requires changes after modules have
     /// completions.
     CompletionRequirementChangedAfterCompletions,
     /// Chapter locking is turned on, or off.
     ChapterLockingToggled { is_enabled: bool },
+    /// What opens chapters changes (the course's rule, a module's points percentage or a
+    /// chapter's unlock override) while chapters are locked and students are enrolled.
+    ChapterUnlockRequirementChanged,
+    /// The chapter's completion override changes after students have completed its module.
+    ChapterCompletionOverrideChangedAfterCompletions,
 }
 
 /// One entity of a changeset with its staged state. Its state when first staged, which only

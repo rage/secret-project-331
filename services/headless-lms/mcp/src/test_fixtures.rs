@@ -114,6 +114,8 @@ pub fn structure_chapter(
         color: None,
         opens_at: None,
         deadline: None,
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
         pages,
     }
 }

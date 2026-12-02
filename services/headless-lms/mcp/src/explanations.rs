@@ -74,9 +74,9 @@ impl From<RiskReason> for ExplainedRiskReason {
                 "students lose access to the chapter until it opens again",
             ),
             RiskReason::CompletionPolicyChangedAfterCompletions => (
-                "changes how students pass a module, its exam, or its credit registration (route, course code, credits or registration link) after students have completed it"
+                "changes how students pass a module (method, thresholds, overall or per-chapter scope, or per-chapter percentages), its exam, or its credit registration (route, course code, credits or registration link) after students have completed it"
                     .to_string(),
-                "who completes the module, or how their credits are registered, changes from now on, while existing completions stay",
+                "who completes the module, or how their credits are registered, changes from now on, while existing completions stay; per-chapter requirements can't be met until every chapter with exercises has opened",
             ),
             RiskReason::CompletionRequirementChangedAfterCompletions => (
                 "changes how many module completions the base module requires after completions exist"
@@ -89,6 +89,14 @@ impl From<RiskReason> for ExplainedRiskReason {
                     if *is_enabled { "on" } else { "off" }
                 ),
                 "students' access to later chapters changes immediately",
+            ),
+            RiskReason::ChapterUnlockRequirementChanged => (
+                "changes what opens chapters (the course's unlock rule, a module's points percentage or a chapter's unlock override) while students are enrolled".to_string(),
+                "lowering the requirement opens chapters right away for students who now have enough points, and they stay open; raising it affects only students who haven't opened those chapters yet",
+            ),
+            RiskReason::ChapterCompletionOverrideChangedAfterCompletions => (
+                "changes the share of this chapter's points needed for its module's completion after students have completed the module".to_string(),
+                "the new requirement applies to completions from now on, while existing completions stay",
             ),
         };
         Self {

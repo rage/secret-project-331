@@ -30,6 +30,7 @@ pub struct StudentActivity {
     pub exercises_with_submissions: HashSet<Uuid>,
     pub pages_with_submissions: HashSet<Uuid>,
     pub modules_with_completions: HashSet<Uuid>,
+    pub has_enrolled_students: bool,
 }
 
 /// Which exercises have submissions and which modules have completions.
@@ -42,10 +43,13 @@ pub async fn load_student_activity(
             .await?;
     let modules =
         course_module_completions::get_completed_module_ids_by_course_id(conn, course_id).await?;
+    let has_enrolled_students =
+        crate::course_instance_enrollments::course_has_enrollments(conn, course_id).await?;
     Ok(StudentActivity {
         exercises_with_submissions: exercises.iter().map(|e| e.exercise_id).collect(),
         pages_with_submissions: exercises.iter().map(|e| e.page_id).collect(),
         modules_with_completions: modules.into_iter().collect(),
+        has_enrolled_students,
     })
 }
 
@@ -143,6 +147,7 @@ pub fn classify(
     classifier.classify_exercise_tasks();
     classifier.classify_modules();
     classifier.classify_settings();
+    classifier.classify_chapter_requirements();
     classifier.reasons
 }
 
@@ -454,6 +459,75 @@ impl Classifier<'_> {
                     is_enabled: self.staged.settings.chapter_locking_enabled,
                 },
             );
+        }
+    }
+
+    /// What opens chapters, and per-chapter completion overrides.
+    fn classify_chapter_requirements(&mut self) {
+        // Turning locking on or off is ChapterLockingToggled.
+        let locks_chapters = self.live.settings.chapter_locking_enabled
+            && self.staged.settings.chapter_locking_enabled;
+        if locks_chapters && self.activity.has_enrolled_students {
+            let course_id = self.live.course_id();
+            if self.staged.settings.chapter_unlock_rule != self.live.settings.chapter_unlock_rule {
+                self.add(
+                    ContentEntityType::CourseSettings,
+                    course_id,
+                    RiskReason::ChapterUnlockRequirementChanged,
+                );
+            }
+            for live_module in &self.live.modules {
+                if self
+                    .staged
+                    .modules
+                    .iter()
+                    .find(|m| m.id == live_module.id)
+                    .is_some_and(|staged| {
+                        staged.chapter_unlock_points_percentage
+                            != live_module.chapter_unlock_points_percentage
+                    })
+                {
+                    self.add(
+                        ContentEntityType::Module,
+                        live_module.id,
+                        RiskReason::ChapterUnlockRequirementChanged,
+                    );
+                }
+            }
+        }
+        for live_chapter in &self.live.chapters {
+            let Some(staged_chapter) = self
+                .staged
+                .chapters
+                .iter()
+                .find(|c| c.id == live_chapter.id)
+            else {
+                continue;
+            };
+            if locks_chapters
+                && self.activity.has_enrolled_students
+                && staged_chapter.unlock_points_percentage_override
+                    != live_chapter.unlock_points_percentage_override
+            {
+                self.add(
+                    ContentEntityType::Chapter,
+                    live_chapter.id,
+                    RiskReason::ChapterUnlockRequirementChanged,
+                );
+            }
+            if staged_chapter.completion_points_percentage_override
+                != live_chapter.completion_points_percentage_override
+                && self
+                    .activity
+                    .modules_with_completions
+                    .contains(&staged_chapter.course_module_id)
+            {
+                self.add(
+                    ContentEntityType::Chapter,
+                    live_chapter.id,
+                    RiskReason::ChapterCompletionOverrideChangedAfterCompletions,
+                );
+            }
         }
     }
 }

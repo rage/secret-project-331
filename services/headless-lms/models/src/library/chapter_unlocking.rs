@@ -8,6 +8,8 @@ use crate::{
     chapters::{self, ChapterOpeningOrder},
     course_modules,
     courses::{self, ChapterUnlockConflict, ChapterUnlockRule, Course},
+    library::{agent_changesets::course_state::CourseState, entity_snapshots::ChapterSnapshot},
+    pages::CmsPageExercise,
     prelude::*,
     user_chapter_locking_statuses::{self, ChapterLockState, ChapterLockingStatus},
     user_exercise_states::{self, UserChapterStanding},
@@ -254,6 +256,19 @@ WHERE c.course_id = $1
         })
     }
 
+    /// The settings of `state`, which may be unsaved, such as an agent's staged changes.
+    pub fn of_state(state: &CourseState) -> Self {
+        Self {
+            chapter_locking_enabled: state.settings.chapter_locking_enabled,
+            chapter_unlock_rule: state.settings.chapter_unlock_rule,
+            unlock_points_percentages: state
+                .chapters
+                .iter()
+                .map(|chapter| (chapter.id, unlock_points_percentage(state, chapter)))
+                .collect(),
+        }
+    }
+
     fn opens_by_points(&self) -> bool {
         self.chapter_locking_enabled
             && self.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious
@@ -310,8 +325,161 @@ pub async fn apply_unlock_settings_change(
 pub async fn validate_unlock_settings(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<()> {
     let course = courses::get_course(conn, course_id).await?;
     let conflicts = courses::chapter_unlock_conflicts(conn, course_id).await?;
+    let modules_without_percentage = if opens_by_points(&course) {
+        course_modules::get_without_unlock_points_percentage(conn, course_id)
+            .await?
+            .into_iter()
+            .map(|module| module.name)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    unlock_settings_result(
+        opens_by_points(&course),
+        &conflicts,
+        &modules_without_percentage,
+    )
+}
+
+/// What [`validate_staged_unlock_settings`] needs to know of an exercise. Agents can't change it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExerciseUnlockFacts {
+    pub name: String,
+    pub score_maximum: i32,
+    pub teacher_reviews_answer_after_locking: bool,
+}
+
+impl From<&CmsPageExercise> for ExerciseUnlockFacts {
+    fn from(exercise: &CmsPageExercise) -> Self {
+        Self {
+            name: exercise.name.clone(),
+            score_maximum: exercise.score_maximum,
+            teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
+        }
+    }
+}
+
+/// The facts of the course's saved exercises, by id.
+pub async fn load_exercise_unlock_facts(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<HashMap<Uuid, ExerciseUnlockFacts>> {
+    let rows = sqlx::query!(
+        "
+SELECT id,
+  name,
+  score_maximum,
+  teacher_reviews_answer_after_locking
+FROM exercises
+WHERE course_id = $1
+  AND deleted_at IS NULL
+        ",
+        course_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.id,
+                ExerciseUnlockFacts {
+                    name: row.name,
+                    score_maximum: row.score_maximum,
+                    teacher_reviews_answer_after_locking: row.teacher_reviews_answer_after_locking,
+                },
+            )
+        })
+        .collect())
+}
+
+/// [`validate_unlock_settings`] for a course state that isn't saved, such as an agent's staged
+/// changes, where exercises are placed by the pages that hold their blocks. `exercises` has the
+/// facts of those exercises by id; an exercise it lacks counts as worth nothing and not reviewed
+/// by the teacher.
+pub fn validate_staged_unlock_settings(
+    state: &CourseState,
+    exercises: &HashMap<Uuid, ExerciseUnlockFacts>,
+) -> ModelResult<()> {
+    let settings = &state.settings;
+    let opens_by_points = settings.chapter_locking_enabled
+        && settings.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious;
+    let needs_points = settings.chapter_locking_enabled
+        && (opens_by_points
+            || state
+                .chapters
+                .iter()
+                .any(|chapter| unlock_points_percentage(state, chapter).is_some_and(|p| p > 0)));
+    let mut chapter_exercises: HashMap<Uuid, Vec<(Uuid, &ExerciseUnlockFacts)>> = HashMap::new();
+    for (exercise_id, page_id) in state.exercise_page_ids() {
+        if let (Some(chapter_id), Some(facts)) = (
+            state.page(page_id).and_then(|page| page.chapter_id),
+            exercises.get(&exercise_id),
+        ) {
+            chapter_exercises
+                .entry(chapter_id)
+                .or_default()
+                .push((exercise_id, facts));
+        }
+    }
+    let mut conflicts = Vec::new();
+    if needs_points {
+        for chapter in &state.chapters {
+            for (exercise_id, facts) in chapter_exercises.get(&chapter.id).into_iter().flatten() {
+                if facts.teacher_reviews_answer_after_locking {
+                    conflicts.push(ChapterUnlockConflict {
+                        exercise_id: *exercise_id,
+                        exercise_name: facts.name.clone(),
+                        chapter_number: chapter.chapter_number,
+                        chapter_name: chapter.name.clone(),
+                    });
+                }
+            }
+        }
+        conflicts.sort_by(|a, b| {
+            (a.chapter_number, &a.exercise_name).cmp(&(b.chapter_number, &b.exercise_name))
+        });
+    }
+    let mut modules_without_percentage = Vec::new();
+    if opens_by_points {
+        for module in state.modules_in_order() {
+            let is_missing = state.chapters_in_order(module.id).iter().any(|chapter| {
+                unlock_points_percentage(state, chapter).is_none()
+                    && chapter_exercises
+                        .get(&chapter.id)
+                        .into_iter()
+                        .flatten()
+                        .map(|(_, facts)| facts.score_maximum)
+                        .sum::<i32>()
+                        > 0
+            });
+            if is_missing {
+                modules_without_percentage.push(module.name.clone());
+            }
+        }
+    }
+    unlock_settings_result(opens_by_points, &conflicts, &modules_without_percentage)
+}
+
+/// The chapter's unlock override, else its module's percentage.
+fn unlock_points_percentage(state: &CourseState, chapter: &ChapterSnapshot) -> Option<i32> {
+    chapter.unlock_points_percentage_override.or_else(|| {
+        state
+            .modules
+            .iter()
+            .find(|module| module.id == chapter.course_module_id)
+            .and_then(|module| module.chapter_unlock_points_percentage)
+    })
+}
+
+/// The refusal for `conflicts` and for the modules, by name, that need a points percentage.
+fn unlock_settings_result(
+    opens_by_points: bool,
+    conflicts: &[ChapterUnlockConflict],
+    modules_without_percentage: &[Option<String>],
+) -> ModelResult<()> {
     if !conflicts.is_empty() {
-        let requirement = if opens_by_points(&course) {
+        let requirement = if opens_by_points {
             "Chapters can't open by points"
         } else {
             "Marking a chapter as done can't require points"
@@ -320,28 +488,25 @@ pub async fn validate_unlock_settings(conn: &mut PgConnection, course_id: Uuid) 
             InvalidRequest,
             format!(
                 "{requirement} while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {}.",
-                list_exercises(&conflicts)
+                list_exercises(conflicts)
             )
         ));
     }
-    if opens_by_points(&course) {
-        let modules = course_modules::get_without_unlock_points_percentage(conn, course_id).await?;
-        if !modules.is_empty() {
-            let names = modules
-                .iter()
-                .map(|module| match &module.name {
-                    Some(name) => format!("\"{name}\""),
-                    None => "the default module".to_string(),
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Err(model_err!(
-                InvalidRequest,
-                format!(
-                    "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {names}."
-                )
-            ));
-        }
+    if !modules_without_percentage.is_empty() {
+        let names = modules_without_percentage
+            .iter()
+            .map(|name| match name {
+                Some(name) => format!("\"{name}\""),
+                None => "the default module".to_string(),
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(model_err!(
+            InvalidRequest,
+            format!(
+                "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {names}."
+            )
+        ));
     }
     Ok(())
 }

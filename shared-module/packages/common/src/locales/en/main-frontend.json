@@ -2448,7 +2448,7 @@
   "reset-by-unknown-user": "unknown user",
   "reset-completions-none-to-delete": "None of the selected students has a completion that would be deleted.",
   "reset-completions-possibly-in-sisu-heading": "Check whether the completions are in Sisu",
-  "reset-completions-possibly-in-sisu-message": "These students have already registered their completions, so the completions may have been registered to Sisu. Deleting them here does not remove them from Sisu: you are responsible for checking whether they have been registered there and having them removed if needed.",
+  "reset-completions-possibly-in-sisu-message": "These students have started or completed registering their completions, so the completions may have been registered to Sisu. Deleting them here does not remove them from Sisu: you are responsible for checking whether they have been registered there and having them removed if needed.",
   "reset-completions-still-eligible-heading": "Some completions will be granted again",
   "reset-completions-still-eligible-message": "These students meet the requirements for an automatic completion even after this reset, so they will get a new completion automatically the next time they submit an answer. Reset more exercises if you want the completions to stay deleted.",
   "reset-completions-to-delete": "These completions will be deleted:",

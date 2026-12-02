@@ -38,6 +38,8 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
   const { data: users, isLoading } = useUsers(courseId)
   const [selectedUsers, setSelectedUsers] = useState<UserDetail[]>([])
   const [isModalOpen, setIsModalOpen] = useState(false)
+  // Keys the completion deletion preview, so each opening of the dialog waits for a fresh one.
+  const [dialogOpening, setDialogOpening] = useState(0)
 
   const { control, watch, setValue } = useForm<ResetFormFields>({
     defaultValues: {
@@ -102,7 +104,7 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
 
   const completionDeletionsQuery = useQuery({
     // oxlint-disable-next-line i18next/no-literal-string
-    queryKey: ["previewCompletionDeletionsForExerciseReset", courseId, payload],
+    queryKey: ["previewCompletionDeletionsForExerciseReset", courseId, payload, dialogOpening],
     queryFn: () =>
       previewCompletionDeletionsForExerciseReset({
         body: payload,
@@ -110,7 +112,6 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
         throwOnError: true,
       }),
     enabled: isModalOpen && deleteCompletions && !nothingToReset,
-    // The answer depends on the students' current points, so it is asked again for every dialog.
     gcTime: 0,
   })
 
@@ -182,7 +183,10 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
 
       <div>
         <Button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => {
+            setDialogOpening((n) => n + 1)
+            setIsModalOpen(true)
+          }}
           variant="primary"
           size={"medium"}
           className={css`

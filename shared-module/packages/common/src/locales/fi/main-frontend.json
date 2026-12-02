@@ -2448,7 +2448,7 @@
   "reset-by-unknown-user": "tuntematon käyttäjä",
   "reset-completions-none-to-delete": "Yhdelläkään valituista opiskelijoista ei ole suoritusta, joka poistettaisiin.",
   "reset-completions-possibly-in-sisu-heading": "Tarkista, onko suoritukset rekisteröity Sisuun",
-  "reset-completions-possibly-in-sisu-message": "Nämä opiskelijat ovat jo rekisteröineet suorituksensa, joten suoritukset on voitu rekisteröidä Sisuun. Niiden poistaminen täältä ei poista niitä Sisusta: olet itse vastuussa sen tarkistamisesta, onko suoritukset rekisteröity Sisuun, ja niiden poistamisesta sieltä tarvittaessa.",
+  "reset-completions-possibly-in-sisu-message": "Nämä opiskelijat ovat rekisteröineet suorituksensa tai vähintään aloittaneet rekisteröinnin, joten suoritukset on voitu rekisteröidä Sisuun. Niiden poistaminen täältä ei poista niitä Sisusta: olet itse vastuussa sen tarkistamisesta, onko suoritukset rekisteröity Sisuun, ja niiden poistamisesta sieltä tarvittaessa.",
   "reset-completions-still-eligible-heading": "Osa suorituksista myönnetään uudelleen",
   "reset-completions-still-eligible-message": "Nämä opiskelijat täyttävät automaattisen suorituksen vaatimukset vielä tämän nollauksen jälkeenkin, joten he saavat uuden suorituksen automaattisesti, kun he seuraavan kerran lähettävät vastauksen. Nollaa enemmän tehtäviä, jos haluat, että suoritukset pysyvät poistettuina.",
   "reset-completions-to-delete": "Nämä suoritukset poistetaan:",

@@ -41,7 +41,7 @@ reqwest = { version = "0.13.5", default-features = false, features = ["json", "r
 # Secret value wrapper to avoid leaking secrets in logs and memory.
 secrecy.workspace = true
 # An event-driven, non-blocking I/O platform for writing asynchronous I/O backed applications.
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "time"] }
 # Application-level tracing for Rust.
 tracing = "0.1.44"
 # Decodes base64-wrapped MCP header values.

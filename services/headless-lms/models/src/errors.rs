@@ -44,6 +44,105 @@ pub struct NewErrorReport {
     pub details: Option<serde_json::Value>,
 }
 
+/**
+Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+and error-specific behavior, independent of the human-readable message.
+*/
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum MessageKey {
+    InternalError,
+    ValidationError,
+    ObsoleteClient,
+    NotFound,
+    RateLimited,
+    Unauthorized,
+    Forbidden,
+    OauthError,
+    // BadRequest errors
+    CourseSlugAlreadyTaken,
+    ForeignKeyViolation {
+        constraint: Option<String>,
+        table: Option<String>,
+    },
+    DatabaseConstraint {
+        constraint: String,
+    },
+    ValidationErrorWithCmsAnchorBlockId {
+        block_id: Uuid,
+    },
+    /// The user is not enrolled on the course the requested exercise belongs to.
+    NotEnrolled,
+    /// The exercise's deadline, or its chapter's, has passed.
+    DeadlinePassed,
+    /// The user has used every try the exercise allows.
+    OutOfTries,
+    /// A submission named a file that was uploaded but has since been reaped.
+    UploadExpired,
+    /// A submission named a file the host has no upload record of for this exercise and user.
+    UnknownUpload,
+    /// A submission named the same uploaded file more than once.
+    DuplicateUpload,
+    /// Only a paste snapshot can be shared, not a backup.
+    BackupNotShareable,
+    /// The mooc.fi course already has a live target.
+    ExternalCreditTargetMoocfiCourseTaken,
+    /// The mooc.fi target already has a live code with this course code.
+    ExternalCreditTargetCourseCodeTaken,
+    /// A mooc.fi target with completions cannot be moved to another mooc.fi course.
+    ExternalCreditTargetMoocfiCourseFixed,
+    /// A code's prerequisite needs a higher completion tier than the code itself.
+    ExternalCreditTargetCodePrerequisiteTierAbove,
+    /// The prerequisites of a mooc.fi target's codes lead round in a circle.
+    ExternalCreditTargetCodePrerequisitesCircular,
+    /// A save named a version of the record that is no longer the latest.
+    StaleVersion,
+    /// The form's proof-of-work solution was missing, wrong, expired or already used.
+    FormVerificationFailed,
+    /// The AI could not draft the texts of a course created from a course design plan, so no
+    /// course was created.
+    CourseDraftingFailed,
+    // Unauthorized errors
+    AuthenticationRequiredForExamExercise,
+    ResponseValidationError,
+    // Sisu errors
+    InvalidCourseCode,
+    GenericSisuError,
+    SisuResourceNotFound,
+    // Forbidden errors
+    /// The exercise's chapter has not opened yet.
+    ChapterNotOpenYet,
+    /// Chapter locking keeps the chapter closed until the previous ones are completed.
+    ChapterNotUnlockedYet,
+    /// The user has completed and locked the chapter.
+    ChapterCompletedAndLocked,
+    /// The user's exercise state takes no more answers, though the chapter may be open again.
+    ExerciseLocked,
+    /// The access token does not grant the scope the route needs.
+    InsufficientScope,
+    /// The user may not view the course, exercise or submission.
+    NoAccess,
+    /// The user does not yet have the share of the chapter's points needed to mark it done.
+    ChapterPointsRequirementNotMet,
+    // Chapter unlock refusals, listing what the teacher has to change
+    ChaptersOpenByPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    ChapterDoneRequiresPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    TeacherReviewedExercisesInPointsCourse {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    /// `None` names the default module.
+    ModulesWithoutChapterUnlockPointsPercentage {
+        module_names: Vec<Option<String>>,
+    },
+}
+
 /// Inserts one error occurrence and upserts its variant in a single transaction.
 /// The variant service is treated as immutable after creation; any future service
 /// rename must update both error_variants.service and related error_occurrences.service

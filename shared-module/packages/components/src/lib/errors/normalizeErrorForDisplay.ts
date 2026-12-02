@@ -14,32 +14,6 @@ export type ErrorCategory =
 
 export type ErrorSeverity = "info" | "warning" | "error"
 
-export type BackendMessageKey =
-  | "internal_error"
-  | "validation_error"
-  | "response_validation_error"
-  | "validation_error_with_metadata"
-  | "course_slug_already_taken"
-  | "not_found"
-  | "unauthorized"
-  | "chapter_not_open_yet"
-  | "chapter_not_unlocked_yet"
-  | "chapter_completed_and_locked"
-  | "chapter_points_requirement_not_met"
-  | "authentication_required_for_exam_exercise"
-  | "forbidden"
-  | "rate_limited"
-  | "oauth_error"
-  | "invalid_course_code"
-  | "generic_sisu_error"
-  | "sisu_resource_not_found"
-  | "foreign_key_violation"
-  | "form_verification_failed"
-  | "chapters_open_by_points_with_teacher_reviewed_exercises"
-  | "chapter_done_requires_points_with_teacher_reviewed_exercises"
-  | "teacher_reviewed_exercises_in_points_course"
-  | "modules_without_chapter_unlock_points_percentage"
-
 export interface ErrorViewIssue {
   path?: string | undefined
   code?: string | undefined
@@ -61,14 +35,13 @@ export interface ErrorViewModel {
   message: string | null
   requestId: string | null
   status: number | null
-  messageKey: BackendMessageKey | null
+  messageKey: string | object | null
   type: string | null
   code: string | null
   retryable: boolean
   retryAfterSeconds: number | null
   issues: ErrorViewIssue[]
   blockId: string | null
-  metadata: Record<string, unknown> | null
   technicalDetails: ErrorViewTechnicalDetails | null
   raw: unknown
 }
@@ -89,13 +62,12 @@ interface AppApiErrorLike extends Error {
   kind?: string
   status?: number | null
   requestId?: string | null
-  messageKey?: string | null
+  messageKey?: string | object | null
   type?: string | null
   code?: string | null
   userMessage?: string | null
   detail?: string | null
   issues?: ErrorViewIssue[]
-  metadata?: Record<string, unknown> | null
   extra?: Record<string, unknown> | null
   retryAfterSeconds?: number | null
   url?: string | null
@@ -139,35 +111,6 @@ function isZodErrorLike(value: unknown): value is ZodErrorLike {
   )
 }
 
-function isBackendMessageKey(value: unknown): value is BackendMessageKey {
-  return (
-    value === "internal_error" ||
-    value === "validation_error" ||
-    value === "response_validation_error" ||
-    value === "validation_error_with_metadata" ||
-    value === "course_slug_already_taken" ||
-    value === "not_found" ||
-    value === "unauthorized" ||
-    value === "chapter_not_open_yet" ||
-    value === "chapter_not_unlocked_yet" ||
-    value === "chapter_completed_and_locked" ||
-    value === "chapter_points_requirement_not_met" ||
-    value === "authentication_required_for_exam_exercise" ||
-    value === "forbidden" ||
-    value === "rate_limited" ||
-    value === "oauth_error" ||
-    value === "invalid_course_code" ||
-    value === "generic_sisu_error" ||
-    value === "sisu_resource_not_found" ||
-    value === "foreign_key_violation" ||
-    value === "form_verification_failed" ||
-    value === "chapters_open_by_points_with_teacher_reviewed_exercises" ||
-    value === "chapter_done_requires_points_with_teacher_reviewed_exercises" ||
-    value === "teacher_reviewed_exercises_in_points_course" ||
-    value === "modules_without_chapter_unlock_points_percentage"
-  )
-}
-
 function categoryFromStatus(status: number | null): ErrorCategory {
   if (status === null) {
     return "unknown"
@@ -202,7 +145,6 @@ interface SimplifiedPayload {
   message_key?: unknown
   message?: unknown
   errors?: unknown
-  metadata?: unknown
 }
 
 interface LegacyErrorResponse {
@@ -221,8 +163,7 @@ function isSimplifiedPayload(value: unknown): value is SimplifiedPayload {
     typeof value.type === "string" ||
     typeof value.message_key === "string" ||
     typeof value.message === "string" ||
-    Array.isArray(value.errors) ||
-    isRecord(value.metadata)
+    Array.isArray(value.errors)
   )
 }
 
@@ -242,8 +183,7 @@ function isFrontendCrashPayload(value: unknown): value is FrontendCrashPayload {
     (value.stack === undefined || typeof value.stack === "string") &&
     value.type === undefined &&
     value.message_key === undefined &&
-    value.errors === undefined &&
-    value.metadata === undefined
+    value.errors === undefined
   )
 }
 
@@ -265,7 +205,6 @@ function normalizeFrontendCrash(
     retryAfterSeconds: null,
     issues: [],
     blockId: null,
-    metadata: null,
     technicalDetails:
       payload.stack === undefined ? null : { stack: payload.stack, detail: payload.message },
     raw: payload,
@@ -343,6 +282,29 @@ function summarizeZodIssue(issue: ZodIssueLike, t: TFunction<"errors">): string 
   return issue.message
 }
 
+// Returns the CMS anchor block ID only when the key has the structured shape. Other values return null.
+function getCmsBlockId(key: unknown): string | null {
+  if (!isRecord(key)) {
+    return null
+  }
+  const anchor = key.validation_error_with_cms_anchor_block_id
+  if (!isRecord(anchor)) {
+    return null
+  }
+  return typeof anchor.block_id === "string" ? anchor.block_id : null
+}
+
+const CHAPTER_UNLOCK_REFUSAL_KEYS = [
+  "chapters_open_by_points_with_teacher_reviewed_exercises",
+  "chapter_done_requires_points_with_teacher_reviewed_exercises",
+  "teacher_reviewed_exercises_in_points_course",
+  "modules_without_chapter_unlock_points_percentage",
+]
+
+function isChapterUnlockRefusal(key: unknown): boolean {
+  return isRecord(key) && CHAPTER_UNLOCK_REFUSAL_KEYS.some((refusal) => refusal in key)
+}
+
 function isLegacyBackendError(value: unknown): value is LegacyErrorResponse {
   return (
     isRecord(value) &&
@@ -357,22 +319,22 @@ function isAggregateLike(value: unknown): value is { message?: unknown; errors?:
 }
 
 function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): ErrorViewModel {
-  const messageKey = isBackendMessageKey(payload.message_key) ? payload.message_key : null
+  const messageKey =
+    typeof payload.message_key === "string" || typeof payload.message_key === "object"
+      ? payload.message_key
+      : null
   const type = typeof payload.type === "string" ? payload.type : null
   const message = typeof payload.message === "string" ? payload.message : null
-  const metadata = isRecord(payload.metadata) ? payload.metadata : null
-  const blockId = metadata && typeof metadata.block_id === "string" ? metadata.block_id : null
+
+  const blockId = getCmsBlockId(messageKey)
   const category: ErrorCategory =
     messageKey === "rate_limited"
       ? "rate_limit"
       : messageKey === "validation_error" ||
-          messageKey === "validation_error_with_metadata" ||
           messageKey === "course_slug_already_taken" ||
           messageKey === "response_validation_error" ||
-          messageKey === "chapters_open_by_points_with_teacher_reviewed_exercises" ||
-          messageKey === "chapter_done_requires_points_with_teacher_reviewed_exercises" ||
-          messageKey === "teacher_reviewed_exercises_in_points_course" ||
-          messageKey === "modules_without_chapter_unlock_points_percentage"
+          (isRecord(messageKey) && "validation_error_with_cms_anchor_block_id" in messageKey) ||
+          isChapterUnlockRefusal(messageKey)
         ? "validation"
         : messageKey === "unauthorized" ||
             messageKey === "chapter_not_open_yet" ||
@@ -400,14 +362,12 @@ function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): E
     retryAfterSeconds: null,
     issues: parseIssues(payload.errors),
     blockId,
-    metadata,
     technicalDetails: null,
     raw: payload,
   }
 }
 
 function normalizeAppApiError(error: AppApiErrorLike, t: TFunction<"errors">): ErrorViewModel {
-  const messageKey = isBackendMessageKey(error.messageKey) ? error.messageKey : null
   const status = error.status ?? null
   const category =
     error.kind === "abort"
@@ -417,9 +377,8 @@ function normalizeAppApiError(error: AppApiErrorLike, t: TFunction<"errors">): E
         : error.kind === "parse"
           ? "client"
           : categoryFromStatus(status)
-  const blockId =
-    error.metadata && typeof error.metadata.block_id === "string" ? error.metadata.block_id : null
 
+  const blockId = getCmsBlockId(error.messageKey)
   return {
     category,
     severity: severityFromCategory(category),
@@ -427,14 +386,13 @@ function normalizeAppApiError(error: AppApiErrorLike, t: TFunction<"errors">): E
     message: error.userMessage ?? error.detail ?? null,
     requestId: error.requestId ?? null,
     status,
-    messageKey,
+    messageKey: error.messageKey ?? null,
     type: error.type ?? null,
     code: error.code ?? null,
     retryable: status === null || status >= 500 || status === 429,
     retryAfterSeconds: error.retryAfterSeconds ?? null,
     issues: error.issues ?? [],
     blockId,
-    metadata: error.metadata ?? null,
     technicalDetails: {
       detail: error.detail ?? null,
       method: error.method ?? null,
@@ -446,7 +404,6 @@ function normalizeAppApiError(error: AppApiErrorLike, t: TFunction<"errors">): E
         message: error.userMessage ?? null,
         status,
         issues: error.issues ?? [],
-        metadata: error.metadata ?? null,
         extra: error.extra ?? null,
         body: error.body,
         rawText: error.rawText ?? null,
@@ -486,7 +443,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
       retryAfterSeconds: null,
       issues: [],
       blockId: data && typeof data.block_id === "string" ? data.block_id : null,
-      metadata: null,
       technicalDetails: { detail: typeof error.source === "string" ? error.source : null },
       raw: error,
     }
@@ -542,7 +498,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
       retryAfterSeconds: firstNormalized?.retryAfterSeconds ?? null,
       issues: firstNormalized?.issues ?? [],
       blockId: firstNormalized?.blockId ?? null,
-      metadata: null,
       technicalDetails: { detail: `AggregateError(${String(error.errors?.length ?? 0)})` },
       raw: error,
     }
@@ -568,7 +523,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
       retryAfterSeconds: null,
       issues,
       blockId: null,
-      metadata: null,
       technicalDetails: { raw: error.issues },
       raw: error,
     }
@@ -589,7 +543,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
       retryAfterSeconds: null,
       issues: [],
       blockId: null,
-      metadata: null,
       technicalDetails: null,
       raw: error,
     }
@@ -611,7 +564,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
       retryAfterSeconds: null,
       issues: [],
       blockId: null,
-      metadata: null,
       technicalDetails: { stack: error.stack ?? null, detail: error.message },
       raw: error,
     }
@@ -640,7 +592,6 @@ export function normalizeErrorForDisplay(error: unknown, t: TFunction<"errors">)
     retryAfterSeconds: null,
     issues: [],
     blockId: null,
-    metadata: null,
     technicalDetails: null,
     raw: error,
   }

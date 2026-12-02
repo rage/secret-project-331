@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use actix_web::HttpResponse;
 use chrono::NaiveDate;
+use headless_lms_models::errors::MessageKey;
 use models::application_task_default_language_models::{self, ApplicationTask};
 use models::chatbot_configurations::CourseChatbotOption;
 use models::course_designer_plans::{
@@ -19,7 +20,6 @@ use models::courses::Course;
 use models::library::course_designer::CourseFromPlanOptions;
 use utoipa::{OpenApi, ToSchema};
 
-use crate::domain::error::{BadRequestReason, bad_request_with_reason};
 use crate::domain::models_requests::{self, JwtKey};
 use crate::prelude::*;
 
@@ -868,10 +868,11 @@ async fn post_create_course_from_plan(
     .await
     .map_err(|e| {
         error!("Drafting a course from plan {} failed: {e}", *plan_id);
-        bad_request_with_reason(
-            BadRequestReason::CourseDraftingFailed,
-            "Drafting the course with AI failed. Nothing was created; try again.".to_string(),
+        controller_err!(
+            BadRequest,
+            "Drafting the course with AI failed. Nothing was created; try again.".to_string()
         )
+        .with_message_key(MessageKey::CourseDraftingFailed)
     })?;
     let mut conn = pool.acquire().await?;
     let course = models::library::course_designer::create_course_from_plan(

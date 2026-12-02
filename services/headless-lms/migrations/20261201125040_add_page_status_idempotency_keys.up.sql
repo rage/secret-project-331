@@ -8,6 +8,7 @@ CREATE TABLE page_status_idempotency_keys (
 
 CREATE TRIGGER set_timestamp BEFORE
 UPDATE ON page_status_idempotency_keys FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
+CREATE INDEX page_status_idempotency_keys_created_at_idx ON page_status_idempotency_keys (created_at);
 
 COMMENT ON TABLE page_status_idempotency_keys IS 'Page status idempotency keys identify successfully processed block viewing time batches. This prevents a batch from being processed multiple times.';
 COMMENT ON COLUMN page_status_idempotency_keys.idempotency_key IS 'A unique, stable identifier for the batch.';

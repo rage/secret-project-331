@@ -419,6 +419,16 @@ async fn update_block_status(
     pool: web::Data<PgPool>,
     user: AuthUser,
 ) -> ControllerResult<web::Json<bool>> {
+    if rand::rng().random_range(0..1000) == 0 {
+        let pool2 = pool.clone();
+        tokio::spawn(async move {
+            let mut conn = pool2.acquire().await?;
+
+            models::page_status_idempotency_keys::delete_expired_idempotency_keys(&mut *conn)
+                .await?;
+            Ok::<(), ControllerError>(())
+        });
+    }
     let mut conn = pool.acquire().await?;
 
     let page = models::pages::get_page(&mut conn, *page_id).await?;

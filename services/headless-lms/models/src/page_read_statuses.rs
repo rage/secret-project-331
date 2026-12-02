@@ -1,3 +1,4 @@
+use crate::page_status_idempotency_keys;
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -100,8 +101,13 @@ pub async fn upsert_block_statuses(
 ) -> ModelResult<PageReadStatus> {
     let mut tx = conn.begin().await?;
 
-    let inserted =
-        try_insert_idempotency_key(&mut tx, block_statuses.batch_id, user_id, page_id).await?;
+    let inserted = page_status_idempotency_keys::try_insert_idempotency_key(
+        &mut tx,
+        block_statuses.batch_id,
+        user_id,
+        page_id,
+    )
+    .await?;
 
     if !inserted {
         let res = get_by_user_and_page(&mut tx, user_id, page_id)
@@ -175,31 +181,4 @@ RETURNING *
     .await?;
     tx.commit().await?;
     Ok(res)
-}
-
-pub async fn try_insert_idempotency_key(
-    conn: &mut PgConnection,
-    idempotency_key: Uuid,
-    user_id: Uuid,
-    page_id: Uuid,
-) -> ModelResult<bool> {
-    let inserted = sqlx::query!(
-        r#"
-        INSERT INTO page_status_idempotency_keys (
-            idempotency_key,
-            user_id,
-            page_id
-        )
-        VALUES ($1, $2, $3)
-        ON CONFLICT DO NOTHING
-        RETURNING idempotency_key
-        "#,
-        idempotency_key,
-        user_id,
-        page_id
-    )
-    .fetch_optional(conn)
-    .await?;
-
-    Ok(inserted.is_some())
 }

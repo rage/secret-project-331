@@ -424,7 +424,7 @@ async fn update_block_status(
         tokio::spawn(async move {
             let mut conn = pool2.acquire().await?;
 
-            models::page_status_idempotency_keys::delete_expired_idempotency_keys(&mut *conn)
+            models::page_status_idempotency_keys::delete_expired_idempotency_keys(&mut conn)
                 .await?;
             Ok::<(), ControllerError>(())
         });

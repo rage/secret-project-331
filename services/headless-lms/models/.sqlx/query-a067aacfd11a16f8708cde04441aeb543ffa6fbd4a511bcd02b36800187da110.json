@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT ec.moocfi_completion_id,\n  ec.created_at,\n  code.uh_course_code,\n  cr.id AS \"credit_registration_id?\",\n  cr.state AS \"state?: CreditRegistrationState\",\n  COALESCE(cr.selected_enrolment_id IS NOT NULL, FALSE) AS \"enrolment_resolved!\",\n  -- Without a ledger row, the fallbacks restate credit_registration_preconditions; keep them in step.\n  COALESCE(\n    p.completion_eligible,\n    NOT s.is_withdrawn\n    AND s.fully_eligible\n  ) AS \"completion_eligible!\",\n  COALESCE(\n    p.has_verified_student_number,\n    vsn.id IS NOT NULL\n  ) AS \"has_verified_student_number!\",\n  COALESCE(\n    p.course_code_allowed,\n    (\n      code.course_code_allowed IS FALSE\n      AND code.checked_course_code = TRIM(code.uh_course_code)\n    ) IS NOT TRUE\n  ) AS \"course_code_allowed!\",\n  COALESCE(p.prerequisite_met, TRUE) AS \"prerequisite_met!\",\n  prerequisite.uh_course_code AS \"prerequisite_uh_course_code?\"\nFROM external_completions ec\n  JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id\n  LEFT JOIN external_credit_target_codes prerequisite ON prerequisite.id = code.prerequisite_code_id\n  JOIN credit_registration_subjects s ON s.subject_id = ec.id\n  LEFT JOIN verified_student_numbers vsn ON vsn.user_id = ec.user_id\n  AND vsn.deleted_at IS NULL\n  LEFT JOIN LATERAL (\n    SELECT latest.*\n    FROM credit_registrations latest\n    WHERE latest.external_completion_id = ec.id\n      AND latest.deleted_at IS NULL\n      AND latest.superseded_by_id IS NULL\n    ORDER BY latest.attempt_number DESC\n    LIMIT 1\n  ) cr ON TRUE\n  LEFT JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id\nWHERE ec.moocfi_completion_id = ANY($1::uuid [])\n  AND ec.deleted_at IS NULL\nORDER BY ec.moocfi_completion_id,\n  code.minimum_tier NULLS FIRST,\n  code.uh_course_code\n        ",
+  "query": "\nSELECT ec.moocfi_completion_id,\n  ec.created_at,\n  TRIM(COALESCE(cr.uh_course_code, code.uh_course_code)) AS \"uh_course_code!\",\n  cr.id AS \"credit_registration_id?\",\n  cr.state AS \"state?: CreditRegistrationState\",\n  e.subject_id IS NOT NULL AS \"is_registrable!\",\n  t.enabled_at IS NOT NULL AS \"is_target_enabled!\",\n  COALESCE(cr.selected_enrolment_id IS NOT NULL, FALSE) AS \"enrolment_resolved!\",\n  -- Without a ledger row, the fallbacks restate credit_registration_preconditions; keep them in step.\n  COALESCE(\n    p.completion_eligible,\n    e.fully_eligible,\n    FALSE\n  ) AS \"completion_eligible!\",\n  COALESCE(\n    p.has_verified_student_number,\n    vsn.id IS NOT NULL\n  ) AS \"has_verified_student_number!\",\n  COALESCE(\n    p.course_code_allowed,\n    (\n      code.course_code_allowed IS FALSE\n      AND code.checked_course_code = TRIM(code.uh_course_code)\n    ) IS NOT TRUE\n  ) AS \"course_code_allowed!\",\n  COALESCE(p.prerequisite_met, TRUE) AS \"prerequisite_met!\",\n  prerequisite.uh_course_code AS \"prerequisite_uh_course_code?\"\nFROM external_completions ec\n  JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id\n  LEFT JOIN external_credit_target_codes prerequisite ON prerequisite.id = code.prerequisite_code_id\n  JOIN external_credit_targets t ON t.id = ec.external_credit_target_id\n  LEFT JOIN credit_registration_eligible_completions e ON e.subject_id = ec.id\n  LEFT JOIN verified_student_numbers vsn ON vsn.user_id = ec.user_id\n  AND vsn.deleted_at IS NULL\n  LEFT JOIN LATERAL (\n    SELECT latest.*\n    FROM credit_registrations latest\n    WHERE latest.external_completion_id = ec.id\n      AND latest.deleted_at IS NULL\n      AND latest.superseded_by_id IS NULL\n    ORDER BY latest.attempt_number DESC\n    LIMIT 1\n  ) cr ON TRUE\n  LEFT JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id\nWHERE ec.moocfi_completion_id = ANY($1::uuid [])\n  AND ec.deleted_at IS NULL\nORDER BY ec.moocfi_completion_id,\n  code.minimum_tier NULLS FIRST,\n  code.uh_course_code\n        ",
   "describe": {
     "columns": [
       {
@@ -27,14 +27,9 @@
       },
       {
         "ordinal": 2,
-        "name": "uh_course_code",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "external_credit_target_codes",
-            "name": "uh_course_code"
-          }
-        }
+        "name": "uh_course_code!",
+        "type_info": "Text",
+        "origin": "Expression"
       },
       {
         "ordinal": 3,
@@ -85,36 +80,48 @@
       },
       {
         "ordinal": 5,
-        "name": "enrolment_resolved!",
+        "name": "is_registrable!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 6,
-        "name": "completion_eligible!",
+        "name": "is_target_enabled!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 7,
-        "name": "has_verified_student_number!",
+        "name": "enrolment_resolved!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 8,
-        "name": "course_code_allowed!",
+        "name": "completion_eligible!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 9,
-        "name": "prerequisite_met!",
+        "name": "has_verified_student_number!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
         "ordinal": 10,
+        "name": "course_code_allowed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "prerequisite_met!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
         "name": "prerequisite_uh_course_code?",
         "type_info": "Varchar",
         "origin": {
@@ -133,9 +140,11 @@
     "nullable": [
       false,
       false,
+      null,
       false,
       false,
-      false,
+      null,
+      null,
       null,
       null,
       null,
@@ -144,5 +153,5 @@
       false
     ]
   },
-  "hash": "607746aa8f4eceaa58b98612f50e54703257518f915622e52507f58b506555d6"
+  "hash": "a067aacfd11a16f8708cde04441aeb543ffa6fbd4a511bcd02b36800187da110"
 }

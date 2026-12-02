@@ -24,17 +24,20 @@ static STATUS_LIMITS: Lazy<EndpointLimiters> = Lazy::new(|| {
     })
 });
 
+/// The mooc.fi completions to report on.
 #[derive(Debug, Deserialize)]
 pub struct CreditRegistrationStatusesRequest {
     moocfi_completion_ids: Vec<Uuid>,
 }
 
+/// The answer to [`get_credit_registration_statuses`].
 #[derive(Debug, Serialize)]
 pub struct CreditRegistrationStatuses {
     /// Only the completions courses has taken up; mooc.fi reads a missing one as not started.
     completions: Vec<CompletionCreditRegistrationStatus>,
 }
 
+/// One mooc.fi completion whose registration the student has started here.
 #[derive(Debug, Serialize)]
 pub struct CompletionCreditRegistrationStatus {
     moocfi_completion_id: Uuid,
@@ -44,6 +47,7 @@ pub struct CompletionCreditRegistrationStatus {
     codes: Vec<CodeCreditRegistrationStatus>,
 }
 
+/// Where the registration of one course code of a completion stands.
 #[derive(Debug, Serialize)]
 pub struct CodeCreditRegistrationStatus {
     course_code: String,

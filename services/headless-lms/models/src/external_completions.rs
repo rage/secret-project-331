@@ -450,16 +450,20 @@ ORDER BY cr.external_completion_id,
 }
 
 /// Where one live external completion row stands on the admin timeline, for mooc.fi's admins. Its
-/// latest live ledger row's state and preconditions, or, before the row is materialized, the
-/// preconditions a `pending` row would have.
+/// latest live ledger row's state and preconditions, or, before the row is materialized, what the
+/// materializer will make of it.
 #[derive(Debug, Clone)]
 pub struct ExternalCompletionTimelineStatus {
     pub moocfi_completion_id: Uuid,
     pub created_at: DateTime<Utc>,
+    /// The code the ledger row was made under, else the code's own, trimmed.
     pub uh_course_code: String,
     /// `None` until the materialize job creates the ledger row, as is `state`.
     pub credit_registration_id: Option<Uuid>,
     pub state: Option<CreditRegistrationState>,
+    /// In `credit_registration_eligible_completions`; without it no ledger row is ever made.
+    pub is_registrable: bool,
+    pub is_target_enabled: bool,
     pub enrolment_resolved: bool,
     pub completion_eligible: bool,
     pub has_verified_student_number: bool,
@@ -470,8 +474,17 @@ pub struct ExternalCompletionTimelineStatus {
 }
 
 impl ExternalCompletionTimelineStatus {
-    /// The step the admin views show for the ledger row, or for a `pending` one without it.
+    /// The step the admin views show for the ledger row. Without one: not registering when no row
+    /// will ever be made, waiting on staff while the target is off, else a `pending` row's step.
     pub fn step(&self) -> TimelineStep {
+        if self.state.is_none() {
+            if !self.is_registrable {
+                return TimelineStep::NotRegistering;
+            }
+            if !self.is_target_enabled {
+                return TimelineStep::CourseNotRegistrableYet;
+            }
+        }
         TimelineStep::of(
             self.state.unwrap_or(CreditRegistrationState::Pending),
             PendingPreconditions {
@@ -503,15 +516,17 @@ pub async fn get_timeline_statuses_by_moocfi_completion_ids(
         r#"
 SELECT ec.moocfi_completion_id,
   ec.created_at,
-  code.uh_course_code,
+  TRIM(COALESCE(cr.uh_course_code, code.uh_course_code)) AS "uh_course_code!",
   cr.id AS "credit_registration_id?",
   cr.state AS "state?: CreditRegistrationState",
+  e.subject_id IS NOT NULL AS "is_registrable!",
+  t.enabled_at IS NOT NULL AS "is_target_enabled!",
   COALESCE(cr.selected_enrolment_id IS NOT NULL, FALSE) AS "enrolment_resolved!",
   -- Without a ledger row, the fallbacks restate credit_registration_preconditions; keep them in step.
   COALESCE(
     p.completion_eligible,
-    NOT s.is_withdrawn
-    AND s.fully_eligible
+    e.fully_eligible,
+    FALSE
   ) AS "completion_eligible!",
   COALESCE(
     p.has_verified_student_number,
@@ -529,7 +544,8 @@ SELECT ec.moocfi_completion_id,
 FROM external_completions ec
   JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id
   LEFT JOIN external_credit_target_codes prerequisite ON prerequisite.id = code.prerequisite_code_id
-  JOIN credit_registration_subjects s ON s.subject_id = ec.id
+  JOIN external_credit_targets t ON t.id = ec.external_credit_target_id
+  LEFT JOIN credit_registration_eligible_completions e ON e.subject_id = ec.id
   LEFT JOIN verified_student_numbers vsn ON vsn.user_id = ec.user_id
   AND vsn.deleted_at IS NULL
   LEFT JOIN LATERAL (

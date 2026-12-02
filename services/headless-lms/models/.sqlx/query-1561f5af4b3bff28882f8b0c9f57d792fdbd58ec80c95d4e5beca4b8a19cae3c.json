@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT s.exercise_id\nFROM exercise_slides s\nWHERE s.exercise_id = ANY($1)\n  AND s.deleted_at IS NULL\n  AND EXISTS (\n    SELECT 1\n    FROM exercise_tasks t\n    WHERE t.exercise_slide_id = s.id\n      AND t.deleted_at IS NULL\n  )\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_tasks t\n    WHERE t.exercise_slide_id = s.id\n      AND t.deleted_at IS NULL\n      AND NOT t.exercise_type = ANY($2)\n  )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_slides",
+            "name": "exercise_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "1561f5af4b3bff28882f8b0c9f57d792fdbd58ec80c95d4e5beca4b8a19cae3c"
+}

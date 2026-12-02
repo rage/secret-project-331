@@ -165,29 +165,43 @@ pub async fn try_to_get_latest_grading_decision_still_addressed_to_student(
     user_id: Uuid,
     exercise_id: Uuid,
 ) -> ModelResult<Option<TeacherGradingDecision>> {
-    let res = sqlx::query_as!(
-        TeacherGradingDecision,
+    Ok(
+        get_latest_grading_decisions_still_addressed_to_student(conn, user_id, &[exercise_id])
+            .await?
+            .remove(&exercise_id),
+    )
+}
+
+/// [`try_to_get_latest_grading_decision_still_addressed_to_student`] for many exercises at once, by
+/// exercise id. Exercises without such a decision are left out.
+pub async fn get_latest_grading_decisions_still_addressed_to_student(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_ids: &[Uuid],
+) -> ModelResult<HashMap<Uuid, TeacherGradingDecision>> {
+    let rows = sqlx::query!(
         r#"
-SELECT tgd.id,
+SELECT DISTINCT ON (ues.exercise_id) ues.exercise_id,
+  tgd.id,
   tgd.user_exercise_state_id,
   tgd.user_id,
   tgd.created_at,
   tgd.updated_at,
   tgd.deleted_at,
   tgd.score_given,
-  tgd.teacher_decision AS "teacher_decision: _",
+  tgd.teacher_decision AS "teacher_decision: TeacherDecisionType",
   tgd.justification,
   tgd.hidden
 FROM teacher_grading_decisions tgd
   JOIN user_exercise_states ues ON ues.id = tgd.user_exercise_state_id
 WHERE ues.user_id = $1
-  AND ues.exercise_id = $2
+  AND ues.exercise_id = ANY($2)
   AND tgd.deleted_at IS NULL
   AND NOT EXISTS (
     SELECT 1
     FROM exercise_slide_submissions ess
     WHERE ess.user_id = $1
-      AND ess.exercise_id = $2
+      AND ess.exercise_id = ues.exercise_id
       AND ess.deleted_at IS NULL
       AND ess.created_at > tgd.created_at
   )
@@ -195,19 +209,38 @@ WHERE ues.user_id = $1
     SELECT 1
     FROM exercise_reset_logs erl
     WHERE erl.reset_for = $1
-      AND erl.exercise_id = $2
+      AND erl.exercise_id = ues.exercise_id
       AND erl.deleted_at IS NULL
       AND erl.reset_at > tgd.created_at
   )
-ORDER BY tgd.created_at DESC
-LIMIT 1
+ORDER BY ues.exercise_id,
+  tgd.created_at DESC
       "#,
         user_id,
-        exercise_id,
+        exercise_ids,
     )
-    .fetch_optional(conn)
+    .fetch_all(conn)
     .await?;
-    Ok(res)
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.exercise_id,
+                TeacherGradingDecision {
+                    id: row.id,
+                    user_exercise_state_id: row.user_exercise_state_id,
+                    user_id: row.user_id,
+                    created_at: row.created_at,
+                    updated_at: row.updated_at,
+                    deleted_at: row.deleted_at,
+                    score_given: row.score_given,
+                    teacher_decision: row.teacher_decision,
+                    justification: row.justification,
+                    hidden: Some(row.hidden),
+                },
+            )
+        })
+        .collect())
 }
 
 pub async fn try_to_get_latest_grading_decision_by_user_exercise_state_id_for_users(

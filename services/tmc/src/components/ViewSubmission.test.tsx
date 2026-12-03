@@ -1,9 +1,9 @@
-import { fireEvent, render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { fireEvent, render, screen, within } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 
+import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import type { ViewSubmissionState } from "@/util/stateInterfaces"
 
-import ModelSolution from "./ModelSolution"
 import ViewSubmission from "./ViewSubmission"
 
 const PYTHON = "def sum(a, b):\n    return a + b\n"
@@ -13,10 +13,13 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
     view_type: "view-submission",
     exercise_task_id: "task",
     grading: null,
-    submitted_files: [
-      { filepath: "src/arithfuncs.py", contents: PYTHON },
-      { filepath: "test/test_arithfuncs.py", contents: "import unittest\n" },
-    ],
+    submitted_files: {
+      status: "read",
+      files: [
+        { filepath: "src/arithfuncs.py", contents: PYTHON },
+        { filepath: "test/test_arithfuncs.py", contents: "import unittest\n" },
+      ],
+    },
     submitted_archive_url: "http://files.example/submission.tar.zst",
     public_spec: {
       type: "editor",
@@ -26,39 +29,101 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       checksum: "abc",
     },
     model_solution_spec: null,
-    model_solution_files: [],
+    model_solution_files: { status: "loading" },
     ...overrides,
   }
 }
 
-describe("<ViewSubmission />", () => {
-  it("shows the student's files preformatted, so indentation survives", () => {
-    render(<ViewSubmission state={viewSubmissionState()} />)
-    const code = screen.getByText((_, element) => element?.tagName === "CODE")
-    expect(code.closest("pre")).not.toBeNull()
-    expect(code.textContent).toBe(PYTHON)
-    expect(screen.queryByText("test/test_arithfuncs.py")).toBeNull()
+const renderView = (
+  state: ViewSubmissionState,
+  modelSolutionLoadFailed = false,
+  onRetryModelSolution = vi.fn(),
+) =>
+  render(
+    <ViewSubmission
+      state={state}
+      modelSolutionLoadFailed={modelSolutionLoadFailed}
+      onRetryModelSolution={onRetryModelSolution}
+    />,
+  )
+
+/** The text of a numbered code line, without its number. */
+const codeLine = (text: string) =>
+  screen.getByText(
+    (_, element) =>
+      element?.tagName === "SPAN" &&
+      element.getAttribute("aria-hidden") === null &&
+      element.parentElement?.parentElement?.tagName === "CODE" &&
+      element.textContent === text,
+  )
+
+describe("<ViewSubmission /> files", () => {
+  it("lists the student's files, each open with its code, keeping indentation", () => {
+    renderView(viewSubmissionState())
+    const files = screen.getByRole("list", { name: "answer-files" })
+    const row = within(files).getByRole("button", { name: /arithfuncs\.py/ })
+    expect(row).toHaveAttribute("aria-expanded", "true")
+    expect(codeLine("    return a + b")).toBeInTheDocument()
+    expect(codeLine("    return a + b").closest("pre")).not.toBeNull()
+    expect(screen.queryByText("test_arithfuncs.py")).toBeNull()
+  })
+
+  it("closes a file's code from its row", () => {
+    renderView(viewSubmissionState())
+    fireEvent.click(screen.getByRole("button", { name: /arithfuncs\.py/ }))
+    expect(screen.queryByText("def")).toBeNull()
+    expect(screen.getByRole("button", { name: /arithfuncs\.py/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    )
   })
 
   it("shows every file when the spec names no student files", () => {
     const state = viewSubmissionState({
-      submitted_files: [
-        { filepath: "src/Main.java", contents: "class Main {}\n" },
-        { filepath: "notes.txt", contents: "hi\n" },
-      ],
+      submitted_files: {
+        status: "read",
+        files: [
+          { filepath: "src/Main.java", contents: "class Main {}\n" },
+          { filepath: "notes.txt", contents: "hi\n" },
+        ],
+      },
     })
-    render(
-      <ViewSubmission
-        state={{ ...state, public_spec: { ...state.public_spec, student_file_paths: [] } }}
-      />,
-    )
-    expect(screen.getByText("src/Main.java")).toBeInTheDocument()
-    expect(screen.getByText("notes.txt")).toBeInTheDocument()
+    renderView({ ...state, public_spec: { ...state.public_spec, student_file_paths: [] } })
+    expect(screen.getByRole("button", { name: /Main\.java/ })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /notes\.txt/ })).toBeInTheDocument()
+  })
+
+  it("shows that the answer is loading while its archive is read", async () => {
+    renderView(viewSubmissionState({ submitted_files: { status: "loading" } }))
+    expect(await screen.findByRole("status", { name: "submission-loading" })).toBeInTheDocument()
+  })
+
+  it("points at the download link when the answer cannot be opened", () => {
+    renderView(viewSubmissionState({ submitted_files: { status: "unreadable" } }))
+    expect(screen.getByText(/submission-unreadable/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
   })
 })
 
-const GRADING = {
-  grading_progress: "FullyGraded" as const,
+describe("<ViewSubmission /> files read but empty", () => {
+  it("tells that there is nothing to show, with the download link", () => {
+    renderView(viewSubmissionState({ submitted_files: { status: "read", files: [] } }))
+    expect(screen.getByText("submission-no-files")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "download-answer-files" })).toBeInTheDocument()
+  })
+
+  it("tells the same when none of the read files are student files", () => {
+    renderView(
+      viewSubmissionState({
+        submitted_files: { status: "read", files: [{ filepath: "tmc/utils.py", contents: "" }] },
+      }),
+    )
+    expect(screen.getByText("submission-no-files")).toBeInTheDocument()
+  })
+})
+
+const GRADING: ExerciseTaskGradingResult = {
+  grading_progress: "FullyGraded",
   score_given: 1,
   score_maximum: 2,
   feedback_text: "The code style check failed, so no points were given",
@@ -67,7 +132,7 @@ const GRADING = {
     testResults: [
       { name: "TestSum.test_adds", successful: true, points: ["1.1"], message: "", exception: [] },
       {
-        name: "TestSum.test_negative",
+        name: "SumTest: test_2_negative",
         successful: false,
         points: ["1.2"],
         message: "expected -1",
@@ -79,75 +144,134 @@ const GRADING = {
     validations: {
       strategy: "FAIL",
       validation_errors: {
-        "src/Main.java": [{ line: 3, column: 7, message: "Missing semicolon", source_name: "x" }],
+        "src/arithfuncs.py": [{ line: 2, column: 7, message: "Missing space", source_name: "x" }],
       },
     },
   },
 }
 
 describe("<ViewSubmission /> grading", () => {
+  it("leads with the result, with Visual Studio Code advice for an answer sent from there", () => {
+    renderView(viewSubmissionState({ grading: GRADING }))
+    const summary = screen.getAllByRole("alert")[0]
+    expect(summary).toHaveTextContent("result-style-failed result-points advice-style-vscode")
+    expect(screen.getByText("vscode-try-again-note")).toBeInTheDocument()
+  })
+
+  it("advises Try again for an answer sent from the browser", () => {
+    const state = viewSubmissionState({ grading: { ...GRADING, feedback_json: null } })
+    renderView({ ...state, public_spec: { ...state.public_spec, type: "browser" } })
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "result-some-failed result-points advice-try-again",
+    )
+    expect(screen.queryByText("vscode-try-again-note")).toBeNull()
+  })
+
+  it("shows that grading is in progress, and not the Try again note yet", () => {
+    renderView(
+      viewSubmissionState({
+        grading: { ...GRADING, grading_progress: "Pending", feedback_json: null },
+      }),
+    )
+    expect(screen.getByRole("status")).toHaveTextContent("grading-pending")
+    expect(screen.queryByText("vscode-try-again-note")).toBeNull()
+  })
+
+  it("does not repeat the English feedback text, which the host shows", () => {
+    renderView(
+      viewSubmissionState({
+        grading: { ...GRADING, feedback_text: "Test timed out", feedback_json: null },
+      }),
+    )
+    expect(screen.queryByText("Test timed out")).toBeNull()
+  })
+
   it("shows each test's result with its message, and its traceback on request", () => {
-    render(<ViewSubmission state={viewSubmissionState({ grading: GRADING })} />)
-    expect(screen.getByText(/TestSum.test_adds/)).toBeInTheDocument()
-    expect(screen.getByText(/TestSum.test_negative/)).toBeInTheDocument()
+    renderView(viewSubmissionState({ grading: GRADING }))
+    expect(screen.getByText("TestSum.test_adds")).toBeInTheDocument()
+    expect(screen.getByText("Sum: negative")).toBeInTheDocument()
     expect(screen.getByText("expected -1")).toBeInTheDocument()
     expect(screen.queryByText(/AssertionError/)).toBeNull()
     fireEvent.click(screen.getByRole("button", { name: "show-traceback" }))
     expect(screen.getByText(/AssertionError/)).toBeInTheDocument()
   })
 
-  it("shows the style check errors, the run logs and the message for the feedback key", () => {
-    render(<ViewSubmission state={viewSubmissionState({ grading: GRADING })} />)
-    expect(screen.getByText("src/Main.java")).toBeInTheDocument()
-    expect(screen.getByText("3:7 Missing semicolon")).toBeInTheDocument()
+  it("lists the style errors with their position and marks the cited line", () => {
+    renderView(viewSubmissionState({ grading: GRADING }))
+    expect(screen.getByText("style-error-position Missing space")).toBeInTheDocument()
+    // Line 2 is cited, line 1 is not.
+    expect(codeLine("    return a + b").parentElement?.className).not.toBe(
+      codeLine("def sum(a, b):").parentElement?.className,
+    )
     fireEvent.click(screen.getByRole("button", { name: "test-logs" }))
     expect(screen.getByText(/building…/)).toBeInTheDocument()
-    expect(screen.getByText("feedback-style-check-failed")).toBeInTheDocument()
-  })
-
-  it("falls back to the English feedback text when the grading has no feedback key", () => {
-    render(
-      <ViewSubmission
-        state={viewSubmissionState({
-          grading: { ...GRADING, feedback_text: "Test timed out", feedback_json: null },
-        })}
-      />,
-    )
-    expect(screen.getByText("Test timed out")).toBeInTheDocument()
   })
 
   it("shows nothing extra for an ungraded submission", () => {
-    render(<ViewSubmission state={viewSubmissionState()} />)
+    renderView(viewSubmissionState())
     expect(screen.queryByText("test-results")).toBeNull()
+    expect(screen.queryByRole("alert")).toBeNull()
   })
 })
 
-describe("<ModelSolution />", () => {
-  it("shows nothing until the solution is revealed", () => {
-    const { container } = render(
-      <ModelSolution state={viewSubmissionState()} loadFailed={false} onRetry={() => {}} />,
-    )
-    expect(container).toBeEmptyDOMElement()
+describe("<ViewSubmission /> model solution", () => {
+  const solutionUrl = "http://files.example/solution.tar.zst"
+  const revealed = (overrides: Partial<ViewSubmissionState> = {}) =>
+    viewSubmissionState({
+      model_solution_spec: { type: "editor", solution_download_url: solutionUrl },
+      model_solution_files: {
+        status: "read",
+        files: [
+          { filepath: "src/arithfuncs.py", contents: "def sum(a, b):\n    return b + a\n" },
+          { filepath: "tmc/utils.py", contents: "" },
+        ],
+      },
+      ...overrides,
+    })
+
+  it("has no tabs until the solution is revealed", () => {
+    renderView(viewSubmissionState())
+    expect(screen.queryByRole("tablist")).toBeNull()
   })
 
-  it("shows the revealed solution's student files, without a download link", () => {
-    const solutionUrl = "http://files.example/solution.tar.zst"
-    render(
-      <ModelSolution
-        state={viewSubmissionState({
-          model_solution_spec: { type: "editor", solution_download_url: solutionUrl },
-          model_solution_files: [
-            { filepath: "src/arithfuncs.py", contents: PYTHON },
-            { filepath: "tmc/utils.py", contents: "" },
-          ],
-        })}
-        loadFailed={false}
-        onRetry={() => {}}
-      />,
+  it("shows the answer first and the model solution's student files in its own tab", () => {
+    renderView(revealed())
+    const answerTab = screen.getByRole("tab", { name: "your-answer" })
+    expect(answerTab).toHaveAttribute("aria-selected", "true")
+    expect(codeLine("    return a + b")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
+    expect(screen.getByRole("tab", { name: "model-solution" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     )
-    expect(screen.getByRole("heading", { name: "model-solution" })).toBeInTheDocument()
-    expect(screen.getByText("src/arithfuncs.py")).toBeInTheDocument()
-    expect(screen.queryByText("tmc/utils.py")).toBeNull()
-    expect(screen.queryByRole("link")).toBeNull()
+    expect(screen.getByRole("list", { name: "model-solution-files" })).toBeInTheDocument()
+    expect(codeLine("    return b + a")).toBeInTheDocument()
+    expect(screen.queryByText("utils.py")).toBeNull()
+  })
+
+  it("says a successfully read model solution has no files to show", () => {
+    renderView(revealed({ model_solution_files: { status: "read", files: [] } }))
+    fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
+    expect(screen.getByText("model-solution-no-files")).toBeInTheDocument()
+    expect(screen.queryByRole("status", { name: "model-solution-loading" })).toBeNull()
+  })
+
+  it("shows loading and a load failure inside the model solution's tab", async () => {
+    const onRetry = vi.fn()
+    const loading: Partial<ViewSubmissionState> = {
+      model_solution_files: { status: "loading" },
+    }
+    const { unmount } = renderView(revealed(loading))
+    fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
+    expect(
+      await screen.findByRole("status", { name: "model-solution-loading" }),
+    ).toBeInTheDocument()
+    unmount()
+
+    renderView(revealed(loading), true, onRetry)
+    fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
+    fireEvent.click(screen.getByRole("button", { name: "retry-load-model-solution" }))
+    expect(onRetry).toHaveBeenCalled()
   })
 })

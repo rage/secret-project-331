@@ -3,7 +3,11 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import "@testing-library/jest-dom"
 
-import type { FuzzyUserSearchResults, UserDetail } from "@/generated/api/types.generated"
+import type {
+  FuzzyUserSearchResults,
+  UserDetail,
+  UserStudentNumber,
+} from "@/generated/api/types.generated"
 
 import {
   createUser,
@@ -25,7 +29,15 @@ jest.mock("react-i18next", () => ({
 const renderResults = (
   exactQuery: Parameters<typeof deriveSearchUsersState>[0],
   fuzzyQuery: Parameters<typeof deriveSearchUsersState>[1],
-  { isTooShort = false, onRetryFuzzy = jest.fn() } = {},
+  {
+    isTooShort = false,
+    onRetryFuzzy = jest.fn(),
+    studentNumbers = null,
+  }: {
+    isTooShort?: boolean
+    onRetryFuzzy?: () => void
+    studentNumbers?: Map<string, UserStudentNumber> | null
+  } = {},
 ) =>
   render(
     <SearchUsersResults
@@ -33,6 +45,7 @@ const renderResults = (
       isTooShort={isTooShort}
       onRetryExact={jest.fn()}
       onRetryFuzzy={onRetryFuzzy}
+      studentNumbers={studentNumbers}
     />,
   )
 
@@ -132,5 +145,25 @@ describe("SearchUsersResults", () => {
 
     expect(screen.getByText("old@example.com")).toBeInTheDocument()
     expect(container.querySelector("[inert]")).not.toBeNull()
+  })
+
+  it("shows a linked student number after the email, and nothing for an unlinked user", () => {
+    renderResults(
+      succeeded([createUser("linked", "alice@example.com")]),
+      succeeded(fuzzyResults([createUser("unlinked", "bob@example.com")])),
+      {
+        studentNumbers: new Map([
+          [
+            "linked",
+            { user_id: "linked", student_number: "012345678", verified_via: "emailed_link" },
+          ],
+        ]),
+      },
+    )
+
+    expect(screen.getByText("alice@example.com", { exact: false })).toHaveTextContent(
+      "alice@example.comsearch-users-student-number",
+    )
+    expect(screen.getByText("bob@example.com")).toHaveTextContent(/^bob@example\.com$/)
   })
 })

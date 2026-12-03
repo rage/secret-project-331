@@ -205,7 +205,8 @@ impl ChatbotTool for FindUserTool {
             ),
             FindUserKind::Email => {
                 let exact =
-                    user_details::search_for_user_details_exact(conn, &arguments.query).await?;
+                    user_details::search_for_user_details_exact(conn, &arguments.query, false)
+                        .await?;
                 if exact.is_empty() {
                     ("fuzzy", find_by_fuzzy_match(conn, &arguments.query).await?)
                 } else {
@@ -377,7 +378,7 @@ async fn find_auto(
         }
     }
 
-    let details = user_details::search_for_user_details_exact(conn, query).await?;
+    let details = user_details::search_for_user_details_exact(conn, query, false).await?;
     if !details.is_empty() {
         return Ok(("email", details));
     }

@@ -8742,6 +8742,10 @@ export type StudentNumberVerificationTokenPreview = {
   target_account_name?: string | null
 }
 
+export type StudentNumbersRequest = {
+  user_ids: Array<string>
+}
+
 export type StudentRegistrationProgress = {
   /**
    * The steps before `current_step`, in order.
@@ -9454,6 +9458,15 @@ export type UserRole =
   | "TeachingAndLearningServices"
   | "StatsViewer"
   | "CreditRegistrationAdmin"
+
+/**
+ * An account's live verified student number.
+ */
+export type UserStudentNumber = {
+  student_number: string
+  user_id: string
+  verified_via: StudentNumberVerificationMethod
+}
 
 /**
  * A user's suspected-cheater record in one course, paired with that course's duration threshold.
@@ -19996,7 +20009,7 @@ export type SearchUserDetailsExactData = {
 
 export type SearchUserDetailsExactResponses = {
   /**
-   * Users whose id, email or TMC id equals the query
+   * Users whose id, email, TMC id or student number equals the query
    */
   200: Array<UserDetail>
 }
@@ -20020,6 +20033,30 @@ export type SearchUserDetailsFuzzyResponses = {
 
 export type SearchUserDetailsFuzzyResponse =
   SearchUserDetailsFuzzyResponses[keyof SearchUserDetailsFuzzyResponses]
+
+export type GetUserStudentNumbersData = {
+  body: StudentNumbersRequest
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/user-details/student-numbers"
+}
+
+export type GetUserStudentNumbersErrors = {
+  /**
+   * Too many user ids
+   */
+  400: unknown
+}
+
+export type GetUserStudentNumbersResponses = {
+  /**
+   * The accounts' live verified student numbers
+   */
+  200: Array<UserStudentNumber>
+}
+
+export type GetUserStudentNumbersResponse =
+  GetUserStudentNumbersResponses[keyof GetUserStudentNumbersResponses]
 
 export type UpdateUserInfoData = {
   body: UserInfoPayload

@@ -232,12 +232,16 @@ pub async fn get_active_user_id_by_email_case_insensitive(
 }
 
 /// Users whose id, email or TMC id (`users.upstream_id`) equals the search term, ignoring case and
-/// surrounding whitespace.
+/// surrounding whitespace; with `match_student_numbers`, also the account a live verified student
+/// number equal to the term is linked to.
 ///
 /// At most one row per kind, and cheap enough to answer before [`search_for_user_details_fuzzy`].
+/// Pass `match_student_numbers` only for a caller allowed to see student numbers: a match reveals
+/// whose number it is.
 pub async fn search_for_user_details_exact(
     conn: &mut PgConnection,
     search: &str,
+    match_student_numbers: bool,
 ) -> ModelResult<Vec<UserDetail>> {
     let search = search.trim();
     let user_id = search.parse::<Uuid>().ok();
@@ -247,7 +251,10 @@ pub async fn search_for_user_details_exact(
         .all(|b| b.is_ascii_digit())
         .then(|| search.parse::<i32>().ok())
         .flatten();
-    if user_id.is_none() && email.is_none() && upstream_id.is_none() {
+    let student_number =
+        (match_student_numbers && user_id.is_none() && email.is_none() && !search.is_empty())
+            .then_some(search);
+    if user_id.is_none() && email.is_none() && upstream_id.is_none() && student_number.is_none() {
         return Ok(Vec::new());
     }
     let res = sqlx::query_as!(
@@ -272,10 +279,17 @@ WHERE user_id = $1
     WHERE upstream_id = $3
       AND deleted_at IS NULL
   )
+  OR user_id = (
+    SELECT user_id
+    FROM verified_student_numbers
+    WHERE student_number = $4
+      AND deleted_at IS NULL
+  )
 ",
         user_id,
         email,
         upstream_id,
+        student_number,
     )
     .fetch_all(conn)
     .await?;

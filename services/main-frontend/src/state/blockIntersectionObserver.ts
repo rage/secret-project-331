@@ -49,6 +49,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
   const activeBlocks = new Map<string, ActiveBlock>()
   const viewStatuses = new Map<string, Record<string, BlockViewStatus>>()
   const inFlightBatches = new Map<string, PendingBatch[]>()
+  const sendingBatches = new Set<string>()
 
   const startTime = (clientId: string, pageId: string) => {
     if (activeBlocks.has(clientId)) {
@@ -94,6 +95,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     batches.push(batch)
     inFlightBatches.set(pageId, batches)
   }
+
   const removePendingBatch = (pageId: string, batchId: string) => {
     const batches = inFlightBatches.get(pageId) ?? []
     const remaining = batches.filter((batch) => batch.batch_id !== batchId)
@@ -105,36 +107,27 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     }
   }
 
-  const unregister = (clientId: string) => {
-    visibleBlocks.delete(clientId)
-    updateTime(clientId, true)
-  }
-
-  const flushStatuses = async () => {
+  const flushStatuses = () => {
     activeBlocks.forEach((_value, clientId) => {
       updateTime(clientId)
     })
 
     for (const [pageId, statuses] of viewStatuses) {
-      const batch = {
+      addPendingBatch(pageId, {
         batch_id: v4(),
         statuses,
-      }
-
-      const batches = inFlightBatches.get(pageId) ?? []
-      batches.push(batch)
-      inFlightBatches.set(pageId, batches)
+      })
 
       viewStatuses.delete(pageId)
+    }
 
-      try {
-        await SendBlockStatuses(pageId, batch.statuses, batch.batch_id)
-        removePendingBatch(pageId, batch.batch_id)
-      } catch (error) {
-        console.error("Failed to send block statuses", error)
-      }
+    for (const [pageId, batches] of inFlightBatches) {
+      batches.forEach((batch) => {
+        sendBatch(pageId, batch)
+      })
     }
   }
+
   const flushOnPageExit = () => {
     activeBlocks.forEach((_value, clientId) => {
       updateTime(clientId, true)
@@ -145,12 +138,31 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
         batch_id: v4(),
         statuses,
       })
+
+      viewStatuses.delete(pageId)
     }
 
-    viewStatuses.clear()
-
     for (const [pageId, batches] of inFlightBatches) {
-      batches.forEach((batch) => sendExitBatch(pageId, batch))
+      batches.forEach((batch) => {
+        sendExitBatch(pageId, batch)
+      })
+    }
+  }
+
+  const sendBatch = async (pageId: string, batch: PendingBatch) => {
+    if (sendingBatches.has(batch.batch_id)) {
+      return
+    }
+
+    sendingBatches.add(batch.batch_id)
+
+    try {
+      await SendBlockStatuses(pageId, batch.statuses, batch.batch_id)
+      removePendingBatch(pageId, batch.batch_id)
+    } catch (error) {
+      console.error("Failed to send block statuses", error)
+    } finally {
+      sendingBatches.delete(batch.batch_id)
     }
   }
 
@@ -171,6 +183,11 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
         removePendingBatch(pageId, batch.batch_id)
       })
       .catch(() => {})
+  }
+
+  const unregister = (clientId: string) => {
+    visibleBlocks.delete(clientId)
+    updateTime(clientId, true)
   }
 
   const handleVisibilityChange = () => {

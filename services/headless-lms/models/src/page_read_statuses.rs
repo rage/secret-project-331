@@ -171,7 +171,10 @@ DO UPDATE SET
                                 0
                             ),
                             'last_seen',
-                            incoming.value -> 'last_seen'
+                            to_jsonb(GREATEST(
+                                (existing.value ->> 'last_seen')::timestamptz,
+                                (incoming.value ->> 'last_seen')::timestamptz
+                            ))
                         )
                     END
                 )

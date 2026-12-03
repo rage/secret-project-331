@@ -8,7 +8,6 @@ import {
   describeChapterOpening,
   describeChapterOpeningShort,
   describeLockRequirement,
-  describeUnlockHint,
 } from "../chapterOpeningText"
 import { chapterAvailability, describeChapterRow } from "../chapterRowText"
 
@@ -65,29 +64,6 @@ describe("chapter opening texts", () => {
     expect(describeChapterOpeningShort(chapter(), fiT, "fi")).toBe(
       "Avautuu, kun sinulla on 6 pistettä luvusta 2 (24 pisteestä). Sinulla on nyt 3.",
     )
-  })
-
-  it("tells how many more points open the next chapter", () => {
-    const opened = chapter({ chapter_number: 3 })
-    expect(describeUnlockHint(chapter(), opened, enT, "en")).toBe(
-      "Get 3 more points in this chapter to open chapter 3.",
-    )
-    expect(describeUnlockHint(chapter(), opened, fiT, "fi")).toBe(
-      "Kun saat tästä luvusta vielä 3 pistettä, luku 3 avautuu.",
-    )
-    expect(describeUnlockHint(chapter({ score_given: 5.5 }), null, enT, "en")).toBe(
-      "Get 0.5 more points in this chapter to open the next chapter.",
-    )
-  })
-
-  it("says the next chapter is open once there are enough points", () => {
-    const met = chapter({ score_given: 6, meets_unlock_requirement: true })
-    expect(describeUnlockHint(met, chapter({ chapter_number: 3 }), enT, "en")).toBe(
-      "You have enough points to open chapter 3. You can still answer the exercises in this chapter.",
-    )
-    expect(
-      describeUnlockHint(chapter({ unlock_points_required: null }), null, enT, "en"),
-    ).toBeNull()
   })
 
   it("explains the points needed before a chapter can be marked as done", () => {

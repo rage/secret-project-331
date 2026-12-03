@@ -6,7 +6,7 @@ import type {
 } from "@/generated/api/types.generated"
 import type { TeacherChapterLockStatus } from "@/utils/chapterLockingStatus"
 import { getTeacherChapterLockLabel } from "@/utils/chapterLockingStatus"
-import { formatPoints, meetsThreshold, roundPoints } from "@/utils/completionThresholds"
+import { formatPoints, missingPoints } from "@/utils/completionThresholds"
 
 /** A student's stored lock status in one chapter. */
 export interface ChapterLock {
@@ -58,6 +58,10 @@ export function describeChapterCell(
   const { requirement, lock } = input
   const lines: CellLine[] = []
   const sentences: string[] = []
+  const add = (line: CellLine, sentence: string) => {
+    lines.push(line)
+    sentences.push(sentence)
+  }
 
   const closed = isLockingEnabled && lock?.lockedByTeacher === true
   const notOpen = isLockingEnabled && !closed && isNotOpen(rule, lock)
@@ -66,50 +70,52 @@ export function describeChapterCell(
   if (!(notOpen || closed) || hasProgress) {
     lines.push(pointsLine(input, t, format))
     sentences.push(...pointsSentences(input, t, format))
-
-    lines.push({
-      text: t("students-cell-line-attempted", {
-        attempted: input.attempted,
-        total: input.exercisesTotal,
-      }),
-      mark: null,
-    })
-    sentences.push(
+    add(
+      {
+        text: t("students-cell-line-attempted", {
+          attempted: input.attempted,
+          total: input.exercisesTotal,
+        }),
+        mark: null,
+      },
       t("students-cell-attempted", {
         attempted: input.attempted,
         total: input.exercisesTotal,
         count: input.exercisesTotal,
       }),
     )
-
     const inReview = requirement?.pending_review_count ?? 0
     if (inReview > 0) {
-      lines.push({
-        text: null,
-        mark: { icon: "inReview", text: t("students-cell-line-in-review", { count: inReview }) },
-      })
-      sentences.push(t("students-cell-in-review", { count: inReview }))
+      add(
+        {
+          text: null,
+          mark: { icon: "inReview", text: t("students-cell-line-in-review", { count: inReview }) },
+        },
+        t("students-cell-in-review", { count: inReview }),
+      )
     }
   }
 
   if (closed) {
-    lines.push({ text: null, mark: { icon: "closed", text: t("students-cell-closed") } })
-    sentences.push(t("students-cell-closed"))
+    const text = t("students-cell-closed")
+    add({ text: null, mark: { icon: "closed", text } }, text)
   } else if (notOpen) {
-    lines.push({ text: null, mark: { icon: "notOpen", text: t("students-cell-not-open") } })
+    const notOpenText = t("students-cell-not-open")
+    lines.push({ text: null, mark: { icon: "notOpen", text: notOpenText } })
     const gating = input.isAfterFirstNotOpen ? null : input.gatingChapter
-    const short = gating ? roundPoints(gating.required - gating.points) : 0
+    const short = gating ? missingPoints(gating.required, gating.points) : 0
     if (gating && short > 0) {
       const values = { missing: format(short), chapter: gating.number, count: short }
-      lines.push({ text: t("students-cell-line-short", values), mark: null })
-      sentences.push(t("students-cell-not-open-short", values))
+      add(
+        { text: t("students-cell-line-short", values), mark: null },
+        t("students-cell-not-open-short", values),
+      )
     } else {
-      sentences.push(t("students-cell-not-open"))
+      sentences.push(notOpenText)
     }
   } else if (isLockingEnabled && lock?.status === "completed_and_locked") {
     const label = getTeacherChapterLockLabel(t, lock.status)
-    lines.push({ text: label, mark: null })
-    sentences.push(label)
+    add({ text: label, mark: null }, label)
   }
 
   return {
@@ -122,10 +128,7 @@ const missingAmounts = (input: ChapterCellInput) => {
   const pointsRequired = input.requirement?.completion_points_required ?? null
   const exercisesRequired = input.requirement?.completion_exercises_attempted_required ?? null
   return {
-    points:
-      pointsRequired === null || meetsThreshold(pointsRequired, input.points)
-        ? 0
-        : roundPoints(pointsRequired - input.points),
+    points: missingPoints(pointsRequired, input.points),
     exercises: exercisesRequired === null ? 0 : Math.max(exercisesRequired - input.attempted, 0),
   }
 }

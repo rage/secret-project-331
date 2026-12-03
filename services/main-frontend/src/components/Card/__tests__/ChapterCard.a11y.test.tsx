@@ -1,7 +1,7 @@
 "use client"
 
 import "@testing-library/jest-dom"
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import type { TFunction } from "i18next"
 import { axe, toHaveNoViolations } from "jest-axe"
 
@@ -65,11 +65,17 @@ const badges = (
   gating: ChapterProgress | null = null,
 ) =>
   describeChapterCard(
-    { opens_at: null },
-    chapter && { chapter, isPerChapterModule: true, completionMethod: "by_requirements" },
-    availability,
-    gating,
-    true,
+    {
+      chapter: { opens_at: null },
+      standing: chapter && {
+        chapter,
+        isPerChapterModule: true,
+        completionMethod: "by_requirements",
+      },
+      availability,
+      gating,
+      showsPoints: true,
+    },
     t,
     "en",
   )
@@ -156,6 +162,22 @@ describe.each([
     fireEvent.keyDown(document.body, { key: "Escape" })
     expect(pill).toHaveAttribute("aria-expanded", "false")
     expect(pill.nextElementSibling).not.toBeVisible()
+  })
+
+  it("opens a tip on Enter or Space, not on keyboard focus, and keeps the description", () => {
+    render(<Component {...baseProps} badges={badges(progress())} />)
+    const pill = screen.getByRole("button", { name: /^7.5 of 12 points/ })
+    act(() => pill.focus())
+    expect(pill).toHaveAttribute("aria-expanded", "false")
+    expect(pill).toHaveAccessibleDescription(
+      "7.5 of 12 points. 0.9 more points to meet the 70% completion requirement.",
+    )
+    fireEvent.keyDown(pill, { key: "Enter" })
+    fireEvent.keyUp(pill, { key: "Enter" })
+    expect(pill).toHaveAttribute("aria-expanded", "true")
+    fireEvent.keyDown(pill, { key: " " })
+    fireEvent.keyUp(pill, { key: " " })
+    expect(pill).toHaveAttribute("aria-expanded", "false")
   })
 
   it("says why a chapter is not open, before the points, with no second lock image", () => {

@@ -5,7 +5,6 @@ import styled from "@emotion/styled"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import type { ChapterAvailability } from "@/components/course-progress/chapterRowText"
 import CircularProgress from "@/components/course-progress/CircularProgress"
 import PointsBreakdownButton from "@/components/course-progress/PointsBreakdownButton"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
@@ -18,6 +17,7 @@ import {
   withoutEmptyThreshold,
 } from "@/components/course-progress/progressText"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
 import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
@@ -28,9 +28,7 @@ export interface CourseModuleProgressBarsProps {
   courseModuleProgress: UserCourseProgress
   /** `null` leaves out the button that lists every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
-  availabilityByChapterId: ReadonlyMap<string, ChapterAvailability>
-  /** For chapters missing from `availabilityByChapterId`. */
-  missingAvailability: ChapterAvailability
+  lockAvailabilityOf: ChapterLockResolver["lockAvailabilityOf"]
   /** Every chapter in the course with exercises, by id. */
   standings: ReadonlyMap<string, ChapterStanding>
 }
@@ -54,8 +52,7 @@ const perChapterWrapperCss = css`
 const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
   courseModuleProgress,
   courseInstanceLocation,
-  availabilityByChapterId,
-  missingAvailability,
+  lockAvailabilityOf,
   standings,
 }) => {
   const { t, i18n } = useTranslation()
@@ -101,8 +98,7 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
           {showsChapterRows ? (
             <ChapterProgressRows
               courseModuleProgress={courseModuleProgress}
-              availabilityByChapterId={availabilityByChapterId}
-              missingAvailability={missingAvailability}
+              lockAvailabilityOf={lockAvailabilityOf}
               standings={standings}
             />
           ) : (

@@ -20,6 +20,13 @@ const renderTwo = () =>
     </>,
   )
 
+const renderQuiet = () =>
+  renderUi(
+    <Toggletip aria-label="Not open yet" trigger="L" opensOnFocus={false}>
+      Opens at 4 points.
+    </Toggletip>,
+  )
+
 describe("Toggletip", () => {
   afterEach(() => {
     jest.useRealTimers()
@@ -78,6 +85,44 @@ describe("Toggletip", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true")
     await user.keyboard("{Enter}")
     expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  describe("without opensOnFocus", () => {
+    test("keyboard focus does not open it but still describes it", async () => {
+      const user = userEvent.setup()
+      renderQuiet()
+      await user.tab()
+      const trigger = screen.getByRole("button", { name: "Not open yet" })
+      expect(trigger).toHaveFocus()
+      expect(trigger).toHaveAttribute("aria-expanded", "false")
+      expect(trigger).toHaveAccessibleDescription("Opens at 4 points.")
+    })
+
+    test("Enter and Space toggle it, and Escape closes it", async () => {
+      const user = userEvent.setup()
+      renderQuiet()
+      await user.tab()
+      const trigger = screen.getByRole("button", { name: "Not open yet" })
+      await user.keyboard("{Enter}")
+      expect(trigger).toHaveAttribute("aria-expanded", "true")
+      await user.keyboard("{Enter}")
+      expect(trigger).toHaveAttribute("aria-expanded", "false")
+      await user.keyboard(" ")
+      expect(trigger).toHaveAttribute("aria-expanded", "true")
+      await user.keyboard("{Escape}")
+      expect(trigger).toHaveAttribute("aria-expanded", "false")
+    })
+
+    test("hover still opens it after the delay", () => {
+      jest.useFakeTimers()
+      renderQuiet()
+      const trigger = screen.getByRole("button", { name: "Not open yet" })
+      fireEvent.mouseEnter(trigger)
+      act(() => {
+        jest.advanceTimersByTime(150)
+      })
+      expect(trigger).toHaveAttribute("aria-expanded", "true")
+    })
   })
 
   test("closes on Escape pressed anywhere", () => {

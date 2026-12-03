@@ -4,12 +4,9 @@ import { css } from "@emotion/css"
 import React, { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  CHAPTER_AVAILABILITY,
-  type ChapterAvailability,
-} from "@/components/course-progress/chapterRowText"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
 import { chapterStandingsById } from "@/hooks/course-material/useUserCourseProgress"
 
 import CourseModuleProgressBars from "./CourseModuleProgressBars"
@@ -19,18 +16,16 @@ export interface CourseProgressProps {
   userCourseProgress: UserCourseProgress[]
   /** `null` leaves out the buttons that list every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
-  availabilityByChapterId?: ReadonlyMap<string, ChapterAvailability>
-  /** For chapters missing from `availabilityByChapterId`; defaults to open. */
-  missingAvailability?: ChapterAvailability
+  /** Defaults to every chapter open. */
+  lockAvailabilityOf?: ChapterLockResolver["lockAvailabilityOf"]
 }
 
-const ALL_OPEN: ReadonlyMap<string, ChapterAvailability> = new Map()
+const ALL_OPEN: ChapterLockResolver["lockAvailabilityOf"] = () => "open"
 
 const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = ({
   userCourseProgress,
   courseInstanceLocation,
-  availabilityByChapterId = ALL_OPEN,
-  missingAvailability = CHAPTER_AVAILABILITY.OPEN,
+  lockAvailabilityOf = ALL_OPEN,
 }) => {
   const [openedModule, setOpenedModule] = useState(0)
   const { t } = useTranslation()
@@ -66,8 +61,7 @@ const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = (
             <CourseModuleProgressBars
               courseModuleProgress={courseModuleProgress}
               courseInstanceLocation={courseInstanceLocation}
-              availabilityByChapterId={availabilityByChapterId}
-              missingAvailability={missingAvailability}
+              lockAvailabilityOf={lockAvailabilityOf}
               standings={standings}
             />
           </TempAccordionItem>

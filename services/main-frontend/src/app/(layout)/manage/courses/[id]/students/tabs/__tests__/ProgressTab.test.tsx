@@ -261,7 +261,15 @@ describe("ProgressTabContent", () => {
     ).toBeInTheDocument()
   })
 
+  it("leaves out when the chapter opens the next unless chapters open by points", () => {
+    requirements = [requirement()]
+    render(<ProgressTabContent />)
+
+    expect(screen.queryByText(/Opens next at/)).not.toBeInTheDocument()
+  })
+
   it("puts the chapter's thresholds under its name", () => {
+    chapterUnlockRule = "points_in_previous"
     requirements = [requirement()]
     render(<ProgressTabContent />)
 

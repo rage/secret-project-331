@@ -182,6 +182,7 @@ const thresholdLines = (
   locale: string,
   pointsAvailable: number | undefined,
   requirement: UserChapterRequirementStatus | undefined,
+  opensNextByPoints: boolean,
 ): string[] => {
   const lines = [
     t("students-chapter-points", {
@@ -194,7 +195,7 @@ const thresholdLines = (
     lines.push(t("students-requirement-at", { points: formatPoints(completion, locale) }))
   }
   const unlock = requirement?.unlock_points_required ?? null
-  if (unlock !== null) {
+  if (opensNextByPoints && unlock !== null) {
     lines.push(t("students-opens-next-at", { points: formatPoints(unlock, locale) }))
   }
   return lines
@@ -320,9 +321,13 @@ export const ProgressTabContent: React.FC = () => {
           i18n.language,
           maxPointsByChapter[ch.id],
           requirementByChapter[ch.id],
+          chapter_locking_enabled === true && chapter_unlock_rule === "points_in_previous",
         )
         return {
-          header: `${ch.name ?? "-"}`,
+          header: t("chapter-chapter-number-chapter-name", {
+            chapterNumber: ch.chapter_number,
+            chapterName: ch.name ?? "-",
+          }),
           columns: [
             {
               // oxlint-disable-next-line i18next/no-literal-string

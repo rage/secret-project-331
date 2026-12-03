@@ -5,25 +5,16 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import ChapterProgressRows from "@/components/course-material/ContentRenderer/moocfi/CourseProgressBlock/ChapterProgressRows"
-import {
-  CHAPTER_AVAILABILITY,
-  type ChapterAvailability,
-} from "@/components/course-progress/chapterRowText"
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import { noteCss } from "@/components/credit-registration/styles"
 import type { MyStudiesCourse, MyStudiesCourseModule } from "@/generated/api/types.generated"
-import {
-  chapterAvailabilityById,
-  useUserChapterLocks,
-} from "@/hooks/course-material/useUserChapterLocks"
+import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
 import {
   chapterStandingsById,
   useUserCourseProgress,
 } from "@/hooks/course-material/useUserCourseProgress"
 import { formatPercent } from "@/utils/percent"
-
-const NO_AVAILABILITY: ReadonlyMap<string, ChapterAvailability> = new Map()
 
 const progressCss = css`
   display: grid;
@@ -72,7 +63,10 @@ const StudiesChapterProgress: React.FC<{
 }> = ({ course, module, fallback }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const progressQuery = useUserCourseProgress(course.current_course_instance_id)
-  const locksQuery = useUserChapterLocks(course.chapter_locking_enabled ? course.course_id : null)
+  const { locksQuery, lockAvailabilityOf } = useChapterAvailability(
+    course.course_id,
+    course.chapter_locking_enabled,
+  )
 
   const courseModuleProgress = progressQuery.data?.find(
     (candidate) => candidate.course_module_id === module.course_module_id,
@@ -86,14 +80,7 @@ const StudiesChapterProgress: React.FC<{
     <div className={progressCss}>
       <ChapterProgressRows
         courseModuleProgress={courseModuleProgress}
-        availabilityByChapterId={
-          course.chapter_locking_enabled
-            ? chapterAvailabilityById(locksQuery.data)
-            : NO_AVAILABILITY
-        }
-        missingAvailability={
-          course.chapter_locking_enabled ? CHAPTER_AVAILABILITY.NOT_OPEN : CHAPTER_AVAILABILITY.OPEN
-        }
+        lockAvailabilityOf={lockAvailabilityOf}
         standings={chapterStandingsById(progressQuery.data)}
         isCompact
       />

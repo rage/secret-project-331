@@ -59,19 +59,6 @@ export const chapterStandingsById = (
   )
 
 /**
- * The first chapter that `gatingChapterId` opens. Only chapters with exercises have a standing, so
- * `null` can also mean the opened chapter has none.
- */
-export const chapterOpenedBy = (
-  standings: ReadonlyMap<string, ChapterStanding>,
-  gatingChapterId: string,
-): ChapterProgress | null =>
-  [...standings.values()]
-    .map(({ chapter }) => chapter)
-    .filter((chapter) => chapter.opens_after_chapter_id === gatingChapterId)
-    .toSorted((a, b) => a.chapter_number - b.chapter_number)[0] ?? null
-
-/**
  * The chapter whose points requirement keeps `chapterId` closed; `null` when no requirement does,
  * or the chapter has no exercises and so no standing.
  */

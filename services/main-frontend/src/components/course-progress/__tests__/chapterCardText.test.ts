@@ -39,7 +39,12 @@ const cardText = (
   progress: ChapterStanding | null,
   availability: ChapterAvailability = "open",
   { opensAt = null, showsPoints = true }: { opensAt?: string | null; showsPoints?: boolean } = {},
-) => describeChapterCard({ opens_at: opensAt }, progress, availability, null, showsPoints, t, "en")
+) =>
+  describeChapterCard(
+    { chapter: { opens_at: opensAt }, standing: progress, availability, gating: null, showsPoints },
+    t,
+    "en",
+  )
 
 describe("describeChapterCard", () => {
   it("puts the access note before a pending review", () => {
@@ -53,6 +58,28 @@ describe("describeChapterCard", () => {
     expect(text.notes).toHaveLength(1)
     expect(text.notes[0]?.text).toBe("chapter-row-not-open chapter-row-opens-on")
     expect(text.points).toBeNull()
+  })
+
+  it("mentions the gating chapter's pending reviews on a not-open card", () => {
+    const gating = chapter({
+      chapter_number: 1,
+      unlock_points_required: 4,
+      pending_review_count: 3,
+    })
+    const text = describeChapterCard(
+      {
+        chapter: { opens_at: null },
+        standing: null,
+        availability: "notOpen",
+        gating,
+        showsPoints: false,
+      },
+      t,
+      "en",
+    )
+    expect(text.notes[0]?.text).toBe(
+      "chapter-row-not-open chapter-card-opens-with-points:12 chapter-row-gating-pending-reviews:3",
+    )
   })
 
   it("leaves the points out where the card hides them", () => {

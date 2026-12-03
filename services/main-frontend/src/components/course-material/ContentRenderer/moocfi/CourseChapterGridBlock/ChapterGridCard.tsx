@@ -6,13 +6,11 @@ import { useTranslation } from "react-i18next"
 
 import Card from "@/components/Card"
 import { describeChapterCard } from "@/components/course-progress/chapterCardText"
-import {
-  CHAPTER_AVAILABILITY,
-  type ChapterAvailability,
-} from "@/components/course-progress/chapterRowText"
+import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRenderers"
 import { getCourseMaterialPageUrlPath } from "@/generated/course-material-api/sdk.generated"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
 import {
   type ChapterStanding,
   gatingChapterOf,
@@ -33,9 +31,7 @@ import { coursePageRoute } from "@/utils/course-material/routing"
 /** The student's standing that the chapter cards show; empty maps show none. */
 export interface ChapterCardStandings {
   byChapterId: ReadonlyMap<string, ChapterStanding>
-  availabilityByChapterId: ReadonlyMap<string, ChapterAvailability>
-  /** For chapters missing from `availabilityByChapterId`. */
-  missingAvailability: ChapterAvailability
+  availability: ChapterLockResolver
 }
 
 interface ChapterProps {
@@ -48,8 +44,6 @@ interface ChapterProps {
   backgroundImage?: string | null
   standings: ChapterCardStandings
 }
-
-const OPEN = "open"
 
 const arr: string[] = [
   Triangle,
@@ -94,10 +88,10 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
       {(chapterPageUrl) => {
         let date = undefined
         let time = undefined
-        if (chapter.status !== OPEN && chapter.opens_at) {
+        if (chapter.status !== CHAPTER_AVAILABILITY.OPEN && chapter.opens_at) {
           const diffSeconds = differenceInSeconds(chapter.opens_at, now)
           if (diffSeconds <= 0) {
-            chapter.status = OPEN
+            chapter.status = CHAPTER_AVAILABILITY.OPEN
             // Insert confetti drop here.
           } else if (diffSeconds < 60 * 10) {
             // opens in 10 minutes
@@ -112,27 +106,32 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             date = dateToString(chapter.opens_at)
           }
         }
-        const open = chapter.status === OPEN
+        const open = chapter.status === CHAPTER_AVAILABILITY.OPEN
         const url =
           (open || previewable) && chapterPageUrl
             ? coursePageRoute(organizationSlug, courseSlug, chapterPageUrl)
             : undefined
 
-        const lockAvailability =
-          standings.availabilityByChapterId.get(chapter.id) ?? standings.missingAvailability
+        const lockAvailability = standings.availability.lockAvailabilityOf(chapter.id)
         const availability =
           lockAvailability === CHAPTER_AVAILABILITY.OPEN && !open && !previewable
             ? CHAPTER_AVAILABILITY.NOT_OPEN
             : lockAvailability
-        const badges = describeChapterCard(
-          chapter,
-          standings.byChapterId.get(chapter.id) ?? null,
-          availability,
-          gatingChapterOf(standings.byChapterId, chapter.id),
-          open || previewable,
-          t,
-          i18n.language,
-        )
+        const badges = standings.availability.isPending
+          ? null
+          : describeChapterCard(
+              {
+                chapter,
+                standing: standings.byChapterId.get(chapter.id) ?? null,
+                availability,
+                gating: standings.availability.isGatedByPoints(chapter.id)
+                  ? gatingChapterOf(standings.byChapterId, chapter.id)
+                  : null,
+                showsPoints: open || previewable,
+              },
+              t,
+              i18n.language,
+            )
 
         const cardBg = chapter.color !== null ? chapter.color : bg
         const cardBackgroundImage = backgroundImage

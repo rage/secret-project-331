@@ -4,18 +4,14 @@ import { css, cx } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useParams } from "next/navigation"
-import React, { useMemo } from "react"
+import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { CHAPTER_GRID_SCROLLING_DESTINATION_CLASSNAME_DOES_NOT_AFFECT_STYLING } from "@/components/course-material/LandingPageHeroSection"
-import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { getCourseMaterialChapters } from "@/generated/course-material-api/sdk.generated"
 import type { ChaptersWithStatus } from "@/generated/course-material-api/types.generated"
+import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
 import useTime from "@/hooks/course-material/useTime"
-import {
-  chapterAvailabilityById,
-  useUserChapterLocks,
-} from "@/hooks/course-material/useUserChapterLocks"
 import {
   chapterStandingsById,
   useUserCourseProgress,
@@ -60,23 +56,16 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
       }),
   })
   const isLockingEnabled = course?.chapter_locking_enabled === true
-  const getUserLocks = useUserChapterLocks(isLockingEnabled ? courseId : null)
+  const availability = useChapterAvailability(courseId, isLockingEnabled)
   const params = useParams<{ organizationSlug: string; courseSlug: string }>()
   const courseSlug = params?.courseSlug
   const organizationSlug = params?.organizationSlug
 
   // Matches the progress block, so a card and its row agree on whether a chapter is open.
-  const standings = useMemo(
-    (): ChapterCardStandings => ({
-      byChapterId: chapterStandingsById(getUserCourseProgress.data),
-      availabilityByChapterId: chapterAvailabilityById(getUserLocks.data),
-      missingAvailability:
-        isLockingEnabled && getUserLocks.data
-          ? CHAPTER_AVAILABILITY.NOT_OPEN
-          : CHAPTER_AVAILABILITY.OPEN,
-    }),
-    [getUserCourseProgress.data, getUserLocks.data, isLockingEnabled],
-  )
+  const standings: ChapterCardStandings = {
+    byChapterId: chapterStandingsById(getUserCourseProgress.data),
+    availability,
+  }
 
   return (
     <div

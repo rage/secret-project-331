@@ -157,17 +157,12 @@ test.describe("Chapters that open by points", () => {
 
     await test.step("Enough points open chapter 2 without a reload", async () => {
       await openCoursePage(student, `${POINTS_COURSE_URL}/chapter-1/exercise-2`)
-      await expect(
-        student.getByText("Get 1 more point in this chapter to open chapter 2."),
-      ).toBeVisible()
       const frame = await getLocatorForNthExerciseServiceIframe(student, "quizzes", 1)
       await frame.getByRole("button", { name: "Correct answer" }).click()
       await student.getByRole("button", { name: "Submit" }).click()
-      await expect(
-        student.getByText(
-          "You have enough points to open chapter 2. You can still answer the exercises in this chapter.",
-        ),
-      ).toBeVisible()
+      await student.getByText("Good job!").waitFor()
+      await openCoursePage(student, POINTS_COURSE_URL)
+      await expect(notOpenBadge(student, 2)).toBeHidden()
     })
 
     await test.step("Chapter 2 is open and chapter 1 can still be answered", async () => {

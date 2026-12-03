@@ -38,7 +38,19 @@ const contentCss = css`
   }
 `
 
-/** Props of `Toggletip`. */
+/** Keeps an icon next to text centered; inline wrappers would add line-box padding around it. */
+const triggerCss = css`
+  & > span > span {
+    display: flex;
+    align-items: center;
+  }
+`
+
+const triggerContentCss = css`
+  display: inline-flex;
+  align-items: center;
+`
+
 export interface ToggletipProps {
   /** Accessible name of the trigger button. */
   "aria-label": string
@@ -51,14 +63,20 @@ export interface ToggletipProps {
    * the content only repeats the trigger's name.
    */
   describedBy?: string | null
+  /**
+   * Whether keyboard focus opens it. `false` leaves opening to press and hover; the description
+   * still reaches screen readers on focus.
+   */
+  opensOnFocus?: boolean
   triggerClassName?: string
   /** Positions the content; its nearest positioned ancestor is the consumer's to choose. */
   contentClassName?: string
 }
 
 /**
- * A button that shows a short explanation on hover, keyboard focus or press: a toggletip, not a
- * tooltip. The content stays in the DOM after the button, unportalled, as its description.
+ * A button that shows a short explanation on hover, press and, by default, keyboard focus: a
+ * toggletip, not a tooltip. The content stays in the DOM after the button, unportalled, as its
+ * description.
  * Use `Tooltip` for a "?" whose content may float over other content in a popover.
  */
 export const Toggletip: React.FC<ToggletipProps> = ({
@@ -66,6 +84,7 @@ export const Toggletip: React.FC<ToggletipProps> = ({
   trigger,
   children,
   describedBy,
+  opensOnFocus = true,
   triggerClassName,
   contentClassName,
 }) => {
@@ -188,7 +207,7 @@ export const Toggletip: React.FC<ToggletipProps> = ({
         size="small"
         aria-label={ariaLabel}
         {...(describedBy === null ? {} : { "aria-describedby": describedBy ?? contentId })}
-        className={cx(triggerClassName)}
+        className={cx(triggerCss, triggerClassName)}
         onPress={(event) => {
           // Hover and focus opened it only provisionally, so the press pins it instead of closing it.
           const pins =
@@ -204,7 +223,7 @@ export const Toggletip: React.FC<ToggletipProps> = ({
         onPointerDown={markPointerFocus}
         onFocus={() => {
           // Pointer focus is followed by a press, which decides for itself.
-          if (!isPointerFocusRef.current && !state.isOpen) {
+          if (opensOnFocus && !isPointerFocusRef.current && !state.isOpen) {
             open(OPEN_REASON.FOCUS)
           }
           isPointerFocusRef.current = false
@@ -225,7 +244,9 @@ export const Toggletip: React.FC<ToggletipProps> = ({
           } as ButtonDomProps
         }
       >
-        <span aria-hidden="true">{trigger}</span>
+        <span aria-hidden="true" className={triggerContentCss}>
+          {trigger}
+        </span>
       </Button>
       <div
         {...contentHoverProps}

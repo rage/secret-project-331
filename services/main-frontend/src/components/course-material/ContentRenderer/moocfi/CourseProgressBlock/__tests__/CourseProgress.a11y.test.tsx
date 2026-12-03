@@ -167,14 +167,15 @@ const perChapterModule = (): Partial<UserCourseProgress> => ({
 
 const renderPerChapter = (
   availability: [string, ChapterAvailability][] = [],
-  missingAvailability?: ChapterAvailability,
+  missingAvailability: ChapterAvailability = "open",
 ) =>
   render(
     <CourseProgress
       userCourseProgress={[moduleProgress(perChapterModule())]}
       courseInstanceLocation={location}
-      availabilityByChapterId={new Map(availability)}
-      {...(missingAvailability ? { missingAvailability } : {})}
+      lockAvailabilityOf={(chapterId) =>
+        new Map(availability).get(chapterId) ?? missingAvailability
+      }
     />,
   )
 

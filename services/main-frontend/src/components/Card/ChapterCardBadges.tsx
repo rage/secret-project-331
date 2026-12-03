@@ -1,20 +1,21 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import { BlockProhibited, CheckCircle, Clock, Padlock } from "@vectopus/atlas-icons-react"
+import { CheckCircle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { VisuallyHidden } from "react-aria"
 
 import type { ChapterCardText } from "@/components/course-progress/chapterCardText"
-import type { ChapterRowNote } from "@/components/course-progress/chapterRowText"
+import ChapterNoteIcon from "@/components/course-progress/ChapterNoteIcon"
 import { INLINE_ELEMENT } from "@/components/course-progress/progressTheme"
+import { baseTheme } from "@/shared-module/common/styles"
 import { Toggletip } from "@/shared-module/components"
 
 const ICON_SIZE = 16
 const POINTS_SEPARATOR = " / "
 const TIP_GAP_PX = 10
 const ARROW_SIZE_PX = 12
-const DARK = "#0A0F17"
+const DARK = baseTheme.colors.gray[800]
 
 export interface ChapterCardBadgesProps {
   text: ChapterCardText
@@ -44,9 +45,10 @@ const ChapterCardBadges: React.FC<ChapterCardBadgesProps> = ({ text, className }
         <Toggletip
           key={note.kind}
           aria-label={note.label}
+          opensOnFocus={false}
           trigger={
             <span className={badgeContentCss}>
-              <NoteIcon kind={note.kind} />
+              <ChapterNoteIcon kind={note.kind} />
               {note.kind !== "pendingReview" && note.label}
             </span>
           }
@@ -59,6 +61,7 @@ const ChapterCardBadges: React.FC<ChapterCardBadgesProps> = ({ text, className }
       {points?.requirement ? (
         <Toggletip
           aria-label={points.label}
+          opensOnFocus={false}
           trigger={
             <span className={badgeContentCss}>
               {points.requirement.isMet && <CheckCircle size={ICON_SIZE} aria-hidden="true" />}
@@ -84,16 +87,6 @@ const ChapterCardBadges: React.FC<ChapterCardBadgesProps> = ({ text, className }
 }
 
 export default ChapterCardBadges
-
-const NoteIcon: React.FC<{ kind: ChapterRowNote["kind"] }> = ({ kind }) => {
-  const Icon = {
-    pendingReview: Clock,
-    notOpen: Padlock,
-    closed: BlockProhibited,
-    locked: Padlock,
-  }[kind]
-  return <Icon size={ICON_SIZE} aria-hidden="true" />
-}
 
 const badgesCss = css`
   position: absolute;

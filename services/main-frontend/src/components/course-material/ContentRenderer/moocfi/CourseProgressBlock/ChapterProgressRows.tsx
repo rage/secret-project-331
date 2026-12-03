@@ -1,11 +1,11 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import { BlockProhibited, Clock, Padlock } from "@vectopus/atlas-icons-react"
 import React, { useId } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import ChapterNoteIcon from "@/components/course-progress/ChapterNoteIcon"
 import {
   CHAPTER_AVAILABILITY,
   chapterAvailability,
@@ -18,6 +18,7 @@ import {
 import { hasChapterRequirement } from "@/components/course-progress/progressText"
 import { helpButtonCss, INLINE_ELEMENT } from "@/components/course-progress/progressTheme"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
 import useTime from "@/hooks/course-material/useTime"
 import {
   type ChapterStanding,
@@ -28,16 +29,13 @@ import { Toggletip } from "@/shared-module/components"
 
 const HELP_SYMBOL = "?"
 const PARAGRAPH = "p"
-const ICON_SIZE = 16
 const BAR_HEIGHT = "var(--chapter-bar-height, 16px)"
 const NARROW = "@container (max-width: 619px)"
 const OPENING_CHECK_INTERVAL_MS = 60_000
 
 export interface ChapterProgressRowsProps {
   courseModuleProgress: UserCourseProgress
-  availabilityByChapterId: ReadonlyMap<string, ChapterAvailability>
-  /** For chapters missing from `availabilityByChapterId`. */
-  missingAvailability: ChapterAvailability
+  lockAvailabilityOf: ChapterLockResolver["lockAvailabilityOf"]
   /** Every chapter in the course, to find the chapter whose points open another. */
   standings: ReadonlyMap<string, ChapterStanding>
   /** Smaller type and bars for a card, such as My Studies; the rows say the same. */
@@ -50,8 +48,7 @@ export interface ChapterProgressRowsProps {
  */
 const ChapterProgressRows: React.FC<ChapterProgressRowsProps> = ({
   courseModuleProgress,
-  availabilityByChapterId,
-  missingAvailability,
+  lockAvailabilityOf,
   standings,
   isCompact = false,
 }) => {
@@ -75,11 +72,7 @@ const ChapterProgressRows: React.FC<ChapterProgressRowsProps> = ({
             key={chapter.chapter_id}
             courseModuleProgress={courseModuleProgress}
             chapter={chapter}
-            availability={chapterAvailability(
-              chapter,
-              availabilityByChapterId.get(chapter.chapter_id) ?? missingAvailability,
-              now,
-            )}
+            availability={chapterAvailability(chapter, lockAvailabilityOf(chapter.chapter_id), now)}
             standings={standings}
           />
         ))}
@@ -129,7 +122,7 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
             <Toggletip
               key={note.kind}
               aria-label={note.label}
-              trigger={<NoteIcon kind={note.kind} />}
+              trigger={<ChapterNoteIcon kind={note.kind} />}
               triggerClassName={cx(noteTriggerCss, noteColorCss[note.kind])}
               contentClassName={noteTipCss}
             >
@@ -170,7 +163,7 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
             {row.notes.map((note) => (
               <li key={note.kind}>
                 <span className={noteColorCss[note.kind]}>
-                  <NoteIcon kind={note.kind} />
+                  <ChapterNoteIcon kind={note.kind} />
                 </span>
                 {note.text}
               </li>
@@ -180,16 +173,6 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
       </Toggletip>
     </li>
   )
-}
-
-const NoteIcon: React.FC<{ kind: ChapterRowNote["kind"] }> = ({ kind }) => {
-  const Icon = {
-    pendingReview: Clock,
-    notOpen: Padlock,
-    closed: BlockProhibited,
-    locked: Padlock,
-  }[kind]
-  return <Icon size={ICON_SIZE} aria-hidden="true" />
 }
 
 const MeasureCell: React.FC<{ label: string; measure: ChapterMeasure; isGray: boolean }> = ({

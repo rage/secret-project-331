@@ -5,10 +5,11 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { LINK_INHERIT } from "@/components/credit-registration/constants"
+import { baseTheme } from "@/shared-module/common/styles"
 import { Link } from "@/shared-module/components"
 
 const NUMBER_SEPARATOR = ":"
-const DARK = "#0A0F17"
+const DARK = baseTheme.colors.gray[800]
 
 export interface ChapterCardHeadingProps {
   chapterNumber: number

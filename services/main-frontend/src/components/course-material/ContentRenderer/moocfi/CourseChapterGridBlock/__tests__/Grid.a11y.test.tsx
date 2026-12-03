@@ -41,8 +41,11 @@ describe("Chapter grid list semantics (issue #72)", () => {
         previewable={false}
         standings={{
           byChapterId: new Map(),
-          availabilityByChapterId: new Map(),
-          missingAvailability: "open",
+          availability: {
+            isPending: false,
+            lockAvailabilityOf: () => "open",
+            isGatedByPoints: () => false,
+          },
         }}
       />,
     )

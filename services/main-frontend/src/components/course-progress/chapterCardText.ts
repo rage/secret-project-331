@@ -8,7 +8,8 @@ import {
   type ChapterAvailability,
   type ChapterRowNote,
   describeChapterNotes,
-  describeChapterRow,
+  describeExercisesMeasure,
+  describePointsMeasure,
 } from "./chapterRowText"
 import { hasChapterRequirement } from "./progressText"
 
@@ -30,22 +31,28 @@ export interface ChapterCardText {
   points: ChapterCardPoints | null
 }
 
+/** What `describeChapterCard` describes; `standing` is `null` for a chapter without exercises. */
+export interface ChapterCardInput {
+  chapter: { opens_at?: string | null }
+  standing: ChapterStanding | null
+  availability: ChapterAvailability
+  /** The chapter whose points open this one, if any. */
+  gating: ChapterProgress | null
+  /** False where the card hides points, such as a chapter that has not opened. */
+  showsPoints: boolean
+}
+
 /**
  * Describes a chapter grid card's badges with the progress block's builders, so the two can't
- * disagree. `standing` is `null` for a chapter without exercises or before progress loads;
- * `showsPoints` is false where the card hides points, such as a chapter that has not opened.
+ * disagree. `standing` is `null` before progress loads.
  */
 export function describeChapterCard(
-  chapter: { opens_at?: string | null },
-  standing: ChapterStanding | null,
-  availability: ChapterAvailability,
-  gating: ChapterProgress | null,
-  showsPoints: boolean,
+  { chapter, standing, availability, gating, showsPoints }: ChapterCardInput,
   t: TFunction,
   locale: string | undefined,
 ): ChapterCardText {
   const progress = standing?.chapter ?? null
-  const notes = describeChapterNotes(
+  const { pendingReview, access } = describeChapterNotes(
     {
       opens_at: chapter.opens_at ?? null,
       pending_review_count: progress?.pending_review_count ?? 0,
@@ -56,10 +63,7 @@ export function describeChapterCard(
     locale,
   )
   return {
-    notes: [
-      ...notes.filter((note) => note.kind !== "pendingReview"),
-      ...notes.filter((note) => note.kind === "pendingReview"),
-    ],
+    notes: [access, pendingReview].filter((note) => note !== null),
     points:
       showsPoints && progress
         ? describePoints(
@@ -90,14 +94,8 @@ function describePoints(
     return { ...visible, label: t("chapter-row-points-count", values), requirement: null }
   }
 
-  const { points, exercises } = describeChapterRow(
-    chapter,
-    availability,
-    null,
-    requiresExam,
-    t,
-    locale,
-  )
+  const points = describePointsMeasure(chapter, availability, requiresExam, t, locale)
+  const exercises = describeExercisesMeasure(chapter, availability, requiresExam, t, locale)
   const isMet = chapter.meets_requirement
   const labelKey = isMet
     ? requiresExam

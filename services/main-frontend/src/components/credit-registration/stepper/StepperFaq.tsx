@@ -32,7 +32,7 @@ export interface StepperFaqProps {
   /** Every course code the completion is registered under: the only enrolments we see. */
   courseCodes: readonly string[]
   isAccountLinkingEnabled: boolean
-  /** Whether the registration has a linking email, in any delivery state. */
+  /** Whether any of the completion's courses has a linking email, in any delivery state. */
   hasLinkingEmail: boolean
   /** Courses of the completion that wait for another course before they go to Sisu. */
   laterCourses?: readonly { name: string; prerequisiteName: string }[]

@@ -380,7 +380,9 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
         courseName={courseName}
         courseCodes={courseCodes}
         isAccountLinkingEnabled={isAccountLinkingEnabled}
-        hasLinkingEmail={(registration?.linking_email ?? null) !== null}
+        hasLinkingEmail={courses.some(
+          (course) => (course.registration?.linking_email ?? null) !== null,
+        )}
         laterCourses={laterCourses}
       />
     </>

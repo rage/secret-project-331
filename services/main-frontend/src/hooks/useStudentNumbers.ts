@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { useMemo } from "react"
 
 import { getUserStudentNumbers } from "@/generated/api/sdk.generated"
@@ -33,7 +33,6 @@ const useStudentNumbers = (userIds: string[]): Map<string, UserStudentNumber> | 
     queryKey: ["user-student-numbers", sortedUserIds],
     queryFn: ({ signal }) => getUserStudentNumbers({ body: { user_ids: sortedUserIds }, signal }),
     enabled: canSeeStudentNumbers && sortedUserIds.length > 0,
-    placeholderData: keepPreviousData,
   })
 
   return useMemo(

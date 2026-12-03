@@ -246,14 +246,16 @@ pub async fn search_for_user_details_exact(
     let search = search.trim();
     let user_id = search.parse::<Uuid>().ok();
     let email = (user_id.is_none() && search.contains('@')).then_some(search);
-    let upstream_id = search
-        .bytes()
-        .all(|b| b.is_ascii_digit())
+    // A leading zero marks a student number: parsing would drop it and match an unrelated TMC id.
+    let upstream_id = (search.bytes().all(|b| b.is_ascii_digit()) && !search.starts_with('0'))
         .then(|| search.parse::<i32>().ok())
         .flatten();
-    let student_number =
-        (match_student_numbers && user_id.is_none() && email.is_none() && !search.is_empty())
-            .then_some(search);
+    // Same shape as the `student_number_format` check; numbers are often pasted with spaces.
+    let digits: String = search.chars().filter(|c| !c.is_whitespace()).collect();
+    let student_number = (match_student_numbers
+        && (6..=12).contains(&digits.len())
+        && digits.bytes().all(|b| b.is_ascii_digit()))
+    .then_some(digits.as_str());
     if user_id.is_none() && email.is_none() && upstream_id.is_none() && student_number.is_none() {
         return Ok(Vec::new());
     }

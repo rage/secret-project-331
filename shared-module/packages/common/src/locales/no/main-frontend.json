@@ -2574,6 +2574,8 @@
   "popular-regions": "Populære land",
   "position-x": "Posisjon (X)",
   "position-y": "Posisjon (Y)",
+  "preformatted-text": "Tekstblokk",
+  "preformatted-text-starting-with": "Tekstblokk: {{firstLine}}",
   "prerequisites-fieldset-title": "Forkunnskapskrav",
   "presence-penalty": "Straff for gjentakelse av tidligere temaer",
   "press-to-view-definition": "Trykk for å se definisjonen",

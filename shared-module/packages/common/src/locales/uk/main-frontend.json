@@ -2698,6 +2698,8 @@
   "popular-regions": "Популярні країни",
   "position-x": "Позиція (X)",
   "position-y": "Позиція (Y)",
+  "preformatted-text": "Текстовий блок",
+  "preformatted-text-starting-with": "Текстовий блок: {{firstLine}}",
   "prerequisites-fieldset-title": "Передумови",
   "presence-penalty": "Штраф за присутність",
   "press-to-view-definition": "Натисніть для перегляду визначення",

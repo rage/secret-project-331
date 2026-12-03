@@ -142,9 +142,13 @@ body code:not(pre code) {
   background: ${baseTheme.colors.clear[100]};
   color: ${baseTheme.colors.gray[500]};
   font-family: ${monospaceFont};
-  font-size: 16px;
-  line-height: 1.75rem;
+  line-height: 1.75;
   white-space: pre;
+}
+
+/* Leaves a size the teacher picked (a has-*-font-size class) to Gutenberg. */
+.editor-styles-wrapper pre.wp-block-preformatted:not([class*="-font-size"]) {
+  font-size: 16px;
 }
 
 ${respondToOrLarger.xs} {

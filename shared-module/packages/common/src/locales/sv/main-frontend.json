@@ -2942,6 +2942,8 @@
   "popular-regions": "Populära länder",
   "position-x": "Position (X)",
   "position-y": "Position (Y)",
+  "preformatted-text": "Textblock",
+  "preformatted-text-starting-with": "Textblock: {{firstLine}}",
   "prerequisites-fieldset-title": "Förkunskaper",
   "presence-penalty": "Närvarostraff",
   "press-to-view-definition": "Tryck för att visa definition",

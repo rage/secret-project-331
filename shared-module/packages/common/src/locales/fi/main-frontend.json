@@ -2963,6 +2963,8 @@
   "popular-regions": "Suositut maat",
   "position-x": "Sijainti (X)",
   "position-y": "Sijainti (Y)",
+  "preformatted-text": "Tekstilohko",
+  "preformatted-text-starting-with": "Tekstilohko: {{firstLine}}",
   "prerequisites-fieldset-title": "Esitietovaatimukset",
   "presence-penalty": "Läsnäolorangaistus",
   "press-to-view-definition": "Paina nähdäksesi määritelmän",

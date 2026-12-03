@@ -133,6 +133,26 @@ body code:not(pre code) {
   border-radius: 3px;
 }
 
+.editor-styles-wrapper pre.wp-block-preformatted {
+  margin: 0;
+  padding: 16px;
+  overflow-x: auto;
+  border: 1px solid ${baseTheme.colors.clear[400]};
+  border-radius: 4px;
+  background: ${baseTheme.colors.clear[100]};
+  color: ${baseTheme.colors.gray[500]};
+  font-family: ${monospaceFont};
+  font-size: 16px;
+  line-height: 1.75rem;
+  white-space: pre;
+}
+
+${respondToOrLarger.xs} {
+  .editor-styles-wrapper pre.wp-block-preformatted {
+    padding: 24px;
+  }
+}
+
 .wp-block-quote {
   margin: 2.5rem 0;
   padding: 0.4rem 1rem;

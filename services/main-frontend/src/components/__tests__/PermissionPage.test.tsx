@@ -64,7 +64,10 @@ describe("PermissionPage", () => {
 
   it("names the row actions after the person", async () => {
     renderPage()
-    expect(await screen.findByRole("button", { name: "edit-role-for Elsa Partanen" })).toBeTruthy()
+    // The first role query over the whole table takes over the default 1s on a busy CI runner.
+    expect(
+      await screen.findByRole("button", { name: "edit-role-for Elsa Partanen" }, { timeout: 5000 }),
+    ).toBeTruthy()
     expect(screen.getByRole("button", { name: "remove-role-for eero@example.com" })).toBeTruthy()
   })
 

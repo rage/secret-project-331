@@ -99,6 +99,7 @@ pub async fn seed_points_unlock_course(
                         .page(
                             PageBuilder::new("/chapter-2/peer-review", "Peer Review in Chapter 2")
                                 .exercise(peer_reviewed_exercise(&cx, course_id))
+                                .block(chapter_progress_block(&cx, "ch2"))
                                 .block(lock_chapter_block(&cx, "ch2")),
                         ),
                 )
@@ -256,6 +257,11 @@ pub async fn seed_chapter_unlock_conflict_course(
 
     let (course, _instance, _module) = course.seed(&mut conn, app_config, &cx).await?;
     Ok(course.id)
+}
+
+fn chapter_progress_block(cx: &SeedContext, key: &str) -> GutenbergBlock {
+    GutenbergBlock::block_with_name_and_attributes("moocfi/chapter-progress", attributes! {})
+        .with_id(cx.v5(format!("{key}:chapter-progress").as_bytes()))
 }
 
 fn lock_chapter_block(cx: &SeedContext, key: &str) -> GutenbergBlock {

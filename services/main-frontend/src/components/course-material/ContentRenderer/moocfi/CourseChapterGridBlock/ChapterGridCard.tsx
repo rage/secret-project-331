@@ -2,11 +2,19 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration } from "date-fns"
+import { useTranslation } from "react-i18next"
 
 import Card from "@/components/Card"
+import { describeChapterCard } from "@/components/course-progress/chapterCardText"
+import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRenderers"
 import { getCourseMaterialPageUrlPath } from "@/generated/course-material-api/sdk.generated"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
+import {
+  type ChapterStanding,
+  gatingChapterOf,
+} from "@/hooks/course-material/useUserCourseProgress"
 import Circle from "@/shared-module/common/img/card-defualt-bg/circle.svg"
 import Cross from "@/shared-module/common/img/card-defualt-bg/cross.svg"
 import DotCircle from "@/shared-module/common/img/card-defualt-bg/dot-circle.svg"
@@ -20,7 +28,11 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult } from "@/shared-module/components"
 import { coursePageRoute } from "@/utils/course-material/routing"
 
-import type { ChapterCardProgress } from "./chapterCardProgress"
+/** The student's standing that the chapter cards show; empty maps show none. */
+export interface ChapterCardStandings {
+  byChapterId: ReadonlyMap<string, ChapterStanding>
+  availability: ChapterLockResolver
+}
 
 interface ChapterProps {
   now: Date
@@ -30,11 +42,8 @@ interface ChapterProps {
   organizationSlug: string
   previewable: boolean
   backgroundImage?: string | null
-  isLocked: boolean
-  progress: ChapterCardProgress | null
+  standings: ChapterCardStandings
 }
-
-const OPEN = "open"
 
 const arr: string[] = [
   Triangle,
@@ -57,9 +66,9 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
   organizationSlug,
   previewable,
   backgroundImage,
-  isLocked,
-  progress,
+  standings,
 }) => {
+  const { t, i18n } = useTranslation()
   const getChapterPageUrl = useQuery({
     queryKey: [`chapter-grid-chapter`, chapter.id, chapter.front_page_id, chapter.chapter_number],
     queryFn: () => {
@@ -79,10 +88,11 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
       {(chapterPageUrl) => {
         let date = undefined
         let time = undefined
-        if (chapter.status !== OPEN && chapter.opens_at) {
+        let open = chapter.status === "open"
+        if (!open && chapter.opens_at) {
           const diffSeconds = differenceInSeconds(chapter.opens_at, now)
           if (diffSeconds <= 0) {
-            chapter.status = OPEN
+            open = true
             // Insert confetti drop here.
           } else if (diffSeconds < 60 * 10) {
             // opens in 10 minutes
@@ -97,19 +107,36 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             date = dateToString(chapter.opens_at)
           }
         }
-        const open = chapter.status === OPEN
         const url =
           (open || previewable) && chapterPageUrl
             ? coursePageRoute(organizationSlug, courseSlug, chapterPageUrl)
             : undefined
 
-        const pointsData = (open || previewable) && progress?.points ? progress.points : undefined
+        const lockAvailability = standings.availability.lockAvailabilityOf(chapter.id)
+        const availability =
+          lockAvailability === CHAPTER_AVAILABILITY.OPEN && !open && !previewable
+            ? CHAPTER_AVAILABILITY.NOT_OPEN
+            : lockAvailability
+        const badges = standings.availability.isPending
+          ? null
+          : describeChapterCard(
+              {
+                chapter,
+                standing: standings.byChapterId.get(chapter.id) ?? null,
+                availability,
+                gating: standings.availability.isGatedByPoints(chapter.id)
+                  ? gatingChapterOf(standings.byChapterId, chapter.id)
+                  : null,
+                showsPoints: open || previewable,
+              },
+              t,
+              i18n.language,
+            )
 
         const cardBg = chapter.color !== null ? chapter.color : bg
         const cardBackgroundImage = backgroundImage
           ? backgroundImage
           : arr[chapter.chapter_number - 1]
-        const showLock = !open && !previewable
         const hasExerciseDeadlineOverrides = chapter.exercise_deadline_override_count > 0
         const exerciseDeadlinesMultiple = chapter.exercise_deadline_override_distinct_count > 1
 
@@ -125,11 +152,7 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             {...omitUndefined({ url })}
             {...omitUndefined({ bg: cardBg })}
             {...omitUndefined({ backgroundImage: cardBackgroundImage })}
-            {...omitUndefined({ points: pointsData })}
-            notes={progress?.notes ?? []}
-            requirementBar={progress?.requirementBar ?? null}
-            showLock={showLock}
-            isLocked={isLocked}
+            badges={badges}
             deadline={chapter.deadline ?? null}
             exerciseDeadline={
               hasExerciseDeadlineOverrides

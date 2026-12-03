@@ -179,24 +179,37 @@ pub(super) async fn authorize_course_access(
         .map_err(keyed_no_access)
 }
 
-/// The user's chapter locking status by chapter id; empty when the course does not lock chapters.
-/// A newcomer's first chapters read as unlocked, as in the course material, without storing
-/// anything.
-pub(super) async fn chapter_locking_statuses(
+/// The user's chapter locking status, and why a chapter takes no submissions, by chapter id; empty
+/// when the course does not lock chapters. A newcomer's first chapters read as unlocked, as in the
+/// course material, without storing anything.
+pub(super) async fn chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     course: &models::courses::Course,
-) -> ModelResult<HashMap<Uuid, api::ChapterLockingStatus>> {
-    if !course.chapter_locking_enabled {
-        return Ok(HashMap::new());
-    }
+) -> ModelResult<HashMap<Uuid, ChapterLocking>> {
     Ok(
-        models::user_chapter_locking_statuses::get_or_derive_all_for_course(conn, user_id, course)
-            .await?
-            .into_iter()
-            .map(|(chapter_id, status)| (chapter_id, to_api_chapter_locking_status(status)))
-            .collect(),
+        models::user_chapter_locking_statuses::get_or_derive_all_with_locks_for_course(
+            conn, user_id, course,
+        )
+        .await?
+        .into_iter()
+        .map(|(chapter_id, derived)| {
+            (
+                chapter_id,
+                ChapterLocking {
+                    status: to_api_chapter_locking_status(derived.status),
+                    lock: derived.lock.map(to_api_chapter_lock),
+                },
+            )
+        })
+        .collect(),
     )
+}
+
+/// One chapter's [`chapter_locking`], in the client API's form.
+pub(super) struct ChapterLocking {
+    status: api::ChapterLockingStatus,
+    lock: Option<api::ChapterLock>,
 }
 
 /// The client API's form of a stored chapter locking status.
@@ -211,16 +224,46 @@ fn to_api_chapter_locking_status(
     }
 }
 
+fn to_api_chapter_lock(
+    lock: models::user_chapter_locking_statuses::ChapterLock,
+) -> api::ChapterLock {
+    use models::user_chapter_locking_statuses::ChapterLock as Db;
+    let preceding =
+        |chapter: models::user_chapter_locking_statuses::PrecedingChapter| api::PrecedingChapter {
+            id: chapter.id,
+            name: chapter.name,
+            chapter_number: chapter.chapter_number,
+        };
+    match lock {
+        Db::ClosedByTeacher => api::ChapterLock::ClosedByTeacher,
+        Db::LockedByStudent => api::ChapterLock::LockedByStudent,
+        Db::RequiresPreviousCompleted { chapter } => api::ChapterLock::RequiresPreviousCompleted {
+            chapter: chapter.map(preceding),
+        },
+        Db::RequiresPoints {
+            chapter,
+            points_required,
+            points_given,
+        } => api::ChapterLock::RequiresPoints {
+            chapter: preceding(chapter),
+            points_required,
+            points_given,
+        },
+    }
+}
+
 /// The chapter an exercise is in, with the user's locking status in it, as the client is told it.
 pub(super) fn exercise_chapter(
     chapter: &DatabaseChapter,
-    locking_statuses: &HashMap<Uuid, api::ChapterLockingStatus>,
+    locking: &HashMap<Uuid, ChapterLocking>,
 ) -> api::ExerciseChapter {
+    let locking = locking.get(&chapter.id);
     api::ExerciseChapter {
         id: chapter.id,
         name: chapter.name.clone(),
         chapter_number: chapter.chapter_number,
-        locking_status: locking_statuses.get(&chapter.id).copied(),
+        locking_status: locking.map(|l| l.status),
+        lock: locking.and_then(|l| l.lock.clone()),
     }
 }
 

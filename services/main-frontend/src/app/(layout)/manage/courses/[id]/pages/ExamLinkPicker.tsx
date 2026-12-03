@@ -16,7 +16,7 @@ import {
 } from "@/generated/api/@tanstack/react-query.generated"
 import type { LinkableExam, LinkedExam } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
-import { Button, Link, QueryResult, Select } from "@/shared-module/components"
+import { Button, LIST_SEPARATOR, Link, QueryResult, Select } from "@/shared-module/components"
 
 interface Props {
   courseId: string
@@ -52,7 +52,7 @@ const mutedTextCss = css`
   font-size: var(--font-size-1);
 `
 
-/** The dates and grading of an exam, e.g. "3.–17.6. · pass mark 30", for listing it by name. */
+/** The dates and grading of an exam, e.g. "3.–17.6., pass mark 30", for listing it by name. */
 export function useExamDetails(): (
   exam: Pick<LinkedExam, "starts_at" | "ends_at" | "pass_mark">,
 ) => string {
@@ -66,8 +66,7 @@ export function useExamDetails(): (
         : t("linked-exam-pass-mark", { points: exam.pass_mark }),
     ]
       .filter((part): part is string => part !== null)
-      // oxlint-disable-next-line i18next/no-literal-string
-      .join(" · ")
+      .join(LIST_SEPARATOR)
 }
 
 /** "Also used in: A, B and 2 other courses", or `null` for an exam linked to no other course. */
@@ -146,7 +145,7 @@ const ExamLinkPicker: React.FC<Props> = ({ courseId, isOpen, examsPage, onLinked
                 options={exams.map((exam) => ({
                   value: exam.id,
                   textValue: exam.name,
-                  label: `${exam.name} · ${examDetails(exam)}`,
+                  label: `${exam.name} (${examDetails(exam)})`,
                 }))}
               />
               {chosenExamOtherCourses && <p className={mutedTextCss}>{chosenExamOtherCourses}</p>}

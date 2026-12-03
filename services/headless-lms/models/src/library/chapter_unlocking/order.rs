@@ -14,6 +14,7 @@ pub struct ChapterOpeningOrder {
     additional_modules: Vec<Vec<OrderedChapter>>,
 }
 
+/// A chapter in opening order, with what decides whether it holds back the next one.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct OrderedChapter {
     pub(super) id: Uuid,
@@ -64,6 +65,7 @@ fn through_first_holding_back(
 }
 
 impl ChapterOpeningOrder {
+    /// Reads the course's chapters in opening order.
     pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
         let rows = sqlx::query!(
             r#"
@@ -228,25 +230,32 @@ ORDER BY cm.order_number,
     /// In `points_in_previous`, maps each chapter held back by a points requirement to the chapter
     /// whose requirement does: the last one before it that holds back the next.
     pub fn points_gating_chapters(&self) -> HashMap<Uuid, Uuid> {
+        self.gating_chapters(ChapterUnlockRule::PointsInPrevious)
+    }
+
+    /// Maps each chapter held back under `rule` to the one chapter that holds it back: the last one
+    /// before it that holds back the next. In `lock_previous`, the starts of additional modules wait
+    /// for the whole base module and are left out.
+    pub fn gating_chapters(&self, rule: ChapterUnlockRule) -> HashMap<Uuid, Uuid> {
         let mut gating = HashMap::new();
         for chapter_id in self
             .chapters()
-            .filter(|c| c.holds_back_next(ChapterUnlockRule::PointsInPrevious))
+            .filter(|c| c.holds_back_next(rule))
             .map(|c| c.id)
         {
-            for opened in
-                self.chapters_opened_after(chapter_id, ChapterUnlockRule::PointsInPrevious, false)
-            {
+            for opened in self.chapters_opened_after(chapter_id, rule, false) {
                 gating.insert(opened, chapter_id);
             }
         }
         gating
     }
 
+    /// Whether the chapter belongs to the base module.
     pub fn is_in_base_module(&self, chapter_id: Uuid) -> bool {
         self.base_module.iter().any(|c| c.id == chapter_id)
     }
 
+    /// The base module's chapter ids in opening order.
     pub fn base_module_chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
         self.base_module.iter().map(|c| c.id)
     }
@@ -407,6 +416,16 @@ mod tests {
     fn points_gating_chapters() {
         let gating = order().points_gating_chapters();
         let expected: HashMap<Uuid, Uuid> = [(2, 1), (3, 1), (4, 3), (6, 3), (5, 4)]
+            .into_iter()
+            .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
+            .collect();
+        assert_eq!(gating, expected);
+    }
+
+    #[test]
+    fn lock_previous_gating_chapters_leave_out_additional_module_starts() {
+        let gating = order().gating_chapters(LockPrevious);
+        let expected: HashMap<Uuid, Uuid> = [(2, 1), (3, 2), (5, 4)]
             .into_iter()
             .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
             .collect();

@@ -4,8 +4,18 @@ import type {
   ChapterLockPreview,
   ChapterProgress,
 } from "@/generated/course-material-api/types.generated"
-import { formatPoints, roundPoints } from "@/utils/completionThresholds"
+import { formatPoints } from "@/utils/completionThresholds"
 import { formatPercent } from "@/utils/percent"
+
+/** The formatted figures both opening descriptions use, from the gating chapter's standing. */
+function openingValues(gating: ChapterProgress, locale: string | undefined) {
+  return {
+    required: formatPoints(gating.unlock_points_required ?? 0, locale),
+    maximum: formatPoints(gating.score_maximum, locale),
+    given: formatPoints(gating.score_given, locale),
+    number: gating.chapter_number,
+  }
+}
 
 /**
  * Why a chapter that opens by points is still closed, in full sentences, from the standing of the
@@ -16,19 +26,10 @@ export function describeChapterOpening(
   t: TFunction,
   locale: string | undefined,
 ): string {
-  const required = gating.unlock_points_required ?? 0
-  const format = (value: number) => formatPoints(value, locale)
+  const { required, maximum, given, number } = openingValues(gating, locale)
   return [
-    t("chapter-opens-with-points", {
-      required: format(required),
-      maximum: format(gating.score_maximum),
-      number: gating.chapter_number,
-      count: gating.score_maximum,
-    }),
-    t("chapter-you-have-points", {
-      given: format(gating.score_given),
-      count: gating.score_given,
-    }),
+    t("chapter-opens-with-points", { required, maximum, number, count: gating.score_maximum }),
+    t("chapter-you-have-points", { given, count: gating.score_given }),
   ].join(" ")
 }
 
@@ -38,41 +39,10 @@ export function describeChapterOpeningShort(
   t: TFunction,
   locale: string | undefined,
 ): string {
-  const required = gating.unlock_points_required ?? 0
   return t("chapter-card-opens-with-points", {
-    required: formatPoints(required, locale),
-    maximum: formatPoints(gating.score_maximum, locale),
-    number: gating.chapter_number,
-    given: formatPoints(gating.score_given, locale),
+    ...openingValues(gating, locale),
     count: gating.score_maximum,
   })
-}
-
-/**
- * What this chapter's points mean for the chapter it opens: how many more are needed, or that
- * there are enough. `null` when the chapter opens nothing by points. `opened` is `null` when the
- * opened chapter has no exercises, which leaves its number unknown.
- */
-export function describeUnlockHint(
-  chapter: ChapterProgress,
-  opened: ChapterProgress | null,
-  t: TFunction,
-  locale: string | undefined,
-): string | null {
-  const required = chapter.unlock_points_required ?? null
-  if (required === null) {
-    return null
-  }
-  if (chapter.meets_unlock_requirement) {
-    return opened
-      ? t("chapter-unlock-hint-met", { number: opened.chapter_number })
-      : t("chapter-unlock-hint-met-next")
-  }
-  const missing = Math.max(roundPoints(required - chapter.score_given), 0)
-  const values = { missing: formatPoints(missing, locale), count: missing }
-  return opened
-    ? t("chapter-unlock-hint-points-needed", { ...values, number: opened.chapter_number })
-    : t("chapter-unlock-hint-points-needed-next", values)
 }
 
 /**

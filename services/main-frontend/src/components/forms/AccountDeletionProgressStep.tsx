@@ -181,7 +181,7 @@ function groupByPlatform(progress: ProgressByPlatform, t: TFunction): PlatformCo
   return platforms.filter((platform) => platform.courses.length > 0)
 }
 
-const SUMMARY_SEPARATOR = " · "
+const SUMMARY_SEPARATOR = "; "
 
 function round(points: number): number {
   return Math.round(points * 100) / 100

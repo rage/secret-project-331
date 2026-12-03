@@ -658,22 +658,7 @@ pub async fn course_instance_chapters(
     let chapters = sqlx::query_as!(
         DatabaseChapter,
         r#"
-SELECT id,
-  created_at,
-  updated_at,
-  name,
-  color,
-  course_id,
-  deleted_at,
-  chapter_image_path,
-  chapter_number,
-  front_page_id,
-  opens_at,
-  copied_from,
-  deadline,
-  course_module_id,
-  unlock_points_percentage_override,
-  completion_points_percentage_override
+SELECT *
 FROM chapters
 WHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)
   AND deleted_at IS NULL;
@@ -1049,7 +1034,8 @@ pub struct ChapterLockPreview {
     pub points_required_percentage: Option<i32>,
     /// Whether the student has `points_required`; true when nothing is required.
     pub meets_points_requirement: bool,
-    /// Answers in the chapter whose points wait for a peer, self or teacher review.
+    /// Answers in the chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
     pub pending_review_count: i32,
 }
 

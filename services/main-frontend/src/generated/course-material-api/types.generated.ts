@@ -52,7 +52,8 @@ export type ChapterLockPreview = {
    */
   meets_points_requirement: boolean
   /**
-   * Answers in the chapter whose points wait for a peer, self or teacher review.
+   * Answers in the chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
    */
   pending_review_count: number
   points_given: number
@@ -97,6 +98,10 @@ export type ChapterProgress = {
    * the module counts overall or the chapter is exempt.
    */
   attempted_required?: number | null
+  /**
+   * The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+   */
+  attempted_required_percentage?: number | null
   chapter_id: string
   chapter_name: string
   chapter_number: number
@@ -116,7 +121,12 @@ export type ChapterProgress = {
    */
   opens_after_chapter_id?: string | null
   /**
-   * Answers in this chapter whose points wait for a peer, self or teacher review.
+   * When the chapter opens to students; `None` when it opens with the course.
+   */
+  opens_at?: string | null
+  /**
+   * Answers in this chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
    */
   pending_review_count: number
   score_given: number
@@ -126,6 +136,10 @@ export type ChapterProgress = {
    * the module counts overall or the chapter is exempt.
    */
   score_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+   */
+  score_required_percentage?: number | null
   total_exercises: number
   /**
    * The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it.

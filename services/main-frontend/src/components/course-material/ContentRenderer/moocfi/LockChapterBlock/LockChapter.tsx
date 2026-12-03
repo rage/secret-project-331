@@ -21,7 +21,7 @@ import { courseMaterialAtom } from "@/state/course-material"
 import { refetchViewAtom } from "@/state/course-material/selectors"
 
 import type { BlockRendererProps } from "../.."
-import ChapterUnlockHint from "./ChapterUnlockHint"
+import ChapterOpeningStatus from "./ChapterOpeningStatus"
 import LockAnimation from "./LockAnimation"
 import LockChapterLoadingView from "./LockChapterLoadingView"
 import LockChapterLockedView from "./LockChapterLockedView"
@@ -80,7 +80,7 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
     return null
   }
   if (opensByPoints) {
-    return <ChapterUnlockHint chapterId={chapterId} />
+    return <ChapterOpeningStatus chapterId={chapterId} />
   }
 
   const handleLock = async () => {

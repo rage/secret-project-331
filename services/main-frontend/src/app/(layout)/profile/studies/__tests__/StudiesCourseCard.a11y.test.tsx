@@ -17,6 +17,7 @@ const course: MyStudiesCourse = {
   first_enrolled_at: "2025-09-03T10:00:00Z",
   is_current: true,
   hidden: false,
+  chapter_locking_enabled: false,
   supports_credit_registration: false,
   exam_passed: null,
   modules: [

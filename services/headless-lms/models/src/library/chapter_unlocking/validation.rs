@@ -20,6 +20,7 @@ pub struct UnlockValidationInput {
     pub modules: Vec<ModuleUnlockInput>,
 }
 
+/// A module's chapters, as [`UnlockValidationInput::validate`] sees them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ModuleUnlockInput {
     /// `None` for the default module.
@@ -28,6 +29,7 @@ pub struct ModuleUnlockInput {
     pub chapters: Vec<ChapterUnlockInput>,
 }
 
+/// A chapter's place, requirement and exercises, as [`UnlockValidationInput::validate`] sees them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChapterUnlockInput {
     pub chapter_number: i32,

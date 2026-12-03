@@ -3146,7 +3146,7 @@
           "pending_review_count": {
             "type": "integer",
             "format": "int32",
-            "description": "Answers in the chapter whose points wait for a peer, self or teacher review."
+            "description": "Answers in the chapter whose points wait for other students' peer reviews or a\nteacher's grading."
           },
           "points_given": {
             "type": "number",
@@ -3247,6 +3247,11 @@
             "format": "int32",
             "description": "Exercises the per-chapter completion requirement asks the student to attempt; `None` when\nthe module counts overall or the chapter is exempt."
           },
+          "attempted_required_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it."
+          },
           "chapter_id": {
             "type": "string",
             "format": "uuid"
@@ -3271,10 +3276,15 @@
             "format": "uuid",
             "description": "The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only\nwhen the course opens chapters by points."
           },
+          "opens_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the chapter opens to students; `None` when it opens with the course."
+          },
           "pending_review_count": {
             "type": "integer",
             "format": "int32",
-            "description": "Answers in this chapter whose points wait for a peer, self or teacher review."
+            "description": "Answers in this chapter whose points wait for other students' peer reviews or a\nteacher's grading."
           },
           "score_given": {
             "type": "number",
@@ -3288,6 +3298,11 @@
             "type": ["number", "null"],
             "format": "float",
             "description": "Points the module's per-chapter completion requirement asks of this chapter; `None` when\nthe module counts overall or the chapter is exempt."
+          },
+          "score_required_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's points, 1–100, that `score_required` is; `None` with it."
           },
           "total_exercises": {
             "type": "integer",

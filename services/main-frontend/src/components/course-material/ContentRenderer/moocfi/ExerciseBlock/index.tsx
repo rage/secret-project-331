@@ -320,7 +320,7 @@ const ExerciseBlock: React.FC<
         )
         await getCourseMaterialExercise.refetch()
         makeSureComponentStaysVisibleAfterChangingView(sectionRef)
-        void invalidateChapterStandings(queryClient)
+        void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
       },
     },
   )

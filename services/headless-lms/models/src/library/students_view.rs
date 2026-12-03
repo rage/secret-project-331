@@ -487,6 +487,8 @@ pub struct CourseStudentsProgressStructure {
     pub chapter_locking_enabled: bool,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    /// Whether each chapter opens by the student's points in the one before it.
+    pub chapters_open_by_points: bool,
     pub chapters: Vec<DatabaseChapter>,
     pub chapter_availability: Vec<ChapterAvailability>,
 }
@@ -518,6 +520,19 @@ pub struct UserChapterRequirementStatus {
     /// Whether the student has the points the unlock requirement asks for; true when it does not
     /// apply.
     pub meets_unlock_requirement: bool,
+    /// Points the completion requirement asks of the chapter; the same for every student.
+    pub completion_points_required: Option<f32>,
+    /// Exercises the completion requirement asks the student to attempt; the same for every
+    /// student.
+    pub completion_exercises_attempted_required: Option<i32>,
+    /// Points that open the chapters after this one; the same for every student.
+    pub unlock_points_required: Option<f32>,
+    /// The chapter whose `unlock_points_required` keeps this one closed until met. Set only when
+    /// the course opens chapters by points.
+    pub opens_after_chapter_id: Option<Uuid>,
+    /// Answers in the chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
+    pub pending_review_count: i32,
 }
 
 /// Returns the course-level chapter structure shared by every page of the Progress tab.
@@ -532,6 +547,7 @@ pub async fn get_progress_structure(
     Ok(CourseStudentsProgressStructure {
         chapter_locking_enabled: course.chapter_locking_enabled,
         chapter_unlock_rule: course.chapter_unlock_rule,
+        chapters_open_by_points: crate::library::chapter_unlocking::opens_by_points(&course),
         chapters,
         chapter_availability,
     })
@@ -550,6 +566,13 @@ pub async fn get_progress_for_users(
         crate::user_chapter_locking_statuses::get_for_users_and_course(conn, user_ids, &course)
             .await?;
 
+    let pending_review_counts =
+        crate::user_exercise_states::count_pending_reviews_by_user_and_chapter(
+            conn, user_ids, course_id,
+        )
+        .await?;
+    let gating_chapters =
+        crate::library::chapter_unlocking::points_gating_chapters(conn, &course).await?;
     let user_chapter_requirements =
         crate::user_exercise_states::get_user_chapter_standings(conn, &[course_id], user_ids, None)
             .await?
@@ -561,6 +584,15 @@ pub async fn get_progress_for_users(
                 meets_completion_requirement: standing.meets_completion_requirements(),
                 has_unlock_requirement: standing.unlock_points_required().is_some(),
                 meets_unlock_requirement: standing.meets_unlock_requirement(),
+                completion_points_required: standing.completion_points_required(),
+                completion_exercises_attempted_required: standing
+                    .completion_exercises_attempted_required(),
+                unlock_points_required: standing.unlock_points_required(),
+                opens_after_chapter_id: gating_chapters.get(&standing.chapter_id).copied(),
+                pending_review_count: pending_review_counts
+                    .get(&(standing.user_id, standing.chapter_id))
+                    .copied()
+                    .unwrap_or(0),
             })
             .collect();
 

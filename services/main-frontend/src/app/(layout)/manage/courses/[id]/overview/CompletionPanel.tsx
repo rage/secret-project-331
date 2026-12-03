@@ -7,6 +7,10 @@ import React from "react"
 import { useDateFormatter, VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import {
+  describePerChapterRequirement,
+  perChapterRequirementPhrase,
+} from "@/components/course-progress/progressText"
 import { DAY_AND_MONTH_FORMAT, formatDateWindow } from "@/components/credit-registration/constants"
 import { getCourseCompletionOverviewOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
@@ -202,20 +206,12 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
 
   const requirementsPhrase = (thresholds: Thresholds): string | null => {
     if (thresholds.isPerChapter) {
-      const points =
-        thresholds.points === null ? null : formatPercent(thresholds.points, i18n.language)
-      const exercises =
-        thresholds.exercises === null ? null : formatPercent(thresholds.exercises, i18n.language)
-      if (points !== null && exercises !== null) {
-        return t("requirement-phrase-per-chapter-both", { points, exercises })
-      }
-      if (points !== null) {
-        return t("requirement-phrase-per-chapter-points", { percentage: points })
-      }
-      if (exercises !== null) {
-        return t("requirement-phrase-per-chapter-exercises", { percentage: exercises })
-      }
-      return null
+      return describePerChapterRequirement(
+        thresholds.points,
+        thresholds.exercises,
+        (percentage) => formatPercent(percentage, i18n.language),
+        perChapterRequirementPhrase(t),
+      )
     }
     const parts = [
       thresholds.points === null

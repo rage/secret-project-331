@@ -14,7 +14,7 @@ use crate::{
     course_modules::{self, ChapterRequirements, CompletionMethod, CourseModule},
     courses,
     exercises::{ActivityProgress, Exercise, GradingProgress},
-    library::chapter_unlocking::{self, ChapterOpeningOrder, UnlockRequirement},
+    library::chapter_unlocking::{self, UnlockRequirement},
     prelude::*,
 };
 
@@ -204,6 +204,8 @@ pub struct ChapterProgress {
     pub chapter_id: Uuid,
     pub chapter_number: i32,
     pub chapter_name: String,
+    /// When the chapter opens to students; `None` when it opens with the course.
+    pub opens_at: Option<DateTime<Utc>>,
     pub score_given: f32,
     pub score_maximum: i32,
     /// Exercises the student has submitted or completed.
@@ -212,9 +214,13 @@ pub struct ChapterProgress {
     /// Points the module's per-chapter completion requirement asks of this chapter; `None` when
     /// the module counts overall or the chapter is exempt.
     pub score_required: Option<f32>,
+    /// The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+    pub score_required_percentage: Option<i32>,
     /// Exercises the per-chapter completion requirement asks the student to attempt; `None` when
     /// the module counts overall or the chapter is exempt.
     pub attempted_required: Option<i32>,
+    /// The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+    pub attempted_required_percentage: Option<i32>,
     /// Whether the student meets this chapter's per-chapter completion requirement; true when it
     /// has none.
     pub meets_requirement: bool,
@@ -229,7 +235,8 @@ pub struct ChapterProgress {
     /// The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
     /// when the course opens chapters by points.
     pub opens_after_chapter_id: Option<Uuid>,
-    /// Answers in this chapter whose points wait for a peer, self or teacher review.
+    /// Answers in this chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
     pub pending_review_count: i32,
 }
 
@@ -515,6 +522,7 @@ WITH chapter_totals AS (
     SUM(e.score_maximum)::integer AS score_maximum
   FROM chapters c
     JOIN course_modules cm ON cm.id = c.course_module_id
+    AND cm.deleted_at IS NULL
     JOIN exercises e ON e.chapter_id = c.id
     AND e.deleted_at IS NULL
   WHERE c.course_id = ANY($1)
@@ -751,13 +759,7 @@ pub async fn get_user_course_progress(
         get_user_chapter_standings(conn, &[course_id], &[user_id], None).await?,
     );
     let pending_review_counts = count_pending_reviews_by_chapter(conn, user_id, course_id).await?;
-    let gating_chapters = if chapter_unlocking::opens_by_points(&course) {
-        ChapterOpeningOrder::load(conn, course_id)
-            .await?
-            .points_gating_chapters()
-    } else {
-        HashMap::new()
-    };
+    let gating_chapters = chapter_unlocking::points_gating_chapters(conn, &course).await?;
     merge_modules_with_metrics(
         course_modules,
         &course_metrics,
@@ -967,6 +969,7 @@ impl ChapterProgress {
             chapter_id: standing.chapter_id,
             chapter_number: standing.chapter_number,
             chapter_name: standing.chapter_name.clone(),
+            opens_at: standing.opens_at,
             score_given: option_f32_to_f32_two_decimals_with_none_as_zero(Some(
                 standing.score_given,
             )),
@@ -974,7 +977,9 @@ impl ChapterProgress {
             attempted_exercises: standing.attempted_exercises,
             total_exercises: standing.total_exercises,
             score_required: standing.completion_points_required(),
+            score_required_percentage: standing.completion_points_percentage,
             attempted_required: standing.completion_exercises_attempted_required(),
+            attempted_required_percentage: standing.completion_exercises_attempted_percentage,
             meets_requirement: standing.meets_completion_requirements(),
             unlock_points_required: standing.unlock_points_required(),
             unlock_points_percentage: standing.unlock_points_percentage(),
@@ -1420,38 +1425,57 @@ SELECT EXISTS (
     Ok(pending_manual_reviews)
 }
 
-/// The user's answers in each chapter of the course whose points wait for a peer, self or teacher
-/// review, by chapter id; chapters with none are left out.
+/// The user's answers in each chapter of the course whose points wait for other students' peer
+/// reviews or a teacher's grading, by chapter id; chapters with none are left out. Answers still
+/// waiting for the student's own peer or self reviews are not counted.
 pub async fn count_pending_reviews_by_chapter(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<HashMap<Uuid, i32>> {
+    Ok(
+        count_pending_reviews_by_user_and_chapter(conn, &[user_id], course_id)
+            .await?
+            .into_iter()
+            .map(|((_, chapter_id), count)| (chapter_id, count))
+            .collect(),
+    )
+}
+
+/// [`count_pending_reviews_by_chapter`] for several users, keyed by user id and chapter id.
+pub async fn count_pending_reviews_by_user_and_chapter(
+    conn: &mut PgConnection,
+    user_ids: &[Uuid],
+    course_id: Uuid,
+) -> ModelResult<HashMap<(Uuid, Uuid), i32>> {
     let rows = sqlx::query!(
         r#"
-SELECT e.chapter_id AS "chapter_id!",
+SELECT ues.user_id,
+  e.chapter_id AS "chapter_id!",
   COUNT(*)::integer AS "count!"
 FROM user_exercise_states ues
   JOIN exercises e ON e.id = ues.exercise_id
-WHERE ues.user_id = $1
+WHERE ues.user_id = ANY($1)
   AND ues.course_id = $2
   AND e.chapter_id IS NOT NULL
   AND ues.reviewing_stage IN (
-    'peer_review',
-    'self_review',
     'waiting_for_peer_reviews',
     'waiting_for_manual_grading'
   )
   AND ues.deleted_at IS NULL
   AND e.deleted_at IS NULL
-GROUP BY e.chapter_id
+GROUP BY ues.user_id,
+  e.chapter_id
         "#,
-        user_id,
+        user_ids,
         course_id
     )
     .fetch_all(conn)
     .await?;
-    Ok(rows.into_iter().map(|r| (r.chapter_id, r.count)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|r| ((r.user_id, r.chapter_id), r.count))
+        .collect())
 }
 
 /// Returns true when the user has exercises in the given course module pending teacher review.
@@ -2518,5 +2542,44 @@ mod tests {
             .await
             .unwrap();
         assert!(has_pending);
+    }
+
+    #[tokio::test]
+    async fn pending_review_counts_only_answers_waiting_for_others() {
+        insert_data!(
+            :tx,
+            :user,
+            :org,
+            :course,
+            instance: _instance,
+            :course_module,
+            chapter: chapter_id,
+            page: _page_id,
+            exercise: exercise_id
+        );
+        get_or_create_user_exercise_state(tx.as_mut(), user, exercise_id, Some(course), None)
+            .await
+            .unwrap();
+
+        for (stage, expected) in [
+            (ReviewingStage::PeerReview, None),
+            (ReviewingStage::SelfReview, None),
+            (ReviewingStage::WaitingForPeerReviews, Some(1)),
+            (ReviewingStage::WaitingForManualGrading, Some(1)),
+        ] {
+            update_reviewing_stage(
+                tx.as_mut(),
+                user,
+                CourseOrExamId::Course(course),
+                exercise_id,
+                stage,
+            )
+            .await
+            .unwrap();
+            let counts = count_pending_reviews_by_chapter(tx.as_mut(), user, course)
+                .await
+                .unwrap();
+            assert_eq!(counts.get(&chapter_id).copied(), expected, "{stage:?}");
+        }
     }
 }

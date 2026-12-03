@@ -57,6 +57,16 @@ async function expectChapterNotOpen(page: Page, url: string) {
   await expect(page.getByRole("button", { name: "Submit" })).toBeHidden()
 }
 
+/** The "Not open yet" badge on a chapter grid card, described by what opens the chapter. */
+function notOpenBadge(page: Page, chapterNumber: number) {
+  return page
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", { level: 3, name: new RegExp(`^Chapter ${chapterNumber}:`) }),
+    })
+    .getByRole("button", { name: "Not open yet" })
+}
+
 async function setUnlockPercentage(page: Page, percentage: string, expectWarning: boolean) {
   const form = await editModule(page, POINTS_COURSE_ID, "Default module")
   await form
@@ -124,11 +134,9 @@ test.describe("Chapters that open by points", () => {
 
     await test.step("Below the requirement, chapter 2 says what opens it", async () => {
       await openCoursePage(student, POINTS_COURSE_URL)
-      await expect(
-        student.getByText(
-          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
-        ),
-      ).toBeVisible()
+      await expect(notOpenBadge(student, 2)).toHaveAccessibleDescription(
+        "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
+      )
       await expectChapterNotOpen(student, `${POINTS_COURSE_URL}/chapter-2/quiz`)
     })
 
@@ -149,17 +157,13 @@ test.describe("Chapters that open by points", () => {
 
     await test.step("Enough points open chapter 2 without a reload", async () => {
       await openCoursePage(student, `${POINTS_COURSE_URL}/chapter-1/exercise-2`)
-      await expect(
-        student.getByText("Get 1 more point in this chapter to open chapter 2."),
-      ).toBeVisible()
       const frame = await getLocatorForNthExerciseServiceIframe(student, "quizzes", 1)
       await frame.getByRole("button", { name: "Correct answer" }).click()
       await student.getByRole("button", { name: "Submit" }).click()
-      await expect(
-        student.getByText(
-          "You have enough points to open chapter 2. You can still answer the exercises in this chapter.",
-        ),
-      ).toBeVisible()
+      await expect(frame.getByText("Your answer was correct.")).toBeVisible()
+      await expect(student.getByText("1 of 1 points")).toBeVisible()
+      await openCoursePage(student, POINTS_COURSE_URL)
+      await expect(notOpenBadge(student, 2)).toBeHidden()
     })
 
     await test.step("Chapter 2 is open and chapter 1 can still be answered", async () => {
@@ -192,8 +196,8 @@ test.describe("Chapters that open by points", () => {
       await teacher.goto(
         `http://project-331.local/manage/courses/${POINTS_COURSE_ID}/students/progress`,
       )
-      await expect(teacher.getByText("Completed and locked, closed by teacher")).toBeVisible()
-      await expect(teacher.getByText("Not open yet").first()).toBeVisible()
+      await expect(teacher.getByRole("cell", { name: /Closed by teacher\./ })).toBeVisible()
+      await expect(teacher.getByRole("cell", { name: /Not open/ }).first()).toBeVisible()
     })
 
     await test.step("A new correct answer in chapter 1 doesn't reopen it", async () => {
@@ -243,7 +247,7 @@ test.describe("Chapters that open by points", () => {
       await reviewee.reload()
       await expect(
         reviewee.getByText(
-          "1 of your answers is waiting for review. Its points are added when the review is done.",
+          "1 answer waiting for review. Its points count once it has been reviewed.",
         ),
       ).toBeVisible()
       await expectChapterNotOpen(reviewee, `${POINTS_COURSE_URL}/chapter-4/exercise`)
@@ -283,11 +287,9 @@ test.describe("Chapters that open by points", () => {
       const newStudent = await newPage(browser, "student5@example.com")
       await answerQuiz(newStudent, `${POINTS_COURSE_URL}/chapter-1/exercise-1`, true)
       await openCoursePage(newStudent, POINTS_COURSE_URL)
-      await expect(
-        newStudent.getByText(
-          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
-        ),
-      ).toBeVisible()
+      await expect(notOpenBadge(newStudent, 2)).toHaveAccessibleDescription(
+        "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
+      )
       await expectChapterNotOpen(newStudent, `${POINTS_COURSE_URL}/chapter-2/quiz`)
       await newStudent.context().close()
     })
@@ -343,7 +345,7 @@ test.describe("Exercises the teacher reviews after locking", () => {
     await page.getByRole("button", { name: "Edit", exact: true }).click()
     const dialog = page.getByLabel("Edit course")
     const pointsOption = dialog.getByRole("radio", {
-      name: "The next chapter opens when the student has enough points in the previous chapter",
+      name: "Chapters open by points",
     })
     await pointsOption.click()
     await expect(pointsOption).toBeChecked()

@@ -184,7 +184,7 @@ describe("NewChapterForm", () => {
     expect(screen.getAllByText("chapter-override-help-with-module-value")).toHaveLength(1)
   })
 
-  it("greys out overrides that have no effect, saying why", () => {
+  it("grays out overrides that have no effect, saying why", () => {
     renderForm({
       courseModule: {
         ...PER_CHAPTER_MODULE,

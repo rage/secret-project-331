@@ -25,26 +25,30 @@ test.describe("Completion counted per chapter", () => {
 
       await test.step("Two of three chapters is not enough", async () => {
         await openCoursePage(page, COURSE_URL)
-        await expect(page.getByText("You meet the requirement in 2 of 3 chapters.")).toBeVisible()
+        await expect(page.getByText("Requirement met in 2 of 3 chapters.")).toBeAttached()
         await expect(
-          page.getByText(
-            "To pass, you need at least 50% of the points in every chapter that has exercises.",
-          ),
+          page.getByText("of the points in every chapter that has exercises"),
         ).toBeVisible()
-        await expect(page.getByText("0 of 2 points. 1 needed.").first()).toBeVisible()
+        await page.getByRole("button", { name: /^About chapter 3,/ }).click()
+        // The chapter's card says the same in its points badge, whose tip stays closed.
+        await expect(
+          page
+            .getByText("1 more point to meet the 50% completion requirement.")
+            .filter({ visible: true }),
+        ).toBeVisible()
         await expect(page.getByText("Congratulations!")).toHaveCount(0)
       })
 
       await test.step("Chapters without exercises and exempt chapters are not listed", async () => {
-        await expect(page.getByText("Chapter 4: Reading Chapter")).toHaveCount(0)
-        await expect(page.getByText("Chapter 5: Bonus Chapter")).toHaveCount(0)
+        await expect(page.getByRole("button", { name: /^About chapter 4,/ })).toHaveCount(0)
+        await expect(page.getByRole("button", { name: /^About chapter 5,/ })).toHaveCount(0)
       })
 
       await answerQuiz(page, `${COURSE_URL}/chapter-3/exercise-1`, true)
 
       await test.step("The third chapter completes the module without the exempt one", async () => {
         await openCoursePage(page, COURSE_URL)
-        await expect(page.getByText("You meet the requirement in 3 of 3 chapters.")).toBeVisible()
+        await expect(page.getByText("Requirement met in 3 of 3 chapters.")).toBeAttached()
         await expect(page.getByText("Congratulations!").first()).toBeVisible()
       })
     })
@@ -57,8 +61,10 @@ test.describe("Completion counted per chapter", () => {
       await answerQuiz(page, `${COURSE_URL}/chapter-6/exercise`, true)
       await openCoursePage(page, COURSE_URL)
       await page.getByRole("button", { name: "Module With Unopened Chapter" }).click()
-      await expect(page.getByText("You meet the requirement in 1 of 2 chapters.")).toBeVisible()
-      await expect(page.getByText("Chapter 7: Upcoming Chapter")).toBeVisible()
+      await expect(page.getByText("Requirement met in 1 of 2 chapters.")).toBeAttached()
+      await expect(
+        page.getByRole("button", { name: "About chapter 7, Upcoming Chapter" }),
+      ).toBeVisible()
     })
   })
 
@@ -110,11 +116,17 @@ test.describe("Completion counted per chapter", () => {
     test("Switching a module with completions to per chapter asks first", async ({ page }) => {
       const form = await editModule(page, COURSE_ID, "Module Counted Overall")
 
-      const perChapter = form.getByRole("radio", { name: "Per chapter" })
+      const perChapter = form.getByRole("radio", { name: "In every chapter" })
       await perChapter.click()
       await expect(perChapter).toBeChecked()
-      await Checkbox.labelled(page, "Points needed in each chapter", form).setChecked(true)
-      await form.getByRole("textbox", { name: "Points needed in each chapter" }).fill("25")
+      await Checkbox.labelled(
+        page,
+        "Points for the completion requirement, in each chapter",
+        form,
+      ).setChecked(true)
+      await form
+        .getByRole("textbox", { name: "Points for the completion requirement, in each chapter" })
+        .fill("25")
       await page.keyboard.press("Tab")
       await page.getByRole("button", { name: "Done" }).click()
 

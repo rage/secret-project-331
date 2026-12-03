@@ -1,5 +1,6 @@
 "use client"
 
+import { css } from "@emotion/css"
 import React from "react"
 
 import { computeLabel, UserDisplay } from "@/components/UserDisplay"
@@ -23,6 +24,13 @@ export const studentPillText = (row: StudentIdentityRow): string =>
     row.user_id,
   ).displayText
 
+/** The pill's own 0.9rem is wider than the cell font its width is measured in, which clipped names. */
+const cellFontCss = css`
+  button {
+    font-size: inherit;
+  }
+`
+
 export interface StudentPillCellProps {
   userId: string
   firstName?: string | null | undefined
@@ -42,10 +50,12 @@ export const StudentPillCell: React.FC<StudentPillCellProps> = ({
 }) => {
   const { courseId } = useStudentsContext()
   return (
-    <UserDisplay
-      userId={userId}
-      courseId={courseId}
-      prefetchedIdentity={{ firstName, lastName, email }}
-    />
+    <span className={cellFontCss}>
+      <UserDisplay
+        userId={userId}
+        courseId={courseId}
+        prefetchedIdentity={{ firstName, lastName, email }}
+      />
+    </span>
   )
 }

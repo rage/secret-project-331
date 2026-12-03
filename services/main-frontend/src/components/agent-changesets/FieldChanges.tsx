@@ -6,6 +6,10 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { aiPolicyLabel } from "@/app/(layout)/manage/courses/[id]/overview/EditCourseForm/AiPolicyFields"
+import {
+  describePerChapterRequirement,
+  perChapterRequirementPhrase,
+} from "@/components/course-progress/progressText"
 import type {
   ChapterUnlockRule,
   CompletionPolicy,
@@ -111,25 +115,14 @@ function completionPolicyText(
   if (typeof exercises === "number") {
     requirements.push(t("agent-completion-exercises-attempted", { count: exercises }))
   }
-  const chapterPoints = policy.per_chapter?.points_percentage
-  const chapterExercises = policy.per_chapter?.exercises_attempted_percentage
-  if (typeof chapterPoints === "number" && typeof chapterExercises === "number") {
-    requirements.push(
-      t("requirement-phrase-per-chapter-both", {
-        points: formatPercentage(chapterPoints),
-        exercises: formatPercentage(chapterExercises),
-      }),
-    )
-  } else if (typeof chapterPoints === "number") {
-    requirements.push(
-      t("requirement-phrase-per-chapter-points", { percentage: formatPercentage(chapterPoints) }),
-    )
-  } else if (typeof chapterExercises === "number") {
-    requirements.push(
-      t("requirement-phrase-per-chapter-exercises", {
-        percentage: formatPercentage(chapterExercises),
-      }),
-    )
+  const perChapter = describePerChapterRequirement(
+    policy.per_chapter?.points_percentage,
+    policy.per_chapter?.exercises_attempted_percentage,
+    formatPercentage,
+    perChapterRequirementPhrase(t),
+  )
+  if (perChapter !== null) {
+    requirements.push(perChapter)
   }
   if (requirements.length === 0) {
     return policy.method === "by_exam" ? t("pass-method-by-exam") : t("pass-method-by-requirements")

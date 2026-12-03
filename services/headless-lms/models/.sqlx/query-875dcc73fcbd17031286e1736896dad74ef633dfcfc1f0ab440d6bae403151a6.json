@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT id,\n  created_at,\n  updated_at,\n  name,\n  color,\n  course_id,\n  deleted_at,\n  chapter_image_path,\n  chapter_number,\n  front_page_id,\n  opens_at,\n  copied_from,\n  deadline,\n  course_module_id,\n  unlock_points_percentage_override,\n  completion_points_percentage_override\nFROM chapters\nWHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)\n  AND deleted_at IS NULL;\n",
+  "query": "\nSELECT *\nFROM chapters\nWHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)\n  AND deleted_at IS NULL;\n",
   "describe": {
     "columns": [
       {
@@ -16,28 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "created_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "chapters",
-            "name": "created_at"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
-        "name": "updated_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "chapters",
-            "name": "updated_at"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
         "name": "name",
         "type_info": "Varchar",
         "origin": {
@@ -48,24 +26,46 @@
         }
       },
       {
-        "ordinal": 4,
-        "name": "color",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "chapters",
-            "name": "color"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
+        "ordinal": 2,
         "name": "course_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "chapters",
             "name": "course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "chapter_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "chapter_number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "updated_at"
           }
         }
       },
@@ -82,28 +82,6 @@
       },
       {
         "ordinal": 7,
-        "name": "chapter_image_path",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "chapters",
-            "name": "chapter_image_path"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
-        "name": "chapter_number",
-        "type_info": "Int4",
-        "origin": {
-          "Table": {
-            "table": "chapters",
-            "name": "chapter_number"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
         "name": "front_page_id",
         "type_info": "Uuid",
         "origin": {
@@ -114,7 +92,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 8,
         "name": "opens_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +103,18 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 9,
+        "name": "chapter_image_path",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "chapter_image_path"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "copied_from",
         "type_info": "Uuid",
         "origin": {
@@ -136,7 +125,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 11,
         "name": "deadline",
         "type_info": "Timestamptz",
         "origin": {
@@ -147,13 +136,24 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 12,
         "name": "course_module_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "chapters",
             "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "color",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "color"
           }
         }
       },
@@ -190,19 +190,19 @@
       false,
       false,
       false,
-      true,
+      false,
       false,
       true,
       true,
-      false,
       true,
       true,
       true,
       true,
       false,
+      true,
       true,
       true
     ]
   },
-  "hash": "25fc7baaed6f6280ee6a8a80e3a675b3e6774a7db1c5e15aebdf6b802259d7f2"
+  "hash": "875dcc73fcbd17031286e1736896dad74ef633dfcfc1f0ab440d6bae403151a6"
 }

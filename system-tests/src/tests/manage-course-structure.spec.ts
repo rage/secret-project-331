@@ -154,7 +154,9 @@ test("manage course structure works", async ({ page, headless }, testInfo) => {
       page.getByText("This course doesn't lock chapters, so this setting has no effect."),
     ).toBeVisible()
     await expect(
-      page.getByRole("textbox", { name: /Points to complete this chapter/ }),
+      page.getByRole("textbox", {
+        name: /Points for the completion requirement, needed in this chapter/,
+      }),
     ).toBeDisabled()
     await expect(
       page.getByText(

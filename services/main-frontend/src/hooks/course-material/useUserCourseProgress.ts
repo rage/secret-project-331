@@ -59,19 +59,6 @@ export const chapterStandingsById = (
   )
 
 /**
- * The first chapter that `gatingChapterId` opens. Only chapters with exercises have a standing, so
- * `null` can also mean the opened chapter has none.
- */
-export const chapterOpenedBy = (
-  standings: ReadonlyMap<string, ChapterStanding>,
-  gatingChapterId: string,
-): ChapterProgress | null =>
-  [...standings.values()]
-    .map(({ chapter }) => chapter)
-    .filter((chapter) => chapter.opens_after_chapter_id === gatingChapterId)
-    .toSorted((a, b) => a.chapter_number - b.chapter_number)[0] ?? null
-
-/**
  * The chapter whose points requirement keeps `chapterId` closed; `null` when no requirement does,
  * or the chapter has no exercises and so no standing.
  */
@@ -88,17 +75,21 @@ const STANDING_QUERY_IDS: ReadonlySet<string> = new Set([
   "getCourseMaterialUserCourseProgress",
   "getCourseMaterialChapterProgress",
   "getCourseMaterialChapterLockPreview",
-  "getCourseMaterialUserChapterLocks",
 ])
 
+const CHAPTER_LOCKS_QUERY_ID = "getCourseMaterialUserChapterLocks"
+
 /**
- * Refetches what a graded answer can change: points, chapter requirements, and which chapters
- * are open, since opening by points happens on the server as answers are graded.
+ * Refetches what a graded answer can change: points, chapter requirements and, when the course
+ * opens chapters by points, which chapters are open.
  */
-export const invalidateChapterStandings = (queryClient: QueryClient) =>
+export const invalidateChapterStandings = (queryClient: QueryClient, opensByPoints: boolean) =>
   queryClient.invalidateQueries({
     predicate: (query) => {
       const id = generatedQueryId(query)
-      return typeof id === "string" && STANDING_QUERY_IDS.has(id)
+      return (
+        typeof id === "string" &&
+        (STANDING_QUERY_IDS.has(id) || (opensByPoints && id === CHAPTER_LOCKS_QUERY_ID))
+      )
     },
   })

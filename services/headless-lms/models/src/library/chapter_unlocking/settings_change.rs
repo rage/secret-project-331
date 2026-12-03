@@ -21,6 +21,7 @@ pub struct ChapterUnlockSettings {
 }
 
 impl ChapterUnlockSettings {
+    /// Reads the course's saved unlock settings.
     pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
         let course = courses::get_course(conn, course_id).await?;
         Ok(Self {

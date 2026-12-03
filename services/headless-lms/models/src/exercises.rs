@@ -1719,7 +1719,7 @@ mod test {
         chapters,
         course_instance_enrollments::{self, NewCourseInstanceEnrollment},
         course_module_completions::{CourseModuleCompletionGranter, NewCourseModuleCompletion},
-        course_modules::{AutomaticCompletionRequirements, CompletionPolicy},
+        course_modules::{CompletionPolicy, CompletionRequirements, ExamRequirement},
         courses,
         exercise_service_info::{self, PathInfo},
         exercise_services::{self, ExerciseServiceNewOrUpdate},
@@ -1998,15 +1998,15 @@ mod test {
         course_module_id: Uuid,
         number_of_points_treshold: i32,
     ) {
-        course_modules::update_automatic_completion_status(
+        course_modules::update_completion_policy(
             conn,
             course_module_id,
-            &CompletionPolicy::Automatic(AutomaticCompletionRequirements {
+            &CompletionPolicy::ByRequirements(CompletionRequirements {
                 course_module_id,
                 number_of_exercises_attempted_treshold: None,
                 number_of_points_treshold: Some(number_of_points_treshold),
-                requires_exam: false,
             }),
+            ExamRequirement::None,
         )
         .await
         .unwrap();
@@ -2073,10 +2073,10 @@ mod test {
         .await
         .unwrap();
         assert_eq!(remaining.iter().map(|c| c.id).collect::<Vec<_>>(), [manual]);
-        let logged = sqlx::query_scalar!(
+        let logged: Vec<Uuid> = sqlx::query_scalar(
             "SELECT course_module_completion_id FROM course_module_completion_deletion_logs WHERE user_id = $1 AND deleted_by = $1",
-            user_id
         )
+        .bind(user_id)
         .fetch_all(&mut **tx.as_mut())
         .await
         .unwrap();

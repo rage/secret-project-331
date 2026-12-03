@@ -2936,6 +2936,7 @@
   "search-users-result-count_other": "Знайдено {{count}} користувача",
   "search-users-similar-failed": "Не вдалося знайти схожих користувачів.",
   "search-users-student-number": ", студентський номер {{number}}",
+  "search-users-student-numbers-failed": "Не вдалося завантажити студентські номери.",
   "search-users-too-short": "Введіть щонайменше 3 символи",
   "search-users-user-id": ", ідентифікатор користувача {{id}}",
   "seconds": "секунди",

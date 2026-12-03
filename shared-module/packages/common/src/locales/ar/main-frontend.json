@@ -3066,6 +3066,7 @@
   "search-users-result-count_zero": "لم يتم العثور على أي مستخدم",
   "search-users-similar-failed": "فشل البحث عن مستخدمين مشابهين.",
   "search-users-student-number": "، رقم الطالب {{number}}",
+  "search-users-student-numbers-failed": "فشل تحميل أرقام الطلاب.",
   "search-users-too-short": "اكتب 3 أحرف على الأقل",
   "search-users-user-id": "، معرّف المستخدم {{id}}",
   "seconds": "ثواني",

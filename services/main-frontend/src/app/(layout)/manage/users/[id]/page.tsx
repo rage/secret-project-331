@@ -112,7 +112,7 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
 }) => {
   const { t } = useTranslation()
   const registrations = useUserCreditRegistrations(userId, enrollments)
-  const linkedStudentNumbers = useStudentNumbers([userId])
+  const linkedStudentNumbers = useStudentNumbers([userId]).studentNumbers
 
   return (
     <div className={sectionsCss}>

@@ -318,6 +318,8 @@ export interface SearchUsersResultsProps {
   onRetryFuzzy: () => void
   /** Null shows no student numbers; see `useStudentNumbers`. */
   studentNumbers?: Map<string, UserStudentNumber> | null
+  /** Set only after the student number lookup failed. */
+  onRetryStudentNumbers?: (() => void) | null
 }
 
 const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
@@ -326,6 +328,7 @@ const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
   onRetryExact,
   onRetryFuzzy,
   studentNumbers = null,
+  onRetryStudentNumbers,
 }) => {
   const { t } = useTranslation()
   const shouldReduceMotion = !!useReducedMotion()
@@ -405,6 +408,14 @@ const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
                 <Infobox tone={TONE.WARNING}>
                   {t("search-users-similar-failed")}{" "}
                   <Button variant="tertiary" size="small" onClick={onRetryFuzzy}>
+                    {t("try-again")}
+                  </Button>
+                </Infobox>
+              ) : null}
+              {!isStale && onRetryStudentNumbers ? (
+                <Infobox tone={TONE.WARNING}>
+                  {t("search-users-student-numbers-failed")}{" "}
+                  <Button variant="tertiary" size="small" onClick={onRetryStudentNumbers}>
                     {t("try-again")}
                   </Button>
                 </Infobox>

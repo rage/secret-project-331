@@ -3181,6 +3181,7 @@
   "search-users-result-count_other": "{{count}} users found",
   "search-users-similar-failed": "Searching for similar users failed.",
   "search-users-student-number": ", student number {{number}}",
+  "search-users-student-numbers-failed": "Loading the student numbers failed.",
   "search-users-too-short": "Type at least 3 characters",
   "search-users-user-id": ", user id {{id}}",
   "seconds": "seconds",

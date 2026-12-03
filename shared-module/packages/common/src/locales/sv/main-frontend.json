@@ -3157,6 +3157,7 @@
   "search-users-result-count_other": "{{count}} användare hittades",
   "search-users-similar-failed": "Sökningen efter liknande användare misslyckades.",
   "search-users-student-number": ", studentnummer {{number}}",
+  "search-users-student-numbers-failed": "Inläsningen av studentnumren misslyckades.",
   "search-users-too-short": "Skriv minst 3 tecken",
   "search-users-user-id": ", användar-id {{id}}",
   "seconds": "sekunder",

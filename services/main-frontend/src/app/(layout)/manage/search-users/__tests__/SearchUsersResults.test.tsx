@@ -33,10 +33,12 @@ const renderResults = (
     isTooShort = false,
     onRetryFuzzy = jest.fn(),
     studentNumbers = null,
+    onRetryStudentNumbers = null,
   }: {
     isTooShort?: boolean
     onRetryFuzzy?: () => void
     studentNumbers?: Map<string, UserStudentNumber> | null
+    onRetryStudentNumbers?: (() => void) | null
   } = {},
 ) =>
   render(
@@ -46,6 +48,7 @@ const renderResults = (
       onRetryExact={jest.fn()}
       onRetryFuzzy={onRetryFuzzy}
       studentNumbers={studentNumbers}
+      onRetryStudentNumbers={onRetryStudentNumbers}
     />,
   )
 
@@ -165,5 +168,20 @@ describe("SearchUsersResults", () => {
       "alice@example.comsearch-users-student-number",
     )
     expect(screen.getByText("bob@example.com")).toHaveTextContent(/^bob@example\.com$/)
+  })
+
+  it("says when the student numbers could not be loaded and offers a retry", () => {
+    const onRetryStudentNumbers = jest.fn()
+    renderResults(
+      succeeded([createUser("exact", "exact@example.com")]),
+      succeeded(fuzzyResults([])),
+      {
+        onRetryStudentNumbers,
+      },
+    )
+
+    expect(screen.getByText("search-users-student-numbers-failed")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "try-again" }))
+    expect(onRetryStudentNumbers).toHaveBeenCalled()
   })
 })

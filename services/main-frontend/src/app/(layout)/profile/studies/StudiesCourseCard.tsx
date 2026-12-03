@@ -409,7 +409,7 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
   }
 
-  if (module.requirement_scope === "per_chapter" && module.chapters_with_requirement > 0) {
+  if (module.per_chapter && module.chapter_requirement_counts.total > 0) {
     return <PerChapterStatus module={module} />
   }
 
@@ -445,7 +445,7 @@ const ModuleStatus: React.FC<{
 /** A per-chapter module's headline: how many chapters meet the requirement, and which don't. */
 const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
-  const unmet = module.unmet_chapter_numbers
+  const { met, total, unmet_chapter_numbers: unmet } = module.chapter_requirement_counts
   if (unmet.length === 0) {
     return (
       <span className={achievedCss}>
@@ -459,8 +459,8 @@ const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module 
     <span className={perChapterStatusCss}>
       <span>
         {t("requirement-met-in-chapters", {
-          met: module.chapters_meeting_requirement,
-          count: module.chapters_with_requirement,
+          met,
+          count: total,
         })}
       </span>
       <span>

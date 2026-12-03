@@ -6,7 +6,7 @@ use crate::domain::authorization::{authorize_with_fetched_list_of_roles, is_perm
 use crate::prelude::*;
 
 use headless_lms_models::course_modules::{
-    CompletionMethod, CreditRegistrationRoute, ExamRequirement, RequirementScope, is_non_blank,
+    ChapterRequirements, CompletionMethod, CreditRegistrationRoute, ExamRequirement, is_non_blank,
 };
 use headless_lms_models::library::credit_registration::StudentFacingCreditRegistrationStatus;
 use utoipa::{OpenApi, ToSchema};
@@ -39,15 +39,10 @@ pub struct CourseModuleCompletionOverview {
     pub points_threshold: Option<i32>,
     /// By requirements, the exercises attempted needed to pass; by an exam, to take the exam.
     pub exercises_attempted_threshold: Option<i32>,
-    /// Whether the thresholds count over the whole module or in every chapter with exercises. In
-    /// `per_chapter` modules `points_threshold` and `exercises_attempted_threshold` are unset and
-    /// the percentages below apply.
-    pub requirement_scope: RequirementScope,
-    /// 1-100; set only for `per_chapter` modules passed by requirements or an exam. A chapter's
-    /// override replaces it.
-    pub chapter_points_percentage_threshold: Option<i32>,
-    /// 1-100; set only for `per_chapter` modules passed by requirements or an exam.
-    pub chapter_exercises_attempted_percentage_threshold: Option<i32>,
+    /// Set when a module passed by requirements or an exam counts them in every chapter with
+    /// exercises, which leaves `points_threshold` and `exercises_attempted_threshold` unset. A
+    /// chapter's override replaces the points percentage.
+    pub per_chapter: Option<ChapterRequirements>,
     /// Chapters of the module with at least one exercise, which per-chapter requirements count.
     pub chapters_with_exercises: i64,
     /// Percentage of a chapter's points needed to open the chapters after it, or to lock it;
@@ -147,8 +142,6 @@ async fn get_completion_overview(
                 setup.completion_method,
                 CompletionMethod::ByRequirements | CompletionMethod::ByExam
             );
-            let is_per_chapter =
-                has_thresholds && setup.requirement_scope == RequirementScope::PerChapter;
             CourseModuleCompletionOverview {
                 course_module_id: setup.id,
                 order_number: setup.order_number,
@@ -159,13 +152,7 @@ async fn get_completion_overview(
                 exercises_attempted_threshold: setup
                     .automatic_completion_number_of_exercises_attempted_treshold
                     .filter(|_| has_thresholds),
-                requirement_scope: setup.requirement_scope,
-                chapter_points_percentage_threshold: setup
-                    .chapter_points_percentage_threshold
-                    .filter(|_| is_per_chapter),
-                chapter_exercises_attempted_percentage_threshold: setup
-                    .chapter_exercises_attempted_percentage_threshold
-                    .filter(|_| is_per_chapter),
+                per_chapter: setup.per_chapter(),
                 chapters_with_exercises: setup.chapters_with_exercises,
                 chapter_unlock_points_percentage: setup.chapter_unlock_points_percentage,
                 exam_requirement: setup.exam_requirement,

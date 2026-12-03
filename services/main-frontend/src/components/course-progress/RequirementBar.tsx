@@ -55,7 +55,7 @@ const RequirementBar: React.FC<RequirementBarProps> = ({
           left: ${percentageOf(required)}%;
           width: 3px;
           background: ${baseTheme.colors.gray[700]};
-          border: 1px solid #fff;
+          border: 1px solid ${baseTheme.colors.clear[50]};
         `}
       />
     </div>

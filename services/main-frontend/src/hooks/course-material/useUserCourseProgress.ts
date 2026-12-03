@@ -7,20 +7,11 @@ import { useContext } from "react"
 import { getCourseMaterialUserCourseProgressOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import type {
   ChapterProgress,
-  CourseMaterialCourse,
   UserCourseProgress,
 } from "@/generated/course-material-api/types.generated"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
-
-/** Whether the course opens each chapter by the student's points in the one before it. */
-export const opensChaptersByPoints = (
-  course:
-    | Pick<CourseMaterialCourse, "chapter_locking_enabled" | "chapter_unlock_rule">
-    | null
-    | undefined,
-): boolean =>
-  course?.chapter_locking_enabled === true && course.chapter_unlock_rule === "points_in_previous"
 
 /**
  * The signed-in student's progress in every module of a course instance, with each chapter's
@@ -60,7 +51,7 @@ export const chapterStandingsById = (
         chapter.chapter_id,
         {
           chapter,
-          isPerChapterModule: module.requirement_scope === "per_chapter",
+          isPerChapterModule: (module.per_chapter ?? null) !== null,
           completionMethod: module.completion_method,
         },
       ]),
@@ -107,13 +98,7 @@ const STANDING_QUERY_IDS: ReadonlySet<string> = new Set([
 export const invalidateChapterStandings = (queryClient: QueryClient) =>
   queryClient.invalidateQueries({
     predicate: (query) => {
-      const key: unknown = query.queryKey[0]
-      return (
-        typeof key === "object" &&
-        key !== null &&
-        "_id" in key &&
-        typeof key._id === "string" &&
-        STANDING_QUERY_IDS.has(key._id)
-      )
+      const id = generatedQueryId(query)
+      return typeof id === "string" && STANDING_QUERY_IDS.has(id)
     },
   })

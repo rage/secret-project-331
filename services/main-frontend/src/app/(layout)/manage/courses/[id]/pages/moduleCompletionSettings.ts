@@ -3,13 +3,14 @@ import type {
   CompletionPolicy,
   CreditRegistrationRoute,
   ExamRequirement,
-  RequirementScope,
 } from "@/generated/api/types.generated"
+
+/** Whether a module's thresholds count over the whole module or in every chapter with exercises. */
+export type RequirementScope = "overall" | "per_chapter"
 
 /** A module's completion and credit settings as the modules page stages them before saving. */
 export interface ModuleCompletionSettings {
   completion_method: CompletionMethod
-  /** Whether the thresholds count over the whole module or in every chapter with exercises. */
   requirement_scope: RequirementScope
   /** Module-wide; set only when `requirement_scope` is `overall`. */
   number_of_points_treshold: number | null

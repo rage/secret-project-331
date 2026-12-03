@@ -1,11 +1,9 @@
-import type { Page } from "@playwright/test"
 import { expect, test } from "@playwright/test"
 
 import { Checkbox } from "@/utils/components/Checkbox"
-import { selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
+import { answerQuiz, openCoursePage } from "@/utils/courseMaterialActions"
 import { editModule } from "@/utils/courseModules"
 import { respondToConfirmDialog } from "@/utils/dialogs"
-import { getLocatorForNthExerciseServiceIframe } from "@/utils/iframeLocators"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 
 // Seeded by `seed_per_chapter_completion_course.rs`.
@@ -15,22 +13,6 @@ const EXAM_COURSE_URL = "http://project-331.local/org/uh-mathstat/courses/per-ch
 const EXAM_URL =
   "http://project-331.local/org/uh-mathstat/exams/d3b7e9f1-2a6c-4e80-9b14-5f9c2e4a3b66"
 
-async function openCoursePage(page: Page, url: string) {
-  await page.goto(url)
-  await selectCourseInstanceIfPrompted(page)
-}
-
-/** Answers a seeded one-point quiz correctly. */
-async function answerQuizCorrectly(page: Page, url: string) {
-  await test.step(`Answer ${url}`, async () => {
-    await openCoursePage(page, url)
-    const frame = await getLocatorForNthExerciseServiceIframe(page, "quizzes", 1)
-    await frame.getByRole("button", { name: "Correct answer" }).click()
-    await page.getByRole("button", { name: "Submit" }).click()
-    await page.getByText("Try again").waitFor()
-  })
-}
-
 test.describe("Completion counted per chapter", () => {
   test.describe("as a student", () => {
     test.use({ storageState: "src/states/student1@example.com.json" })
@@ -38,8 +20,8 @@ test.describe("Completion counted per chapter", () => {
     test("The module completes once every chapter with exercises meets the requirement", async ({
       page,
     }) => {
-      await answerQuizCorrectly(page, `${COURSE_URL}/chapter-1/exercise-1`)
-      await answerQuizCorrectly(page, `${COURSE_URL}/chapter-2/exercise-1`)
+      await answerQuiz(page, `${COURSE_URL}/chapter-1/exercise-1`, true)
+      await answerQuiz(page, `${COURSE_URL}/chapter-2/exercise-1`, true)
 
       await test.step("Two of three chapters is not enough", async () => {
         await openCoursePage(page, COURSE_URL)
@@ -58,7 +40,7 @@ test.describe("Completion counted per chapter", () => {
         await expect(page.getByText("Chapter 5: Bonus Chapter")).toHaveCount(0)
       })
 
-      await answerQuizCorrectly(page, `${COURSE_URL}/chapter-3/exercise-1`)
+      await answerQuiz(page, `${COURSE_URL}/chapter-3/exercise-1`, true)
 
       await test.step("The third chapter completes the module without the exempt one", async () => {
         await openCoursePage(page, COURSE_URL)
@@ -72,7 +54,7 @@ test.describe("Completion counted per chapter", () => {
     test.use({ storageState: "src/states/student2@example.com.json" })
 
     test("The unopened chapter keeps the module from completing", async ({ page }) => {
-      await answerQuizCorrectly(page, `${COURSE_URL}/chapter-6/exercise`)
+      await answerQuiz(page, `${COURSE_URL}/chapter-6/exercise`, true)
       await openCoursePage(page, COURSE_URL)
       await page.getByRole("button", { name: "Module With Unopened Chapter" }).click()
       await expect(page.getByText("You meet the requirement in 1 of 2 chapters.")).toBeVisible()
@@ -96,7 +78,7 @@ test.describe("Completion counted per chapter", () => {
         ).toBeVisible()
       })
 
-      await answerQuizCorrectly(page, `${EXAM_COURSE_URL}/chapter-1/exercise`)
+      await answerQuiz(page, `${EXAM_COURSE_URL}/chapter-1/exercise`, true)
 
       await test.step("Only the unmet chapter is named", async () => {
         await page.goto(EXAM_URL)
@@ -107,7 +89,7 @@ test.describe("Completion counted per chapter", () => {
         ).toBeVisible()
       })
 
-      await answerQuizCorrectly(page, `${EXAM_COURSE_URL}/chapter-2/exercise`)
+      await answerQuiz(page, `${EXAM_COURSE_URL}/chapter-2/exercise`, true)
 
       await test.step("With every chapter met the exam can be started", async () => {
         await page.goto(EXAM_URL)

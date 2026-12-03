@@ -115,6 +115,16 @@ export type BlockValidationErrorCode =
   | "disallowed_markup"
 
 /**
+ * Whether students need points to open the course's chapters or to mark them done.
+ */
+export type ChapterPointsRequirement = {
+  /**
+   * When true, the course's exercises can't be reviewed by the teacher after locking.
+   */
+  chapters_need_points: boolean
+}
+
+/**
  * Requirements every chapter with exercises must meet, as percentages of that chapter.
  *
  * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
@@ -1066,6 +1076,28 @@ export type GetCmsCourseResponses = {
 }
 
 export type GetCmsCourseResponse = GetCmsCourseResponses[keyof GetCmsCourseResponses]
+
+export type GetCmsCourseChapterPointsRequirementData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/courses/{course_id}/chapter-points-requirement"
+}
+
+export type GetCmsCourseChapterPointsRequirementResponses = {
+  /**
+   * Whether the course's chapters need points
+   */
+  200: ChapterPointsRequirement
+}
+
+export type GetCmsCourseChapterPointsRequirementResponse =
+  GetCmsCourseChapterPointsRequirementResponses[keyof GetCmsCourseChapterPointsRequirementResponses]
 
 export type GetCmsCourseInstancesData = {
   body?: never

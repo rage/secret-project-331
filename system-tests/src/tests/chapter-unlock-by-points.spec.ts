@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test"
 
 import { Checkbox } from "@/utils/components/Checkbox"
 import { Select } from "@/utils/components/Select"
-import { getExerciseRegion, selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
+import { answerQuiz, getExerciseRegion, openCoursePage } from "@/utils/courseMaterialActions"
 import { editModule } from "@/utils/courseModules"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { getExerciseTaskFrame, getLocatorForNthExerciseServiceIframe } from "@/utils/iframeLocators"
@@ -39,22 +39,6 @@ function seededId(courseId: string, name: string): string {
 const newPage = async (browser: Browser, email: string): Promise<Page> => {
   const context = await browser.newContext({ storageState: `src/states/${email}.json` })
   return context.newPage()
-}
-
-async function openCoursePage(page: Page, url: string) {
-  await page.goto(url)
-  await selectCourseInstanceIfPrompted(page)
-}
-
-/** Answers a seeded one-point quiz, correctly or not. */
-async function answerQuiz(page: Page, url: string, isCorrect: boolean) {
-  await test.step(`Answer ${url} ${isCorrect ? "correctly" : "wrong"}`, async () => {
-    await openCoursePage(page, url)
-    const frame = await getLocatorForNthExerciseServiceIframe(page, "quizzes", 1)
-    await frame.getByRole("button", { name: isCorrect ? "Correct answer" : "Wrong answer" }).click()
-    await page.getByRole("button", { name: "Submit" }).click()
-    await page.getByText("Try again").waitFor()
-  })
 }
 
 async function expectChapterOpen(page: Page, url: string) {
@@ -141,7 +125,9 @@ test.describe("Chapters that open by points", () => {
     await test.step("Below the requirement, chapter 2 says what opens it", async () => {
       await openCoursePage(student, POINTS_COURSE_URL)
       await expect(
-        student.getByText("Opens when you have 2 points in chapter 1. You have 1."),
+        student.getByText(
+          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
+        ),
       ).toBeVisible()
       await expectChapterNotOpen(student, `${POINTS_COURSE_URL}/chapter-2/quiz`)
     })
@@ -298,7 +284,9 @@ test.describe("Chapters that open by points", () => {
       await answerQuiz(newStudent, `${POINTS_COURSE_URL}/chapter-1/exercise-1`, true)
       await openCoursePage(newStudent, POINTS_COURSE_URL)
       await expect(
-        newStudent.getByText("Opens when you have 2 points in chapter 1. You have 1."),
+        newStudent.getByText(
+          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
+        ),
       ).toBeVisible()
       await expectChapterNotOpen(newStudent, `${POINTS_COURSE_URL}/chapter-2/quiz`)
       await newStudent.context().close()

@@ -20,11 +20,8 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
   attempted_exercises: 3,
   attempted_exercises_required: 5,
   completion_method: "by_requirements",
-  requirement_scope: "overall",
-  chapter_points_percentage_threshold: null,
-  chapter_exercises_attempted_percentage_threshold: null,
-  chapters_meeting_requirement: 0,
-  chapters_with_requirement: 0,
+  per_chapter: null,
+  chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
   chapters: [],
   ...overrides,
 })
@@ -113,12 +110,10 @@ describe("CourseProgress", () => {
 
   it("lists each chapter's standing in a per-chapter module", () => {
     renderProgress({
-      requirement_scope: "per_chapter",
+      per_chapter: { points_percentage: 25 },
       score_required: null,
       attempted_exercises_required: null,
-      chapter_points_percentage_threshold: 25,
-      chapters_meeting_requirement: 1,
-      chapters_with_requirement: 2,
+      chapter_requirement_counts: { met: 1, total: 2, unmet_chapter_numbers: [2] },
       chapters: [
         {
           chapter_id: "chapter-1",

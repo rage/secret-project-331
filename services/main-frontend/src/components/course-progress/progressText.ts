@@ -1,11 +1,11 @@
 import type { TFunction } from "i18next"
 
-import { formatPercent } from "@/components/credit-registration/admin/percent"
 import type {
   ChapterProgress,
-  UserCourseProgress,
+  ChapterRequirements,
 } from "@/generated/course-material-api/types.generated"
-import { formatPoints, hasThreshold } from "@/utils/completionThresholds"
+import { formatPoints, hasThreshold, meetsThreshold } from "@/utils/completionThresholds"
+import { formatPercent } from "@/utils/percent"
 
 /** What a progress chart counts. */
 export type ProgressUnit = "points" | "exercises"
@@ -105,10 +105,6 @@ export function describeProgress(
   return { valueText, explanations }
 }
 
-/** Compared as the backend compares chapter points: to two decimals. */
-export const hasEnoughPoints = (given: number, required: number): boolean =>
-  Math.round(given * 100) >= Math.round(required * 100)
-
 /** Whether the chapter has a per-chapter completion requirement in its module. */
 export const hasChapterRequirement = (chapter: ChapterProgress): boolean =>
   (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null
@@ -131,7 +127,7 @@ export function describeChapterRequirement(
   const format = (value: number) => formatPoints(value, locale)
   const texts: string[] = []
   const pointsRequired = chapter.score_required ?? null
-  if (pointsRequired !== null && !hasEnoughPoints(chapter.score_given, pointsRequired)) {
+  if (pointsRequired !== null && !meetsThreshold(pointsRequired, chapter.score_given)) {
     texts.push(
       t("chapter-requirement-points-status", {
         given: format(chapter.score_given),
@@ -160,16 +156,13 @@ export function describeChapterRequirement(
  * percentage. `requiresExam` words it as exam eligibility.
  */
 export function describeModuleChapterRequirement(
-  module: Pick<
-    UserCourseProgress,
-    "chapter_points_percentage_threshold" | "chapter_exercises_attempted_percentage_threshold"
-  >,
+  perChapter: ChapterRequirements | null | undefined,
   t: TFunction,
   locale: string | undefined,
   requiresExam: boolean,
 ): string | null {
-  const pointsPercentage = module.chapter_points_percentage_threshold ?? null
-  const exercisesPercentage = module.chapter_exercises_attempted_percentage_threshold ?? null
+  const pointsPercentage = perChapter?.points_percentage ?? null
+  const exercisesPercentage = perChapter?.exercises_attempted_percentage ?? null
   const points = pointsPercentage === null ? null : formatPercent(pointsPercentage, locale)
   const exercises = exercisesPercentage === null ? null : formatPercent(exercisesPercentage, locale)
   if (points !== null && exercises !== null) {

@@ -148,13 +148,13 @@ test("manage course structure works", async ({ page, headless }, testInfo) => {
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
 
     await expect(
-      page.getByRole("textbox", { name: /Points needed in this chapter to open the next one/ }),
+      page.getByRole("textbox", { name: /Points to open the next chapter/ }),
     ).toBeDisabled()
     await expect(
       page.getByText("This course doesn't lock chapters, so this setting has no effect."),
     ).toBeVisible()
     await expect(
-      page.getByRole("textbox", { name: /Points needed in this chapter for completion/ }),
+      page.getByRole("textbox", { name: /Points to complete this chapter/ }),
     ).toBeDisabled()
     await expect(
       page.getByText(

@@ -22,14 +22,12 @@ const ChapterRequirementList: React.FC<{ courseModuleProgress: UserCourseProgres
 }) => {
   const { t, i18n } = useTranslation()
   const headingId = useId()
-  if (
-    courseModuleProgress.requirement_scope !== "per_chapter" ||
-    courseModuleProgress.chapters_with_requirement === 0
-  ) {
+  const counts = courseModuleProgress.chapter_requirement_counts
+  if (!courseModuleProgress.per_chapter || counts.total === 0) {
     return null
   }
   const requirement = describeModuleChapterRequirement(
-    courseModuleProgress,
+    courseModuleProgress.per_chapter,
     t,
     i18n.language,
     courseModuleProgress.completion_method === "by_exam",
@@ -56,8 +54,8 @@ const ChapterRequirementList: React.FC<{ courseModuleProgress: UserCourseProgres
         `}
       >
         {t("chapter-requirement-headline", {
-          met: courseModuleProgress.chapters_meeting_requirement,
-          count: courseModuleProgress.chapters_with_requirement,
+          met: counts.met,
+          count: counts.total,
         })}
       </h3>
       {requirement && (

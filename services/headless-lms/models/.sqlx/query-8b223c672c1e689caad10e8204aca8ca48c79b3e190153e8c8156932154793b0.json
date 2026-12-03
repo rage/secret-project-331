@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT user_id\nFROM user_chapter_locking_statuses\nWHERE course_id = $1\n  AND status = 'not_unlocked_yet'\n  AND NOT locked_by_teacher\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "user_chapter_locking_statuses",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8b223c672c1e689caad10e8204aca8ca48c79b3e190153e8c8156932154793b0"
+}

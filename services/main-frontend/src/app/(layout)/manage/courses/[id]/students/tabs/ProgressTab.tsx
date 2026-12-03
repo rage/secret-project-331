@@ -16,7 +16,9 @@ import { baseTheme } from "@/shared-module/common/styles"
 import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
 import type { TeacherChapterLockStatus } from "@/utils/chapterLockingStatus"
 import { getTeacherChapterLockLabel } from "@/utils/chapterLockingStatus"
+import { roundPoints } from "@/utils/completionThresholds"
 
+import { MAX_COLUMN_WIDTH } from "../columnWidths"
 import { useStudentsContext, useStudentsListParams, useStudentsSorting } from "../StudentsContext"
 import {
   formatStudentName,
@@ -42,12 +44,15 @@ type ProgressRow = {
   total_attempted: number
 } & Partial<Record<ChapterCellKey, number>>
 
-const round2 = (n: number) => Math.round(n * 100) / 100
-
 const NOT_OPEN_STATUS: TeacherChapterLockStatus = "not_unlocked_yet"
 const MARKER_ICON_SIZE = 14
-/** Room for two marker icons and their gaps, which text measurement can't see. */
-const MARKERS_EXTRA_PX = 2 * (MARKER_ICON_SIZE + 8)
+const MARKER_ICON_GAP_PX = 4
+const MARKER_LIST_SPACING_PX = 16
+/**
+ * Room for two markers' icons, the space after each icon and the list's margin and gap, which
+ * text measurement can't see. A narrower estimate clips the cell's markers.
+ */
+const MARKERS_EXTRA_PX = 2 * (MARKER_ICON_SIZE + 2 * MARKER_ICON_GAP_PX) + MARKER_LIST_SPACING_PX
 
 interface ChapterLock {
   status: TeacherChapterLockStatus
@@ -87,22 +92,25 @@ const requirementMarkersOf = (
   return markers
 }
 
-/**
- * The lock status as the course's rule words it. In opening by points, a chapter without a status
- * row is not open yet.
- */
+/** The lock status under the course's rule: in opening by points, no status row is not open yet. */
+const effectiveLockStatus = (
+  rule: ChapterUnlockRule,
+  lock: ChapterLock | undefined,
+): TeacherChapterLockStatus | undefined =>
+  lock === undefined && rule === "points_in_previous" ? NOT_OPEN_STATUS : lock?.status
+
+/** The lock status as the course's rule words it. */
 const chapterLockLabel = (
   t: TFunction,
   rule: ChapterUnlockRule,
   lock: ChapterLock | undefined,
 ): string => {
-  let label = getTeacherChapterLockLabel(t, lock?.status)
-  if (rule === "points_in_previous") {
-    if (lock === undefined || lock.status === "not_unlocked_yet") {
-      label = t("chapter-status-not-open-yet")
-    } else if (lock.status === "unlocked") {
-      label = t("chapter-status-open")
-    }
+  const status = effectiveLockStatus(rule, lock)
+  let label = getTeacherChapterLockLabel(t, status)
+  if (rule === "points_in_previous" && status === "not_unlocked_yet") {
+    label = t("chapter-status-not-open-yet")
+  } else if (rule === "points_in_previous" && status === "unlocked") {
+    label = t("chapter-status-open")
   }
   return lock?.lockedByTeacher ? t("chapter-status-closed-by-teacher", { status: label }) : label
 }
@@ -266,6 +274,7 @@ export const ProgressTabContent: React.FC = () => {
                     ...markersOf(row.user_id, ch.id).map((marker) => marker.text),
                   ].join(" "),
                 measureExtraPx: MARKERS_EXTRA_PX,
+                measureMaxPx: MAX_COLUMN_WIDTH,
               },
               cell: ({ row }) => {
                 const points = row.original[pointsKey] ?? 0
@@ -320,10 +329,7 @@ export const ProgressTabContent: React.FC = () => {
                   return attempts
                 }
                 const lock = lockByUserChapter[row.original.user_id]?.[ch.id]
-                const status =
-                  lock === undefined && chapter_unlock_rule === "points_in_previous"
-                    ? NOT_OPEN_STATUS
-                    : lock?.status
+                const status = effectiveLockStatus(chapter_unlock_rule, lock)
                 return (
                   <span>
                     {attempts} (
@@ -353,7 +359,7 @@ export const ProgressTabContent: React.FC = () => {
         byUserChapter[uid] = {}
       }
       byUserChapter[uid][chId] = {
-        points: round2(typeof p.points_obtained === "number" ? p.points_obtained : 0),
+        points: roundPoints(typeof p.points_obtained === "number" ? p.points_obtained : 0),
         attempts: typeof p.exercises_attempted === "number" ? p.exercises_attempted : 0,
       }
     }
@@ -367,7 +373,7 @@ export const ProgressTabContent: React.FC = () => {
         tp += v.points
         ta += v.attempts
       }
-      totalsByUser[uid] = { total_points: round2(tp), total_attempted: ta }
+      totalsByUser[uid] = { total_points: roundPoints(tp), total_attempted: ta }
     }
 
     // --- rows (identity provides the student list + order)

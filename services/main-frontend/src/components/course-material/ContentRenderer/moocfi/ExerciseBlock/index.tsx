@@ -34,10 +34,7 @@ import useCourseMaterialExerciseQuery, {
   isGradingPending,
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
 import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
-import {
-  invalidateChapterStandings,
-  opensChaptersByPoints,
-} from "@/hooks/course-material/useUserCourseProgress"
+import { invalidateChapterStandings } from "@/hooks/course-material/useUserCourseProgress"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -820,7 +817,7 @@ const ExerciseBlock: React.FC<
                         {isChapterClosedByTeacher
                           ? t("chapter-closed-by-teacher")
                           : isChapterNotAccessible
-                            ? opensChaptersByPoints(course)
+                            ? course?.chapters_open_by_points === true
                               ? t("exercise-answerable-when-chapter-opens")
                               : t("chapter-locked-complete-previous")
                             : t("chapter-locked-description")}

@@ -263,6 +263,9 @@ const CourseModuleForm: React.FC<Props> = ({
     <FormProvider {...form}>
       <form
         ref={formRef}
+        aria-label={
+          editing ? t("edit-module-named", { name: module.name ?? t("default-module") }) : undefined
+        }
         onSubmit={handleSubmit(onSubmitFormWrapper)}
         className={cx(cardCss, formCss)}
       >

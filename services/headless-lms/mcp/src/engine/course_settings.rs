@@ -1,7 +1,10 @@
 //! `patch_course_settings`: course and module settings. Publishing switches stay read-only.
 
+use std::ops::RangeInclusive;
+
 use headless_lms_models::course_modules::{
-    CompletionMethod, CreditRegistrationRoute, ExamRequirement, RequirementScope,
+    CompletionMethod, CreditRegistrationRoute, ExamRequirement, MODULE_CHAPTER_PERCENTAGE_RANGE,
+    RequirementScope,
 };
 use headless_lms_models::courses::ChapterUnlockRule;
 use schemars::JsonSchema;
@@ -373,7 +376,7 @@ fn module_op(module: &mut ModuleSettings, op: &Op, rest: &[String]) -> Result<()
         }
         "chapter_points_percentage_threshold"
         | "chapter_exercises_attempted_percentage_threshold" => {
-            let threshold = percentage(value, field, 1)?;
+            let threshold = percentage(value, field, &MODULE_CHAPTER_PERCENTAGE_RANGE)?;
             if threshold.is_some() {
                 require_scope(module, RequirementScope::PerChapter, field)?;
             }
@@ -384,7 +387,8 @@ fn module_op(module: &mut ModuleSettings, op: &Op, rest: &[String]) -> Result<()
             }
         }
         "chapter_unlock_points_percentage" => {
-            module.chapter_unlock_points_percentage = percentage(value, field, 1)?
+            module.chapter_unlock_points_percentage =
+                percentage(value, field, &MODULE_CHAPTER_PERCENTAGE_RANGE)?
         }
         "credit_registration_route" => {
             module.credit_registration_route =
@@ -466,17 +470,25 @@ fn no_thresholds_error() -> EditError {
     )
 }
 
-/// A percentage from `min` to 100, or null.
-pub(crate) fn percentage(value: &Value, field: &str, min: i32) -> Result<Option<i32>, EditError> {
+/// A percentage within `range`, or null.
+pub(crate) fn percentage(
+    value: &Value,
+    field: &str,
+    range: &RangeInclusive<i32>,
+) -> Result<Option<i32>, EditError> {
     match value {
         Value::Null => Ok(None),
         value => whole_number(value)
-            .filter(|n| (min..=100).contains(n))
+            .filter(|n| range.contains(n))
             .map(Some)
             .ok_or_else(|| {
                 EditError::new(
                     EditErrorCode::InvalidValue,
-                    format!("{field} is a whole number from {min} to 100, or null"),
+                    format!(
+                        "{field} is a whole number from {} to {}, or null",
+                        range.start(),
+                        range.end()
+                    ),
                 )
             }),
     }

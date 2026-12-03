@@ -361,6 +361,7 @@ export function StudentsTable<T extends object>({
         minWidth: column.columnDef.minSize ?? MIN_COLUMN_WIDTH,
         cellTexts: rows.map((row) => getCellText(row, column.id)),
         extraPx: column.columnDef.meta?.measureExtraPx ?? 0,
+        maxWidth: column.columnDef.meta?.measureMaxPx,
       })),
     [table, rows, getCellText],
   )

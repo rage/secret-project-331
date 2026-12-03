@@ -1,0 +1,163 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH chapter_totals AS (\n  SELECT c.id AS chapter_id,\n    c.course_id,\n    c.course_module_id,\n    c.chapter_number,\n    c.name AS chapter_name,\n    c.opens_at,\n    c.unlock_points_percentage_override,\n    cm.chapter_unlock_points_percentage AS module_unlock_points_percentage,\n    CASE\n      WHEN cm.requirement_scope = 'per_chapter'\n      AND c.completion_points_percentage_override IS DISTINCT FROM 0 THEN COALESCE(\n        c.completion_points_percentage_override,\n        cm.chapter_points_percentage_threshold\n      )\n    END AS completion_points_percentage,\n    CASE\n      WHEN cm.requirement_scope = 'per_chapter'\n      AND c.completion_points_percentage_override IS DISTINCT FROM 0 THEN cm.chapter_exercises_attempted_percentage_threshold\n    END AS completion_exercises_attempted_percentage,\n    COUNT(e.id)::integer AS total_exercises,\n    SUM(e.score_maximum)::integer AS score_maximum\n  FROM chapters c\n    JOIN course_modules cm ON cm.id = c.course_module_id\n    JOIN exercises e ON e.chapter_id = c.id\n    AND e.deleted_at IS NULL\n  WHERE c.course_id = ANY($1)\n    AND c.deleted_at IS NULL\n    AND (\n      $3::uuid IS NULL\n      OR c.course_module_id = $3\n    )\n  GROUP BY c.id,\n    cm.id\n),\nuser_totals AS (\n  SELECT ues.user_id,\n    e.chapter_id,\n    SUM(ues.score_given) AS score_given,\n    COUNT(*)::integer AS attempted_exercises\n  FROM user_exercise_states ues\n    JOIN exercises e ON e.id = ues.exercise_id\n    AND e.deleted_at IS NULL\n  WHERE ues.course_id = ANY($1)\n    AND ues.user_id = ANY($2)\n    AND ues.deleted_at IS NULL\n    AND ues.activity_progress IN ('completed', 'submitted')\n  GROUP BY ues.user_id,\n    e.chapter_id\n)\nSELECT u.user_id AS \"user_id!\",\n  ct.course_id AS \"course_id!\",\n  ct.course_module_id AS \"course_module_id!\",\n  ct.chapter_id AS \"chapter_id!\",\n  ct.chapter_number AS \"chapter_number!\",\n  ct.chapter_name AS \"chapter_name!\",\n  ct.opens_at AS \"opens_at?\",\n  COALESCE(ut.score_given, 0) AS \"score_given!\",\n  ct.score_maximum AS \"score_maximum!\",\n  COALESCE(ut.attempted_exercises, 0) AS \"attempted_exercises!\",\n  ct.total_exercises AS \"total_exercises!\",\n  ct.unlock_points_percentage_override AS \"unlock_points_percentage_override?\",\n  ct.module_unlock_points_percentage AS \"module_unlock_points_percentage?\",\n  ct.completion_points_percentage AS \"completion_points_percentage?\",\n  ct.completion_exercises_attempted_percentage AS \"completion_exercises_attempted_percentage?\"\nFROM chapter_totals ct\n  CROSS JOIN UNNEST($2::uuid []) AS u(user_id)\n  LEFT JOIN user_totals ut ON ut.user_id = u.user_id\n  AND ut.chapter_id = ct.chapter_id\nORDER BY u.user_id,\n  ct.course_id,\n  ct.chapter_number\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "course_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "course_module_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "chapter_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "chapter_number!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "chapter_number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "chapter_name!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "opens_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "opens_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "score_given!",
+        "type_info": "Float4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "score_maximum!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "attempted_exercises!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "total_exercises!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "unlock_points_percentage_override?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "unlock_points_percentage_override"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "module_unlock_points_percentage?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_unlock_points_percentage"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "completion_points_percentage?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "completion_exercises_attempted_percentage?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "a50d8d07fd0a1d36814bd1149d939d983671a66f91d87b82beaf34e6a3c6d448"
+}

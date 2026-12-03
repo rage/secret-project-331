@@ -1,0 +1,535 @@
+use std::collections::HashMap;
+
+use super::*;
+use crate::{
+    chapters::{self, NewChapter},
+    course_modules, courses,
+    pages::NewPage,
+    test_helper::*,
+    user_chapter_locking_statuses::{self, ChapterLockingStatus},
+};
+
+/// Runs `sql`, bound to `id`, as a save that may change when chapters open.
+async fn save(
+    conn: &mut PgConnection,
+    course: Uuid,
+    sql: &'static str,
+    id: Uuid,
+) -> ModelResult<()> {
+    with_unlock_settings_change(conn, course, async |conn: &mut PgConnection| {
+        sqlx::query(sql).bind(id).execute(&mut *conn).await?;
+        ModelResult::Ok(())
+    })
+    .await
+}
+
+struct PointsCourse {
+    course: Uuid,
+    base_module: Uuid,
+    /// Base module chapters 1–3, then the additional module's chapter.
+    chapters: Vec<Uuid>,
+    /// One exercise worth 10 points per chapter, in the same order.
+    exercises: Vec<Uuid>,
+}
+
+/// A course that opens chapters by points at 50 %, with three base module chapters and one
+/// additional module chapter, each with one exercise worth 10 points, and `user` started on it.
+async fn points_course(
+    conn: &mut PgConnection,
+    course: Uuid,
+    additional_module: Uuid,
+    user: Uuid,
+) -> PointsCourse {
+    let base_module = course_modules::get_default_by_course_id(conn, course)
+        .await
+        .unwrap()
+        .id;
+    let mut chapters = vec![];
+    let mut exercises = vec![];
+    for (chapter_number, module) in [
+        (1, base_module),
+        (2, base_module),
+        (3, base_module),
+        (4, additional_module),
+    ] {
+        let chapter = chapters::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &NewChapter {
+                name: format!("Chapter {chapter_number}"),
+                color: None,
+                course_id: course,
+                chapter_number,
+                front_page_id: None,
+                opens_at: None,
+                deadline: None,
+                course_module_id: Some(module),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
+            },
+        )
+        .await
+        .unwrap();
+        let page = crate::pages::insert_page(
+            conn,
+            NewPage {
+                exercises: vec![],
+                exercise_slides: vec![],
+                exercise_tasks: vec![],
+                content: vec![],
+                url_path: format!("/chapter-{chapter_number}/page"),
+                title: "page".to_string(),
+                course_id: Some(course),
+                exam_id: None,
+                chapter_id: Some(chapter),
+                front_page_of_chapter_id: None,
+                content_search_language: None,
+                hidden: false,
+            },
+            user,
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+        .unwrap()
+        .id;
+        let exercise = crate::exercises::insert(
+            conn,
+            PKeyPolicy::Generate,
+            course,
+            "exercise",
+            page,
+            chapter,
+            0,
+        )
+        .await
+        .unwrap();
+        sqlx::query(
+            "UPDATE exercises SET score_maximum = 10, teacher_reviews_answer_after_locking = FALSE WHERE id = $1",
+        )
+        .bind(exercise)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        chapters.push(chapter);
+        exercises.push(exercise);
+    }
+    sqlx::query(
+        "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE course_id = $1",
+    )
+    .bind(course)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    sqlx::query(
+        "UPDATE courses SET chapter_locking_enabled = TRUE, chapter_unlock_rule = 'points_in_previous' WHERE id = $1",
+    )
+    .bind(course)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    user_chapter_locking_statuses::init_for_users(conn, course, &[user])
+        .await
+        .unwrap();
+    PointsCourse {
+        course,
+        base_module,
+        chapters,
+        exercises,
+    }
+}
+
+async fn give_points(
+    conn: &mut PgConnection,
+    setup: &PointsCourse,
+    user: Uuid,
+    exercise: Uuid,
+    points: f32,
+) -> Vec<Uuid> {
+    sqlx::query(
+        "
+INSERT INTO user_exercise_states (user_id, exercise_id, course_id, score_given, activity_progress)
+VALUES ($1, $2, $3, $4, 'completed')
+        ",
+    )
+    .bind(user)
+    .bind(exercise)
+    .bind(setup.course)
+    .bind(points)
+    .execute(&mut *conn)
+    .await
+    .unwrap();
+    let course = courses::get_course(conn, setup.course).await.unwrap();
+    open_chapters_by_points_if_met(conn, &course, user)
+        .await
+        .unwrap()
+}
+
+async fn status(conn: &mut PgConnection, user: Uuid, chapter: Uuid) -> ChapterLockingStatus {
+    user_chapter_locking_statuses::get_or_init_status(conn, user, chapter, None, None)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+#[tokio::test]
+async fn points_open_the_next_chapter_once_met() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[0]).await,
+        ChapterLockingStatus::Unlocked
+    );
+
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[0], 4.0).await;
+    assert!(opened.is_empty());
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[1]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+
+    sqlx::query("UPDATE user_exercise_states SET score_given = 5 WHERE exercise_id = $1")
+        .bind(setup.exercises[0])
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+    let course = courses::get_course(tx.as_mut(), setup.course)
+        .await
+        .unwrap();
+    let opened = open_chapters_by_points_if_met(tx.as_mut(), &course, user)
+        .await
+        .unwrap();
+    assert_eq!(opened, vec![setup.chapters[1]]);
+    let system_logs: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM chapter_lock_action_logs WHERE target_user_id = $1 AND chapter_id = $2 AND actor_user_id IS NULL",
+    )
+    .bind(user)
+    .bind(setup.chapters[1])
+    .fetch_one(&mut **tx.as_mut())
+    .await
+    .unwrap();
+    assert_eq!(system_logs, 1);
+}
+
+#[tokio::test]
+async fn chapters_a_teacher_closed_stay_closed() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    user_chapter_locking_statuses::set_status_by_teacher(
+        tx.as_mut(),
+        user,
+        setup.chapters[1],
+        setup.course,
+        ChapterLockingStatus::NotUnlockedYet,
+    )
+    .await
+    .unwrap();
+
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[0], 10.0).await;
+    assert!(opened.is_empty());
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[1]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+}
+
+#[tokio::test]
+async fn chapter_without_requirement_passes_through() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    sqlx::query("UPDATE chapters SET unlock_points_percentage_override = 0 WHERE id = $1")
+        .bind(setup.chapters[1])
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+    assert_eq!(opened, vec![setup.chapters[1], setup.chapters[2]]);
+}
+
+#[tokio::test]
+async fn last_base_chapter_opens_additional_modules() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[1], 5.0).await;
+    assert_eq!(opened, vec![setup.chapters[2]]);
+
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[2], 5.0).await;
+    assert_eq!(opened, vec![setup.chapters[3]]);
+}
+
+#[tokio::test]
+async fn lowering_the_requirement_opens_chapters_for_qualifying_students() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    sqlx::query("UPDATE course_modules SET chapter_unlock_points_percentage = 80 WHERE id = $1")
+        .bind(setup.base_module)
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+    give_points(tx.as_mut(), &setup, user, setup.exercises[1], 5.0).await;
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[1]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+
+    save(
+        tx.as_mut(),
+        setup.course,
+        "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE id = $1",
+        setup.base_module,
+    )
+    .await
+    .unwrap();
+
+    // Chapter 2's points were already enough, so chapter 3 opens in the same pass.
+    for chapter in &setup.chapters[1..3] {
+        assert_eq!(
+            status(tx.as_mut(), user, *chapter).await,
+            ChapterLockingStatus::Unlocked
+        );
+    }
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[3]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+}
+
+#[tokio::test]
+async fn deleting_a_chapter_opens_what_it_held_back() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[2]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+
+    chapters::delete_chapter(
+        tx.as_mut(),
+        setup.chapters[1],
+        crate::entity_history::HistoryAuthor::user(user),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[2]).await,
+        ChapterLockingStatus::Unlocked
+    );
+}
+
+#[tokio::test]
+async fn moving_a_chapter_away_opens_what_it_held_back() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+
+    with_unlock_settings_change(
+        tx.as_mut(),
+        setup.course,
+        async |conn: &mut PgConnection| {
+            sqlx::query("UPDATE chapters SET course_module_id = $1 WHERE id = $2")
+                .bind(course_module.id)
+                .bind(setup.chapters[1])
+                .execute(&mut *conn)
+                .await?;
+            ModelResult::Ok(())
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[2]).await,
+        ChapterLockingStatus::Unlocked
+    );
+}
+
+#[tokio::test]
+async fn derived_statuses_match_initialized_ones() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    sqlx::query(
+        "
+INSERT INTO user_exercise_states (user_id, exercise_id, course_id, score_given, activity_progress)
+VALUES ($1, $2, $3, 10, 'completed')
+        ",
+    )
+    .bind(user)
+    .bind(setup.exercises[0])
+    .bind(setup.course)
+    .execute(&mut **tx.as_mut())
+    .await
+    .unwrap();
+
+    let course_row = crate::courses::get_course(tx.as_mut(), course)
+        .await
+        .unwrap();
+    let derived =
+        user_chapter_locking_statuses::get_or_derive_all_for_course(tx.as_mut(), user, &course_row)
+            .await
+            .unwrap();
+    assert_eq!(
+        derived.get(&setup.chapters[1]),
+        Some(&ChapterLockingStatus::Unlocked)
+    );
+    let initialized: HashMap<Uuid, ChapterLockingStatus> =
+        user_chapter_locking_statuses::get_or_init_all_for_course(tx.as_mut(), user, course)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|s| (s.chapter_id, s.status))
+            .collect();
+    assert_eq!(derived, initialized);
+}
+
+#[tokio::test]
+async fn teacher_reviewed_exercises_block_opening_by_points() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    sqlx::query("UPDATE courses SET chapter_unlock_rule = 'lock_previous' WHERE id = $1")
+        .bind(setup.course)
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE course_modules SET chapter_unlock_points_percentage = NULL WHERE course_id = $1",
+    )
+    .bind(setup.course)
+    .execute(&mut **tx.as_mut())
+    .await
+    .unwrap();
+    sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = TRUE WHERE id = $1")
+        .bind(setup.exercises[1])
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+    assert!(
+        UnlockValidationInput::load(tx.as_mut(), setup.course)
+            .await
+            .unwrap()
+            .reviewed_exercise_conflicts()
+            .is_empty()
+    );
+
+    let error = save(
+        tx.as_mut(),
+        setup.course,
+        "UPDATE courses SET chapter_unlock_rule = 'points_in_previous' WHERE id = $1",
+        setup.course,
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        matches!(
+            error.error_type(),
+            ModelErrorType::ChapterUnlockRefused(
+                ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(conflicts)
+            ) if conflicts.len() == 1 && conflicts[0].exercise_id == setup.exercises[1]
+        ),
+        "{error}"
+    );
+}
+
+#[tokio::test]
+async fn points_shown_as_enough_open_chapters_on_every_path() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    sqlx::query("UPDATE course_modules SET chapter_unlock_points_percentage = 80 WHERE id = $1")
+        .bind(setup.base_module)
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+    // 4.995 shows as 5.00, half of the chapter's 10 points.
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 4.995).await;
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[1]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+
+    save(
+        tx.as_mut(),
+        setup.course,
+        "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE id = $1",
+        setup.base_module,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[1]).await,
+        ChapterLockingStatus::Unlocked
+    );
+
+    let opened = give_points(tx.as_mut(), &setup, user, setup.exercises[1], 4.995).await;
+    assert_eq!(opened, vec![setup.chapters[2]]);
+}
+
+#[tokio::test]
+async fn deleting_a_page_opens_what_its_exercises_held_back() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    give_points(tx.as_mut(), &setup, user, setup.exercises[0], 5.0).await;
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[2]).await,
+        ChapterLockingStatus::NotUnlockedYet
+    );
+    let page: Uuid = sqlx::query_scalar("SELECT page_id FROM exercises WHERE id = $1")
+        .bind(setup.exercises[1])
+        .fetch_one(&mut **tx.as_mut())
+        .await
+        .unwrap();
+
+    crate::pages::delete_page_and_exercises(
+        tx.as_mut(),
+        page,
+        crate::entity_history::HistoryAuthor::user(user),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(
+        status(tx.as_mut(), user, setup.chapters[2]).await,
+        ChapterLockingStatus::Unlocked
+    );
+}
+
+#[tokio::test]
+async fn a_status_read_starts_chapter_locking_for_a_new_student() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let setup = points_course(tx.as_mut(), course, course_module.id, user).await;
+    let newcomer = crate::users::insert(
+        tx.as_mut(),
+        PKeyPolicy::Generate,
+        "newcomer@example.com",
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+
+    let gated = user_chapter_locking_statuses::get_or_init_status_row(
+        tx.as_mut(),
+        newcomer,
+        setup.chapters[1],
+        Some(setup.course),
+        Some(true),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(gated.status, ChapterLockingStatus::NotUnlockedYet);
+    let starting = user_chapter_locking_statuses::get_or_init_status_row(
+        tx.as_mut(),
+        newcomer,
+        setup.chapters[0],
+        Some(setup.course),
+        Some(true),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(starting.status, ChapterLockingStatus::Unlocked);
+}

@@ -3,7 +3,6 @@
 import { css } from "@emotion/css"
 import type { TFunction } from "i18next"
 import React from "react"
-import { useNumberFormatter } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { aiPolicyLabel } from "@/app/(layout)/manage/courses/[id]/overview/EditCourseForm/AiPolicyFields"
@@ -20,6 +19,7 @@ import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { ABSENT_LABEL, Table } from "@/shared-module/components"
 import type { Block } from "@/types/courseMaterialBlock"
+import { formatPercent } from "@/utils/percent"
 
 import BeforeAfterTabs from "./BeforeAfterTabs"
 import BlockChanges from "./BlockChanges"
@@ -90,8 +90,6 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     task_repository_exercise: t("agent-field-task-repository-exercise"),
   }
 }
-
-const PERCENT_FORMAT = { style: "percent", maximumFractionDigits: 0 } as const
 
 function completionPolicyText(
   policy: CompletionPolicy,
@@ -241,9 +239,8 @@ interface FieldChangesProps {
 
 /** Field by field what a change does to an entity: chapters, modules, settings, glossary. */
 const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const entityName = useEntityName()
-  const percentFormatter = useNumberFormatter(PERCENT_FORMAT)
   if (changes.length === 0) {
     return null
   }
@@ -293,7 +290,7 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
         return value.value.length > 0 ? value.value.join(", ") : ABSENT_LABEL
       case "completion_policy":
         return completionPolicyText(value.value, t, (percentage) =>
-          percentFormatter.format(percentage / 100),
+          formatPercent(percentage, i18n.language),
         )
       case "exam_requirement":
         return examRequirementText(value.value, t)

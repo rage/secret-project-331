@@ -104,14 +104,12 @@ fn a_preview_shows_assignments_in_slide_and_task_order_but_no_specs() {
 mod staged_unlock_settings {
     use std::collections::HashMap;
 
-    use headless_lms_base::error::backend_error::BackendError;
     use headless_lms_models::{
         courses::ChapterUnlockRule,
+        exercises::ExerciseUnlockFacts,
         library::{
             agent_changesets::course_state::CourseState,
-            chapter_unlocking::{
-                ChapterUnlockSettings, ExerciseUnlockFacts, validate_staged_unlock_settings,
-            },
+            chapter_unlocking::{ChapterUnlockSettings, UnlockValidationInput},
         },
     };
     use uuid::Uuid;
@@ -151,12 +149,22 @@ mod staged_unlock_settings {
     #[test]
     fn points_mode_needs_a_percentage_on_modules_with_points() {
         let mut state = locked(ChapterUnlockRule::PointsInPrevious);
-        let error = validate_staged_unlock_settings(&state, &facts(false)).unwrap_err();
-        assert!(error.message().contains("the default module"), "{error}");
-        assert!(validate_staged_unlock_settings(&state, &HashMap::new()).is_ok());
+        let error = UnlockValidationInput::of_state(&state, &facts(false))
+            .validate()
+            .unwrap_err();
+        assert!(error.message().contains("the default module"), "{error:?}");
+        assert!(
+            UnlockValidationInput::of_state(&state, &HashMap::new())
+                .validate()
+                .is_ok()
+        );
 
         set_module_percentage(&mut state, "default", Some(50));
-        assert!(validate_staged_unlock_settings(&state, &facts(false)).is_ok());
+        assert!(
+            UnlockValidationInput::of_state(&state, &facts(false))
+                .validate()
+                .is_ok()
+        );
 
         set_module_percentage(&mut state, "default", None);
         state
@@ -165,32 +173,48 @@ mod staged_unlock_settings {
             .find(|c| c.id == id("ch1"))
             .unwrap()
             .unlock_points_percentage_override = Some(0);
-        assert!(validate_staged_unlock_settings(&state, &facts(false)).is_ok());
+        assert!(
+            UnlockValidationInput::of_state(&state, &facts(false))
+                .validate()
+                .is_ok()
+        );
     }
 
     #[test]
     fn a_points_requirement_refuses_exercises_reviewed_after_locking() {
         let mut state = locked(ChapterUnlockRule::PointsInPrevious);
         set_module_percentage(&mut state, "default", Some(50));
-        let error = validate_staged_unlock_settings(&state, &facts(true)).unwrap_err();
+        let error = UnlockValidationInput::of_state(&state, &facts(true))
+            .validate()
+            .unwrap_err();
         assert!(
             error.message().contains("\"Loops\" in chapter 1"),
-            "{error}"
+            "{error:?}"
         );
 
         let mut lock_previous = locked(ChapterUnlockRule::LockPrevious);
-        assert!(validate_staged_unlock_settings(&lock_previous, &facts(true)).is_ok());
+        assert!(
+            UnlockValidationInput::of_state(&lock_previous, &facts(true))
+                .validate()
+                .is_ok()
+        );
         set_module_percentage(&mut lock_previous, "default", Some(30));
-        let error = validate_staged_unlock_settings(&lock_previous, &facts(true)).unwrap_err();
+        let error = UnlockValidationInput::of_state(&lock_previous, &facts(true))
+            .validate()
+            .unwrap_err();
         assert!(
             error
                 .message()
                 .contains("Marking a chapter as done can't require points"),
-            "{error}"
+            "{error:?}"
         );
 
         lock_previous.settings.chapter_locking_enabled = false;
-        assert!(validate_staged_unlock_settings(&lock_previous, &facts(true)).is_ok());
+        assert!(
+            UnlockValidationInput::of_state(&lock_previous, &facts(true))
+                .validate()
+                .is_ok()
+        );
     }
 
     #[test]
@@ -199,14 +223,20 @@ mod staged_unlock_settings {
         let mut renamed = state.clone();
         renamed.settings.name = "Renamed".into();
         assert_eq!(
-            ChapterUnlockSettings::of_state(&state),
-            ChapterUnlockSettings::of_state(&renamed)
+            ChapterUnlockSettings::of_state(&state, &facts(false)),
+            ChapterUnlockSettings::of_state(&renamed, &facts(false))
         );
         let mut overridden = state.clone();
         overridden.chapters[0].unlock_points_percentage_override = Some(20);
         assert_ne!(
-            ChapterUnlockSettings::of_state(&state),
-            ChapterUnlockSettings::of_state(&overridden)
+            ChapterUnlockSettings::of_state(&state, &facts(false)),
+            ChapterUnlockSettings::of_state(&overridden, &facts(false))
+        );
+        let mut more_points = facts(false);
+        more_points.get_mut(&id("ex")).unwrap().score_maximum = 20;
+        assert_ne!(
+            ChapterUnlockSettings::of_state(&state, &facts(false)),
+            ChapterUnlockSettings::of_state(&state, &more_points)
         );
     }
 }

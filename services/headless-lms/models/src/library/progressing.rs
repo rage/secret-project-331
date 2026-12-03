@@ -212,13 +212,10 @@ async fn user_is_eligible_for_automatic_completion(
 ) -> ModelResult<bool> {
     match &course_module.completion_policy {
         CompletionPolicy::ByRequirements(requirements) | CompletionPolicy::ByExam(requirements) => {
-            let eligible = user_meets_completion_requirements(
-                conn,
-                user_id,
-                requirements,
-                course_module.course_id,
-            )
-            .await?;
+            let eligible =
+                check_completion_requirements(conn, user_id, requirements, course_module.course_id)
+                    .await?
+                    .is_met;
             if eligible {
                 // Do not grant an automatic completion while the user still has answers in this
                 // module waiting for manual grading; a teacher must review them first.
@@ -373,26 +370,13 @@ pub async fn user_has_passed_exam_for_the_course_based_on_points(
     Ok(false)
 }
 
-/// Whether the student meets a module's completion requirements, which also gate its exam.
-async fn user_meets_completion_requirements(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    requirements: &CompletionRequirements,
-    course_id: Uuid,
-) -> ModelResult<bool> {
-    Ok(
-        check_completion_requirements(conn, user_id, requirements, course_id)
-            .await?
-            .is_met,
-    )
-}
-
 struct RequirementsCheck {
     is_met: bool,
     /// Only per-chapter modules list chapters.
     unmet_chapters: Vec<UserChapterStanding>,
 }
 
+/// Whether the student meets a module's completion requirements, which also gate its exam.
 async fn check_completion_requirements(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -1477,9 +1461,10 @@ mod tests {
             .await
             .unwrap();
             assert!(
-                user_meets_completion_requirements(tx.as_mut(), user, &requirements, course)
+                check_completion_requirements(tx.as_mut(), user, &requirements, course)
                     .await
                     .unwrap()
+                    .is_met
             );
         }
 

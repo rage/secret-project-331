@@ -1,20 +1,11 @@
 import type { TFunction } from "i18next"
 
-import { formatPercent } from "@/components/credit-registration/admin/percent"
 import type {
   ChapterLockPreview,
   ChapterProgress,
 } from "@/generated/course-material-api/types.generated"
-import { formatPoints } from "@/utils/completionThresholds"
-
-import { hasEnoughPoints } from "./progressText"
-
-/** The points to two decimals, without float noise. */
-const roundPoints = (points: number) => Math.round(points * 100) / 100
-
-/** The requirement as a percentage of the chapter's points; the API sends only the points. */
-const percentageOfMaximum = (required: number, maximum: number) =>
-  maximum > 0 ? Math.round((required / maximum) * 100) : 0
+import { formatPoints, roundPoints } from "@/utils/completionThresholds"
+import { formatPercent } from "@/utils/percent"
 
 /**
  * Why a chapter that opens by points is still closed, in full sentences, from the standing of the
@@ -28,13 +19,10 @@ export function describeChapterOpening(
   const required = gating.unlock_points_required ?? 0
   const format = (value: number) => formatPoints(value, locale)
   return [
-    t("chapter-opens-with-points-percentage", {
-      percentage: formatPercent(percentageOfMaximum(required, gating.score_maximum), locale),
-      number: gating.chapter_number,
-    }),
-    t("chapter-opens-with-points-amount", {
+    t("chapter-opens-with-points", {
       required: format(required),
       maximum: format(gating.score_maximum),
+      number: gating.chapter_number,
       count: gating.score_maximum,
     }),
     t("chapter-you-have-points", {
@@ -53,9 +41,10 @@ export function describeChapterOpeningShort(
   const required = gating.unlock_points_required ?? 0
   return t("chapter-card-opens-with-points", {
     required: formatPoints(required, locale),
+    maximum: formatPoints(gating.score_maximum, locale),
     number: gating.chapter_number,
     given: formatPoints(gating.score_given, locale),
-    count: required,
+    count: gating.score_maximum,
   })
 }
 
@@ -91,7 +80,10 @@ export function describeUnlockHint(
  * `isMet` decides whether the lock button can be used.
  */
 export function describeLockRequirement(
-  preview: Pick<ChapterLockPreview, "points_given" | "points_maximum" | "points_required">,
+  preview: Pick<
+    ChapterLockPreview,
+    "points_given" | "points_required" | "points_required_percentage" | "meets_points_requirement"
+  >,
   t: TFunction,
   locale: string | undefined,
 ): { isMet: boolean; text: string } | null {
@@ -99,13 +91,13 @@ export function describeLockRequirement(
   if (required === null) {
     return null
   }
-  if (hasEnoughPoints(preview.points_given, required)) {
+  if (preview.meets_points_requirement) {
     return { isMet: true, text: t("lock-chapter-points-requirement-met") }
   }
   return {
     isMet: false,
     text: t("lock-chapter-points-requirement", {
-      percentage: formatPercent(percentageOfMaximum(required, preview.points_maximum), locale),
+      percentage: formatPercent(preview.points_required_percentage ?? 0, locale),
       required: formatPoints(required, locale),
       given: formatPoints(preview.points_given, locale),
       count: required,

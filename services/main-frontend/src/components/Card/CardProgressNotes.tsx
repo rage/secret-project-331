@@ -15,10 +15,12 @@ interface CardProgressNotesProps {
   isOnColour: boolean
 }
 
+const TRANSLUCENT_WHITE = "rgba(255, 255, 255, 0.35)"
+
 const ON_COLOUR = {
-  text: "#fff",
-  track: "rgba(255, 255, 255, 0.35)",
-  fill: "#fff",
+  text: baseTheme.colors.clear[50],
+  track: TRANSLUCENT_WHITE,
+  fill: baseTheme.colors.clear[50],
 }
 
 const ON_WHITE = {

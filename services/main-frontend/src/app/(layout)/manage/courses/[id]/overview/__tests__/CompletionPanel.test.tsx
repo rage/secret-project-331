@@ -44,9 +44,7 @@ const moduleWith = (
   completion_method: "by_requirements",
   points_threshold: 10,
   exercises_attempted_threshold: null,
-  requirement_scope: "overall",
-  chapter_points_percentage_threshold: null,
-  chapter_exercises_attempted_percentage_threshold: null,
+  per_chapter: null,
   chapters_with_exercises: 3,
   chapter_unlock_points_percentage: null,
   exam_requirement: "none",
@@ -87,8 +85,7 @@ describe("CompletionPanel", () => {
       modules: [
         moduleWith({
           points_threshold: null,
-          requirement_scope: "per_chapter",
-          chapter_points_percentage_threshold: 25,
+          per_chapter: { points_percentage: 25 },
         }),
       ],
       exams: NO_EXAMS,
@@ -106,9 +103,7 @@ describe("CompletionPanel", () => {
       modules: [
         moduleWith({
           points_threshold: null,
-          requirement_scope: "per_chapter",
-          chapter_points_percentage_threshold: 25,
-          chapter_exercises_attempted_percentage_threshold: 50,
+          per_chapter: { points_percentage: 25, exercises_attempted_percentage: 50 },
         }),
       ],
       exams: NO_EXAMS,
@@ -126,15 +121,16 @@ describe("CompletionPanel", () => {
       modules: [
         moduleWith({
           points_threshold: null,
-          requirement_scope: "per_chapter",
-          chapter_points_percentage_threshold: 25,
+          per_chapter: { points_percentage: 25 },
           chapters_with_exercises: 0,
         }),
       ],
       exams: NO_EXAMS,
       can_view_registrations: true,
     })
-    expect(await screen.findByText("check-per-chapter-without-exercises")).toBeInTheDocument()
+    expect(await screen.findByText("problem-per-chapter-without-exercises")).toBeInTheDocument()
+    expect(screen.getByText("completion-things-need-action")).toBeInTheDocument()
+    expect(screen.queryByText("completion-to-check")).not.toBeInTheDocument()
   })
 
   it("doesn't flag an overall module without chapters with exercises", async () => {
@@ -144,7 +140,7 @@ describe("CompletionPanel", () => {
       can_view_registrations: true,
     })
     expect(await screen.findByText("completion-all-set")).toBeInTheDocument()
-    expect(screen.queryByText("check-per-chapter-without-exercises")).not.toBeInTheDocument()
+    expect(screen.queryByText("problem-per-chapter-without-exercises")).not.toBeInTheDocument()
   })
 
   it("counts each problem once and keeps reminders apart", async () => {

@@ -76,7 +76,7 @@ describe("chapterCardProgress", () => {
       "en",
     )
     expect(progress.notes).toEqual([
-      "chapter-card-opens-with-points:6",
+      "chapter-card-opens-with-points:24",
       "chapter-card-pending-reviews:2",
     ])
     expect(progress.points).toEqual({ awarded: 0, max: 24 })

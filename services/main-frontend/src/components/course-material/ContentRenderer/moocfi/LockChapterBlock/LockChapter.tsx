@@ -9,16 +9,12 @@ import { useTranslation } from "react-i18next"
 
 import { describeLockRequirement } from "@/components/course-progress/chapterOpeningText"
 import { getCourseMaterialChapterLockPreviewOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
-import {
-  getCourseMaterialChapterLockPreview,
-  lockCourseMaterialChapter,
-} from "@/generated/course-material-api/sdk.generated"
+import { lockCourseMaterialChapter } from "@/generated/course-material-api/sdk.generated"
 import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import {
   refetchUserChapterLocks,
   useUserChapterLocks,
 } from "@/hooks/course-material/useUserChapterLocks"
-import { opensChaptersByPoints } from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme, primaryFont } from "@/shared-module/common/styles"
 import { LoadingRegion, useDialog, ErrorNotice } from "@/shared-module/components"
 import { courseMaterialAtom } from "@/state/course-material"
@@ -55,7 +51,7 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
   const getUserLocks = useUserChapterLocks(courseId)
 
   const course = courseMaterialState.course
-  const opensByPoints = opensChaptersByPoints(course)
+  const opensByPoints = course?.chapters_open_by_points === true
   const lockMessage = useChapterLockMessage(chapterId)
   const getLockPreview = useQuery({
     ...getCourseMaterialChapterLockPreviewOptions({ path: { chapter_id: chapterId } }),
@@ -91,11 +87,9 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
     setPreviewError(null)
     setIsLoadingPreview(true)
     try {
-      const preview = await getCourseMaterialChapterLockPreview({
-        path: {
-          chapter_id: chapterId,
-        },
-      })
+      const preview = await queryClient.fetchQuery(
+        getCourseMaterialChapterLockPreviewOptions({ path: { chapter_id: chapterId } }),
+      )
       setIsLoadingPreview(false)
 
       let message: React.ReactNode = (

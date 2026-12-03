@@ -23,6 +23,7 @@ const NEEDS_ACTION: ReadonlySet<ModuleProblemKind> = new Set([
   "not-decided",
   "registered-outside",
   "registration-link-missing",
+  "per-chapter-without-exercises",
 ])
 
 /** Whether a problem is counted in "N things need action" and shown as a tinted line. */
@@ -120,7 +121,7 @@ const problemsOf = (
   // With no chapter to count, a per-chapter requirement is met by everyone.
   if (
     (module.completion_method === "by_requirements" || module.completion_method === "by_exam") &&
-    module.requirement_scope === "per_chapter" &&
+    module.per_chapter &&
     Number(module.chapters_with_exercises) === 0
   ) {
     problems.push({ kind: "per-chapter-without-exercises" })

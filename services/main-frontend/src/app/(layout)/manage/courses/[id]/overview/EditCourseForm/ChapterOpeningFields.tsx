@@ -6,6 +6,7 @@ import { useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { baseTheme } from "@/shared-module/common/styles"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import { Radio, RadioGroup } from "@/shared-module/components"
 
 import type { ChapterOpening, EditCourseFormValues } from "."
@@ -43,7 +44,7 @@ const ChapterOpeningFields = (): React.ReactElement => {
             key={opening}
             label={labels[opening]}
             value={opening}
-            {...(descriptions[opening] && { description: descriptions[opening] })}
+            {...includeIf(descriptions[opening], { description: descriptions[opening] })}
           />
         ))}
       </RadioGroup>

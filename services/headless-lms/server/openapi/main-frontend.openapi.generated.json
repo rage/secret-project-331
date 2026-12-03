@@ -21294,10 +21294,40 @@
             "type": "integer",
             "format": "int32"
           },
+          "unlock_points_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it."
+          },
           "unlock_points_required": {
             "type": ["number", "null"],
             "format": "float",
             "description": "Points needed in this chapter to open the chapters after it, or to lock it; `None` when\nnothing is required. Unrelated to the completion requirement."
+          }
+        }
+      },
+      "ChapterRequirementCounts": {
+        "type": "object",
+        "description": "How a student stands in a module's per-chapter completion requirements, counting chapters the\nstudent has not opened. All zero or empty unless the module counts requirements per chapter.",
+        "required": ["met", "total", "unmet_chapter_numbers"],
+        "properties": {
+          "met": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a requirement the student meets."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a requirement."
+          },
+          "unmet_chapter_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Numbers of the chapters whose requirement the student does not meet yet, ascending."
           }
         }
       },
@@ -25080,7 +25110,6 @@
           "course_module_id",
           "order_number",
           "completion_method",
-          "requirement_scope",
           "chapters_with_exercises",
           "exam_requirement",
           "credit_registration_route",
@@ -25092,16 +25121,6 @@
         "properties": {
           "certification_enabled": {
             "type": "boolean"
-          },
-          "chapter_exercises_attempted_percentage_threshold": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "description": "1-100; set only for `per_chapter` modules passed by requirements or an exam."
-          },
-          "chapter_points_percentage_threshold": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "description": "1-100; set only for `per_chapter` modules passed by requirements or an exam. A chapter's\noverride replaces it."
           },
           "chapter_unlock_points_percentage": {
             "type": ["integer", "null"],
@@ -25165,14 +25184,21 @@
             "type": "integer",
             "format": "int32"
           },
+          "per_chapter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRequirements",
+                "description": "Set when a module passed by requirements or an exam counts them in every chapter with\nexercises, which leaves `points_threshold` and `exercises_attempted_threshold` unset. A\nchapter's override replaces the points percentage."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "points_threshold": {
             "type": ["integer", "null"],
             "format": "int32",
             "description": "By requirements, the points needed to pass; by an exam, to take the exam."
-          },
-          "requirement_scope": {
-            "$ref": "#/components/schemas/RequirementScope",
-            "description": "Whether the thresholds count over the whole module or in every chapter with exercises. In\n`per_chapter` modules `points_threshold` and `exercises_attempted_threshold` are unset and\nthe percentages below apply."
           },
           "uh_course_code": {
             "type": ["string", "null"]
@@ -25561,7 +25587,7 @@
           },
           "chapter_unlock_rule": {
             "$ref": "#/components/schemas/ChapterUnlockRule",
-            "description": "Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and\nopening of chapters as [`write_settings`]."
+            "description": "Only meaningful when `chapter_locking_enabled` is on."
           },
           "closed_additional_message": {
             "type": ["string", "null"]
@@ -33276,10 +33302,7 @@
           "score_given",
           "attempted_exercises",
           "completion_method",
-          "requirement_scope",
-          "chapters_meeting_requirement",
-          "chapters_with_requirement",
-          "unmet_chapter_numbers"
+          "chapter_requirement_counts"
         ],
         "properties": {
           "attempted_exercises": {
@@ -33292,15 +33315,8 @@
             "format": "int32",
             "description": "Attempted exercises an automatic completion requires. `None` when the module is completed\nmanually or sets no attempt threshold."
           },
-          "chapters_meeting_requirement": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Chapters with a per-chapter requirement the student meets; 0 for `overall` modules."
-          },
-          "chapters_with_requirement": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Chapters with a per-chapter requirement; 0 for `overall` modules."
+          "chapter_requirement_counts": {
+            "$ref": "#/components/schemas/ChapterRequirementCounts"
           },
           "completion": {
             "oneOf": [
@@ -33337,9 +33353,16 @@
             "type": "integer",
             "format": "int32"
           },
-          "requirement_scope": {
-            "$ref": "#/components/schemas/RequirementScope",
-            "description": "In `per_chapter` modules the absolute thresholds above are unset and the chapter counts apply."
+          "per_chapter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRequirements",
+                "description": "Set when the requirements count in every chapter with exercises, which leaves the absolute\nthresholds above unset."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "score_given": {
             "type": "number",
@@ -33369,14 +33392,6 @@
           },
           "uh_course_code": {
             "type": ["string", "null"]
-          },
-          "unmet_chapter_numbers": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "description": "Numbers of the chapters whose per-chapter requirement the student does not meet yet, in\nascending order."
           }
         }
       },
@@ -37002,11 +37017,6 @@
           }
         }
       },
-      "RequirementScope": {
-        "type": "string",
-        "description": "Whether a module's completion requirements count over the whole module or in every chapter.",
-        "enum": ["overall", "per_chapter"]
-      },
       "ResearchFormQuestionAnswer": {
         "type": "object",
         "required": [
@@ -39718,9 +39728,7 @@
           "course_module_order_number",
           "score_given",
           "completion_method",
-          "requirement_scope",
-          "chapters_meeting_requirement",
-          "chapters_with_requirement",
+          "chapter_requirement_counts",
           "chapters"
         ],
         "properties": {
@@ -39732,15 +39740,8 @@
             "type": ["integer", "null"],
             "format": "int32"
           },
-          "chapter_exercises_attempted_percentage_threshold": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "description": "1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it."
-          },
-          "chapter_points_percentage_threshold": {
-            "type": ["integer", "null"],
-            "format": "int32",
-            "description": "1-100; `None` unless `requirement_scope` is `per_chapter` and the module sets it. A chapter's\noverride replaces it in that chapter's `score_required`."
+          "chapter_requirement_counts": {
+            "$ref": "#/components/schemas/ChapterRequirementCounts"
           },
           "chapters": {
             "type": "array",
@@ -39748,16 +39749,6 @@
               "$ref": "#/components/schemas/ChapterProgress"
             },
             "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened. Without the chapters whose `opens_at` is in the future when only open chapters were\nasked for, though the counts above still include them."
-          },
-          "chapters_meeting_requirement": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Chapters of this module that have a per-chapter requirement the student meets."
-          },
-          "chapters_with_requirement": {
-            "type": "integer",
-            "format": "int32",
-            "description": "Chapters of this module that have a per-chapter requirement; 0 unless `requirement_scope`\nis `per_chapter`."
           },
           "completion_method": {
             "$ref": "#/components/schemas/CompletionMethod",
@@ -39774,9 +39765,16 @@
             "type": "integer",
             "format": "int32"
           },
-          "requirement_scope": {
-            "$ref": "#/components/schemas/RequirementScope",
-            "description": "Whether the requirements count over the whole module (the absolute thresholds above) or in\nevery chapter with exercises (the percentages below)."
+          "per_chapter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRequirements",
+                "description": "Set when the requirements count in every chapter with exercises instead of over the whole\nmodule, which leaves the thresholds above unset. A chapter's override replaces the points\npercentage in that chapter's `score_required`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "score_given": {
             "type": "number",

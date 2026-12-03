@@ -9,7 +9,6 @@ import { useTranslation } from "react-i18next"
 import { getCourseMaterialChapterExerciseProgress } from "@/generated/course-material-api/sdk.generated"
 import type { PageWithExercises } from "@/generated/course-material-api/types.generated"
 import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
-import { opensChaptersByPoints } from "@/hooks/course-material/useUserCourseProgress"
 import ExerciseBox from "@/shared-module/common/components/ExerciseList/ExerciseBox"
 import PageBox from "@/shared-module/common/components/ExerciseList/PageBox"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -42,7 +41,8 @@ const ChapterExerciseListGroupedByPage: React.FC<
   const lockingNotice =
     course?.chapter_locking_enabled !== true
       ? null
-      : opensChaptersByPoints(course) || chapterLockMessage?.reason === "closed_by_teacher"
+      : course?.chapters_open_by_points === true ||
+          chapterLockMessage?.reason === "closed_by_teacher"
         ? (chapterLockMessage?.text ?? null)
         : t("exercises-done-through-locking-notification")
   const getUserCourseInstanceChapterExercisesProgress = useQuery({

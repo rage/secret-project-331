@@ -17,7 +17,6 @@ import useTime from "@/hooks/course-material/useTime"
 import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import {
   chapterStandingsById,
-  opensChaptersByPoints,
   useUserCourseProgress,
 } from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme, headingFont, secondaryFont } from "@/shared-module/common/styles"
@@ -85,7 +84,7 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
     const lockStatuses = new Map<string, UserChapterLockingStatus>(
       (getUserLocks.data ?? []).map((status) => [status.chapter_id, status]),
     )
-    const opensByPoints = opensChaptersByPoints(course)
+    const opensByPoints = course?.chapters_open_by_points === true
     const chapterIds = new Set([...standings.keys(), ...lockStatuses.keys()])
     return new Map<string, ChapterCardProgress>(
       [...chapterIds].map((chapterId) => [

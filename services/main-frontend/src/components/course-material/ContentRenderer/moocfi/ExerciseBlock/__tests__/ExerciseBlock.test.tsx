@@ -38,8 +38,8 @@ const mockPostSubmission = jest.fn()
 const mockCourse: {
   id: string
   chapter_locking_enabled: boolean
-  chapter_unlock_rule: "lock_previous" | "points_in_previous"
-} = { id: "course-1", chapter_locking_enabled: false, chapter_unlock_rule: "lock_previous" }
+  chapters_open_by_points: boolean
+} = { id: "course-1", chapter_locking_enabled: false, chapters_open_by_points: false }
 
 jest.mock("@react-aria/live-announcer", () => ({ announce: jest.fn() }))
 
@@ -315,7 +315,7 @@ beforeEach(() => {
   mockFetchLocks.mockReset().mockResolvedValue([])
   mockPostSubmission.mockReset()
   mockCourse.chapter_locking_enabled = false
-  mockCourse.chapter_unlock_rule = "lock_previous"
+  mockCourse.chapters_open_by_points = false
   mockFetch.mockClear()
   global.fetch = mockFetch as unknown as typeof fetch
   jest.mocked(announce).mockClear()
@@ -786,7 +786,7 @@ const lockStatus = (status: string, lockedByTeacher: boolean) => ({
 describe("ExerciseBlock in a closed chapter", () => {
   it("says the exercise can be answered once a chapter that opens by points opens", async () => {
     mockCourse.chapter_locking_enabled = true
-    mockCourse.chapter_unlock_rule = "points_in_previous"
+    mockCourse.chapters_open_by_points = true
     mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
     renderLocked()
 
@@ -804,7 +804,7 @@ describe("ExerciseBlock in a closed chapter", () => {
 
   it("says the teacher closed the chapter", async () => {
     mockCourse.chapter_locking_enabled = true
-    mockCourse.chapter_unlock_rule = "points_in_previous"
+    mockCourse.chapters_open_by_points = true
     mockFetchLocks.mockResolvedValue([lockStatus("completed_and_locked", true)])
     renderLocked()
 

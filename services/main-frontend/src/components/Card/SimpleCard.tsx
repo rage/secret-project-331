@@ -12,6 +12,7 @@ import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { cardMaxWidth } from "@/shared-module/common/styles/constants"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { dateToString } from "@/shared-module/common/utils/time"
+import { formatPoints } from "@/utils/completionThresholds"
 
 import type { CardExtraProps } from "."
 import CardDeadlineOverlay, { cardTopBandStyle } from "./CardDeadlineOverlay"
@@ -106,7 +107,7 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
   notes,
   requirementBar,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   const shouldLink = url && (open || allowedToPreview)
   const formattedDeadline = deadline ? dateToString(deadline) : null
@@ -191,7 +192,8 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
                 backdrop-filter: blur(4px);
               `}
             >
-              {Math.round(points.awarded)} / {points.max}
+              {formatPoints(points.awarded, i18n.language)} /{" "}
+              {formatPoints(points.max, i18n.language)}
             </div>
           )}
         </div>

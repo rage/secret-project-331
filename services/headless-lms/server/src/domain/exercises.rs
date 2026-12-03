@@ -348,33 +348,35 @@ pub(crate) async fn enforce_chapter_locking(
         return Ok(());
     };
     let course_id = models::chapters::get_course_id(conn, chapter_id).await?;
-    if !models::user_chapter_locking_statuses::is_chapter_accessible(
-        conn, user_id, chapter_id, course_id,
+    let course = models::courses::get_course(conn, course_id).await?;
+    if !course.chapter_locking_enabled {
+        return Ok(());
+    }
+    let status = models::user_chapter_locking_statuses::get_or_init_status_row(
+        conn,
+        user_id,
+        chapter_id,
+        Some(course_id),
+        Some(true),
     )
-    .await?
-    {
-        let settled_status = settled_chapter_status(conn, user_id, chapter_id, course_id).await?;
-        if settled_status.as_ref().is_none_or(|s| {
-            s.status == models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet
-        }) {
-            let message = if settled_status.is_some_and(|s| s.locked_by_teacher) {
-                "Your teacher has closed this chapter for you."
-            } else {
-                match models::courses::get_course(conn, course_id)
-                    .await?
-                    .chapter_unlock_rule
-                {
-                    models::courses::ChapterUnlockRule::LockPrevious => {
-                        "Complete and lock the previous chapter to unlock exercises in this chapter."
-                    }
-                    models::courses::ChapterUnlockRule::PointsInPrevious => {
-                        "This chapter is not open yet. Get more points in the previous chapter to open it."
-                    }
+    .await?;
+    if status.as_ref().is_none_or(|s| {
+        s.status == models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet
+    }) {
+        let message = if status.is_some_and(|s| s.locked_by_teacher) {
+            "Your teacher has closed this chapter for you."
+        } else {
+            match course.chapter_unlock_rule {
+                models::courses::ChapterUnlockRule::LockPrevious => {
+                    "Complete and lock the previous chapter to unlock exercises in this chapter."
                 }
-            };
-            return Err(controller_err!(Forbidden, message.to_string())
-                .with_message_key(MessageKey::ChapterNotUnlockedYet));
-        }
+                models::courses::ChapterUnlockRule::PointsInPrevious => {
+                    "This chapter is not open yet. Get more points in the previous chapter to open it."
+                }
+            }
+        };
+        return Err(controller_err!(Forbidden, message.to_string())
+            .with_message_key(MessageKey::ChapterNotUnlockedYet));
     }
     if models::user_chapter_locking_statuses::is_chapter_exercises_locked(
         conn, user_id, chapter_id, course_id,
@@ -388,21 +390,6 @@ pub(crate) async fn enforce_chapter_locking(
         .with_message_key(MessageKey::ChapterCompletedAndLocked));
     }
     Ok(())
-}
-
-/// The user's status in the chapter once their stored statuses catch up with what the read paths
-/// derive: stored statuses lag when chapters, exercises or points requirements change.
-async fn settled_chapter_status(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    chapter_id: Uuid,
-    course_id: Uuid,
-) -> Result<Option<models::user_chapter_locking_statuses::UserChapterLockingStatus>, ControllerError>
-{
-    let statuses =
-        models::user_chapter_locking_statuses::get_or_init_all_for_course(conn, user_id, course_id)
-            .await?;
-    Ok(statuses.into_iter().find(|s| s.chapter_id == chapter_id))
 }
 
 /// Returns an error if the chapter's or exercise's deadline has passed.

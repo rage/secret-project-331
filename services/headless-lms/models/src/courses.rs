@@ -10,7 +10,7 @@ use crate::{
     },
     entity_history::{self, HistoryAuthor},
     error::missing_model_error,
-    library::chapter_unlocking::{self, ChapterUnlockSettings},
+    library::chapter_unlocking,
     library::entity_snapshots::{
         self, ContentEntityType, CourseAudienceSnapshot, CourseSettingsSnapshot,
     },
@@ -181,10 +181,13 @@ pub struct CourseMaterialCourse {
     pub course_material_ai_instructions: Option<bool>,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    /// Whether each chapter opens by the student's points in the one before it.
+    pub chapters_open_by_points: bool,
 }
 
 impl From<Course> for CourseMaterialCourse {
     fn from(course: Course) -> Self {
+        let chapters_open_by_points = crate::library::chapter_unlocking::opens_by_points(&course);
         CourseMaterialCourse {
             id: course.id,
             slug: course.slug,
@@ -209,6 +212,7 @@ impl From<Course> for CourseMaterialCourse {
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
+            chapters_open_by_points,
         }
     }
 }
@@ -1205,8 +1209,7 @@ pub struct CourseUpdate {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
-    /// Only meaningful when `chapter_locking_enabled` is on. Changing it runs the same checks and
-    /// opening of chapters as [`write_settings`].
+    /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
@@ -1312,14 +1315,21 @@ pub async fn update_course(
         course_id,
         HistoryAuthor::user(author_user_id),
         async move |tx| {
-            let live = load_settings(&mut *tx, course_id).await?;
-            write_settings(
+            chapter_unlocking::with_unlock_settings_change(
                 tx,
-                app_config,
-                &edit(&live),
-                &live,
-                can_change_chatbot,
-                &embeddings,
+                course_id,
+                async move |tx: &mut PgConnection| {
+                    let live = load_settings(&mut *tx, course_id).await?;
+                    write_settings(
+                        tx,
+                        app_config,
+                        &edit(&live),
+                        &live,
+                        can_change_chatbot,
+                        &embeddings,
+                    )
+                    .await
+                },
             )
             .await
         },
@@ -1339,37 +1349,9 @@ async fn load_settings(
 /// write, and the audiences that differ from `live`, the current settings. Embeddings of the
 /// changed name, description and audiences come from `embeddings` where it has them. Errors with
 /// `PreconditionFailed` if the snapshot is of another course, or if it changes `can_add_chatbot`
-/// and `can_change_chatbot` is false, and with `ChapterUnlockRefused` if it changes how chapters
-/// open into settings students could not meet (see
-/// [`crate::library::chapter_unlocking::apply_unlock_settings_change`], which also opens the
-/// chapters the change opens).
+/// and `can_change_chatbot` is false. A change to how chapters open needs
+/// [`chapter_unlocking::with_unlock_settings_change`] around it, as [`update_course`] has.
 pub async fn write_settings(
-    conn: &mut PgConnection,
-    app_config: &ApplicationConfiguration,
-    settings: &CourseSettingsSnapshot,
-    live: &CourseSettingsSnapshot,
-    can_change_chatbot: bool,
-    embeddings: &TextEmbeddings,
-) -> ModelResult<Course> {
-    let mut tx = conn.begin().await?;
-    let before = ChapterUnlockSettings::load(&mut tx, settings.course_id).await?;
-    let course = write_settings_without_unlocking(
-        &mut tx,
-        app_config,
-        settings,
-        live,
-        can_change_chatbot,
-        embeddings,
-    )
-    .await?;
-    chapter_unlocking::apply_unlock_settings_change(&mut tx, settings.course_id, &before).await?;
-    tx.commit().await?;
-    Ok(course)
-}
-
-/// [`write_settings`] without validating or applying a change to how chapters open, for a caller
-/// that writes more of the course in the same transaction and does that once at its end.
-pub(crate) async fn write_settings_without_unlocking(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
     settings: &CourseSettingsSnapshot,
@@ -1526,53 +1508,6 @@ pub struct ChapterUnlockConflict {
     pub exercise_name: String,
     pub chapter_number: i32,
     pub chapter_name: String,
-}
-
-/// The exercises that conflict with the course's points requirement for opening chapters: those
-/// with `teacher_reviews_answer_after_locking`, when the course locks chapters and either opens
-/// them by points or requires points in some chapter before it can be locked. Empty otherwise.
-pub async fn chapter_unlock_conflicts(
-    conn: &mut PgConnection,
-    course_id: Uuid,
-) -> ModelResult<Vec<ChapterUnlockConflict>> {
-    let conflicts = sqlx::query_as!(
-        ChapterUnlockConflict,
-        r#"
-SELECT e.id AS exercise_id,
-  e.name AS exercise_name,
-  c.chapter_number,
-  c.name AS chapter_name
-FROM exercises e
-  JOIN chapters c ON c.id = e.chapter_id
-  AND c.deleted_at IS NULL
-  JOIN courses co ON co.id = e.course_id
-WHERE e.course_id = $1
-  AND e.deleted_at IS NULL
-  AND e.teacher_reviews_answer_after_locking
-  AND co.chapter_locking_enabled
-  AND (
-    co.chapter_unlock_rule = 'points_in_previous'
-    OR EXISTS (
-      SELECT 1
-      FROM chapters rc
-        JOIN course_modules cm ON cm.id = rc.course_module_id
-      WHERE rc.course_id = $1
-        AND rc.deleted_at IS NULL
-        AND COALESCE(
-          rc.unlock_points_percentage_override,
-          cm.chapter_unlock_points_percentage
-        ) > 0
-    )
-  )
-ORDER BY c.chapter_number,
-  e.order_number,
-  e.name
-        "#,
-        course_id
-    )
-    .fetch_all(conn)
-    .await?;
-    Ok(conflicts)
 }
 
 /// Sets how chapters open, without recording history or opening any chapters. For seeding courses

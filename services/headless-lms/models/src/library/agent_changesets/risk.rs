@@ -465,9 +465,10 @@ impl Classifier<'_> {
     /// What opens chapters, and per-chapter completion overrides.
     fn classify_chapter_requirements(&mut self) {
         // Turning locking on or off is ChapterLockingToggled.
-        let locks_chapters = self.live.settings.chapter_locking_enabled
-            && self.staged.settings.chapter_locking_enabled;
-        if locks_chapters && self.activity.has_enrolled_students {
+        let unlock_changes_matter = self.live.settings.chapter_locking_enabled
+            && self.staged.settings.chapter_locking_enabled
+            && self.activity.has_enrolled_students;
+        if unlock_changes_matter {
             let course_id = self.live.course_id();
             if self.staged.settings.chapter_unlock_rule != self.live.settings.chapter_unlock_rule {
                 self.add(
@@ -504,8 +505,7 @@ impl Classifier<'_> {
             else {
                 continue;
             };
-            if locks_chapters
-                && self.activity.has_enrolled_students
+            if unlock_changes_matter
                 && staged_chapter.unlock_points_percentage_override
                     != live_chapter.unlock_points_percentage_override
             {

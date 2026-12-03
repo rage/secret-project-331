@@ -142,7 +142,11 @@ pub(super) fn optional_override(
     value: Option<&Value>,
     field: &str,
 ) -> Result<Option<i32>, EditError> {
-    crate::engine::course_settings::percentage(value.unwrap_or(&Value::Null), field, 0)
+    crate::engine::course_settings::percentage(
+        value.unwrap_or(&Value::Null),
+        field,
+        &headless_lms_models::course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE,
+    )
 }
 
 pub(super) fn optional_date(

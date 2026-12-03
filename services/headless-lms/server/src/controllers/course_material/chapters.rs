@@ -7,8 +7,6 @@ use utoipa::OpenApi;
 
 use crate::domain::authorization::authorize_access_to_course_material;
 use crate::prelude::*;
-use headless_lms_models::errors::MessageKey;
-use headless_lms_utils::numbers::f32_to_two_decimals;
 
 #[derive(OpenApi)]
 #[openapi(paths(
@@ -261,10 +259,9 @@ async fn lock_chapter(
         ));
     }
     if course.chapter_unlock_rule == models::courses::ChapterUnlockRule::PointsInPrevious {
-        return Err(ControllerError::new(
-            ControllerErrorType::BadRequest,
-            "Chapters in this course open by points and can't be marked as done.".to_string(),
-            None,
+        return Err(controller_err!(
+            BadRequest,
+            models::chapters::ChapterLockRefusal::OpensByPoints.message()
         ));
     }
 
@@ -331,28 +328,8 @@ async fn lock_chapter(
         }
     }
 
-    let standing = models::library::chapter_unlocking::get_user_chapter_standing(
-        &mut tx,
-        user.id,
-        *chapter_id,
-    )
-    .await?;
-    if let Some(standing) = standing.filter(|s| !s.meets_unlock_requirement())
-        && let (Some(percentage), Some(points_required)) = (
-            standing.unlock_points_percentage,
-            standing.unlock_points_required(),
-        )
-    {
-        return Err(controller_err!(
-            Forbidden,
-            format!(
-                "You can mark this chapter as done when you have at least {percentage}% of its points. That is {} points. You have {}.",
-                f32_to_two_decimals(points_required),
-                f32_to_two_decimals(standing.score_given),
-            )
-        )
-        .with_message_key(MessageKey::ChapterPointsRequirementNotMet));
-    }
+    crate::domain::chapters::ensure_chapter_can_be_locked(&mut tx, &course, user.id, *chapter_id)
+        .await?;
 
     models::chapters::move_chapter_exercises_to_manual_review(
         &mut tx,

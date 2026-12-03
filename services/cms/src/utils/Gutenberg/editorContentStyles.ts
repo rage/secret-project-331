@@ -141,7 +141,6 @@ body code:not(pre code) {
   border-radius: 4px;
   background: ${baseTheme.colors.clear[100]};
   color: ${baseTheme.colors.gray[500]};
-  font-family: ${monospaceFont};
   line-height: 1.75;
   white-space: pre;
 }

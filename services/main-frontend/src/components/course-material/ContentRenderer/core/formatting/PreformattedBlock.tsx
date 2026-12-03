@@ -10,12 +10,11 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { type ScrollOverflow, ScrollRegion } from "@/shared-module/components"
 import { fontSizeMapper, mobileFontSizeMapper } from "@/styles/course-material/fontSizeMapper"
-import { richTextToPlainText } from "@/utils/course-material/richTextToPlainText"
+import { firstLineForLabel } from "@/utils/course-material/firstLineForLabel"
 import { sanitizeCourseMaterialHtml } from "@/utils/course-material/sanitizeCourseMaterialHtml"
 
 import type { BlockRendererProps } from "../.."
-
-const MAX_LABEL_LINE_LENGTH = 60
+import { replaceBrTagsWithNewlines } from "./CodeBlock/utils"
 
 const frameStyles = css`
   position: relative;
@@ -62,20 +61,10 @@ const PreformattedBlock: React.FC<
   const { content, fontSize } = data.attributes
   const [overflow, setOverflow] = useState<ScrollOverflow>({ start: false, end: false })
 
-  // Names the box once it scrolls and becomes a tab stop; the first line tells several apart.
-  const firstLine =
-    richTextToPlainText((content ?? "").replaceAll(/<br\s*\/?>/gi, "\n"))
-      .split("\n")
-      .find((line) => line.trim() !== "")
-      ?.trim() ?? ""
-  const firstLineCodePoints = Array.from(firstLine)
+  // Names the box once it scrolls and becomes a tab stop.
+  const firstLine = firstLineForLabel(replaceBrTagsWithNewlines(content) ?? "")
   const regionLabel = firstLine
-    ? t("preformatted-text-starting-with", {
-        firstLine:
-          firstLineCodePoints.length > MAX_LABEL_LINE_LENGTH
-            ? `${firstLineCodePoints.slice(0, MAX_LABEL_LINE_LENGTH).join("")}…`
-            : firstLine,
-      })
+    ? t("preformatted-text-starting-with", { firstLine })
     : t("preformatted-text")
 
   return (

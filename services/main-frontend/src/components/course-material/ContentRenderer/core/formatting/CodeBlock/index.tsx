@@ -68,10 +68,12 @@ const CodeBlock: React.FC<React.PropsWithChildren<BlockRendererProps<CodeAttribu
     [processedContent],
   )
 
-  // Code can hold a `<` and a later `>`, so pick the line before markup is stripped.
-  const firstLine = firstLineForLabel(
-    cleanCode.split("\n").find((line) => line.trim() !== "") ?? "",
-  )
+  // Code can hold a `<` and a later `>`, so each line is cleaned on its own.
+  const firstLine =
+    cleanCode
+      .split("\n")
+      .map(firstLineForLabel)
+      .find((line) => line !== "") ?? ""
   const regionLabel = firstLine ? t("code-example-starting-with", { firstLine }) : t("code-example")
 
   const highlightedLinesSummary =

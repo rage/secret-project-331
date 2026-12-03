@@ -2,11 +2,21 @@
 
 import { useQuery } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration } from "date-fns"
+import { useTranslation } from "react-i18next"
 
 import Card from "@/components/Card"
+import { describeChapterCard } from "@/components/course-progress/chapterCardText"
+import {
+  CHAPTER_AVAILABILITY,
+  type ChapterAvailability,
+} from "@/components/course-progress/chapterRowText"
 import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRenderers"
 import { getCourseMaterialPageUrlPath } from "@/generated/course-material-api/sdk.generated"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
+import {
+  type ChapterStanding,
+  gatingChapterOf,
+} from "@/hooks/course-material/useUserCourseProgress"
 import Circle from "@/shared-module/common/img/card-defualt-bg/circle.svg"
 import Cross from "@/shared-module/common/img/card-defualt-bg/cross.svg"
 import DotCircle from "@/shared-module/common/img/card-defualt-bg/dot-circle.svg"
@@ -20,7 +30,13 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult } from "@/shared-module/components"
 import { coursePageRoute } from "@/utils/course-material/routing"
 
-import type { ChapterCardProgress } from "./chapterCardProgress"
+/** The student's standing that the chapter cards show; empty maps show none. */
+export interface ChapterCardStandings {
+  byChapterId: ReadonlyMap<string, ChapterStanding>
+  availabilityByChapterId: ReadonlyMap<string, ChapterAvailability>
+  /** For chapters missing from `availabilityByChapterId`. */
+  missingAvailability: ChapterAvailability
+}
 
 interface ChapterProps {
   now: Date
@@ -30,8 +46,7 @@ interface ChapterProps {
   organizationSlug: string
   previewable: boolean
   backgroundImage?: string | null
-  isLocked: boolean
-  progress: ChapterCardProgress | null
+  standings: ChapterCardStandings
 }
 
 const OPEN = "open"
@@ -57,9 +72,9 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
   organizationSlug,
   previewable,
   backgroundImage,
-  isLocked,
-  progress,
+  standings,
 }) => {
+  const { t, i18n } = useTranslation()
   const getChapterPageUrl = useQuery({
     queryKey: [`chapter-grid-chapter`, chapter.id, chapter.front_page_id, chapter.chapter_number],
     queryFn: () => {
@@ -103,13 +118,26 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             ? coursePageRoute(organizationSlug, courseSlug, chapterPageUrl)
             : undefined
 
-        const pointsData = (open || previewable) && progress?.points ? progress.points : undefined
+        const lockAvailability =
+          standings.availabilityByChapterId.get(chapter.id) ?? standings.missingAvailability
+        const availability =
+          lockAvailability === CHAPTER_AVAILABILITY.OPEN && !open && !previewable
+            ? CHAPTER_AVAILABILITY.NOT_OPEN
+            : lockAvailability
+        const badges = describeChapterCard(
+          chapter,
+          standings.byChapterId.get(chapter.id) ?? null,
+          availability,
+          gatingChapterOf(standings.byChapterId, chapter.id),
+          open || previewable,
+          t,
+          i18n.language,
+        )
 
         const cardBg = chapter.color !== null ? chapter.color : bg
         const cardBackgroundImage = backgroundImage
           ? backgroundImage
           : arr[chapter.chapter_number - 1]
-        const showLock = !open && !previewable
         const hasExerciseDeadlineOverrides = chapter.exercise_deadline_override_count > 0
         const exerciseDeadlinesMultiple = chapter.exercise_deadline_override_distinct_count > 1
 
@@ -125,11 +153,7 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             {...omitUndefined({ url })}
             {...omitUndefined({ bg: cardBg })}
             {...omitUndefined({ backgroundImage: cardBackgroundImage })}
-            {...omitUndefined({ points: pointsData })}
-            notes={progress?.notes ?? []}
-            requirementBar={progress?.requirementBar ?? null}
-            showLock={showLock}
-            isLocked={isLocked}
+            badges={badges}
             deadline={chapter.deadline ?? null}
             exerciseDeadline={
               hasExerciseDeadlineOverrides

@@ -204,6 +204,8 @@ pub struct ChapterProgress {
     pub chapter_id: Uuid,
     pub chapter_number: i32,
     pub chapter_name: String,
+    /// When the chapter opens to students; `None` when it opens with the course.
+    pub opens_at: Option<DateTime<Utc>>,
     pub score_given: f32,
     pub score_maximum: i32,
     /// Exercises the student has submitted or completed.
@@ -212,9 +214,13 @@ pub struct ChapterProgress {
     /// Points the module's per-chapter completion requirement asks of this chapter; `None` when
     /// the module counts overall or the chapter is exempt.
     pub score_required: Option<f32>,
+    /// The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+    pub score_required_percentage: Option<i32>,
     /// Exercises the per-chapter completion requirement asks the student to attempt; `None` when
     /// the module counts overall or the chapter is exempt.
     pub attempted_required: Option<i32>,
+    /// The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+    pub attempted_required_percentage: Option<i32>,
     /// Whether the student meets this chapter's per-chapter completion requirement; true when it
     /// has none.
     pub meets_requirement: bool,
@@ -967,6 +973,7 @@ impl ChapterProgress {
             chapter_id: standing.chapter_id,
             chapter_number: standing.chapter_number,
             chapter_name: standing.chapter_name.clone(),
+            opens_at: standing.opens_at,
             score_given: option_f32_to_f32_two_decimals_with_none_as_zero(Some(
                 standing.score_given,
             )),
@@ -974,7 +981,9 @@ impl ChapterProgress {
             attempted_exercises: standing.attempted_exercises,
             total_exercises: standing.total_exercises,
             score_required: standing.completion_points_required(),
+            score_required_percentage: standing.completion_points_percentage,
             attempted_required: standing.completion_exercises_attempted_required(),
+            attempted_required_percentage: standing.completion_exercises_attempted_percentage,
             meets_requirement: standing.meets_completion_requirements(),
             unlock_points_required: standing.unlock_points_required(),
             unlock_points_percentage: standing.unlock_points_percentage(),

@@ -937,6 +937,11 @@ export const zChapterProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  attempted_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   chapter_id: z.uuid(),
   chapter_name: z.string(),
   chapter_number: z
@@ -946,6 +951,7 @@ export const zChapterProgress = z.object({
   meets_requirement: z.boolean(),
   meets_unlock_requirement: z.boolean(),
   opens_after_chapter_id: z.uuid().nullish(),
+  opens_at: z.iso.datetime().nullish(),
   pending_review_count: z
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
@@ -956,6 +962,11 @@ export const zChapterProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   score_required: z.number().nullish(),
+  score_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   total_exercises: z
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })

@@ -5,26 +5,34 @@ import styled from "@emotion/styled"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import type { ChapterAvailability } from "@/components/course-progress/chapterRowText"
 import CircularProgress from "@/components/course-progress/CircularProgress"
 import PointsBreakdownButton from "@/components/course-progress/PointsBreakdownButton"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
 import ProgressBar from "@/components/course-progress/ProgressBar"
 import {
   describeProgress,
+  hasChapterRequirement,
   PROGRESS_UNIT,
   type ProgressMeasure,
   withoutEmptyThreshold,
 } from "@/components/course-progress/progressText"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
-import ChapterRequirementList from "./ChapterRequirementList"
+import ChapterProgressRows from "./ChapterProgressRows"
 import CompletionRequirementsTabulation from "./CompletionRequirementsTabulation"
 
 export interface CourseModuleProgressBarsProps {
   courseModuleProgress: UserCourseProgress
   /** `null` leaves out the button that lists every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
+  availabilityByChapterId: ReadonlyMap<string, ChapterAvailability>
+  /** For chapters missing from `availabilityByChapterId`. */
+  missingAvailability: ChapterAvailability
+  /** Every chapter in the course with exercises, by id. */
+  standings: ReadonlyMap<string, ChapterStanding>
 }
 
 const Wrapper = styled.div`
@@ -38,12 +46,22 @@ const TotalWrapper = styled.div`
   padding: 0.8rem 3rem 0 3rem;
 `
 
+const perChapterWrapperCss = css`
+  padding-inline: clamp(1rem, 6vw, 3rem);
+`
+
 /** One module's progress inside the course-material progress block's accordion. */
 const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
   courseModuleProgress,
   courseInstanceLocation,
+  availabilityByChapterId,
+  missingAvailability,
+  standings,
 }) => {
   const { t, i18n } = useTranslation()
+  const perChapter = courseModuleProgress.per_chapter ?? null
+  const showsChapterRows =
+    perChapter !== null && courseModuleProgress.chapters.some(hasChapterRequirement)
   const requiresExam = courseModuleProgress.completion_method === "by_exam"
   const points: ProgressMeasure = withoutEmptyThreshold({
     given: courseModuleProgress.score_given,
@@ -66,7 +84,7 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
 
   return (
     <>
-      <TotalWrapper>
+      <TotalWrapper className={showsChapterRows ? perChapterWrapperCss : undefined}>
         <div
           className={css`
             width: 100%;
@@ -76,26 +94,37 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
 
             /** Make sure the visualization does not make the page wider on mobile */
             max-width: 100%;
-            overflow: hidden;
+            /* The rows fit the width, and clipping would cut off the last row's toggletip. */
+            overflow: ${showsChapterRows ? "visible" : "hidden"};
           `}
         >
-          <ChapterRequirementList courseModuleProgress={courseModuleProgress} />
-          <CircularProgress
-            max={points.max}
-            {...omitUndefined({ required: points.required ?? undefined })}
-            given={points.given}
-            label={t("course-progress")}
-            valueText={pointsText.valueText}
-            explanations={pointsText.explanations}
-          />
-          <ProgressBar
-            exercisesAttempted={exercises.given}
-            exercisesTotal={exercises.max}
-            {...omitUndefined({ required: exercises.required ?? undefined })}
-            label={t("exercises-attempted")}
-            valueText={exercisesText.valueText}
-            explanations={exercisesText.explanations}
-          />
+          {showsChapterRows ? (
+            <ChapterProgressRows
+              courseModuleProgress={courseModuleProgress}
+              availabilityByChapterId={availabilityByChapterId}
+              missingAvailability={missingAvailability}
+              standings={standings}
+            />
+          ) : (
+            <>
+              <CircularProgress
+                max={points.max}
+                {...omitUndefined({ required: points.required ?? undefined })}
+                given={points.given}
+                label={t("course-progress")}
+                valueText={pointsText.valueText}
+                explanations={pointsText.explanations}
+              />
+              <ProgressBar
+                exercisesAttempted={exercises.given}
+                exercisesTotal={exercises.max}
+                {...omitUndefined({ required: exercises.required ?? undefined })}
+                label={t("exercises-attempted")}
+                valueText={exercisesText.valueText}
+                explanations={exercisesText.explanations}
+              />
+            </>
+          )}
           {courseInstanceLocation && (
             <PointsBreakdownButton
               scope={{
@@ -112,6 +141,7 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
         <CompletionRequirementsTabulation
           attemptedExercisesRequiredForCompletion={exercises.required}
           pointsRequiredForCompletion={points.required}
+          perChapter={perChapter}
           requiresExam={requiresExam}
         />
       </Wrapper>

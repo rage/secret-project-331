@@ -21,8 +21,12 @@ export class ChapterSelector {
   }
 
   public async clickChapterByTitle(title: string): Promise<void> {
-    // Chapter cards are named "Chapter N title"; this skips the "Previous: title" link.
+    // A card's heading is "Chapter N: title" and its link only the title; the heading skips the
+    // "Previous: title" link.
     const escaped = escapeForRegExp(title)
-    await this.page.getByRole("link", { name: new RegExp(`^Chapter \\d+ ${escaped}`) }).click()
+    await this.page
+      .getByRole("heading", { level: 3, name: new RegExp(`^Chapter \\d+: ${escaped}`) })
+      .getByRole("link")
+      .click()
   }
 }

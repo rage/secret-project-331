@@ -1,11 +1,7 @@
 import type { TFunction } from "i18next"
 
-import type {
-  ChapterProgress,
-  ChapterRequirements,
-} from "@/generated/course-material-api/types.generated"
-import { formatPoints, hasThreshold, meetsThreshold } from "@/utils/completionThresholds"
-import { formatPercent } from "@/utils/percent"
+import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
+import { formatPoints, hasThreshold } from "@/utils/completionThresholds"
 
 /** What a progress chart counts. */
 export type ProgressUnit = "points" | "exercises"
@@ -108,77 +104,3 @@ export function describeProgress(
 /** Whether the chapter has a per-chapter completion requirement in its module. */
 export const hasChapterRequirement = (chapter: ChapterProgress): boolean =>
   (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null
-
-/** Whether a student meets one chapter's per-chapter requirement, and what is left if not. */
-export interface ChapterRequirementStatus {
-  isMet: boolean
-  /** One sentence per unmet part, or the single "met" text. */
-  texts: string[]
-}
-
-export function describeChapterRequirement(
-  chapter: ChapterProgress,
-  t: TFunction,
-  locale: string | undefined,
-): ChapterRequirementStatus {
-  if (chapter.meets_requirement) {
-    return { isMet: true, texts: [t("chapter-requirement-met")] }
-  }
-  const format = (value: number) => formatPoints(value, locale)
-  const texts: string[] = []
-  const pointsRequired = chapter.score_required ?? null
-  if (pointsRequired !== null && !meetsThreshold(pointsRequired, chapter.score_given)) {
-    texts.push(
-      t("chapter-requirement-points-status", {
-        given: format(chapter.score_given),
-        maximum: format(chapter.score_maximum),
-        required: format(pointsRequired),
-        count: chapter.score_maximum,
-      }),
-    )
-  }
-  const attemptedRequired = chapter.attempted_required ?? null
-  if (attemptedRequired !== null && chapter.attempted_exercises < attemptedRequired) {
-    texts.push(
-      t("chapter-requirement-exercises-status", {
-        given: chapter.attempted_exercises,
-        maximum: chapter.total_exercises,
-        required: attemptedRequired,
-        count: chapter.total_exercises,
-      }),
-    )
-  }
-  return { isMet: false, texts }
-}
-
-/**
- * What a per-chapter module asks of every chapter, as one sentence; `null` when it sets no
- * percentage. `requiresExam` words it as exam eligibility.
- */
-export function describeModuleChapterRequirement(
-  perChapter: ChapterRequirements | null | undefined,
-  t: TFunction,
-  locale: string | undefined,
-  requiresExam: boolean,
-): string | null {
-  const pointsPercentage = perChapter?.points_percentage ?? null
-  const exercisesPercentage = perChapter?.exercises_attempted_percentage ?? null
-  const points = pointsPercentage === null ? null : formatPercent(pointsPercentage, locale)
-  const exercises = exercisesPercentage === null ? null : formatPercent(exercisesPercentage, locale)
-  if (points !== null && exercises !== null) {
-    return requiresExam
-      ? t("chapter-requirement-for-exam-both", { points, exercises })
-      : t("chapter-requirement-to-pass-both", { points, exercises })
-  }
-  if (points !== null) {
-    return requiresExam
-      ? t("chapter-requirement-for-exam-points", { points })
-      : t("chapter-requirement-to-pass-points", { points })
-  }
-  if (exercises !== null) {
-    return requiresExam
-      ? t("chapter-requirement-for-exam-exercises", { exercises })
-      : t("chapter-requirement-to-pass-exercises", { exercises })
-  }
-  return null
-}

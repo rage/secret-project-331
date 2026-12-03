@@ -1,11 +1,16 @@
 "use client"
 
 import { css } from "@emotion/css"
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import {
+  CHAPTER_AVAILABILITY,
+  type ChapterAvailability,
+} from "@/components/course-progress/chapterRowText"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import { chapterStandingsById } from "@/hooks/course-material/useUserCourseProgress"
 
 import CourseModuleProgressBars from "./CourseModuleProgressBars"
 import TempAccordionItem from "./TempAccordionItem"
@@ -14,14 +19,22 @@ export interface CourseProgressProps {
   userCourseProgress: UserCourseProgress[]
   /** `null` leaves out the buttons that list every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
+  availabilityByChapterId?: ReadonlyMap<string, ChapterAvailability>
+  /** For chapters missing from `availabilityByChapterId`; defaults to open. */
+  missingAvailability?: ChapterAvailability
 }
+
+const ALL_OPEN: ReadonlyMap<string, ChapterAvailability> = new Map()
 
 const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = ({
   userCourseProgress,
   courseInstanceLocation,
+  availabilityByChapterId = ALL_OPEN,
+  missingAvailability = CHAPTER_AVAILABILITY.OPEN,
 }) => {
   const [openedModule, setOpenedModule] = useState(0)
   const { t } = useTranslation()
+  const standings = useMemo(() => chapterStandingsById(userCourseProgress), [userCourseProgress])
 
   const handleAccordionToggle = (sourceId: number) => {
     setOpenedModule((prev) => (prev !== sourceId ? sourceId : -1))
@@ -53,6 +66,9 @@ const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = (
             <CourseModuleProgressBars
               courseModuleProgress={courseModuleProgress}
               courseInstanceLocation={courseInstanceLocation}
+              availabilityByChapterId={availabilityByChapterId}
+              missingAvailability={missingAvailability}
+              standings={standings}
             />
           </TempAccordionItem>
         ))}

@@ -57,6 +57,16 @@ async function expectChapterNotOpen(page: Page, url: string) {
   await expect(page.getByRole("button", { name: "Submit" })).toBeHidden()
 }
 
+/** The "Not open yet" badge on a chapter grid card, described by what opens the chapter. */
+function notOpenBadge(page: Page, chapterNumber: number) {
+  return page
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("heading", { level: 3, name: new RegExp(`^Chapter ${chapterNumber}:`) }),
+    })
+    .getByRole("button", { name: "Not open yet" })
+}
+
 async function setUnlockPercentage(page: Page, percentage: string, expectWarning: boolean) {
   const form = await editModule(page, POINTS_COURSE_ID, "Default module")
   await form
@@ -124,11 +134,9 @@ test.describe("Chapters that open by points", () => {
 
     await test.step("Below the requirement, chapter 2 says what opens it", async () => {
       await openCoursePage(student, POINTS_COURSE_URL)
-      await expect(
-        student.getByText(
-          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
-        ),
-      ).toBeVisible()
+      await expect(notOpenBadge(student, 2)).toHaveAccessibleDescription(
+        "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
+      )
       await expectChapterNotOpen(student, `${POINTS_COURSE_URL}/chapter-2/quiz`)
     })
 
@@ -283,11 +291,9 @@ test.describe("Chapters that open by points", () => {
       const newStudent = await newPage(browser, "student5@example.com")
       await answerQuiz(newStudent, `${POINTS_COURSE_URL}/chapter-1/exercise-1`, true)
       await openCoursePage(newStudent, POINTS_COURSE_URL)
-      await expect(
-        newStudent.getByText(
-          "Opens when you have at least 2 of the 4 points in chapter 1. You have 1.",
-        ),
-      ).toBeVisible()
+      await expect(notOpenBadge(newStudent, 2)).toHaveAccessibleDescription(
+        "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
+      )
       await expectChapterNotOpen(newStudent, `${POINTS_COURSE_URL}/chapter-2/quiz`)
       await newStudent.context().close()
     })

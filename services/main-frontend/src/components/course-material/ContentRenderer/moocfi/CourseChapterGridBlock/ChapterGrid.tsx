@@ -8,13 +8,14 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CHAPTER_GRID_SCROLLING_DESTINATION_CLASSNAME_DOES_NOT_AFFECT_STYLING } from "@/components/course-material/LandingPageHeroSection"
+import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { getCourseMaterialChapters } from "@/generated/course-material-api/sdk.generated"
-import type {
-  ChaptersWithStatus,
-  UserChapterLockingStatus,
-} from "@/generated/course-material-api/types.generated"
+import type { ChaptersWithStatus } from "@/generated/course-material-api/types.generated"
 import useTime from "@/hooks/course-material/useTime"
-import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import {
+  chapterAvailabilityById,
+  useUserChapterLocks,
+} from "@/hooks/course-material/useUserChapterLocks"
 import {
   chapterStandingsById,
   useUserCourseProgress,
@@ -26,7 +27,7 @@ import { QueryResult } from "@/shared-module/components"
 import { courseMaterialAtom } from "@/state/course-material"
 import { materialInstanceAtom } from "@/state/course-material/selectors"
 
-import { chapterCardProgress, type ChapterCardProgress } from "./chapterCardProgress"
+import type { ChapterCardStandings } from "./ChapterGridCard"
 import Grid from "./Grid"
 
 const COLORS_ARRAY = [
@@ -44,7 +45,7 @@ const COLORS_ARRAY = [
 ]
 
 const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ courseId }) => {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const now = useTime()
   const courseInstance = useAtomValue(materialInstanceAtom)
   const course = useAtomValue(courseMaterialAtom).course
@@ -58,48 +59,24 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
         },
       }),
   })
-  const getUserLocks = useUserChapterLocks(courseId)
+  const isLockingEnabled = course?.chapter_locking_enabled === true
+  const getUserLocks = useUserChapterLocks(isLockingEnabled ? courseId : null)
   const params = useParams<{ organizationSlug: string; courseSlug: string }>()
   const courseSlug = params?.courseSlug
   const organizationSlug = params?.organizationSlug
 
-  const lockedChapterIds = useMemo(() => {
-    if (!getUserLocks.data) {
-      return new Set<string>()
-    }
-
-    const locked = new Set<string>()
-
-    getUserLocks.data.forEach((status) => {
-      if (status.status === "completed_and_locked" || status.status === "not_unlocked_yet") {
-        locked.add(status.chapter_id)
-      }
-    })
-
-    return locked
-  }, [getUserLocks.data])
-
-  const progressByChapterId = useMemo(() => {
-    const standings = chapterStandingsById(getUserCourseProgress.data)
-    const lockStatuses = new Map<string, UserChapterLockingStatus>(
-      (getUserLocks.data ?? []).map((status) => [status.chapter_id, status]),
-    )
-    const opensByPoints = course?.chapters_open_by_points === true
-    const chapterIds = new Set([...standings.keys(), ...lockStatuses.keys()])
-    return new Map<string, ChapterCardProgress>(
-      [...chapterIds].map((chapterId) => [
-        chapterId,
-        chapterCardProgress(
-          chapterId,
-          standings,
-          lockStatuses.get(chapterId),
-          opensByPoints,
-          t,
-          i18n.language,
-        ),
-      ]),
-    )
-  }, [getUserCourseProgress.data, getUserLocks.data, course, t, i18n.language])
+  // Matches the progress block, so a card and its row agree on whether a chapter is open.
+  const standings = useMemo(
+    (): ChapterCardStandings => ({
+      byChapterId: chapterStandingsById(getUserCourseProgress.data),
+      availabilityByChapterId: chapterAvailabilityById(getUserLocks.data),
+      missingAvailability:
+        isLockingEnabled && getUserLocks.data
+          ? CHAPTER_AVAILABILITY.NOT_OPEN
+          : CHAPTER_AVAILABILITY.OPEN,
+    }),
+    [getUserCourseProgress.data, getUserLocks.data, isLockingEnabled],
+  )
 
   return (
     <div
@@ -184,8 +161,7 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
                         now={now}
                         organizationSlug={organizationSlug}
                         previewable={data.is_previewable}
-                        lockedChapterIds={lockedChapterIds}
-                        progressByChapterId={progressByChapterId}
+                        standings={standings}
                       />
                     </div>
                   )

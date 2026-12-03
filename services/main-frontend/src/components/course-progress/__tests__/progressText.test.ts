@@ -10,7 +10,7 @@ import {
   describeLockRequirement,
   describeUnlockHint,
 } from "../chapterOpeningText"
-import { describeChapterRequirement, describeModuleChapterRequirement } from "../progressText"
+import { chapterAvailability, describeChapterRow } from "../chapterRowText"
 
 // Intl separates a Finnish percent sign with a no-break space.
 const normalizeSpaces = (text: string) => text.replaceAll(" ", " ")
@@ -48,67 +48,6 @@ const chapter = (overrides: Partial<ChapterProgress> = {}): ChapterProgress => (
   ...overrides,
 })
 
-describe("describeChapterRequirement", () => {
-  it("says a met requirement in a few words", () => {
-    expect(describeChapterRequirement(chapter(), enT, "en")).toEqual({
-      isMet: true,
-      texts: ["Requirement met"],
-    })
-    expect(describeChapterRequirement(chapter(), fiT, "fi").texts).toEqual(["Vaatimus täyttyy"])
-  })
-
-  it("names only the unmet parts, with the numbers", () => {
-    const unmet = chapter({
-      meets_requirement: false,
-      score_given: 12,
-      score_maximum: 40,
-      score_required: 10,
-      attempted_exercises: 3,
-      total_exercises: 12,
-      attempted_required: 6,
-    })
-    expect(describeChapterRequirement(unmet, enT, "en").texts).toEqual([
-      "3 of 12 exercises attempted. 6 needed.",
-    ])
-    expect(describeChapterRequirement({ ...unmet, score_given: 4 }, fiT, "fi").texts).toEqual([
-      "4/40 pistettä. Vaaditaan 10.",
-      "Yritetty 3/12 tehtävää. Vaaditaan 6.",
-    ])
-  })
-})
-
-describe("describeModuleChapterRequirement", () => {
-  it("states the percentages for passing and for the exam", () => {
-    const both = { points_percentage: 25, exercises_attempted_percentage: 50 }
-    expect(describeModuleChapterRequirement(both, enT, "en", false)).toBe(
-      "To pass, you need at least 25% of the points and 50% of the exercises attempted in every chapter that has exercises.",
-    )
-    expect(
-      normalizeSpaces(
-        describeModuleChapterRequirement(
-          { ...both, exercises_attempted_percentage: null },
-          fiT,
-          "fi",
-          true,
-        ) ?? "",
-      ),
-    ).toBe(
-      "Pääset tenttiin, kun sinulla on vähintään 25 % pisteistä jokaisesta luvusta, jossa on tehtäviä.",
-    )
-  })
-
-  it("says nothing without percentages", () => {
-    expect(
-      describeModuleChapterRequirement(
-        { points_percentage: null, exercises_attempted_percentage: null },
-        enT,
-        "en",
-        false,
-      ),
-    ).toBeNull()
-  })
-})
-
 describe("chapter opening texts", () => {
   it("explains a closed chapter from the chapter that holds it back", () => {
     expect(describeChapterOpening(chapter(), enT, "en")).toBe(
@@ -121,10 +60,10 @@ describe("chapter opening texts", () => {
 
   it("has a short form for the chapter grid", () => {
     expect(describeChapterOpeningShort(chapter(), enT, "en")).toBe(
-      "Opens when you have at least 6 of the 24 points in chapter 2. You have 3.",
+      "Opens when you have 6 of the 24 points in chapter 2. You have 3.",
     )
     expect(describeChapterOpeningShort(chapter(), fiT, "fi")).toBe(
-      "Avautuu, kun sinulla on luvusta 2 vähintään 6 pistettä (24 pisteestä). Sinulla on nyt 3.",
+      "Avautuu, kun sinulla on 6 pistettä luvusta 2 (24 pisteestä). Sinulla on nyt 3.",
     )
   })
 
@@ -179,5 +118,177 @@ describe("chapter opening texts", () => {
         "en",
       ),
     ).toBeNull()
+  })
+})
+
+describe("describeChapterRow", () => {
+  const perChapter = chapter({
+    score_given: 7.5,
+    score_maximum: 12,
+    score_required: 8.4,
+    score_required_percentage: 70,
+    attempted_exercises: 4,
+    total_exercises: 5,
+    attempted_required: 4,
+    attempted_required_percentage: 80,
+    meets_requirement: false,
+    pending_review_count: 1,
+  })
+
+  it("says each count with 'of', never a slash", () => {
+    const row = describeChapterRow(perChapter, "open", null, false, enT, "en")
+    expect(row.points.srText).toBe("Points: 7.5 of 12.")
+    expect(row.exercises.srText).toBe("Exercises attempted: 4 of 5.")
+    expect(row.points.countSentence).toBe("7.5 of 12 points.")
+    expect(row.exercises.countSentence).toBe("4 of 5 exercises attempted.")
+    expect(
+      normalizeSpaces(describeChapterRow(perChapter, "open", null, false, fiT, "fi").points.srText),
+    ).toBe("Pisteet: 7,5, enintään 12.")
+  })
+
+  it("names what is missing and for which requirement", () => {
+    const row = describeChapterRow(perChapter, "open", null, false, enT, "en")
+    expect(row.stateText).toBe("0.9 more points")
+    expect(row.points.requirementSentence).toBe(
+      "0.9 more points to meet the 70% completion requirement.",
+    )
+    expect(row.exercises.requirementSentence).toBe("Meets the 80% completion requirement.")
+    expect(row.points.missingUntil).toBe(8.4)
+    expect(row.exercises.missingUntil).toBeNull()
+    expect(
+      describeChapterRow(perChapter, "open", null, true, enT, "en").points.requirementSentence,
+    ).toBe("0.9 more points to meet the 70% exam requirement.")
+  })
+
+  it("joins both missing measures in the state", () => {
+    const row = describeChapterRow(
+      {
+        ...perChapter,
+        score_given: 6,
+        score_maximum: 15,
+        score_required: 10.5,
+        attempted_exercises: 2,
+      },
+      "open",
+      null,
+      false,
+      enT,
+      "en",
+    )
+    expect(row.stateText).toBe("4.5 more points and 2 more exercises")
+  })
+
+  it("explains only the colors the row shows", () => {
+    expect(describeChapterRow(perChapter, "open", null, false, enT, "en").key).toEqual([
+      { part: "given", text: "you have" },
+      { part: "missing", text: "missing from the completion requirement" },
+      { part: "rest", text: "the rest of the chapter" },
+    ])
+    const full = { ...perChapter, score_given: 12, attempted_exercises: 5, meets_requirement: true }
+    expect(describeChapterRow(full, "open", null, false, enT, "en").key).toEqual([
+      { part: "given", text: "you have" },
+    ])
+  })
+
+  it("explains a review wait with an icon label and a sentence", () => {
+    expect(describeChapterRow(perChapter, "open", null, false, enT, "en").notes).toEqual([
+      {
+        kind: "pendingReview",
+        label: "1 answer waiting for review",
+        text: "1 answer waiting for review. Its points count once it has been reviewed.",
+      },
+    ])
+  })
+
+  it("grays a chapter that is not open and says what opens it", () => {
+    const gating = chapter({ chapter_number: 3, score_given: 3, unlock_points_required: 12 })
+    const row = describeChapterRow(
+      { ...perChapter, score_given: 0, attempted_exercises: 0, pending_review_count: 0 },
+      "notOpen",
+      gating,
+      false,
+      enT,
+      "en",
+    )
+    expect(row.stateText).toBe("Not open yet")
+    expect(row.points.missingUntil).toBeNull()
+    expect(row.key).toEqual([{ part: "grayRest", text: "the chapter is not open yet" }])
+    expect(row.notes).toEqual([
+      {
+        kind: "notOpen",
+        label: "Not open yet",
+        text: "Not open yet. Opens when you have 12 of the 24 points in chapter 3. You have 3.",
+      },
+    ])
+  })
+
+  it("grays a chapter the teacher closed", () => {
+    const row = describeChapterRow(
+      { ...perChapter, pending_review_count: 0 },
+      "closed",
+      null,
+      false,
+      enT,
+      "en",
+    )
+    expect(row.stateText).toBe("Closed by your teacher")
+    expect(row.key).toEqual([
+      { part: "grayGiven", text: "you have" },
+      { part: "grayRest", text: "the chapter is closed" },
+    ])
+    expect(row.notes).toEqual([
+      {
+        kind: "closed",
+        label: "Closed by your teacher",
+        text: "Closed by your teacher. You can't answer its exercises.",
+      },
+    ])
+  })
+
+  it("grays a chapter the student locked, like a closed one, with its own words", () => {
+    const row = describeChapterRow(
+      { ...perChapter, pending_review_count: 0 },
+      "locked",
+      null,
+      false,
+      enT,
+      "en",
+    )
+    expect(row.stateText).toBe("Locked by you")
+    expect(row.points.missingUntil).toBeNull()
+    expect(row.key).toEqual([
+      { part: "grayGiven", text: "you have" },
+      { part: "grayRest", text: "the chapter is locked" },
+    ])
+    expect(row.notes).toEqual([
+      {
+        kind: "locked",
+        label: "Locked by you",
+        text: "You locked this chapter. You can't answer its exercises anymore.",
+      },
+    ])
+  })
+
+  it("never says the requirement is met when the server says it is not", () => {
+    const row = describeChapterRow(
+      { ...perChapter, score_required: null, attempted_required: null, pending_review_count: 0 },
+      "open",
+      null,
+      false,
+      enT,
+      "en",
+    )
+    expect(row.stateText).toBe("Completion requirement not met")
+  })
+
+  it("treats a chapter as not open before its opening time and says when it opens", () => {
+    const now = new Date("2026-12-01T12:00:00Z")
+    const upcoming = { ...perChapter, opens_at: "2026-12-24T10:00:00Z", pending_review_count: 0 }
+    expect(chapterAvailability(upcoming, "open", now)).toBe("notOpen")
+    expect(chapterAvailability({ opens_at: "2026-11-01T10:00:00Z" }, "open", now)).toBe("open")
+    expect(chapterAvailability(upcoming, "closed", now)).toBe("closed")
+    expect(chapterAvailability(upcoming, "locked", now)).toBe("locked")
+    const [note] = describeChapterRow(upcoming, "notOpen", null, false, enT, "en").notes
+    expect(note?.text).toMatch(/^Not open yet\. Opens on December 24, 2026/)
   })
 })

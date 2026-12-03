@@ -1,0 +1,142 @@
+"use client"
+
+import { act, fireEvent, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+
+import { Toggletip } from "../src/components/Toggletip"
+import { renderUi } from "./testUtils"
+
+const renderTwo = () =>
+  renderUi(
+    <>
+      <Toggletip aria-label="About points" trigger="?">
+        <span id="points-sentence">7.5 of 12 points.</span>
+        <span aria-hidden="true">key</span>
+      </Toggletip>
+      <Toggletip aria-label="Not open yet" trigger="L" describedBy={null}>
+        Not open yet
+      </Toggletip>
+      <button type="button">Elsewhere</button>
+    </>,
+  )
+
+describe("Toggletip", () => {
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  test("is a collapsed button described by its content while closed", () => {
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(trigger).not.toHaveAttribute("aria-haspopup")
+    expect(trigger).toHaveAccessibleDescription("7.5 of 12 points.")
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+    expect(screen.getByText("7.5 of 12 points.")).not.toBeVisible()
+  })
+
+  test("renders its content right after the trigger, not in a portal", () => {
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    expect(trigger.nextElementSibling).toContainElement(screen.getByText("7.5 of 12 points."))
+  })
+
+  test("adds no description when the content repeats the name", () => {
+    renderTwo()
+    expect(screen.getByRole("button", { name: "Not open yet" })).not.toHaveAttribute(
+      "aria-describedby",
+    )
+  })
+
+  test("toggles on press", () => {
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByText("7.5 of 12 points.")).toBeVisible()
+    fireEvent.click(trigger)
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("opens on keyboard focus and closes when focus moves on", async () => {
+    const user = userEvent.setup()
+    renderTwo()
+    await user.tab()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    expect(trigger).toHaveFocus()
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+    await user.tab()
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("keeps a focus-opened toggletip open on the first Enter, then closes on the next", async () => {
+    const user = userEvent.setup()
+    renderTwo()
+    await user.tab()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    await user.keyboard("{Enter}")
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+    await user.keyboard("{Enter}")
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("closes on Escape pressed anywhere", () => {
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    fireEvent.click(trigger)
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("keeps only one open at a time", () => {
+    renderTwo()
+    const points = screen.getByRole("button", { name: "About points" })
+    const notOpen = screen.getByRole("button", { name: "Not open yet" })
+    fireEvent.click(points)
+    fireEvent.click(notOpen)
+    expect(points).toHaveAttribute("aria-expanded", "false")
+    expect(notOpen).toHaveAttribute("aria-expanded", "true")
+  })
+
+  test("opens on hover after a delay and lets the pointer move into it", () => {
+    jest.useFakeTimers()
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    fireEvent.mouseEnter(trigger)
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    act(() => {
+      jest.advanceTimersByTime(150)
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+
+    const content = screen.getByText("7.5 of 12 points.").parentElement as HTMLElement
+    fireEvent.mouseLeave(trigger)
+    act(() => {
+      jest.advanceTimersByTime(100)
+    })
+    fireEvent.mouseEnter(content)
+    act(() => {
+      jest.advanceTimersByTime(1000)
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+
+    fireEvent.mouseLeave(content)
+    act(() => {
+      jest.advanceTimersByTime(300)
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("stays open after a click even when the pointer leaves", () => {
+    jest.useFakeTimers()
+    renderTwo()
+    const trigger = screen.getByRole("button", { name: "About points" })
+    fireEvent.mouseEnter(trigger)
+    fireEvent.click(trigger)
+    fireEvent.mouseLeave(trigger)
+    act(() => {
+      jest.advanceTimersByTime(1000)
+    })
+    expect(trigger).toHaveAttribute("aria-expanded", "true")
+  })
+})

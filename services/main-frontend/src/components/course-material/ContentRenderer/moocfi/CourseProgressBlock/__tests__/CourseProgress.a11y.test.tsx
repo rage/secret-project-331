@@ -1,9 +1,13 @@
 "use client"
 
 import "@testing-library/jest-dom"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 
-import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterAvailability } from "@/components/course-progress/chapterRowText"
+import type {
+  ChapterProgress,
+  UserCourseProgress,
+} from "@/generated/course-material-api/types.generated"
 
 import CourseProgress from "../CourseProgress"
 
@@ -44,7 +48,7 @@ describe("CourseProgress", () => {
     expect(screen.getByRole("progressbar", { name: "exercises-attempted" })).toBeInTheDocument()
   })
 
-  it("explains each chart's colours behind its ? button", async () => {
+  it("explains each chart's colors behind its ? button", async () => {
     renderProgress()
     fireEvent.click(screen.getByRole("button", { name: "label-about-points-chart" }))
     const points = await screen.findByRole("list")
@@ -108,61 +112,191 @@ describe("CourseProgress", () => {
     expect(screen.queryByRole("heading", { name: /requirements/ })).not.toBeInTheDocument()
   })
 
-  it("lists each chapter's standing in a per-chapter module", () => {
-    renderProgress({
-      per_chapter: { points_percentage: 25 },
-      score_required: null,
-      attempted_exercises_required: null,
-      chapter_requirement_counts: { met: 1, total: 2, unmet_chapter_numbers: [2] },
-      chapters: [
-        {
-          chapter_id: "chapter-1",
-          chapter_name: "Basics",
-          chapter_number: 1,
-          score_given: 10,
-          score_maximum: 12,
-          attempted_exercises: 4,
-          total_exercises: 4,
-          score_required: 3,
-          attempted_required: null,
-          meets_requirement: true,
-          unlock_points_required: null,
-          meets_unlock_requirement: true,
-          opens_after_chapter_id: null,
-          pending_review_count: 0,
-        },
-        {
-          chapter_id: "chapter-2",
-          chapter_name: "Loops",
-          chapter_number: 2,
-          score_given: 1,
-          score_maximum: 12,
-          attempted_exercises: 1,
-          total_exercises: 4,
-          score_required: 3,
-          attempted_required: null,
-          meets_requirement: false,
-          unlock_points_required: null,
-          meets_unlock_requirement: true,
-          opens_after_chapter_id: null,
-          pending_review_count: 1,
-        },
-      ],
-    })
-    expect(
-      screen.getByRole("heading", { name: "chapter-requirement-headline" }),
-    ).toBeInTheDocument()
-    expect(screen.getByText("chapter-requirement-to-pass-points")).toBeInTheDocument()
-    const rows = screen.getAllByRole("listitem")
-    expect(rows).toHaveLength(2)
-    expect(rows[0]).toHaveTextContent("chapter-requirement-met")
-    expect(rows[1]).toHaveTextContent("chapter-requirement-points-status")
-    expect(rows[1]).toHaveTextContent("chapter-pending-reviews")
-    expect(screen.getByRole("progressbar", { name: "course-progress" })).toBeInTheDocument()
+  it("leaves out the chapter rows in modules that count overall", () => {
+    renderProgress()
+    expect(screen.queryByText("chapter-requirement-summary")).toBeNull()
+    expect(screen.queryByRole("button", { name: "label-about-chapter-progress" })).toBeNull()
+  })
+})
+
+const chapterProgress = (overrides: Partial<ChapterProgress>): ChapterProgress => ({
+  chapter_id: "chapter-1",
+  chapter_name: "Basics",
+  chapter_number: 1,
+  score_given: 10,
+  score_maximum: 12,
+  attempted_exercises: 4,
+  total_exercises: 4,
+  score_required: 3,
+  score_required_percentage: 25,
+  attempted_required: null,
+  attempted_required_percentage: null,
+  meets_requirement: true,
+  unlock_points_required: null,
+  meets_unlock_requirement: true,
+  opens_after_chapter_id: null,
+  pending_review_count: 0,
+  ...overrides,
+})
+
+const perChapterModule = (): Partial<UserCourseProgress> => ({
+  per_chapter: { points_percentage: 25, exercises_attempted_percentage: 50 },
+  score_required: null,
+  attempted_exercises_required: null,
+  chapter_requirement_counts: { met: 1, total: 3, unmet_chapter_numbers: [2, 3] },
+  chapters: [
+    chapterProgress({}),
+    chapterProgress({
+      chapter_id: "chapter-2",
+      chapter_name: "Loops",
+      chapter_number: 2,
+      score_given: 1,
+      meets_requirement: false,
+      pending_review_count: 1,
+    }),
+    chapterProgress({
+      chapter_id: "chapter-3",
+      chapter_name: "Functions",
+      chapter_number: 3,
+      score_given: 0,
+      attempted_exercises: 0,
+      meets_requirement: false,
+    }),
+  ],
+})
+
+const renderPerChapter = (
+  availability: [string, ChapterAvailability][] = [],
+  missingAvailability?: ChapterAvailability,
+) =>
+  render(
+    <CourseProgress
+      userCourseProgress={[moduleProgress(perChapterModule())]}
+      courseInstanceLocation={location}
+      availabilityByChapterId={new Map(availability)}
+      {...(missingAvailability ? { missingAvailability } : {})}
+    />,
+  )
+
+const aboutButton = (index: number): HTMLElement => {
+  const button = screen.getAllByRole("button", { name: "label-about-chapter-progress" })[index]
+  expect(button).toBeDefined()
+  return button as HTMLElement
+}
+
+describe("CourseProgress in a per-chapter module", () => {
+  it("replaces the donut and the exercises bar with one row per chapter", () => {
+    renderPerChapter()
+    expect(screen.queryByRole("progressbar")).toBeNull()
+    expect(screen.getByText("chapter-requirement-summary")).toBeInTheDocument()
+    const list = screen.getByRole("list")
+    expect(list.tagName).toBe("OL")
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3)
   })
 
-  it("leaves out the chapter list in modules that count overall", () => {
-    renderProgress()
-    expect(screen.queryByRole("heading", { name: "chapter-requirement-headline" })).toBeNull()
+  it("says each count as text and hides the bars and the slashed counts", () => {
+    const { container } = renderPerChapter()
+    expect(screen.getAllByText("chapter-row-points-sr")).toHaveLength(3)
+    expect(screen.getAllByText("chapter-row-exercises-sr")).toHaveLength(3)
+    for (const slashed of screen.getAllByText("progress-out-of-max")) {
+      expect(slashed.closest("[aria-hidden='true']")).not.toBeNull()
+    }
+    expect(container.querySelectorAll("[role='progressbar'], [role='meter']")).toHaveLength(0)
+  })
+
+  it("follows each chapter name with its state as text", () => {
+    renderPerChapter()
+    expect(screen.getAllByText("chapter-row-name-state")).toHaveLength(3)
+  })
+
+  it("names each ? by its chapter and describes it by the measures and notes", () => {
+    renderPerChapter()
+    const basics = aboutButton(0)
+    const loops = aboutButton(1)
+    expect(basics).toHaveAttribute("aria-expanded", "false")
+    expect(basics).toHaveAccessibleDescription(
+      "chapter-row-points-count chapter-row-requirement-met chapter-row-exercises-count",
+    )
+    expect(loops).toHaveAccessibleDescription(
+      "chapter-row-points-count chapter-row-points-missing chapter-row-exercises-count chapter-row-pending-reviews",
+    )
+  })
+
+  it("keeps the color key out of the description", () => {
+    renderPerChapter()
+    expect(aboutButton(1)).not.toHaveAccessibleDescription(/chapter-row-key/)
+  })
+
+  it("opens a row's explanation on press and closes it on Escape", () => {
+    renderPerChapter()
+    const basics = aboutButton(0)
+    fireEvent.click(basics)
+    expect(basics).toHaveAttribute("aria-expanded", "true")
+    // The accordion fades in from opacity 0, so toBeVisible cannot tell here.
+    expect(basics.nextElementSibling).not.toHaveAttribute("hidden")
+    fireEvent.keyDown(document.body, { key: "Escape" })
+    expect(basics).toHaveAttribute("aria-expanded", "false")
+  })
+
+  it("keeps one row's explanation open at a time", () => {
+    renderPerChapter()
+    const basics = aboutButton(0)
+    const loops = aboutButton(1)
+    fireEvent.click(basics)
+    fireEvent.click(loops)
+    expect(basics).toHaveAttribute("aria-expanded", "false")
+    expect(loops).toHaveAttribute("aria-expanded", "true")
+  })
+
+  it("makes each state icon a button named by its meaning", () => {
+    renderPerChapter([
+      ["chapter-3", "notOpen"],
+      ["chapter-1", "closed"],
+      ["chapter-2", "locked"],
+    ])
+    const pending = screen.getByRole("button", { name: "chapter-row-icon-pending-reviews" })
+    expect(pending).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(pending)
+    expect(pending).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByRole("button", { name: "chapter-status-not-open-yet" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "chapter-row-icon-closed" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "chapter-row-icon-locked" })).toBeInTheDocument()
+  })
+
+  it("treats chapters without a lock status as the missing availability", () => {
+    renderPerChapter([["chapter-1", "open"]], "notOpen")
+    expect(screen.getAllByRole("button", { name: "chapter-status-not-open-yet" })).toHaveLength(2)
+  })
+
+  it("falls back to the donut and the exercises bar when no chapter has a requirement", () => {
+    const chapters = (perChapterModule().chapters ?? []).map((chapter) => ({
+      ...chapter,
+      score_required: null,
+      attempted_required: null,
+    }))
+    render(
+      <CourseProgress
+        userCourseProgress={[moduleProgress({ ...perChapterModule(), chapters })]}
+        courseInstanceLocation={location}
+      />,
+    )
+    expect(screen.getByRole("progressbar", { name: "course-progress" })).toBeInTheDocument()
+    expect(screen.queryByText("chapter-requirement-summary")).toBeNull()
+  })
+
+  it("explains a gray row by why it is gray", () => {
+    renderPerChapter([["chapter-3", "notOpen"]])
+    const functions = aboutButton(2)
+    expect(functions).toHaveAccessibleDescription(/chapter-row-not-open/)
+    fireEvent.click(functions)
+    const content = functions.nextElementSibling as HTMLElement
+    expect(content).toHaveTextContent("chapter-row-key-not-open")
+    expect(content).not.toHaveTextContent("chapter-row-key-missing")
+  })
+
+  it("states the requirements as percentages of every chapter", () => {
+    renderPerChapter()
+    expect(screen.getByText("requirement-points-in-every-chapter")).toBeInTheDocument()
+    expect(screen.getByText("requirement-exercises-in-every-chapter")).toBeInTheDocument()
   })
 })

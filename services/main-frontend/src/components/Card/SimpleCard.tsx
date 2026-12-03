@@ -1,24 +1,21 @@
 "use client"
 
-import { css } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 import styled from "@emotion/styled"
-import { LockKeyhole } from "@vectopus/atlas-icons-react"
 import React from "react"
-import { useTranslation } from "react-i18next"
 
-import PseudoContentLink from "@/components/PseudoContentLink"
 import CardSVG from "@/shared-module/common/img/cardNext.svg"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { cardMaxWidth } from "@/shared-module/common/styles/constants"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { formatPoints } from "@/utils/completionThresholds"
 
 import type { CardExtraProps } from "."
 import CardDeadlineOverlay, { cardTopBandStyle } from "./CardDeadlineOverlay"
 import CardOpensText from "./CardOpensText"
 import CardOpensTextOverlay from "./CardOpenTextOverlay"
-import CardProgressNotes from "./CardProgressNotes"
+import ChapterCardBadges from "./ChapterCardBadges"
+import ChapterCardHeading, { chapterCardFrameCss, hoverFilterCss } from "./ChapterCardHeading"
 
 export interface BackgroundProps {
   bg: string | undefined
@@ -36,39 +33,45 @@ const StCardSvg = styled(CardSVG)`
   color: #fff;
 `
 
+const SURFACE_CLASS = "chapter-card-surface"
+
+/** The color sits on `::before`, behind the text, so the hover filter never touches the text. */
 const CardContentWrapper = styled.div`
   display: flex;
   height: 100%;
   text-align: left;
   flex-direction: column;
   overflow-wrap: break-word;
-  ${BackgroundStyles}
+  isolation: isolate;
 
-  &:hover {
-    filter: brightness(1.1) contrast(0.9);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    ${BackgroundStyles}
   }
+`
 
-  span.chapter-title {
-    display: block;
-    z-index: 20;
-    color: #fff;
-    font-weight: 500;
-    line-height: 110%;
-    font-size: 1.875rem;
+const chapterNumberCss = css`
+  display: block;
+  font-family: ${headingFont};
+  color: ${baseTheme.colors.clear[100]};
+  font-size: clamp(16px, 1em, 20px);
+  opacity: 0.9;
+  font-weight: 500;
+  line-height: 2.5em;
+`
 
-    ${respondToOrLarger.lg} {
-      font-size: clamp(28px, 2.7rem, 46px);
-    }
-  }
+const chapterTitleCss = css`
+  display: block;
+  color: #fff;
+  font-weight: 500;
+  line-height: 110%;
+  font-size: 1.875rem;
 
-  span.chapter-number {
-    color: ${baseTheme.colors.clear[100]};
-    font-size: clamp(16px, 1em, 20px);
-    opacity: 0.9;
-    z-index: 20;
-    font-weight: 500;
-    width: 50%;
-    line-height: 2.5em;
+  ${respondToOrLarger.lg} {
+    font-size: clamp(28px, 2.7rem, 46px);
   }
 `
 // oxlint-disable-next-line typescript/no-explicit-any
@@ -77,7 +80,7 @@ export const StyledSVG = (Image: any) => {
     <Image
       className={css`
         position: absolute;
-        z-index: 99;
+        z-index: -1;
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
@@ -98,17 +101,11 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
   backgroundImage,
   url,
   allowedToPreview,
-  points,
-  showLock,
-  isLocked,
   deadline,
   exerciseDeadline,
   exerciseDeadlinesMultiple,
-  notes,
-  requirementBar,
+  badges,
 }) => {
-  const { t, i18n } = useTranslation()
-
   const shouldLink = url && (open || allowedToPreview)
   const formattedDeadline = deadline ? dateToString(deadline) : null
   const formattedExerciseDeadline = exerciseDeadline ? dateToString(exerciseDeadline) : null
@@ -126,16 +123,17 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
 
   return (
     <div
-      className={css`
-        max-width: ${cardMaxWidth}rem;
-        border-radius: 1px;
-        position: relative;
-        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-        background: #48cfad;
-        aspect-ratio: 1/1;
-      `}
+      className={cx(
+        chapterCardFrameCss,
+        hoverFilterCss(`.${SURFACE_CLASS}::before`, "brightness(0.85) saturate(1.15)"),
+        css`
+          max-width: ${cardMaxWidth}rem;
+          background: #48cfad;
+          aspect-ratio: 1/1;
+        `,
+      )}
     >
-      <CardContentWrapper bg={bg}>
+      <CardContentWrapper bg={bg} className={SURFACE_CLASS}>
         {backgroundImage && StyledSVG(backgroundImage)}
         {hasDeadlines ? (
           <div className={topBandsWrapperStyle}>
@@ -152,73 +150,6 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
           </div>
         ) : (
           <CardOpensTextOverlay open={open} date={date} time={time} />
-        )}
-        <div
-          className={css`
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            z-index: 102;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-          `}
-        >
-          {isLocked && (
-            <div
-              className={css`
-                color: #fff;
-                background: rgba(0, 0, 0, 0.5);
-                padding: 0.5rem;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                backdrop-filter: blur(4px);
-              `}
-            >
-              <LockKeyhole size={20} />
-            </div>
-          )}
-          {points && (
-            <div
-              className={css`
-                background: rgba(0, 0, 0, 0.5);
-                color: #fff;
-                padding: 0.4rem 0.8rem;
-                border-radius: 0.5rem;
-                font-size: 0.875rem;
-                font-weight: 600;
-                backdrop-filter: blur(4px);
-              `}
-            >
-              {formatPoints(points.awarded, i18n.language)} /{" "}
-              {formatPoints(points.max, i18n.language)}
-            </div>
-          )}
-        </div>
-        {showLock && (
-          <div
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- decorative lock overlay div with aria-label; <img> needs a src
-            role="img"
-            aria-label={t("chapter-locked-message")}
-            className={css`
-              position: absolute;
-              top: 1rem;
-              left: 1rem;
-              z-index: 102;
-              color: #fff;
-              background: rgba(0, 0, 0, 0.5);
-              padding: 0.5rem;
-              border-radius: 50%;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              backdrop-filter: blur(4px);
-            `}
-          >
-            <LockKeyhole size={20} />
-          </div>
         )}
         {open && (
           <div
@@ -260,41 +191,18 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
                 margin-top: auto;
               `}
             >
-              {shouldLink ? (
-                <PseudoContentLink
-                  href={url}
-                  data-testid={chapterNumber ? `chapter-link-${chapterNumber}` : undefined}
-                >
-                  <span
-                    className={`${css`
-                      font-family: ${headingFont};
-                    `} chapter-number`}
-                  >
-                    {t("chapter-chapter-number", { number: chapterNumber })}
-                  </span>
-                  <span className="chapter-title">{title}</span>
-                </PseudoContentLink>
-              ) : (
-                <>
-                  <span
-                    className={`${css`
-                      font-family: ${headingFont};
-                    `} chapter-number`}
-                  >
-                    {t("chapter-chapter-number", { number: chapterNumber })}
-                  </span>
-                  <span className="chapter-title">{title}</span>
-                </>
-              )}
-              <CardProgressNotes
-                notes={notes ?? []}
-                requirementBar={requirementBar ?? null}
-                isOnColour
+              <ChapterCardHeading
+                chapterNumber={chapterNumber}
+                title={title}
+                url={shouldLink ? url : undefined}
+                numberClassName={chapterNumberCss}
+                titleClassName={chapterTitleCss}
               />
             </div>
           </div>
         </div>
       </CardContentWrapper>
+      {badges && <ChapterCardBadges text={badges} />}
     </div>
   )
 }

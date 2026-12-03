@@ -72,7 +72,7 @@ const CodeBlock: React.FC<React.PropsWithChildren<BlockRendererProps<CodeAttribu
   const firstLine =
     cleanCode
       .split("\n")
-      .map(firstLineForLabel)
+      .map((line) => firstLineForLabel(line))
       .find((line) => line !== "") ?? ""
   const regionLabel = firstLine ? t("code-example-starting-with", { firstLine }) : t("code-example")
 

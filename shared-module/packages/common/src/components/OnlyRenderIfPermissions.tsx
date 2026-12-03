@@ -36,7 +36,8 @@ const OnlyRenderIfPermissions: React.FC<React.PropsWithChildren<ComponentProps>>
       return postAuthAuthorize({ body: { action, resource } })
     },
     gcTime: 15 * 60 * 1000,
-    enabled: loginState.signedIn === true,
+    // Waits for the user so the key settles once: a key change unmounts the children and drops their state.
+    enabled: loginState.signedIn === true && !userInfo.isPending,
   })
 
   if (loginState.signedIn !== true || data.isLoading || data.isError || !data.data) {

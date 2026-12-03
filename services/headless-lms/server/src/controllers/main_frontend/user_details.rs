@@ -8,7 +8,7 @@ use utoipa::{OpenApi, ToSchema};
 
 use crate::{
     domain::{
-        authorization::{fetch_user_roles, is_permitted},
+        authorization::{authorize_with_fetched_list_of_roles, fetch_user_roles, is_permitted},
         user_info::UserInfoPayload,
     },
     prelude::*,
@@ -213,14 +213,14 @@ pub async fn search_users_exact(
 ) -> ControllerResult<web::Json<Vec<UserDetail>>> {
     let mut conn = pool.acquire().await?;
 
-    let token = authorize(
+    let roles = fetch_user_roles(&mut conn, Some(user.id)).await?;
+    let token = authorize_with_fetched_list_of_roles(
         &mut conn,
         Act::ViewUserProgressOrDetails,
-        Some(user.id),
         Res::GlobalPermissions,
+        &roles,
     )
     .await?;
-    let roles = fetch_user_roles(&mut conn, Some(user.id)).await?;
     let can_see_student_numbers = is_permitted(
         &mut conn,
         Act::ViewAndManageCreditRegistrations,

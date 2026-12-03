@@ -80,8 +80,12 @@ const SearchUsersPage: React.FC = () => {
   const hasActiveSearch = searchQuery !== ""
   const isTooShort = isSearchTermTooShort(searchQuery)
   const liveRegionMessage = useSearchUsersLiveRegion({ searchQuery, isTooShort, state })
+  // Asked once both searches have answered, rather than again as each one adds rows.
+  const hasSettledRows = state.previous !== null || state.resultCount !== null
   const studentNumbers = useStudentNumbers(
-    resultRows(state).flatMap((row) => (row.kind === "user" ? [row.user.user_id] : [])),
+    hasSettledRows
+      ? resultRows(state).flatMap((row) => (row.kind === "user" ? [row.user.user_id] : []))
+      : [],
   )
   const canSeeStudentNumbers = useCanSeeStudentNumbers()
 

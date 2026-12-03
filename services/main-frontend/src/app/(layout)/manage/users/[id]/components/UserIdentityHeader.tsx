@@ -36,7 +36,7 @@ export interface UserIdentityHeaderProps {
   userId: string
   userDetails: UserDetail | null
   userDetailsNotFound: boolean
-  /** Null when there is nothing the viewer may see about one; see `studentNumberFrom`. */
+  /** Null hides the row: nothing is known about a number, or the viewer may not see one. */
   studentNumber: StudentNumberState | null
 }
 

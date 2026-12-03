@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query"
-import { useMemo } from "react"
 
 import { getUserStudentNumbers } from "@/generated/api/sdk.generated"
 import type { UserStudentNumber } from "@/generated/api/types.generated"
@@ -12,6 +11,10 @@ const VIEW_STUDENT_NUMBERS: ActionOnResource[] = [
     resource: { type: "global_permissions" },
   },
 ]
+
+/** Module scope keeps the reference stable, so `select` runs only when the data changes. */
+const byUserId = (links: UserStudentNumber[]): Map<string, UserStudentNumber> =>
+  new Map(links.map((link) => [link.user_id, link]))
 
 /** Whether the viewer holds the global permission to see student numbers. False while loading. */
 export const useCanSeeStudentNumbers = (): boolean =>
@@ -33,15 +36,10 @@ const useStudentNumbers = (userIds: string[]): Map<string, UserStudentNumber> | 
     queryKey: ["user-student-numbers", sortedUserIds],
     queryFn: ({ signal }) => getUserStudentNumbers({ body: { user_ids: sortedUserIds }, signal }),
     enabled: canSeeStudentNumbers && sortedUserIds.length > 0,
+    select: byUserId,
   })
 
-  return useMemo(
-    () =>
-      canSeeStudentNumbers && query.data
-        ? new Map(query.data.map((link) => [link.user_id, link]))
-        : null,
-    [canSeeStudentNumbers, query.data],
-  )
+  return canSeeStudentNumbers ? (query.data ?? null) : null
 }
 
 export default useStudentNumbers

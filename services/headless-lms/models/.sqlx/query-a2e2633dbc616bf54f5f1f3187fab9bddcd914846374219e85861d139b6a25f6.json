@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT cr.id,\n  (\n    SELECT MIN(c.course_code)\n    FROM credit_registration_sisu_code_checks c\n    WHERE c.user_id = cr.user_id\n      AND c.deleted_at IS NULL\n      AND c.attained_at IS NOT NULL\n      AND c.course_code IN (\n        SELECT UPPER(TRIM(equivalent))\n        FROM UNNEST(code.equivalent_course_codes) AS equivalent\n      )\n  ) AS held_course_code,\n  refused.course_code AS \"refused_course_code?\",\n  refused.refusal_code AS \"refusal_code?: CreditRegistrationErrorCode\",\n  EXISTS (\n    SELECT 1\n    FROM UNNEST(code.equivalent_course_codes) AS equivalent\n    WHERE NOT EXISTS (\n        SELECT 1\n        FROM credit_registration_sisu_code_checks c\n        WHERE c.user_id = cr.user_id\n          AND c.deleted_at IS NULL\n          AND c.course_code = UPPER(TRIM(equivalent))\n          AND c.checked_at > now() - $2::interval\n          AND (\n            c.refusal_code IS NULL\n            OR c.checked_at >= cr.state_entered_at\n          )\n      )\n  ) AS \"has_unchecked!\"\nFROM credit_registrations cr\n  JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id\n  LEFT JOIN LATERAL (\n    SELECT c.course_code,\n      c.refusal_code\n    FROM credit_registration_sisu_code_checks c\n    WHERE c.user_id = cr.user_id\n      AND c.deleted_at IS NULL\n      AND c.refusal_code IS NOT NULL\n      AND c.checked_at > now() - $2::interval\n      AND c.checked_at >= cr.state_entered_at\n      AND c.course_code IN (\n        SELECT UPPER(TRIM(equivalent))\n        FROM UNNEST(code.equivalent_course_codes) AS equivalent\n      )\n    ORDER BY c.course_code\n    LIMIT 1\n  ) refused ON TRUE\nWHERE cr.id = ANY($1)\n  AND cardinality(code.equivalent_course_codes) > 0\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "held_course_code",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "refused_course_code?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_sisu_code_checks",
+            "name": "course_code"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "refusal_code?: CreditRegistrationErrorCode",
+        "type_info": {
+          "Custom": {
+            "name": "credit_registration_error_code",
+            "kind": {
+              "Enum": [
+                "person_not_found",
+                "course_code_not_found",
+                "enrolment_not_found",
+                "enrolment_not_accepted",
+                "invalid_grade_for_grade_scale",
+                "grade_scale_mismatch",
+                "course_not_allowed",
+                "invalid_credits",
+                "study_right_not_valid",
+                "sisu_validation_failed",
+                "sisu_timeout",
+                "service_temporarily_unavailable",
+                "misregistered",
+                "not_registered",
+                "unauthorized",
+                "malformed_request",
+                "transport_error",
+                "unexpected_response",
+                "no_grade_scale_mapping",
+                "missing_uh_course_code",
+                "missing_ects_credits",
+                "retry_window_expired",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "credit_registration_sisu_code_checks",
+            "name": "refusal_code"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "has_unchecked!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Interval"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "a2e2633dbc616bf54f5f1f3187fab9bddcd914846374219e85861d139b6a25f6"
+}

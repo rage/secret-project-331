@@ -18,7 +18,7 @@ use headless_lms_models::library::credit_registration::enrolment_selection::{
     EnrolmentCriteria, select_enrolment,
 };
 use headless_lms_models::library::credit_registration::outcomes::{
-    missing_context, unanswered_item_outcome,
+    equivalent_code_refused, missing_context, unanswered_item_outcome,
 };
 use headless_lms_models::library::credit_registration::submission_context::{
     SubmissionContext, get_submission_contexts,
@@ -97,6 +97,19 @@ impl RegistryBatchFlow for ResolveEnrolments {
                 continue;
             }
             let holding = holdings.get(&row.id);
+            if let Some(EquivalentHolding::Refused { course_code, code }) = holding {
+                warn!(
+                    credit_registration_id = %row.id,
+                    course_code,
+                    error_code = ?code,
+                    "Sisu refused to look up an equivalent course code"
+                );
+                let claim = ClaimedRegistration::left_in_place(row);
+                let applied =
+                    write_unasked_move(conn, &claim, equivalent_code_refused(*code)).await?;
+                prepared.record_applied(claim.id(), applied);
+                continue;
+            }
             if context.student_number.is_some() && holding == Some(&EquivalentHolding::Unchecked) {
                 debug!(
                     credit_registration_id = %row.id,

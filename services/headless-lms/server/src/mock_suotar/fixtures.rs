@@ -91,8 +91,9 @@ pub const MOOCFI_GRADED_COURSE_SLUG: &str = "credit-registration-moocfi-graded";
 pub const CRS_MOOCFI_101: &str = "CRS-MOOCFI-101";
 pub const CRS_MOOCFI_TIER_2: &str = "CRS-MOOCFI-202";
 pub const CRS_MOOCFI_TIER_3: &str = "CRS-MOOCFI-303";
-/// An older course code that counts as [`CRS_MOOCFI_TIER_2`].
-pub const CRS_MOOCFI_TIER_2_OLD: &str = "CRS-MOOCFI-OLD-202";
+/// An older course code that counts as [`CRS_MOOCFI_TIER_2`]. Lower case like Sisu's Open
+/// University codes (`AYTKT21028en`), which Sisu only finds spelled as configured.
+pub const CRS_MOOCFI_TIER_2_OLD: &str = "CRS-MOOCFI-OLD-202en";
 pub const CRS_MOOCFI_PAUSED_101: &str = "CRS-MOOCFI-PAUSED-101";
 pub const CRS_MOOCFI_GRADED_101: &str = "CRS-MOOCFI-GRADED-101";
 

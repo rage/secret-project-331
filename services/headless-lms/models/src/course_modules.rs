@@ -1251,13 +1251,11 @@ pub struct CourseModuleCompletionSetup {
     pub name: Option<String>,
     pub order_number: i32,
     pub completion_method: CompletionMethod,
-    /// Stored for every method, but only meaningful for those [`CompletionPolicy::requirements`]
-    /// returns thresholds for.
+    /// Set only for whole-module requirements of the by-requirements and by-exam methods.
     pub automatic_completion_number_of_points_treshold: Option<i32>,
     pub automatic_completion_number_of_exercises_attempted_treshold: Option<i32>,
     pub requirement_scope: RequirementScope,
-    /// Stored for every method, but only meaningful for per-chapter modules whose method has
-    /// thresholds.
+    /// Set only for per-chapter requirements of the by-requirements and by-exam methods.
     pub chapter_points_percentage_threshold: Option<i32>,
     pub chapter_exercises_attempted_percentage_threshold: Option<i32>,
     pub chapter_unlock_points_percentage: Option<i32>,

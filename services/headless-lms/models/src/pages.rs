@@ -4919,12 +4919,9 @@ pub async fn reorder_pages(
         &mut tx,
         course_id,
         async |tx: &mut PgConnection| -> ModelResult<()> {
-
-            // Now update each page to its corrected order_number, using the normalized pages
             for page in normalized_pages {
                 if let Some(matching_db_page) = db_pages.iter().find(|p| p.id == page.id) {
                     if matching_db_page.chapter_id == page.chapter_id {
-                        // Chapter not changing - just set the corrected order number
                         sqlx::query!(
                             "UPDATE pages SET order_number = $2 WHERE id = $1",
                             page.id,

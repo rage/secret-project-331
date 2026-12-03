@@ -21285,7 +21285,7 @@
           "pending_review_count": {
             "type": "integer",
             "format": "int32",
-            "description": "Answers in this chapter whose points wait for a peer, self or teacher review."
+            "description": "Answers in this chapter whose points wait for other students' peer reviews or a\nteacher's grading."
           },
           "score_given": {
             "type": "number",
@@ -39693,7 +39693,7 @@
           "pending_review_count": {
             "type": "integer",
             "format": "int32",
-            "description": "Answers in the chapter whose points wait for a peer, self or teacher review."
+            "description": "Answers in the chapter whose points wait for other students' peer reviews or a\nteacher's grading."
           },
           "unlock_points_required": {
             "type": ["number", "null"],

@@ -52,7 +52,8 @@ export type ChapterLockPreview = {
    */
   meets_points_requirement: boolean
   /**
-   * Answers in the chapter whose points wait for a peer, self or teacher review.
+   * Answers in the chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
    */
   pending_review_count: number
   points_given: number
@@ -124,7 +125,8 @@ export type ChapterProgress = {
    */
   opens_at?: string | null
   /**
-   * Answers in this chapter whose points wait for a peer, self or teacher review.
+   * Answers in this chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
    */
   pending_review_count: number
   score_given: number

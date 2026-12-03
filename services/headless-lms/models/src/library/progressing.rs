@@ -384,7 +384,7 @@ async fn check_completion_requirements(
     course_id: Uuid,
 ) -> ModelResult<RequirementsCheck> {
     if requirements.per_chapter.is_some() {
-        let unmet_chapters: Vec<_> = user_exercise_states::get_user_chapter_standings(
+        let counted_chapters: Vec<_> = user_exercise_states::get_user_chapter_standings(
             conn,
             &[course_id],
             &[user_id],
@@ -392,10 +392,16 @@ async fn check_completion_requirements(
         )
         .await?
         .into_iter()
-        .filter(|chapter| !chapter.meets_completion_requirements())
+        .filter(|chapter| chapter.has_completion_requirement())
         .collect();
+        // A module with no counted chapter would otherwise complete with zero points.
+        let has_counted_chapters = !counted_chapters.is_empty();
+        let unmet_chapters: Vec<_> = counted_chapters
+            .into_iter()
+            .filter(|chapter| !chapter.meets_completion_requirements())
+            .collect();
         return Ok(RequirementsCheck {
-            is_met: unmet_chapters.is_empty(),
+            is_met: has_counted_chapters && unmet_chapters.is_empty(),
             unmet_chapters,
         });
     }
@@ -1462,6 +1468,73 @@ mod tests {
             .unwrap();
             assert!(
                 check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                    .await
+                    .unwrap()
+                    .is_met
+            );
+        }
+
+        #[tokio::test]
+        async fn a_module_without_counted_chapters_is_not_met() {
+            insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+            let requirements = CompletionRequirements {
+                course_module_id: course_module.id,
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: None,
+                per_chapter: Some(ChapterRequirements {
+                    points_percentage: Some(50),
+                    exercises_attempted_percentage: None,
+                }),
+            };
+            course_modules::update_completion_policy(
+                tx.as_mut(),
+                course_module.id,
+                &CompletionPolicy::ByRequirements(requirements.clone()),
+                ExamRequirement::None,
+            )
+            .await
+            .unwrap();
+            assert!(
+                !check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                    .await
+                    .unwrap()
+                    .is_met
+            );
+
+            let (exempt_chapter, exempt_page) = content_management::create_new_chapter(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &NewChapter {
+                    name: "exempt chapter".to_string(),
+                    color: None,
+                    course_id: course,
+                    chapter_number: 2,
+                    front_page_id: None,
+                    opens_at: None,
+                    deadline: None,
+                    course_module_id: Some(course_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: Some(0),
+                },
+                user,
+                |_, _, _, _| unimplemented!(),
+                |_| unimplemented!(),
+            )
+            .await
+            .unwrap();
+            crate::exercises::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                course,
+                "",
+                exempt_page.id,
+                exempt_chapter.id,
+                0,
+            )
+            .await
+            .unwrap();
+            assert!(
+                !check_completion_requirements(tx.as_mut(), user, &requirements, course)
                     .await
                     .unwrap()
                     .is_met

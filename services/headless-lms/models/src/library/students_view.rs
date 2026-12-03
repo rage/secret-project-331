@@ -529,7 +529,8 @@ pub struct UserChapterRequirementStatus {
     /// The chapter whose `unlock_points_required` keeps this one closed until met. Set only when
     /// the course opens chapters by points.
     pub opens_after_chapter_id: Option<Uuid>,
-    /// Answers in the chapter whose points wait for a peer, self or teacher review.
+    /// Answers in the chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
     pub pending_review_count: i32,
 }
 

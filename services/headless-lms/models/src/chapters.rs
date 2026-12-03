@@ -1049,7 +1049,8 @@ pub struct ChapterLockPreview {
     pub points_required_percentage: Option<i32>,
     /// Whether the student has `points_required`; true when nothing is required.
     pub meets_points_requirement: bool,
-    /// Answers in the chapter whose points wait for a peer, self or teacher review.
+    /// Answers in the chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
     pub pending_review_count: i32,
 }
 

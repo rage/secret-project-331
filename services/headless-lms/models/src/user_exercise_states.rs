@@ -235,7 +235,8 @@ pub struct ChapterProgress {
     /// The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
     /// when the course opens chapters by points.
     pub opens_after_chapter_id: Option<Uuid>,
-    /// Answers in this chapter whose points wait for a peer, self or teacher review.
+    /// Answers in this chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
     pub pending_review_count: i32,
 }
 
@@ -521,6 +522,7 @@ WITH chapter_totals AS (
     SUM(e.score_maximum)::integer AS score_maximum
   FROM chapters c
     JOIN course_modules cm ON cm.id = c.course_module_id
+    AND cm.deleted_at IS NULL
     JOIN exercises e ON e.chapter_id = c.id
     AND e.deleted_at IS NULL
   WHERE c.course_id = ANY($1)
@@ -1429,8 +1431,9 @@ SELECT EXISTS (
     Ok(pending_manual_reviews)
 }
 
-/// The user's answers in each chapter of the course whose points wait for a peer, self or teacher
-/// review, by chapter id; chapters with none are left out.
+/// The user's answers in each chapter of the course whose points wait for other students' peer
+/// reviews or a teacher's grading, by chapter id; chapters with none are left out. Answers still
+/// waiting for the student's own peer or self reviews are not counted.
 pub async fn count_pending_reviews_by_chapter(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -1462,8 +1465,6 @@ WHERE ues.user_id = ANY($1)
   AND ues.course_id = $2
   AND e.chapter_id IS NOT NULL
   AND ues.reviewing_stage IN (
-    'peer_review',
-    'self_review',
     'waiting_for_peer_reviews',
     'waiting_for_manual_grading'
   )
@@ -2547,5 +2548,44 @@ mod tests {
             .await
             .unwrap();
         assert!(has_pending);
+    }
+
+    #[tokio::test]
+    async fn pending_review_counts_only_answers_waiting_for_others() {
+        insert_data!(
+            :tx,
+            :user,
+            :org,
+            :course,
+            instance: _instance,
+            :course_module,
+            chapter: chapter_id,
+            page: _page_id,
+            exercise: exercise_id
+        );
+        get_or_create_user_exercise_state(tx.as_mut(), user, exercise_id, Some(course), None)
+            .await
+            .unwrap();
+
+        for (stage, expected) in [
+            (ReviewingStage::PeerReview, None),
+            (ReviewingStage::SelfReview, None),
+            (ReviewingStage::WaitingForPeerReviews, Some(1)),
+            (ReviewingStage::WaitingForManualGrading, Some(1)),
+        ] {
+            update_reviewing_stage(
+                tx.as_mut(),
+                user,
+                CourseOrExamId::Course(course),
+                exercise_id,
+                stage,
+            )
+            .await
+            .unwrap();
+            let counts = count_pending_reviews_by_chapter(tx.as_mut(), user, course)
+                .await
+                .unwrap();
+            assert_eq!(counts.get(&chapter_id).copied(), expected, "{stage:?}");
+        }
     }
 }

@@ -49,7 +49,7 @@ pub async fn get_or_init_status_row(
     if let Some(row) = &stored
         && (row.status != ChapterLockingStatus::NotUnlockedYet
             || row.locked_by_teacher
-            || has_started_chapter_locking(conn, user_id, course_id).await?)
+            || !can_start_chapter_locking(conn, user_id, course_id).await?)
     {
         return Ok(stored);
     }
@@ -85,30 +85,30 @@ WHERE user_id = $1
     Ok(res)
 }
 
-/// Whether the user has a chapter open or done in the course. Once they do, settling opens nothing
-/// that grading and setting changes have not already opened.
-async fn has_started_chapter_locking(
+/// Whether settling would open a chapter for a user with stored statuses: only while they have no
+/// chapter open or done, and only through a starting chapter no teacher closed. Once they have
+/// one, settling opens nothing that grading and setting changes have not already opened.
+pub(crate) async fn can_start_chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<bool> {
-    let started = sqlx::query_scalar!(
-        r#"
-SELECT EXISTS (
-    SELECT 1
-    FROM user_chapter_locking_statuses
-    WHERE user_id = $1
-      AND course_id = $2
-      AND status <> 'not_unlocked_yet'::chapter_locking_status
-      AND deleted_at IS NULL
-  ) AS "started!"
-        "#,
-        user_id,
-        course_id
-    )
-    .fetch_one(&mut *conn)
-    .await?;
-    Ok(started)
+    let stored = get_all_for_user_and_course(conn, user_id, course_id).await?;
+    if stored
+        .iter()
+        .any(|s| s.status != ChapterLockingStatus::NotUnlockedYet)
+    {
+        return Ok(false);
+    }
+    let closed_by_teacher: Vec<Uuid> = stored
+        .iter()
+        .filter(|s| s.locked_by_teacher)
+        .map(|s| s.chapter_id)
+        .collect();
+    Ok(crate::chapters::first_chapters_to_unlock(conn, course_id)
+        .await?
+        .iter()
+        .any(|chapter_id| !closed_by_teacher.contains(chapter_id)))
 }
 
 /// Starts the user's chapter locking in the course and opens the chapters their points open, so
@@ -288,7 +288,8 @@ RETURNING *
 }
 
 /// Sets the status as a teacher's decision: a closed status marks the chapter as closed by the
-/// teacher, which automatic unlocking leaves alone, and `unlocked` lifts that mark.
+/// teacher, which automatic unlocking leaves alone, and `unlocked` lifts that mark. In a course
+/// that opens chapters by points, also opens the chapters the user's points now open.
 pub async fn set_status_by_teacher(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -322,11 +323,14 @@ RETURNING *
     )
     .fetch_optional(&mut *conn)
     .await?;
-
-    res.ok_or_else(missing_model_error(
+    let res = res.ok_or_else(missing_model_error(
         ModelErrorType::NotFound,
         "Failed to set chapter status",
-    ))
+    ))?;
+    let course = crate::courses::get_course(conn, course_id).await?;
+    crate::library::chapter_unlocking::open_chapters_by_points_if_met(conn, &course, user_id)
+        .await?;
+    Ok(res)
 }
 
 /// Opens the chapters for the user: missing statuses and `not_unlocked_yet` ones become

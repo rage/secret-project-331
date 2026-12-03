@@ -1,9 +1,14 @@
 "use client"
 
 import { css } from "@emotion/css"
+import { Clock } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import {
+  CHAPTER_AVAILABILITY,
+  describeChapterRow,
+} from "@/components/course-progress/chapterRowText"
 import CircularProgress from "@/components/course-progress/CircularProgress"
 import ProgressBar from "@/components/course-progress/ProgressBar"
 import {
@@ -21,6 +26,30 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { QueryResult } from "@/shared-module/components"
 
+const PENDING_ICON_SIZE = 16
+
+const pendingReviewCss = css`
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.5rem;
+  max-width: 26rem;
+  margin: 0.75rem auto 1.5rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: ${baseTheme.colors.gray[700]};
+
+  svg {
+    flex: none;
+    margin-top: 0.2rem;
+  }
+`
+
+/** "7.5 of 12 points." followed by what the completion requirement still asks, for screen readers. */
+const withRequirement = (countSentence: string, requirementSentence: string | null): string =>
+  requirementSentence === null ? countSentence : `${countSentence} ${requirementSentence}`
+
 interface ChapterProgressProps {
   chapterId: string
   courseInstanceId: string
@@ -36,6 +65,18 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
   const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
   const standing = chapterStandingsById(getUserCourseProgress.data).get(chapterId)
   const requiresExam = standing?.completionMethod === "by_exam"
+  const row =
+    standing?.isPerChapterModule === true
+      ? describeChapterRow(
+          standing.chapter,
+          CHAPTER_AVAILABILITY.OPEN,
+          null,
+          requiresExam,
+          t,
+          i18n.language,
+        )
+      : null
+  const pendingReviewCount = standing?.chapter.pending_review_count ?? 0
 
   return (
     <div>
@@ -84,9 +125,19 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
                 {...omitUndefined({ required: points.required ?? undefined })}
                 given={data.score_given}
                 label={t("chapter-progress")}
-                valueText={pointsText.valueText}
+                valueText={
+                  row
+                    ? withRequirement(row.points.countSentence, row.points.requirementSentence)
+                    : pointsText.valueText
+                }
                 explanations={pointsText.explanations}
               />
+              {pendingReviewCount > 0 && (
+                <p className={pendingReviewCss}>
+                  <Clock size={PENDING_ICON_SIZE} aria-hidden="true" />
+                  {t("chapter-row-pending-reviews", { count: pendingReviewCount })}
+                </p>
+              )}
               <div
                 className={css`
                   padding: 0 2rem;
@@ -100,7 +151,14 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
                   exercisesTotal={exercises.max}
                   {...omitUndefined({ required: exercises.required ?? undefined })}
                   label={t("exercises-attempted")}
-                  valueText={exercisesText.valueText}
+                  valueText={
+                    row
+                      ? withRequirement(
+                          row.exercises.countSentence,
+                          row.exercises.requirementSentence,
+                        )
+                      : exercisesText.valueText
+                  }
                   explanations={exercisesText.explanations}
                 />
               </div>

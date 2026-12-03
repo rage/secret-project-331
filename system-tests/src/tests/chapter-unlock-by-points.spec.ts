@@ -200,8 +200,8 @@ test.describe("Chapters that open by points", () => {
       await teacher.goto(
         `http://project-331.local/manage/courses/${POINTS_COURSE_ID}/students/progress`,
       )
-      await expect(teacher.getByText("Completed and locked, closed by teacher")).toBeVisible()
-      await expect(teacher.getByText("Not open yet").first()).toBeVisible()
+      await expect(teacher.getByRole("cell", { name: /Closed by teacher\./ })).toBeVisible()
+      await expect(teacher.getByRole("cell", { name: /Not open/ }).first()).toBeVisible()
     })
 
     await test.step("A new correct answer in chapter 1 doesn't reopen it", async () => {
@@ -251,7 +251,7 @@ test.describe("Chapters that open by points", () => {
       await reviewee.reload()
       await expect(
         reviewee.getByText(
-          "1 of your answers is waiting for review. Its points are added when the review is done.",
+          "1 answer waiting for review. Its points count once it has been reviewed.",
         ),
       ).toBeVisible()
       await expectChapterNotOpen(reviewee, `${POINTS_COURSE_URL}/chapter-4/exercise`)
@@ -349,7 +349,7 @@ test.describe("Exercises the teacher reviews after locking", () => {
     await page.getByRole("button", { name: "Edit", exact: true }).click()
     const dialog = page.getByLabel("Edit course")
     const pointsOption = dialog.getByRole("radio", {
-      name: "The next chapter opens when the student has enough points in the previous chapter",
+      name: "Chapters open by points",
     })
     await pointsOption.click()
     await expect(pointsOption).toBeChecked()

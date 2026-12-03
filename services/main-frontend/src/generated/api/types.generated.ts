@@ -6918,6 +6918,10 @@ export type MyStudiesCompletion = {
 }
 
 export type MyStudiesCourse = {
+  /**
+   * Whether chapters can be closed to the student, which per-chapter progress needs to know.
+   */
+  chapter_locking_enabled: boolean
   course_id: string
   course_name: string
   course_slug: string
@@ -9486,6 +9490,15 @@ export type UserChapterProgress = {
 export type UserChapterRequirementStatus = {
   chapter_id: string
   /**
+   * Exercises the completion requirement asks the student to attempt; the same for every
+   * student.
+   */
+  completion_exercises_attempted_required?: number | null
+  /**
+   * Points the completion requirement asks of the chapter; the same for every student.
+   */
+  completion_points_required?: number | null
+  /**
    * Whether the module's per-chapter completion requirement applies to the chapter.
    */
   has_completion_requirement: boolean
@@ -9502,6 +9515,19 @@ export type UserChapterRequirementStatus = {
    * apply.
    */
   meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this one closed until met. Set only when
+   * the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * Answers in the chapter whose points wait for a peer, self or teacher review.
+   */
+  pending_review_count: number
+  /**
+   * Points that open the chapters after this one; the same for every student.
+   */
+  unlock_points_required?: number | null
   user_id: string
 }
 

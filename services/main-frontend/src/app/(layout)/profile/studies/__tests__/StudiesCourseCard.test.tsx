@@ -11,6 +11,16 @@ import type {
 
 import StudiesCourseCard from "../StudiesCourseCard"
 
+// The per-chapter rows' own data is covered in StudiesChapterProgress.a11y.test.tsx.
+jest.mock("@/hooks/course-material/useUserCourseProgress", () => ({
+  ...jest.requireActual("@/hooks/course-material/useUserCourseProgress"),
+  useUserCourseProgress: () => ({ data: undefined }),
+}))
+jest.mock("@/hooks/course-material/useUserChapterLocks", () => ({
+  ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),
+  useUserChapterLocks: () => ({ data: undefined }),
+}))
+
 // t is mocked in tests/setup-jest.js to return the key verbatim, so interpolated counts are not in
 // the rendered text.
 const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCourseModule => ({
@@ -46,6 +56,7 @@ const course = (
   is_current: false,
   hidden: false,
   current_course_instance_id: null,
+  chapter_locking_enabled: false,
   supports_credit_registration: false,
   exam_passed: null,
   modules,
@@ -320,7 +331,7 @@ describe("StudiesCourseCard", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
   })
 
-  it("names the chapters a per-chapter module still misses", () => {
+  it("names the chapters a per-chapter module still misses until its rows load", () => {
     render(
       <StudiesCourseCard
         course={course([

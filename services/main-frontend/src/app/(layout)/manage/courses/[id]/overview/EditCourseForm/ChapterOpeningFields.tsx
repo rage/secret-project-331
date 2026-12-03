@@ -6,7 +6,6 @@ import { useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { baseTheme } from "@/shared-module/common/styles"
-import { includeIf } from "@/shared-module/common/utils/nullability"
 import { Radio, RadioGroup } from "@/shared-module/components"
 
 import type { ChapterOpening, EditCourseFormValues } from "."
@@ -31,7 +30,7 @@ const ChapterOpeningFields = (): React.ReactElement => {
     points_in_previous: t("chapter-opening-points-in-previous"),
   }
   const descriptions: Record<ChapterOpening, string> = {
-    all_open: "",
+    all_open: t("chapter-opening-all-open-description"),
     lock_previous: t("chapter-opening-lock-previous-description"),
     points_in_previous: t("chapter-opening-points-in-previous-description"),
   }
@@ -44,7 +43,7 @@ const ChapterOpeningFields = (): React.ReactElement => {
             key={opening}
             label={labels[opening]}
             value={opening}
-            {...includeIf(descriptions[opening], { description: descriptions[opening] })}
+            description={descriptions[opening]}
           />
         ))}
       </RadioGroup>

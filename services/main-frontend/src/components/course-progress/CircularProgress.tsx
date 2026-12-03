@@ -10,6 +10,7 @@ import { baseTheme, headingFont, secondaryFont } from "@/shared-module/common/st
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { INCLUDE_THIS_HEADING_IN_HEADINGS_NAVIGATION_CLASS } from "@/shared-module/common/utils/constants"
 import { Tooltip } from "@/shared-module/components"
+import { formatPoints } from "@/utils/completionThresholds"
 
 import ChartExplanationList from "./ChartExplanationList"
 import type { ChartExplanation, ChartPart } from "./progressText"
@@ -100,7 +101,7 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
   valueText,
   explanations,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const headingId = useId()
 
   const givenScore = given ?? 0
@@ -189,9 +190,9 @@ const CircularProgress: React.FC<CircularProgressProps> = ({
           </g>
         </svg>
         <p aria-hidden="true">
-          {givenScore}
+          {formatPoints(givenScore, i18n.language)}
           {"/"}
-          <span>{maximum}</span>
+          <span>{formatPoints(maximum, i18n.language)}</span>
           <br />
           <span className="points">{t("points")}</span>
         </p>

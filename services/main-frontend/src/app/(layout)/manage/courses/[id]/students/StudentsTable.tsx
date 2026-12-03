@@ -82,6 +82,8 @@ interface StudentsTableProps<T extends object> {
   colorColumns?: boolean
   colorHeaderUnderline?: boolean
   progressMode?: boolean
+  /** In `progressMode`, how many leaf columns each chapter group spans. */
+  leavesPerChapter?: number
   /** Controlled sort state; column ids are the server sort keys. Sorting/filtering happen server-side. */
   sorting?: SortingState
   onSortingChange?: OnChangeFn<SortingState>
@@ -99,6 +101,7 @@ export function StudentsTable<T extends object>({
   colorColumns = false,
   colorHeaderUnderline = false,
   progressMode = false,
+  leavesPerChapter = 2,
   sorting,
   onSortingChange,
 }: StudentsTableProps<T>) {
@@ -525,19 +528,19 @@ export function StudentsTable<T extends object>({
         return undefined
       }
       // Upper header groups
-      if (headerRow === 0 && colIdx >= chapterHeaderStart && header.colSpan === 2) {
+      if (headerRow === 0 && colIdx >= chapterHeaderStart && header.colSpan === leavesPerChapter) {
         const chapterIdx = colIdx - chapterHeaderStart
         return colorPairs[chapterIdx % colorPairs.length]?.[0]
       }
       // Lower header (points/attempts)
       if (headerRow === 1 && colIdx >= subHeaderStart && header.colSpan === 1) {
-        const pairIdx = Math.floor((colIdx - subHeaderStart) / 2)
-        const subIdx = (colIdx - subHeaderStart) % 2
+        const pairIdx = Math.floor((colIdx - subHeaderStart) / leavesPerChapter)
+        const subIdx = (colIdx - subHeaderStart) % leavesPerChapter
         return colorPairs[pairIdx % colorPairs.length]?.[subIdx]
       }
       return undefined
     },
-    [colorHeaders, chapterHeaderStart, subHeaderStart],
+    [colorHeaders, chapterHeaderStart, subHeaderStart, leavesPerChapter],
   )
 
   const headerGroups = table.getHeaderGroups()
@@ -583,7 +586,7 @@ export function StudentsTable<T extends object>({
                 progressMode &&
                 rowIdx === 1 &&
                 colIdx >= subHeaderStart &&
-                (colIdx - subHeaderStart) % 2 === 0
+                (colIdx - subHeaderStart) % leavesPerChapter < leavesPerChapter - 1
               ) {
                 removeRight = true
               }
@@ -591,7 +594,7 @@ export function StudentsTable<T extends object>({
                 progressMode &&
                 rowIdx === 1 &&
                 colIdx >= subHeaderStart &&
-                (colIdx - subHeaderStart) % 2 === 1
+                (colIdx - subHeaderStart) % leavesPerChapter > 0
               ) {
                 removeLeft = true
               }
@@ -601,7 +604,7 @@ export function StudentsTable<T extends object>({
                 progressMode &&
                 rowIdx === 0 &&
                 colIdx >= chapterHeaderStart &&
-                header.colSpan === 2
+                header.colSpan === leavesPerChapter
               ) {
                 chapterCount += 1
                 headerLabel = (
@@ -649,7 +652,7 @@ export function StudentsTable<T extends object>({
                         colorHeaderUnderline &&
                         rowIdx === 0 &&
                         colIdx >= chapterHeaderStart &&
-                        header.colSpan === 2
+                        header.colSpan === leavesPerChapter
                       return css`
                         ${bg ? `background: ${bg};` : ""}
                         position: relative;
@@ -692,7 +695,7 @@ export function StudentsTable<T extends object>({
                   {colorHeaderUnderline &&
                     rowIdx === 0 &&
                     colIdx >= chapterHeaderStart &&
-                    header.colSpan === 2 && (
+                    header.colSpan === leavesPerChapter && (
                       <span
                         className={cx(
                           headerUnderlineCss,
@@ -751,8 +754,8 @@ export function StudentsTable<T extends object>({
         {row.getVisibleCells().map((cell, i) => {
           let bg: string | undefined = undefined
           if (colorColumns && i >= subHeaderStart) {
-            const pairIdx = Math.floor((i - subHeaderStart) / 2)
-            const subIdx = (i - subHeaderStart) % 2
+            const pairIdx = Math.floor((i - subHeaderStart) / leavesPerChapter)
+            const subIdx = (i - subHeaderStart) % leavesPerChapter
             bg = colorPairs[pairIdx % colorPairs.length]?.[subIdx]
           }
 
@@ -764,10 +767,14 @@ export function StudentsTable<T extends object>({
           if (progressMode && i === 2) {
             removeLeft = true
           }
-          if (progressMode && i >= subHeaderStart && (i - subHeaderStart) % 2 === 0) {
+          if (
+            progressMode &&
+            i >= subHeaderStart &&
+            (i - subHeaderStart) % leavesPerChapter < leavesPerChapter - 1
+          ) {
             removeRight = true
           }
-          if (progressMode && i >= subHeaderStart && (i - subHeaderStart) % 2 === 1) {
+          if (progressMode && i >= subHeaderStart && (i - subHeaderStart) % leavesPerChapter > 0) {
             removeLeft = true
           }
 

@@ -1436,13 +1436,29 @@ pub async fn count_pending_reviews_by_chapter(
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<HashMap<Uuid, i32>> {
+    Ok(
+        count_pending_reviews_by_user_and_chapter(conn, &[user_id], course_id)
+            .await?
+            .into_iter()
+            .map(|((_, chapter_id), count)| (chapter_id, count))
+            .collect(),
+    )
+}
+
+/// [`count_pending_reviews_by_chapter`] for several users, keyed by user id and chapter id.
+pub async fn count_pending_reviews_by_user_and_chapter(
+    conn: &mut PgConnection,
+    user_ids: &[Uuid],
+    course_id: Uuid,
+) -> ModelResult<HashMap<(Uuid, Uuid), i32>> {
     let rows = sqlx::query!(
         r#"
-SELECT e.chapter_id AS "chapter_id!",
+SELECT ues.user_id,
+  e.chapter_id AS "chapter_id!",
   COUNT(*)::integer AS "count!"
 FROM user_exercise_states ues
   JOIN exercises e ON e.id = ues.exercise_id
-WHERE ues.user_id = $1
+WHERE ues.user_id = ANY($1)
   AND ues.course_id = $2
   AND e.chapter_id IS NOT NULL
   AND ues.reviewing_stage IN (
@@ -1453,14 +1469,18 @@ WHERE ues.user_id = $1
   )
   AND ues.deleted_at IS NULL
   AND e.deleted_at IS NULL
-GROUP BY e.chapter_id
+GROUP BY ues.user_id,
+  e.chapter_id
         "#,
-        user_id,
+        user_ids,
         course_id
     )
     .fetch_all(conn)
     .await?;
-    Ok(rows.into_iter().map(|r| (r.chapter_id, r.count)).collect())
+    Ok(rows
+        .into_iter()
+        .map(|r| ((r.user_id, r.chapter_id), r.count))
+        .collect())
 }
 
 /// Returns true when the user has exercises in the given course module pending teacher review.

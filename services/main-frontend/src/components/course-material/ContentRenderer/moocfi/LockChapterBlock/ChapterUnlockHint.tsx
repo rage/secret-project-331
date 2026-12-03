@@ -43,10 +43,6 @@ const ChapterUnlockHint: React.FC<{ chapterId: string }> = ({ chapterId }) => {
   if (hint === null) {
     return null
   }
-  const pendingReviews =
-    !lockMessage && chapter && !chapter.meets_unlock_requirement && chapter.pending_review_count > 0
-      ? t("chapter-pending-reviews", { count: chapter.pending_review_count })
-      : null
 
   return (
     <div
@@ -56,12 +52,9 @@ const ChapterUnlockHint: React.FC<{ chapterId: string }> = ({ chapterId }) => {
         border: 1px solid ${baseTheme.colors.gray[300]};
         border-radius: 8px;
         background: ${baseTheme.colors.clear[100]};
-        display: grid;
-        gap: 0.5rem;
       `}
     >
       <p className={textCss}>{hint}</p>
-      {pendingReviews && <p className={textCss}>{pendingReviews}</p>}
     </div>
   )
 }

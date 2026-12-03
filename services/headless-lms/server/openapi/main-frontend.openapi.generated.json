@@ -33251,10 +33251,15 @@
           "first_enrolled_at",
           "is_current",
           "hidden",
+          "chapter_locking_enabled",
           "supports_credit_registration",
           "modules"
         ],
         "properties": {
+          "chapter_locking_enabled": {
+            "type": "boolean",
+            "description": "Whether chapters can be closed to the student, which per-chapter progress needs to know."
+          },
           "course_id": {
             "type": "string",
             "format": "uuid"
@@ -39646,12 +39651,23 @@
           "has_completion_requirement",
           "meets_completion_requirement",
           "has_unlock_requirement",
-          "meets_unlock_requirement"
+          "meets_unlock_requirement",
+          "pending_review_count"
         ],
         "properties": {
           "chapter_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "completion_exercises_attempted_required": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Exercises the completion requirement asks the student to attempt; the same for every\nstudent."
+          },
+          "completion_points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the completion requirement asks of the chapter; the same for every student."
           },
           "has_completion_requirement": {
             "type": "boolean",
@@ -39668,6 +39684,21 @@
           "meets_unlock_requirement": {
             "type": "boolean",
             "description": "Whether the student has the points the unlock requirement asks for; true when it does not\napply."
+          },
+          "opens_after_chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The chapter whose `unlock_points_required` keeps this one closed until met. Set only when\nthe course opens chapters by points."
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in the chapter whose points wait for a peer, self or teacher review."
+          },
+          "unlock_points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points that open the chapters after this one; the same for every student."
           },
           "user_id": {
             "type": "string",

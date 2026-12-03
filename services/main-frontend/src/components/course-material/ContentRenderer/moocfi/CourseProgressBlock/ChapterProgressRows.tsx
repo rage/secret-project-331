@@ -29,7 +29,7 @@ import { Toggletip } from "@/shared-module/components"
 const HELP_SYMBOL = "?"
 const PARAGRAPH = "p"
 const ICON_SIZE = 16
-const BAR_HEIGHT_PX = 16
+const BAR_HEIGHT = "var(--chapter-bar-height, 16px)"
 const NARROW = "@container (max-width: 619px)"
 const OPENING_CHECK_INTERVAL_MS = 60_000
 
@@ -40,6 +40,8 @@ export interface ChapterProgressRowsProps {
   missingAvailability: ChapterAvailability
   /** Every chapter in the course, to find the chapter whose points open another. */
   standings: ReadonlyMap<string, ChapterStanding>
+  /** Smaller type and bars for a card, such as My Studies; the rows say the same. */
+  isCompact?: boolean
 }
 
 /**
@@ -51,13 +53,14 @@ const ChapterProgressRows: React.FC<ChapterProgressRowsProps> = ({
   availabilityByChapterId,
   missingAvailability,
   standings,
+  isCompact = false,
 }) => {
   const { t } = useTranslation()
   const now = useTime(OPENING_CHECK_INTERVAL_MS)
   const chapters = courseModuleProgress.chapters.filter(hasChapterRequirement)
   const counts = courseModuleProgress.chapter_requirement_counts
   return (
-    <div className={blockCss}>
+    <div className={cx(blockCss, isCompact && compactCss)}>
       <div className={cx(columnsCss, headerCss)} aria-hidden="true">
         <span />
         <span>{t("label-points")}</span>
@@ -127,11 +130,10 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
               key={note.kind}
               aria-label={note.label}
               trigger={<NoteIcon kind={note.kind} />}
-              describedBy={null}
               triggerClassName={cx(noteTriggerCss, noteColorCss[note.kind])}
               contentClassName={noteTipCss}
             >
-              {note.label}
+              {note.text}
             </Toggletip>
           ))}
         </div>
@@ -295,6 +297,28 @@ const rowCss = css`
   }
 `
 
+const compactCss = css`
+  --chapter-bar-height: 10px;
+  --chapter-count-size: 0.8125rem;
+  max-width: none;
+  margin: 0;
+  font-size: 0.9375rem;
+
+  .${headerCss} {
+    padding-inline: 4px;
+    font-size: 0.8125rem;
+  }
+
+  .${rowCss} {
+    padding: 9px 4px 11px;
+    border-top-width: 1px;
+
+    &:last-child {
+      border-bottom-width: 1px;
+    }
+  }
+`
+
 const nameCellCss = css`
   position: relative;
   align-self: center;
@@ -377,7 +401,7 @@ const measureLabelCss = css`
 `
 
 const countCss = css`
-  font-size: 0.875rem;
+  font-size: var(--chapter-count-size, 0.875rem);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -394,8 +418,8 @@ const mutedCountCss = css`
 const barCss = css`
   position: relative;
   display: block;
-  height: ${BAR_HEIGHT_PX}px;
-  border-radius: ${BAR_HEIGHT_PX}px;
+  height: ${BAR_HEIGHT};
+  border-radius: ${BAR_HEIGHT};
   background: ${colors.track};
   overflow: hidden;
 
@@ -423,7 +447,7 @@ const fillCss = css`
   position: absolute;
   inset-block: 0;
   inset-inline-start: 0;
-  border-radius: ${BAR_HEIGHT_PX}px;
+  border-radius: ${BAR_HEIGHT};
   background: ${colors.fill};
 
   @media (forced-colors: active) {

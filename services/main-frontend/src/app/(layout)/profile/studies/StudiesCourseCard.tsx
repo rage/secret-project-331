@@ -56,6 +56,7 @@ import {
 } from "./completionRequirements"
 import { sameLanguage } from "./language"
 import { FIGURE_WIDTH, figureRowCss, ModuleDimension } from "./ModuleFigures"
+import StudiesChapterProgress from "./StudiesChapterProgress"
 
 export interface StudiesCourseCardProps {
   course: MyStudiesCourse
@@ -269,6 +270,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
             {modules.map((module) => (
               <ModuleRow
                 key={module.course_module_id}
+                course={course}
                 module={module}
                 // The default module is the course itself, so it is named after it. A lone
                 // module's name would only repeat the course heading, but among several every
@@ -289,6 +291,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
 }
 
 const ModuleRow: React.FC<{
+  course: MyStudiesCourse
   module: MyStudiesCourseModule
   nameLabel: string | null
   /** The default module is not a module to a student — it is the course they signed up for. */
@@ -299,6 +302,7 @@ const ModuleRow: React.FC<{
   /** False once the card has said the credits for every module at once. */
   showEcts: boolean
 }> = ({
+  course,
   module,
   nameLabel,
   isCourseItself,
@@ -373,6 +377,7 @@ const ModuleRow: React.FC<{
 
       {completion ? null : (
         <ModuleProgress
+          course={course}
           module={module}
           isCourseItself={isCourseItself}
           examPassed={examPassed}
@@ -415,8 +420,15 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
   }
 
-  if (module.per_chapter && module.chapter_requirement_counts.total > 0) {
-    return <PerChapterStatus module={module} />
+  if (countsPerChapter(module)) {
+    // Until every chapter meets it, the chapter rows below say what is missing.
+    return module.chapter_requirement_counts.unmet_chapter_numbers.length === 0 ? (
+      <span className={achievedCss}>
+        {module.completion_method === "by_exam"
+          ? t("label-ready-to-take-the-exam")
+          : t("label-requirements-met")}
+      </span>
+    ) : null
   }
 
   const remaining = remainingRequirements(
@@ -448,18 +460,19 @@ const ModuleStatus: React.FC<{
   )
 }
 
-/** A per-chapter module's headline: how many chapters meet the requirement, and which don't. */
+/** Whether the module's requirements count in every chapter, which its chapter rows show. */
+const countsPerChapter = (module: MyStudiesCourseModule): boolean =>
+  (module.per_chapter ?? null) !== null && module.chapter_requirement_counts.total > 0
+
+/**
+ * How many chapters meet the requirement, and which don't: what a per-chapter module says while
+ * its chapter rows can't be loaded.
+ */
 const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const { met, total, unmet_chapter_numbers: unmet } = module.chapter_requirement_counts
   if (unmet.length === 0) {
-    return (
-      <span className={achievedCss}>
-        {module.completion_method === "by_exam"
-          ? t("label-ready-to-take-the-exam")
-          : t("label-requirements-met")}
-      </span>
-    )
+    return null
   }
   return (
     <span className={perChapterStatusCss}>
@@ -490,12 +503,13 @@ const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module 
  * conclusive thing on the card the loudest.
  */
 const ModuleProgress: React.FC<{
+  course: MyStudiesCourse
   module: MyStudiesCourseModule
   isCourseItself: boolean
   /** Course-wide, since an exam belongs to the course rather than to one of its modules. */
   examPassed: boolean | null
   language: string
-}> = ({ module, isCourseItself, examPassed, language }) => {
+}> = ({ course, module, isCourseItself, examPassed, language }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
 
   const pointsMaximum = module.score_maximum ?? 0
@@ -552,6 +566,19 @@ const ModuleProgress: React.FC<{
         </span>
       </div>
     ) : null
+
+  if (countsPerChapter(module)) {
+    return (
+      <div className={progressCss}>
+        <StudiesChapterProgress
+          course={course}
+          module={module}
+          fallback={<PerChapterStatus module={module} />}
+        />
+        {examRow}
+      </div>
+    )
+  }
 
   if (dimensions.length === 0 && examRow === null) {
     return null

@@ -256,6 +256,7 @@ describe("CourseProgress in a per-chapter module", () => {
     ])
     const pending = screen.getByRole("button", { name: "chapter-row-icon-pending-reviews" })
     expect(pending).toHaveAttribute("aria-expanded", "false")
+    expect(pending).toHaveAccessibleDescription("chapter-row-pending-reviews")
     fireEvent.click(pending)
     expect(pending).toHaveAttribute("aria-expanded", "true")
     expect(screen.getByRole("button", { name: "chapter-status-not-open-yet" })).toBeInTheDocument()

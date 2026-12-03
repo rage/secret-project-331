@@ -116,11 +116,17 @@ test.describe("Completion counted per chapter", () => {
     test("Switching a module with completions to per chapter asks first", async ({ page }) => {
       const form = await editModule(page, COURSE_ID, "Module Counted Overall")
 
-      const perChapter = form.getByRole("radio", { name: "Per chapter" })
+      const perChapter = form.getByRole("radio", { name: "In every chapter" })
       await perChapter.click()
       await expect(perChapter).toBeChecked()
-      await Checkbox.labelled(page, "Points needed in each chapter", form).setChecked(true)
-      await form.getByRole("textbox", { name: "Points needed in each chapter" }).fill("25")
+      await Checkbox.labelled(
+        page,
+        "Points for the completion requirement, in each chapter",
+        form,
+      ).setChecked(true)
+      await form
+        .getByRole("textbox", { name: "Points for the completion requirement, in each chapter" })
+        .fill("25")
       await page.keyboard.press("Tab")
       await page.getByRole("button", { name: "Done" }).click()
 

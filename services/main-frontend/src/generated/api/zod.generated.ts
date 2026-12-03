@@ -5263,6 +5263,7 @@ export const zMyStudiesCourseModule = z.object({
 })
 
 export const zMyStudiesCourse = z.object({
+  chapter_locking_enabled: z.boolean(),
   course_id: z.uuid(),
   course_name: z.string(),
   course_slug: z.string(),
@@ -9264,10 +9265,22 @@ export const zUserChapterProgress = z.object({
  */
 export const zUserChapterRequirementStatus = z.object({
   chapter_id: z.uuid(),
+  completion_exercises_attempted_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  completion_points_required: z.number().nullish(),
   has_completion_requirement: z.boolean(),
   has_unlock_requirement: z.boolean(),
   meets_completion_requirement: z.boolean(),
   meets_unlock_requirement: z.boolean(),
+  opens_after_chapter_id: z.uuid().nullish(),
+  pending_review_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unlock_points_required: z.number().nullish(),
   user_id: z.uuid(),
 })
 

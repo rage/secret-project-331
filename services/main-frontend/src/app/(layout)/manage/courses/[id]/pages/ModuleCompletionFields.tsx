@@ -433,7 +433,7 @@ const ModuleCompletionFields: React.FC<Props> = ({
                 <span>
                   <Link href={manageExamRoute(linkedExam.id)}>{linkedExam.name}</Link>
                   {/* oxlint-disable-next-line i18next/no-literal-string */}
-                  {` · ${examDetails(linkedExam)}`}
+                  {` (${examDetails(linkedExam)})`}
                 </span>
                 <LinkButton onPress={() => setExamToUnlink(linkedExam)}>
                   {t("button-unlink-exam")}

@@ -86,10 +86,8 @@ describe("AccountDeletionProgressStep", () => {
     })
 
     expect(await screen.findByText("Introduction to Programming")).toBeInTheDocument()
-    expect(screen.getByText("— 1/3 modules completed · 12.5/40 points")).toBeInTheDocument()
-    expect(
-      screen.getByText("— Completed · tmc.mooc.fi: 5 points, 1 submission"),
-    ).toBeInTheDocument()
+    expect(screen.getByText("— 1/3 modules completed; 12.5/40 points")).toBeInTheDocument()
+    expect(screen.getByText("— Completed; tmc.mooc.fi: 5 points, 1 submission")).toBeInTheDocument()
     expect(screen.getByText("— 1 point, 2 submissions")).toBeInTheDocument()
 
     const checkbox = screen.getByRole("checkbox", {

@@ -142,7 +142,13 @@ export {
 } from "./components/registrationStatus/registrationStatusState"
 export { RelativeTime } from "./components/RelativeTime"
 export type { RelativeTimeProps } from "./components/RelativeTime"
-export { ABSENT_LABEL, METER_KIND, MIDDLE_DOT, TONE } from "./lib/displayConstants"
+export {
+  ABSENT_LABEL,
+  LIST_SEPARATOR,
+  METER_KIND,
+  SENTENCE_SEPARATOR,
+  TONE,
+} from "./lib/displayConstants"
 export { StatTile } from "./components/StatTile"
 export type { StatTileDeltaTone, StatTileProps, StatTileTone } from "./components/StatTile"
 export { StatTileList } from "./components/StatTileList"

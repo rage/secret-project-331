@@ -33,7 +33,13 @@ import {
   completionRegistrationRoute,
   navigateToCourseRoute,
 } from "@/shared-module/common/utils/routes"
-import { Link, MIDDLE_DOT, RegistrationStatusBadge, RelativeTime } from "@/shared-module/components"
+import {
+  LIST_SEPARATOR,
+  Link,
+  RegistrationStatusBadge,
+  RelativeTime,
+  SENTENCE_SEPARATOR,
+} from "@/shared-module/components"
 import { formatPoints } from "@/utils/completionThresholds"
 
 import {
@@ -248,7 +254,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
         </div>
         {headerFacts.length > 0 ? (
           <p className={cx(noteCss, courseIsComplete && completedFactsCss)}>
-            {headerFacts.join(MIDDLE_DOT)}
+            {headerFacts.join(LIST_SEPARATOR)}
           </p>
         ) : null}
         {/* "Kept for its completions" is only true once there are some. */}
@@ -318,13 +324,13 @@ const ModuleRow: React.FC<{
     : registrationStatus && registrationStatusLabel(t, registrationStatus)
   const factsLine = completion ? (
     <>
-      {ectsLabel ? `${ectsLabel}${MIDDLE_DOT}` : null}
+      {ectsLabel ? `${ectsLabel}${SENTENCE_SEPARATOR}` : null}
       {t("label-completed")}{" "}
       <RelativeTime at={completion.completion_date} absoluteTime={TIME_DATE} />
     </>
   ) : registersOnCompletion ? (
     <>
-      {ectsLabel ? `${ectsLabel}${MIDDLE_DOT}` : null}
+      {ectsLabel ? `${ectsLabel}${SENTENCE_SEPARATOR}` : null}
       {isCourseItself
         ? t("credit-registration-registers-on-course-completion")
         : t("credit-registration-registers-on-module-completion")}

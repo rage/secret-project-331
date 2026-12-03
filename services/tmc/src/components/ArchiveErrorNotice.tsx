@@ -3,7 +3,6 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
-import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { Button } from "@/shared-module/components/components/Button"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 
@@ -28,7 +27,7 @@ const ArchiveErrorNotice: React.FC<{
   const { t } = useTranslation()
   return (
     // oxlint-disable-next-line i18next/no-literal-string -- tone name
-    <Infobox {...omitUndefined({ className })} tone="warning" announce>
+    <Infobox className={cx(className)} tone="warning" announce>
       <p className={cx(infoboxParagraphCss, messageCss)}>{t(KEYS[error].message)}</p>
       <Button className={wrappingButtonCss} variant="tertiary" size="medium" onPress={onRetry}>
         {t(KEYS[error].retry)}

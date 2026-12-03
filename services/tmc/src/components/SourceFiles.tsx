@@ -123,7 +123,7 @@ const preCss = css`
 
 const lineCss = css`
   display: grid;
-  grid-template-columns: 2.5rem 1fr;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
 `
 
 const citedLineCss = css`
@@ -139,6 +139,7 @@ const lineNumberCss = css`
 
 /** Wrapped rows start `--hang` columns in, under the line's own text. */
 const lineTextCss = css`
+  min-width: 0;
   padding-left: calc(var(--hang) * 1ch);
   text-indent: calc(var(--hang) * -1ch);
   white-space: pre-wrap;

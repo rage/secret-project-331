@@ -107,7 +107,8 @@ describe("<TestResultsContent />", () => {
         onAllowSendingAnyway={onAllow}
       />,
     )
-    expect(document.activeElement).toContainElement(screen.getByText("sending-unfinished-allowed"))
+    const confirmation = screen.getByText("sending-unfinished-allowed").closest("[tabindex]")
+    expect(confirmation).toHaveFocus()
   })
 
   it("offers sending anyway after a timeout, which blocks like failed tests", () => {

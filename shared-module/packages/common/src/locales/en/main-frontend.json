@@ -2963,6 +2963,8 @@
   "popular-regions": "Popular Countries",
   "position-x": "Position (X)",
   "position-y": "Position (Y)",
+  "preformatted-text": "Text block",
+  "preformatted-text-starting-with": "Text block: {{firstLine}}",
   "prerequisites-fieldset-title": "Prerequisites",
   "presence-penalty": "Presence penalty",
   "press-to-view-definition": "Press to view definition",

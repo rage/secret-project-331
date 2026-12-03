@@ -2807,6 +2807,8 @@
   "popular-regions": "البلدان الشعبية",
   "position-x": "الموقع (X)",
   "position-y": "الموقع (Y)",
+  "preformatted-text": "كتلة نصية",
+  "preformatted-text-starting-with": "كتلة نصية: {{firstLine}}",
   "prerequisites-fieldset-title": "المتطلبات السابقة",
   "presence-penalty": "عقوبة الحضور",
   "press-to-view-definition": "اضغط لعرض التعريف",

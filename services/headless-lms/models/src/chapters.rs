@@ -658,22 +658,7 @@ pub async fn course_instance_chapters(
     let chapters = sqlx::query_as!(
         DatabaseChapter,
         r#"
-SELECT id,
-  created_at,
-  updated_at,
-  name,
-  color,
-  course_id,
-  deleted_at,
-  chapter_image_path,
-  chapter_number,
-  front_page_id,
-  opens_at,
-  copied_from,
-  deadline,
-  course_module_id,
-  unlock_points_percentage_override,
-  completion_points_percentage_override
+SELECT *
 FROM chapters
 WHERE course_id = (SELECT course_id FROM course_instances WHERE id = $1)
   AND deleted_at IS NULL;

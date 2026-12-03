@@ -5,6 +5,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import ChapterProgressRows from "@/components/course-material/ContentRenderer/moocfi/CourseProgressBlock/ChapterProgressRows"
+import { describePerChapterRequirement } from "@/components/course-progress/progressText"
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import { noteCss } from "@/components/credit-registration/styles"
@@ -27,28 +28,24 @@ const requirementsLine = (
   module: MyStudiesCourseModule,
   language: string,
 ): string | null => {
-  const pointsPercentage = module.per_chapter?.points_percentage ?? null
-  const exercisesPercentage = module.per_chapter?.exercises_attempted_percentage ?? null
   const isExam = module.completion_method === "by_exam"
-  const points = pointsPercentage === null ? null : formatPercent(pointsPercentage, language)
-  const exercises =
-    exercisesPercentage === null ? null : formatPercent(exercisesPercentage, language)
-  if (points !== null && exercises !== null) {
-    return isExam
-      ? t("chapter-requirements-line-both-exam", { points, exercises })
-      : t("chapter-requirements-line-both", { points, exercises })
-  }
-  if (points !== null) {
-    return isExam
-      ? t("chapter-requirements-line-points-exam", { points })
-      : t("chapter-requirements-line-points", { points })
-  }
-  if (exercises !== null) {
-    return isExam
-      ? t("chapter-requirements-line-exercises-exam", { exercises })
-      : t("chapter-requirements-line-exercises", { exercises })
-  }
-  return null
+  return describePerChapterRequirement(
+    module.per_chapter?.points_percentage,
+    module.per_chapter?.exercises_attempted_percentage,
+    (percentage) => formatPercent(percentage, language),
+    isExam
+      ? {
+          both: (points, exercises) =>
+            t("chapter-requirements-line-both-exam", { points, exercises }),
+          points: (points) => t("chapter-requirements-line-points-exam", { points }),
+          exercises: (exercises) => t("chapter-requirements-line-exercises-exam", { exercises }),
+        }
+      : {
+          both: (points, exercises) => t("chapter-requirements-line-both", { points, exercises }),
+          points: (points) => t("chapter-requirements-line-points", { points }),
+          exercises: (exercises) => t("chapter-requirements-line-exercises", { exercises }),
+        },
+  )
 }
 
 /**

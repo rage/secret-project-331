@@ -249,7 +249,12 @@ async fn lock_chapter(
     let token =
         authorize_access_to_course_material(&mut conn, Some(user.id), chapter.course_id).await?;
 
-    let course = models::courses::get_course(&mut conn, chapter.course_id).await?;
+    let previous_chapters =
+        models::chapters::get_previous_chapters_in_module(&mut conn, *chapter_id).await?;
+
+    let mut tx = conn.begin().await?;
+
+    let course = models::courses::get_course(&mut tx, chapter.course_id).await?;
 
     if !course.chapter_locking_enabled {
         return Err(ControllerError::new(
@@ -264,11 +269,6 @@ async fn lock_chapter(
             models::chapters::ChapterLockRefusal::OpensByPoints.message()
         ));
     }
-
-    let previous_chapters =
-        models::chapters::get_previous_chapters_in_module(&mut conn, *chapter_id).await?;
-
-    let mut tx = conn.begin().await?;
 
     let current_status = user_chapter_locking_statuses::get_or_init_status(
         &mut tx,

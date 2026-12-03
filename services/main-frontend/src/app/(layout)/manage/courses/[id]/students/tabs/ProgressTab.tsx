@@ -235,7 +235,7 @@ export const ProgressTabContent: React.FC = () => {
       }
     }
 
-    const { chapters, chapter_availability, chapter_locking_enabled, chapter_unlock_rule } =
+    const { chapters, chapter_availability, chapter_locking_enabled, chapters_open_by_points } =
       structure
     const { user_chapter_progress, user_chapter_locking_statuses, user_chapter_requirements } =
       detail
@@ -321,7 +321,7 @@ export const ProgressTabContent: React.FC = () => {
           i18n.language,
           maxPointsByChapter[ch.id],
           requirementByChapter[ch.id],
-          chapter_locking_enabled === true && chapter_unlock_rule === "points_in_previous",
+          chapters_open_by_points,
         )
         return {
           header: t("chapter-chapter-number-chapter-name", {
@@ -388,7 +388,7 @@ export const ProgressTabContent: React.FC = () => {
                 },
           isAfterFirstNotOpen: isAfterFirstNotOpen(userId, chapterId),
         },
-        chapter_unlock_rule,
+        chapters_open_by_points,
         chapter_locking_enabled === true,
         t,
         i18n.language,
@@ -405,7 +405,7 @@ export const ProgressTabContent: React.FC = () => {
           return false
         }
         const lock = lockByUserChapter[userId]?.[ch.id]
-        if (!lock?.lockedByTeacher && isNotOpen(chapter_unlock_rule, lock)) {
+        if (!lock?.lockedByTeacher && isNotOpen(chapters_open_by_points, lock)) {
           return true
         }
       }

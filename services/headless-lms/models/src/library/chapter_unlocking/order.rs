@@ -14,6 +14,7 @@ pub struct ChapterOpeningOrder {
     additional_modules: Vec<Vec<OrderedChapter>>,
 }
 
+/// A chapter in opening order, with what decides whether it holds back the next one.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct OrderedChapter {
     pub(super) id: Uuid,
@@ -64,6 +65,7 @@ fn through_first_holding_back(
 }
 
 impl ChapterOpeningOrder {
+    /// Reads the course's chapters in opening order.
     pub async fn load(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Self> {
         let rows = sqlx::query!(
             r#"
@@ -243,10 +245,12 @@ ORDER BY cm.order_number,
         gating
     }
 
+    /// Whether the chapter belongs to the base module.
     pub fn is_in_base_module(&self, chapter_id: Uuid) -> bool {
         self.base_module.iter().any(|c| c.id == chapter_id)
     }
 
+    /// The base module's chapter ids in opening order.
     pub fn base_module_chapter_ids(&self) -> impl Iterator<Item = Uuid> + '_ {
         self.base_module.iter().map(|c| c.id)
     }

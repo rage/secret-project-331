@@ -99,6 +99,7 @@ jest.mock("../../studentsQueries", () => ({
       })),
       chapter_locking_enabled: chapterLockingEnabled,
       chapter_unlock_rule: chapterUnlockRule,
+      chapters_open_by_points: chapterLockingEnabled && chapterUnlockRule === "points_in_previous",
     },
     isError: false,
     isPending: false,

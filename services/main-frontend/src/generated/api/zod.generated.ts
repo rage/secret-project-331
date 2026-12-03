@@ -3070,6 +3070,7 @@ export const zCourseStudentsProgressStructure = z.object({
   chapter_locking_enabled: z.boolean(),
   chapter_unlock_rule: zChapterUnlockRule,
   chapters: z.array(zDatabaseChapter),
+  chapters_open_by_points: z.boolean(),
 })
 
 export const zDatabaseOrganization = z.object({

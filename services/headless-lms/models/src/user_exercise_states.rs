@@ -14,7 +14,7 @@ use crate::{
     course_modules::{self, ChapterRequirements, CompletionMethod, CourseModule},
     courses,
     exercises::{ActivityProgress, Exercise, GradingProgress},
-    library::chapter_unlocking::{self, ChapterOpeningOrder, UnlockRequirement},
+    library::chapter_unlocking::{self, UnlockRequirement},
     prelude::*,
 };
 
@@ -759,13 +759,7 @@ pub async fn get_user_course_progress(
         get_user_chapter_standings(conn, &[course_id], &[user_id], None).await?,
     );
     let pending_review_counts = count_pending_reviews_by_chapter(conn, user_id, course_id).await?;
-    let gating_chapters = if chapter_unlocking::opens_by_points(&course) {
-        ChapterOpeningOrder::load(conn, course_id)
-            .await?
-            .points_gating_chapters()
-    } else {
-        HashMap::new()
-    };
+    let gating_chapters = chapter_unlocking::points_gating_chapters(conn, &course).await?;
     merge_modules_with_metrics(
         course_modules,
         &course_metrics,

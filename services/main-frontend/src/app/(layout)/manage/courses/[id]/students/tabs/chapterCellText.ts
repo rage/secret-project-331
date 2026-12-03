@@ -1,12 +1,9 @@
 import type { TFunction } from "i18next"
 
-import type {
-  ChapterUnlockRule,
-  UserChapterRequirementStatus,
-} from "@/generated/api/types.generated"
+import type { UserChapterRequirementStatus } from "@/generated/api/types.generated"
 import type { TeacherChapterLockStatus } from "@/utils/chapterLockingStatus"
 import { getTeacherChapterLockLabel } from "@/utils/chapterLockingStatus"
-import { formatPoints, missingPoints } from "@/utils/completionThresholds"
+import { formatPoints, missingExercises, missingPoints } from "@/utils/completionThresholds"
 
 /** A student's stored lock status in one chapter. */
 export interface ChapterLock {
@@ -42,14 +39,17 @@ export interface ChapterCellInput {
   isAfterFirstNotOpen: boolean
 }
 
-/** Whether the course's rule and the stored status leave the chapter not open to the student. */
-export const isNotOpen = (rule: ChapterUnlockRule, lock: ChapterLock | undefined): boolean =>
-  lock === undefined ? rule === "points_in_previous" : lock.status === "not_unlocked_yet"
+/**
+ * Whether the stored status leaves the chapter not open to the student; without one, whether the
+ * course opens chapters by points. Only meaningful with chapter locking on.
+ */
+export const isNotOpen = (opensByPoints: boolean, lock: ChapterLock | undefined): boolean =>
+  lock === undefined ? opensByPoints : lock.status === "not_unlocked_yet"
 
 /** The lines and screen-reader sentence of one students-table chapter cell. */
 export function describeChapterCell(
   input: ChapterCellInput,
-  rule: ChapterUnlockRule,
+  opensByPoints: boolean,
   isLockingEnabled: boolean,
   t: TFunction,
   locale: string | undefined,
@@ -64,7 +64,7 @@ export function describeChapterCell(
   }
 
   const closed = isLockingEnabled && lock?.lockedByTeacher === true
-  const notOpen = isLockingEnabled && !closed && isNotOpen(rule, lock)
+  const notOpen = isLockingEnabled && !closed && isNotOpen(opensByPoints, lock)
   const hasProgress = input.points > 0 || input.attempted > 0
 
   if (!(notOpen || closed) || hasProgress) {
@@ -129,7 +129,7 @@ const missingAmounts = (input: ChapterCellInput) => {
   const exercisesRequired = input.requirement?.completion_exercises_attempted_required ?? null
   return {
     points: missingPoints(pointsRequired, input.points),
-    exercises: exercisesRequired === null ? 0 : Math.max(exercisesRequired - input.attempted, 0),
+    exercises: missingExercises(exercisesRequired, input.attempted),
   }
 }
 

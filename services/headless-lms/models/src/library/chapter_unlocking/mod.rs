@@ -38,6 +38,20 @@ fn settings_open_by_points(chapter_locking_enabled: bool, rule: ChapterUnlockRul
     chapter_locking_enabled && rule == ChapterUnlockRule::PointsInPrevious
 }
 
+/// [`ChapterOpeningOrder::points_gating_chapters`] of the course; empty unless it opens chapters by
+/// points.
+pub async fn points_gating_chapters(
+    conn: &mut PgConnection,
+    course: &Course,
+) -> ModelResult<HashMap<Uuid, Uuid>> {
+    if !opens_by_points(course) {
+        return Ok(HashMap::new());
+    }
+    Ok(ChapterOpeningOrder::load(conn, course.id)
+        .await?
+        .points_gating_chapters())
+}
+
 /// The exercises of each chapter of `state`, placed by the pages that hold their blocks. Exercises
 /// missing from `exercises` are left out.
 fn exercises_by_chapter<'a>(

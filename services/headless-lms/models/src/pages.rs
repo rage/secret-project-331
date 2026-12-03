@@ -4930,10 +4930,8 @@ pub async fn reorder_pages(
                         .execute(&mut *tx)
                         .await?;
                     } else {
-                        // Chapter changes - handle URL paths and redirections
                         if let Some(old_chapter_id) = matching_db_page.chapter_id {
                             if let Some(new_chapter_id) = page.chapter_id {
-                                // Moving page to another chapter
                                 if let Some(old_chapter) = chapters.iter().find(|o| o.id == old_chapter_id)
                                 {
                                     if let Some(new_chapter) =
@@ -4975,7 +4973,6 @@ pub async fn reorder_pages(
                                     ));
                                 }
                             } else {
-                                // Moving page from a chapter to a top level page
                                 return Err(model_err!(
                                     InvalidRequest,
                                     "Making a chapter page a top level page is not supported yet"
@@ -4987,7 +4984,6 @@ pub async fn reorder_pages(
                                 "Cannot move a top level page to a chapter. matching_db_page.chapter_id: {:?} page.chapter_id: {:?}",
                                 matching_db_page.chapter_id, page.chapter_id
                             );
-                            // Moving page from the top level to a chapter
                             return Err(model_err!(
                                 InvalidRequest,
                                 "Moving a top level page to a chapter is not supported yet".to_string()

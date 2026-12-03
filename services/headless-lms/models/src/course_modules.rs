@@ -272,6 +272,7 @@ impl NewCourseModule {
         self
     }
 
+    /// Sets the share of a chapter's points that opens the next chapter, `None` for the course default.
     pub fn set_chapter_unlock_points_percentage(
         mut self,
         chapter_unlock_points_percentage: Option<i32>,
@@ -587,6 +588,7 @@ impl CompletionPolicy {
         }
     }
 
+    /// Whether the thresholds count over the whole module or in every chapter.
     pub fn requirement_scope(&self) -> RequirementScope {
         if self.requirements().is_some_and(|r| r.per_chapter.is_some()) {
             RequirementScope::PerChapter

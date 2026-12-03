@@ -347,7 +347,10 @@ pub(crate) async fn enforce_chapter_locking(
     let Some(chapter_id) = exercise.chapter_id else {
         return Ok(());
     };
-    let course_id = models::chapters::get_course_id(conn, chapter_id).await?;
+    let course_id = match exercise.course_id {
+        Some(course_id) => course_id,
+        None => models::chapters::get_course_id(conn, chapter_id).await?,
+    };
     let course = models::courses::get_course(conn, course_id).await?;
     if !course.chapter_locking_enabled {
         return Ok(());

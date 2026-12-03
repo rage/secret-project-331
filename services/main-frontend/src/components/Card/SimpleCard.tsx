@@ -65,7 +65,7 @@ const chapterNumberCss = css`
 
 const chapterTitleCss = css`
   display: block;
-  color: #fff;
+  color: ${baseTheme.colors.clear[50]};
   font-weight: 500;
   line-height: 110%;
   font-size: 1.875rem;

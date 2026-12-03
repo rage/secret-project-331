@@ -16,6 +16,7 @@ const POINTS_SEPARATOR = " / "
 const TIP_GAP_PX = 10
 const ARROW_SIZE_PX = 12
 const DARK = baseTheme.colors.gray[800]
+const WHITE = baseTheme.colors.clear[50]
 
 export interface ChapterCardBadgesProps {
   text: ChapterCardText
@@ -103,14 +104,14 @@ const badgesCss = css`
 `
 
 const badgeCss = css`
-  --btn-icon-bg: rgb(10 15 23 / 82%);
+  --btn-icon-bg: color-mix(in srgb, ${DARK} 82%, transparent);
   --btn-icon-bg-hover: ${DARK};
   --btn-icon-bg-pressed: ${DARK};
-  --btn-icon-fg: #fff;
-  --btn-icon-fg-hover: #fff;
-  --btn-icon-fg-pressed: #fff;
-  --btn-icon-border: rgb(255 255 255 / 60%);
-  --btn-icon-border-hover: rgb(255 255 255 / 60%);
+  --btn-icon-fg: ${WHITE};
+  --btn-icon-fg-hover: ${WHITE};
+  --btn-icon-fg-pressed: ${WHITE};
+  --btn-icon-border: color-mix(in srgb, ${WHITE} 60%, transparent);
+  --btn-icon-border-hover: color-mix(in srgb, ${WHITE} 60%, transparent);
 
   display: inline-flex;
   align-items: center;
@@ -140,14 +141,14 @@ const badgeCss = css`
     z-index: 31;
     width: ${ARROW_SIZE_PX}px;
     height: ${ARROW_SIZE_PX}px;
-    background: var(--color-white, #fff);
+    background: ${WHITE};
     border-top: 1px solid var(--color-gray-400);
     border-left: 1px solid var(--color-gray-400);
     transform: rotate(45deg);
   }
 
   &:focus-visible:not(:disabled) {
-    outline: 2px solid #fff;
+    outline: 2px solid ${WHITE};
     outline-offset: 2px;
     box-shadow:
       0 0 0 2px ${DARK},

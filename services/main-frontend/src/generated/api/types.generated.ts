@@ -3516,6 +3516,10 @@ export type CourseStudentsProgressStructure = {
    */
   chapter_unlock_rule: ChapterUnlockRule
   chapters: Array<DatabaseChapter>
+  /**
+   * Whether each chapter opens by the student's points in the one before it.
+   */
+  chapters_open_by_points: boolean
 }
 
 /**

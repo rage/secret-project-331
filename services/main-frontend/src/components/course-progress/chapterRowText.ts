@@ -1,7 +1,7 @@
 import type { ParseKeys, TFunction } from "i18next"
 
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
-import { formatPoints, missingPoints } from "@/utils/completionThresholds"
+import { formatPoints, missingExercises, missingPoints } from "@/utils/completionThresholds"
 import { formatPercent } from "@/utils/percent"
 
 import { describeChapterOpeningShort } from "./chapterOpeningText"
@@ -26,11 +26,13 @@ export function chapterAvailability(
   lockAvailability: ChapterAvailability,
   now: Date,
 ): ChapterAvailability {
-  if (lockAvailability !== "open") {
+  if (lockAvailability !== CHAPTER_AVAILABILITY.OPEN) {
     return lockAvailability
   }
   const opensAt = chapter.opens_at ?? null
-  return opensAt !== null && new Date(opensAt) > now ? "notOpen" : "open"
+  return opensAt !== null && new Date(opensAt) > now
+    ? CHAPTER_AVAILABILITY.NOT_OPEN
+    : CHAPTER_AVAILABILITY.OPEN
 }
 
 /** A bar color that a chapter row's key explains. */
@@ -114,7 +116,7 @@ export function describePointsMeasure(
   return {
     given: chapter.score_given,
     max: chapter.score_maximum,
-    missingUntil: availability === "open" && missing > 0 ? required : null,
+    missingUntil: availability === CHAPTER_AVAILABILITY.OPEN && missing > 0 ? required : null,
     givenText: format(chapter.score_given),
     maxText: format(chapter.score_maximum),
     srText: t("chapter-row-points-sr", {
@@ -160,11 +162,11 @@ export function describeExercisesMeasure(
 ): ChapterMeasure {
   const required = chapter.attempted_required ?? null
   const percentage = chapter.attempted_required_percentage ?? null
-  const missing = required === null ? 0 : Math.max(required - chapter.attempted_exercises, 0)
+  const missing = missingExercises(required, chapter.attempted_exercises)
   return {
     given: chapter.attempted_exercises,
     max: chapter.total_exercises,
-    missingUntil: availability === "open" && missing > 0 ? required : null,
+    missingUntil: availability === CHAPTER_AVAILABILITY.OPEN && missing > 0 ? required : null,
     givenText: String(chapter.attempted_exercises),
     maxText: String(chapter.total_exercises),
     srText: t("chapter-row-exercises-sr", {
@@ -239,17 +241,17 @@ function describeAccessNote(
   locale: string | undefined,
 ): ChapterRowNote | null {
   switch (availability) {
-    case "open":
+    case CHAPTER_AVAILABILITY.OPEN:
       return null
-    case "notOpen":
+    case CHAPTER_AVAILABILITY.NOT_OPEN:
       return {
         kind: "notOpen",
         label: t("chapter-status-not-open-yet"),
         text: [t("chapter-row-not-open"), ...describeOpening(chapter, gating, t, locale)].join(" "),
       }
-    case "closed":
+    case CHAPTER_AVAILABILITY.CLOSED:
       return { kind: "closed", label: t("chapter-row-icon-closed"), text: t("chapter-row-closed") }
-    case "locked":
+    case CHAPTER_AVAILABILITY.LOCKED:
       return { kind: "locked", label: t("chapter-row-icon-locked"), text: t("chapter-row-locked") }
   }
 }
@@ -289,13 +291,13 @@ function describeRowState(
   exercises: ChapterMeasure,
   t: TFunction,
 ): string {
-  if (availability === "closed") {
+  if (availability === CHAPTER_AVAILABILITY.CLOSED) {
     return t("chapter-row-icon-closed")
   }
-  if (availability === "locked") {
+  if (availability === CHAPTER_AVAILABILITY.LOCKED) {
     return t("chapter-row-icon-locked")
   }
-  if (availability === "notOpen") {
+  if (availability === CHAPTER_AVAILABILITY.NOT_OPEN) {
     return t("chapter-status-not-open-yet")
   }
   if (chapter.meets_requirement) {
@@ -317,7 +319,7 @@ function describeKey(
   t: TFunction,
 ): ChapterRowText["key"] {
   const hasGiven = measures.some((measure) => measure.given > 0)
-  if (availability !== "open") {
+  if (availability !== CHAPTER_AVAILABILITY.OPEN) {
     return [
       ...(hasGiven ? [{ part: "grayGiven" as const, text: t("chapter-row-key-given") }] : []),
       {

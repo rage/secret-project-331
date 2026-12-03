@@ -88,10 +88,11 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
       {(chapterPageUrl) => {
         let date = undefined
         let time = undefined
-        if (chapter.status !== CHAPTER_AVAILABILITY.OPEN && chapter.opens_at) {
+        let open = chapter.status === "open"
+        if (!open && chapter.opens_at) {
           const diffSeconds = differenceInSeconds(chapter.opens_at, now)
           if (diffSeconds <= 0) {
-            chapter.status = CHAPTER_AVAILABILITY.OPEN
+            open = true
             // Insert confetti drop here.
           } else if (diffSeconds < 60 * 10) {
             // opens in 10 minutes
@@ -106,7 +107,6 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
             date = dateToString(chapter.opens_at)
           }
         }
-        const open = chapter.status === CHAPTER_AVAILABILITY.OPEN
         const url =
           (open || previewable) && chapterPageUrl
             ? coursePageRoute(organizationSlug, courseSlug, chapterPageUrl)

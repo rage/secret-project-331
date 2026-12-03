@@ -16,6 +16,7 @@ import {
   PROGRESS_UNIT,
   withoutEmptyThreshold,
 } from "@/components/course-progress/progressText"
+import type { UserCourseInstanceChapterProgress } from "@/generated/course-material-api/types.generated"
 import { useChapterProgress } from "@/hooks/course-material/useChapterProgress"
 import {
   chapterStandingsById,
@@ -25,6 +26,7 @@ import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { QueryResult } from "@/shared-module/components"
+import { roundPoints } from "@/utils/completionThresholds"
 
 const PENDING_ICON_SIZE = 16
 
@@ -50,6 +52,12 @@ const pendingReviewCss = css`
 const withRequirement = (countSentence: string, requirementSentence: string | null): string =>
   requirementSentence === null ? countSentence : `${countSentence} ${requirementSentence}`
 
+/** The chapter's points and exercises, as either progress endpoint reports them. */
+type ChapterFigures = Pick<
+  UserCourseInstanceChapterProgress,
+  "score_given" | "score_maximum" | "attempted_exercises" | "total_exercises"
+>
+
 interface ChapterProgressProps {
   chapterId: string
   courseInstanceId: string
@@ -60,10 +68,13 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
   courseInstanceId,
 }) => {
   const { t, i18n } = useTranslation()
-  const getUserChapterProgress = useChapterProgress(courseInstanceId, chapterId)
-  // Requirements live in the course-wide progress, which other blocks on the page share.
+  // The course-wide progress, which other blocks on the page share, has the chapter's figures and
+  // requirements. A chapter without exercises has no standing there, so only it is fetched alone.
   const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
   const standing = chapterStandingsById(getUserCourseProgress.data).get(chapterId)
+  const needsOwnFetch =
+    getUserCourseProgress.isError || (getUserCourseProgress.isSuccess && standing === undefined)
+  const getUserChapterProgress = useChapterProgress(courseInstanceId, chapterId, needsOwnFetch)
   const requiresExam = standing?.completionMethod === "by_exam"
   const row =
     standing?.isPerChapterModule === true
@@ -78,94 +89,99 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
       : null
   const pendingReviewCount = standing?.chapter.pending_review_count ?? 0
 
+  const renderChart = (data: ChapterFigures) => {
+    const points = withoutEmptyThreshold({
+      given: data.score_given,
+      max: data.score_maximum,
+      required: standing?.isPerChapterModule ? (standing.chapter.score_required ?? null) : null,
+    })
+    const exercises = withoutEmptyThreshold({
+      given: data.attempted_exercises ?? null,
+      max: data.total_exercises ?? null,
+      required: standing?.isPerChapterModule ? (standing.chapter.attempted_required ?? null) : null,
+    })
+    const pointsText = describeProgress(
+      PROGRESS_UNIT.POINTS,
+      points,
+      t,
+      i18n.language,
+      requiresExam,
+    )
+    const exercisesText = describeProgress(
+      PROGRESS_UNIT.EXERCISES,
+      exercises,
+      t,
+      i18n.language,
+      requiresExam,
+    )
+    return (
+      <div
+        className={css`
+          width: 100%;
+          text-align: center;
+          padding: 1em 0 2em 0;
+          margin: 5em auto;
+          background: ${baseTheme.colors.blue[50]}CC;
+        `}
+      >
+        <CircularProgress
+          max={data.score_maximum}
+          {...omitUndefined({ required: points.required ?? undefined })}
+          given={data.score_given}
+          label={t("chapter-progress")}
+          valueText={
+            row
+              ? withRequirement(row.points.countSentence, row.points.requirementSentence)
+              : pointsText.valueText
+          }
+          explanations={pointsText.explanations}
+        />
+        {pendingReviewCount > 0 && (
+          <p className={pendingReviewCss}>
+            <Clock size={PENDING_ICON_SIZE} aria-hidden="true" />
+            {t("chapter-row-pending-reviews", { count: pendingReviewCount })}
+          </p>
+        )}
+        <div
+          className={css`
+            padding: 0 2rem;
+            ${respondToOrLarger.md} {
+              padding: 0 6rem;
+            }
+          `}
+        >
+          <ProgressBar
+            exercisesAttempted={exercises.given}
+            exercisesTotal={exercises.max}
+            {...omitUndefined({ required: exercises.required ?? undefined })}
+            label={t("exercises-attempted")}
+            valueText={
+              row
+                ? withRequirement(row.exercises.countSentence, row.exercises.requirementSentence)
+                : exercisesText.valueText
+            }
+            explanations={exercisesText.explanations}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div>
-      <QueryResult query={getUserChapterProgress}>
-        {(data) => {
-          const points = withoutEmptyThreshold({
-            given: data.score_given,
-            max: data.score_maximum,
-            required: standing?.isPerChapterModule
-              ? (standing.chapter.score_required ?? null)
-              : null,
-          })
-          const exercises = withoutEmptyThreshold({
-            given: data.attempted_exercises ?? null,
-            max: data.total_exercises ?? null,
-            required: standing?.isPerChapterModule
-              ? (standing.chapter.attempted_required ?? null)
-              : null,
-          })
-          const pointsText = describeProgress(
-            PROGRESS_UNIT.POINTS,
-            points,
-            t,
-            i18n.language,
-            requiresExam,
-          )
-          const exercisesText = describeProgress(
-            PROGRESS_UNIT.EXERCISES,
-            exercises,
-            t,
-            i18n.language,
-            requiresExam,
-          )
-          return (
-            <div
-              className={css`
-                width: 100%;
-                text-align: center;
-                padding: 1em 0 2em 0;
-                margin: 5em auto;
-                background: ${baseTheme.colors.blue[50]}CC;
-              `}
-            >
-              <CircularProgress
-                max={data.score_maximum}
-                {...omitUndefined({ required: points.required ?? undefined })}
-                given={data.score_given}
-                label={t("chapter-progress")}
-                valueText={
-                  row
-                    ? withRequirement(row.points.countSentence, row.points.requirementSentence)
-                    : pointsText.valueText
-                }
-                explanations={pointsText.explanations}
-              />
-              {pendingReviewCount > 0 && (
-                <p className={pendingReviewCss}>
-                  <Clock size={PENDING_ICON_SIZE} aria-hidden="true" />
-                  {t("chapter-row-pending-reviews", { count: pendingReviewCount })}
-                </p>
-              )}
-              <div
-                className={css`
-                  padding: 0 2rem;
-                  ${respondToOrLarger.md} {
-                    padding: 0 6rem;
-                  }
-                `}
-              >
-                <ProgressBar
-                  exercisesAttempted={exercises.given}
-                  exercisesTotal={exercises.max}
-                  {...omitUndefined({ required: exercises.required ?? undefined })}
-                  label={t("exercises-attempted")}
-                  valueText={
-                    row
-                      ? withRequirement(
-                          row.exercises.countSentence,
-                          row.exercises.requirementSentence,
-                        )
-                      : exercisesText.valueText
-                  }
-                  explanations={exercisesText.explanations}
-                />
-              </div>
-            </div>
-          )
-        }}
-      </QueryResult>
+      {needsOwnFetch ? (
+        <QueryResult query={getUserChapterProgress}>{renderChart}</QueryResult>
+      ) : (
+        <QueryResult query={getUserCourseProgress}>
+          {() =>
+            standing &&
+            renderChart({
+              ...standing.chapter,
+              score_given: roundPoints(standing.chapter.score_given),
+            })
+          }
+        </QueryResult>
+      )}
     </div>
   )
 }

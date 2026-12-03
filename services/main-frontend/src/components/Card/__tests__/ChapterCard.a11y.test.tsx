@@ -92,16 +92,15 @@ describe.each([
   { name: "SimpleCard", Component: SimpleCard },
   { name: "IllustrationCard", Component: IllustrationCard },
 ])("$name", ({ Component }) => {
-  it("names the heading by number and title, and the link by the title alone", () => {
+  it("names the heading and the link by number and title", () => {
     render(<Component {...baseProps} />)
     const heading = screen.getByRole("heading", {
       level: 3,
       name: "Chapter 2: Variables and types",
     })
-    expect(within(heading).getByRole("link", { name: "Variables and types" })).toHaveAttribute(
-      "data-testid",
-      "chapter-link-2",
-    )
+    expect(
+      within(heading).getByRole("link", { name: "Chapter 2: Variables and types" }),
+    ).toHaveAttribute("data-testid", "chapter-link-2")
   })
 
   it("puts the badges after the heading, outside the link, with the points pill last", () => {

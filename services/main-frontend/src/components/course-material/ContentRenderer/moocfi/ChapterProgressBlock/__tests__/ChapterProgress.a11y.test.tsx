@@ -93,7 +93,13 @@ jest.mock("@/hooks/course-material/useChapterProgress", () => ({
 
 jest.mock("@/hooks/course-material/useUserCourseProgress", () => ({
   ...jest.requireActual("@/hooks/course-material/useUserCourseProgress"),
-  useUserCourseProgress: () => ({ data: [mockModule] }),
+  useUserCourseProgress: () => ({
+    status: "success",
+    isPending: false,
+    isError: false,
+    isSuccess: true,
+    data: [mockModule],
+  }),
 }))
 
 const renderBlock = (chapterProgress: ChapterProgressData, isPerChapter = true) => {
@@ -132,6 +138,16 @@ describe("ChapterProgress", () => {
     expect(screen.getByRole("progressbar", { name: "Chapter progress" })).toHaveAttribute(
       "aria-valuetext",
       "7.5 of 12 points",
+    )
+  })
+
+  it("falls back to the chapter's own progress when the course progress has no standing for it", () => {
+    mockChapter = chapter({ score_given: 3 })
+    mockModule = { ...moduleWith(mockChapter, true), chapters: [] }
+    render(<ChapterProgress chapterId="chapter-2" courseInstanceId="instance-1" />)
+    expect(screen.getByRole("progressbar", { name: "Chapter progress" })).toHaveAttribute(
+      "aria-valuetext",
+      "3 of 12 points",
     )
   })
 

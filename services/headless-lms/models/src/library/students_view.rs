@@ -6,7 +6,6 @@ use crate::library::credit_registration::{StageMatch, StudentFacingCreditRegistr
 use crate::prelude::*;
 use crate::user_chapter_locking_statuses::UserChapterLockingStatus;
 use chrono::{DateTime, Utc};
-use std::collections::HashMap;
 use utoipa::ToSchema;
 
 /// One row of the paginated student identity list (one row per distinct enrolled user).
@@ -488,6 +487,8 @@ pub struct CourseStudentsProgressStructure {
     pub chapter_locking_enabled: bool,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    /// Whether each chapter opens by the student's points in the one before it.
+    pub chapters_open_by_points: bool,
     pub chapters: Vec<DatabaseChapter>,
     pub chapter_availability: Vec<ChapterAvailability>,
 }
@@ -546,6 +547,7 @@ pub async fn get_progress_structure(
     Ok(CourseStudentsProgressStructure {
         chapter_locking_enabled: course.chapter_locking_enabled,
         chapter_unlock_rule: course.chapter_unlock_rule,
+        chapters_open_by_points: crate::library::chapter_unlocking::opens_by_points(&course),
         chapters,
         chapter_availability,
     })
@@ -569,13 +571,8 @@ pub async fn get_progress_for_users(
             conn, user_ids, course_id,
         )
         .await?;
-    let gating_chapters = if crate::library::chapter_unlocking::opens_by_points(&course) {
-        crate::library::chapter_unlocking::ChapterOpeningOrder::load(conn, course_id)
-            .await?
-            .points_gating_chapters()
-    } else {
-        HashMap::new()
-    };
+    let gating_chapters =
+        crate::library::chapter_unlocking::points_gating_chapters(conn, &course).await?;
     let user_chapter_requirements =
         crate::user_exercise_states::get_user_chapter_standings(conn, &[course_id], user_ids, None)
             .await?

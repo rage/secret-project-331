@@ -29,9 +29,10 @@ export const useChapterLockMessage = (chapterId: string): ChapterLockMessage | n
   const course = courseMaterialState.course
   const courseId = courseMaterialState.status === "ready" ? (course?.id ?? null) : null
   const getUserLocks = useUserChapterLocks(courseId)
+  const opensByPoints = course?.chapters_open_by_points === true
   const getUserCourseProgress = useUserCourseProgress(
     courseMaterialState.instance?.id,
-    course?.chapters_open_by_points === true,
+    opensByPoints,
   )
 
   if (!course?.chapter_locking_enabled) {
@@ -44,7 +45,7 @@ export const useChapterLockMessage = (chapterId: string): ChapterLockMessage | n
   if (lockStatus?.status !== "not_unlocked_yet") {
     return null
   }
-  if (!(course?.chapters_open_by_points === true)) {
+  if (!opensByPoints) {
     return { reason: "not_open", text: t("chapter-locked-complete-previous") }
   }
   const gating = gatingChapterOf(chapterStandingsById(getUserCourseProgress.data), chapterId)

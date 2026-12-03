@@ -16,3 +16,7 @@ export const meetsThreshold = (required: number, given: number): boolean =>
 /** How many points `given` is short of `required`, rounded; 0 without a threshold or once met. */
 export const missingPoints = (required: number | null, given: number): number =>
   required === null || meetsThreshold(required, given) ? 0 : roundPoints(required - given)
+
+/** How many exercises `attempted` is short of `required`; 0 without a threshold or once met. */
+export const missingExercises = (required: number | null, attempted: number): number =>
+  required === null ? 0 : Math.max(required - attempted, 0)

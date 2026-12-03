@@ -25515,6 +25515,7 @@
         "required": [
           "chapter_locking_enabled",
           "chapter_unlock_rule",
+          "chapters_open_by_points",
           "chapters",
           "chapter_availability"
         ],
@@ -25537,6 +25538,10 @@
             "items": {
               "$ref": "#/components/schemas/DatabaseChapter"
             }
+          },
+          "chapters_open_by_points": {
+            "type": "boolean",
+            "description": "Whether each chapter opens by the student's points in the one before it."
           }
         }
       },

@@ -10,6 +10,7 @@ import { Link } from "@/shared-module/components"
 
 const NUMBER_SEPARATOR = ":"
 const DARK = baseTheme.colors.gray[800]
+const WHITE = baseTheme.colors.clear[50]
 
 export interface ChapterCardHeadingProps {
   chapterNumber: number
@@ -21,7 +22,7 @@ export interface ChapterCardHeadingProps {
 }
 
 /**
- * A chapter card's heading, "Chapter 2: Variables and types", where only the title is a link. The
+ * A chapter card's heading, "Chapter 2: Variables and types", linked as a whole. The
  * link's `::after` covers the whole card, so the card needs `chapterCardFrameCss` around it.
  */
 const ChapterCardHeading: React.FC<ChapterCardHeadingProps> = ({
@@ -32,12 +33,17 @@ const ChapterCardHeading: React.FC<ChapterCardHeadingProps> = ({
   titleClassName,
 }) => {
   const { t } = useTranslation()
-  return (
-    <h3 className={headingCss}>
+  const content = (
+    <>
       <span className={numberClassName}>
         {t("chapter-chapter-number", { number: chapterNumber })}
         <span className={separatorCss}>{NUMBER_SEPARATOR}</span>
       </span>{" "}
+      <span className={titleClassName}>{title}</span>
+    </>
+  )
+  return (
+    <h3 className={headingCss}>
       {url ? (
         <Link
           href={url}
@@ -45,10 +51,10 @@ const ChapterCardHeading: React.FC<ChapterCardHeadingProps> = ({
           className={stretchedLinkCss}
           data-testid={`chapter-link-${chapterNumber}`}
         >
-          <span className={titleClassName}>{title}</span>
+          {content}
         </Link>
       ) : (
-        <span className={titleClassName}>{title}</span>
+        content
       )}
     </h3>
   )
@@ -101,8 +107,8 @@ export const chapterCardFrameCss = css`
     outline: 3px solid ${DARK};
     outline-offset: 3px;
     box-shadow:
-      0 0 0 3px #fff,
-      0 0 0 8px #fff;
+      0 0 0 3px ${WHITE},
+      0 0 0 8px ${WHITE};
   }
 
   @supports not selector(:has(*)) {

@@ -5,6 +5,7 @@ import { useOverlayTriggerState } from "@react-stately/overlays"
 import React, { useCallback, useEffect, useId, useRef } from "react"
 import { useHover, useInteractOutside } from "react-aria"
 
+import { includeIf } from "../lib/utils/nullability"
 import { Button, type ButtonDomProps } from "./Button"
 
 const OPEN_DELAY_MS = 150
@@ -206,7 +207,7 @@ export const Toggletip: React.FC<ToggletipProps> = ({
         variant="icon"
         size="small"
         aria-label={ariaLabel}
-        {...(describedBy === null ? {} : { "aria-describedby": describedBy ?? contentId })}
+        {...includeIf(describedBy !== null, { "aria-describedby": describedBy ?? contentId })}
         className={cx(triggerCss, triggerClassName)}
         onPress={(event) => {
           // Hover and focus opened it only provisionally, so the press pins it instead of closing it.

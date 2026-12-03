@@ -226,7 +226,7 @@ const colors = {
   grayTrack: baseTheme.colors.gray[100],
   text: baseTheme.colors.gray[700],
   mutedText: baseTheme.colors.gray[500],
-  rule: "#e4eaee",
+  rule: baseTheme.colors.clear[300],
 }
 
 const blockCss = css`

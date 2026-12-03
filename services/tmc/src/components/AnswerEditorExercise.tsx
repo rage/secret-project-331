@@ -46,7 +46,7 @@ const AnswerEditorExercise: React.FC = () => {
           <Trans
             i18nKey="vscode-step-install"
             components={{
-              link: <ExtensionLink />,
+              a: <ExtensionLink />,
             }}
           />
         </li>

@@ -192,7 +192,7 @@ const RepositoryExercisePicker: React.FC<PickerProps> = ({ repositoryExercises, 
           <Trans
             i18nKey="repository-with-link"
             values={{ url }}
-            components={{ link: <RepositoryLink url={url} /> }}
+            components={{ a: <RepositoryLink url={url} /> }}
           />
         </p>
       ))}

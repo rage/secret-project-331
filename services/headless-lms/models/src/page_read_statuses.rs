@@ -122,11 +122,21 @@ pub async fn upsert_block_statuses(
     }
 
     let blocks = serde_json::to_value(block_statuses.block_statuses)?;
-    if !blocks.is_object() {
-        return Err(model_err!(
-            Json,
-            ("Input must be a valid JSON object.").to_string()
-        ));
+    let blocks_object = blocks
+        .as_object()
+        .ok_or_else(|| model_err!(Json, "Input must be a valid JSON object.".to_string()))?;
+
+    for (block_id, status) in blocks_object {
+        let read_units = status
+            .get("read_units")
+            .and_then(serde_json::Value::as_number);
+
+        if read_units.is_none() {
+            return Err(model_err!(
+                Json,
+                format!("Invalid read_units for block {block_id}")
+            ));
+        }
     }
     let res = sqlx::query_as!(
         PageReadStatus,

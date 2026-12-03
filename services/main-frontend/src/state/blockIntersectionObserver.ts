@@ -121,7 +121,9 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
 
       try {
         await SendBlockStatuses(pageId, batch.statuses, batch.batch_id)
-        inFlightBatches.delete(pageId)
+        if (inFlightBatches.get(pageId) === batch) {
+          inFlightBatches.delete(pageId)
+        }
       } catch (error) {
         console.error("Failed to send block statuses", error)
       }
@@ -136,40 +138,49 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     const pageIds = new Set([...viewStatuses.keys(), ...inFlightBatches.keys()])
 
     for (const pageId of pageIds) {
-      let batch = inFlightBatches.get(pageId)
+      const existingBatch = inFlightBatches.get(pageId)
+      const statuses = viewStatuses.get(pageId)
 
-      if (!batch) {
-        const statuses = viewStatuses.get(pageId)
-        if (!statuses) {
-          continue
-        }
+      if (existingBatch) {
+        sendExitBatch(pageId, existingBatch)
+      }
 
-        batch = {
+      if (statuses) {
+        const newBatch = {
           batch_id: v4(),
           statuses,
         }
 
-        inFlightBatches.set(pageId, batch)
         viewStatuses.delete(pageId)
+
+        if (!existingBatch) {
+          inFlightBatches.set(pageId, newBatch)
+        }
+
+        sendExitBatch(pageId, newBatch)
       }
-
-      const body = JSON.stringify({
-        block_statuses: batch.statuses,
-        batch_id: batch.batch_id,
-      })
-
-      const url = `/api/v0/main-frontend/pages/${pageId}/update-block-status`
-
-      if (sendWithBeacon(url, body)) {
-        continue
-      }
-
-      SendBlockStatuses(pageId, batch.statuses, batch.batch_id, true)
-        .then(() => {
-          inFlightBatches.delete(pageId)
-        })
-        .catch(() => {})
     }
+  }
+
+  const sendExitBatch = (pageId: string, batch: PendingBatch) => {
+    const body = JSON.stringify({
+      block_statuses: batch.statuses,
+      batch_id: batch.batch_id,
+    })
+
+    const url = `/api/v0/main-frontend/pages/${pageId}/update-block-status`
+
+    if (sendWithBeacon(url, body)) {
+      return
+    }
+
+    SendBlockStatuses(pageId, batch.statuses, batch.batch_id, true)
+      .then(() => {
+        if (inFlightBatches.get(pageId)?.batch_id === batch.batch_id) {
+          inFlightBatches.delete(pageId)
+        }
+      })
+      .catch(() => {})
   }
 
   const handleVisibilityChange = () => {
@@ -225,11 +236,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
   setAtom({ observer, unregister })
 
   return () => {
-    activeBlocks.forEach((_value, clientId) => {
-      updateTime(clientId, true)
-    })
-
-    flushStatuses()
+    flushOnPageExit()
 
     observer.disconnect()
     window.clearInterval(interval)

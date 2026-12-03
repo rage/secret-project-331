@@ -5,6 +5,7 @@ import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { Disclosure } from "@/shared-module/components"
+import { formatConjunctionList } from "@/utils/listFormat"
 
 import { CREDIT_REGISTRATION_NS, SUPPORT_EMAIL, SUPPORT_MAIL_INLINE } from "../constants"
 import { missingLinkingEmailSupportMail } from "../studentSupportMail"
@@ -28,6 +29,11 @@ export interface StepperFaqProps {
   page: StepperPage | StatusPage
   isSisu: boolean
   courseName: string
+  /** Every course code the completion is registered under: the only enrolments we see. */
+  courseCodes: readonly string[]
+  isAccountLinkingEnabled: boolean
+  /** Whether any of the completion's courses has a linking email, in any delivery state. */
+  hasLinkingEmail: boolean
   /** Courses of the completion that wait for another course before they go to Sisu. */
   laterCourses?: readonly { name: string; prerequisiteName: string }[]
 }
@@ -37,9 +43,12 @@ export const StepperFaq: React.FC<StepperFaqProps> = ({
   page,
   isSisu,
   courseName,
+  courseCodes,
+  isAccountLinkingEnabled,
+  hasLinkingEmail,
   laterCourses = [],
 }) => {
-  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAwaitingEnrolment = page === "linking" || page === "waiting"
   const asksAboutEnrolment = page === "enrolment" || isAwaitingEnrolment
   const asksWhenVisible = page === "registering" || page === "registered"
@@ -63,6 +72,22 @@ export const StepperFaq: React.FC<StepperFaqProps> = ({
       ) : null}
       {page === "linking" ? (
         <>
+          {isAccountLinkingEnabled && !hasLinkingEmail ? (
+            <Disclosure title={t("credit-registration-faq-no-linking-email-question")}>
+              <p>
+                {t("credit-registration-faq-no-linking-email-answer-timing")}{" "}
+                {courseCodes.length > 0 ? (
+                  <>
+                    {t("credit-registration-faq-no-linking-email-answer-course-code", {
+                      count: courseCodes.length,
+                      courseCode: formatConjunctionList(i18n.language, courseCodes),
+                    })}{" "}
+                  </>
+                ) : null}
+                {t("credit-registration-faq-no-linking-email-answer-other-account")}
+              </p>
+            </Disclosure>
+          ) : null}
           <Disclosure title={t("credit-registration-faq-linking-email-address-question")}>
             <p>
               {/* Logging in to Sisu needs a University of Helsinki account. */}

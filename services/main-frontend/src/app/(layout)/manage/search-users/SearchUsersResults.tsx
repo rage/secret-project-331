@@ -6,7 +6,7 @@ import React, { useId, useLayoutEffect, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import type { UserDetail } from "@/generated/api/types.generated"
+import type { UserDetail, UserStudentNumber } from "@/generated/api/types.generated"
 import MaskOverThisInSystemTests from "@/shared-module/common/components/system-tests/MaskOverThisInSystemTests"
 import { manageUserRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
@@ -232,7 +232,11 @@ const AnimatedHeight: React.FC<React.PropsWithChildren> = ({ children }) => {
   )
 }
 
-const UserResult: React.FC<{ user: UserDetail; isExact: boolean }> = ({ user, isExact }) => {
+const UserResult: React.FC<{
+  user: UserDetail
+  isExact: boolean
+  studentNumber: string | undefined
+}> = ({ user, isExact, studentNumber }) => {
   const { t } = useTranslation()
   const name = [user.first_name, user.last_name]
     .map((part) => part?.trim())
@@ -259,7 +263,10 @@ const UserResult: React.FC<{ user: UserDetail; isExact: boolean }> = ({ user, is
           </MaskOverThisInSystemTests>
         </span>
       </span>
-      <span className={emailCss}>{user.email}</span>
+      <span className={emailCss}>
+        {user.email}
+        {studentNumber ? t("search-users-student-number", { number: studentNumber }) : null}
+      </span>
       <VisuallyHidden elementType={INLINE_SPAN}>
         {t("search-users-user-id", { id: user.user_id })}
       </VisuallyHidden>
@@ -281,16 +288,21 @@ const SkeletonResult: React.FC<{ index: number }> = ({ index }) => {
   )
 }
 
-const ResultList: React.FC<{ rows: ResultRow[]; labelledBy?: string; label?: string }> = ({
-  rows,
-  labelledBy,
-  label,
-}) => (
+const ResultList: React.FC<{
+  rows: ResultRow[]
+  studentNumbers: Map<string, UserStudentNumber> | null
+  labelledBy?: string
+  label?: string
+}> = ({ rows, studentNumbers, labelledBy, label }) => (
   <ul className={listCss} aria-labelledby={labelledBy} aria-label={label}>
     {rows.map((row) => (
       <li key={resultRowKey(row)} aria-hidden={row.kind === "placeholder" ? true : undefined}>
         {row.kind === "user" ? (
-          <UserResult user={row.user} isExact={row.isExact} />
+          <UserResult
+            user={row.user}
+            isExact={row.isExact}
+            studentNumber={studentNumbers?.get(row.user.user_id)?.student_number}
+          />
         ) : (
           <SkeletonResult index={row.index} />
         )}
@@ -304,6 +316,10 @@ export interface SearchUsersResultsProps {
   isTooShort: boolean
   onRetryExact: () => void
   onRetryFuzzy: () => void
+  /** Null shows no student numbers; see `useStudentNumbers`. */
+  studentNumbers?: Map<string, UserStudentNumber> | null
+  /** Set only after the student number lookup failed. */
+  onRetryStudentNumbers?: (() => void) | null
 }
 
 const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
@@ -311,6 +327,8 @@ const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
   isTooShort,
   onRetryExact,
   onRetryFuzzy,
+  studentNumbers = null,
+  onRetryStudentNumbers,
 }) => {
   const { t } = useTranslation()
   const shouldReduceMotion = !!useReducedMotion()
@@ -358,19 +376,31 @@ const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
                         <h2 id={exactLabelId} className={cx(groupLabelCss, exactGroupLabelCss)}>
                           {t("search-users-group-exact")}
                         </h2>
-                        <ResultList rows={exactRows} labelledBy={exactLabelId} />
+                        <ResultList
+                          rows={exactRows}
+                          studentNumbers={studentNumbers}
+                          labelledBy={exactLabelId}
+                        />
                       </section>
                       {similarRows.length > 0 && (
                         <section>
                           <h2 id={similarLabelId} className={groupLabelCss}>
                             {t("search-users-group-similar")}
                           </h2>
-                          <ResultList rows={similarRows} labelledBy={similarLabelId} />
+                          <ResultList
+                            rows={similarRows}
+                            studentNumbers={studentNumbers}
+                            labelledBy={similarLabelId}
+                          />
                         </section>
                       )}
                     </div>
                   ) : (
-                    <ResultList rows={rows} label={t("title-user-search")} />
+                    <ResultList
+                      rows={rows}
+                      studentNumbers={studentNumbers}
+                      label={t("title-user-search")}
+                    />
                   )}
                 </div>
               )}
@@ -378,6 +408,14 @@ const SearchUsersResults: React.FC<SearchUsersResultsProps> = ({
                 <Infobox tone={TONE.WARNING}>
                   {t("search-users-similar-failed")}{" "}
                   <Button variant="tertiary" size="small" onClick={onRetryFuzzy}>
+                    {t("try-again")}
+                  </Button>
+                </Infobox>
+              ) : null}
+              {!isStale && onRetryStudentNumbers ? (
+                <Infobox tone={TONE.WARNING}>
+                  {t("search-users-student-numbers-failed")}{" "}
+                  <Button variant="tertiary" size="small" onClick={onRetryStudentNumbers}>
                     {t("try-again")}
                   </Button>
                 </Infobox>

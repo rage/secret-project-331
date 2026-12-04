@@ -39,6 +39,9 @@ pub struct DelegatedCompletion {
     pub grade: Option<String>,
     pub tier: Option<i32>,
     pub eligible_for_ects: Option<bool>,
+    /// When courses took the completion over from the registrars that pull it from mooc.fi.
+    #[serde(default)]
+    pub taken_over_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub registrations: Vec<DelegatedCompletionRegistration>,
 }
@@ -47,6 +50,12 @@ impl DelegatedCompletion {
     /// The date both platforms split the completion by at the cutoff.
     pub fn effective_date(&self) -> DateTime<Utc> {
         self.completion_date.unwrap_or(self.created_at)
+    }
+
+    /// Whether courses has taken the completion over by `now`.
+    pub fn is_taken_over(&self, now: DateTime<Utc>) -> bool {
+        self.taken_over_at
+            .is_some_and(|taken_over_at| taken_over_at <= now)
     }
 }
 

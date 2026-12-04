@@ -244,6 +244,17 @@
             "name": "external_credit_target_code_id"
           }
         }
+      },
+      {
+        "ordinal": 22,
+        "name": "taken_over_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "external_completions",
+            "name": "taken_over_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -274,7 +285,8 @@
       true,
       true,
       true,
-      false
+      false,
+      true
     ]
   },
   "hash": "b1276a9e52a89d078a30903e07d4cc09e042c74bf7266c1ccbaad7fcf0417b3c"

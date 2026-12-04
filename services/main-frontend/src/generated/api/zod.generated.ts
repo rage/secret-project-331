@@ -1893,6 +1893,7 @@ export const zCourseModuleCompletion = z.object({
   passed: z.boolean(),
   prerequisite_modules_completed: z.boolean(),
   register_credits_via_suotar: z.boolean(),
+  taken_over_at: z.iso.datetime().nullish(),
   updated_at: z.iso.datetime(),
   user_id: z.uuid(),
 })
@@ -7470,6 +7471,7 @@ export const zMoocfiCompletionRegistration = z.object({
   credit_units: z.array(zMoocfiCreditUnitRegistration),
   moocfi_completion_id: z.uuid(),
   offers_certificate: z.boolean(),
+  registration_starts_at: z.iso.datetime().nullish(),
   student_facing_status: zStudentFacingCreditRegistrationStatus.nullish(),
   tier: z
     .int()
@@ -9090,6 +9092,7 @@ export const zUserCompletionInformation = z.object({
   enrolment_link: z.string().nullish(),
   register_credits_via_suotar: z.boolean(),
   registers_credits: z.boolean(),
+  registration_starts_at: z.iso.datetime().nullish(),
   status_before_registration: zStudentFacingCreditRegistrationStatus,
   uh_course_code: z.string().nullish(),
 })

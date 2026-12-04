@@ -275,6 +275,7 @@ export const buildDemoState = (variants: DemoVariants, nowMs: number): DemoState
       register_credits_via_suotar: true,
       status_before_registration:
         variants.stage === "not_registering" ? "not_registering" : "sending",
+      registration_starts_at: null,
       certificate_configuration_id:
         variants.hasCertificate || fixesCertificate(variants.stage)
           ? DEMO_CERTIFICATE_CONFIGURATION_ID

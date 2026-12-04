@@ -4760,7 +4760,12 @@
           },
           "register_credits_via_suotar": {
             "type": "boolean",
-            "description": "Whether the push path owns this completion. See the column comment."
+            "description": "Whether the push path owned this completion from the start. See the column comment, and\n[`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now."
+          },
+          "taken_over_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the push path took over a completion from before it. See the column comment."
           },
           "updated_at": {
             "type": "string",

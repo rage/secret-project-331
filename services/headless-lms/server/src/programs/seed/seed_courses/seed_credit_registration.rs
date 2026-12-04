@@ -1090,6 +1090,7 @@ async fn seed_eligible_completion(
             prerequisite_modules_completed: Some(true),
             needs_to_be_reviewed: Some(false),
             register_credits_via_suotar: true,
+            taken_over_at: None,
         },
     )
     .await?;
@@ -1277,6 +1278,7 @@ async fn seed_moocfi(
             grade: None,
             is_registered_upstream: false,
             is_reported: false,
+            taken_over_at: None,
         },
     )
     .await?
@@ -1420,6 +1422,7 @@ async fn seed_superseded_attempt_pair(
             prerequisite_modules_completed: Some(true),
             needs_to_be_reviewed: Some(false),
             register_credits_via_suotar: true,
+            taken_over_at: None,
         },
     )
     .await?;

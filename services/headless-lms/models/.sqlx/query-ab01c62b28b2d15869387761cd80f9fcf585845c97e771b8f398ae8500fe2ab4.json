@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO course_module_completion_deletion_logs (\n    course_module_completion_id,\n    user_id,\n    deleted_by,\n    course_id,\n    reason\n  )\nSELECT unnest($1::uuid []),\n  $2,\n  $3,\n  $4,\n  $5\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab01c62b28b2d15869387761cd80f9fcf585845c97e771b8f398ae8500fe2ab4"
+}

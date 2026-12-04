@@ -1,0 +1,1 @@
+DROP TABLE course_module_completion_deletion_logs;

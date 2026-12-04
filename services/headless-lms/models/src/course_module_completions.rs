@@ -951,6 +951,144 @@ AND deleted_at IS NULL
     Ok(())
 }
 
+/// A completion deleted by [`delete_automatic_completions_for_exercise_modules`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeletedAutomaticCompletion {
+    pub id: Uuid,
+    pub course_module_id: Uuid,
+    /// Whether the completion has reached a study registry, or may have because the student has
+    /// started registering it. Deleting it here does not remove it from the registry.
+    pub possibly_registered_to_study_registry: bool,
+}
+
+/// Deletes the user's automatic completions for the course modules that contain the given
+/// exercises, along with the certificates that require those modules, and logs the deletions.
+/// Completions granted by a teacher are left in place.
+pub async fn delete_automatic_completions_for_exercise_modules(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Uuid,
+    exercise_ids: &[Uuid],
+    deleted_by: Uuid,
+    reason: Option<&str>,
+) -> ModelResult<Vec<DeletedAutomaticCompletion>> {
+    let mut tx = conn.begin().await?;
+    let deleted = sqlx::query_as!(
+        DeletedAutomaticCompletion,
+        r#"
+UPDATE course_module_completions cmc
+SET deleted_at = now()
+WHERE cmc.user_id = $1
+  AND cmc.course_id = $2
+  AND cmc.completion_granter_user_id IS NULL
+  AND cmc.deleted_at IS NULL
+  AND cmc.course_module_id IN (
+    SELECT c.course_module_id
+    FROM exercises e
+      JOIN chapters c ON c.id = e.chapter_id
+    WHERE e.id = ANY($3)
+      AND e.course_id = $2
+      AND e.deleted_at IS NULL
+      AND c.deleted_at IS NULL
+  )
+RETURNING cmc.id,
+  cmc.course_module_id,
+  (
+    -- Set when the student opens the registration link; the registry may have fetched the
+    -- completion without reporting it back yet.
+    cmc.completion_registration_attempt_date IS NOT NULL
+    OR EXISTS (
+      SELECT 1
+      FROM course_module_completion_registered_to_study_registries reg
+      WHERE reg.course_module_completion_id = cmc.id
+        AND reg.deleted_at IS NULL
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM credit_registrations cr
+      WHERE cr.course_module_completion_id = cmc.id
+        AND cr.submitted_at IS NOT NULL
+        AND cr.deleted_at IS NULL
+    )
+  ) AS "possibly_registered_to_study_registry!"
+        "#,
+        user_id,
+        course_id,
+        exercise_ids,
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+
+    let completion_ids = deleted.iter().map(|c| c.id).collect::<Vec<_>>();
+    let course_module_ids = deleted
+        .iter()
+        .map(|c| c.course_module_id)
+        .collect::<Vec<_>>();
+
+    sqlx::query!(
+        "
+INSERT INTO course_module_completion_deletion_logs (
+    course_module_completion_id,
+    user_id,
+    deleted_by,
+    course_id,
+    reason
+  )
+SELECT unnest($1::uuid []),
+  $2,
+  $3,
+  $4,
+  $5
+        ",
+        &completion_ids,
+        user_id,
+        deleted_by,
+        course_id,
+        reason,
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    sqlx::query!(
+        "
+UPDATE generated_certificates gc
+SET deleted_at = now()
+WHERE gc.user_id = $1
+  AND gc.deleted_at IS NULL
+  AND gc.certificate_configuration_id IN (
+    SELECT certificate_configuration_id
+    FROM certificate_configuration_to_requirements
+    WHERE course_module_id = ANY($2)
+      AND deleted_at IS NULL
+  )
+  -- Same criteria as `has_user_completed_all_requirements`: certificates the student's remaining
+  -- completions still earn, such as teacher-granted ones, are kept.
+  AND EXISTS (
+    SELECT 1
+    FROM certificate_configuration_to_requirements req
+    WHERE req.certificate_configuration_id = gc.certificate_configuration_id
+      AND req.course_module_id IS NOT NULL
+      AND req.deleted_at IS NULL
+      AND NOT EXISTS (
+        SELECT 1
+        FROM course_module_completions cmc
+        WHERE cmc.user_id = $1
+          AND cmc.course_module_id = req.course_module_id
+          AND cmc.needs_to_be_reviewed = FALSE
+          AND cmc.deleted_at IS NULL
+      )
+  )
+        ",
+        user_id,
+        &course_module_ids,
+    )
+    .execute(&mut *tx)
+    .await?;
+
+    tx.commit().await?;
+    Ok(deleted)
+}
+
 pub async fn find_existing(
     conn: &mut PgConnection,
     course_id: Uuid,

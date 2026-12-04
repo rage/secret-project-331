@@ -843,6 +843,8 @@ import type {
   PostOauthUserInfoData,
   PostOauthUserInfoErrors,
   PostOauthUserInfoResponses,
+  PreviewCompletionDeletionsForExerciseResetData,
+  PreviewCompletionDeletionsForExerciseResetResponses,
   PreviewCourseInstanceCompletionsData,
   PreviewCourseInstanceCompletionsResponses,
   PreviewStudentNumberVerificationTokenData,
@@ -1373,6 +1375,7 @@ import {
   zPostLanguageVersionProblemDismissalResponse,
   zPostLanguageVersionRemoveLeftoverLinksResponse,
   zPostLanguageVersionSplitResponse,
+  zPreviewCompletionDeletionsForExerciseResetResponse,
   zPreviewCourseInstanceCompletionsResponse,
   zPreviewStudentNumberVerificationTokenResponse,
   zPublishAgentChangesetResponse,
@@ -8371,6 +8374,34 @@ export const resetExercisesForSelectedUsers = <ThrowOnError extends boolean = tr
       await zResetExercisesForSelectedUsersResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/exercises/{course_id}/reset-exercises-for-selected-users",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/exercises/:course_id/reset-exercises-for-selected-users/preview-completion-deletions` - Tells which completions the reset would delete if it was run with `delete_completions`, without changing anything.
+ */
+export const previewCompletionDeletionsForExerciseReset = <ThrowOnError extends boolean = true>(
+  options: Options<PreviewCompletionDeletionsForExerciseResetData, ThrowOnError>,
+): RequestResult<
+  PreviewCompletionDeletionsForExerciseResetResponses,
+  unknown,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    PreviewCompletionDeletionsForExerciseResetResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zPreviewCompletionDeletionsForExerciseResetResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/exercises/{course_id}/reset-exercises-for-selected-users/preview-completion-deletions",
     ...options,
     headers: {
       "Content-Type": "application/json",

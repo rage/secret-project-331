@@ -68,6 +68,16 @@ const ResetFilter: React.FC<ResetFilterProps> = ({ control }) => {
           font-size: ${baseTheme.fontSizes[0]}px;
         `}
       />
+      <Checkbox
+        name="deleteCompletions"
+        control={control}
+        label={t("label-reset-also-delete-completions")}
+        description={t("reset-delete-completions-description")}
+        className={css`
+          padding-bottom: 10px;
+          font-size: ${baseTheme.fontSizes[0]}px;
+        `}
+      />
     </div>
   )
 }

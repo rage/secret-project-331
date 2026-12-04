@@ -2,13 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
-    domain::error::{BadRequestReason, ForbiddenReason, bad_request_with_reason},
     domain::exercise_services::answer_uploads,
     domain::models_requests::{self, JwtKey},
     prelude::*,
 };
 use chrono::{DateTime, Duration, Utc};
 use futures_util::future::OptionFuture;
+use headless_lms_models::errors::MessageKey;
 use models::{
     exercises::Exercise,
     library::grading::{
@@ -277,31 +277,37 @@ pub async fn is_out_of_tries(
             user_id,
         )
         .await?;
-    is_out_of_tries_given(conn, exercise.id, max_tries_per_slide, &submission_counts).await
+    let slide_ids: Vec<Uuid> =
+        models::exercise_slides::get_exercise_slides_by_exercise_id(conn, exercise.id)
+            .await?
+            .into_iter()
+            .map(|slide| slide.id)
+            .collect();
+    Ok(is_out_of_tries_on_slides(
+        &slide_ids,
+        max_tries_per_slide,
+        &submission_counts,
+    ))
 }
 
-/// [`is_out_of_tries`] for a caller that already holds the user's submission counts by slide id.
-pub async fn is_out_of_tries_given(
-    conn: &mut PgConnection,
-    exercise_id: Uuid,
+/// [`is_out_of_tries`] for a caller that already holds the exercise's slide ids and the user's
+/// submission counts by slide id.
+pub fn is_out_of_tries_on_slides(
+    slide_ids: &[Uuid],
     max_tries_per_slide: i64,
     submission_counts: &HashMap<Uuid, i64>,
-) -> models::ModelResult<bool> {
-    let slides =
-        models::exercise_slides::get_exercise_slides_by_exercise_id(conn, exercise_id).await?;
-    Ok(!slides.is_empty()
-        && slides
+) -> bool {
+    !slide_ids.is_empty()
+        && slide_ids
             .iter()
-            .all(|slide| submission_counts.get(&slide.id).unwrap_or(&0) >= &max_tries_per_slide))
+            .all(|slide_id| submission_counts.get(slide_id).unwrap_or(&0) >= &max_tries_per_slide)
 }
 
 /// The rejection both try-limit checks report, kept in one place because the message reaches the
 /// student verbatim.
 fn out_of_tries_error() -> ControllerError {
-    bad_request_with_reason(
-        BadRequestReason::OutOfTries,
-        "You've run out of tries.".to_string(),
-    )
+    controller_err!(BadRequest, "You've run out of tries.".to_string())
+        .with_message_key(MessageKey::OutOfTries)
 }
 
 /// Whether a student may see the exercise's model solution: full points, the slide's try limit
@@ -355,10 +361,11 @@ async fn enforce_chapter_locking(
     .await?
     {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ChapterNotUnlockedYet),
+            Forbidden,
             "Complete and lock the previous chapter to unlock exercises in this chapter."
                 .to_string()
-        ));
+        )
+        .with_message_key(MessageKey::ChapterNotUnlockedYet));
     }
     if models::user_chapter_locking_statuses::is_chapter_exercises_locked(
         conn, user_id, chapter_id, course_id,
@@ -366,9 +373,10 @@ async fn enforce_chapter_locking(
     .await?
     {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ChapterCompletedAndLocked),
+            Forbidden,
             "The current chapter is locked, and you can no longer submit exercises.".to_string()
-        ));
+        )
+        .with_message_key(MessageKey::ChapterCompletedAndLocked));
     }
     Ok(())
 }
@@ -387,10 +395,10 @@ async fn enforce_deadline(
     if let Some(deadline) = exercise.effective_deadline(chapter.and_then(|c| c.deadline))
         && Utc::now() + Duration::seconds(1) >= deadline
     {
-        return Err(bad_request_with_reason(
-            BadRequestReason::DeadlinePassed,
-            "Exercise deadline passed.".to_string(),
-        ));
+        return Err(
+            controller_err!(BadRequest, "Exercise deadline passed.".to_string())
+                .with_message_key(MessageKey::DeadlinePassed),
+        );
     }
 
     Ok(())
@@ -465,9 +473,10 @@ async fn verify_exercise_accepts_submissions(
     .await?;
     if state.is_some_and(|s| !s.reviewing_stage.accepts_submissions()) {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ExerciseLocked),
+            Forbidden,
             "This exercise is locked for you and takes no more submissions.".to_string()
-        ));
+        )
+        .with_message_key(MessageKey::ExerciseLocked));
     }
     Ok(())
 }

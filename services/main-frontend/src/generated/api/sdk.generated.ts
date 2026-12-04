@@ -796,6 +796,9 @@ import type {
   GetUsersReturningExercisesHistoryByInstanceResponses,
   GetUsersReturningExercisesHistoryData,
   GetUsersReturningExercisesHistoryResponses,
+  GetUserStudentNumbersData,
+  GetUserStudentNumbersErrors,
+  GetUserStudentNumbersResponses,
   GetUserSuspectedCheatersData,
   GetUserSuspectedCheatersResponses,
   HideCourseFromMyCoursesData,
@@ -1356,6 +1359,7 @@ import {
   zGetUsersIpCountryResponse,
   zGetUsersReturningExercisesHistoryByInstanceResponse,
   zGetUsersReturningExercisesHistoryResponse,
+  zGetUserStudentNumbersResponse,
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
   zListAccountLinkingEmailsResponse,
@@ -10678,7 +10682,7 @@ export const getBulkUserDetails = <ThrowOnError extends boolean = true>(
   })
 
 /**
- * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
+ * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query
  */
 export const searchUserDetailsExact = <ThrowOnError extends boolean = true>(
   options: Options<SearchUserDetailsExactData, ThrowOnError>,
@@ -10704,6 +10708,33 @@ export const searchUserDetailsFuzzy = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zSearchUserDetailsFuzzyResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/user-details/search-fuzzy",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out
+ */
+export const getUserStudentNumbers = <ThrowOnError extends boolean = true>(
+  options: Options<GetUserStudentNumbersData, ThrowOnError>,
+): RequestResult<
+  GetUserStudentNumbersResponses,
+  GetUserStudentNumbersErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    GetUserStudentNumbersResponses,
+    GetUserStudentNumbersErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetUserStudentNumbersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/user-details/student-numbers",
     ...options,
     headers: {
       "Content-Type": "application/json",

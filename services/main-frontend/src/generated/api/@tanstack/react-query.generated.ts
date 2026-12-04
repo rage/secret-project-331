@@ -381,6 +381,7 @@ import {
   getUsersIpCountry,
   getUsersReturningExercisesHistory,
   getUsersReturningExercisesHistoryByInstance,
+  getUserStudentNumbers,
   getUserSuspectedCheaters,
   hideCourseFromMyCourses,
   introspectOauthToken,
@@ -1183,6 +1184,8 @@ import type {
   GetUsersReturningExercisesHistoryByInstanceResponse,
   GetUsersReturningExercisesHistoryData,
   GetUsersReturningExercisesHistoryResponse,
+  GetUserStudentNumbersData,
+  GetUserStudentNumbersResponse,
   GetUserSuspectedCheatersData,
   GetUserSuspectedCheatersResponse,
   HideCourseFromMyCoursesData,
@@ -14149,7 +14152,7 @@ export const getBulkUserDetailsMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
+ * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query
  */
 export const searchUserDetailsExactMutation = (
   options?: Partial<Options<SearchUserDetailsExactData>>,
@@ -14190,6 +14193,31 @@ export const searchUserDetailsFuzzyMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await searchUserDetailsFuzzy({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out
+ */
+export const getUserStudentNumbersMutation = (
+  options?: Partial<Options<GetUserStudentNumbersData>>,
+): UseMutationOptions<
+  GetUserStudentNumbersResponse,
+  DefaultError,
+  Options<GetUserStudentNumbersData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    GetUserStudentNumbersResponse,
+    DefaultError,
+    Options<GetUserStudentNumbersData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await getUserStudentNumbers({
         ...options,
         ...fnOptions,
         throwOnError: true,

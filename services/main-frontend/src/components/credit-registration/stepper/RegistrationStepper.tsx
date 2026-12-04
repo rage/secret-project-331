@@ -129,6 +129,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   const courseName = hasSeveralCourses ? completionCourseName : firstCourse.name
   const ectsCredits = ectsCreditsOf(courses)
   const laterCourses = hasSeveralCourses ? laterCoursesOf(courses) : []
+  const courseCodes = courses.flatMap((course) => courseCodeOf(course) ?? [])
 
   const hasLinkedStudentNumber = verifiedNumber !== null
   const input: StepperInput = {
@@ -283,7 +284,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
             }
             isSisu={isSisu}
             courseName={courseName}
-            courseCodes={courses.flatMap((course) => courseCodeOf(course) ?? [])}
+            courseCodes={courseCodes}
           >
             {confirmedSentence}
             {acceptanceTakesDays}
@@ -377,6 +378,11 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
         page={faqPageOf(page, courseStages)}
         isSisu={isSisu}
         courseName={courseName}
+        courseCodes={courseCodes}
+        isAccountLinkingEnabled={isAccountLinkingEnabled}
+        hasLinkingEmail={courses.some(
+          (course) => (course.registration?.linking_email ?? null) !== null,
+        )}
         laterCourses={laterCourses}
       />
     </>

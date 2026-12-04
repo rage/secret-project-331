@@ -1,10 +1,18 @@
 use models::{
     pages::SearchRequest,
     user_details::{FuzzyUserSearchResults, UserDetail},
+    verified_student_numbers::{self, StudentNumberVerificationMethod},
 };
+use secrecy::ExposeSecret;
 use utoipa::{OpenApi, ToSchema};
 
-use crate::{domain::user_info::UserInfoPayload, prelude::*};
+use crate::{
+    domain::{
+        authorization::{authorize_with_fetched_list_of_roles, fetch_user_roles, is_permitted},
+        user_info::UserInfoPayload,
+    },
+    prelude::*,
+};
 use headless_lms_utils::{ip_to_country::IpToCountryMapper, services::tmc::TmcClient};
 use std::net::IpAddr;
 
@@ -14,6 +22,7 @@ use std::net::IpAddr;
     get_user_details_by_courses,
     search_users_exact,
     search_users_fuzzy,
+    get_student_numbers,
     get_users_by_course_id,
     get_bulk_user_details,
     get_user_details_for_user,
@@ -167,8 +176,24 @@ pub async fn get_user_details_by_courses(
     token.authorized_ok(web::Json(res))
 }
 
+/// Most accounts one [`get_student_numbers`] request may ask about.
+const STUDENT_NUMBER_LOOKUP_LIMIT: usize = 200;
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct StudentNumbersRequest {
+    pub user_ids: Vec<Uuid>,
+}
+
+/// An account's live verified student number.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct UserStudentNumber {
+    pub user_id: Uuid,
+    pub student_number: String,
+    pub verified_via: StudentNumberVerificationMethod,
+}
+
 /**
-POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
+POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query
 */
 #[instrument(skip_all)]
 #[utoipa::path(
@@ -178,7 +203,7 @@ POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose i
     tag = "user-details",
     request_body = SearchRequest,
     responses(
-        (status = 200, description = "Users whose id, email or TMC id equals the query", body = [UserDetail])
+        (status = 200, description = "Users whose id, email, TMC id or student number equals the query", body = [UserDetail])
     )
 )]
 pub async fn search_users_exact(
@@ -188,15 +213,75 @@ pub async fn search_users_exact(
 ) -> ControllerResult<web::Json<Vec<UserDetail>>> {
     let mut conn = pool.acquire().await?;
 
-    let token = authorize(
+    let roles = fetch_user_roles(&mut conn, Some(user.id)).await?;
+    let token = authorize_with_fetched_list_of_roles(
         &mut conn,
         Act::ViewUserProgressOrDetails,
+        Res::GlobalPermissions,
+        &roles,
+    )
+    .await?;
+    let can_see_student_numbers = is_permitted(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Res::GlobalPermissions,
+        &roles,
+    )
+    .await?;
+    let res = models::user_details::search_for_user_details_exact(
+        &mut conn,
+        &payload.query,
+        can_see_student_numbers,
+    )
+    .await?;
+    token.authorized_ok(web::Json(res))
+}
+
+/**
+POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    post,
+    path = "/student-numbers",
+    operation_id = "getUserStudentNumbers",
+    tag = "user-details",
+    request_body = StudentNumbersRequest,
+    responses(
+        (status = 200, description = "The accounts' live verified student numbers", body = [UserStudentNumber]),
+        (status = 400, description = "Too many user ids")
+    )
+)]
+pub async fn get_student_numbers(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    payload: web::Json<StudentNumbersRequest>,
+) -> ControllerResult<web::Json<Vec<UserStudentNumber>>> {
+    let mut conn = pool.acquire().await?;
+
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
         Some(user.id),
         Res::GlobalPermissions,
     )
     .await?;
-    let res =
-        models::user_details::search_for_user_details_exact(&mut conn, &payload.query).await?;
+    if payload.user_ids.len() > STUDENT_NUMBER_LOOKUP_LIMIT {
+        return Err(ControllerError::new(
+            ControllerErrorType::BadRequest,
+            format!("At most {STUDENT_NUMBER_LOOKUP_LIMIT} user ids per request."),
+            None,
+        ));
+    }
+    let res = verified_student_numbers::get_by_user_ids(&mut conn, &payload.user_ids)
+        .await?
+        .into_iter()
+        .map(|link| UserStudentNumber {
+            user_id: link.user_id,
+            student_number: link.student_number.expose_secret().to_owned(),
+            verified_via: link.verified_via,
+        })
+        .collect();
     token.authorized_ok(web::Json(res))
 }
 
@@ -404,6 +489,7 @@ pub async fn update_user_info(
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/search-exact", web::post().to(search_users_exact))
         .route("/search-fuzzy", web::post().to(search_users_fuzzy))
+        .route("/student-numbers", web::post().to(get_student_numbers))
         .route(
             "/{course_id}/user/{user_id}",
             web::get().to(get_user_details),

@@ -2,8 +2,10 @@ import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
+import type { StyleValidationError } from "@/tmc/cli"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
-import { feedbackMessage, parseFeedback } from "@/util/gradingFeedback"
+import { parseFeedback } from "@/util/gradingFeedback"
+import { styleErrorExplanation } from "@/util/styleErrors"
 
 import { TestResultList } from "./AnswerBrowserExercise/components/TestResultCard"
 import { monospaceBlockCss } from "./AnswerBrowserExercise/styles"
@@ -16,66 +18,98 @@ const countCss = css`
   color: var(--color-gray-600);
 `
 
+const styleFileCss = css`
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+`
+
 const styleErrorListCss = css`
-  font-family: var(--font-mono);
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4-5);
   font-size: var(--font-size-1);
   color: var(--color-gray-700);
 `
 
-interface Props {
-  grading: ExerciseTaskGradingResult | null
-  /** Show the grading's message too, for views that do not show it elsewhere. */
-  showMessage: boolean
+const styleOriginalCss = css`
+  color: var(--color-gray-600);
+`
+
+const passedTestsCss = css`
+  margin-top: var(--space-2);
+`
+
+/** One style error: where it is and what to fix, with the checker's own words for searching. */
+const StyleErrorItem: React.FC<{ error: StyleValidationError }> = ({ error }) => {
+  const { t } = useTranslation()
+  const { checkName, messageKey } = styleErrorExplanation(error)
+  return (
+    <li>
+      {t("style-error-position", { line: error.line, column: error.column })}{" "}
+      {messageKey === null ? (
+        error.message
+      ) : (
+        <>
+          {t(messageKey)}{" "}
+          <span className={styleOriginalCss}>
+            ({checkName} {error.message})
+          </span>
+        </>
+      )}
+    </li>
+  )
 }
 
-/** Per-test results, style check errors and run logs of a grading, for students and teachers. */
-const GradingFeedback: React.FC<Props> = ({ grading, showMessage }) => {
+/** Style check errors, per-test results and run logs of a grading, for students and teachers. */
+const GradingFeedback: React.FC<{ grading: ExerciseTaskGradingResult | null }> = ({ grading }) => {
   const { t } = useTranslation()
   if (grading === null) {
     return null
   }
   const feedback = parseFeedback(grading.feedback_json)
-  const message = showMessage ? feedbackMessage(t, grading) : null
   const styleErrors = Object.entries(feedback?.validations?.validation_errors ?? {})
   const logs = Object.entries(feedback?.run?.logs ?? {}).filter(([, log]) => log.trim() !== "")
   const testResults = feedback?.run?.testResults ?? []
-  if (
-    message === null &&
-    testResults.length === 0 &&
-    styleErrors.length === 0 &&
-    logs.length === 0
-  ) {
-    return null
-  }
   const passedCount = testResults.filter((result) => result.successful).length
   return (
     <>
-      {message !== null && <p>{message}</p>}
-      {testResults.length > 0 && (
-        <section className={sectionCss}>
-          <h3 className={sectionHeadingCss}>{t("test-results")}</h3>
-          <p className={countCss}>
-            {t("tests-passed-count", { passed: passedCount, total: testResults.length })}
-          </p>
-          <TestResultList results={testResults} />
-        </section>
-      )}
       {styleErrors.length > 0 && (
         <section className={sectionCss}>
           <h3 className={sectionHeadingCss}>{t("code-style-errors")}</h3>
           {styleErrors.map(([file, errors]) => (
             <div key={file}>
-              <strong>{file}</strong>
+              <p className={styleFileCss}>{file}</p>
               <ul className={styleErrorListCss}>
                 {errors.map((error, i) => (
-                  // oxlint-disable-next-line i18next/no-literal-string -- file position
-                  <li
-                    key={i}
-                  >{`${error.line.toString()}:${error.column.toString()} ${error.message}`}</li>
+                  <StyleErrorItem key={i} error={error} />
                 ))}
               </ul>
             </div>
           ))}
+        </section>
+      )}
+      {testResults.length > 0 && (
+        <section className={sectionCss}>
+          <h3 className={sectionHeadingCss}>{t("test-results")}</h3>
+          {passedCount === testResults.length ? (
+            // Foldable, so the student can bring what follows closer on a phone.
+            <Disclosure
+              className={passedTestsCss}
+              variant="plain"
+              title={t("tests-count", { total: testResults.length })}
+              defaultExpanded
+            >
+              <TestResultList results={testResults} />
+            </Disclosure>
+          ) : (
+            <>
+              <p className={countCss}>
+                {t("tests-passed-count", { passed: passedCount, total: testResults.length })}
+              </p>
+              <TestResultList results={testResults} />
+            </>
+          )}
         </section>
       )}
       {logs.length > 0 && (

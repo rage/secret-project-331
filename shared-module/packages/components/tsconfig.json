@@ -4,11 +4,11 @@
     "paths": {
       "@/*": ["./src/*"]
     },
-    "typeRoots": ["./node_modules/@types"],
+    "typeRoots": ["./node_modules/@types", "./types"],
     "types": ["jest", "node"],
     "noEmit": true,
     "jsxImportSource": "react"
   },
-  "include": ["src", "__tests__", "tests"],
+  "include": ["src", "__tests__", "tests", "types/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }

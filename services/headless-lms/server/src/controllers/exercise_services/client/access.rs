@@ -44,27 +44,58 @@ pub(super) fn client_tasks_from_slide(
     capable_slugs: &[String],
     reveal_model_solution: bool,
 ) -> Vec<api::ExerciseTask> {
+    client_tasks(
+        tasks.into_iter().map(|et| api::ExerciseTask {
+            task_id: et.id,
+            order_number: et.order_number,
+            assignment: et.assignment,
+            public_spec: et.public_spec,
+            model_solution_spec: et.model_solution_spec,
+            exercise_service_slug: et.exercise_service_slug,
+        }),
+        capable_slugs,
+        reveal_model_solution,
+    )
+}
+
+/// [`client_tasks_from_slide`] for a slide's stored task rows.
+pub(super) fn client_tasks_from_stored_slide(
+    tasks: Vec<models::exercise_tasks::ExerciseTask>,
+    capable_slugs: &[String],
+    reveal_model_solution: bool,
+) -> Vec<api::ExerciseTask> {
+    client_tasks(
+        tasks.into_iter().map(|et| api::ExerciseTask {
+            task_id: et.id,
+            order_number: et.order_number,
+            assignment: et.assignment,
+            public_spec: et.public_spec,
+            model_solution_spec: et.model_solution_spec,
+            exercise_service_slug: et.exercise_type,
+        }),
+        capable_slugs,
+        reveal_model_solution,
+    )
+}
+
+fn client_tasks(
+    tasks: impl IntoIterator<Item = api::ExerciseTask>,
+    capable_slugs: &[String],
+    reveal_model_solution: bool,
+) -> Vec<api::ExerciseTask> {
+    let mut tasks: Vec<api::ExerciseTask> = tasks.into_iter().collect();
     if !is_slide_client_answerable(
         tasks.iter().map(|et| et.exercise_service_slug.as_str()),
         capable_slugs,
     ) {
         return Vec::new();
     }
+    if !reveal_model_solution {
+        for task in &mut tasks {
+            task.model_solution_spec = None;
+        }
+    }
     tasks
-        .into_iter()
-        .map(|et| api::ExerciseTask {
-            task_id: et.id,
-            order_number: et.order_number,
-            assignment: et.assignment,
-            public_spec: et.public_spec,
-            model_solution_spec: if reveal_model_solution {
-                et.model_solution_spec
-            } else {
-                None
-            },
-            exercise_service_slug: et.exercise_service_slug,
-        })
-        .collect()
 }
 
 /// The given exercises with a slide all of whose tasks are client-capable, the slides
@@ -75,29 +106,16 @@ pub(super) async fn client_capable_exercise_ids(
     exercise_ids: &[Uuid],
     capable_slugs: &[String],
 ) -> ModelResult<HashSet<Uuid>> {
-    let exercise_by_slide: HashMap<Uuid, Uuid> =
-        models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, exercise_ids)
-            .await?
-            .into_iter()
-            .map(|slide| (slide.id, slide.exercise_id))
-            .collect();
-    let slide_ids: Vec<Uuid> = exercise_by_slide.keys().copied().collect();
-    let mut task_types_by_slide: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for task in
-        models::exercise_tasks::get_exercise_tasks_by_exercise_slide_ids(conn, &slide_ids).await?
-    {
-        task_types_by_slide
-            .entry(task.exercise_slide_id)
-            .or_default()
-            .push(task.exercise_type);
-    }
-    Ok(task_types_by_slide
+    Ok(
+        models::exercise_slides::get_exercise_ids_with_slide_of_only_task_types(
+            conn,
+            exercise_ids,
+            capable_slugs,
+        )
+        .await?
         .into_iter()
-        .filter(|(_, types)| {
-            is_slide_client_answerable(types.iter().map(String::as_str), capable_slugs)
-        })
-        .filter_map(|(slide_id, _)| exercise_by_slide.get(&slide_id).copied())
-        .collect())
+        .collect(),
+    )
 }
 
 /// A course's chapters, split by whether they are open to the user. Shared by the exercise list and
@@ -165,7 +183,7 @@ async fn user_may_act_on_course(
 /// Answers an access check's plain `403` with the `no_access` key, so a client can tell it apart
 /// from a token that lacks the scope.
 pub(super) fn keyed_no_access(err: impl Into<ControllerError>) -> ControllerError {
-    err.into().with_forbidden_reason(ForbiddenReason::NoAccess)
+    err.into().with_forbidden_reason(MessageKey::NoAccess)
 }
 
 /// Rejects a user who may not view the course's material, a draft or code-only course among them.
@@ -245,9 +263,10 @@ pub(super) async fn authorize_access_to_exercise_chapter(
     .await?
     {
         return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::ChapterNotOpenYet),
+            Forbidden,
             "This exercise's chapter is not open yet.".to_string()
-        ));
+        )
+        .with_message_key(MessageKey::ChapterNotOpenYet));
     }
     Ok(())
 }
@@ -295,10 +314,11 @@ pub(super) async fn verify_was_enrolled(
 
 /// The refusal both enrollment checks report, with the `not_enrolled` key clients branch on.
 pub(super) fn not_enrolled_error() -> ControllerError {
-    bad_request_with_reason(
-        BadRequestReason::NotEnrolled,
-        "User is not enrolled to this exercise's course".to_string(),
+    controller_err!(
+        BadRequest,
+        "User is not enrolled to this exercise's course".to_string()
     )
+    .with_message_key(MessageKey::NotEnrolled)
 }
 
 /// Rejects a user who may not answer the exercise here: a course exercise needs an enrollment (one
@@ -363,10 +383,9 @@ pub(super) fn verify_submission_owner(
     forbidden_message: String,
 ) -> Result<(), ControllerError> {
     if submission_user_id != user_id {
-        return Err(controller_err!(
-            ForbiddenWithReason(ForbiddenReason::NoAccess),
-            forbidden_message
-        ));
+        return Err(
+            controller_err!(Forbidden, forbidden_message).with_message_key(MessageKey::NoAccess)
+        );
     }
     Ok(())
 }

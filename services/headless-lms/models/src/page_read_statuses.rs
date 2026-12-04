@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::page_status_idempotency_keys;
 use crate::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -24,7 +26,13 @@ pub struct PageReadStatusUpdate {
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ToSchema)]
 pub struct BlockStatusUpdate {
     pub batch_id: Uuid,
-    pub block_statuses: serde_json::Value,
+    pub block_statuses: HashMap<String, BlockViewStatus>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ToSchema)]
+pub struct BlockViewStatus {
+    pub read_units: f64,
+    pub last_seen: DateTime<Utc>,
 }
 
 pub async fn get_by_user_and_page(
@@ -121,23 +129,7 @@ pub async fn upsert_block_statuses(
         return Ok(res);
     }
 
-    let blocks = serde_json::to_value(block_statuses.block_statuses)?;
-    let blocks_object = blocks
-        .as_object()
-        .ok_or_else(|| model_err!(Json, "Input must be a valid JSON object.".to_string()))?;
-
-    for (block_id, status) in blocks_object {
-        let read_units = status
-            .get("read_units")
-            .and_then(serde_json::Value::as_number);
-
-        if read_units.is_none() {
-            return Err(model_err!(
-                Json,
-                format!("Invalid read_units for block {block_id}")
-            ));
-        }
-    }
+    let blocks = serde_json::to_value(&block_statuses.block_statuses)?;
     let res = sqlx::query_as!(
         PageReadStatus,
         r#"

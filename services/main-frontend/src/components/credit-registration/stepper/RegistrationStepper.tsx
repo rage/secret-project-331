@@ -85,6 +85,8 @@ export interface RegistrationStepperProps {
    */
   registration: MyCreditRegistration | null
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
+  /** While a taken-over completion waits for the pipeline to start on it, when it will. */
+  registrationStartsAt?: string | null | undefined
   /** The answers the steps show, from the same course as `registration`. */
   enrolmentRoute: MyEnrolmentRoute | null
   verifiedNumber: MyVerifiedStudentNumber | null
@@ -111,6 +113,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   courses,
   registration,
   statusBeforeRegistration,
+  registrationStartsAt,
   enrolmentRoute,
   verifiedNumber,
   certificate,
@@ -368,6 +371,13 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
           {actions.isError ? (
             <Infobox tone={TONE.DANGER}>
               {t("credit-registration-enrolment-answer-save-failed")}
+            </Infobox>
+          ) : null}
+          {registration === null && registrationStartsAt ? (
+            <Infobox tone={TONE.INFO}>
+              {t("credit-registration-registration-starts-on", {
+                date: dateToString(registrationStartsAt),
+              })}
             </Infobox>
           ) : null}
           {content}

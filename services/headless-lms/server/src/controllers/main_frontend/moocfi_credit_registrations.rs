@@ -16,7 +16,10 @@ use headless_lms_models::{
     },
     external_credit_target_codes::{self, ExternalCreditTargetCode},
     external_credit_targets::{self, ExternalCreditTarget},
-    library::credit_registration::{PendingPreconditions, StudentFacingCreditRegistrationStatus},
+    library::credit_registration::{
+        PendingPreconditions, StudentFacingCreditRegistrationStatus,
+        takeover::takeover_wait_ends_at,
+    },
 };
 use headless_lms_utils::services::moocfi::{DelegatedCompletion, MoocfiClient};
 use utoipa::{IntoParams, OpenApi, ToSchema};
@@ -67,6 +70,9 @@ pub struct MoocfiCompletionRegistration {
     pub offers_certificate: bool,
     /// The student's saved reason for needing the credits rather than the certificate.
     pub credit_justification: Option<String>,
+    /// While a completion from before the cutoff is taken over but courses has not started on it,
+    /// when it will. See [`takeover_wait_ends_at`].
+    pub registration_starts_at: Option<DateTime<Utc>>,
 }
 
 /// One course code of a completion and what is happening to its credits.
@@ -91,7 +97,8 @@ pub enum MoocfiCompletionStatus {
     RegisteringOnCourses,
     /// Courses would register it, but the target is paused or not switched on, so nothing moves.
     RegistrationPaused,
-    /// Dated before the cutoff, so mooc.fi's own registration process handles it.
+    /// Dated before the cutoff and not taken over, so mooc.fi's own registration process handles
+    /// it.
     BeforeCutoff,
     NotEligible,
     /// Another organization has registered it under the code on mooc.fi.
@@ -338,14 +345,24 @@ pub async fn get_my_moocfi_credit_registrations(
         }
     }
 
+    let now = Utc::now();
     let mut completions = Vec::new();
     for moocfi_completion_id in moocfi_completion_ids {
         let upstream = upstream_completions.get(&moocfi_completion_id).copied();
-        let (completion_date, tier) = match (upstream, first_rows.get(&moocfi_completion_id)) {
-            (Some(completion), _) => (completion.effective_date(), completion.tier),
-            (None, Some(row)) => (row.completion_date, row.tier),
-            (None, None) => continue,
-        };
+        let (completion_date, tier, taken_over_at) =
+            match (upstream, first_rows.get(&moocfi_completion_id)) {
+                (Some(completion), _) => (
+                    completion.effective_date(),
+                    completion.tier,
+                    completion.taken_over_at,
+                ),
+                (None, Some(row)) => (row.completion_date, row.tier, row.taken_over_at),
+                (None, None) => continue,
+            };
+        let registration_starts_at = target
+            .as_ref()
+            .filter(|target| completion_date < target.delegated_at)
+            .and_then(|_| takeover_wait_ends_at(taken_over_at, now));
         let mut credit_units = Vec::new();
         for code in &codes {
             let row = rows_by_code.get(&(moocfi_completion_id, code.id)).copied();
@@ -398,6 +415,7 @@ pub async fn get_my_moocfi_credit_registrations(
             credit_units,
             offers_certificate,
             credit_justification: justifications.remove(&moocfi_completion_id),
+            registration_starts_at,
         });
     }
     completions.sort_by_key(|completion| std::cmp::Reverse(completion.completion_date));
@@ -600,7 +618,11 @@ fn stored_status(
     if !row.eligible_for_ects {
         return MoocfiCompletionStatus::NotEligible;
     }
-    if row.completion_date < target.delegated_at {
+    if row.completion_date < target.delegated_at
+        && !row
+            .taken_over_at
+            .is_some_and(|taken_over_at| taken_over_at <= Utc::now())
+    {
         return MoocfiCompletionStatus::BeforeCutoff;
     }
     if has_registered_equivalent {
@@ -656,7 +678,7 @@ fn unstored_status(
     if completion.eligible_for_ects != Some(true) {
         return MoocfiCompletionStatus::NotEligible;
     }
-    if completion.effective_date() < target.delegated_at {
+    if completion.effective_date() < target.delegated_at && !completion.is_taken_over(Utc::now()) {
         return MoocfiCompletionStatus::BeforeCutoff;
     }
     MoocfiCompletionStatus::RegisteringOnCourses

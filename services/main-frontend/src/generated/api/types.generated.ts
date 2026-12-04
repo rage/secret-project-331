@@ -3161,9 +3161,14 @@ export type CourseModuleCompletion = {
   passed: boolean
   prerequisite_modules_completed: boolean
   /**
-   * Whether the push path owns this completion. See the column comment.
+   * Whether the push path owned this completion from the start. See the column comment, and
+   * [`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now.
    */
   register_credits_via_suotar: boolean
+  /**
+   * When the push path took over a completion from before it. See the column comment.
+   */
+  taken_over_at?: string | null
   updated_at: string
   user_id: string
 }
@@ -3916,9 +3921,9 @@ export type CreditRegistrationCourseStats = {
   ects_credits?: number | null
   /**
    * Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
-   * what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so
-   * a module keeps a permanent gap against `registration_count` for the completions that predate
-   * the push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
+   * what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a
+   * module keeps a gap against `registration_count` for the completions that predate the push
+   * path and are not taken over. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
    * ones left out.
    */
   eligible_completion_count: number
@@ -6436,6 +6441,11 @@ export type MoocfiCompletionRegistration = {
    * answer is unknown: its certificate page copes with a course that has none.
    */
   offers_certificate: boolean
+  /**
+   * While a completion from before the cutoff is taken over but courses has not started on it,
+   * when it will. See [`takeover_wait_ends_at`].
+   */
+  registration_starts_at?: string | null
   student_facing_status?: StudentFacingCreditRegistrationStatus | null
   tier?: number | null
 }
@@ -6812,9 +6822,10 @@ export type MyStudiesCourseModule = {
    */
   score_required?: number | null
   /**
-   * Whether this student's credits for the module go through credit registration via Suotar: the
-   * flag of the completion [`models::course_module_completions::select_registration_completion`]
-   * picks, or, before a completion is shown, whether a new one would get it.
+   * Whether this student's credits for the module go through credit registration via Suotar:
+   * [`models::course_module_completions::CourseModuleCompletion::has_push_path_flow`] of the
+   * completion [`models::course_module_completions::select_registration_completion`] picks, or,
+   * before a completion is shown, whether a new one would get it.
    */
   supports_credit_registration: boolean
   /**
@@ -9320,6 +9331,7 @@ export type UserCompletionInformation = {
   enrolment_link?: string | null
   /**
    * Whether this completion goes through the push path, which decides the flow the page shows.
+   * See [`CourseModuleCompletion::has_push_path_flow`].
    */
   register_credits_via_suotar: boolean
   /**
@@ -9327,8 +9339,14 @@ export type UserCompletionInformation = {
    */
   registers_credits: boolean
   /**
+   * While a taken-over completion waits for the push path to start on it, when it will. See
+   * [`CourseModuleCompletion::takeover_wait_ends_at`].
+   */
+  registration_starts_at?: string | null
+  /**
    * What the student is told while the completion has no credit registration: `sending` when
-   * the push path will create one, `not_registering` when it never will.
+   * the push path will create one, now or once `registration_starts_at` has passed,
+   * `not_registering` when it never will.
    */
   status_before_registration: StudentFacingCreditRegistrationStatus
   uh_course_code?: string | null

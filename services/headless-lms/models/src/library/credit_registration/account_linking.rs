@@ -110,6 +110,7 @@ pub fn listed_addresses(person: &RosterPerson) -> impl Iterator<Item = &str> {
 /// For each of the lowercased `addresses` that is the account email of someone with a completion
 /// the push path will register (`credit_registration_eligible_completions`, prerequisites met and
 /// not held for review) on one of `course_ids` created at or after `since`, the courses it is on.
+/// A taken-over completion never counts: nobody asked its student to register it.
 pub async fn registerable_completion_courses_by_account_email(
     conn: &mut PgConnection,
     course_ids: &[Uuid],
@@ -125,6 +126,7 @@ FROM credit_registration_eligible_completions ec
 WHERE ec.course_id = ANY($1::uuid [])
   AND ec.created_at >= $2
   AND ec.fully_eligible
+  AND ec.takeover_starts_at IS NULL
   AND lower(user_details.email) = ANY($3::text [])
         "#,
         course_ids,

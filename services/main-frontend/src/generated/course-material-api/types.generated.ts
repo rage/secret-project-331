@@ -601,9 +601,14 @@ export type CourseModuleCompletion = {
   passed: boolean
   prerequisite_modules_completed: boolean
   /**
-   * Whether the push path owns this completion. See the column comment.
+   * Whether the push path owned this completion from the start. See the column comment, and
+   * [`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now.
    */
   register_credits_via_suotar: boolean
+  /**
+   * When the push path took over a completion from before it. See the column comment.
+   */
+  taken_over_at?: string | null
   updated_at: string
   user_id: string
 }

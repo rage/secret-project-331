@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT tgd.id,\n  tgd.user_exercise_state_id,\n  tgd.user_id,\n  tgd.created_at,\n  tgd.updated_at,\n  tgd.deleted_at,\n  tgd.score_given,\n  tgd.teacher_decision AS \"teacher_decision: _\",\n  tgd.justification,\n  tgd.hidden\nFROM teacher_grading_decisions tgd\n  JOIN user_exercise_states ues ON ues.id = tgd.user_exercise_state_id\nWHERE ues.user_id = $1\n  AND ues.exercise_id = $2\n  AND tgd.deleted_at IS NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_slide_submissions ess\n    WHERE ess.user_id = $1\n      AND ess.exercise_id = $2\n      AND ess.deleted_at IS NULL\n      AND ess.created_at > tgd.created_at\n  )\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_reset_logs erl\n    WHERE erl.reset_for = $1\n      AND erl.exercise_id = $2\n      AND erl.deleted_at IS NULL\n      AND erl.reset_at > tgd.created_at\n  )\nORDER BY tgd.created_at DESC\nLIMIT 1\n      ",
+  "query": "\nSELECT DISTINCT ON (ues.exercise_id) ues.exercise_id,\n  tgd.id,\n  tgd.user_exercise_state_id,\n  tgd.user_id,\n  tgd.created_at,\n  tgd.updated_at,\n  tgd.deleted_at,\n  tgd.score_given,\n  tgd.teacher_decision AS \"teacher_decision: TeacherDecisionType\",\n  tgd.justification,\n  tgd.hidden\nFROM teacher_grading_decisions tgd\n  JOIN user_exercise_states ues ON ues.id = tgd.user_exercise_state_id\nWHERE ues.user_id = $1\n  AND ues.exercise_id = ANY($2)\n  AND tgd.deleted_at IS NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_slide_submissions ess\n    WHERE ess.user_id = $1\n      AND ess.exercise_id = ues.exercise_id\n      AND ess.deleted_at IS NULL\n      AND ess.created_at > tgd.created_at\n  )\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_reset_logs erl\n    WHERE erl.reset_for = $1\n      AND erl.exercise_id = ues.exercise_id\n      AND erl.deleted_at IS NULL\n      AND erl.reset_at > tgd.created_at\n  )\nORDER BY ues.exercise_id,\n  tgd.created_at DESC\n      ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "user_exercise_states",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "id",
         "type_info": "Uuid",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "user_exercise_state_id",
         "type_info": "Uuid",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "user_id",
         "type_info": "Uuid",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "deleted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "score_given",
         "type_info": "Float4",
         "origin": {
@@ -81,8 +92,8 @@
         }
       },
       {
-        "ordinal": 7,
-        "name": "teacher_decision: _",
+        "ordinal": 8,
+        "name": "teacher_decision: TeacherDecisionType",
         "type_info": {
           "Custom": {
             "name": "teacher_decision_type",
@@ -108,7 +119,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "justification",
         "type_info": "Text",
         "origin": {
@@ -119,7 +130,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "hidden",
         "type_info": "Bool",
         "origin": {
@@ -133,10 +144,11 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "UuidArray"
       ]
     },
     "nullable": [
+      false,
       false,
       false,
       true,
@@ -149,5 +161,5 @@
       false
     ]
   },
-  "hash": "c61ef47e4074bd6dce6774e0314cba04a8c525abdef4958a36232b2c0a98a2f1"
+  "hash": "154145765aafa6670bd42772e41dc3ae081b91c3fabaedee54e8b27307cb4436"
 }

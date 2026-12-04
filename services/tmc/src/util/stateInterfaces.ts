@@ -46,22 +46,33 @@ export interface AnswerExerciseState {
   browser_test_run: BrowserTestRun | null
   /** Files the student chose to send although their browser tests failed. */
   send_anyway_files: ExerciseFile[] | null
+  /** What keeps the browser editor busy, so the parent can say why sending must wait. */
+  activity: AnswerActivity | null
 }
+
+/** Work in the browser editor that the student has to wait for before testing. */
+export type AnswerActivity = "editor-loading" | "running" | "testing"
 
 export interface ViewSubmissionState {
   view_type: "view-submission"
   exercise_task_id: string
   grading: ExerciseTaskGradingResult | null
-  /** Source files of the submitted archive; empty when it could not be read. */
-  submitted_files: ExerciseFile[]
+  /** Source files of the submitted archive; "unreadable" also when the submission named none. */
+  submitted_files: ArchiveFiles
   /** Where the submitted archive can be downloaded, or null when the submission named no files. */
   submitted_archive_url: string | null
   public_spec: PublicSpec
   /** Set once the student may see the model solution. */
   model_solution_spec: ModelSolutionSpec | null
-  /** Source files of the model solution; empty until its archive has been read. */
-  model_solution_files: ExerciseFile[]
+  /** Source files of the model solution. Never "unreadable": a failed read is an archive error. */
+  model_solution_files: ArchiveFiles
 }
+
+/** The source files read from an archive, once they have been. */
+export type ArchiveFiles =
+  | { status: "loading" }
+  | { status: "unreadable" }
+  | { status: "read"; files: ExerciseFile[] }
 
 export interface PrivateSpec {
   type: "browser" | "editor"

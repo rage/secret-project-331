@@ -8,6 +8,7 @@ import type {
   CourseEnrollmentInfo,
   StudentNumberVerificationMethod,
   TeacherLinkingEmailStatus,
+  UserStudentNumber,
 } from "@/generated/api/types.generated"
 import type { ActionOnResource } from "@/shared-module/common/authApiTypes"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
@@ -140,15 +141,26 @@ export interface StudentNumberState {
 }
 
 /**
- * The student number to show in the identity header, or null when no registration says anything
- * about one — including when the viewer may not read registrations at all.
+ * The student number to show in the identity header, or null when there is nothing to show.
  *
- * A confirmed number is the same on every registration, so the first one carrying it wins.
+ * `linkedStudentNumbers` is the `useStudentNumbers` result for this user: once it has loaded, the
+ * account's own link decides, so an account without registrations still shows "Not linked". While
+ * it is null (loading, or a viewer without the global permission), only the registrations the viewer
+ * may read are consulted, where a confirmed number is the same on every registration.
  */
 export const studentNumberFrom = (
   registrations: UserCreditRegistrations,
+  linkedStudentNumbers: Map<string, UserStudentNumber> | null,
+  userId: string,
 ): StudentNumberState | null => {
   const rows = [...registrations.byCourseId.values()].flat()
+  const linkingEmail = rows.find((row) => row.linking_email)?.linking_email ?? null
+  if (linkedStudentNumbers) {
+    const link = linkedStudentNumbers.get(userId)
+    return link
+      ? { studentNumber: link.student_number, verifiedVia: link.verified_via, linkingEmail: null }
+      : { studentNumber: null, verifiedVia: null, linkingEmail }
+  }
   if (rows.length === 0) {
     return null
   }
@@ -160,9 +172,5 @@ export const studentNumberFrom = (
       linkingEmail: null,
     }
   }
-  return {
-    studentNumber: null,
-    verifiedVia: null,
-    linkingEmail: rows.find((row) => row.linking_email)?.linking_email ?? null,
-  }
+  return { studentNumber: null, verifiedVia: null, linkingEmail }
 }

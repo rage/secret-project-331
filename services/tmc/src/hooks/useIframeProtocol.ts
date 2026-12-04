@@ -6,7 +6,6 @@ import ReactDOM from "react-dom"
 import { useDebounce } from "use-debounce"
 import { v4 } from "uuid"
 
-import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
 import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
@@ -20,8 +19,11 @@ import {
   pruneDrafts,
   saveDraft,
 } from "@/util/localDraft"
-import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
+import { type SendBlockerKey, sendBlocker } from "@/util/sendBlocker"
+import type { BrowserTestOutcome } from "@/util/sendGate"
 import type {
+  AnswerActivity,
+  ArchiveFiles,
   ExerciseFile,
   ExerciseIframeState,
   MessageToParent,
@@ -47,20 +49,22 @@ const FALLBACK_ARCHIVE_PREFIX = "exercise"
 export type AnswerArchiveError = "load" | "save" | "model-solution"
 
 /** Translates a reason the answer cannot be sent yet; the parent shows it as is. */
-export type TranslateBlocker = (
-  key: "send-blocked-untested" | "send-blocked-tests-failed" | "send-blocked-saving",
-) => string
+export type TranslateBlocker = (key: SendBlockerKey) => string
+
+const translateBlocker: TranslateBlocker = (key) => translateGlobally(key)
 
 /**
  * The current state of the iframe as the parent needs it: the answer's archive, or nothing yet.
  *
  * An answer names its archive in `files` and carries no data of its own. It is invalid, with the
  * reason in `validityMessages`, until its archive is stored and its browser tests allow sending
- * (see `sendGateStatus`). Null means this view has no current state to report.
+ * (see `sendBlocker`). An answer from Visual Studio Code is sent by the extension, never from
+ * here, so it is always invalid. Null means this view has no current state to report.
  */
 export function currentStateMessage(
   state: ExerciseIframeState | null,
   t: TranslateBlocker,
+  archiveError: AnswerArchiveError | null = null,
 ): MessageToParent | null {
   if (state?.view_type === "exercise-editor") {
     // An empty declaration on every message, not an omitted one: this service declares its spec
@@ -77,23 +81,21 @@ export function currentStateMessage(
           valid: true,
         }
   }
-  if (state?.view_type === "answer-exercise") {
-    const archiveId = state.uploaded_archive_id
-    const gate = sendGateStatus(state)
-    const blocker =
-      gate === "untested"
-        ? t("send-blocked-untested")
-        : gate === "tests-failed"
-          ? t("send-blocked-tests-failed")
-          : archiveId === null && state.public_spec.type === "browser"
-            ? t("send-blocked-saving")
-            : null
+  if (state === null || state.view_type === "answer-exercise") {
+    // A load that failed before there was an answer still owes the parent a reason, or it would
+    // ask the student to answer an exercise that is not on screen.
+    if (state === null && archiveError !== "load") {
+      return null
+    }
+    const blocker = sendBlocker(state, archiveError)
+    const archiveId =
+      state === null || state.public_spec.type === "editor" ? null : state.uploaded_archive_id
     return {
       message: "current-state",
       data: null,
       ...(archiveId === null ? {} : { files: [archiveId] }),
       valid: archiveId !== null && blocker === null,
-      ...(blocker === null ? {} : { validityMessages: [blocker] }),
+      ...(blocker === null ? {} : { validityMessages: [t(blocker)] }),
     }
   }
   return null
@@ -149,32 +151,17 @@ export function useIframeProtocol() {
   }
 
   const [state, setState] = useState<ExerciseIframeState | null>(null)
-  const [fileUploadResponse, setFileUploadResponse] = useState<UploadResultMessage | null>(null)
   const [archiveError, setArchiveError] = useState<AnswerArchiveError | null>(null)
+  /** The language the posted reasons are in, so a switch posts them again. */
+  const [language, setLanguage] = useState<string | null>(null)
+  /** What was posted last; an equal message would tell the parent nothing new. */
+  const lastPostedMessageRef = useRef<MessageToParent | null>(null)
   const [saveAttempt, setSaveAttempt] = useState(0)
   /** Bumped when the parent asks to focus what blocks sending. */
   const [focusFirstInvalidRequest, setFocusFirstInvalidRequest] = useState(0)
   const retryLoadRef = useRef<(() => void) | null>(null)
 
-  const setStateAndSend = (
-    port: MessagePort | null,
-    updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null,
-  ) => {
-    if (!port) {
-      return
-    }
-    setState((old) => {
-      const newState = updater(old)
-      const message = currentStateMessage(newState, (key) => translateGlobally(key))
-      if (message) {
-        console.info("Posting message to parent")
-        port.postMessage(message)
-      }
-      return newState
-    })
-  }
-
-  const port = useExerciseServiceParentConnection((messageData, messagePort) => {
+  const port = useExerciseServiceParentConnection((messageData) => {
     if (isMessageToIframe(messageData)) {
       debug("Received message:", messageData)
       if (messageData.message === "set-state") {
@@ -182,12 +169,15 @@ export function useIframeProtocol() {
         // after these state updates; without it updates may be deferred and height tracking would be wrong.
         ReactDOM.flushSync(() => {
           if (messageData.view_type === "exercise-editor") {
-            setState({
+            const editorState: ExerciseIframeState = {
               view_type: messageData.view_type,
               exercise_task_id: messageData.exercise_task_id,
               repository_exercises: messageData.repository_exercises || null,
               private_spec: messageData.data.private_spec as PrivateSpec,
-            })
+            }
+            // The parent sent this spec; only the teacher's edits go back.
+            lastPostedMessageRef.current = currentStateMessage(editorState, translateBlocker)
+            setState(editorState)
           } else if (messageData.view_type === "answer-exercise") {
             const newPublicSpec = messageData.data.public_spec as PublicSpec
             const previousArchive = messageData.data.previous_submission_files?.[0] ?? null
@@ -223,7 +213,9 @@ export function useIframeProtocol() {
                 }
                 filesOpenedWithoutDraftRef.current = files
                 const publicSpecClone = cloneDeep(newPublicSpec)
-                setStateAndSend(messagePort, () => ({
+                // Every set-state is answered, even with a message equal to the last one.
+                lastPostedMessageRef.current = null
+                setState((old) => ({
                   view_type: "answer-exercise" as const,
                   public_spec: publicSpecClone,
                   editor_files: restoreDraft ? draft.files : files,
@@ -235,6 +227,8 @@ export function useIframeProtocol() {
                   previous_submission: previousSubmission,
                   browser_test_run: null,
                   send_anyway_files: null,
+                  // The mounted editor reports only when its activity changes.
+                  activity: old?.view_type === "answer-exercise" ? old.activity : null,
                 }))
               } catch (error) {
                 if (requestToken === latestPublicSpecRequestRef.current) {
@@ -260,46 +254,55 @@ export function useIframeProtocol() {
               .model_solution_spec as ModelSolutionSpec | null
             const archive = messageData.data.user_answer_files?.[0]
             const requestToken = ++latestSubmissionRequestRef.current
-            setArchiveError(null)
             setState({
               view_type: messageData.view_type,
               exercise_task_id: messageData.exercise_task_id,
               grading: messageData.data.grading,
-              submitted_files: [],
+              submitted_files: { status: archive ? "loading" : "unreadable" },
               submitted_archive_url: archive?.url ?? null,
               public_spec: publicSpec,
               model_solution_spec: modelSolutionSpec,
-              model_solution_files: [],
+              model_solution_files: { status: "loading" },
             })
-            const showArchiveFiles = async (
+            setArchiveError(null)
+            const readArchiveFiles = async (
               url: string,
               field: "submitted_files" | "model_solution_files",
-            ) => {
+            ): Promise<ArchiveFiles> => {
               try {
-                const files = await fetchStudentFiles(url, publicSpec)
-                if (requestToken === latestSubmissionRequestRef.current) {
-                  setState((old) =>
-                    old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
-                  )
-                }
-                return true
+                return { status: "read", files: await fetchStudentFiles(url, publicSpec) }
               } catch (error) {
                 logError(`Failed to read the archive for ${field}`, error)
-                return false
+                return { status: "unreadable" }
               }
             }
+            const showArchiveFiles = (
+              field: "submitted_files" | "model_solution_files",
+              files: ArchiveFiles,
+            ) =>
+              setState((old) =>
+                old?.view_type === "view-submission" ? { ...old, [field]: files } : old,
+              )
             if (archive) {
-              void showArchiveFiles(archive.url, "submitted_files")
+              void readArchiveFiles(archive.url, "submitted_files").then((files) => {
+                if (requestToken === latestSubmissionRequestRef.current) {
+                  showArchiveFiles("submitted_files", files)
+                }
+              })
             }
             if (modelSolutionSpec) {
               const showModelSolution = async () => {
-                if (
-                  !(await showArchiveFiles(
-                    modelSolutionSpec.solution_download_url,
-                    "model_solution_files",
-                  )) &&
-                  requestToken === latestSubmissionRequestRef.current
-                ) {
+                const files = await readArchiveFiles(
+                  modelSolutionSpec.solution_download_url,
+                  "model_solution_files",
+                )
+                if (requestToken !== latestSubmissionRequestRef.current) {
+                  return
+                }
+                // A failed read is an archive error, so the student can retry it.
+                if (files.status === "read") {
+                  showArchiveFiles("model_solution_files", files)
+                } else {
                   setArchiveError("model-solution")
                 }
               }
@@ -319,7 +322,6 @@ export function useIframeProtocol() {
           return
         }
         pendingFileUploadRequestIdRef.current = null
-        setFileUploadResponse(messageData)
         if (messageData.success) {
           const uploadedFile = messageData.files[0]
           if (!uploadedFile) {
@@ -329,7 +331,7 @@ export function useIframeProtocol() {
           }
           const packedFiles = packedFilesRef.current
           setArchiveError(null)
-          setStateAndSend(messagePort, (old) => {
+          setState((old) => {
             if (old?.view_type !== "answer-exercise") {
               return old
             }
@@ -357,9 +359,9 @@ export function useIframeProtocol() {
       } else if (messageData.message === "focus-first-invalid") {
         setFocusFirstInvalidRequest((request) => request + 1)
       } else if (messageData.message === "set-language") {
-        document.documentElement.lang = messageData.data
-        // Re-posts the state so the host shows why sending is blocked in the new language.
-        void changeLanguage(messageData.data).then(() => setStateAndSend(messagePort, (s) => s))
+        const newLanguage = messageData.data
+        document.documentElement.lang = newLanguage
+        void changeLanguage(newLanguage).then(() => setLanguage(newLanguage))
       } else {
         logError("Unexpected message from parent")
       }
@@ -367,6 +369,24 @@ export function useIframeProtocol() {
       logError("Frame received an unknown message from message port")
     }
   })
+
+  useEffect(() => {
+    if (!port) {
+      return
+    }
+    const message = currentStateMessage(state, translateBlocker, archiveError)
+    if (message === null) {
+      // After a view without an answer, the next answer is posted even if unchanged.
+      lastPostedMessageRef.current = null
+      return
+    }
+    if (isEqual(message, lastPostedMessageRef.current)) {
+      return
+    }
+    lastPostedMessageRef.current = message
+    console.info("Posting message to parent")
+    port.postMessage(message)
+  }, [port, state, archiveError, language])
 
   const answerToPack =
     state?.view_type === "answer-exercise" && state.uploaded_archive_id === null ? state : null
@@ -418,7 +438,6 @@ export function useIframeProtocol() {
   return {
     port,
     state,
-    fileUploadResponse,
     archiveError,
     retryArchiveOperation: () => {
       if (archiveError === "load" || archiveError === "model-solution") {
@@ -427,29 +446,30 @@ export function useIframeProtocol() {
         setSaveAttempt((attempt) => attempt + 1)
       }
     },
-    setStateAndSend: (updater: (s: ExerciseIframeState | null) => ExerciseIframeState | null) =>
-      setStateAndSend(port, updater),
+    setStateAndSend: setState,
     setAnswerFiles: (files: ExerciseFile[]) =>
-      setStateAndSend(port, (old) =>
+      setState((old) =>
         old?.view_type === "answer-exercise"
           ? { ...old, editor_files: files, uploaded_archive_id: null }
           : old,
       ),
     focusFirstInvalidRequest,
     recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) =>
-      setStateAndSend(port, (old) =>
+      setState((old) =>
         old?.view_type === "answer-exercise"
           ? { ...old, browser_test_run: { files, outcome } }
           : old,
       ),
     allowSendingAnyway: (files: ExerciseFile[]) =>
-      setStateAndSend(port, (old) =>
+      setState((old) =>
         old?.view_type === "answer-exercise" ? { ...old, send_anyway_files: files } : old,
       ),
-    sendFileUploadMessage: (file: File) => {
-      packedFilesRef.current = null
-      pendingFileUploadRequestIdRef.current = sendFileUploadMsg(port, [file])
-    },
+    setAnswerActivity: (activity: AnswerActivity | null) =>
+      setState((old) =>
+        old?.view_type === "answer-exercise" && old.activity !== activity
+          ? { ...old, activity }
+          : old,
+      ),
     requestRepositoryExercises: () => requestRepoExercises(port),
   }
 }

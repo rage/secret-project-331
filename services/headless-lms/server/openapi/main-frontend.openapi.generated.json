@@ -16497,7 +16497,7 @@
     "/api/v0/main-frontend/user-details/search-exact": {
       "post": {
         "tags": ["user-details"],
-        "summary": "POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query",
+        "summary": "POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query",
         "operationId": "searchUserDetailsExact",
         "requestBody": {
           "content": {
@@ -16511,7 +16511,7 @@
         },
         "responses": {
           "200": {
-            "description": "Users whose id, email or TMC id equals the query",
+            "description": "Users whose id, email, TMC id or student number equals the query",
             "content": {
               "application/json": {
                 "schema": {
@@ -16551,6 +16551,41 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/user-details/student-numbers": {
+      "post": {
+        "tags": ["user-details"],
+        "summary": "POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out",
+        "operationId": "getUserStudentNumbers",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentNumbersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The accounts' live verified student numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserStudentNumber"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Too many user ids"
           }
         }
       }
@@ -38421,6 +38456,19 @@
           }
         }
       },
+      "StudentNumbersRequest": {
+        "type": "object",
+        "required": ["user_ids"],
+        "properties": {
+          "user_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
       "StudentRegistrationProgress": {
         "type": "object",
         "required": ["completed_steps", "submission_uncertain"],
@@ -40124,6 +40172,23 @@
           "StatsViewer",
           "CreditRegistrationAdmin"
         ]
+      },
+      "UserStudentNumber": {
+        "type": "object",
+        "description": "An account's live verified student number.",
+        "required": ["user_id", "student_number", "verified_via"],
+        "properties": {
+          "student_number": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "verified_via": {
+            "$ref": "#/components/schemas/StudentNumberVerificationMethod"
+          }
+        }
       },
       "UserSuspectedCheaterInfo": {
         "type": "object",

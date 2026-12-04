@@ -100,6 +100,18 @@ async fn insert_client_capable_task(
     slide: Uuid,
     internal_url: Option<String>,
 ) -> Uuid {
+    insert_task_of_new_service(conn, slide, internal_url, true, 1).await
+}
+
+/// A task of an exercise service registered under a slug of its own, with its service info
+/// already cached, so reading the task reaches no exercise service.
+async fn insert_task_of_new_service(
+    conn: &mut PgConnection,
+    slide: Uuid,
+    internal_url: Option<String>,
+    supports_native_client: bool,
+    order_number: i32,
+) -> Uuid {
     let slug = format!("client-route-test-{}", Uuid::new_v4());
     let service = models::exercise_services::insert_exercise_service(
         conn,
@@ -124,7 +136,7 @@ async fn insert_client_capable_task(
             public_spec_endpoint_path: "/public-spec".to_string(),
             model_solution_spec_endpoint_path: "/model-solution".to_string(),
             has_custom_view: false,
-            supports_native_client: true,
+            supports_native_client,
             produces_file_answers: false,
             declares_spec_files: false,
         },
@@ -141,7 +153,7 @@ async fn insert_client_capable_task(
             public_spec: Some(serde_json::Value::Null),
             private_spec: Some(serde_json::Value::Null),
             model_solution_spec: Some(serde_json::Value::Null),
-            order_number: 1,
+            order_number,
         },
     )
     .await
@@ -2650,4 +2662,193 @@ async fn an_exam_exercise_cannot_be_snapshotted() {
         snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+/// An exercise in the fixture exercise's chapter and page, with a slide per entry of
+/// `slides_supporting_native_client`, each slide holding a task per flag: of a service that can
+/// serve this client or of one that cannot. Returns the exercise and its slides.
+async fn insert_exercise_with_slides(
+    conn: &mut PgConnection,
+    fixture: &Fixture,
+    slides_supporting_native_client: &[&[bool]],
+) -> (Uuid, Vec<Uuid>) {
+    let template = models::exercises::get_by_id(conn, fixture.exercise)
+        .await
+        .expect("fixture exercise");
+    let exercise = models::exercises::insert(
+        conn,
+        models::PKeyPolicy::Generate,
+        fixture.course,
+        "listed",
+        template.page_id,
+        template.chapter_id.expect("fixture chapter"),
+        2,
+    )
+    .await
+    .expect("exercise");
+    let mut slides = Vec::new();
+    for (order_number, tasks) in slides_supporting_native_client.iter().enumerate() {
+        let slide = models::exercise_slides::insert(
+            conn,
+            models::PKeyPolicy::Generate,
+            exercise,
+            i32::try_from(order_number).expect("slide order"),
+        )
+        .await
+        .expect("slide");
+        for (order_number, supports_native_client) in tasks.iter().enumerate() {
+            let order_number = i32::try_from(order_number).expect("task order");
+            insert_task_of_new_service(conn, slide, None, *supports_native_client, order_number)
+                .await;
+        }
+        slides.push(slide);
+    }
+    (exercise, slides)
+}
+
+async fn select_slide(conn: &mut PgConnection, fixture: &Fixture, exercise: Uuid, slide: Uuid) {
+    models::user_exercise_states::upsert_selected_exercise_slide_id(
+        conn,
+        fixture.user,
+        exercise,
+        Some(fixture.course),
+        None,
+        Some(slide),
+    )
+    .await
+    .expect("selecting a slide");
+}
+
+async fn selected_slide(
+    conn: &mut PgConnection,
+    fixture: &Fixture,
+    exercise: Uuid,
+) -> Option<Uuid> {
+    models::user_exercise_states::get_user_exercise_state_if_exists(
+        conn,
+        fixture.user,
+        exercise,
+        CourseOrExamId::Course(fixture.course),
+    )
+    .await
+    .expect("exercise state")
+    .and_then(|state| state.selected_exercise_slide_id)
+}
+
+/// The list serves each exercise the slide and tasks the single-exercise path
+/// (`get_or_select_exercise_slide`) serves, and stores the slide of every exercise it serves, which
+/// a submit requires.
+#[actix_web::test]
+async fn the_exercise_list_serves_the_slides_the_course_material_shows() {
+    let (fixture, _, _) = servable_exercise_fixture().await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let (single_slide, single_slide_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true]]).await;
+    let (unservable, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[false]]).await;
+    let (mixed, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[true, false]]).await;
+    let (unselected_choice, _) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[true]]).await;
+    let (selected_choice, selected_choice_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[true]]).await;
+    select_slide(
+        &mut conn,
+        &fixture,
+        selected_choice,
+        selected_choice_slides[1],
+    )
+    .await;
+    let (selected_unservable, selected_unservable_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[false]]).await;
+    select_slide(
+        &mut conn,
+        &fixture,
+        selected_unservable,
+        selected_unservable_slides[1],
+    )
+    .await;
+    let app = client_api_app!();
+    let uri = format!("/courses/{}/exercises", fixture.course);
+
+    let listed: Vec<api::ExerciseSlide> = get_json(&app, &fixture.token, uri.clone()).await;
+
+    assert_eq!(
+        selected_slide(&mut conn, &fixture, single_slide).await,
+        Some(single_slide_slides[0])
+    );
+    for exercise in [unservable, mixed] {
+        assert_eq!(selected_slide(&mut conn, &fixture, exercise).await, None);
+    }
+    let stored_choice = selected_slide(&mut conn, &fixture, unselected_choice)
+        .await
+        .expect("a slide is selected for an exercise with several");
+    let listed_slides: HashMap<Uuid, Uuid> = listed
+        .iter()
+        .map(|slide| (slide.exercise_id, slide.slide_id))
+        .collect();
+    assert_eq!(listed_slides.get(&unselected_choice), Some(&stored_choice));
+    assert_eq!(
+        listed_slides.get(&selected_choice),
+        Some(&selected_choice_slides[1])
+    );
+    let relisted: Vec<api::ExerciseSlide> = get_json(&app, &fixture.token, uri).await;
+    assert_eq!(
+        serde_json::to_value(&relisted).expect("JSON"),
+        serde_json::to_value(&listed).expect("JSON")
+    );
+
+    let capable_slugs = native_client_capable_slugs(&mut conn)
+        .await
+        .expect("capable slugs");
+    let mut expected = HashMap::new();
+    for exercise_id in [
+        fixture.exercise,
+        single_slide,
+        unservable,
+        mixed,
+        unselected_choice,
+        selected_choice,
+        selected_unservable,
+    ] {
+        let exercise = models::exercises::get_by_id(&mut conn, exercise_id)
+            .await
+            .expect("exercise");
+        let (slide, _) = models::exercises::get_or_select_exercise_slide(
+            &mut conn,
+            Some(fixture.user),
+            &exercise,
+            models_requests::fetch_service_info,
+            &temp_file_store(),
+            &upload_tests::app_conf(),
+        )
+        .await
+        .expect("slide");
+        let tasks = client_tasks_from_slide(slide.exercise_tasks, &capable_slugs, false);
+        if !tasks.is_empty() {
+            expected.insert(
+                exercise_id,
+                serde_json::json!({ "slide_id": slide.id, "tasks": tasks }),
+            );
+        }
+    }
+    let served: HashMap<Uuid, serde_json::Value> = listed
+        .iter()
+        .map(|slide| {
+            (
+                slide.exercise_id,
+                serde_json::json!({ "slide_id": slide.slide_id, "tasks": slide.tasks }),
+            )
+        })
+        .collect();
+    assert_eq!(served, expected);
+    assert_eq!(
+        served.keys().copied().collect::<HashSet<_>>(),
+        HashSet::from([
+            fixture.exercise,
+            single_slide,
+            unselected_choice,
+            selected_choice
+        ])
+    );
 }

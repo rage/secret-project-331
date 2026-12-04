@@ -6,24 +6,29 @@ import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
-import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
+import { archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
-import type { ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
+import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
 import AnswerExercise from "./AnswerExercise"
 import ArchiveErrorNotice from "./ArchiveErrorNotice"
-import BrowserGradingSummary from "./BrowserGradingSummary"
 import ExerciseEditor from "./ExerciseEditor"
-import GradingFeedback from "./GradingFeedback"
-import ModelSolution from "./ModelSolution"
-import SourceFiles from "./SourceFiles"
 import ViewSubmission from "./ViewSubmission"
 
 // The held height can be a long graded view; the spinner stays where the student is looking.
 const loadingCss = css`
   align-items: flex-start;
+`
+
+const loadErrorCss = css`
+  margin-bottom: var(--space-4);
+`
+
+// Last in the view, right above the parent's Submit button that it keeps unavailable.
+const saveErrorCss = css`
+  margin-top: var(--space-4);
 `
 
 interface Props {
@@ -32,10 +37,9 @@ interface Props {
   setAnswerFiles: (files: ExerciseFile[]) => void
   recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
   allowSendingAnyway: (files: ExerciseFile[]) => void
+  setAnswerActivity: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
-  sendFileUploadMessage: (file: File) => void
   requestRepositoryExercises: () => void
-  fileUploadResponse: UploadResultMessage | null
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -48,36 +52,25 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   setAnswerFiles,
   recordBrowserTestRun,
   allowSendingAnyway,
+  setAnswerActivity,
   focusFirstInvalidRequest,
   requestRepositoryExercises,
-  sendFileUploadMessage,
-  fileUploadResponse,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
 }) => {
   const { t } = useTranslation()
-  const archiveErrorMessage = (error: AnswerArchiveError) =>
-    error === "load"
-      ? t("answer-load-failed")
-      : error === "save"
-        ? t("answer-save-failed")
-        : t("model-solution-load-failed")
-  const modelSolutionLoadFailed = archiveError === "model-solution"
 
   if (!state) {
     return archiveError === null ? (
+      // The parent says the exercise is loading; a caption here would say it twice.
       <LoadingRegion
         className={loadingCss}
         label={t("waiting-for-content")}
-        showLabel
         {...includeIf(loadingMinHeight !== undefined, { minHeight: loadingMinHeight })}
       />
     ) : (
-      <ArchiveErrorNotice
-        message={archiveErrorMessage(archiveError)}
-        onRetry={retryArchiveOperation}
-      />
+      <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
     )
   }
 
@@ -92,13 +85,14 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
       </div>
     )
   } else if (state.view_type === "answer-exercise") {
+    // Only the browser editor packs and uploads, so only it can fail to.
+    const isBrowser = state.public_spec.type === "browser"
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
-        {/* Only the browser editor packs and uploads on its own; an editor-mode upload is manual
-            and AnswerEditorExercise reports its own result. */}
-        {archiveError !== null && state.public_spec.type === "browser" && (
+        {archiveError === "load" && isBrowser && (
           <ArchiveErrorNotice
-            message={archiveErrorMessage(archiveError)}
+            className={loadErrorCss}
+            error={archiveError}
             onRetry={retryArchiveOperation}
           />
         )}
@@ -108,37 +102,28 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
           sendGate={sendGateStatus(state)}
+          isSubmitAvailable={archiveSendBlocker(state, archiveError) === null}
           onTestRunFinished={recordBrowserTestRun}
           onAllowSendingAnyway={allowSendingAnyway}
+          onActivityChange={setAnswerActivity}
           focusFirstInvalidRequest={focusFirstInvalidRequest}
-          sendFileUploadMessage={sendFileUploadMessage}
-          fileUploadResponse={fileUploadResponse}
         />
+        {archiveError === "save" && isBrowser && (
+          <ArchiveErrorNotice
+            className={saveErrorCss}
+            error={archiveError}
+            onRetry={retryArchiveOperation}
+          />
+        )}
       </div>
     )
   } else if (state.view_type === "view-submission") {
-    if (state.public_spec.type === "browser" && state.submitted_files.length > 0) {
-      return (
-        <div id={EXERCISE_SERVICE_CONTENT_ID}>
-          <BrowserGradingSummary grading={state.grading} />
-          <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
-          <GradingFeedback grading={state.grading} showMessage={false} />
-          <ModelSolution
-            state={state}
-            loadFailed={modelSolutionLoadFailed}
-            onRetry={retryArchiveOperation}
-          />
-        </div>
-      )
-    }
-    // An editor-mode answer, or one whose archive could not be read.
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
-        <ViewSubmission state={state} />
-        <ModelSolution
+        <ViewSubmission
           state={state}
-          loadFailed={modelSolutionLoadFailed}
-          onRetry={retryArchiveOperation}
+          modelSolutionLoadFailed={archiveError === "model-solution"}
+          onRetryModelSolution={retryArchiveOperation}
         />
       </div>
     )

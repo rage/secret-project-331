@@ -37,7 +37,7 @@ async function replaceCode(page: Page, frame: FrameLocator, code: string) {
 /** Clicks Run and answers the program's one `input()` call. */
 async function runWithInput(frame: FrameLocator, line: string) {
   await frame.getByRole("button", { name: "Run" }).click()
-  const input = frame.getByRole("textbox", { name: "Type the input and press Enter." })
+  const input = frame.getByRole("textbox", { name: "Type the input and press Enter or select OK." })
   await expect(input).toBeVisible({ timeout: 60_000 })
   await input.fill(line)
   await input.press("Enter")
@@ -94,7 +94,7 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
 
   await test.step("the graded result appears without a reload", async () => {
     await page.getByRole("button", { name: "Submit" }).click()
-    await expect(frame.getByText("All tests passed. You received 1 out of 1 points.")).toBeVisible({
+    await expect(frame.getByText("All tests passed. You received 1/1 points.")).toBeVisible({
       timeout: 150_000,
     })
   })
@@ -102,10 +102,9 @@ test("a Python exercise is run, tested and submitted in the browser editor", asy
   await test.step("the submission is shown after a reload", async () => {
     await page.reload()
     const reloaded = exerciseFrame(page)
-    await expect(
-      reloaded.getByText("All tests passed. You received 1 out of 1 points."),
-    ).toBeVisible()
-    await expect(reloaded.locator("figure").first()).toContainText("Hello")
-    await expect(reloaded.locator("figure").first()).not.toContainText("tests_timeout_ms")
+    await expect(reloaded.getByText("All tests passed. You received 1/1 points.")).toBeVisible()
+    const files = reloaded.getByRole("list", { name: "Files" })
+    await expect(files).toContainText("Hello")
+    await expect(files).not.toContainText("tests_timeout_ms")
   })
 })

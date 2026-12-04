@@ -8,7 +8,10 @@ use utoipa::ToSchema;
 use crate::credit_registrations::CreditRegistrationState;
 use crate::external_credit_target_codes::{self, ExternalCreditTargetCode, ExternalGrading};
 use crate::external_credit_targets;
+use crate::library::credit_registration::PendingPreconditions;
 use crate::library::credit_registration::moocfi_grade::parse_moocfi_grade;
+use crate::library::credit_registration::student_facing_status::is_held_for_prerequisite;
+use crate::library::credit_registration::timeline::TimelineStep;
 use crate::prelude::*;
 
 /// A mooc.fi completion as last read, under one code its tier earned then.
@@ -441,6 +444,132 @@ ORDER BY cr.external_completion_id,
         "#,
         user_id,
         moocfi_course_id,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
+/// Where one live external completion row stands on the admin timeline, for mooc.fi's admins. Its
+/// latest live ledger row's state and preconditions, or, before the row is materialized, what the
+/// materializer will make of it.
+#[derive(Debug, Clone)]
+pub struct ExternalCompletionTimelineStatus {
+    pub moocfi_completion_id: Uuid,
+    pub created_at: DateTime<Utc>,
+    /// The code the ledger row was made under, else the code's own, trimmed.
+    pub uh_course_code: String,
+    /// `None` until the materialize job creates the ledger row, as is `state`.
+    pub credit_registration_id: Option<Uuid>,
+    pub state: Option<CreditRegistrationState>,
+    /// In `credit_registration_eligible_completions`; without it no ledger row is ever made.
+    pub is_registrable: bool,
+    pub is_target_enabled: bool,
+    pub enrolment_resolved: bool,
+    pub completion_eligible: bool,
+    pub has_verified_student_number: bool,
+    pub course_code_allowed: bool,
+    /// See `credit_registration_prerequisite_met`; true without a ledger row.
+    pub prerequisite_met: bool,
+    pub prerequisite_uh_course_code: Option<String>,
+}
+
+impl ExternalCompletionTimelineStatus {
+    /// The step the admin views show for the ledger row. Without one: not registering when no row
+    /// will ever be made, waiting on staff while the target is off, else a `pending` row's step.
+    pub fn step(&self) -> TimelineStep {
+        if self.state.is_none() {
+            if !self.is_registrable {
+                return TimelineStep::NotRegistering;
+            }
+            if !self.is_target_enabled {
+                return TimelineStep::CourseNotRegistrableYet;
+            }
+        }
+        TimelineStep::of(
+            self.state.unwrap_or(CreditRegistrationState::Pending),
+            PendingPreconditions {
+                completion_eligible: self.completion_eligible,
+                has_verified_student_number: self.has_verified_student_number,
+                course_code_allowed: self.course_code_allowed,
+            },
+            self.enrolment_resolved,
+        )
+    }
+
+    /// The prerequisite code's course code while the row is held in `checking_enrolment` until
+    /// that code is registered; the timeline shows such a row as sending.
+    pub fn waits_for_uh_course_code(&self) -> Option<&str> {
+        self.state
+            .filter(|state| is_held_for_prerequisite(*state, self.prerequisite_met))
+            .and(self.prerequisite_uh_course_code.as_deref())
+    }
+}
+
+/// [`ExternalCompletionTimelineStatus`] of every live row of the given mooc.fi completions, ordered
+/// by completion, then by the code's minimum tier and course code. Unknown ids yield nothing.
+pub async fn get_timeline_statuses_by_moocfi_completion_ids(
+    conn: &mut PgConnection,
+    moocfi_completion_ids: &[Uuid],
+) -> ModelResult<Vec<ExternalCompletionTimelineStatus>> {
+    let res = sqlx::query_as!(
+        ExternalCompletionTimelineStatus,
+        r#"
+SELECT ec.moocfi_completion_id,
+  ec.created_at,
+  TRIM(COALESCE(cr.uh_course_code, code.uh_course_code)) AS "uh_course_code!",
+  cr.id AS "credit_registration_id?",
+  cr.state AS "state?",
+  e.subject_id IS NOT NULL AS "is_registrable!",
+  t.enabled_at IS NOT NULL
+  AND t.deleted_at IS NULL AS "is_target_enabled!",
+  COALESCE(cr.selected_enrolment_id IS NOT NULL, FALSE) AS "enrolment_resolved!",
+  -- Without a ledger row, the fallbacks restate credit_registration_preconditions; keep them in step.
+  COALESCE(
+    p.completion_eligible,
+    e.fully_eligible,
+    FALSE
+  ) AS "completion_eligible!",
+  COALESCE(
+    p.has_verified_student_number,
+    vsn.id IS NOT NULL
+  ) AS "has_verified_student_number!",
+  COALESCE(
+    p.course_code_allowed,
+    (
+      code.course_code_allowed IS FALSE
+      AND code.checked_course_code = TRIM(code.uh_course_code)
+    ) IS NOT TRUE
+  ) AS "course_code_allowed!",
+  COALESCE(p.prerequisite_met, TRUE) AS "prerequisite_met!",
+  prerequisite.uh_course_code AS "prerequisite_uh_course_code?"
+FROM external_completions ec
+  -- Deleted codes and targets are joined still: their completions are withdrawn and reported as
+  -- not registering, where leaving them out would read on mooc.fi as not started.
+  JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id
+  LEFT JOIN external_credit_target_codes prerequisite ON prerequisite.id = code.prerequisite_code_id
+  AND prerequisite.deleted_at IS NULL
+  JOIN external_credit_targets t ON t.id = ec.external_credit_target_id
+  LEFT JOIN credit_registration_eligible_completions e ON e.subject_id = ec.id
+  LEFT JOIN verified_student_numbers vsn ON vsn.user_id = ec.user_id
+  AND vsn.deleted_at IS NULL
+  LEFT JOIN LATERAL (
+    SELECT latest.*
+    FROM credit_registrations latest
+    WHERE latest.subject_id = ec.id
+      AND latest.deleted_at IS NULL
+      AND latest.superseded_by_id IS NULL
+    ORDER BY latest.attempt_number DESC
+    LIMIT 1
+  ) cr ON TRUE
+  LEFT JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+WHERE ec.moocfi_completion_id = ANY($1::uuid [])
+  AND ec.deleted_at IS NULL
+ORDER BY ec.moocfi_completion_id,
+  code.minimum_tier NULLS FIRST,
+  code.uh_course_code
+        "#,
+        moocfi_completion_ids,
     )
     .fetch_all(conn)
     .await?;

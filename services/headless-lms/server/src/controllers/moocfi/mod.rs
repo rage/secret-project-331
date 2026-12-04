@@ -7,6 +7,7 @@ for every student.
 */
 
 pub mod credit_registration_handoffs;
+pub mod credit_registration_statuses;
 pub mod outbound_handoffs;
 
 use once_cell::sync::Lazy;
@@ -35,6 +36,23 @@ fn is_over_global_cap() -> bool {
     GLOBAL_LIMITS.check_key(String::new()).is_err()
 }
 
+/// A refused request, logged under `kind` in the handler's span, which the body's `type` repeats.
+fn refusal(status: actix_web::http::StatusCode, kind: &'static str) -> HttpResponse {
+    warn!(outcome = kind, "Refused a request from mooc.fi");
+    HttpResponse::build(status).json(serde_json::json!({ "type": kind }))
+}
+
+/// [`refusal`] for a rate-limited request, with the limiter's wait when it gave one.
+fn rate_limited(retry_after: Option<std::time::Duration>) -> HttpResponse {
+    with_retry_after(
+        refusal(
+            actix_web::http::StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+        ),
+        retry_after,
+    )
+}
+
 /// Tells the caller when to try again, if a limiter said.
 fn with_retry_after(
     mut response: HttpResponse,
@@ -53,6 +71,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.service(
         web::scope("/credit-registration-handoffs")
             .configure(credit_registration_handoffs::_add_routes),
+    )
+    .service(
+        web::scope("/credit-registration-statuses")
+            .configure(credit_registration_statuses::_add_routes),
     )
     .service(web::scope("/outbound-handoffs").configure(outbound_handoffs::_add_routes));
 }

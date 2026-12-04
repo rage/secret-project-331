@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { SendGateStatus } from "@/util/sendGate"
@@ -12,36 +12,155 @@ const FAILED_REPORT: TestRunReport = {
   results: {
     status: "TESTS_FAILED",
     testResults: [
-      { name: "HelloTest: test_hello", successful: false, points: [], message: "", exception: [] },
+      {
+        name: "NimiKahdestiTest: test_1_kysyy_nimea",
+        successful: true,
+        points: [],
+        message: "",
+        exception: [],
+      },
+      {
+        name: "NimiKahdestiTest: test_2_syote_pekka",
+        successful: false,
+        points: [],
+        message:
+          "Syötteellä Pekka ohjelman pitäisi tulostaa 2 riviä, mutta se tulosti 1 rivin:\nPekka",
+        exception: ['  File "/app/test/test_nimi.py", line 41, in test_2\n'],
+      },
     ],
     logs: {},
   },
 }
 
-const renderWithGate = (sendGate: SendGateStatus) =>
+const PASSED_REPORT: TestRunReport = {
+  ...FAILED_REPORT,
+  results: {
+    status: "PASSED",
+    testResults: [
+      { name: "HelloTest: test_hello", successful: true, points: [], message: "", exception: [] },
+    ],
+    logs: {},
+  },
+}
+
+const TIMED_OUT_REPORT: TestRunReport = {
+  contents: "while True: pass",
+  results: null,
+  problem: { kind: "timed-out" },
+}
+
+const renderReport = (
+  report: TestRunReport,
+  sendGate: SendGateStatus,
+  overrides: { isOutdated?: boolean; isSubmitAvailable?: boolean } = {},
+) =>
   render(
     <TestResultsContent
-      report={FAILED_REPORT}
-      isOutdated={false}
+      report={report}
+      isOutdated={overrides.isOutdated ?? false}
       sendGate={sendGate}
+      isSubmitAvailable={overrides.isSubmitAvailable ?? true}
       onAllowSendingAnyway={vi.fn()}
     />,
   )
 
 describe("<TestResultsContent />", () => {
-  it("offers sending the unfinished answer after failed tests", () => {
-    renderWithGate("tests-failed")
-    expect(screen.getByRole("button", { name: "allow-sending-unfinished" })).toBeDefined()
+  it("offers sending the unfinished answer after failed tests, saying what it does", () => {
+    renderReport(FAILED_REPORT, "tests-failed")
+    expect(screen.getByRole("button", { name: "allow-sending-unfinished" })).toBeInTheDocument()
+    expect(screen.getByText("allow-sending-unfinished-hint")).toBeInTheDocument()
+    expect(screen.getByText("tests-some-failed")).toBeInTheDocument()
   })
 
-  it("says sending is allowed only once the student has chosen it", () => {
-    renderWithGate("open")
-    expect(screen.getByText("sending-unfinished-allowed")).toBeDefined()
+  it("confirms the choice in place of the advice to fix the code", () => {
+    renderReport(FAILED_REPORT, "open")
+    expect(screen.getByText("sending-unfinished-allowed")).toBeInTheDocument()
+    expect(screen.queryByText("tests-some-failed")).toBeNull()
+    expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
   })
 
   it("neither offers nor allows sending while the host still asks for a test run", () => {
-    renderWithGate("untested")
+    renderReport(FAILED_REPORT, "untested")
     expect(screen.queryByText("sending-unfinished-allowed")).toBeNull()
+    expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
+  })
+
+  it("moves focus to the confirmation once sending is allowed", () => {
+    const onAllow = vi.fn()
+    const { rerender } = render(
+      <TestResultsContent
+        report={FAILED_REPORT}
+        isOutdated={false}
+        sendGate="tests-failed"
+        isSubmitAvailable
+        onAllowSendingAnyway={onAllow}
+      />,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "allow-sending-unfinished" }))
+    expect(onAllow).toHaveBeenCalled()
+    rerender(
+      <TestResultsContent
+        report={FAILED_REPORT}
+        isOutdated={false}
+        sendGate="open"
+        isSubmitAvailable
+        onAllowSendingAnyway={onAllow}
+      />,
+    )
+    const confirmation = screen.getByText("sending-unfinished-allowed").closest("[tabindex]")
+    expect(confirmation).toHaveFocus()
+  })
+
+  it("offers sending anyway after a timeout, which blocks like failed tests", () => {
+    renderReport(TIMED_OUT_REPORT, "timed-out")
+    expect(screen.getByText("tests-timed-out")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "allow-sending-unfinished" })).toBeInTheDocument()
+  })
+
+  it("marks a timeout as outdated once the code has changed, without offering to send", () => {
+    renderReport(TIMED_OUT_REPORT, "untested", { isOutdated: true })
+    expect(screen.getByText("tests-outdated")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "previous-test-results" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
+  })
+
+  it("shows each test's readable name, its message, and its traceback on request", () => {
+    renderReport(FAILED_REPORT, "tests-failed")
+    expect(screen.getByText("Nimi kahdesti: syote pekka")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Syötteellä Pekka ohjelman pitäisi tulostaa 2 riviä, mutta se tulosti 1 rivin:",
+      ),
+    ).toBeInTheDocument()
+    // The output after the colon is program text, apart from the sentence.
+    expect(screen.getByText("Pekka").tagName).toBe("PRE")
+    expect(screen.queryByText(/test_nimi\.py/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "show-traceback" }))
+    expect(screen.getByText(/test_nimi\.py/)).toBeInTheDocument()
+  })
+
+  it("keeps passed tests under an open disclosure", () => {
+    renderReport(PASSED_REPORT, "open")
+    expect(screen.getByRole("button", { name: "tests-count" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    )
+    expect(screen.getByText("tests-all-passed")).toBeInTheDocument()
+  })
+
+  it("does not point at Submit while it is unavailable after a pass", () => {
+    renderReport(PASSED_REPORT, "open", { isSubmitAvailable: false })
+    expect(screen.getByText("tests-all-passed-short")).toBeInTheDocument()
+    expect(screen.queryByText("tests-all-passed")).toBeNull()
+  })
+
+  it("keeps outdated results readable under their own disclosure", () => {
+    renderReport(FAILED_REPORT, "untested", { isOutdated: true })
+    expect(screen.getByText("tests-outdated")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "previous-test-results" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    )
     expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
   })
 })

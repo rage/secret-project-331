@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ess.exercise_id,\n  ess.exercise_slide_id,\n  COUNT(*) as count\nFROM exercise_slide_submissions AS ess\nWHERE ess.exercise_id = ANY($1)\n  AND (ess.course_id = $2 OR ess.exam_id = $2)\n  AND ess.user_id = $3\n  AND ess.deleted_at IS NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM exercise_task_submissions AS ets\n      JOIN exercise_task_gradings AS etg ON etg.id = ets.exercise_task_grading_id\n    WHERE ets.exercise_slide_submission_id = ess.id\n      AND ets.deleted_at IS NULL\n      AND etg.deleted_at IS NULL\n      AND etg.grading_progress = 'failed'\n  )\nGROUP BY ess.exercise_id,\n  ess.exercise_slide_id;\n    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submissions",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "exercise_slide_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submissions",
+            "name": "exercise_slide_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "count",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b589e780ff27b0b3beb738356f658b4483a5ea1567ba659011b123b2fee7f0ad"
+}

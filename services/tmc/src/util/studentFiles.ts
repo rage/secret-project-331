@@ -64,3 +64,10 @@ export function studentFilesInEditorOrder(
     .filter((file) => isStudentFile(file.filepath, publicSpec))
     .toSorted((a, b) => rank(a.filepath) - rank(b.filepath) || comparePaths(a.filepath, b.filepath))
 }
+
+/** The files a submission view lists: the student files, or every file when the spec names none. */
+export function filesShownFor(files: ExerciseFile[], publicSpec: PublicSpec): ExerciseFile[] {
+  return publicSpec.student_file_paths.length > 0
+    ? studentFilesInEditorOrder(files, publicSpec)
+    : files
+}

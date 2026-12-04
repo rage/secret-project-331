@@ -21,15 +21,14 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
   const {
     port,
     state,
-    fileUploadResponse,
     archiveError,
     retryArchiveOperation,
     setStateAndSend,
     setAnswerFiles,
     recordBrowserTestRun,
     allowSendingAnyway,
+    setAnswerActivity,
     focusFirstInvalidRequest,
-    sendFileUploadMessage,
     requestRepositoryExercises,
   } = useIframeProtocol()
 
@@ -64,9 +63,8 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
           state={state}
           recordBrowserTestRun={recordBrowserTestRun}
           allowSendingAnyway={allowSendingAnyway}
+          setAnswerActivity={setAnswerActivity}
           focusFirstInvalidRequest={focusFirstInvalidRequest}
-          sendFileUploadMessage={sendFileUploadMessage}
-          fileUploadResponse={fileUploadResponse}
           archiveError={archiveError}
           retryArchiveOperation={retryArchiveOperation}
           loadingMinHeight={lastContentHeightRef.current}

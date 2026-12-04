@@ -7821,6 +7821,10 @@ export const zStudentNumberVerificationTokenPreview = z.object({
   target_account_name: z.string().nullish(),
 })
 
+export const zStudentNumbersRequest = z.object({
+  user_ids: z.array(z.uuid()),
+})
+
 /**
  * One row of the step list, in the order a registration passes them.
  */
@@ -9606,6 +9610,15 @@ export const zRoleUser = z.object({
   last_name: z.string().nullish(),
   role: zUserRole,
   user_id: z.uuid(),
+})
+
+/**
+ * An account's live verified student number.
+ */
+export const zUserStudentNumber = z.object({
+  student_number: z.string(),
+  user_id: z.uuid(),
+  verified_via: zStudentNumberVerificationMethod,
 })
 
 /**
@@ -14384,7 +14397,7 @@ export const zGetBulkUserDetailsResponse = z.array(zUserDetail)
 export const zSearchUserDetailsExactBody = zSearchRequest
 
 /**
- * Users whose id, email or TMC id equals the query
+ * Users whose id, email, TMC id or student number equals the query
  */
 export const zSearchUserDetailsExactResponse = z.array(zUserDetail)
 
@@ -14394,6 +14407,13 @@ export const zSearchUserDetailsFuzzyBody = zSearchRequest
  * Users whose name or email resembles the query
  */
 export const zSearchUserDetailsFuzzyResponse = zFuzzyUserSearchResults
+
+export const zGetUserStudentNumbersBody = zStudentNumbersRequest
+
+/**
+ * The accounts' live verified student numbers
+ */
+export const zGetUserStudentNumbersResponse = z.array(zUserStudentNumber)
 
 export const zUpdateUserInfoBody = zUserInfoPayload
 

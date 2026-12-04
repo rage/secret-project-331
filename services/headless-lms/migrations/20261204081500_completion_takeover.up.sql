@@ -8,8 +8,8 @@ ADD COLUMN taken_over_at TIMESTAMP WITH TIME ZONE;
 
 COMMENT ON COLUMN external_completions.taken_over_at IS 'mooc.fi''s taken_over_at of the completion, as last read. Once it has passed, a completion dated before the target''s cutoff is ours to register like a later one, from credit_registration_takeover_starts_at on, unless it is registered on mooc.fi first.';
 
-CREATE FUNCTION credit_registration_takeover_starts_at(taken_over_at TIMESTAMP WITH TIME ZONE) RETURNS TIMESTAMP WITH TIME ZONE LANGUAGE sql IMMUTABLE AS $$
-SELECT taken_over_at + INTERVAL '3 days' $$;
+CREATE FUNCTION credit_registration_takeover_starts_at(taken_over_at TIMESTAMP WITH TIME ZONE) RETURNS TIMESTAMP WITH TIME ZONE LANGUAGE sql STABLE AS $$
+SELECT taken_over_at + INTERVAL '72 hours' $$;
 
 COMMENT ON FUNCTION credit_registration_takeover_starts_at(TIMESTAMP WITH TIME ZONE) IS 'When this pipeline starts registering a completion taken over at taken_over_at. The wait covers what a registrar sent to the study registry before the takeover and has not yet marked registered, which it cannot be asked about. Must match TAKEOVER_WAIT in models/src/library/credit_registration/takeover.rs.';
 
@@ -121,7 +121,7 @@ SELECT ec.id AS subject_id,
               AND NOT EXISTS (
                 SELECT 1
                 FROM credit_registrations cr
-                WHERE cr.external_completion_id = ec.id
+                WHERE cr.subject_id = ec.id
                   AND cr.submitted_at IS NOT NULL
                   AND cr.deleted_at IS NULL
               )

@@ -65,7 +65,8 @@ const isRegistrationComingSoon = ({
   statusBeforeRegistration,
   registrationStartsAt,
 }: Pick<CreditRegistrationStatusProps, "statusBeforeRegistration" | "registrationStartsAt">) =>
-  statusBeforeRegistration !== "not_registering" && !registrationStartsAt
+  statusBeforeRegistration !== "not_registering" &&
+  (!registrationStartsAt || new Date(registrationStartsAt) <= new Date())
 
 /** How often one registration needs polling; `registration` is `null` before it is created. */
 const registrationRefetchInterval = (

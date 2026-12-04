@@ -101,7 +101,8 @@ pub enum MoocfiCompletionStatus {
     /// it.
     BeforeCutoff,
     NotEligible,
-    /// Another organization has registered it under the code on mooc.fi.
+    /// Another organization, or a registrar of ours before we took it over, has registered it under
+    /// the code on mooc.fi.
     RegisteredOnMoocfi,
     /// An earlier completion with the same grade is registered under the code, so this one is not
     /// registered under it again.
@@ -359,10 +360,6 @@ pub async fn get_my_moocfi_credit_registrations(
                 (None, Some(row)) => (row.completion_date, row.tier, row.taken_over_at),
                 (None, None) => continue,
             };
-        let registration_starts_at = target
-            .as_ref()
-            .filter(|target| completion_date < target.delegated_at)
-            .and_then(|_| takeover_wait_ends_at(taken_over_at, now));
         let mut credit_units = Vec::new();
         for code in &codes {
             let row = rows_by_code.get(&(moocfi_completion_id, code.id)).copied();
@@ -383,9 +380,12 @@ pub async fn get_my_moocfi_credit_registrations(
                 .held_for_prerequisite(state.state, state.prerequisite_met)
             });
             let status = match (row, upstream, &target) {
-                (Some(row), _, Some(target)) => {
-                    stored_status(row, target, registered_equivalents.contains_key(&row.id))
-                }
+                (Some(row), _, Some(target)) => stored_status(
+                    row,
+                    target,
+                    registered_equivalents.contains_key(&row.id),
+                    registration_state.is_some(),
+                ),
                 (None, Some(completion), Some(target)) => unstored_status(
                     completion,
                     code,
@@ -407,6 +407,15 @@ pub async fn get_my_moocfi_credit_registrations(
                     .map(|name| name.to_string()),
             });
         }
+        let registration_starts_at = target
+            .as_ref()
+            .filter(|target| completion_date < target.delegated_at)
+            .filter(|_| {
+                credit_units
+                    .iter()
+                    .any(|unit| unit.status == MoocfiCompletionStatus::RegisteringOnCourses)
+            })
+            .and_then(|_| takeover_wait_ends_at(taken_over_at, now));
         completions.push(MoocfiCompletionRegistration {
             moocfi_completion_id,
             completion_date,
@@ -586,14 +595,31 @@ pub(crate) async fn my_registering_moocfi_rows(
         &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
     )
     .await?;
+    let mut registered_row_ids: HashSet<Uuid> = HashSet::new();
+    for target in targets.values() {
+        registered_row_ids.extend(
+            external_completions::get_registration_states_by_user_and_moocfi_course(
+                conn,
+                user_id,
+                target.moocfi_course_id,
+            )
+            .await?
+            .into_iter()
+            .map(|state| state.external_completion_id),
+        );
+    }
     let registering: Vec<ExternalCompletion> = rows
         .into_iter()
         .filter(|row| {
             targets
                 .get(&row.external_credit_target_id)
                 .is_some_and(|target| {
-                    stored_status(row, target, registered_equivalents.contains_key(&row.id))
-                        == MoocfiCompletionStatus::RegisteringOnCourses
+                    stored_status(
+                        row,
+                        target,
+                        registered_equivalents.contains_key(&row.id),
+                        registered_row_ids.contains(&row.id),
+                    ) == MoocfiCompletionStatus::RegisteringOnCourses
                 })
         })
         .collect();
@@ -603,11 +629,13 @@ pub(crate) async fn my_registering_moocfi_rows(
     Ok(registering)
 }
 
-/// Mirrors the order in which the subjects view withdraws a stored row.
+/// Mirrors the order in which the subjects view withdraws a stored row. `has_registration` is
+/// whether the row has a live ledger row, which stands in for the view's check that we sent it.
 fn stored_status(
     row: &ExternalCompletion,
     target: &ExternalCreditTarget,
     has_registered_equivalent: bool,
+    has_registration: bool,
 ) -> MoocfiCompletionStatus {
     if row.upstream_missing_at.is_some() {
         return MoocfiCompletionStatus::RemovedFromMoocfi;
@@ -618,12 +646,17 @@ fn stored_status(
     if !row.eligible_for_ects {
         return MoocfiCompletionStatus::NotEligible;
     }
-    if row.completion_date < target.delegated_at
-        && !row
+    if row.completion_date < target.delegated_at {
+        if !row
             .taken_over_at
             .is_some_and(|taken_over_at| taken_over_at <= Utc::now())
-    {
-        return MoocfiCompletionStatus::BeforeCutoff;
+        {
+            return MoocfiCompletionStatus::BeforeCutoff;
+        }
+        // A registrar sharing our organization on mooc.fi registered it before we started on it.
+        if row.reported_at.is_some() && !has_registration {
+            return MoocfiCompletionStatus::RegisteredOnMoocfi;
+        }
     }
     if has_registered_equivalent {
         return MoocfiCompletionStatus::EquivalentRegistered;

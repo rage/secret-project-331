@@ -855,9 +855,9 @@ pub async fn get_user_completion_information(
         .await?
         .map(|row| row.justification);
     let now = Utc::now();
-    let registration_starts_at = course_module_completion.takeover_wait_ends_at(now);
+    let takeover_wait_ends_at = course_module_completion.takeover_wait_ends_at(now);
     let has_push_path_flow = course_module_completion.has_push_path_flow(now);
-    let is_registration_coming = if registration_starts_at.is_some() {
+    let is_registration_coming = if takeover_wait_ends_at.is_some() {
         // Not on the push path until the wait ends, so the eligible completions do not list it yet.
         course_module_completion.passed
             && course_module_completion.eligible_for_ects
@@ -875,6 +875,7 @@ pub async fn get_user_completion_information(
         .await?
         .is_empty()
     };
+    let registration_starts_at = takeover_wait_ends_at.filter(|_| is_registration_coming);
     let status_before_registration = if is_registration_coming {
         StudentFacingCreditRegistrationStatus::Sending
     } else {

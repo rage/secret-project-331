@@ -373,7 +373,9 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
               {t("credit-registration-enrolment-answer-save-failed")}
             </Infobox>
           ) : null}
-          {registration === null && registrationStartsAt ? (
+          {registration === null &&
+          registrationStartsAt &&
+          statusBeforeRegistration !== "not_registering" ? (
             <Infobox tone={TONE.INFO}>
               {t("credit-registration-registration-starts-on", {
                 date: dateToString(registrationStartsAt),

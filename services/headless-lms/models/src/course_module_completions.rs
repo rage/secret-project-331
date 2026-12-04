@@ -471,7 +471,7 @@ pub fn select_best_completion<C: Borrow<CourseModuleCompletion>>(
     })
 }
 
-/// Which of `ids` the push path will create a credit registration for on its next materialise tick:
+/// Which of `ids` the push path will create a credit registration for on its next materialize tick:
 /// those in `credit_registration_registrable_completions`, so neither one that has a registration
 /// already nor one a registrar has registered.
 pub async fn get_credit_registration_expected_ids(

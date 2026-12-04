@@ -754,9 +754,14 @@ export const zBlockProposalInfo = z.object({
   id: z.uuid(),
 })
 
+export const zBlockViewStatus = z.object({
+  last_seen: z.iso.datetime(),
+  read_units: z.number(),
+})
+
 export const zBlockStatusUpdate = z.object({
   batch_id: z.uuid(),
-  block_statuses: z.unknown(),
+  block_statuses: z.record(z.string(), zBlockViewStatus),
 })
 
 /**

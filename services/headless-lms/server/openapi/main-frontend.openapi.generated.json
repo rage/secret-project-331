@@ -20651,7 +20651,29 @@
             "type": "string",
             "format": "uuid"
           },
-          "block_statuses": {}
+          "block_statuses": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BlockViewStatus"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BlockViewStatus": {
+        "type": "object",
+        "required": ["read_units", "last_seen"],
+        "properties": {
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read_units": {
+            "type": "number",
+            "format": "double"
+          }
         }
       },
       "BlockingProblem": {

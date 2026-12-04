@@ -1545,7 +1545,14 @@ export type BlockProposalInfo = {
 
 export type BlockStatusUpdate = {
   batch_id: string
-  block_statuses: unknown
+  block_statuses: {
+    [key: string]: BlockViewStatus
+  }
+}
+
+export type BlockViewStatus = {
+  last_seen: string
+  read_units: number
 }
 
 /**

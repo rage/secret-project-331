@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM page_status_idempotency_keys\nWHERE created_at <= NOW() - INTERVAL '7 days'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "3156be69efef8696b0dc1f585ff7d4c8c747468ad5e953076067f24e70fce18c"
+}

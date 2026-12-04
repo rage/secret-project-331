@@ -15414,6 +15414,47 @@
         }
       }
     },
+    "/api/v0/main-frontend/pages/{page_id}/page-read-status": {
+      "post": {
+        "tags": ["pages"],
+        "summary": "POST `/api/v0/main-frontend/pages/:page_id/page-read-status` - Update if the page is read.",
+        "operationId": "updatePageReadStatus",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "description": "Page id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageReadStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated page read status",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/pages/{page_id}/restore": {
       "post": {
         "tags": ["pages"],
@@ -15449,6 +15490,47 @@
                 "schema": {
                   "type": "string",
                   "format": "uuid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/pages/{page_id}/update-block-status": {
+      "post": {
+        "tags": ["pages"],
+        "summary": "POST `/api/v0/main-frontend/pages/:page_id/update-block-status` - Update the block viewing status.",
+        "operationId": "updateBlockStatus",
+        "parameters": [
+          {
+            "name": "page_id",
+            "in": "path",
+            "description": "Page id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated block viewing status",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "boolean"
                 }
               }
             }
@@ -20558,6 +20640,39 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "BlockStatusUpdate": {
+        "type": "object",
+        "required": ["batch_id", "block_statuses"],
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "block_statuses": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BlockViewStatus"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BlockViewStatus": {
+        "type": "object",
+        "required": ["read_units", "last_seen"],
+        "properties": {
+          "last_seen": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read_units": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -34421,6 +34536,15 @@
           "user_id": {
             "type": ["string", "null"],
             "format": "uuid"
+          }
+        }
+      },
+      "PageReadStatusUpdate": {
+        "type": "object",
+        "required": ["page_read"],
+        "properties": {
+          "page_read": {
+            "type": "boolean"
           }
         }
       },

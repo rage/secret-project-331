@@ -1543,6 +1543,18 @@ export type BlockProposalInfo = {
   id: string
 }
 
+export type BlockStatusUpdate = {
+  batch_id: string
+  block_statuses: {
+    [key: string]: BlockViewStatus
+  }
+}
+
+export type BlockViewStatus = {
+  last_seen: string
+  read_units: number
+}
+
 /**
  * A problem that holds up many registrations at once.
  */
@@ -7320,6 +7332,10 @@ export type PageProposal = {
   page_url_path: string
   pending: boolean
   user_id?: string | null
+}
+
+export type PageReadStatusUpdate = {
+  page_read: boolean
 }
 
 export type PageVisitDatumSummaryByCourse = {
@@ -19299,6 +19315,28 @@ export type UpdatePageDetailsResponses = {
 
 export type UpdatePageDetailsResponse = UpdatePageDetailsResponses[keyof UpdatePageDetailsResponses]
 
+export type UpdatePageReadStatusData = {
+  body: PageReadStatusUpdate
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/pages/{page_id}/page-read-status"
+}
+
+export type UpdatePageReadStatusResponses = {
+  /**
+   * Updated page read status
+   */
+  200: boolean
+}
+
+export type UpdatePageReadStatusResponse =
+  UpdatePageReadStatusResponses[keyof UpdatePageReadStatusResponses]
+
 export type RestorePageHistoryData = {
   body: HistoryRestoreData
   path: {
@@ -19320,6 +19358,27 @@ export type RestorePageHistoryResponses = {
 
 export type RestorePageHistoryResponse =
   RestorePageHistoryResponses[keyof RestorePageHistoryResponses]
+
+export type UpdateBlockStatusData = {
+  body: BlockStatusUpdate
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/pages/{page_id}/update-block-status"
+}
+
+export type UpdateBlockStatusResponses = {
+  /**
+   * Updated block viewing status
+   */
+  200: boolean
+}
+
+export type UpdateBlockStatusResponse = UpdateBlockStatusResponses[keyof UpdateBlockStatusResponses]
 
 export type ReceivePlaygroundGradingData = {
   body: ExerciseTaskGradingResult

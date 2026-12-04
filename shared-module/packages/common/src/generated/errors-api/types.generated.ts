@@ -7,6 +7,17 @@ export type ClientOptions = {
   baseUrl: `${string}://${string}` | (string & {})
 }
 
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export type ChapterUnlockConflict = {
+  chapter_name: string
+  chapter_number: number
+  exercise_id: string
+  exercise_name: string
+}
+
 export type ErrorSource = "backend" | "frontend"
 
 /**
@@ -67,6 +78,30 @@ export type MessageKey =
   | "exercise_locked"
   | "insufficient_scope"
   | "no_access"
+  | "chapter_points_requirement_not_met"
+  | {
+      chapters_open_by_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      chapter_done_requires_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      teacher_reviewed_exercises_in_points_course: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      /**
+       * `None` names the default module.
+       */
+      modules_without_chapter_unlock_points_percentage: {
+        module_names: Array<string | null>
+      }
+    }
 
 export type NewErrorReport = {
   app_version?: string | null

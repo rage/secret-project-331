@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM course_instance_enrollments\n    WHERE course_id = $1\n      AND deleted_at IS NULL\n  ) AS \"has_enrollments!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_enrollments!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a0471c3dfad0e85e1376c79c691fc951b143c2b5cf2fe9f6926cf25c09a0369d"
+}

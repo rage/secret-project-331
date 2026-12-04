@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next"
 
+import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
 import { formatPoints, hasThreshold } from "@/utils/completionThresholds"
 
 /** What a progress chart counts. */
@@ -99,3 +100,40 @@ export function describeProgress(
 
   return { valueText, explanations }
 }
+
+/** Whether the chapter has a per-chapter completion requirement in its module. */
+export const hasChapterRequirement = (chapter: ChapterProgress): boolean =>
+  (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null
+
+/** The words for each pair of per-chapter percentages a module can set, already formatted. */
+export interface PerChapterRequirementWords {
+  both: (points: string, exercises: string) => string
+  points: (points: string) => string
+  exercises: (exercises: string) => string
+}
+
+/** A module's per-chapter requirement in `words`; `null` when it sets neither percentage. */
+export function describePerChapterRequirement(
+  pointsPercentage: number | null | undefined,
+  exercisesPercentage: number | null | undefined,
+  formatPercentage: (percentage: number) => string,
+  words: PerChapterRequirementWords,
+): string | null {
+  const points = typeof pointsPercentage === "number" ? formatPercentage(pointsPercentage) : null
+  const exercises =
+    typeof exercisesPercentage === "number" ? formatPercentage(exercisesPercentage) : null
+  if (points !== null && exercises !== null) {
+    return words.both(points, exercises)
+  }
+  if (points !== null) {
+    return words.points(points)
+  }
+  return exercises === null ? null : words.exercises(exercises)
+}
+
+/** The per-chapter requirement as a phrase that teacher views fit into a longer sentence. */
+export const perChapterRequirementPhrase = (t: TFunction): PerChapterRequirementWords => ({
+  both: (points, exercises) => t("requirement-phrase-per-chapter-both", { points, exercises }),
+  points: (percentage) => t("requirement-phrase-per-chapter-points", { percentage }),
+  exercises: (percentage) => t("requirement-phrase-per-chapter-exercises", { percentage }),
+})

@@ -1,12 +1,9 @@
 "use client"
 
-import { css } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 import styled from "@emotion/styled"
-import { LockKeyhole } from "@vectopus/atlas-icons-react"
 import React from "react"
-import { useTranslation } from "react-i18next"
 
-import PseudoContentLink from "@/components/PseudoContentLink"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { cardMaxWidth } from "@/shared-module/common/styles/constants"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
@@ -16,6 +13,8 @@ import type { CardExtraProps } from "."
 import CardDeadlineOverlay, { cardTopBandStyle } from "./CardDeadlineOverlay"
 import CardOpensText from "./CardOpensText"
 import CardOpensTextOverlay from "./CardOpenTextOverlay"
+import ChapterCardBadges from "./ChapterCardBadges"
+import ChapterCardHeading, { chapterCardFrameCss, hoverFilterCss } from "./ChapterCardHeading"
 
 export interface BackgroundProps {
   bg: string | undefined
@@ -37,24 +36,46 @@ const CardContentWrapper = styled.div`
   overflow: hidden;
   overflow-wrap: break-word;
   ${BackgroundStyles}
+`
 
-  span.chapter-title {
-    font-weight: 600;
-    z-index: 20;
-    line-height: 1.2;
-    color: ${baseTheme.colors.gray[700]};
-    margin-top: 5px;
-    font-size: clamp(26px, 2.2vw, 30px);
-    opacity: 0.9;
-    overflow: hidden;
-    text-overflow: ellipsis;
+const PICTURE_CLASS = "chapter-card-picture"
+const FRAME_PX = 10
 
-    /* For multi-line truncation: */
-    display: -webkit-box;
-    -webkit-line-clamp: 3; /* Limit to 3 lines */
-    /* stylelint-disable-next-line property-no-deprecated */
-    -webkit-box-orient: vertical;
+const chapterNumberCss = css`
+  position: relative;
+  display: block;
+  width: max-content;
+  margin: calc(-1rem - 15px) 0 0.5rem;
+  font-family: ${headingFont};
+  font-weight: 500;
+  color: ${baseTheme.colors.blue[600]};
+  background: #edf1f4;
+  border: 3px solid #fff;
+  border-radius: 20px;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.6rem 0.3rem 0.6rem;
+
+  ${respondToOrLarger.md} {
+    margin-top: calc(-1.6rem - 15px);
+    font-size: 0.9rem;
   }
+`
+
+const chapterTitleCss = css`
+  font-weight: 600;
+  line-height: 1.2;
+  color: ${baseTheme.colors.gray[700]};
+  margin-top: 5px;
+  font-size: clamp(26px, 2.2vw, 30px);
+  opacity: 0.9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  /* For multi-line truncation: */
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  /* stylelint-disable-next-line property-no-deprecated */
+  -webkit-box-orient: vertical;
 `
 
 export type CardProps = React.HTMLAttributes<HTMLDivElement> & CardExtraProps
@@ -69,15 +90,11 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
   time,
   url,
   allowedToPreview,
-  points,
-  showLock,
-  isLocked,
   deadline,
   exerciseDeadline,
   exerciseDeadlinesMultiple,
+  badges,
 }) => {
-  const { t } = useTranslation()
-
   const shouldLink = url && (open || allowedToPreview)
   const formattedDeadline = deadline ? dateToString(deadline) : null
   const formattedExerciseDeadline = exerciseDeadline ? dateToString(exerciseDeadline) : null
@@ -95,15 +112,16 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
 
   return (
     <div
-      className={css`
-        max-width: ${cardMaxWidth}rem;
-        border-radius: 1px;
-        position: relative;
-        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-        background: #f2f2f2;
-        aspect-ratio: 1/1;
-        padding: 10px;
-      `}
+      className={cx(
+        chapterCardFrameCss,
+        hoverFilterCss(`.${PICTURE_CLASS}`, "brightness(0.92) saturate(1.25)"),
+        css`
+          max-width: ${cardMaxWidth}rem;
+          background: #f2f2f2;
+          aspect-ratio: 1/1;
+          padding: ${FRAME_PX}px;
+        `,
+      )}
     >
       <CardContentWrapper bg={bg}>
         {hasDeadlines ? (
@@ -123,88 +141,22 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
           <CardOpensTextOverlay open={open} date={date} time={time} />
         )}
         <div
-          className={css`
-            position: absolute;
-            top: 1rem;
-            right: 1rem;
-            z-index: 102;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-          `}
-        >
-          {isLocked && (
-            <div
-              className={css`
-                color: #fff;
-                background: rgba(0, 0, 0, 0.5);
-                padding: 0.5rem;
-                border-radius: 50%;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                backdrop-filter: blur(4px);
-              `}
-            >
-              <LockKeyhole size={20} />
-            </div>
-          )}
-          {points && (
-            <div
-              className={css`
-                background: rgba(0, 0, 0, 0.5);
-                color: #fff;
-                padding: 0.4rem 0.8rem;
-                border-radius: 0.5rem;
-                font-size: 0.875rem;
-                font-weight: 600;
-                backdrop-filter: blur(4px);
-              `}
-            >
-              {Math.round(points.awarded)} / {points.max}
-            </div>
-          )}
-        </div>
-        {showLock && (
-          <div
-            aria-label={t("chapter-locked-message")}
-            className={css`
-              position: absolute;
-              top: 1rem;
-              left: 1rem;
-              z-index: 102;
-              color: #fff;
-              background: rgba(0, 0, 0, 0.5);
-              padding: 0.5rem;
-              border-radius: 50%;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              backdrop-filter: blur(4px);
-            `}
-          >
-            <LockKeyhole size={20} />
-          </div>
-        )}
-        <div
-          className={css`
-            width: 100%;
-            height: 23.163rem;
-            transition: transform 0.2s;
-            ${
-              backgroundImage &&
-              `background-image: url(${backgroundImage});
+          className={cx(
+            PICTURE_CLASS,
+            css`
+              width: 100%;
+              height: 23.163rem;
+              ${
+                backgroundImage &&
+                `background-image: url(${backgroundImage});
               background-repeat: no-repeat;
               background-color: ${bg};
               background-position: center center;
               background-size: cover;
               `
-            }
-
-            &:hover {
-              transform: scale(1.1);
-            }
-          `}
+              }
+            `,
+          )}
         ></div>
         <div
           className={css`
@@ -217,80 +169,24 @@ const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
             }
           `}
         >
-          {shouldLink ? (
-            <PseudoContentLink
-              href={url}
-              data-testid={chapterNumber ? `chapter-link-${chapterNumber}` : undefined}
-            >
-              <div
-                className={css`
-                  position: absolute;
-                  top: -15px;
-                  left: 10px;
-                  ${respondToOrLarger.md} {
-                    left: 30px;
-                  }
-                `}
-              >
-                <span
-                  className={css`
-                    font-family: ${headingFont};
-                    min-width: 18px;
-                    font-weight: 500;
-                    color: ${baseTheme.colors.blue[600]} !important;
-                    background: #edf1f4;
-                    border: 3px solid #fff;
-                    border-radius: 20px;
-                    font-size: 0.7rem;
-                    padding: 0.2rem 0.6rem 0.3rem 0.6rem;
-
-                    ${respondToOrLarger.md} {
-                      font-size: 0.9rem;
-                    }
-                  `}
-                >
-                  {t("chapter-chapter-number", { number: chapterNumber })}
-                </span>
-              </div>
-              <span className="chapter-title">{title}</span>
-            </PseudoContentLink>
-          ) : (
-            <>
-              <div
-                className={css`
-                  position: absolute;
-                  top: -15px;
-                  left: 10px;
-                  ${respondToOrLarger.md} {
-                    left: 30px;
-                  }
-                `}
-              >
-                <span
-                  className={css`
-                    font-family: ${headingFont};
-                    min-width: 18px;
-                    font-weight: 500;
-                    color: ${baseTheme.colors.blue[600]} !important;
-                    background: #edf1f4;
-                    border: 3px solid #fff;
-                    border-radius: 20px;
-                    font-size: 0.7rem;
-                    padding: 0.2rem 0.6rem 0.3rem 0.6rem;
-
-                    ${respondToOrLarger.md} {
-                      font-size: 0.9rem;
-                    }
-                  `}
-                >
-                  {t("chapter-chapter-number", { number: chapterNumber })}
-                </span>
-              </div>
-              <span className="chapter-title">{title}</span>
-            </>
-          )}
+          <ChapterCardHeading
+            chapterNumber={chapterNumber}
+            title={title}
+            url={shouldLink ? url : undefined}
+            numberClassName={chapterNumberCss}
+            titleClassName={chapterTitleCss}
+          />
         </div>
       </CardContentWrapper>
+      {badges && (
+        <ChapterCardBadges
+          text={badges}
+          className={css`
+            top: calc(${FRAME_PX}px + 0.75rem);
+            right: calc(${FRAME_PX}px + 0.75rem);
+          `}
+        />
+      )}
     </div>
   )
 }

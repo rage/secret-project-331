@@ -14,8 +14,6 @@ export const studiesCardCss = css`
   box-shadow:
     0 1px 2px rgba(26, 35, 51, 0.04),
     0 2px 6px rgba(26, 35, 51, 0.05);
-  /* Clips the title band's tint to the rounded corners. */
-  overflow: hidden;
 `
 
 /** The title band. The tint is what makes it a header rather than the card's first row. */
@@ -23,6 +21,8 @@ export const studiesCardHeaderCss = cx(
   sectionHeaderCss,
   css`
     padding: var(--space-4);
+    /* Rounded itself rather than clipped by the card, so a chapter row's toggletip can overflow it. */
+    border-radius: calc(var(--surface-radius) - 1px) calc(var(--surface-radius) - 1px) 0 0;
     border-bottom: 1px solid var(--color-green-100);
     background: var(--color-green-75);
   `,

@@ -125,6 +125,22 @@ pub enum MessageKey {
     InsufficientScope,
     /// The user may not view the course, exercise or submission.
     NoAccess,
+    /// The user does not yet have the share of the chapter's points needed to mark it done.
+    ChapterPointsRequirementNotMet,
+    // Chapter unlock refusals, listing what the teacher has to change
+    ChaptersOpenByPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    ChapterDoneRequiresPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    TeacherReviewedExercisesInPointsCourse {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    /// `None` names the default module.
+    ModulesWithoutChapterUnlockPointsPercentage {
+        module_names: Vec<Option<String>>,
+    },
 }
 
 /// Inserts one error occurrence and upserts its variant in a single transaction.

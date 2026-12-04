@@ -413,7 +413,7 @@ async fn get_course_exercises(
     let open_chapters = course_chapters(&mut conn, user.id, *course).await?.open;
 
     let course = models::courses::get_course(&mut conn, *course).await?;
-    let locking_statuses = chapter_locking_statuses(&mut conn, user.id, &course).await?;
+    let locking = chapter_locking(&mut conn, user.id, &course).await?;
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
     let pages = models::pages::get_pages_by_course_id(&mut conn, course.id).await?;
@@ -479,7 +479,7 @@ async fn get_course_exercises(
                     url_path,
                 )
             }),
-            chapter: chapter.map(|c| exercise_chapter(c, &locking_statuses)),
+            chapter: chapter.map(|c| exercise_chapter(c, &locking)),
         });
     }
 
@@ -778,7 +778,7 @@ async fn get_exercise(
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
     let page = models::pages::get_page(&mut conn, exercise.page_id).await?;
-    let locking_statuses = chapter_locking_statuses(&mut conn, user.id, &course).await?;
+    let locking = chapter_locking(&mut conn, user.id, &course).await?;
     token.authorized_ok(web::Json(api::ExerciseSlide {
         slide_id: exercise_slide.id,
         exercise_id: exercise.id,
@@ -794,9 +794,7 @@ async fn get_exercise(
             &course.slug,
             &page.url_path,
         ),
-        chapter: chapter
-            .as_ref()
-            .map(|c| exercise_chapter(c, &locking_statuses)),
+        chapter: chapter.as_ref().map(|c| exercise_chapter(c, &locking)),
     }))
 }
 

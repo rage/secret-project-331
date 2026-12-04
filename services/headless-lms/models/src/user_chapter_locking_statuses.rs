@@ -27,14 +27,46 @@ pub struct UserChapterLockingStatus {
     pub chapter_id: Uuid,
     pub course_id: Uuid,
     pub status: ChapterLockingStatus,
+    /// Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+    pub locked_by_teacher: bool,
 }
 
-async fn get_or_init_status_row(
+/// The user's status in the chapter. With `course_id` and `course_locking_enabled` set, a missing
+/// status, or a `not_unlocked_yet` one of a user with nothing open in the course yet, is settled as
+/// [`get_or_init_all_for_course`] settles it, so a user whose chapter locking never started gets the
+/// starting chapters and what their points open.
+pub async fn get_or_init_status_row(
     conn: &mut PgConnection,
     user_id: Uuid,
     chapter_id: Uuid,
     course_id: Option<Uuid>,
     course_locking_enabled: Option<bool>,
+) -> ModelResult<Option<UserChapterLockingStatus>> {
+    let stored = get_stored_status_row(conn, user_id, chapter_id).await?;
+    let (Some(course_id), Some(true)) = (course_id, course_locking_enabled) else {
+        return Ok(stored);
+    };
+    if let Some(row) = &stored
+        && (row.status != ChapterLockingStatus::NotUnlockedYet
+            || row.locked_by_teacher
+            || !can_start_chapter_locking(conn, user_id, course_id).await?)
+    {
+        return Ok(stored);
+    }
+    let course = crate::courses::get_course(conn, course_id).await?;
+    settle_for_user(conn, &course, user_id).await?;
+    match get_stored_status_row(conn, user_id, chapter_id).await? {
+        Some(row) => Ok(Some(row)),
+        None => Ok(Some(
+            ensure_not_unlocked_yet_status(&mut *conn, user_id, chapter_id, course_id).await?,
+        )),
+    }
+}
+
+async fn get_stored_status_row(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    chapter_id: Uuid,
 ) -> ModelResult<Option<UserChapterLockingStatus>> {
     let res = sqlx::query_as!(
         UserChapterLockingStatus,
@@ -50,18 +82,48 @@ WHERE user_id = $1
     )
     .fetch_optional(&mut *conn)
     .await?;
+    Ok(res)
+}
 
-    if let Some(row) = res {
-        return Ok(Some(row));
+/// Whether settling would open a chapter for a user with stored statuses: only while they have no
+/// chapter open or done, and only through a starting chapter no teacher closed. Once they have
+/// one, settling opens nothing that grading and setting changes have not already opened.
+pub(crate) async fn can_start_chapter_locking(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Uuid,
+) -> ModelResult<bool> {
+    let stored = get_all_for_user_and_course(conn, user_id, course_id).await?;
+    if stored
+        .iter()
+        .any(|s| s.status != ChapterLockingStatus::NotUnlockedYet)
+    {
+        return Ok(false);
     }
+    let closed_by_teacher: Vec<Uuid> = stored
+        .iter()
+        .filter(|s| s.locked_by_teacher)
+        .map(|s| s.chapter_id)
+        .collect();
+    Ok(crate::chapters::first_chapters_to_unlock(conn, course_id)
+        .await?
+        .iter()
+        .any(|chapter_id| !closed_by_teacher.contains(chapter_id)))
+}
 
-    if let (Some(course_id), Some(true)) = (course_id, course_locking_enabled) {
-        return Ok(Some(
-            ensure_not_unlocked_yet_status(&mut *conn, user_id, chapter_id, course_id).await?,
-        ));
+/// Starts the user's chapter locking in the course and opens the chapters their points open, so
+/// their stored statuses are settled. A no-op without chapter locking.
+async fn settle_for_user(
+    conn: &mut PgConnection,
+    course: &crate::courses::Course,
+    user_id: Uuid,
+) -> ModelResult<()> {
+    if course.chapter_locking_enabled {
+        init_for_users(conn, course.id, &[user_id]).await?;
+        crate::library::chapter_unlocking::open_chapters_by_points_if_met(conn, course, user_id)
+            .await?;
     }
-
-    Ok(None)
+    Ok(())
 }
 
 pub async fn get_or_init_status(
@@ -151,7 +213,7 @@ pub async fn unlock_chapter(
 INSERT INTO user_chapter_locking_statuses (user_id, chapter_id, course_id, status, deleted_at)
 VALUES ($1, $2, $3, 'unlocked'::chapter_locking_status, NULL)
 ON CONFLICT ON CONSTRAINT idx_user_chapter_locking_statuses_user_chapter_active DO UPDATE
-SET status = 'unlocked'::chapter_locking_status, deleted_at = NULL
+SET status = 'unlocked'::chapter_locking_status, deleted_at = NULL, locked_by_teacher = FALSE
 RETURNING *
         "#,
         user_id,
@@ -225,52 +287,355 @@ RETURNING *
     ))
 }
 
+/// Sets the status as a teacher's decision: a closed status marks the chapter as closed by the
+/// teacher, which automatic unlocking leaves alone, and `unlocked` lifts that mark. In a course
+/// that opens chapters by points, also opens the chapters the user's points now open.
+pub async fn set_status_by_teacher(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    chapter_id: Uuid,
+    course_id: Uuid,
+    status: ChapterLockingStatus,
+) -> ModelResult<UserChapterLockingStatus> {
+    let res = sqlx::query_as!(
+        UserChapterLockingStatus,
+        r#"
+INSERT INTO user_chapter_locking_statuses (
+    user_id,
+    chapter_id,
+    course_id,
+    status,
+    locked_by_teacher,
+    deleted_at
+  )
+VALUES ($1, $2, $3, $4, $5, NULL) ON CONFLICT ON CONSTRAINT idx_user_chapter_locking_statuses_user_chapter_active DO
+UPDATE
+SET status = $4,
+  locked_by_teacher = $5,
+  deleted_at = NULL
+RETURNING *
+        "#,
+        user_id,
+        chapter_id,
+        course_id,
+        status as ChapterLockingStatus,
+        status != ChapterLockingStatus::Unlocked,
+    )
+    .fetch_optional(&mut *conn)
+    .await?;
+    let res = res.ok_or_else(missing_model_error(
+        ModelErrorType::NotFound,
+        "Failed to set chapter status",
+    ))?;
+    let course = crate::courses::get_course(conn, course_id).await?;
+    crate::library::chapter_unlocking::open_chapters_by_points_if_met(conn, &course, user_id)
+        .await?;
+    Ok(res)
+}
+
+/// Opens the chapters for the user: missing statuses and `not_unlocked_yet` ones become
+/// `unlocked`, except those a teacher closed. Never closes anything. Returns the chapters opened.
+pub async fn open_chapters(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Uuid,
+    chapter_ids: &[Uuid],
+) -> ModelResult<Vec<Uuid>> {
+    let to_open: Vec<(Uuid, Uuid)> = chapter_ids.iter().map(|id| (user_id, *id)).collect();
+    Ok(open_chapters_for_users(conn, course_id, &to_open)
+        .await?
+        .into_iter()
+        .map(|(_, chapter_id)| chapter_id)
+        .collect())
+}
+
+/// [`open_chapters`] for `(user id, chapter id)` pairs, which must be distinct. Returns the pairs
+/// opened.
+pub async fn open_chapters_for_users(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    to_open: &[(Uuid, Uuid)],
+) -> ModelResult<Vec<(Uuid, Uuid)>> {
+    if to_open.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (user_ids, chapter_ids): (Vec<Uuid>, Vec<Uuid>) = to_open.iter().copied().unzip();
+    let opened = sqlx::query!(
+        r#"
+INSERT INTO user_chapter_locking_statuses (user_id, chapter_id, course_id, status, deleted_at)
+SELECT o.user_id,
+  o.chapter_id,
+  $1,
+  'unlocked'::chapter_locking_status,
+  NULL::timestamptz
+FROM UNNEST($2::uuid [], $3::uuid []) AS o(user_id, chapter_id) ON CONFLICT ON CONSTRAINT idx_user_chapter_locking_statuses_user_chapter_active DO
+UPDATE
+SET status = 'unlocked'::chapter_locking_status
+WHERE user_chapter_locking_statuses.status = 'not_unlocked_yet'::chapter_locking_status
+  AND NOT user_chapter_locking_statuses.locked_by_teacher
+RETURNING user_id,
+  chapter_id
+        "#,
+        course_id,
+        &user_ids,
+        &chapter_ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(opened
+        .into_iter()
+        .map(|row| (row.user_id, row.chapter_id))
+        .collect())
+}
+
 pub async fn get_or_init_all_for_course(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
 ) -> ModelResult<Vec<UserChapterLockingStatus>> {
     let course = crate::courses::get_course(conn, course_id).await?;
-    if course.chapter_locking_enabled {
-        init_for_users(conn, course_id, &[user_id]).await?;
-    }
+    settle_for_user(conn, &course, user_id).await?;
     get_all_for_user_and_course(conn, user_id, course_id).await
+}
+
+/// A chapter's status for a user, with whether a teacher closed it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChapterLockState {
+    pub status: ChapterLockingStatus,
+    pub locked_by_teacher: bool,
+}
+
+impl From<&UserChapterLockingStatus> for ChapterLockState {
+    fn from(row: &UserChapterLockingStatus) -> Self {
+        Self {
+            status: row.status,
+            locked_by_teacher: row.locked_by_teacher,
+        }
+    }
+}
+
+impl ChapterLockState {
+    const NOT_UNLOCKED_YET: Self = Self {
+        status: ChapterLockingStatus::NotUnlockedYet,
+        locked_by_teacher: false,
+    };
+
+    /// Whether automatic unlocking may open the chapter.
+    pub fn can_be_opened_automatically(&self) -> bool {
+        self.status == ChapterLockingStatus::NotUnlockedYet && !self.locked_by_teacher
+    }
 }
 
 /// The user's chapter statuses in the course as [`get_or_init_all_for_course`] would leave them,
 /// by chapter id, without storing anything: a chapter without a status reads as
-/// `not_unlocked_yet`, and a user with nothing past that gets the starting chapters unlocked. For
-/// read paths on a course with chapter locking on.
+/// `not_unlocked_yet`, a user with nothing past that gets the starting chapters unlocked, and in
+/// `points_in_previous` the chapters the user's points open read as `unlocked`. For read paths on
+/// a course with chapter locking on; [`get_or_derive_all_with_locks_for_course`] adds why each
+/// closed chapter is closed.
 pub async fn get_or_derive_all_for_course(
     conn: &mut PgConnection,
     user_id: Uuid,
-    course_id: Uuid,
+    course: &crate::courses::Course,
 ) -> ModelResult<HashMap<Uuid, ChapterLockingStatus>> {
-    let mut statuses: HashMap<Uuid, ChapterLockingStatus> =
-        get_all_for_user_and_course(conn, user_id, course_id)
+    Ok(derive_states(conn, user_id, course)
+        .await?
+        .states
+        .into_iter()
+        .map(|(chapter_id, state)| (chapter_id, state.status))
+        .collect())
+}
+
+/// What [`derive_states`] read, kept so callers needn't read it again.
+struct DerivedStates {
+    states: HashMap<Uuid, ChapterLockState>,
+    chapters: Vec<crate::chapters::DatabaseChapter>,
+    /// Loaded only when deriving needed it.
+    order: Option<crate::library::chapter_unlocking::ChapterOpeningOrder>,
+}
+
+async fn derive_states(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course: &crate::courses::Course,
+) -> ModelResult<DerivedStates> {
+    let mut states: HashMap<Uuid, ChapterLockState> =
+        get_all_for_user_and_course(conn, user_id, course.id)
             .await?
-            .into_iter()
-            .map(|s| (s.chapter_id, s.status))
+            .iter()
+            .map(|s| (s.chapter_id, ChapterLockState::from(s)))
             .collect();
-    for chapter in crate::chapters::get_course_chapters(conn, course_id).await? {
-        statuses
+    let chapters = crate::chapters::get_course_chapters(conn, course.id).await?;
+    for chapter in &chapters {
+        states
             .entry(chapter.id)
-            .or_insert(ChapterLockingStatus::NotUnlockedYet);
+            .or_insert(ChapterLockState::NOT_UNLOCKED_YET);
     }
-    if !statuses.is_empty()
-        && statuses
+    let mut order = None;
+    if !states.is_empty()
+        && states
             .values()
-            .all(|s| *s == ChapterLockingStatus::NotUnlockedYet)
+            .all(|s| s.status == ChapterLockingStatus::NotUnlockedYet)
     {
-        for chapter_id in crate::chapters::first_chapters_to_unlock(conn, course_id).await? {
-            statuses.insert(chapter_id, ChapterLockingStatus::Unlocked);
+        let loaded = order.insert(
+            crate::library::chapter_unlocking::ChapterOpeningOrder::load(conn, course.id).await?,
+        );
+        for chapter_id in loaded.first_chapters(course.chapter_unlock_rule) {
+            if let Some(state) = states.get_mut(&chapter_id)
+                && state.can_be_opened_automatically()
+            {
+                state.status = ChapterLockingStatus::Unlocked;
+            }
         }
     }
-    Ok(statuses)
+    for chapter_id in crate::library::chapter_unlocking::chapters_to_open_by_points(
+        conn,
+        course,
+        user_id,
+        &states,
+        order.as_ref(),
+    )
+    .await?
+    {
+        if let Some(state) = states.get_mut(&chapter_id) {
+            state.status = ChapterLockingStatus::Unlocked;
+        }
+    }
+    Ok(DerivedStates {
+        states,
+        chapters,
+        order,
+    })
+}
+
+/// Why a user cannot submit to a chapter's exercises.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChapterLock {
+    /// A teacher closed the chapter for the user, whatever its status.
+    ClosedByTeacher,
+    /// The user completed the chapter and locked it.
+    LockedByStudent,
+    /// In `lock_previous`, opens once the user completes and locks `chapter`. `None` when no
+    /// single chapter opens it, as for the start of an additional module, which waits for the
+    /// whole base module.
+    RequiresPreviousCompleted { chapter: Option<PrecedingChapter> },
+    /// In `points_in_previous`, opens once the user has `points_required` points in `chapter`.
+    RequiresPoints {
+        chapter: PrecedingChapter,
+        points_required: f32,
+        points_given: f32,
+    },
+}
+
+/// The earlier chapter a closed chapter waits on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PrecedingChapter {
+    pub id: Uuid,
+    pub name: String,
+    pub chapter_number: i32,
+}
+
+/// A chapter's status for the user, with why it takes no submissions when it does not.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChapterStatusWithLock {
+    pub status: ChapterLockingStatus,
+    /// `None` exactly when the chapter takes submissions.
+    pub lock: Option<ChapterLock>,
+}
+
+/// [`get_or_derive_all_for_course`] with why each closed chapter is closed, so a client and the
+/// submit refusal tell a student the same thing. Empty when the course does not lock chapters.
+pub async fn get_or_derive_all_with_locks_for_course(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course: &crate::courses::Course,
+) -> ModelResult<HashMap<Uuid, ChapterStatusWithLock>> {
+    if !course.chapter_locking_enabled {
+        return Ok(HashMap::new());
+    }
+    let DerivedStates {
+        states,
+        chapters,
+        order,
+    } = derive_states(conn, user_id, course).await?;
+    let waits_for_previous = states
+        .values()
+        .any(|s| s.status == ChapterLockingStatus::NotUnlockedYet && !s.locked_by_teacher);
+    let mut preceding_chapters = HashMap::new();
+    let mut standings = HashMap::new();
+    if waits_for_previous {
+        let order = match order {
+            Some(order) => order,
+            None => {
+                crate::library::chapter_unlocking::ChapterOpeningOrder::load(conn, course.id)
+                    .await?
+            }
+        };
+        preceding_chapters = order.gating_chapters(course.chapter_unlock_rule);
+        if course.chapter_unlock_rule == crate::courses::ChapterUnlockRule::PointsInPrevious {
+            standings = crate::user_exercise_states::get_user_chapter_standings(
+                conn,
+                &[course.id],
+                &[user_id],
+                None,
+            )
+            .await?
+            .into_iter()
+            .map(|s| (s.chapter_id, s))
+            .collect();
+        }
+    }
+    let chapters_by_id: HashMap<Uuid, &crate::chapters::DatabaseChapter> =
+        chapters.iter().map(|c| (c.id, c)).collect();
+    let preceding = |chapter_id: Uuid| {
+        let preceding_id = preceding_chapters.get(&chapter_id)?;
+        let chapter = chapters_by_id.get(preceding_id)?;
+        Some(PrecedingChapter {
+            id: chapter.id,
+            name: chapter.name.clone(),
+            chapter_number: chapter.chapter_number,
+        })
+    };
+    Ok(states
+        .into_iter()
+        .map(|(chapter_id, state)| {
+            let lock = match state.status {
+                ChapterLockingStatus::Unlocked => None,
+                _ if state.locked_by_teacher => Some(ChapterLock::ClosedByTeacher),
+                ChapterLockingStatus::CompletedAndLocked => Some(ChapterLock::LockedByStudent),
+                ChapterLockingStatus::NotUnlockedYet => {
+                    let chapter = preceding(chapter_id);
+                    let points = chapter.as_ref().and_then(|c| {
+                        let standing = standings.get(&c.id)?;
+                        Some((
+                            standing.unlock_points_required()?,
+                            headless_lms_utils::numbers::f32_to_two_decimals(standing.score_given),
+                        ))
+                    });
+                    Some(match (chapter, points) {
+                        (Some(chapter), Some((points_required, points_given))) => {
+                            ChapterLock::RequiresPoints {
+                                chapter,
+                                points_required,
+                                points_given,
+                            }
+                        }
+                        (chapter, _) => ChapterLock::RequiresPreviousCompleted { chapter },
+                    })
+                }
+            };
+            (
+                chapter_id,
+                ChapterStatusWithLock {
+                    status: state.status,
+                    lock,
+                },
+            )
+        })
+        .collect())
 }
 
 /// The statuses stored for the user in the course.
-async fn get_all_for_user_and_course(
+pub(crate) async fn get_all_for_user_and_course(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
@@ -290,6 +655,50 @@ WHERE user_id = $1
     .fetch_all(&mut *conn)
     .await?;
     Ok(statuses)
+}
+
+/// The stored statuses of the given users in the course.
+pub(crate) async fn get_all_for_users_and_course(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    user_ids: &[Uuid],
+) -> ModelResult<Vec<UserChapterLockingStatus>> {
+    let statuses = sqlx::query_as!(
+        UserChapterLockingStatus,
+        r#"
+SELECT *
+FROM user_chapter_locking_statuses
+WHERE user_id = ANY($1)
+  AND course_id = $2
+  AND deleted_at IS NULL
+        "#,
+        user_ids,
+        course_id
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(statuses)
+}
+
+/// The users with a stored `not_unlocked_yet` status in the course that no teacher closed.
+pub(crate) async fn get_user_ids_with_chapters_to_open(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<Vec<Uuid>> {
+    let user_ids = sqlx::query_scalar!(
+        r#"
+SELECT DISTINCT user_id
+FROM user_chapter_locking_statuses
+WHERE course_id = $1
+  AND status = 'not_unlocked_yet'
+  AND NOT locked_by_teacher
+  AND deleted_at IS NULL
+        "#,
+        course_id
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(user_ids)
 }
 
 /// Starts chapter locking in the course for the users: every chapter without a status gets
@@ -359,6 +768,7 @@ ON CONFLICT ON CONSTRAINT idx_user_chapter_locking_statuses_user_chapter_active 
 UPDATE
 SET status = 'unlocked'::chapter_locking_status,
   deleted_at = NULL
+WHERE NOT user_chapter_locking_statuses.locked_by_teacher
         "#,
         &starting_users,
         &chapters,
@@ -533,7 +943,7 @@ WHERE user_id = $1
     sqlx::query!(
         r#"
 UPDATE user_chapter_locking_statuses
-SET status = 'unlocked'::chapter_locking_status, deleted_at = NULL
+SET status = 'unlocked'::chapter_locking_status, deleted_at = NULL, locked_by_teacher = FALSE
 WHERE user_id = $1
   AND course_id = $2
   AND chapter_id = ANY($3)
@@ -596,6 +1006,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -622,6 +1034,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -655,6 +1069,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -692,6 +1108,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -757,6 +1175,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -773,6 +1193,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -825,6 +1247,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -843,6 +1267,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -911,6 +1337,8 @@ mod tests {
                     opens_at: None,
                     deadline: None,
                     course_module_id: Some(base_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
                 },
             )
             .await
@@ -919,7 +1347,10 @@ mod tests {
         }
         set_course_chapter_locking_enabled(tx.as_mut(), course, true).await;
 
-        let derived = get_or_derive_all_for_course(tx.as_mut(), user, course)
+        let course_row = crate::courses::get_course(tx.as_mut(), course)
+            .await
+            .unwrap();
+        let derived = get_or_derive_all_for_course(tx.as_mut(), user, &course_row)
             .await
             .unwrap();
         assert!(
@@ -975,6 +1406,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(course_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1021,6 +1454,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1037,6 +1472,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1092,6 +1529,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1108,6 +1547,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1160,6 +1601,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await
@@ -1176,6 +1619,8 @@ mod tests {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(base_module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
         )
         .await

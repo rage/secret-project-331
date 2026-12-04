@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 
+import { ChapterSelector } from "@/utils/components/ChapterSelector"
 import { selectOrganization } from "@/utils/organizationUtils"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
@@ -18,7 +19,7 @@ test("headings navigation works", async ({ page, headless }, testInfo) => {
 
   await selectCourseInstanceIfPrompted(page)
 
-  await page.getByText("Chapter 1User Interface").click()
+  await new ChapterSelector(page).clickChapterByTitle("User Interface")
 
   await page.getByText("1Design").click()
   await expect(page).toHaveURL(

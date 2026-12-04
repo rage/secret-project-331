@@ -12,6 +12,8 @@ export interface StudentsColumnMeta {
   measureValue?: (row: never) => string
   /** Width of non-text chrome the text measurement cannot see, such as an avatar or a badge. */
   measureExtraPx?: number
+  /** Raises the measured-width cap for a cell whose text is bounded by design and must not clip. */
+  measureMaxPx?: number
 }
 
 // Manual/server-side sorting still needs rowSortingFeature registered for the column

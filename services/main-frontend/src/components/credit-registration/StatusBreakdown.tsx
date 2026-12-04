@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next"
 
 import type { RegistrationStatusState } from "@/shared-module/components"
 import { Link } from "@/shared-module/components"
+import { formatSharePercent } from "@/utils/percent"
 
-import { formatSharePercent } from "./admin/percent"
 import { CREDIT_REGISTRATION_NS, LINK_QUIET } from "./constants"
 import { noteCss, statusTriggerCss } from "./styles"
 

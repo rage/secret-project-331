@@ -263,7 +263,9 @@ pub async fn create_new_chapter(
     .await
 }
 
-/// Creates a new chapter with a front page and optional custom content.
+/// Creates a new chapter with a front page and optional custom content. Errors with
+/// `ChapterUnlockRefused` if the chapter leaves the course with points requirements students could
+/// not meet; see [`crate::library::chapter_unlocking::with_unlock_settings_change`].
 pub async fn create_new_chapter_with_content(
     conn: &mut PgConnection,
     pkey_policy: PKeyPolicy<(Uuid, Uuid)>,
@@ -274,8 +276,38 @@ pub async fn create_new_chapter_with_content(
     custom_front_page_content: Option<Vec<GutenbergBlock>>,
 ) -> ModelResult<(DatabaseChapter, Page)> {
     let mut tx = conn.begin().await?;
-    let chapter_id = chapters::insert(&mut tx, pkey_policy.map_ref(|x| x.0), new_chapter).await?;
-    let chapter = chapters::get_chapter(&mut tx, chapter_id).await?;
+    let created = crate::library::chapter_unlocking::with_unlock_settings_change(
+        &mut tx,
+        new_chapter.course_id,
+        async move |conn: &mut PgConnection| {
+            insert_chapter_with_front_page(
+                conn,
+                pkey_policy,
+                new_chapter,
+                user,
+                spec_fetcher,
+                fetch_service_info,
+                custom_front_page_content,
+            )
+            .await
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(created)
+}
+
+async fn insert_chapter_with_front_page(
+    conn: &mut PgConnection,
+    pkey_policy: PKeyPolicy<(Uuid, Uuid)>,
+    new_chapter: &NewChapter,
+    user: Uuid,
+    spec_fetcher: impl SpecFetcher,
+    fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
+    custom_front_page_content: Option<Vec<GutenbergBlock>>,
+) -> ModelResult<(DatabaseChapter, Page)> {
+    let chapter_id = chapters::insert(conn, pkey_policy.map_ref(|x| x.0), new_chapter).await?;
+    let chapter = chapters::get_chapter(conn, chapter_id).await?;
 
     let front_page = ChapterFrontPage::new(&chapter.name, chapter.chapter_number);
     let chapter_frontpage = NewPage {
@@ -295,9 +327,9 @@ pub async fn create_new_chapter_with_content(
 
     let page = match pkey_policy {
         PKeyPolicy::Fixed((_, front_page_id)) => {
-            let course = crate::courses::get_course(&mut tx, chapter.course_id).await?;
+            let course = crate::courses::get_course(conn, chapter.course_id).await?;
             let page = pages::insert_page_row(
-                &mut tx,
+                conn,
                 pages::PageRow {
                     id: PKeyPolicy::Fixed(front_page_id),
                     course: Some(&course),
@@ -314,7 +346,7 @@ pub async fn create_new_chapter_with_content(
             )
             .await?;
             crate::page_history::insert(
-                &mut tx,
+                conn,
                 PKeyPolicy::Generate,
                 page.id,
                 page.title.as_str(),
@@ -334,8 +366,8 @@ pub async fn create_new_chapter_with_content(
             page
         }
         PKeyPolicy::Generate => {
-            pages::insert_page(
-                &mut tx,
+            pages::insert_page_unchecked(
+                conn,
                 chapter_frontpage,
                 user,
                 spec_fetcher,
@@ -350,18 +382,16 @@ pub async fn create_new_chapter_with_content(
         page.id,
         chapter.id
     )
-    .execute(&mut *tx)
+    .execute(&mut *conn)
     .await?;
 
-    let updated_chapter = chapters::get_chapter(&mut tx, chapter.id).await?;
+    let updated_chapter = chapters::get_chapter(conn, chapter.id).await?;
     entity_history::record_current(
-        &mut tx,
+        conn,
         ContentEntityType::Chapter,
         chapter.id,
         HistoryAuthor::user(user),
     )
     .await?;
-
-    tx.commit().await?;
     Ok((updated_chapter, page))
 }

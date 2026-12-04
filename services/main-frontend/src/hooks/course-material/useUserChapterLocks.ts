@@ -4,9 +4,14 @@ import type { QueryClient } from "@tanstack/react-query"
 import { useQuery } from "@tanstack/react-query"
 
 import {
+  CHAPTER_AVAILABILITY,
+  type ChapterAvailability,
+} from "@/components/course-progress/chapterRowText"
+import {
   getCourseMaterialUserChapterLocksOptions,
   getCourseMaterialUserChapterLocksQueryKey,
 } from "@/generated/course-material-api/@tanstack/react-query.generated"
+import type { UserChapterLockingStatus } from "@/generated/course-material-api/types.generated"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
 
 /**
@@ -29,6 +34,29 @@ export const useUserChapterLocks = (courseId: string | null | undefined) => {
     }),
   )
 }
+
+/** Whether a teacher closed the chapter for the student, whether or not it had opened. */
+export const isClosedByTeacher = (status: UserChapterLockingStatus | undefined): boolean =>
+  status !== undefined && status.status !== "unlocked" && status.locked_by_teacher
+
+const availabilityOf = (status: UserChapterLockingStatus): ChapterAvailability => {
+  if (isClosedByTeacher(status)) {
+    return CHAPTER_AVAILABILITY.CLOSED
+  }
+  if (status.status === "completed_and_locked") {
+    return CHAPTER_AVAILABILITY.LOCKED
+  }
+  if (status.status === "not_unlocked_yet") {
+    return CHAPTER_AVAILABILITY.NOT_OPEN
+  }
+  return CHAPTER_AVAILABILITY.OPEN
+}
+
+/** Each chapter's availability to the student by chapter id. */
+export const chapterAvailabilityById = (
+  statuses: readonly UserChapterLockingStatus[] | undefined,
+): Map<string, ChapterAvailability> =>
+  new Map((statuses ?? []).map((status) => [status.chapter_id, availabilityOf(status)]))
 
 /**
  * Refetches user chapter locking statuses for a course.

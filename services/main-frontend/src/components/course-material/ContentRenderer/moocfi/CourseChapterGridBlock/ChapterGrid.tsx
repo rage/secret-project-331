@@ -2,20 +2,28 @@
 
 import { css, cx } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
+import { useAtomValue } from "jotai"
 import { useParams } from "next/navigation"
-import React, { useMemo } from "react"
+import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { CHAPTER_GRID_SCROLLING_DESTINATION_CLASSNAME_DOES_NOT_AFFECT_STYLING } from "@/components/course-material/LandingPageHeroSection"
 import { getCourseMaterialChapters } from "@/generated/course-material-api/sdk.generated"
 import type { ChaptersWithStatus } from "@/generated/course-material-api/types.generated"
+import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
 import useTime from "@/hooks/course-material/useTime"
-import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import {
+  chapterStandingsById,
+  useUserCourseProgress,
+} from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme, headingFont, secondaryFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { stringToRandomNumber } from "@/shared-module/common/utils/strings"
 import { QueryResult } from "@/shared-module/components"
+import { courseMaterialAtom } from "@/state/course-material"
+import { materialInstanceAtom } from "@/state/course-material/selectors"
 
+import type { ChapterCardStandings } from "./ChapterGridCard"
 import Grid from "./Grid"
 
 const COLORS_ARRAY = [
@@ -35,6 +43,9 @@ const COLORS_ARRAY = [
 const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ courseId }) => {
   const { t } = useTranslation()
   const now = useTime()
+  const courseInstance = useAtomValue(materialInstanceAtom)
+  const course = useAtomValue(courseMaterialAtom).course
+  const getUserCourseProgress = useUserCourseProgress(courseInstance?.id)
   const getChaptersInCourse = useQuery({
     queryKey: [`course-${courseId}-chapters`],
     queryFn: (): Promise<ChaptersWithStatus> =>
@@ -44,26 +55,17 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
         },
       }),
   })
-  const getUserLocks = useUserChapterLocks(courseId)
+  const isLockingEnabled = course?.chapter_locking_enabled === true
+  const availability = useChapterAvailability(courseId, isLockingEnabled)
   const params = useParams<{ organizationSlug: string; courseSlug: string }>()
   const courseSlug = params?.courseSlug
   const organizationSlug = params?.organizationSlug
 
-  const lockedChapterIds = useMemo(() => {
-    if (!getUserLocks.data) {
-      return new Set<string>()
-    }
-
-    const locked = new Set<string>()
-
-    getUserLocks.data.forEach((status) => {
-      if (status.status === "completed_and_locked" || status.status === "not_unlocked_yet") {
-        locked.add(status.chapter_id)
-      }
-    })
-
-    return locked
-  }, [getUserLocks.data])
+  // Matches the progress block, so a card and its row agree on whether a chapter is open.
+  const standings: ChapterCardStandings = {
+    byChapterId: chapterStandingsById(getUserCourseProgress.data),
+    availability,
+  }
 
   return (
     <div
@@ -148,7 +150,7 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
                         now={now}
                         organizationSlug={organizationSlug}
                         previewable={data.is_previewable}
-                        lockedChapterIds={lockedChapterIds}
+                        standings={standings}
                       />
                     </div>
                   )

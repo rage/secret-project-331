@@ -21,7 +21,7 @@ test("content search", async ({ page, headless }, testInfo) => {
 
   await selectCourseInstanceIfPrompted(page)
 
-  await page.click('a:has-text("CHAPTER 2User Experience")')
+  await page.getByRole("link", { name: "Chapter 2: User Experience" }).click()
 
   await page.getByText("User research").first().click()
 

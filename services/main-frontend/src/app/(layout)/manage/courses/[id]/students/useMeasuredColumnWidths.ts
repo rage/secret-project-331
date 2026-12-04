@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 
+import { omitUndefined } from "@/shared-module/common/utils/nullability"
+
 import {
   applyGroupLabelDeficits,
   buildNaturalWidths,
@@ -25,6 +27,7 @@ export interface MeasurableLeafColumn {
   cellTexts: string[]
   /** Non-text chrome in the cell, such as an avatar or a badge. */
   extraPx: number
+  maxWidth: number | undefined
 }
 
 export interface MeasurableGroupHeader {
@@ -152,6 +155,7 @@ export function useMeasuredColumnWidths({
         columnId: column.columnId,
         contentWidth,
         minWidth: Math.max(column.minWidth, MIN_COLUMN_WIDTH),
+        ...omitUndefined({ maxWidth: column.maxWidth }),
       })
     }
 

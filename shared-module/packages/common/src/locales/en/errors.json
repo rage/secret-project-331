@@ -71,13 +71,25 @@
       "message": "The current chapter is locked, and you can no longer submit exercises.",
       "title": "Chapter completed"
     },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Marking a chapter as done can't require points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {{exercises}}.",
+      "title": "Marking a chapter as done can't require points"
+    },
     "chapter_not_open_yet": {
       "message": "This chapter is not open yet.",
       "title": "Chapter is closed"
     },
     "chapter_not_unlocked_yet": {
-      "message": "Complete and lock the previous chapter to unlock exercises in this chapter.",
-      "title": "Chapter is locked"
+      "message": "This chapter is not open yet, so you can't answer its exercises.",
+      "title": "Chapter is not open yet"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "You need more points in this chapter before you can mark it as done.",
+      "title": "Not enough points yet"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Chapters can't open by points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {{exercises}}.",
+      "title": "Chapters can't open by points"
     },
     "course_drafting_failed": {
       "message": "The AI could not draft the course texts in time, so no course was created. Try again.",
@@ -147,6 +159,10 @@
       "message": "Make sure that the given University of Helsinki course codes in modules are valid.",
       "title": "Could not generate description"
     },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {{modules}}.",
+      "title": "Points needed to open chapters are missing"
+    },
     "no_access": {
       "message": "You have no access to this resource.",
       "title": "No access"
@@ -187,6 +203,10 @@
       "message": "This content was updated after it was opened.",
       "title": "Outdated version"
     },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {{exercises}}.",
+      "title": "Exercises can't be reviewed after locking"
+    },
     "unauthorized": {
       "message": "Please sign in and try again.",
       "title": "Unauthorized"
@@ -209,6 +229,11 @@
     }
   },
   "error-message-key-line": "Message key: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "the default module",
+    "exercise-in-chapter": "\"{{name}}\" in chapter {{chapterNumber}} ({{chapterName}})",
+    "named-module": "\"{{name}}\""
+  },
   "error-multiple-errors-occurred": "Multiple errors occurred",
   "error-original-message": "Original message",
   "error-page-without-course": "Error: Page is not associated with any course",

@@ -1456,6 +1456,8 @@ async fn both_exercise_views_serve_the_chapter_deadline_unless_the_exercise_has_
             deadline: Some(chapter_deadline),
             opens_at: chapter.opens_at,
             course_module_id: Some(chapter.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
     )
@@ -1591,6 +1593,8 @@ async fn insert_next_chapter(
             deadline: None,
             opens_at: None,
             course_module_id: Some(previous.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
         |_, _, _, _| unimplemented!(),
@@ -1697,8 +1701,12 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
         format!("/exercises/{}", fixture.exercise),
     )
     .await;
-    let locked = Some(api::ChapterLockingStatus::CompletedAndLocked);
-    assert_eq!(single.chapter.and_then(|c| c.locking_status), locked);
+    let locked = (
+        Some(api::ChapterLockingStatus::CompletedAndLocked),
+        Some(api::ChapterLock::LockedByStudent),
+    );
+    let single = single.chapter.expect("chapter");
+    assert_eq!((single.locking_status, single.lock), locked);
     let listed: Vec<api::ExerciseSlide> = get_json(
         &app,
         &fixture.token,
@@ -1708,8 +1716,9 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
     let listed = listed
         .into_iter()
         .find(|slide| slide.exercise_id == fixture.exercise)
-        .expect("the fixture exercise is listed");
-    assert_eq!(listed.chapter.and_then(|c| c.locking_status), locked);
+        .and_then(|slide| slide.chapter)
+        .expect("the fixture exercise is listed with its chapter");
+    assert_eq!((listed.locking_status, listed.lock), locked);
 
     let request = upload_request(
         fixture.exercise,
@@ -1723,6 +1732,82 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
     assert_eq!(message_key(&body), "chapter_completed_and_locked");
 }
 
+/// A chapter a teacher closed says so in both exercise views and in the submit refusal, which
+/// keeps the `chapter_not_unlocked_yet` key released clients map.
+#[actix_web::test]
+async fn a_chapter_closed_by_a_teacher_says_so_and_refuses_answers() {
+    let (fixture, _, chapter) = servable_exercise_fixture().await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let course = models::courses::get_course(&mut conn, fixture.course)
+        .await
+        .expect("course");
+    models::courses::update_course(
+        &mut conn,
+        &upload_tests::app_conf(),
+        fixture.course,
+        models::courses::CourseUpdate {
+            chapter_locking_enabled: true,
+            ..models::courses::CourseUpdate::from(&course)
+        },
+        fixture.user,
+        true,
+    )
+    .await
+    .expect("chapter locking");
+    models::user_chapter_locking_statuses::set_status_by_teacher(
+        &mut conn,
+        fixture.user,
+        chapter.id,
+        fixture.course,
+        models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet,
+    )
+    .await
+    .expect("chapter status");
+    let app = client_api_app!();
+
+    let closed = (
+        Some(api::ChapterLockingStatus::NotUnlockedYet),
+        Some(api::ChapterLock::ClosedByTeacher),
+    );
+    let single: api::ExerciseSlide = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    let single = single.chapter.expect("chapter");
+    assert_eq!((single.locking_status, single.lock), closed);
+    let listed: Vec<api::ExerciseSlide> = get_json(
+        &app,
+        &fixture.token,
+        format!("/courses/{}/exercises", fixture.course),
+    )
+    .await;
+    let listed = listed
+        .into_iter()
+        .find(|slide| slide.exercise_id == fixture.exercise)
+        .and_then(|slide| slide.chapter)
+        .expect("the fixture exercise is listed with its chapter");
+    assert_eq!((listed.locking_status, listed.lock), closed);
+
+    let request = upload_request(
+        fixture.exercise,
+        &fixture.token,
+        &[(Uuid::new_v4(), "a.tar.zst", "first")],
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "chapter_not_unlocked_yet");
+    assert_eq!(
+        body["message"],
+        "Your teacher has closed this chapter for you."
+    );
+}
+
 #[actix_web::test]
 async fn chapter_info_has_no_locking_status_when_the_course_does_not_lock_chapters() {
     let (fixture, _, _) = servable_exercise_fixture().await;
@@ -1733,7 +1818,8 @@ async fn chapter_info_has_no_locking_status_when_the_course_does_not_lock_chapte
         format!("/exercises/{}", fixture.exercise),
     )
     .await;
-    assert_eq!(single.chapter.and_then(|c| c.locking_status), None);
+    let chapter = single.chapter.expect("chapter");
+    assert_eq!((chapter.locking_status, chapter.lock), (None, None));
 }
 
 /// Removing the enrollment keeps the course settings, which the shared submit path checks; the

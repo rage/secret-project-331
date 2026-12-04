@@ -1457,10 +1457,101 @@
           }
         }
       },
+      "ChapterLock": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A teacher closed the chapter for the user; only a teacher can open it again.",
+            "required": ["reason"],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": ["closed_by_teacher"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The user completed the chapter and locked it.",
+            "required": ["reason"],
+            "properties": {
+              "reason": {
+                "type": "string",
+                "enum": ["locked_by_student"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Opens once the user completes and locks `chapter`. Absent `chapter` means no single chapter\nopens it, as for the start of an additional module, which waits for the whole base module.",
+            "required": ["reason"],
+            "properties": {
+              "chapter": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PrecedingChapter"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["requires_previous_completed"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Opens once the user has `points_required` points in `chapter`.",
+            "required": ["chapter", "points_required", "points_given", "reason"],
+            "properties": {
+              "chapter": {
+                "$ref": "#/components/schemas/PrecedingChapter"
+              },
+              "points_given": {
+                "type": "number",
+                "format": "float"
+              },
+              "points_required": {
+                "type": "number",
+                "format": "float"
+              },
+              "reason": {
+                "type": "string",
+                "enum": ["requires_points"]
+              }
+            }
+          }
+        ],
+        "description": "Why a chapter takes no submissions from the user, tagged by `reason`."
+      },
       "ChapterLockingStatus": {
         "type": "string",
         "description": "Where the user is in a course's chapter locking, which opens chapters one at a time as the\nprevious ones are completed.",
         "enum": ["unlocked", "completed_and_locked", "not_unlocked_yet"]
+      },
+      "ChapterUnlockConflict": {
+        "type": "object",
+        "description": "An exercise the teacher reviews after locking, in a course whose chapters need points to open.\nSuch answers get points only after the review, so students could not reach the requirement.",
+        "required": ["exercise_id", "exercise_name", "chapter_number", "chapter_name"],
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_name": {
+            "type": "string"
+          }
+        }
       },
       "ClosedChapter": {
         "type": "object",
@@ -1643,6 +1734,17 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "lock": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLock",
+                "description": "Why the chapter's exercises take no submissions from the user, for telling them what opens\nit. Absent when the chapter takes submissions, when the course does not lock chapters, and\nfrom a host that predates the field. Exercises of a locked chapter can still be downloaded."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "locking_status": {
             "oneOf": [
@@ -2213,6 +2315,85 @@
             "type": "string",
             "description": "The user may not view the course, exercise or submission.",
             "enum": ["no_access"]
+          },
+          {
+            "type": "string",
+            "description": "The user does not yet have the share of the chapter's points needed to mark it done.",
+            "enum": ["chapter_points_requirement_not_met"]
+          },
+          {
+            "type": "object",
+            "required": ["chapters_open_by_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapters_open_by_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["chapter_done_requires_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["teacher_reviewed_exercises_in_points_course"],
+            "properties": {
+              "teacher_reviewed_exercises_in_points_course": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`None` names the default module.",
+            "required": ["modules_without_chapter_unlock_points_percentage"],
+            "properties": {
+              "modules_without_chapter_unlock_points_percentage": {
+                "type": "object",
+                "description": "`None` names the default module.",
+                "required": ["module_names"],
+                "properties": {
+                  "module_names": {
+                    "type": "array",
+                    "items": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                }
+              }
+            }
           }
         ],
         "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."
@@ -2260,6 +2441,25 @@
         "type": "string",
         "description": "What a user's points on an exercise wait for when a teacher reviews answers before awarding\npoints.",
         "enum": ["awaits_chapter_lock", "awaits_teacher"]
+      },
+      "PrecedingChapter": {
+        "type": "object",
+        "description": "The earlier chapter a locked chapter waits on.",
+        "required": ["id", "name", "chapter_number"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The chapter's position in the course, from 1."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
       },
       "ReviewingStage": {
         "type": "string",

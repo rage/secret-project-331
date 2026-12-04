@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO chapter_lock_action_logs (\n    actor_user_id,\n    target_user_id,\n    course_id,\n    chapter_id,\n    status\n  )\nSELECT NULL,\n  o.user_id,\n  $1,\n  o.chapter_id,\n  'unlocked'\nFROM UNNEST($2::uuid [], $3::uuid []) AS o(user_id, chapter_id)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48771b48d79350864b79f6792a5279cc548ff4c82d2aafe14a6c74683f3d0ea2"
+}

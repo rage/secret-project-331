@@ -193,7 +193,7 @@ pub fn get_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S>
     define(
         handler,
         "get_course_settings",
-        "Reads course settings (name, description, listing, chapter locking, AI policy, audiences, module completion requirement) and each module's exam, completion method, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
+        "Reads course settings (name, description, listing, chapter locking and how chapters open, AI policy, audiences, module completion requirement) and each module's exam, completion method and requirements, chapter opening percentage, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
         read("Read course settings"),
         McpScope::MaterialRead,
     )
@@ -269,7 +269,7 @@ pub fn patch_course_structure<S>(handler: impl ToolHandler<S> + 'static) -> Tool
         handler,
         PatchTarget::CourseStructure.tool_name(),
         concat!(
-            "Edits modules, chapters and pages: add (a module, a chapter with an automatic front page, or a page, optionally with blocks, and with pair_with: the id of the published page it translates in another language version of the course), remove (+through), replace fields (module name; chapter name, color, opens_at, deadline; page title, url_path, hidden; remove sets nullable fields to null), move (+through), copy (page or chapter, new ids), reorder (value: all current ids in the new order). ",
+            "Edits modules, chapters and pages: add (a module, a chapter with an automatic front page, or a page, optionally with blocks, and with pair_with: the id of the published page it translates in another language version of the course), remove (+through), replace fields (module name; chapter name, color, opens_at, deadline, unlock_points_percentage_override, completion_points_percentage_override; page title, url_path, hidden; remove sets nullable fields to null), move (+through), copy (page or chapter, new ids), reorder (value: all current ids in the new order). ",
             "Paths: /course/modules, /course/pages, /<module id>/chapters, /<chapter id>/pages, /<id>, /<id>/<field>. The first page of a chapter is its front page; the course front page (/) and the default module stay first. Chapter numbers and paths are recomputed after each call; changed paths get redirects automatically. The only way to create pages. dry_run: true returns an outline (outline: counts and one line per created, removed or changed chapter and page, with old and new paths, titles and positions; changed_paths: the redirects) instead of the full diff; detail: true adds the diff.",
             staging_note!()
         ),
@@ -285,7 +285,7 @@ pub fn patch_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<
         handler,
         PatchTarget::CourseSettings.tool_name(),
         concat!(
-            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, ai_policy, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, points_threshold, exercises_attempted_threshold, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them). ",
+            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, chapter_unlock_rule, ai_policy, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, requirement_scope, points_threshold, exercises_attempted_threshold, chapter_points_percentage_threshold, chapter_exercises_attempted_percentage_threshold, chapter_unlock_points_percentage, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them, including how chapters open and that opened chapters stay open). ",
             "Draft, test-mode and closing switches are read-only for agents. Module names are edited with patch_course_structure.",
             staging_note!()
         ),

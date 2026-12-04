@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { useUserCourseProgress } from "@/hooks/useUserCourseProgress"
 import { baseTheme } from "@/shared-module/common/styles"
-import { QueryResult } from "@/shared-module/components"
+import { LIST_SEPARATOR, QueryResult } from "@/shared-module/components"
 
 export function CourseProgressSection({ courseId, userId }: { courseId: string; userId: string }) {
   const { t } = useTranslation()
@@ -72,8 +72,7 @@ export function CourseProgressSection({ courseId, userId }: { courseId: string; 
                     mod.attempted_exercises !== null &&
                     mod.attempted_exercises !== undefined && (
                       <>
-                        {/* oxlint-disable-next-line i18next/no-literal-string -- typographic separator */}
-                        {" · "}
+                        {LIST_SEPARATOR}
                         {mod.attempted_exercises} / {mod.total_exercises} {t("label-exercises")}
                       </>
                     )}

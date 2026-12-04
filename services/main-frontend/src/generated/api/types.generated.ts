@@ -3923,8 +3923,8 @@ export type CreditRegistrationCourseStats = {
    * Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
    * what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a
    * module keeps a gap against `registration_count` for the completions that predate the push
-   * path and are not taken over. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
-   * ones left out.
+   * path and are not taken over. For a mooc.fi code, exactly the completions it is responsible
+   * for, withdrawn ones left out.
    */
   eligible_completion_count: number
   /**

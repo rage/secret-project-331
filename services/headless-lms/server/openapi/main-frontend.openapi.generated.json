@@ -26428,7 +26428,7 @@
           "eligible_completion_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a\nmodule keeps a gap against `registration_count` for the completions that predate the push\npath and are not taken over. For a mooc.fi code, exactly the completions it is responsible for, withdrawn\nones left out."
+            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a\nmodule keeps a gap against `registration_count` for the completions that predate the push\npath and are not taken over. For a mooc.fi code, exactly the completions it is responsible\nfor, withdrawn ones left out."
           },
           "enrolment_link": {
             "type": ["string", "null"],

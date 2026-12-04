@@ -34,6 +34,7 @@ import {
   sectionsCss,
   subheadingCss,
 } from "@/components/credit-registration/styles"
+import { useIsBefore } from "@/components/credit-registration/useIsBefore"
 import { getMyMoocfiCreditRegistrationsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   MoocfiCompletionRegistration,
@@ -257,6 +258,7 @@ const CompletionRow: React.FC<{
   const unitNames = units.map((unit) => unit.credit_unit.name).filter((name) => name !== courseName)
   const ectsCredits = ectsCreditsOf(units)
   const copy = href ? null : moocfiCompletionStatusCopy(t, notRegisteringStatusOf(completion))
+  const isBeforeRegistrationStart = useIsBefore(completion.registration_starts_at)
   return (
     <li className={completionRowCss}>
       <h2 className={subheadingCss}>
@@ -280,7 +282,9 @@ const CompletionRow: React.FC<{
         <p className={noteCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
       ) : null}
       {copy ? <p>{copy.body}</p> : null}
-      {completion.registration_starts_at && !completion.student_facing_status ? (
+      {isBeforeRegistrationStart &&
+      completion.registration_starts_at &&
+      !completion.student_facing_status ? (
         <p>
           {t("credit-registration-registration-starts-on", {
             date: dateToString(completion.registration_starts_at),

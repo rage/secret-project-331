@@ -24,6 +24,7 @@ import {
   sectionsCss,
   subheadingCss,
 } from "@/components/credit-registration/styles"
+import { useIsBefore } from "@/components/credit-registration/useIsBefore"
 import {
   getMyCreditRegistrationForCourseModuleOptions,
   getMyEnrolmentRouteOptions,
@@ -61,12 +62,13 @@ const WAITING_FOR_SISU_REFETCH_INTERVAL_MS = 60_000
 const WAITING_FOR_ENROLMENT_REFETCH_INTERVAL_MS = 60_000
 
 /** Whether the pipeline is about to create the registration, rather than days from now or never. */
-const isRegistrationComingSoon = ({
+const useIsRegistrationComingSoon = ({
   statusBeforeRegistration,
   registrationStartsAt,
-}: Pick<CreditRegistrationStatusProps, "statusBeforeRegistration" | "registrationStartsAt">) =>
-  statusBeforeRegistration !== "not_registering" &&
-  (!registrationStartsAt || new Date(registrationStartsAt) <= new Date())
+}: Pick<CreditRegistrationStatusProps, "statusBeforeRegistration" | "registrationStartsAt">) => {
+  const isBeforeStart = useIsBefore(registrationStartsAt)
+  return statusBeforeRegistration !== "not_registering" && !isBeforeStart
+}
 
 /** How often one registration needs polling; `registration` is `null` before it is created. */
 const registrationRefetchInterval = (
@@ -116,7 +118,7 @@ const ModuleStatus: React.FC<CreditRegistrationStatusProps & { courseModuleId: s
   courses: [course],
   ...props
 }) => {
-  const isRegistrationComing = isRegistrationComingSoon({
+  const isRegistrationComing = useIsRegistrationComingSoon({
     statusBeforeRegistration,
     registrationStartsAt: props.registrationStartsAt,
   })
@@ -172,7 +174,7 @@ const MoocfiStatus: React.FC<CreditRegistrationStatusProps & { moocfiCompletionI
   courses,
   ...props
 }) => {
-  const isRegistrationComing = isRegistrationComingSoon({
+  const isRegistrationComing = useIsRegistrationComingSoon({
     statusBeforeRegistration,
     registrationStartsAt: props.registrationStartsAt,
   })

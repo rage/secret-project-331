@@ -875,7 +875,11 @@ pub async fn get_user_completion_information(
         .await?
         .is_empty()
     };
-    let registration_starts_at = takeover_wait_ends_at.filter(|_| is_registration_coming);
+    // A completion still waiting on a prerequisite is not registered when the wait ends, so the date
+    // would promise too much. Review status is not checked: the page must not reveal it.
+    let registration_starts_at = takeover_wait_ends_at.filter(|_| {
+        is_registration_coming && course_module_completion.prerequisite_modules_completed
+    });
     let status_before_registration = if is_registration_coming {
         StudentFacingCreditRegistrationStatus::Sending
     } else {

@@ -29,6 +29,7 @@ import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
 import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
+import { useIsBefore } from "../useIsBefore"
 import { CertificateChosenPage } from "./CertificateChosenPage"
 import { CoursesStatusPage } from "./CoursesStatusPage"
 import { EnrolmentPage } from "./EnrolmentPage"
@@ -126,6 +127,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   const [hasSavedJustificationHere, setHasSavedJustificationHere] = useState(false)
   const actions = useEnrolmentAnswers(subject, registration?.course_id ?? null)
   const { requestedPage, goTo } = useStepParam()
+  const isBeforeRegistrationStart = useIsBefore(registrationStartsAt)
 
   const [firstCourse] = courses
   const hasSeveralCourses = courses.length > 1
@@ -374,6 +376,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
             </Infobox>
           ) : null}
           {registration === null &&
+          isBeforeRegistrationStart &&
           registrationStartsAt &&
           statusBeforeRegistration !== "not_registering" ? (
             <Infobox tone={TONE.INFO}>

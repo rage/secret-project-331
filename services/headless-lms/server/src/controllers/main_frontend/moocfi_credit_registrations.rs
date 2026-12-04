@@ -290,11 +290,10 @@ pub async fn get_my_moocfi_credit_registrations(
         .iter()
         .map(|code| (code.id, code.name.as_str()))
         .collect();
-    let registered_equivalents = external_completions::get_registered_equivalents(
-        &mut conn,
-        &stored.iter().map(|row| row.id).collect::<Vec<_>>(),
-    )
-    .await?;
+    let stored_ids: Vec<Uuid> = stored.iter().map(|row| row.id).collect();
+    let registered_equivalents =
+        external_completions::get_registered_equivalents(&mut conn, &stored_ids).await?;
+    let submitted_ids = external_completions::get_submitted_ids(&mut conn, &stored_ids).await?;
     let moocfi_completion_ids: Vec<Uuid> =
         stored.iter().map(|row| row.moocfi_completion_id).collect();
     let mut justifications: HashMap<Uuid, String> =
@@ -384,7 +383,7 @@ pub async fn get_my_moocfi_credit_registrations(
                     row,
                     target,
                     registered_equivalents.contains_key(&row.id),
-                    registration_state.is_some(),
+                    submitted_ids.contains(&row.id),
                 ),
                 (None, Some(completion), Some(target)) => unstored_status(
                     completion,
@@ -595,23 +594,11 @@ pub(crate) async fn my_registering_moocfi_rows(
         &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
     )
     .await?;
-    let moocfi_course_ids: HashSet<Uuid> = targets
-        .values()
-        .map(|target| target.moocfi_course_id)
-        .collect();
-    let mut registered_row_ids: HashSet<Uuid> = HashSet::new();
-    for moocfi_course_id in moocfi_course_ids {
-        registered_row_ids.extend(
-            external_completions::get_registration_states_by_user_and_moocfi_course(
-                conn,
-                user_id,
-                moocfi_course_id,
-            )
-            .await?
-            .into_iter()
-            .map(|state| state.external_completion_id),
-        );
-    }
+    let submitted_ids = external_completions::get_submitted_ids(
+        conn,
+        &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+    )
+    .await?;
     let registering: Vec<ExternalCompletion> = rows
         .into_iter()
         .filter(|row| {
@@ -622,7 +609,7 @@ pub(crate) async fn my_registering_moocfi_rows(
                         row,
                         target,
                         registered_equivalents.contains_key(&row.id),
-                        registered_row_ids.contains(&row.id),
+                        submitted_ids.contains(&row.id),
                     ) == MoocfiCompletionStatus::RegisteringOnCourses
                 })
         })
@@ -633,13 +620,14 @@ pub(crate) async fn my_registering_moocfi_rows(
     Ok(registering)
 }
 
-/// Mirrors the order in which the subjects view withdraws a stored row. `has_registration` is
-/// whether the row has a live ledger row, which stands in for the view's check that we sent it.
+/// Mirrors the order in which the subjects view withdraws a stored row. `is_submitted` is whether
+/// a live ledger row of it was sent to the study registry; see
+/// [`external_completions::get_submitted_ids`].
 fn stored_status(
     row: &ExternalCompletion,
     target: &ExternalCreditTarget,
     has_registered_equivalent: bool,
-    has_registration: bool,
+    is_submitted: bool,
 ) -> MoocfiCompletionStatus {
     if row.upstream_missing_at.is_some() {
         return MoocfiCompletionStatus::RemovedFromMoocfi;
@@ -655,7 +643,7 @@ fn stored_status(
             return MoocfiCompletionStatus::BeforeCutoff;
         }
         // A registrar sharing our organization on mooc.fi registered it before we started on it.
-        if row.reported_at.is_some() && !has_registration {
+        if row.reported_at.is_some() && !is_submitted {
             return MoocfiCompletionStatus::RegisteredOnMoocfi;
         }
     }

@@ -610,6 +610,27 @@ WHERE ec.id = ANY($1)
         .collect())
 }
 
+/// Which of the rows have a live ledger row that was sent to the study registry, as the subjects
+/// view counts it when deciding whether a registration on mooc.fi under our organization is ours.
+pub async fn get_submitted_ids(
+    conn: &mut PgConnection,
+    external_completion_ids: &[Uuid],
+) -> ModelResult<HashSet<Uuid>> {
+    let ids = sqlx::query_scalar!(
+        r#"
+SELECT DISTINCT subject_id AS "subject_id!"
+FROM credit_registrations
+WHERE subject_id = ANY($1)
+  AND submitted_at IS NOT NULL
+  AND deleted_at IS NULL
+        "#,
+        external_completion_ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(ids.into_iter().collect())
+}
+
 /// A stored row's place, for deciding which rows a sync updates.
 #[derive(Debug, Clone)]
 struct StoredRow {

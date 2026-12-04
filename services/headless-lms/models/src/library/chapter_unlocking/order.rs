@@ -230,15 +230,20 @@ ORDER BY cm.order_number,
     /// In `points_in_previous`, maps each chapter held back by a points requirement to the chapter
     /// whose requirement does: the last one before it that holds back the next.
     pub fn points_gating_chapters(&self) -> HashMap<Uuid, Uuid> {
+        self.gating_chapters(ChapterUnlockRule::PointsInPrevious)
+    }
+
+    /// Maps each chapter held back under `rule` to the one chapter that holds it back: the last one
+    /// before it that holds back the next. In `lock_previous`, the starts of additional modules wait
+    /// for the whole base module and are left out.
+    pub fn gating_chapters(&self, rule: ChapterUnlockRule) -> HashMap<Uuid, Uuid> {
         let mut gating = HashMap::new();
         for chapter_id in self
             .chapters()
-            .filter(|c| c.holds_back_next(ChapterUnlockRule::PointsInPrevious))
+            .filter(|c| c.holds_back_next(rule))
             .map(|c| c.id)
         {
-            for opened in
-                self.chapters_opened_after(chapter_id, ChapterUnlockRule::PointsInPrevious, false)
-            {
+            for opened in self.chapters_opened_after(chapter_id, rule, false) {
                 gating.insert(opened, chapter_id);
             }
         }
@@ -411,6 +416,16 @@ mod tests {
     fn points_gating_chapters() {
         let gating = order().points_gating_chapters();
         let expected: HashMap<Uuid, Uuid> = [(2, 1), (3, 1), (4, 3), (6, 3), (5, 4)]
+            .into_iter()
+            .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
+            .collect();
+        assert_eq!(gating, expected);
+    }
+
+    #[test]
+    fn lock_previous_gating_chapters_leave_out_additional_module_starts() {
+        let gating = order().gating_chapters(LockPrevious);
+        let expected: HashMap<Uuid, Uuid> = [(2, 1), (3, 2), (5, 4)]
             .into_iter()
             .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
             .collect();

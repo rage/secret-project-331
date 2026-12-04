@@ -5,8 +5,10 @@ use futures::Stream;
 use utoipa::ToSchema;
 
 use crate::{
-    error::missing_model_error, library::credit_registration::takeover::takeover_wait_ends_at,
-    prelude::*, study_registry_registrars::StudyRegistryRegistrar,
+    error::missing_model_error,
+    library::credit_registration::takeover::{is_taken_over, takeover_wait_ends_at},
+    prelude::*,
+    study_registry_registrars::StudyRegistryRegistrar,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, ToSchema)]
@@ -40,10 +42,7 @@ impl CourseModuleCompletion {
     /// Whether the student is shown the push path's flow for this completion: it carries
     /// `register_credits_via_suotar`, or it has been taken over, even while the takeover wait runs.
     pub fn has_push_path_flow(&self, now: DateTime<Utc>) -> bool {
-        self.register_credits_via_suotar
-            || self
-                .taken_over_at
-                .is_some_and(|taken_over_at| taken_over_at <= now)
+        self.register_credits_via_suotar || is_taken_over(self.taken_over_at, now)
     }
 
     /// See [`takeover_wait_ends_at`]; `None` for a completion carrying `register_credits_via_suotar`.

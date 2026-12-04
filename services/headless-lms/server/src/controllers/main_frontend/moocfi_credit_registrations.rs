@@ -18,7 +18,7 @@ use headless_lms_models::{
     external_credit_targets::{self, ExternalCreditTarget},
     library::credit_registration::{
         PendingPreconditions, StudentFacingCreditRegistrationStatus,
-        takeover::takeover_wait_ends_at,
+        takeover::{is_taken_over, takeover_wait_ends_at},
     },
 };
 use headless_lms_utils::services::moocfi::{DelegatedCompletion, MoocfiClient};
@@ -595,13 +595,17 @@ pub(crate) async fn my_registering_moocfi_rows(
         &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
     )
     .await?;
+    let moocfi_course_ids: HashSet<Uuid> = targets
+        .values()
+        .map(|target| target.moocfi_course_id)
+        .collect();
     let mut registered_row_ids: HashSet<Uuid> = HashSet::new();
-    for target in targets.values() {
+    for moocfi_course_id in moocfi_course_ids {
         registered_row_ids.extend(
             external_completions::get_registration_states_by_user_and_moocfi_course(
                 conn,
                 user_id,
-                target.moocfi_course_id,
+                moocfi_course_id,
             )
             .await?
             .into_iter()
@@ -647,10 +651,7 @@ fn stored_status(
         return MoocfiCompletionStatus::NotEligible;
     }
     if row.completion_date < target.delegated_at {
-        if !row
-            .taken_over_at
-            .is_some_and(|taken_over_at| taken_over_at <= Utc::now())
-        {
+        if !is_taken_over(row.taken_over_at, Utc::now()) {
             return MoocfiCompletionStatus::BeforeCutoff;
         }
         // A registrar sharing our organization on mooc.fi registered it before we started on it.

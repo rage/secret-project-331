@@ -5,7 +5,6 @@ import { useAtomValue } from "jotai"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import {
   chapterStandingsById,
   useUserCourseProgress,
@@ -22,30 +21,13 @@ const textCss = css`
 `
 
 /**
- * Stands in for the lock button when chapters open by points: why this chapter is closed, or the
- * answers still waiting for review that keep the next chapter closed.
+ * Stands in for the lock button when chapters open by points: the answers still waiting for
+ * review that keep the next chapter closed.
  */
 const ChapterOpeningStatus: React.FC<{ chapterId: string }> = ({ chapterId }) => {
   const { t } = useTranslation()
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const getUserCourseProgress = useUserCourseProgress(courseMaterialState.instance?.id)
-  const lockMessage = useChapterLockMessage(chapterId)
-
-  if (lockMessage) {
-    return (
-      <div
-        className={css`
-          margin: 2rem 0;
-          padding: 1.5rem;
-          border: 1px solid ${baseTheme.colors.gray[300]};
-          border-radius: 8px;
-          background: ${baseTheme.colors.clear[100]};
-        `}
-      >
-        <p className={textCss}>{lockMessage.text}</p>
-      </div>
-    )
-  }
 
   const chapter = chapterStandingsById(getUserCourseProgress.data).get(chapterId)?.chapter
   if (

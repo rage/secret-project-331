@@ -118,6 +118,9 @@ pub struct ExerciseRecord {
     pub deadline: Option<DateTime<Utc>>,
     pub needs_peer_review: bool,
     pub needs_self_review: bool,
+    /// In a chapter-locking course, answers get points only once the teacher reviews them after
+    /// the student locks the chapter.
+    pub teacher_reviews_answer_after_locking: bool,
     /// Slide ids in slide order.
     pub slides: Vec<Uuid>,
     /// In slide order, then task order; see [`Self::sort_tasks_by_slide`].
@@ -235,6 +238,7 @@ impl ExerciseRecord {
             deadline: exercise.deadline,
             needs_peer_review: exercise.needs_peer_review,
             needs_self_review: exercise.needs_self_review,
+            teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
             slides: bundle.slides.iter().map(|slide| slide.id).collect(),
             tasks: bundle
                 .tasks
@@ -262,6 +266,7 @@ impl ExerciseRecord {
             deadline,
             needs_peer_review,
             needs_self_review,
+            teacher_reviews_answer_after_locking,
             slides,
             tasks,
             review_config,
@@ -271,6 +276,7 @@ impl ExerciseRecord {
             && *deadline == other.deadline
             && *needs_peer_review == other.needs_peer_review
             && *needs_self_review == other.needs_self_review
+            && *teacher_reviews_answer_after_locking == other.teacher_reviews_answer_after_locking
             && *slides == other.slides
             && *tasks == other.tasks
             && *review_config == other.review_config
@@ -353,6 +359,11 @@ impl ExerciseRecord {
         }
         if self.deadline != before.deadline {
             exercise.deadline = self.deadline;
+        }
+        if self.teacher_reviews_answer_after_locking != before.teacher_reviews_answer_after_locking
+        {
+            exercise.teacher_reviews_answer_after_locking =
+                self.teacher_reviews_answer_after_locking;
         }
         match (&before.review_config, &self.review_config) {
             (before_config, after_config) if before_config == after_config => {}

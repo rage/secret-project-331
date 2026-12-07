@@ -240,8 +240,11 @@ struct StructureSummary<'a> {
 }
 
 #[derive(Serialize)]
-struct CreatedSummary<'a> {
+struct SettingsSummary<'a> {
     created: &'a [CreatedIds],
+    /// Exercises whose review after locking the call changed, when it sets it on every exercise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    review_after_locking_changed_exercise_count: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -503,16 +506,37 @@ impl ToolHandler<McpState> for PatchCourseSettings {
         args: PatchCourseArgs,
     ) -> Result<ToolOutcome, ToolError> {
         let ops = parse_ops(&args.ops, PatchTarget::CourseSettings)?;
-        let view = open_course(state, ctx, args.course.id()).await?;
+        let mut view = open_course(state, ctx, args.course.id()).await?;
         let ids = RandomIds;
         let result = course_settings::apply(
             &snapshots::settings_document(&view.staged, &view.course),
             &ops,
             &ids,
         )?;
+        let reviewed_after_locking = result.all_exercises_teacher_reviews_answer_after_locking;
+        if reviewed_after_locking.is_some() {
+            view.load_exercises(&mut *connection(state).await?).await?;
+        }
         let mut after = view.staged.clone();
         snapshots::apply_settings(&mut after, &result.settings);
         validate_module_settings(&view.staged, &after)?;
+        let mut changed_review_after_locking = 0;
+        if let Some(is_reviewed) = reviewed_after_locking {
+            for record in after
+                .exercises
+                .iter_mut()
+                .flat_map(|records| records.values_mut())
+            {
+                if record.teacher_reviews_answer_after_locking != is_reviewed {
+                    record.teacher_reviews_answer_after_locking = is_reviewed;
+                    changed_review_after_locking += 1;
+                }
+            }
+        }
+        let review_after_locking_hint = match reviewed_after_locking {
+            Some(_) => super::exercise::review_after_locking_hint(state, &view, &after).await?,
+            None => None,
+        };
         let report = staging::commit(
             state,
             ctx,
@@ -525,11 +549,15 @@ impl ToolHandler<McpState> for PatchCourseSettings {
             ),
         )
         .await?;
-        Ok(report
-            .into_result(&CreatedSummary {
-                created: &result.created,
-            })
-            .into())
+        let mut result = report.into_result(&SettingsSummary {
+            created: &result.created,
+            review_after_locking_changed_exercise_count: reviewed_after_locking
+                .map(|_| changed_review_after_locking),
+        });
+        if let Some(hint) = review_after_locking_hint {
+            result = result.with_hint(hint);
+        }
+        Ok(result.into())
     }
 }
 

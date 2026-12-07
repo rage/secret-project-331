@@ -147,6 +147,7 @@
   "agent-field-exam-location": "Де проходить іспит",
   "agent-field-exam-requirement": "Іспит",
   "agent-field-exercise-deadline": "Кінцевий термін вправи",
+  "agent-field-exercise-teacher-reviews-answer-after-locking": "Вчитель перевіряє відповідь після блокування",
   "agent-field-exercise-name": "Назва вправи",
   "agent-field-exercise-tasks": "Слайди та частини вправи",
   "agent-field-hidden": "Прихований від студентів",

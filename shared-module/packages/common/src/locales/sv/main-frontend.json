@@ -131,6 +131,7 @@
   "agent-field-exam-location": "Var tentamen ordnas",
   "agent-field-exam-requirement": "Tentamen",
   "agent-field-exercise-deadline": "Övningens deadline",
+  "agent-field-exercise-teacher-reviews-answer-after-locking": "Läraren granskar svar efter låsning",
   "agent-field-exercise-name": "Övningens namn",
   "agent-field-exercise-tasks": "Bilder och deluppgifter",
   "agent-field-hidden": "Dold för studenter",

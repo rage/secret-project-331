@@ -130,6 +130,7 @@
   "agent-field-exam-location": "Where the exam is held",
   "agent-field-exam-requirement": "Exam",
   "agent-field-exercise-deadline": "Exercise deadline",
+  "agent-field-exercise-teacher-reviews-answer-after-locking": "Teacher reviews answer after locking",
   "agent-field-exercise-name": "Exercise name",
   "agent-field-exercise-tasks": "Slides and tasks",
   "agent-field-hidden": "Hidden from students",

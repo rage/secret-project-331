@@ -130,6 +130,7 @@
   "agent-field-exam-location": "Missä koe pidetään",
   "agent-field-exam-requirement": "Koe",
   "agent-field-exercise-deadline": "Tehtävän määräaika",
+  "agent-field-exercise-teacher-reviews-answer-after-locking": "Opettaja tarkistaa vastauksen lukituksen jälkeen",
   "agent-field-exercise-name": "Tehtävän nimi",
   "agent-field-exercise-tasks": "Tehtävän diat ja osat",
   "agent-field-hidden": "Piilotettu opiskelijoilta",

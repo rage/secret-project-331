@@ -3768,6 +3768,7 @@ export const zEntityField = z.enum([
   "review_instructions",
   "exercise_name",
   "exercise_deadline",
+  "exercise_teacher_reviews_answer_after_locking",
   "task_instructions",
   "review_config",
   "exercise_tasks",

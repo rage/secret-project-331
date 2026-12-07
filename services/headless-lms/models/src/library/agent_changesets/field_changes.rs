@@ -79,6 +79,8 @@ pub enum EntityField {
     ExerciseName,
     /// An exercise's own deadline.
     ExerciseDeadline,
+    /// Whether the teacher reviews an exercise's answers after the chapter locks.
+    ExerciseTeacherReviewsAnswerAfterLocking,
     /// One task's instructions.
     TaskInstructions,
     /// Whether an exercise uses the course default review config or its own.
@@ -565,6 +567,14 @@ pub fn exercise_field_changes(before: &ExerciseRecord, after: &ExerciseRecord) -
             exercise: owner(None),
             before: date_time(before.deadline),
             after: date_time(after.deadline),
+        });
+    }
+    if before.teacher_reviews_answer_after_locking != after.teacher_reviews_answer_after_locking {
+        changes.push(FieldChange {
+            field: EntityField::ExerciseTeacherReviewsAnswerAfterLocking,
+            exercise: owner(None),
+            before: flag(before.teacher_reviews_answer_after_locking),
+            after: flag(after.teacher_reviews_answer_after_locking),
         });
     }
     for task in &after.tasks {

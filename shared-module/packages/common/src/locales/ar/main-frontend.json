@@ -162,6 +162,7 @@
   "agent-field-exam-location": "مكان عقد الامتحان",
   "agent-field-exam-requirement": "الامتحان",
   "agent-field-exercise-deadline": "الموعد النهائي للتمرين",
+  "agent-field-exercise-teacher-reviews-answer-after-locking": "المعلم يراجع الإجابة بعد القفل",
   "agent-field-exercise-name": "اسم التمرين",
   "agent-field-exercise-tasks": "الشرائح والمهام",
   "agent-field-hidden": "مخفي عن الطلاب",

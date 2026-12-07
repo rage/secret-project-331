@@ -1,13 +1,13 @@
-FROM rust:bookworm as rust-builder
+FROM rust:trixie as rust-builder
 
 RUN cargo install sqlx-cli --no-default-features --features rustls,postgres
 
-FROM golang:bookworm as go-builder
+FROM golang:trixie as go-builder
 
 RUN go install github.com/achiku/planter@latest \
   && go install github.com/k1LoW/tbls@latest
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 RUN apt-get update \
   && apt-get install -y plantuml postgresql-client pandoc git coreutils sed \

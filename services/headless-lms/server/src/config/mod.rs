@@ -18,7 +18,7 @@ use actix_web::{
     web::{self, Data, PayloadConfig, ServiceConfig},
 };
 use anyhow::Context;
-use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
 use headless_lms_credit_registration::is_waiting_item;
 use headless_lms_models::suotar_api_calls::PgSuotarCallAudit;
 use headless_lms_utils::{
@@ -150,11 +150,7 @@ impl ServerRuntimeConfig {
                     .context("PRIVATE_COOKIE_KEY must be defined")?
                     .into(),
             ),
-            altcha_hmac_secret: SecretString::new(
-                env::var("ALTCHA_HMAC_SECRET")
-                    .context("ALTCHA_HMAC_SECRET must be defined")?
-                    .into(),
-            ),
+            altcha_hmac_secret: key_secret_from_env("ALTCHA_HMAC_SECRET")?,
             form_context_secret: form_context_secret_from_env()?,
             altcha_cost: match env::var("ALTCHA_COST") {
                 Ok(value) => value
@@ -195,11 +191,7 @@ impl ServerRuntimeConfig {
 /// Reads `FORM_CONTEXT_SECRET`, for programs that run without [`ServerRuntimeConfig`]; elsewhere
 /// use [`ServerRuntimeConfig::form_context_secret`].
 pub fn form_context_secret_from_env() -> anyhow::Result<SecretString> {
-    Ok(SecretString::new(
-        env::var("FORM_CONTEXT_SECRET")
-            .context("FORM_CONTEXT_SECRET must be defined")?
-            .into(),
-    ))
+    key_secret_from_env("FORM_CONTEXT_SECRET")
 }
 
 /// The raw `EMAIL_ADDRESS_DAILY_MAIL_BUDGET`, if set. Outside [`ServerRuntimeConfig`] like

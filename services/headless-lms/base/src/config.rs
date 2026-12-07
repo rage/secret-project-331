@@ -7,6 +7,25 @@ use std::sync::Arc;
 use std::{env, str::FromStr};
 use url::Url;
 
+/// The OAuth token HMAC key development and test builds use; `OAUTH_TOKEN_HMAC_KEY` in
+/// `kubernetes/{dev,test}/headless-lms/env.yml` must decode to this.
+pub const DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY: &str =
+    "for local development only, oauth token hmac key";
+
+/// Minimum length in bytes of a secret used as an HMAC or signing key.
+pub const MIN_KEY_SECRET_BYTES: usize = 32;
+
+/// Reads the secret env var `name`, failing if it is unset or shorter than
+/// [`MIN_KEY_SECRET_BYTES`]. The error names the variable, never the value.
+pub fn key_secret_from_env(name: &str) -> anyhow::Result<SecretString> {
+    let value = env::var(name).with_context(|| format!("{name} must be defined"))?;
+    anyhow::ensure!(
+        value.len() >= MIN_KEY_SECRET_BYTES,
+        "{name} must be at least {MIN_KEY_SECRET_BYTES} bytes"
+    );
+    Ok(SecretString::new(value.into()))
+}
+
 /// Reads a boolean env var where missing values default to false.
 pub fn bool_env_false_by_default(key: &str) -> bool {
     match env::var(key) {
@@ -162,11 +181,7 @@ impl ApplicationConfiguration {
         );
         let oauth_server_configuration = OAuthServerConfiguration::try_from_env()
             .context("Failed to load OAuth server configuration")?;
-        let jwt_password = SecretString::new(
-            env::var("JWT_PASSWORD")
-                .context("JWT_PASSWORD must be defined")?
-                .into(),
-        );
+        let jwt_password = key_secret_from_env("JWT_PASSWORD")?;
         let mcp_configuration = McpConfiguration::try_from_env()?;
         let exercise_services_client_minimum_version = parse_minimum_version(
             non_empty_env("EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION").as_deref(),
@@ -215,7 +230,7 @@ impl ApplicationConfiguration {
         let oauth_server_configuration = OAuthServerConfiguration {
             rsa_public_key: "temp-change-when-needed".into(),
             rsa_private_key: SecretString::new("test-change".into()),
-            oauth_token_hmac_key: SecretString::new("pippuri".into()),
+            oauth_token_hmac_key: SecretString::new(DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY.into()),
             dpop_nonce_key: std::sync::Arc::new(secrecy::SecretBox::new(Box::new(
                 "test-key".into(),
             ))),
@@ -768,13 +783,11 @@ impl OAuthServerConfiguration {
                 .context("OAUTH_RSA_PRIVATE_KEY must be defined")?
                 .into(),
         );
-        let oauth_token_hmac_key = SecretString::new(
-            env::var("OAUTH_TOKEN_HMAC_KEY")
-                .context("OAUTH_TOKEN_HMAC_KEY must be defined")?
-                .into(),
-        );
+        let oauth_token_hmac_key = key_secret_from_env("OAUTH_TOKEN_HMAC_KEY")?;
         let dpop_nonce_key = Arc::new(SecretBox::new(Box::new(
-            env::var("OAUTH_DPOP_NONCE_KEY").context("OAUTH_DPOP_NONCE_KEY must be defined")?,
+            key_secret_from_env("OAUTH_DPOP_NONCE_KEY")?
+                .expose_secret()
+                .to_string(),
         )));
 
         Ok(Self {

@@ -42,6 +42,8 @@ jobs:
         run: pnpm run lint:css
       - name: Cargo fmt
         run: cargo fmt --manifest-path services/headless-lms/Cargo.toml --all -- --files-with-diff --check
+      - name: Cargo deny bans
+        run: cargo deny --manifest-path services/headless-lms/Cargo.toml check bans
       - name: Zizmor
         run: zizmor --gh-token "$GH_TOKEN" .github/workflows/ .github/actions/
         env:

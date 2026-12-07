@@ -1,7 +1,7 @@
 # This dockerfile contains the base dependencies that we need for developing the headless-lms service. We build this manually to in order to effectively cache these build steps.
 # You can rebuild this image by running bin/build-dockerfile-development-base in the repo root
 # If you want to deploy the new image, you must push it to the image repository with docker push <image-name>
-FROM rust:bookworm AS dep-builder
+FROM rust:trixie AS dep-builder
 
 RUN apt-get update \
   && apt-get install -yy build-essential git clang libssl-dev zlib1g-dev gcc g++ file sudo \
@@ -24,7 +24,7 @@ RUN location update \
   && location export --directory /ips-to-country \
   && gzip /ips-to-country/*
 
-FROM rust:bookworm AS icu4x-builder
+FROM rust:trixie AS icu4x-builder
 
 # Keep in sync with the icu version in certificates/Cargo.toml: the generated blob only
 # contains the data markers datagen knows about, and a newer icu loads markers that an
@@ -38,7 +38,7 @@ RUN icu4x-datagen \
   --out /icu4x.postcard \
   --overwrite
 
-FROM rust:bookworm AS rust-base
+FROM rust:trixie AS rust-base
 
 COPY --from=dep-builder /mold/target/release/mold /usr/local/bin/
 RUN ln -s mold /usr/local/bin/ld.mold

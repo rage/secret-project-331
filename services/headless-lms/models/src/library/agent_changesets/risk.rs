@@ -134,11 +134,16 @@ pub fn classify(
     if !live.is_live() {
         return HashMap::new();
     }
+    let exercise_pages = ExercisePages {
+        live: live.exercise_page_ids(),
+        staged: staged.exercise_page_ids().into_iter().collect(),
+    };
     let mut classifier = Classifier {
         live,
         staged,
         activity,
         now,
+        exercise_pages: &exercise_pages,
         reasons: HashMap::new(),
     };
     let pages_losing_submissions = classifier.classify_pages();
@@ -152,6 +157,13 @@ pub fn classify(
     classifier.reasons
 }
 
+/// The page holding each exercise, by exercise id; see [`CourseState::exercise_page_ids`].
+struct ExercisePages {
+    live: HashMap<Uuid, Uuid>,
+    /// Ordered, as the rules add reasons in this order.
+    staged: BTreeMap<Uuid, Uuid>,
+}
+
 /// The state of one [`classify`] call. The rule families run in a fixed order, since an entity's
 /// reasons are compared with the stored ones as a list.
 struct Classifier<'a> {
@@ -159,6 +171,7 @@ struct Classifier<'a> {
     staged: &'a CourseState,
     activity: &'a StudentActivity,
     now: DateTime<Utc>,
+    exercise_pages: &'a ExercisePages,
     reasons: HashMap<EntityKey, Vec<RiskReason>>,
 }
 
@@ -307,14 +320,11 @@ impl Classifier<'_> {
         }
     }
 
-    /// Students can answer the live exercise now. `live_exercise_pages` is the live state's
-    /// [`CourseState::exercise_page_ids`].
-    fn exercise_is_open(
-        &self,
-        exercise_id: Uuid,
-        live_exercise_pages: &HashMap<Uuid, Uuid>,
-    ) -> bool {
-        let Some(live_page) = live_exercise_pages
+    /// Students can answer the live exercise now.
+    fn exercise_is_open(&self, exercise_id: Uuid) -> bool {
+        let Some(live_page) = self
+            .exercise_pages
+            .live
             .get(&exercise_id)
             .copied()
             .or_else(|| {
@@ -344,36 +354,30 @@ impl Classifier<'_> {
         if !self.live.settings.chapter_locking_enabled {
             return;
         }
-        let staged_exercises: BTreeMap<Uuid, Uuid> =
-            self.staged.exercise_page_ids().into_iter().collect();
-        let live_exercise_pages = self.live.exercise_page_ids();
-        for (exercise_id, page) in staged_exercises {
-            let (Some(live), Some(staged)) = (
-                self.live
-                    .exercise_teacher_reviews_answer_after_locking
-                    .get(&exercise_id),
-                self.staged
-                    .exercise_teacher_reviews_answer_after_locking
-                    .get(&exercise_id),
-            ) else {
+        let live = &self.live.exercise_teacher_reviews_answer_after_locking;
+        let changed: Vec<(Uuid, bool)> = self
+            .staged
+            .exercise_teacher_reviews_answer_after_locking
+            .iter()
+            .filter(|(id, staged)| live.get(id).is_some_and(|live| live != *staged))
+            .map(|(id, staged)| (*id, *staged))
+            .collect();
+        for (exercise_id, is_enabled) in changed {
+            let Some(page) = self.exercise_pages.staged.get(&exercise_id).copied() else {
                 continue;
             };
-            if live == staged {
-                continue;
-            }
             let has_activity = self
                 .activity
                 .exercises_with_submissions
                 .contains(&exercise_id)
-                || (self.activity.has_enrolled_students
-                    && self.exercise_is_open(exercise_id, &live_exercise_pages));
+                || (self.activity.has_enrolled_students && self.exercise_is_open(exercise_id));
             if has_activity {
                 self.add(
                     ContentEntityType::Page,
                     page,
                     RiskReason::TeacherReviewsAnswerAfterLockingChanged {
                         exercise_id,
-                        is_enabled: *staged,
+                        is_enabled,
                     },
                 );
             }
@@ -382,19 +386,15 @@ impl Classifier<'_> {
 
     /// Own deadlines of exercises students can answer now.
     fn classify_exercise_deadlines(&mut self) {
-        let staged_exercises: BTreeMap<Uuid, Uuid> =
-            self.staged.exercise_page_ids().into_iter().collect();
-        let live_exercise_pages = self.live.exercise_page_ids();
-        for (exercise_id, page) in staged_exercises {
+        let exercise_pages = self.exercise_pages;
+        for (&exercise_id, &page) in &exercise_pages.staged {
             let (Some(live_deadline), Some(staged_deadline)) = (
                 self.live.exercise_deadlines.get(&exercise_id),
                 self.staged.exercise_deadlines.get(&exercise_id),
             ) else {
                 continue;
             };
-            if live_deadline.own == staged_deadline.own
-                || !self.exercise_is_open(exercise_id, &live_exercise_pages)
-            {
+            if live_deadline.own == staged_deadline.own || !self.exercise_is_open(exercise_id) {
                 continue;
             }
             match (
@@ -426,13 +426,12 @@ impl Classifier<'_> {
     /// Task, slide, private spec and repository exercise changes of answered exercises on pages
     /// students see.
     fn classify_exercise_tasks(&mut self) {
-        let staged_exercises: BTreeMap<Uuid, Uuid> =
-            self.staged.exercise_page_ids().into_iter().collect();
-        let live_exercise_pages = self.live.exercise_page_ids();
-        for (exercise_id, page) in staged_exercises {
+        let exercise_pages = self.exercise_pages;
+        for (&exercise_id, &page) in &exercise_pages.staged {
             // Students saw the exercise where it is live, wherever the changeset moves it.
             let is_seen = self.page_is_live(page)
-                || live_exercise_pages
+                || exercise_pages
+                    .live
                     .get(&exercise_id)
                     .is_some_and(|live_page| self.page_is_live(*live_page));
             if !self

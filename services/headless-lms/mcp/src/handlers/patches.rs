@@ -74,6 +74,22 @@ fn validate_module_settings(before: &CourseState, after: &CourseState) -> Result
     Ok(())
 }
 
+/// The exercises on `staged`'s pages whose `teacher_reviews_answer_after_locking` isn't `value`,
+/// with the page holding each.
+fn exercises_with_other_review_after_locking(
+    staged: &CourseState,
+    value: bool,
+) -> HashMap<Uuid, Uuid> {
+    let mut pages = staged.exercise_page_ids();
+    pages.retain(|exercise_id, _| {
+        staged
+            .exercise_teacher_reviews_answer_after_locking
+            .get(exercise_id)
+            .is_some_and(|current| *current != value)
+    });
+    pages
+}
+
 /// Puts each new page of `pairings` (new page id to the page it translates) into the page
 /// language group of the page it translates, which publishing joins. Refuses a page of a course
 /// outside this course's language group, one not published yet, and a group that already has a
@@ -516,27 +532,21 @@ impl ToolHandler<McpState> for PatchCourseSettings {
         )?;
         let all_exercises_teacher_reviews_answer_after_locking =
             result.all_exercises_teacher_reviews_answer_after_locking;
-        if all_exercises_teacher_reviews_answer_after_locking.is_some() {
-            view.load_exercises(&mut *connection(state).await?).await?;
+        let changed_exercises = all_exercises_teacher_reviews_answer_after_locking
+            .map(|value| exercises_with_other_review_after_locking(&view.staged, value))
+            .unwrap_or_default();
+        if !changed_exercises.is_empty() {
+            let pages: Vec<Uuid> = changed_exercises.values().copied().collect();
+            view.load_exercises_on_pages(&mut *connection(state).await?, &pages)
+                .await?;
         }
         let mut after = view.staged.clone();
         snapshots::apply_settings(&mut after, &result.settings);
         validate_module_settings(&view.staged, &after)?;
-        let mut teacher_reviews_answer_after_locking_changed_exercise_count = 0;
-        if let Some(teacher_reviews_answer_after_locking) =
-            all_exercises_teacher_reviews_answer_after_locking
-        {
-            for record in after
-                .exercises
-                .iter_mut()
-                .flat_map(|records| records.values_mut())
-            {
-                if record.teacher_reviews_answer_after_locking
-                    != teacher_reviews_answer_after_locking
-                {
-                    record.teacher_reviews_answer_after_locking =
-                        teacher_reviews_answer_after_locking;
-                    teacher_reviews_answer_after_locking_changed_exercise_count += 1;
+        if let Some(value) = all_exercises_teacher_reviews_answer_after_locking {
+            for exercise_id in changed_exercises.keys() {
+                if let Some(record) = after.exercise_mut(*exercise_id) {
+                    record.teacher_reviews_answer_after_locking = value;
                 }
             }
         }
@@ -557,7 +567,7 @@ impl ToolHandler<McpState> for PatchCourseSettings {
                 created: &result.created,
                 teacher_reviews_answer_after_locking_changed_exercise_count:
                     all_exercises_teacher_reviews_answer_after_locking
-                        .map(|_| teacher_reviews_answer_after_locking_changed_exercise_count),
+                        .map(|_| changed_exercises.len()),
             })
             .into())
     }

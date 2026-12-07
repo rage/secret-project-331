@@ -126,8 +126,6 @@ pub(crate) const READ_ONLY_COURSE_FIELDS: [&str; 6] = [
     "is_test_mode",
     "closed_at",
 ];
-/// The path under /course that sets
-/// [`SettingsResult::all_exercises_teacher_reviews_answer_after_locking`].
 const ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING: [&str; 2] =
     ["all_exercises", "teacher_reviews_answer_after_locking"];
 /// Module fields agents may set with this tool; the structure tool renames modules.
@@ -159,13 +157,12 @@ pub fn apply(
     let mut all_exercises_teacher_reviews_answer_after_locking = None;
     for (index, op) in ops.iter().enumerate() {
         ids.set_op(index);
-        apply_op(
-            &mut settings,
-            &mut all_exercises_teacher_reviews_answer_after_locking,
-            op,
-            &mut ids,
-        )
-        .map_err(|e| e.at_op(index))?;
+        if is_all_exercises_op(op, settings.course.id) {
+            all_exercises_teacher_reviews_answer_after_locking =
+                Some(all_exercises_op(op).map_err(|e| e.at_op(index))?);
+            continue;
+        }
+        apply_op(&mut settings, op, &mut ids).map_err(|e| e.at_op(index))?;
     }
     Ok(SettingsResult {
         settings,
@@ -174,7 +171,13 @@ pub fn apply(
     })
 }
 
-/// The value of a replace at [`ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING`].
+fn is_all_exercises_op(op: &Op, course_id: Uuid) -> bool {
+    split_path(op.path()).is_some_and(|segments| {
+        is_course_root(&segments[0], course_id)
+            && segments[1..] == ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING
+    })
+}
+
 fn all_exercises_op(op: &Op) -> Result<bool, EditError> {
     match op {
         Op::Replace { value, .. } => boolean(Some(value), "teacher_reviews_answer_after_locking"),
@@ -187,7 +190,6 @@ fn all_exercises_op(op: &Op) -> Result<bool, EditError> {
 
 fn apply_op(
     settings: &mut CourseSettings,
-    all_exercises_teacher_reviews_answer_after_locking: &mut Option<bool>,
     op: &Op,
     ids: &mut CreatedIdLog,
 ) -> Result<(), EditError> {
@@ -198,10 +200,6 @@ fn apply_op(
         )
     })?;
     if is_course_root(&segments[0], settings.course.id) {
-        if segments[1..] == ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING {
-            *all_exercises_teacher_reviews_answer_after_locking = Some(all_exercises_op(op)?);
-            return Ok(());
-        }
         return course_op(&mut settings.course, op, &segments[1..], ids);
     }
     let id = parse_uuid(&segments[0], op.path())?;

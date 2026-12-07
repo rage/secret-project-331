@@ -1,22 +1,17 @@
 use headless_lms_models::{
     courses::{self, ChapterUnlockRule},
-    pages,
+    exercises,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::fixture::{Fixture, TestExercise};
+use crate::fixture::{Fixture, TestExercise, refusal};
 
 impl Fixture {
     async fn live_review_after_locking(&self, exercise: &TestExercise) -> bool {
         let mut conn = self.pool.acquire().await.unwrap();
-        let exercises = pages::exercises_of_pages(&mut conn, &[self.page_id])
+        exercises::get_by_id(&mut conn, exercise.id)
             .await
-            .unwrap();
-        exercises[&self.page_id]
-            .exercises
-            .iter()
-            .find(|e| e.id == exercise.id)
             .unwrap()
             .teacher_reviews_answer_after_locking
     }
@@ -51,13 +46,6 @@ fn open_by_points_ops(module_id: Uuid) -> Vec<Value> {
 
 fn review_after_locking_off_op() -> Value {
     json!({"op": "replace", "path": "/course/all_exercises/teacher_reviews_answer_after_locking", "value": false})
-}
-
-fn error_message(result: &Value) -> String {
-    result["structuredContent"]["error"]["message"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string()
 }
 
 #[tokio::test]
@@ -99,9 +87,8 @@ async fn turning_review_after_locking_off_everywhere_lets_chapters_open_by_point
     let refused = fixture
         .patch_settings(json!(open_by_points_ops(fixture.module_id)))
         .await;
-    assert_eq!(refused["isError"], json!(true), "{refused}");
     assert!(
-        error_message(&refused).contains("Chapters can't open by points"),
+        refusal(&refused).contains("Chapters can't open by points"),
         "{refused}"
     );
 
@@ -142,9 +129,8 @@ async fn review_after_locking_cant_be_turned_on_in_a_chapter_that_needs_points()
     assert_eq!(staged["isError"], json!(false), "{staged}");
 
     let refused = fixture.set_review_after_locking(&exercise, true).await;
-    assert_eq!(refused["isError"], json!(true), "{refused}");
     assert!(
-        error_message(&refused).contains("Turn off review after locking in these exercises"),
+        refusal(&refused).contains("Turn off review after locking in these exercises"),
         "{refused}"
     );
     let refused = fixture

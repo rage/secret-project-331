@@ -323,40 +323,36 @@ pub async fn validate_unlock_settings(
     if !may_change_unlock_settings {
         return Ok(());
     }
-    let mut exercises_before = get_unlock_facts_by_course_id(conn, view.course.id).await?;
-    extend_with_page_exercises(
-        &mut exercises_before,
+    let mut exercises = get_unlock_facts_by_course_id(conn, view.course.id).await?;
+    exercises.extend(page_exercises(
         view.staged_entities
             .values()
             .filter_map(|row| row.after_snapshot.as_ref()),
-    );
-    let mut exercises_after = exercises_before.clone();
-    extend_with_page_exercises(
-        &mut exercises_after,
-        writes.iter().filter_map(StagedEntity::after),
-    );
-    let input = UnlockValidationInput::of_state(after, &exercises_after);
-    let fix = "set the course's rule, the modules' chapter_unlock_points_percentage and the exercises' review setting so they fit together; settings that depend on each other go in one call";
-    if ChapterUnlockSettings::of_state(&view.staged, &exercises_before)
-        != ChapterUnlockSettings::of_state(after, &exercises_after)
-    {
-        return input.validate().map_err(|refusal| {
-            ToolError::Edit(
-                EditError::new(EditErrorCode::InvalidValue, refusal.message()).with_fix(fix),
-            )
-        });
-    }
-    let turned_on: HashSet<Uuid> = exercises_after
+    ));
+    let written_exercises: Vec<(Uuid, ExerciseUnlockFacts)> =
+        page_exercises(writes.iter().filter_map(StagedEntity::after)).collect();
+    let turned_on: HashSet<Uuid> = written_exercises
         .iter()
         .filter(|(id, facts)| {
             facts.teacher_reviews_answer_after_locking
-                && exercises_before
+                && exercises
                     .get(id)
                     .is_none_or(|before| !before.teacher_reviews_answer_after_locking)
         })
         .map(|(id, _)| *id)
         .collect();
-    let conflicts: Vec<_> = input
+    exercises.extend(written_exercises);
+    if ChapterUnlockSettings::of_state(&view.staged, &exercises)
+        != ChapterUnlockSettings::of_state(after, &exercises)
+    {
+        return UnlockValidationInput::of_state(after, &exercises)
+            .validate()
+            .map_err(unlock_refusal);
+    }
+    if turned_on.is_empty() || !after.settings.chapter_locking_enabled {
+        return Ok(());
+    }
+    let conflicts: Vec<_> = UnlockValidationInput::of_state(after, &exercises)
         .reviewed_exercise_conflicts()
         .into_iter()
         .filter(|conflict| turned_on.contains(&conflict.exercise_id))
@@ -364,30 +360,33 @@ pub async fn validate_unlock_settings(
     if conflicts.is_empty() {
         return Ok(());
     }
-    Err(ToolError::Edit(
-        EditError::new(
-            EditErrorCode::InvalidValue,
-            ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts).message(),
-        )
-        .with_fix(fix),
+    Err(unlock_refusal(
+        ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts),
     ))
 }
 
-/// Overrides `exercises` with the facts of the exercises in the page snapshots among `snapshots`.
-fn extend_with_page_exercises<'a>(
-    exercises: &mut HashMap<Uuid, ExerciseUnlockFacts>,
+fn unlock_refusal(refusal: ChapterUnlockRefusal) -> ToolError {
+    ToolError::Edit(
+        EditError::new(EditErrorCode::InvalidValue, refusal.message()).with_fix(
+            "set the course's rule, the modules' chapter_unlock_points_percentage and the exercises' review setting so they fit together; settings that depend on each other go in one call",
+        ),
+    )
+}
+
+/// The facts of the exercises in the page snapshots among `snapshots`, by id.
+fn page_exercises<'a>(
     snapshots: impl Iterator<Item = &'a EntitySnapshot>,
-) {
-    for page in snapshots.filter_map(|snapshot| match snapshot {
-        EntitySnapshot::Page(page) => Some(page),
-        _ => None,
-    }) {
-        exercises.extend(
+) -> impl Iterator<Item = (Uuid, ExerciseUnlockFacts)> {
+    snapshots
+        .filter_map(|snapshot| match snapshot {
+            EntitySnapshot::Page(page) => Some(page),
+            _ => None,
+        })
+        .flat_map(|page| {
             page.exercises
                 .iter()
-                .map(|exercise| (exercise.id, exercise.into())),
-        );
-    }
+                .map(|exercise| (exercise.id, exercise.into()))
+        })
 }
 
 /// The block types in the trees `staged` changed from `live`, which earlier calls of the

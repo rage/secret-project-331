@@ -17,7 +17,7 @@ pub use refusal::ChapterUnlockRefusal;
 pub use settings_change::{
     ChapterUnlockSettings, with_unlock_settings_change, with_unlock_settings_change_in_tx,
 };
-pub use validation::UnlockValidationInput;
+pub use validation::{UnlockValidationInput, refuse_reviewed_exercises_in_points_chapters};
 
 use std::collections::HashMap;
 

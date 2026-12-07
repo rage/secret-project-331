@@ -26,7 +26,7 @@ use crate::{
     exercise_slides::ExerciseSlide,
     exercise_tasks::ExerciseTask,
     exercises::Exercise,
-    library::chapter_unlocking::{ChapterUnlockRefusal, UnlockValidationInput},
+    library::chapter_unlocking::refuse_reviewed_exercises_in_points_chapters,
     organizations::Organization,
     page_history::{self, HistoryChangeReason, PageHistoryContent},
     peer_or_self_review_configs::CmsPeerOrSelfReviewConfig,
@@ -1841,6 +1841,35 @@ pub async fn update_page(
 /// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes.
 pub(crate) async fn update_page_unchecked(
     conn: &mut PgConnection,
+    page_update: PageUpdateArgs,
+    spec_fetcher: impl SpecFetcher,
+    fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
+) -> ModelResult<ContentManagementPage> {
+    let saved = write_page_update(conn, page_update, spec_fetcher, fetch_service_info).await?;
+    if let Some(course_id) = saved.page.course_id {
+        refuse_reviewed_exercises_in_points_chapters(
+            conn,
+            course_id,
+            &reviewed_exercise_ids(&saved.exercises),
+        )
+        .await?;
+    }
+    Ok(saved)
+}
+
+/// The exercises of `exercises` the teacher reviews after locking.
+pub(crate) fn reviewed_exercise_ids(exercises: &[CmsPageExercise]) -> Vec<Uuid> {
+    exercises
+        .iter()
+        .filter(|exercise| exercise.teacher_reviews_answer_after_locking)
+        .map(|exercise| exercise.id)
+        .collect()
+}
+
+/// [`update_page_unchecked`] without refusing exercises reviewed after locking in chapters that
+/// need points, for a save that checks them once all of its writes are done.
+async fn write_page_update(
+    conn: &mut PgConnection,
     mut page_update: PageUpdateArgs,
     spec_fetcher: impl SpecFetcher,
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
@@ -1932,25 +1961,6 @@ RETURNING id,
         page_update.retain_ids,
     )
     .await?;
-    if let Some(course_id) = page.course_id
-        && remapped_exercises
-            .values()
-            .any(|exercise| exercise.teacher_reviews_answer_after_locking)
-    {
-        let conflicts: Vec<_> = UnlockValidationInput::load(conn, course_id)
-            .await?
-            .reviewed_exercise_conflicts()
-            .into_iter()
-            .filter(|conflict| {
-                remapped_exercises
-                    .values()
-                    .any(|exercise| exercise.id == conflict.exercise_id)
-            })
-            .collect();
-        if !conflicts.is_empty() {
-            return Err(ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts).into());
-        }
-    }
 
     // Exercise slides
     let existing_exercise_slide_ids =
@@ -3571,7 +3581,9 @@ RETURNING id,
 /// Writes every field of the snapshot to the page through the CMS page save, creating the page
 /// with the snapshot's id first when `is_create`. The save records page history as `author`.
 /// Returns the redirect from the page's old path when its path changed. Neither validates nor opens
-/// chapters; run it inside [`crate::library::chapter_unlocking::with_unlock_settings_change`].
+/// chapters, nor refuses exercises reviewed after locking; run it inside
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] and check the exercises with
+/// [`refuse_reviewed_exercises_in_points_chapters`] once every write is done.
 pub async fn upsert_from_snapshot(
     conn: &mut PgConnection,
     course: &Course,
@@ -3594,7 +3606,7 @@ pub async fn upsert_from_snapshot(
         .await?;
         redirect = set_paths(conn, &[(page.id, &page.url_path)]).await?.pop();
     }
-    update_page_unchecked(
+    write_page_update(
         conn,
         PageUpdateArgs {
             page_id: page.id,

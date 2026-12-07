@@ -258,6 +258,29 @@ ORDER BY cm.order_number,
     }
 }
 
+/// Refuses the saved course when one of `exercise_ids`, exercises a save gives review after
+/// locking, is in a chapter that asks for points.
+pub async fn refuse_reviewed_exercises_in_points_chapters(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    exercise_ids: &[Uuid],
+) -> ModelResult<()> {
+    if exercise_ids.is_empty() {
+        return Ok(());
+    }
+    let conflicts: Vec<_> = UnlockValidationInput::load(conn, course_id)
+        .await?
+        .reviewed_exercise_conflicts()
+        .into_iter()
+        .filter(|conflict| exercise_ids.contains(&conflict.exercise_id))
+        .collect();
+    if conflicts.is_empty() {
+        Ok(())
+    } else {
+        Err(ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts).into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -5,7 +5,7 @@ use headless_lms_models::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::fixture::{Fixture, TestExercise, refusal};
+use crate::fixture::{Fixture, TestExercise, changeset_id, refusal};
 
 impl Fixture {
     async fn live_review_after_locking(&self, exercise: &TestExercise) -> bool {
@@ -137,4 +137,84 @@ async fn review_after_locking_cant_be_turned_on_in_a_chapter_that_needs_points()
         .patch_settings(json!([{"op": "replace", "path": "/course/all_exercises/teacher_reviews_answer_after_locking", "value": true}]))
         .await;
     assert_eq!(refused["isError"], json!(true), "{refused}");
+}
+
+impl Fixture {
+    /// Opens the course's chapters by points, with review after locking off in every exercise,
+    /// through the web UI's save paths.
+    async fn open_chapters_by_points_live(&self) {
+        let mut conn = self.pool.acquire().await.unwrap();
+        sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = FALSE WHERE course_id = $1")
+            .bind(self.course_id)
+            .execute(&mut *conn)
+            .await
+            .unwrap();
+        sqlx::query(
+            "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE id = $1",
+        )
+        .bind(self.module_id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+        self.update_course(|update| {
+            update.chapter_locking_enabled = true;
+            update.chapter_unlock_rule = ChapterUnlockRule::PointsInPrevious;
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn turning_locking_off_and_review_on_in_one_changeset_publishes() {
+    let fixture = Fixture::new().await;
+    let exercise = fixture.add_exercise(false).await;
+    fixture.open_chapters_by_points_live().await;
+    fixture.set_draft(true).await;
+
+    let staged = fixture
+        .patch_settings(
+            json!([{"op": "replace", "path": "/course/chapter_locking_enabled", "value": false}]),
+        )
+        .await;
+    assert_eq!(staged["isError"], json!(false), "{staged}");
+    let staged = fixture.set_review_after_locking(&exercise, true).await;
+    assert_eq!(staged["isError"], json!(false), "{staged}");
+
+    fixture.publish(&staged["structuredContent"]).await;
+    assert!(fixture.live_review_after_locking(&exercise).await);
+    let mut conn = fixture.pool.acquire().await.unwrap();
+    let course = courses::get_course(&mut conn, fixture.course_id)
+        .await
+        .unwrap();
+    assert!(!course.chapter_locking_enabled);
+}
+
+#[tokio::test]
+async fn publish_refuses_review_after_locking_that_the_published_course_no_longer_allows() {
+    let fixture = Fixture::new().await;
+    let exercise = fixture.add_exercise(false).await;
+    fixture.set_draft(true).await;
+    let mut conn = fixture.pool.acquire().await.unwrap();
+    sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = FALSE WHERE id = $1")
+        .bind(exercise.id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    drop(conn);
+    let staged = fixture.set_review_after_locking(&exercise, true).await;
+    assert_eq!(staged["isError"], json!(false), "{staged}");
+
+    fixture.open_chapters_by_points_live().await;
+    let arguments = fixture
+        .publish_arguments(
+            fixture.course_id,
+            changeset_id(&staged["structuredContent"]),
+        )
+        .await;
+    let refused = fixture.call_result("publish_changeset", arguments).await;
+    assert!(
+        refusal(&refused).contains("Turn off review after locking in these exercises"),
+        "{refused}"
+    );
+    assert!(!fixture.live_review_after_locking(&exercise).await);
 }

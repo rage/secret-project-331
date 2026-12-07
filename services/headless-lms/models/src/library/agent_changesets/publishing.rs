@@ -687,6 +687,17 @@ where
         authors.record_saved(conn, *config).await?;
     }
 
+    // The page saves skip this check: a page saved before the settings would be checked against
+    // the course's old ones.
+    let reviewed: Vec<Uuid> = writes
+        .pages
+        .iter()
+        .flat_map(|(page, _)| pages::reviewed_exercise_ids(&page.exercises))
+        .collect();
+    crate::library::chapter_unlocking::refuse_reviewed_exercises_in_points_chapters(
+        conn, course.id, &reviewed,
+    )
+    .await?;
     move_block_references(conn, changeset.course_id, writes).await?;
     delete_removed(conn, writes, authors).await?;
     Ok(redirects)

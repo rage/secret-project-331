@@ -1,5 +1,6 @@
 use crate::domain::oauth::authorize_query::{AuthorizeParams, AuthorizeQuery};
 use crate::domain::oauth::client_metadata_document::{self, is_metadata_document_client_id};
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode, OAuthResult};
 use crate::domain::oauth::helpers::{oauth_error, oauth_invalid_request};
 use crate::domain::oauth::oauth_validated::OAuthValidated;
 use crate::domain::oauth::pkce::parse_authorize_pkce;
@@ -12,7 +13,6 @@ use crate::domain::rate_limit_middleware_builder::{RateLimit, RateLimitConfig};
 use crate::prelude::*;
 use actix_web::web;
 use chrono::{Duration, Utc};
-use domain::error::OAuthErrorCode;
 use itertools::Itertools;
 use models::{
     library::oauth::{generate_access_token, mcp::McpScope, token_digest_sha256},
@@ -64,7 +64,7 @@ fn check_resource(
     client: &OAuthClient,
     query: &AuthorizeParams,
     app_conf: &ApplicationConfiguration,
-) -> Result<(), ControllerError> {
+) -> Result<(), OAuthError> {
     let redirect = Some(query.redirect_uri.as_str());
     let state = query.state.as_deref();
     let Some(resource) = &query.resource else {
@@ -107,7 +107,7 @@ fn anonymous_response(
     query: &AuthorizeParams,
     is_prompt_none: bool,
     error_redirect: Option<&str>,
-) -> Result<String, ControllerError> {
+) -> Result<String, OAuthError> {
     if is_prompt_none {
         return Err(oauth_error(
             OAuthErrorCode::LoginRequired,
@@ -160,7 +160,7 @@ pub async fn authorize(
     OAuthValidated(query): OAuthValidated<AuthorizeQuery>,
     user: Option<AuthUser>,
     app_conf: web::Data<headless_lms_base::config::ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let issuer = app_conf.oauth_issuer();
     respond_to_authorize(pool, query, user, app_conf)
         .await
@@ -172,8 +172,7 @@ async fn respond_to_authorize(
     query: AuthorizeParams,
     user: Option<AuthUser>,
     app_conf: web::Data<headless_lms_base::config::ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
-    let server_token = skip_authorize();
+) -> OAuthResult<HttpResponse> {
     // Resolved before taking a connection: it may fetch the document from the client's host.
     let resolved_client = match &user {
         Some(user) if is_metadata_document_client_id(&query.client_id) => {
@@ -194,11 +193,9 @@ async fn respond_to_authorize(
                 let is_prompt_none =
                     parse_prompt(query.prompt.as_deref()).is_ok_and(|prompt| prompt.none);
                 let location = anonymous_response(&query, is_prompt_none, None)?;
-                return server_token.authorized_ok(
-                    HttpResponse::Found()
-                        .append_header(("Location", location))
-                        .finish(),
-                );
+                return Ok(HttpResponse::Found()
+                    .append_header(("Location", location))
+                    .finish());
             }
         }
     } else {
@@ -325,11 +322,9 @@ async fn respond_to_authorize(
         None => anonymous_response(&query, prompt.none, Some(&query.redirect_uri))?,
     };
 
-    server_token.authorized_ok(
-        HttpResponse::Found()
-            .append_header(("Location", redirect_url))
-            .finish(),
-    )
+    Ok(HttpResponse::Found()
+        .append_header(("Location", redirect_url))
+        .finish())
 }
 
 #[utoipa::path(

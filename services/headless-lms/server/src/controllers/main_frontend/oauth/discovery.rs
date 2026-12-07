@@ -1,3 +1,4 @@
+use crate::domain::oauth::errors::OAuthResult;
 use crate::domain::oauth::jwks::{Jwk, Jwks};
 use crate::domain::oauth::oidc::rsa_n_e_and_kid_from_pem;
 use crate::prelude::*;
@@ -46,9 +47,7 @@ pub(crate) struct MainFrontendOauthDiscoveryApiDoc;
         (status = 200, description = "OAuth JSON Web Key Set", body = serde_json::Value)
     )
 )]
-pub async fn jwks(app_conf: web::Data<ApplicationConfiguration>) -> ControllerResult<HttpResponse> {
-    let server_token = skip_authorize();
-
+pub async fn jwks(app_conf: web::Data<ApplicationConfiguration>) -> OAuthResult<HttpResponse> {
     // The public key used for signing ID tokens (RS256)
     let public_pem = &app_conf.oauth_server_configuration.rsa_public_key;
 
@@ -65,7 +64,7 @@ pub async fn jwks(app_conf: web::Data<ApplicationConfiguration>) -> ControllerRe
         e,
     };
 
-    server_token.authorized_ok(HttpResponse::Ok().json(Jwks { keys: vec![jwk] }))
+    Ok(HttpResponse::Ok().json(Jwks { keys: vec![jwk] }))
 }
 
 /// Handles `/.well-known/openid-configuration` to expose OIDC discovery metadata.
@@ -116,9 +115,8 @@ pub async fn jwks(app_conf: web::Data<ApplicationConfiguration>) -> ControllerRe
 )]
 pub async fn well_known_openid(
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
-    let server_token = skip_authorize();
-    server_token.authorized_ok(HttpResponse::Ok().json(authorization_server_metadata(&app_conf)))
+) -> OAuthResult<HttpResponse> {
+    Ok(HttpResponse::Ok().json(authorization_server_metadata(&app_conf)))
 }
 
 /// The authorization server metadata, served both as OIDC discovery and at the RFC 8414

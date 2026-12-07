@@ -1,8 +1,8 @@
 use super::helpers::{oauth_error, oauth_invalid_request};
 use super::oauth_validate::OAuthValidate;
 use super::resource_indicator::ResourceIndicator;
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode};
 use crate::prelude::*;
-use domain::error::OAuthErrorCode;
 use std::collections::HashMap;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Default)]
@@ -47,7 +47,7 @@ pub struct AuthorizeParams {
 impl OAuthValidate for AuthorizeQuery {
     type Output = AuthorizeParams;
 
-    fn validate(&self) -> Result<Self::Output, ControllerError> {
+    fn validate(&self) -> Result<Self::Output, OAuthError> {
         let rt_opt = self.response_type.as_deref();
         let rt = rt_opt.unwrap_or_default();
 
@@ -103,18 +103,19 @@ impl OAuthValidate for AuthorizeQuery {
 
 #[cfg(test)]
 mod tests {
+    use crate::domain::oauth::errors::OAuthErrorType;
+
     use super::*;
-    use domain::error::{ControllerError, ControllerErrorType, OAuthErrorCode};
     use serde_json::{Value, json};
 
     fn assert_oauth_error(
-        result: Result<AuthorizeParams, ControllerError>,
+        result: Result<AuthorizeParams, OAuthError>,
         expected_error: OAuthErrorCode,
         expected_description: &str,
     ) {
         match result {
             Err(err) => match err.error_type() {
-                ControllerErrorType::OAuthError(data) => {
+                OAuthErrorType::OAuthError(data) => {
                     assert_eq!(data.error, expected_error.as_str());
                     assert_eq!(data.error_description, expected_description);
                 }

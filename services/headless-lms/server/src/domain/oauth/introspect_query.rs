@@ -1,6 +1,6 @@
 use super::helpers::{oauth_invalid_client, oauth_invalid_request};
 use super::oauth_validate::OAuthValidate;
-use crate::prelude::*;
+use crate::domain::oauth::errors::OAuthError;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -36,7 +36,7 @@ pub struct IntrospectParams {
 impl OAuthValidate for IntrospectQuery {
     type Output = IntrospectParams;
 
-    fn validate(&self) -> Result<Self::Output, ControllerError> {
+    fn validate(&self) -> Result<Self::Output, OAuthError> {
         let client_id = self.client_id.as_deref().unwrap_or_default();
 
         if client_id.is_empty() {

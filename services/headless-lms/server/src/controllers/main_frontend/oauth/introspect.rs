@@ -1,3 +1,4 @@
+use crate::domain::oauth::errors::{OAuthError, OAuthResult};
 use crate::domain::oauth::helpers::{
     ClientAuthError, authenticate_oauth_client, oauth_invalid_client,
 };
@@ -117,9 +118,8 @@ pub async fn introspect(
     pool: web::Data<PgPool>,
     OAuthValidated(form): OAuthValidated<IntrospectQuery>,
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let server_token = skip_authorize();
 
     // Add non-secret fields to the span for observability
     tracing::Span::current().record("client_id", &form.client_id);
@@ -138,11 +138,9 @@ pub async fn introspect(
         Ok(token) => token,
         Err(e) => {
             tracing::debug!(err = %e, "OAuth introspect: access token lookup failed (inactive/expired token)");
-            return server_token.authorized_ok(
-                HttpResponse::Ok()
-                    .insert_header(("Cache-Control", "no-store"))
-                    .json(IntrospectResponse::inactive()),
-            );
+            return Ok(HttpResponse::Ok()
+                .insert_header(("Cache-Control", "no-store"))
+                .json(IntrospectResponse::inactive()));
         }
     };
 
@@ -177,11 +175,9 @@ pub async fn introspect(
         client_bearer_allowed,
     };
 
-    server_token.authorized_ok(
-        HttpResponse::Ok()
-            .insert_header(("Cache-Control", "no-store"))
-            .json(response),
-    )
+    Ok(HttpResponse::Ok()
+        .insert_header(("Cache-Control", "no-store"))
+        .json(response))
 }
 
 /// Authenticate the caller of the introspection endpoint.
@@ -199,7 +195,7 @@ async fn authenticate_introspecting_client(
     conn: &mut sqlx::PgConnection,
     form: &crate::domain::oauth::introspect_query::IntrospectParams,
     token_hmac_key: &secrecy::SecretString,
-) -> Result<OAuthClient, ControllerError> {
+) -> Result<OAuthClient, OAuthError> {
     let client = authenticate_oauth_client(
         conn,
         &form.client_id,
@@ -294,7 +290,7 @@ pub fn _add_routes(cfg: &mut web::ServiceConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::oauth::introspect_query::IntrospectParams;
+    use crate::domain::oauth::{errors::OAuthErrorType, introspect_query::IntrospectParams};
     use crate::test_helper::*;
     use headless_lms_models::{
         library::oauth::{GrantTypeName, generate_access_token, token_digest_sha256},
@@ -467,9 +463,9 @@ mod tests {
         }
     }
 
-    fn assert_invalid_client(err: ControllerError) {
+    fn assert_invalid_client(err: OAuthError) {
         match err.error_type() {
-            ControllerErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_client"),
+            OAuthErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_client"),
             other => panic!("expected OAuthError invalid_client, got {:?}", other),
         }
     }

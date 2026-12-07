@@ -1,4 +1,5 @@
 use crate::domain::exercise_services::token::{invalidate_cached_user, invalidate_cached_users};
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorType, OAuthResult};
 use crate::domain::oauth::oauth_validated::OAuthValidated;
 use crate::domain::oauth::revoke_query::RevokeQuery;
 use crate::prelude::*;
@@ -66,9 +67,8 @@ pub async fn revoke(
     OAuthValidated(form): OAuthValidated<RevokeQuery>,
     app_conf: web::Data<ApplicationConfiguration>,
     cache: web::Data<Cache>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let server_token = skip_authorize();
 
     // Authenticate client
     // RFC 7009 §2.1: "The authorization server responds with HTTP status code 200 if the token
@@ -88,13 +88,13 @@ pub async fn revoke(
             match err.error_type() {
                 // Client not found - return 200 OK per RFC 7009 to prevent enumeration
                 ModelErrorType::RecordNotFound | ModelErrorType::NotFound => {
-                    return server_token.authorized_ok(HttpResponse::Ok().finish());
+                    return Ok(HttpResponse::Ok().finish());
                 }
                 // Database/storage failures - return 5xx per RFC 7009
                 _ => {
                     tracing::error!(err = %err, "OAuth revoke: client lookup failed");
-                    return Err(ControllerError::new(
-                        ControllerErrorType::InternalServerError,
+                    return Err(OAuthError::new(
+                        OAuthErrorType::InternalServerError,
                         "Failed to authenticate client due to storage error".to_string(),
                         Some(err.into()),
                     ));
@@ -125,7 +125,7 @@ pub async fn revoke(
 
     // If client secret is invalid, return 200 OK per RFC 7009 (but don't actually revoke)
     if !client_valid {
-        return server_token.authorized_ok(HttpResponse::Ok().finish());
+        return Ok(HttpResponse::Ok().finish());
     }
 
     // Hash the provided token to get digest
@@ -159,19 +159,19 @@ pub async fn revoke(
     }
 
     // Always return 200 OK per RFC 7009, even if token was not found or already revoked
-    server_token.authorized_ok(HttpResponse::Ok().finish())
+    Ok(HttpResponse::Ok().finish())
 }
 
 /// Classifies a token lookup failure: `Ok(())` for "no such live token", so the caller can try the
 /// other token type, and 5xx for a storage failure (RFC 7009 permits 5xx on genuine backend
 /// failures, but not on an unknown token).
-fn not_found_or_storage_error(err: models::ModelError, what: &str) -> Result<(), ControllerError> {
+fn not_found_or_storage_error(err: models::ModelError, what: &str) -> Result<(), OAuthError> {
     match err.error_type() {
         ModelErrorType::RecordNotFound | ModelErrorType::NotFound => Ok(()),
-        _ => Err(controller_err!(
-            InternalServerError,
+        _ => Err(OAuthError::new(
+            OAuthErrorType::InternalServerError,
             format!("Failed to look up {what} due to storage error"),
-            err
+            Some(err.into()),
         )),
     }
 }
@@ -186,7 +186,7 @@ async fn revoke_access_token_of_client(
     client: &OAuthClient,
     token_hmac_key: &secrecy::SecretString,
     cache: &Cache,
-) -> Result<bool, ControllerError> {
+) -> Result<bool, OAuthError> {
     let digest = token_digest_sha256(form.token.expose_secret(), token_hmac_key);
     match OAuthAccessToken::find_valid(conn, digest).await {
         Ok(access_token) => {
@@ -218,7 +218,7 @@ async fn revoke_refresh_grant_of_client(
     client: &OAuthClient,
     token_hmac_key: &secrecy::SecretString,
     cache: &Cache,
-) -> Result<bool, ControllerError> {
+) -> Result<bool, OAuthError> {
     let digest = token_digest_sha256(form.token.expose_secret(), token_hmac_key);
     match OAuthRefreshTokens::find_valid(conn, digest).await {
         Ok(refresh_token) => {

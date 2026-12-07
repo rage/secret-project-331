@@ -1,8 +1,10 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 
-use crate::domain::error::{ControllerError, PkceFlowError};
-use crate::domain::oauth::helpers::oauth_invalid_request;
+use crate::domain::oauth::{
+    errors::{OAuthError, PkceFlowError},
+    helpers::oauth_invalid_request,
+};
 use headless_lms_models::oauth_client::OAuthClient;
 
 /// Re-export PkceMethod from models (it's used in SQL queries, so must stay in models crate)
@@ -119,7 +121,7 @@ pub fn parse_authorize_pkce(
     code_challenge_method: Option<&str>,
     redirect_uri: &str,
     state: Option<&str>,
-) -> Result<Option<PkceMethod>, ControllerError> {
+) -> Result<Option<PkceMethod>, OAuthError> {
     let pkce_required = client.requires_pkce();
     let parsed = match (code_challenge, code_challenge_method) {
         (Some(ch), Some(method_str)) => {
@@ -196,7 +198,7 @@ pub fn verify_token_pkce(
     stored_challenge: Option<&str>,
     stored_method: Option<PkceMethod>,
     provided_verifier: Option<&str>,
-) -> Result<(), ControllerError> {
+) -> Result<(), OAuthError> {
     match (stored_challenge, stored_method) {
         (Some(stored_chal), Some(method)) => {
             if !client.allows_pkce_method(method) {

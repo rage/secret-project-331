@@ -2,6 +2,7 @@ use crate::domain::oauth::authorize_query::AuthorizeParams;
 use crate::domain::oauth::consent_deny_query::ConsentDenyQuery;
 use crate::domain::oauth::consent_query::ConsentQuery;
 use crate::domain::oauth::consent_response::ConsentResponse;
+use crate::domain::oauth::errors::{OAuthError, OAuthResult};
 use crate::domain::oauth::helpers::{oauth_invalid_request, split_and_validate_scopes};
 use crate::domain::oauth::redirects::{
     build_authorize_qs, error_redirect_url, is_loopback_host, redirect_uri_matches,
@@ -70,9 +71,8 @@ pub async fn get_consent_info(
     pool: web::Data<PgPool>,
     query: web::Query<ConsentInfoQuery>,
     user: AuthUser,
-) -> ControllerResult<web::Json<ConsentInfo>> {
+) -> OAuthResult<web::Json<ConsentInfo>> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
     let client = consent_client(&mut conn, &query.client_id, &query.redirect_uri).await?;
     let granted = OAuthUserClientScopes::find_scopes(&mut conn, user.id, client.id).await?;
     let mut requested: Vec<String> = query.scope.split_whitespace().map(str::to_string).collect();
@@ -94,7 +94,7 @@ pub async fn get_consent_info(
     let is_loopback_redirect = Url::parse(&query.redirect_uri)
         .map(|url| is_loopback_host(&url))
         .unwrap_or(false);
-    token.authorized_ok(web::Json(ConsentInfo {
+    Ok(web::Json(ConsentInfo {
         is_metadata_document_client: client.is_metadata_document_client(),
         client_name: client.client_name,
         client_uri: client.client_uri,
@@ -140,9 +140,8 @@ pub async fn approve_consent(
     pool: web::Data<PgPool>,
     form: web::Json<ConsentQuery>,
     user: AuthUser,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
 
     let client = consent_client(&mut conn, &form.client_id, &form.redirect_uri).await?;
 
@@ -184,7 +183,7 @@ pub async fn approve_consent(
         build_authorize_qs(&approved)
     );
 
-    token.authorized_ok(HttpResponse::Ok().json(ConsentResponse {
+    Ok(HttpResponse::Ok().json(ConsentResponse {
         redirect_uri: location,
     }))
 }
@@ -220,9 +219,8 @@ pub async fn deny_consent(
     pool: web::Data<PgPool>,
     form: web::Json<ConsentDenyQuery>,
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
     consent_client(&mut conn, &form.client_id, &form.redirect_uri).await?;
     let redirect_uri = error_redirect_url(
         &form.redirect_uri,
@@ -232,7 +230,7 @@ pub async fn deny_consent(
         Some(&app_conf.oauth_issuer()),
     )
     .ok_or_else(|| oauth_invalid_request("invalid redirect URI", None, None))?;
-    token.authorized_ok(HttpResponse::Ok().json(ConsentResponse { redirect_uri }))
+    Ok(HttpResponse::Ok().json(ConsentResponse { redirect_uri }))
 }
 
 /// The client a consent request names, provided `redirect_uri` is one of the client's.
@@ -240,7 +238,7 @@ async fn consent_client(
     conn: &mut PgConnection,
     client_id: &str,
     redirect_uri: &str,
-) -> Result<OAuthClient, ControllerError> {
+) -> Result<OAuthClient, OAuthError> {
     let client = OAuthClient::find_by_client_id(conn, client_id).await?;
     if !redirect_uri_matches(&client, redirect_uri) {
         return Err(oauth_invalid_request(

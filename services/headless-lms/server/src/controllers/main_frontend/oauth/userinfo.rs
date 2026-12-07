@@ -1,6 +1,6 @@
-use crate::domain::oauth::dpop::verify_dpop_from_actix;
 use crate::domain::oauth::helpers::oauth_invalid_token;
 use crate::domain::oauth::userinfo_response::UserInfoResponse;
+use crate::domain::oauth::{dpop::verify_dpop_from_actix, errors::OAuthResult};
 use crate::prelude::*;
 use actix_web::{HttpResponse, guard, web};
 use dpop_verifier::DpopError;
@@ -32,9 +32,8 @@ pub async fn user_info(
     pool: web::Data<sqlx::PgPool>,
     req: actix_web::HttpRequest,
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let server_token = skip_authorize();
 
     let auth = req
         .headers()
@@ -130,11 +129,9 @@ pub async fn user_info(
     }
 
     // Best practice: prevent caching
-    server_token.authorized_ok(
-        HttpResponse::Ok()
-            .insert_header(("Cache-Control", "no-store"))
-            .json(res),
-    )
+    Ok(HttpResponse::Ok()
+        .insert_header(("Cache-Control", "no-store"))
+        .json(res))
 }
 
 #[utoipa::path(

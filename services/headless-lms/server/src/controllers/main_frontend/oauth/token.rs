@@ -1,5 +1,5 @@
 use crate::domain::oauth::dpop::verify_dpop_from_actix_for_token;
-use crate::domain::oauth::errors::TokenGrantError;
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode, OAuthResult, TokenGrantError};
 use crate::domain::oauth::helpers::{
     ClientAuthError, authenticate_oauth_client, oauth_error, oauth_invalid_client,
     ok_json_no_cache, scope_has_openid,
@@ -15,7 +15,6 @@ use crate::domain::rate_limit_middleware_builder::{RateLimit, RateLimitConfig};
 use crate::prelude::*;
 use actix_web::{HttpResponse, web};
 use chrono::{Duration, Utc};
-use domain::error::OAuthErrorCode;
 use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_utils::cache::Cache;
 use models::oauth_access_token::TokenType;
@@ -115,9 +114,8 @@ pub async fn token(
     req: actix_web::HttpRequest,
     app_conf: web::Data<ApplicationConfiguration>,
     cache: web::Data<Cache>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let server_token = skip_authorize();
 
     // Rotation gives every new refresh token a fresh lifetime, so it expires after this long
     // without use.
@@ -208,7 +206,7 @@ pub async fn token(
         issue_id_token,
     } = process_token_grant(&mut conn, &cache, request)
         .await
-        .map_err(|e: TokenGrantError| ControllerError::from(e))?;
+        .map_err(|e: TokenGrantError| OAuthError::from(e))?;
 
     let id_token = if issue_id_token && scope_has_openid(&scope_vec) {
         Some(generate_id_token(
@@ -235,7 +233,7 @@ pub async fn token(
         scope: scope_vec.join(" "),
     };
 
-    server_token.authorized_ok(ok_json_no_cache(response))
+    Ok(ok_json_no_cache(response))
 }
 
 pub fn _add_routes(cfg: &mut web::ServiceConfig) {

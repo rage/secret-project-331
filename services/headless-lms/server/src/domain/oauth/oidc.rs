@@ -8,8 +8,8 @@ use rsa::traits::PublicKeyParts;
 use secrecy::ExposeSecret;
 use sha2::{Digest as ShaDigest, Sha256};
 
-use crate::domain::error::ControllerError;
 use crate::domain::oauth::claims::Claims;
+use crate::domain::oauth::errors::OAuthError;
 use crate::domain::oauth::helpers::oauth_server_error;
 use crate::prelude::ApplicationConfiguration;
 
@@ -37,7 +37,7 @@ pub fn generate_id_token(
     expires_at: DateTime<Utc>,
     issuer: &str,
     cfg: &ApplicationConfiguration,
-) -> Result<String, ControllerError> {
+) -> Result<String, OAuthError> {
     let now = Utc::now().timestamp();
     let exp = expires_at.timestamp();
 

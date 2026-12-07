@@ -1,8 +1,8 @@
 use super::helpers::{oauth_error, oauth_invalid_client, oauth_invalid_request};
 use super::oauth_validate::OAuthValidate;
 use super::resource_indicator::ResourceIndicator;
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode};
 use crate::prelude::*;
-use domain::error::OAuthErrorCode;
 use models::library::oauth::GrantTypeName;
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
@@ -31,7 +31,7 @@ pub struct TokenParams {
 impl OAuthValidate for TokenQuery {
     type Output = TokenParams;
 
-    fn validate(&self) -> Result<Self::Output, ControllerError> {
+    fn validate(&self) -> Result<Self::Output, OAuthError> {
         let client_id = self.client_id.as_deref().unwrap_or_default();
 
         if client_id.is_empty() {
@@ -148,17 +148,17 @@ impl TokenGrant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use domain::error::{ControllerError, ControllerErrorType, OAuthErrorCode};
+    use crate::domain::oauth::errors::OAuthErrorType;
     use serde_json::{Value, json};
 
     fn assert_oauth_error(
-        result: Result<TokenParams, ControllerError>,
+        result: Result<TokenParams, OAuthError>,
         expected_error: OAuthErrorCode,
         expected_description: &str,
     ) {
         match result {
             Err(err) => match err.error_type() {
-                ControllerErrorType::OAuthError(data) => {
+                OAuthErrorType::OAuthError(data) => {
                     assert_eq!(data.error, expected_error.as_str());
                     assert_eq!(data.error_description, expected_description);
                 }

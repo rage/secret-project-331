@@ -8,6 +8,7 @@
 //! The DB-touching core of each handler lives in a free function, as in `token.rs` /
 //! `token_service.rs`, so it can be unit-tested without actix extractors.
 
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorType, OAuthResult};
 use crate::domain::oauth::helpers::{
     oauth_invalid_client, oauth_invalid_scope, oauth_unauthorized_client, split_and_validate_scopes,
 };
@@ -117,11 +118,12 @@ fn normalize_user_code(input: &str) -> String {
     }
 }
 
-/// A `ControllerError` for a `user_code` that has no still-pending grant.
-fn device_code_not_found() -> ControllerError {
-    controller_err!(
-        NotFound,
-        "no pending device authorization for this user_code".to_string()
+/// A `OAuthError` for a `user_code` that has no still-pending grant.
+fn device_code_not_found() -> OAuthError {
+    OAuthError::new(
+        OAuthErrorType::NotFound,
+        "no pending device authorization for this user_code".to_string(),
+        None,
     )
 }
 
@@ -131,7 +133,7 @@ fn device_code_not_found() -> ControllerError {
 fn resolve_device_scopes(
     client: &OAuthClient,
     scope: Option<&str>,
-) -> Result<Vec<String>, ControllerError> {
+) -> Result<Vec<String>, OAuthError> {
     match scope {
         Some(s) if s.split_whitespace().next().is_some() => {
             split_and_validate_scopes(s, &client.scopes)
@@ -168,7 +170,7 @@ async fn insert_device_code_retrying_user_code(
     scopes: &[String],
     expires_at: chrono::DateTime<Utc>,
     mut next_user_code: impl FnMut() -> String,
-) -> Result<String, ControllerError> {
+) -> Result<String, OAuthError> {
     let mut last_err = None;
     for _ in 0..DEVICE_USER_CODE_MAX_ATTEMPTS {
         let user_code = next_user_code();
@@ -215,7 +217,7 @@ async fn create_device_authorization(
     form: &DeviceAuthorizationForm,
     token_hmac_key: &SecretString,
     base_url: &str,
-) -> Result<DeviceAuthorizationResponse, ControllerError> {
+) -> Result<DeviceAuthorizationResponse, OAuthError> {
     let client = OAuthClient::find_by_client_id(conn, &form.client_id)
         .await
         .map_err(|e| {
@@ -274,7 +276,7 @@ async fn create_device_authorization(
 async fn load_device_verification_info(
     conn: &mut PgConnection,
     user_code: &str,
-) -> Result<DeviceVerificationInfo, ControllerError> {
+) -> Result<DeviceVerificationInfo, OAuthError> {
     let device = OAuthDeviceCode::find_pending_by_user_code(conn, user_code)
         .await
         .map_err(|_| device_code_not_found())?;
@@ -293,7 +295,7 @@ async fn approve_device(
     conn: &mut PgConnection,
     user_code: &str,
     user_id: Uuid,
-) -> Result<(), ControllerError> {
+) -> Result<(), OAuthError> {
     // Look up the pending grant first so we know which client + scopes to
     // record consent for.
     let device = OAuthDeviceCode::find_pending_by_user_code(conn, user_code)
@@ -311,7 +313,7 @@ async fn approve_device(
 }
 
 /// Core of `POST /device_verification/deny`.
-async fn deny_device(conn: &mut PgConnection, user_code: &str) -> Result<(), ControllerError> {
+async fn deny_device(conn: &mut PgConnection, user_code: &str) -> Result<(), OAuthError> {
     OAuthDeviceCode::deny(conn, user_code)
         .await
         .map_err(|_| device_code_not_found())?;
@@ -371,9 +373,8 @@ pub async fn device_authorization(
     pool: web::Data<PgPool>,
     form: web::Form<DeviceAuthorizationForm>,
     app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let server_token = skip_authorize();
 
     tracing::Span::current().record("client_id", &form.client_id);
 
@@ -381,7 +382,7 @@ pub async fn device_authorization(
     let response =
         create_device_authorization(&mut conn, &form, token_hmac_key, &app_conf.base_url).await?;
 
-    server_token.authorized_ok(HttpResponse::Ok().json(response))
+    Ok(HttpResponse::Ok().json(response))
 }
 
 /// Handles `GET /device_verification` — render data for the browser consent page.
@@ -409,15 +410,14 @@ pub async fn device_verification(
     pool: web::Data<PgPool>,
     query: web::Query<DeviceVerificationQuery>,
     user: AuthUser,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
     let _ = user; // session presence is the authorization; any signed-in user may view.
 
     let normalized = normalize_user_code(&query.user_code);
     let info = load_device_verification_info(&mut conn, &normalized).await?;
 
-    token.authorized_ok(HttpResponse::Ok().json(info))
+    Ok(HttpResponse::Ok().json(info))
 }
 
 /// Handles `POST /device_verification/approve`.
@@ -442,14 +442,13 @@ pub async fn approve_device_verification(
     pool: web::Data<PgPool>,
     body: web::Json<DeviceDecisionBody>,
     user: AuthUser,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
 
     let normalized = normalize_user_code(&body.user_code);
     approve_device(&mut conn, &normalized, user.id).await?;
 
-    token.authorized_ok(HttpResponse::Ok().json(DeviceDecisionResponse {
+    Ok(HttpResponse::Ok().json(DeviceDecisionResponse {
         status: "approved".to_string(),
     }))
 }
@@ -474,15 +473,14 @@ pub async fn deny_device_verification(
     pool: web::Data<PgPool>,
     body: web::Json<DeviceDecisionBody>,
     user: AuthUser,
-) -> ControllerResult<HttpResponse> {
+) -> OAuthResult<HttpResponse> {
     let mut conn = pool.acquire().await?;
-    let token = skip_authorize();
     let _ = user; // any signed-in user with the code may deny it.
 
     let normalized = normalize_user_code(&body.user_code);
     deny_device(&mut conn, &normalized).await?;
 
-    token.authorized_ok(HttpResponse::Ok().json(DeviceDecisionResponse {
+    Ok(HttpResponse::Ok().json(DeviceDecisionResponse {
         status: "denied".to_string(),
     }))
 }
@@ -526,6 +524,7 @@ pub fn _add_routes(cfg: &mut web::ServiceConfig) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::domain::oauth::errors::OAuthErrorType;
     use crate::test_helper::*;
     use headless_lms_models::library::oauth::GrantTypeName;
     use headless_lms_models::library::oauth::pkce::PkceMethod;
@@ -660,7 +659,7 @@ mod tests {
         .await
         .expect_err("unknown client should fail");
         match err.error_type() {
-            ControllerErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_client"),
+            OAuthErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_client"),
             other => panic!("expected OAuthError invalid_client, got {:?}", other),
         }
     }
@@ -683,7 +682,7 @@ mod tests {
         .await
         .expect_err("client without device_code grant should fail");
         match err.error_type() {
-            ControllerErrorType::OAuthError(data) => assert_eq!(data.error, "unauthorized_client"),
+            OAuthErrorType::OAuthError(data) => assert_eq!(data.error, "unauthorized_client"),
             other => panic!("expected OAuthError unauthorized_client, got {:?}", other),
         }
     }
@@ -709,7 +708,7 @@ mod tests {
         .await
         .expect_err("scope outside the client's registered set should fail");
         match err.error_type() {
-            ControllerErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_scope"),
+            OAuthErrorType::OAuthError(data) => assert_eq!(data.error, "invalid_scope"),
             other => panic!("expected OAuthError invalid_scope, got {:?}", other),
         }
     }
@@ -720,7 +719,7 @@ mod tests {
         let err = load_device_verification_info(tx.as_mut(), "ZZZZ-ZZZZ")
             .await
             .expect_err("unknown user_code should be not found");
-        assert!(matches!(err.error_type(), ControllerErrorType::NotFound));
+        assert!(matches!(err.error_type(), OAuthErrorType::NotFound));
     }
 
     #[actix_web::test]
@@ -756,12 +755,12 @@ mod tests {
         let err = load_device_verification_info(tx.as_mut(), &res.user_code)
             .await
             .expect_err("approved code is no longer pending");
-        assert!(matches!(err.error_type(), ControllerErrorType::NotFound));
+        assert!(matches!(err.error_type(), OAuthErrorType::NotFound));
 
         let err = approve_device(tx.as_mut(), &res.user_code, user)
             .await
             .expect_err("re-approving a non-pending code should fail");
-        assert!(matches!(err.error_type(), ControllerErrorType::NotFound));
+        assert!(matches!(err.error_type(), OAuthErrorType::NotFound));
     }
 
     #[actix_web::test]
@@ -846,7 +845,7 @@ mod tests {
         )
         .await
         .expect_err("exhausting the retries should surface an error");
-        assert!(matches!(err.error_type(), ControllerErrorType::BadRequest));
+        assert!(matches!(err.error_type(), OAuthErrorType::BadRequest));
     }
 
     /// The provisioned `tmc-vscode` client has `require_pkce=true`, forced for public clients,
@@ -944,6 +943,6 @@ mod tests {
         let err = load_device_verification_info(tx.as_mut(), &res.user_code)
             .await
             .expect_err("denied code is not pending");
-        assert!(matches!(err.error_type(), ControllerErrorType::NotFound));
+        assert!(matches!(err.error_type(), OAuthErrorType::NotFound));
     }
 }

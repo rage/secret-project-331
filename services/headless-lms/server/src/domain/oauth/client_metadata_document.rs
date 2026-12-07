@@ -21,7 +21,7 @@ use sqlx::{PgConnection, PgPool};
 use url::Url;
 use uuid::Uuid;
 
-use crate::domain::error::{ControllerError, OAuthErrorCode};
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode};
 use crate::domain::oauth::helpers::{oauth_error, oauth_invalid_request};
 
 /// The registration is re-fetched when the cached copy is older than this.
@@ -71,7 +71,7 @@ struct ClientMetadataDocument {
 pub async fn find_cached_client(
     conn: &mut PgConnection,
     client_id: &str,
-) -> Result<Option<OAuthClient>, ControllerError> {
+) -> Result<Option<OAuthClient>, OAuthError> {
     match OAuthClient::find_by_client_id_optional(conn, client_id).await? {
         Some(cached) if !cached.is_metadata_document_client() => Err(oauth_invalid_request(
             "client_id is registered without a metadata document",
@@ -92,7 +92,7 @@ pub async fn resolve_client(
     pool: &PgPool,
     client_id: &str,
     user_id: Uuid,
-) -> Result<OAuthClient, ControllerError> {
+) -> Result<OAuthClient, OAuthError> {
     let cached = find_cached_client(&mut *pool.acquire().await?, client_id).await?;
     let is_limited = match cached {
         Some(cached) => {

@@ -4,7 +4,7 @@
 # We use the development image as a source
 FROM eu.gcr.io/moocfi-public/project-331-headless-lms-dev-base:latest as source
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 RUN useradd -ms /usr/sbin/nologin user
 

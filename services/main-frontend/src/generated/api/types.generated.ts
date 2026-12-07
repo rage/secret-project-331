@@ -8561,6 +8561,11 @@ export type RiskReason =
       exercise_id: string
     }
   | {
+      code: "teacher_reviews_answer_after_locking_changed"
+      exercise_id: string
+      is_enabled: boolean
+    }
+  | {
       code: "page_with_submissions_removed"
     }
   | {

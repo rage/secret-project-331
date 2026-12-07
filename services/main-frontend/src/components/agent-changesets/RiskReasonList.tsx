@@ -26,6 +26,7 @@ function riskReasonFacts(reason: RiskReason, t: TFunction): TOptions {
     case "opening_moved_later":
       return { opensAt: dateToString(reason.opens_at) }
     case "chapter_locking_toggled":
+    case "teacher_reviews_answer_after_locking_changed":
       return { state: reason.is_enabled ? t("agent-switched-on") : t("agent-switched-off") }
     default:
       return {}
@@ -43,6 +44,10 @@ function riskReasonCopy(reason: RiskReason, t: TFunction): RiskReasonCopy {
     exercise_tasks_changed_with_submissions: {
       change: t("agent-risk-exercise-tasks-changed-with-submissions"),
       consequence: t("agent-risk-exercise-tasks-changed-with-submissions-consequence"),
+    },
+    teacher_reviews_answer_after_locking_changed: {
+      change: t("agent-risk-teacher-reviews-answer-after-locking-changed", facts),
+      consequence: t("agent-risk-teacher-reviews-answer-after-locking-changed-consequence"),
     },
     page_with_submissions_removed: {
       change: t("agent-risk-page-with-submissions-removed"),

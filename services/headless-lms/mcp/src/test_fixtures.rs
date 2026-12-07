@@ -255,6 +255,7 @@ pub fn course() -> CourseState {
         exercises: None,
         exercise_deadlines: Default::default(),
         exercise_task_layouts: Default::default(),
+        exercise_teacher_reviews_answer_after_locking: Default::default(),
     }
 }
 

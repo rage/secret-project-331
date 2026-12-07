@@ -271,16 +271,6 @@ pub fn answered_task_instructions_edited() -> Hint {
     )
 }
 
-/// Review after locking changed on exercises students have already answered.
-pub fn answered_exercises_review_after_locking_changed(count: usize) -> Hint {
-    Hint::new(
-        HintKind::Consequence,
-        format!(
-            "Students have already answered {count} exercise(s) whose review after locking the call changes. The change applies from publishing; answers already waiting for the teacher's review keep waiting."
-        ),
-    )
-}
-
 /// Removed exercises have student submissions.
 pub fn submissions_affected(count: usize) -> Hint {
     Hint::new(

@@ -40,6 +40,9 @@ pub enum RiskReason {
     ExerciseWithSubmissionsRemoved { exercise_id: Uuid },
     /// An exercise on the page that has submissions gets changed tasks or slides.
     ExerciseTasksChangedWithSubmissions { exercise_id: Uuid },
+    /// In a course that locks chapters, an exercise on the page that has submissions, or is open
+    /// while students are enrolled, has its `teacher_reviews_answer_after_locking` turned on or off.
+    TeacherReviewsAnswerAfterLockingChanged { exercise_id: Uuid, is_enabled: bool },
     /// The page is removed, with exercises that have submissions.
     PageWithSubmissionsRemoved,
     /// The chapter is removed, with exercises that have submissions.

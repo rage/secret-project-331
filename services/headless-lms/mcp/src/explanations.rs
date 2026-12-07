@@ -28,6 +28,16 @@ impl From<RiskReason> for ExplainedRiskReason {
                 ),
                 "students' earlier answers may no longer match the tasks and can lose their points",
             ),
+            RiskReason::TeacherReviewsAnswerAfterLockingChanged {
+                exercise_id,
+                is_enabled,
+            } => (
+                format!(
+                    "turns teacher review after locking {} for exercise {exercise_id}, which students have answered or can answer",
+                    if *is_enabled { "on" } else { "off" }
+                ),
+                "changes how new answers get points; answers already waiting for the teacher's review keep waiting",
+            ),
             RiskReason::PageWithSubmissionsRemoved => (
                 "removes the page, which has exercises with submissions".to_string(),
                 "students' answers and points on this page stop counting",

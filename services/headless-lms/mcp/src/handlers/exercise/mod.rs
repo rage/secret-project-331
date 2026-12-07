@@ -16,10 +16,7 @@ use headless_lms_models::library::agent_changesets::course_state::{CourseState, 
 use serde::Serialize;
 use uuid::Uuid;
 
-use headless_lms_models::exercise_slide_submissions;
-
 use crate::access::{connection, open_course};
-use crate::hints::{self, Hint};
 use crate::state::McpState;
 use crate::tools::{RequestContext, ToolError};
 
@@ -73,36 +70,4 @@ impl ExerciseDeadline {
             effective: state.effective_exercise_deadline(exercise_id),
         }
     }
-}
-
-/// The consequence hint for turning review after locking on or off, from `view`'s staged state to
-/// `after`, in exercises students have answered; `None` when there are none.
-pub(super) async fn review_after_locking_hint(
-    state: &McpState,
-    view: &CourseView,
-    after: &CourseState,
-) -> Result<Option<Hint>, ToolError> {
-    let changed: Vec<Uuid> = after
-        .exercises
-        .iter()
-        .flatten()
-        .filter(|(id, record)| {
-            view.staged.exercise(**id).is_some_and(|before| {
-                before.teacher_reviews_answer_after_locking
-                    != record.teacher_reviews_answer_after_locking
-            })
-        })
-        .map(|(id, _)| *id)
-        .collect();
-    if changed.is_empty() {
-        return Ok(None);
-    }
-    let answered = exercise_slide_submissions::get_exercise_ids_with_submissions_by_course_id(
-        &mut *connection(state).await?,
-        view.course.id,
-        &changed,
-    )
-    .await?
-    .len();
-    Ok((answered > 0).then(|| hints::answered_exercises_review_after_locking_changed(answered)))
 }

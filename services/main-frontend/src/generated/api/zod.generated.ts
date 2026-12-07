@@ -6979,6 +6979,11 @@ export const zRiskReason = z.union([
     exercise_id: z.uuid(),
   }),
   z.object({
+    code: z.enum(["teacher_reviews_answer_after_locking_changed"]),
+    exercise_id: z.uuid(),
+    is_enabled: z.boolean(),
+  }),
+  z.object({
     code: z.enum(["page_with_submissions_removed"]),
   }),
   z.object({

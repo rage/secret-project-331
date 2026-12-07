@@ -126,9 +126,10 @@ pub(crate) const READ_ONLY_COURSE_FIELDS: [&str; 6] = [
     "is_test_mode",
     "closed_at",
 ];
-/// Sets [`SettingsResult::all_exercises_teacher_reviews_answer_after_locking`].
-pub(crate) const ALL_EXERCISES_REVIEW_AFTER_LOCKING_PATH: &str =
-    "/course/all_exercises/teacher_reviews_answer_after_locking";
+/// The path under /course that sets
+/// [`SettingsResult::all_exercises_teacher_reviews_answer_after_locking`].
+const ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING: [&str; 2] =
+    ["all_exercises", "teacher_reviews_answer_after_locking"];
 /// Module fields agents may set with this tool; the structure tool renames modules.
 pub(crate) const EDITABLE_MODULE_FIELDS: [&str; 14] = [
     "exam_requirement",
@@ -173,7 +174,7 @@ pub fn apply(
     })
 }
 
-/// The value of a replace at [`ALL_EXERCISES_REVIEW_AFTER_LOCKING_PATH`].
+/// The value of a replace at [`ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING`].
 fn all_exercises_op(op: &Op) -> Result<bool, EditError> {
     match op {
         Op::Replace { value, .. } => boolean(Some(value), "teacher_reviews_answer_after_locking"),
@@ -186,7 +187,7 @@ fn all_exercises_op(op: &Op) -> Result<bool, EditError> {
 
 fn apply_op(
     settings: &mut CourseSettings,
-    all_exercises_reviewed_after_locking: &mut Option<bool>,
+    all_exercises_teacher_reviews_answer_after_locking: &mut Option<bool>,
     op: &Op,
     ids: &mut CreatedIdLog,
 ) -> Result<(), EditError> {
@@ -197,8 +198,8 @@ fn apply_op(
         )
     })?;
     if is_course_root(&segments[0], settings.course.id) {
-        if segments[1..] == ["all_exercises", "teacher_reviews_answer_after_locking"] {
-            *all_exercises_reviewed_after_locking = Some(all_exercises_op(op)?);
+        if segments[1..] == ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING {
+            *all_exercises_teacher_reviews_answer_after_locking = Some(all_exercises_op(op)?);
             return Ok(());
         }
         return course_op(&mut settings.course, op, &segments[1..], ids);
@@ -336,8 +337,9 @@ fn unknown_course_field(path: &str) -> EditError {
         format!("the course has no editable setting \"{path}\""),
     )
     .with_fix(format!(
-        "editable: {}, audiences; {ALL_EXERCISES_REVIEW_AFTER_LOCKING_PATH} sets it on every exercise",
-        EDITABLE_COURSE_FIELDS.join(", ")
+        "editable: {}, audiences; /course/{} sets it on every exercise",
+        EDITABLE_COURSE_FIELDS.join(", "),
+        ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING.join("/")
     ))
 }
 

@@ -197,10 +197,11 @@ impl ToolHandler<McpState> for PatchExercise {
         {
             record.name = name;
         }
-        if let Some(is_reviewed) = args.teacher_reviews_answer_after_locking
+        if let Some(teacher_reviews_answer_after_locking) =
+            args.teacher_reviews_answer_after_locking
             && let Some(record) = after.exercise_mut(exercise_id)
         {
-            record.teacher_reviews_answer_after_locking = is_reviewed;
+            record.teacher_reviews_answer_after_locking = teacher_reviews_answer_after_locking;
         }
         let mut warnings = Vec::new();
         if let Some(deadline) = deadline {
@@ -267,8 +268,6 @@ impl ToolHandler<McpState> for PatchExercise {
             )
             .await?
             .is_empty();
-        let review_after_locking_hint =
-            super::review_after_locking_hint(state, &view, &after).await?;
         let edits_course_default =
             after.course_default_review_config != view.staged.course_default_review_config;
         let deadline_after = deadline.map(|_| ExerciseDeadline::of(&after, exercise_id));
@@ -305,9 +304,6 @@ impl ToolHandler<McpState> for PatchExercise {
         }
         if is_answered {
             result = result.with_hint(hints::answered_task_instructions_edited());
-        }
-        if let Some(hint) = review_after_locking_hint {
-            result = result.with_hint(hint);
         }
         Ok(result.into())
     }

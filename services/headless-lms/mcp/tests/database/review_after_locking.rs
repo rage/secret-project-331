@@ -111,7 +111,7 @@ async fn turning_review_after_locking_off_everywhere_lets_chapters_open_by_point
     assert_eq!(staged["isError"], json!(false), "{staged}");
     let staged = &staged["structuredContent"];
     assert_eq!(
-        staged["review_after_locking_changed_exercise_count"],
+        staged["teacher_reviews_answer_after_locking_changed_exercise_count"],
         json!(2),
         "{staged}"
     );

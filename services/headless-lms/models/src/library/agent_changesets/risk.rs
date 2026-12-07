@@ -145,6 +145,7 @@ pub fn classify(
     classifier.classify_chapters(&pages_losing_submissions);
     classifier.classify_exercise_deadlines();
     classifier.classify_exercise_tasks();
+    classifier.classify_teacher_reviews_answer_after_locking();
     classifier.classify_modules();
     classifier.classify_settings();
     classifier.classify_chapter_requirements();
@@ -306,6 +307,79 @@ impl Classifier<'_> {
         }
     }
 
+    /// Students can answer the live exercise now. `live_exercise_pages` is the live state's
+    /// [`CourseState::exercise_page_ids`].
+    fn exercise_is_open(
+        &self,
+        exercise_id: Uuid,
+        live_exercise_pages: &HashMap<Uuid, Uuid>,
+    ) -> bool {
+        let Some(live_page) = live_exercise_pages
+            .get(&exercise_id)
+            .copied()
+            .or_else(|| {
+                self.live
+                    .exercise(exercise_id)
+                    .map(|exercise| exercise.page_id)
+            })
+            .and_then(|id| self.live.page(id))
+        else {
+            return false;
+        };
+        let chapter_id = self
+            .live
+            .exercise_deadlines
+            .get(&exercise_id)
+            .and_then(|deadline| deadline.chapter_id)
+            .or(live_page.chapter_id);
+        match chapter_id {
+            Some(chapter) => !live_page.hidden && self.chapter_is_open(chapter),
+            None => self.page_is_live(live_page.id),
+        }
+    }
+
+    /// Review after locking of exercises students have answered or can answer, in a course whose
+    /// chapters lock; without chapter locking the setting changes no grading.
+    fn classify_teacher_reviews_answer_after_locking(&mut self) {
+        if !self.live.settings.chapter_locking_enabled {
+            return;
+        }
+        let staged_exercises: BTreeMap<Uuid, Uuid> =
+            self.staged.exercise_page_ids().into_iter().collect();
+        let live_exercise_pages = self.live.exercise_page_ids();
+        for (exercise_id, page) in staged_exercises {
+            let (Some(live), Some(staged)) = (
+                self.live
+                    .exercise_teacher_reviews_answer_after_locking
+                    .get(&exercise_id),
+                self.staged
+                    .exercise_teacher_reviews_answer_after_locking
+                    .get(&exercise_id),
+            ) else {
+                continue;
+            };
+            if live == staged {
+                continue;
+            }
+            let has_activity = self
+                .activity
+                .exercises_with_submissions
+                .contains(&exercise_id)
+                || (self.activity.has_enrolled_students
+                    && self.exercise_is_open(exercise_id, &live_exercise_pages));
+            if has_activity {
+                self.add(
+                    ContentEntityType::Page,
+                    page,
+                    RiskReason::TeacherReviewsAnswerAfterLockingChanged {
+                        exercise_id,
+                        is_enabled: *staged,
+                    },
+                );
+            }
+        }
+    }
+
     /// Own deadlines of exercises students can answer now.
     fn classify_exercise_deadlines(&mut self) {
         let staged_exercises: BTreeMap<Uuid, Uuid> =
@@ -318,23 +392,9 @@ impl Classifier<'_> {
             ) else {
                 continue;
             };
-            let Some(live_page) = live_exercise_pages
-                .get(&exercise_id)
-                .copied()
-                .or_else(|| {
-                    self.live
-                        .exercise(exercise_id)
-                        .map(|exercise| exercise.page_id)
-                })
-                .and_then(|id| self.live.page(id))
-            else {
-                continue;
-            };
-            let is_open = match live_deadline.chapter_id.or(live_page.chapter_id) {
-                Some(chapter) => !live_page.hidden && self.chapter_is_open(chapter),
-                None => self.page_is_live(live_page.id),
-            };
-            if live_deadline.own == staged_deadline.own || !is_open {
+            if live_deadline.own == staged_deadline.own
+                || !self.exercise_is_open(exercise_id, &live_exercise_pages)
+            {
                 continue;
             }
             match (

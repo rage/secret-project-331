@@ -5211,6 +5211,7 @@ export type EntityField =
   | "review_instructions"
   | "exercise_name"
   | "exercise_deadline"
+  | "exercise_teacher_reviews_answer_after_locking"
   | "task_instructions"
   | "review_config"
   | "exercise_tasks"
@@ -8558,6 +8559,11 @@ export type RiskReason =
   | {
       code: "exercise_tasks_changed_with_submissions"
       exercise_id: string
+    }
+  | {
+      code: "teacher_reviews_answer_after_locking_changed"
+      exercise_id: string
+      is_enabled: boolean
     }
   | {
       code: "page_with_submissions_removed"

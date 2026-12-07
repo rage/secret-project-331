@@ -74,6 +74,22 @@ fn validate_module_settings(before: &CourseState, after: &CourseState) -> Result
     Ok(())
 }
 
+/// The exercises on `staged`'s pages whose `teacher_reviews_answer_after_locking` isn't `value`,
+/// with the page holding each.
+fn exercises_with_other_review_after_locking(
+    staged: &CourseState,
+    value: bool,
+) -> HashMap<Uuid, Uuid> {
+    let mut pages = staged.exercise_page_ids();
+    pages.retain(|exercise_id, _| {
+        staged
+            .exercise_teacher_reviews_answer_after_locking
+            .get(exercise_id)
+            .is_some_and(|current| *current != value)
+    });
+    pages
+}
+
 /// Puts each new page of `pairings` (new page id to the page it translates) into the page
 /// language group of the page it translates, which publishing joins. Refuses a page of a course
 /// outside this course's language group, one not published yet, and a group that already has a
@@ -240,8 +256,12 @@ struct StructureSummary<'a> {
 }
 
 #[derive(Serialize)]
-struct CreatedSummary<'a> {
+struct SettingsSummary<'a> {
     created: &'a [CreatedIds],
+    /// Exercises whose `teacher_reviews_answer_after_locking` the call changed, when it sets it on
+    /// every exercise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    teacher_reviews_answer_after_locking_changed_exercise_count: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -503,16 +523,33 @@ impl ToolHandler<McpState> for PatchCourseSettings {
         args: PatchCourseArgs,
     ) -> Result<ToolOutcome, ToolError> {
         let ops = parse_ops(&args.ops, PatchTarget::CourseSettings)?;
-        let view = open_course(state, ctx, args.course.id()).await?;
+        let mut view = open_course(state, ctx, args.course.id()).await?;
         let ids = RandomIds;
         let result = course_settings::apply(
             &snapshots::settings_document(&view.staged, &view.course),
             &ops,
             &ids,
         )?;
+        let all_exercises_teacher_reviews_answer_after_locking =
+            result.all_exercises_teacher_reviews_answer_after_locking;
+        let changed_exercises = all_exercises_teacher_reviews_answer_after_locking
+            .map(|value| exercises_with_other_review_after_locking(&view.staged, value))
+            .unwrap_or_default();
+        if !changed_exercises.is_empty() {
+            let pages: Vec<Uuid> = changed_exercises.values().copied().collect();
+            view.load_exercises_on_pages(&mut *connection(state).await?, &pages)
+                .await?;
+        }
         let mut after = view.staged.clone();
         snapshots::apply_settings(&mut after, &result.settings);
         validate_module_settings(&view.staged, &after)?;
+        if let Some(value) = all_exercises_teacher_reviews_answer_after_locking {
+            for exercise_id in changed_exercises.keys() {
+                if let Some(record) = after.exercise_mut(*exercise_id) {
+                    record.teacher_reviews_answer_after_locking = value;
+                }
+            }
+        }
         let report = staging::commit(
             state,
             ctx,
@@ -526,8 +563,11 @@ impl ToolHandler<McpState> for PatchCourseSettings {
         )
         .await?;
         Ok(report
-            .into_result(&CreatedSummary {
+            .into_result(&SettingsSummary {
                 created: &result.created,
+                teacher_reviews_answer_after_locking_changed_exercise_count:
+                    all_exercises_teacher_reviews_answer_after_locking
+                        .map(|_| changed_exercises.len()),
             })
             .into())
     }

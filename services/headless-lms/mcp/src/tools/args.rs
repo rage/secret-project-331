@@ -163,6 +163,8 @@ pub struct PatchExerciseArgs {
     #[schemars(with = "Option<Vec<PatchOp>>")]
     pub ops: Option<Vec<Value>>,
     pub review_config: Option<ReviewConfigChoice>,
+    /// In a chapter-locking course, answers get points only after the teacher reviews them once the chapter is locked. Can't be on in a chapter that needs points.
+    pub teacher_reviews_answer_after_locking: Option<bool>,
     #[serde(default)]
     pub dry_run: bool,
 }

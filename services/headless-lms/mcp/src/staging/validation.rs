@@ -7,8 +7,10 @@ use headless_lms_models::library::agent_changesets::StagedEntity;
 use headless_lms_models::library::agent_changesets::course_state::{CourseState, CourseView};
 use headless_lms_models::library::entity_snapshots::{ContentEntityType, EntitySnapshot};
 use headless_lms_models::{
-    exercises::get_unlock_facts_by_course_id,
-    library::chapter_unlocking::{ChapterUnlockSettings, UnlockValidationInput},
+    exercises::{ExerciseUnlockFacts, get_unlock_facts_by_course_id},
+    library::chapter_unlocking::{
+        ChapterUnlockRefusal, ChapterUnlockSettings, UnlockValidationInput,
+    },
 };
 use headless_lms_utils::document_schema_processor::{
     GutenbergBlock, blocks_not_allowed_in_top_level_pages,
@@ -300,7 +302,8 @@ fn collect_validation_targets(
 
 /// Refuses a call that changes what opens chapters (locking, the rule, a module's percentage, a
 /// chapter's override, which chapters there are or their exercises' points) into settings students
-/// could not reach, with the rules publishing applies. `writes` are the call's entity writes, whose
+/// could not reach, with the rules publishing applies, and one that writes a page with an exercise
+/// reviewed after locking in a chapter that asks for points. `writes` are the call's entity writes, whose
 /// pages may hold exercise copies not saved yet.
 pub async fn validate_unlock_settings(
     conn: &mut PgConnection,
@@ -321,36 +324,60 @@ pub async fn validate_unlock_settings(
         return Ok(());
     }
     let mut exercises = get_unlock_facts_by_course_id(conn, view.course.id).await?;
-    let staged_pages = view
-        .staged_entities
-        .values()
-        .filter_map(|row| row.after_snapshot.as_ref());
-    let written_pages = writes.iter().filter_map(StagedEntity::after);
-    for page in staged_pages
-        .chain(written_pages)
+    exercises.extend(page_exercises(
+        view.staged_entities
+            .values()
+            .filter_map(|row| row.after_snapshot.as_ref()),
+    ));
+    let written_exercises: Vec<(Uuid, ExerciseUnlockFacts)> =
+        page_exercises(writes.iter().filter_map(StagedEntity::after)).collect();
+    // Publishing refuses these too, as the page save does.
+    let reviewed_on_written_pages: HashSet<Uuid> = written_exercises
+        .iter()
+        .filter(|(_, facts)| facts.teacher_reviews_answer_after_locking)
+        .map(|(id, _)| *id)
+        .collect();
+    exercises.extend(written_exercises);
+    if ChapterUnlockSettings::of_state(&view.staged, &exercises)
+        != ChapterUnlockSettings::of_state(after, &exercises)
+    {
+        return UnlockValidationInput::of_state(after, &exercises)
+            .validate()
+            .map_err(unlock_refusal);
+    }
+    if reviewed_on_written_pages.is_empty() || !after.settings.chapter_locking_enabled {
+        return Ok(());
+    }
+    match UnlockValidationInput::of_state(after, &exercises)
+        .reviewed_exercises_refusal(|id| reviewed_on_written_pages.contains(&id))
+    {
+        Some(refusal) => Err(unlock_refusal(refusal)),
+        None => Ok(()),
+    }
+}
+
+fn unlock_refusal(refusal: ChapterUnlockRefusal) -> ToolError {
+    ToolError::Edit(
+        EditError::new(EditErrorCode::InvalidValue, refusal.message()).with_fix(
+            "set the course's rule, the modules' chapter_unlock_points_percentage and the exercises' review setting so they fit together; settings that depend on each other go in one call",
+        ),
+    )
+}
+
+/// The facts of the exercises in the page snapshots among `snapshots`, by id.
+fn page_exercises<'a>(
+    snapshots: impl Iterator<Item = &'a EntitySnapshot>,
+) -> impl Iterator<Item = (Uuid, ExerciseUnlockFacts)> {
+    snapshots
         .filter_map(|snapshot| match snapshot {
             EntitySnapshot::Page(page) => Some(page),
             _ => None,
         })
-    {
-        exercises.extend(
+        .flat_map(|page| {
             page.exercises
                 .iter()
-                .map(|exercise| (exercise.id, exercise.into())),
-        );
-    }
-    if ChapterUnlockSettings::of_state(&view.staged, &exercises)
-        == ChapterUnlockSettings::of_state(after, &exercises)
-    {
-        return Ok(());
-    }
-    UnlockValidationInput::of_state(after, &exercises).validate().map_err(|refusal| {
-        ToolError::Edit(
-            EditError::new(EditErrorCode::InvalidValue, refusal.message()).with_fix(
-                "set the course's rule, the modules' chapter_unlock_points_percentage and the exercises' review setting so they fit together; settings that depend on each other go in one call",
-            ),
-        )
-    })
+                .map(|exercise| (exercise.id, exercise.into()))
+        })
 }
 
 /// The block types in the trees `staged` changed from `live`, which earlier calls of the

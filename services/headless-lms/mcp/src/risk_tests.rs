@@ -583,3 +583,38 @@ fn exercise_deadline_risk_follows_the_exercises_own_chapter() {
         .is_empty()
     );
 }
+
+#[test]
+fn teacher_review_after_locking_changes_are_risky_only_while_chapters_lock() {
+    let (mut live, with_submissions) = with_exercise_on("ch1-a");
+    live.exercise_teacher_reviews_answer_after_locking
+        .insert(id("ex"), true);
+    live.settings.chapter_locking_enabled = true;
+    let mut staged = live.clone();
+    staged
+        .exercise_teacher_reviews_answer_after_locking
+        .insert(id("ex"), false);
+    let reasons = |live: &CourseState, staged: &CourseState, activity: &StudentActivity| {
+        reasons_of(
+            &classify_now(live, staged, activity),
+            ContentEntityType::Page,
+            "ch1-a",
+        )
+    };
+    let turned_off = vec![RiskReason::TeacherReviewsAnswerAfterLockingChanged {
+        exercise_id: id("ex"),
+        is_enabled: false,
+    }];
+    assert_eq!(reasons(&live, &staged, &with_submissions), turned_off);
+    let enrolled = StudentActivity {
+        has_enrolled_students: true,
+        ..Default::default()
+    };
+    assert_eq!(reasons(&live, &staged, &enrolled), turned_off);
+    assert!(reasons(&live, &staged, &StudentActivity::default()).is_empty());
+
+    // Without chapter locking live the setting grades nothing yet, even if the changeset turns
+    // locking on.
+    live.settings.chapter_locking_enabled = false;
+    assert!(reasons(&live, &staged, &with_submissions).is_empty());
+}

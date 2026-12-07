@@ -29011,6 +29011,7 @@
           "review_instructions",
           "exercise_name",
           "exercise_deadline",
+          "exercise_teacher_reviews_answer_after_locking",
           "task_instructions",
           "review_config",
           "exercise_tasks",
@@ -37517,6 +37518,24 @@
               "exercise_id": {
                 "type": "string",
                 "format": "uuid"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "In a course that locks chapters, an exercise on the page that has submissions, or is open\nwhile students are enrolled, has its `teacher_reviews_answer_after_locking` turned on or off.",
+            "required": ["exercise_id", "is_enabled", "code"],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["teacher_reviews_answer_after_locking_changed"]
+              },
+              "exercise_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_enabled": {
+                "type": "boolean"
               }
             }
           },

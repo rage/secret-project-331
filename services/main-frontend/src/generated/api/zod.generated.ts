@@ -3768,6 +3768,7 @@ export const zEntityField = z.enum([
   "review_instructions",
   "exercise_name",
   "exercise_deadline",
+  "exercise_teacher_reviews_answer_after_locking",
   "task_instructions",
   "review_config",
   "exercise_tasks",
@@ -6976,6 +6977,11 @@ export const zRiskReason = z.union([
   z.object({
     code: z.enum(["exercise_tasks_changed_with_submissions"]),
     exercise_id: z.uuid(),
+  }),
+  z.object({
+    code: z.enum(["teacher_reviews_answer_after_locking_changed"]),
+    exercise_id: z.uuid(),
+    is_enabled: z.boolean(),
   }),
   z.object({
     code: z.enum(["page_with_submissions_removed"]),

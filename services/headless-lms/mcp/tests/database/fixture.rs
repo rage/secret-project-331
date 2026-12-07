@@ -671,6 +671,15 @@ impl Fixture {
     }
 }
 
+/// The error message of a tool call's result, which must be an error.
+pub(crate) fn refusal(result: &Value) -> String {
+    assert_eq!(result["isError"], json!(true), "{result}");
+    result["structuredContent"]["error"]["message"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
 pub(crate) fn changeset_id(result: &Value) -> Uuid {
     result["changeset"].as_str().unwrap().parse().unwrap()
 }

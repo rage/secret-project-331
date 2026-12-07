@@ -102,6 +102,9 @@ pub struct ModuleSettings {
 pub struct SettingsResult {
     pub settings: CourseSettings,
     pub created: Vec<CreatedIds>,
+    /// The review after locking to give every exercise of the course, which the settings
+    /// document doesn't hold; `None` leaves the exercises as they are.
+    pub all_exercises_teacher_reviews_answer_after_locking: Option<bool>,
 }
 
 /// Course fields agents may set.
@@ -123,6 +126,8 @@ pub(crate) const READ_ONLY_COURSE_FIELDS: [&str; 6] = [
     "is_test_mode",
     "closed_at",
 ];
+const ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING: [&str; 2] =
+    ["all_exercises", "teacher_reviews_answer_after_locking"];
 /// Module fields agents may set with this tool; the structure tool renames modules.
 pub(crate) const EDITABLE_MODULE_FIELDS: [&str; 14] = [
     "exam_requirement",
@@ -149,13 +154,37 @@ pub fn apply(
 ) -> Result<SettingsResult, EditError> {
     let mut settings = doc.clone();
     let mut ids = CreatedIdLog::new(ids);
+    let mut all_exercises_teacher_reviews_answer_after_locking = None;
     for (index, op) in ops.iter().enumerate() {
         ids.set_op(index);
+        if let Some(value) = all_exercises_value(op, settings.course.id) {
+            all_exercises_teacher_reviews_answer_after_locking =
+                Some(value.map_err(|e| e.at_op(index))?);
+            continue;
+        }
         apply_op(&mut settings, op, &mut ids).map_err(|e| e.at_op(index))?;
     }
     Ok(SettingsResult {
         settings,
         created: ids.into_created(),
+        all_exercises_teacher_reviews_answer_after_locking,
+    })
+}
+
+/// The value of `op` when it sets every exercise's review after locking; `None` for other ops.
+fn all_exercises_value(op: &Op, course_id: Uuid) -> Option<Result<bool, EditError>> {
+    let segments = split_path(op.path())?;
+    if !is_course_root(&segments[0], course_id)
+        || segments[1..] != ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING
+    {
+        return None;
+    }
+    Some(match op {
+        Op::Replace { value, .. } => boolean(Some(value), "teacher_reviews_answer_after_locking"),
+        _ => Err(EditError::new(
+            EditErrorCode::InvalidOp,
+            "every exercise's teacher_reviews_answer_after_locking is set with replace",
+        )),
     })
 }
 
@@ -306,8 +335,9 @@ fn unknown_course_field(path: &str) -> EditError {
         format!("the course has no editable setting \"{path}\""),
     )
     .with_fix(format!(
-        "editable: {}, audiences",
-        EDITABLE_COURSE_FIELDS.join(", ")
+        "editable: {}, audiences; /course/{} sets review after locking in every exercise",
+        EDITABLE_COURSE_FIELDS.join(", "),
+        ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING.join("/")
     ))
 }
 
@@ -664,6 +694,32 @@ mod tests {
             course.base_module_completion_requires_n_submodule_completions,
             2
         );
+    }
+
+    #[test]
+    fn review_after_locking_of_every_exercise_is_set_with_replace() {
+        let result = run(json!([
+            {"op":"replace","path":"/course/all_exercises/teacher_reviews_answer_after_locking","value":false},
+        ]))
+        .unwrap();
+        assert_eq!(
+            result.all_exercises_teacher_reviews_answer_after_locking,
+            Some(false)
+        );
+        assert_eq!(result.settings, sample());
+        assert_eq!(
+            run(json!([{"op":"replace","path":"/course/is_unlisted","value":true}]))
+                .unwrap()
+                .all_exercises_teacher_reviews_answer_after_locking,
+            None
+        );
+        for invalid in [
+            json!([{"op":"replace","path":"/course/all_exercises/teacher_reviews_answer_after_locking","value":"no"}]),
+            json!([{"op":"remove","path":"/course/all_exercises/teacher_reviews_answer_after_locking"}]),
+            json!([{"op":"replace","path":"/course/all_exercises","value":false}]),
+        ] {
+            assert!(run(invalid.clone()).is_err(), "{invalid}");
+        }
     }
 
     #[test]

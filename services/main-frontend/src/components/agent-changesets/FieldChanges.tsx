@@ -86,6 +86,9 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     review_instructions: t("agent-field-review-instructions"),
     exercise_name: t("agent-field-exercise-name"),
     exercise_deadline: t("agent-field-exercise-deadline"),
+    exercise_teacher_reviews_answer_after_locking: t(
+      "agent-field-exercise-teacher-reviews-answer-after-locking",
+    ),
     task_instructions: t("agent-field-task-instructions"),
     review_config: t("agent-field-review-config"),
     exercise_tasks: t("agent-field-exercise-tasks"),

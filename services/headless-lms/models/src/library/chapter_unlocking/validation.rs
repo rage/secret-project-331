@@ -212,6 +212,22 @@ ORDER BY cm.order_number,
         conflicts
     }
 
+    /// The refusal of a save that gives the exercises `is_saved` holds for review after locking,
+    /// when some of them are in a chapter that asks for points.
+    pub fn reviewed_exercises_refusal(
+        &self,
+        is_saved: impl Fn(Uuid) -> bool,
+    ) -> Option<ChapterUnlockRefusal> {
+        let conflicts: Vec<_> = self
+            .reviewed_exercise_conflicts()
+            .into_iter()
+            .filter(|conflict| is_saved(conflict.exercise_id))
+            .collect();
+        (!conflicts.is_empty()).then_some(ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(
+            conflicts,
+        ))
+    }
+
     /// The names of the modules that, in a course opening chapters by points, have a chapter
     /// worth points with no requirement from either the chapter or the module.
     fn modules_without_unlock_percentage(&self) -> Vec<Option<String>> {
@@ -255,6 +271,25 @@ ORDER BY cm.order_number,
             ));
         }
         Ok(())
+    }
+}
+
+/// Refuses the saved course when one of `exercise_ids`, exercises a save gives review after
+/// locking, is in a chapter that asks for points.
+pub async fn refuse_reviewed_exercises_in_points_chapters(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    exercise_ids: &[Uuid],
+) -> ModelResult<()> {
+    if exercise_ids.is_empty() {
+        return Ok(());
+    }
+    match UnlockValidationInput::load(conn, course_id)
+        .await?
+        .reviewed_exercises_refusal(|id| exercise_ids.contains(&id))
+    {
+        Some(refusal) => Err(refusal.into()),
+        None => Ok(()),
     }
 }
 

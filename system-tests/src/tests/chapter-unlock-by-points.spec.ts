@@ -109,7 +109,7 @@ async function reviewAnswer(student: Page, { isFirst }: { isFirst: boolean }) {
 async function setStudentChapterStatus(
   page: Page,
   chapterId: string,
-  status: "Unlocked" | "Completed and locked",
+  status: "Unlocked" | "Not unlocked yet",
 ) {
   await page.goto(
     `http://project-331.local/manage/courses/${POINTS_COURSE_ID}/user-status-summary/${STUDENT1_USER_ID}`,
@@ -193,9 +193,9 @@ test.describe("Chapters that open by points", () => {
     })
 
     await test.step("The teacher closes chapter 2", async () => {
-      await setStudentChapterStatus(teacher, chapter2Id, "Completed and locked")
+      await setStudentChapterStatus(teacher, chapter2Id, "Not unlocked yet")
       await expect(teacher.getByTestId(`teacher-chapter-lock-status-${chapter2Id}`)).toContainText(
-        "Completed and locked",
+        "Not unlocked yet",
       )
     })
 

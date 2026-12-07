@@ -12,7 +12,7 @@ const NUMBER_SEPARATOR = ":"
 const DARK = baseTheme.colors.gray[800]
 const WHITE = baseTheme.colors.clear[50]
 
-export interface ChapterCardHeadingProps {
+interface ChapterCardHeadingProps {
   chapterNumber: number
   title: string
   /** Without it the title is plain text. */

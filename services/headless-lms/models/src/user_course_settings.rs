@@ -58,7 +58,7 @@ RETURNING *;
         let _ = user_chapter_locking_statuses::get_or_init_all_for_course(
             &mut *conn,
             course_instance_enrollment.user_id,
-            course_instance_enrollment.course_id,
+            &course,
         )
         .await?;
     }

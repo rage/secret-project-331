@@ -1,7 +1,7 @@
 //! Rules for students' actions on chapters that answer with HTTP errors.
 
 use headless_lms_models::{
-    chapters::{self, ChapterLockRefusal},
+    chapters::{self, ChapterLockRefusal, DatabaseChapter},
     courses::Course,
     errors::MessageKey,
 };
@@ -16,9 +16,9 @@ pub async fn ensure_chapter_can_be_locked(
     conn: &mut PgConnection,
     course: &Course,
     user_id: Uuid,
-    chapter_id: Uuid,
+    chapter: &DatabaseChapter,
 ) -> Result<(), ControllerError> {
-    match chapters::get_chapter_lock_refusal(conn, course, user_id, chapter_id).await? {
+    match chapters::get_chapter_lock_refusal(conn, course, user_id, chapter).await? {
         None => Ok(()),
         Some(refusal @ ChapterLockRefusal::OpensByPoints) => {
             Err(controller_err!(BadRequest, refusal.message()))

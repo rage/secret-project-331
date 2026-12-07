@@ -12,9 +12,9 @@ import type {
 import StudiesCourseCard from "../StudiesCourseCard"
 
 // The per-chapter rows' own data is covered in StudiesChapterProgress.a11y.test.tsx.
-jest.mock("@/hooks/course-material/useUserCourseProgress", () => ({
-  ...jest.requireActual("@/hooks/course-material/useUserCourseProgress"),
-  useUserCourseProgress: () => ({ data: undefined }),
+jest.mock("@/hooks/course-material/useOwnCourseProgress", () => ({
+  ...jest.requireActual("@/hooks/course-material/useOwnCourseProgress"),
+  useOwnCourseProgress: () => ({ data: undefined }),
 }))
 jest.mock("@/hooks/course-material/useUserChapterLocks", () => ({
   ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
 import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
-import { chapterStandingsById } from "@/hooks/course-material/useUserCourseProgress"
+import { chapterStandingsById } from "@/hooks/course-material/useOwnCourseProgress"
 
 import CourseModuleProgressBars from "./CourseModuleProgressBars"
 import TempAccordionItem from "./TempAccordionItem"

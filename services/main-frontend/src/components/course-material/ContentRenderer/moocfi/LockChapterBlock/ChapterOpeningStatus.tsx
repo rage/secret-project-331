@@ -2,13 +2,13 @@
 
 import { css } from "@emotion/css"
 import { useAtomValue } from "jotai"
-import React from "react"
+import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
   chapterStandingsById,
-  useUserCourseProgress,
-} from "@/hooks/course-material/useUserCourseProgress"
+  useOwnCourseProgress,
+} from "@/hooks/course-material/useOwnCourseProgress"
 import { baseTheme, primaryFont } from "@/shared-module/common/styles"
 import { courseMaterialAtom } from "@/state/course-material"
 
@@ -27,9 +27,13 @@ const textCss = css`
 const ChapterOpeningStatus: React.FC<{ chapterId: string }> = ({ chapterId }) => {
   const { t } = useTranslation()
   const courseMaterialState = useAtomValue(courseMaterialAtom)
-  const getUserCourseProgress = useUserCourseProgress(courseMaterialState.instance?.id)
+  const getUserCourseProgress = useOwnCourseProgress(courseMaterialState.instance?.id)
 
-  const chapter = chapterStandingsById(getUserCourseProgress.data).get(chapterId)?.chapter
+  const standings = useMemo(
+    () => chapterStandingsById(getUserCourseProgress.data),
+    [getUserCourseProgress.data],
+  )
+  const chapter = standings.get(chapterId)?.chapter
   if (
     !chapter ||
     (chapter.unlock_points_required ?? null) === null ||

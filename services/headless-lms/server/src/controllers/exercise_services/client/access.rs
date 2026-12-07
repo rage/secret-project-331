@@ -199,17 +199,23 @@ pub(super) async fn authorize_course_access(
 
 /// The user's chapter locking status, and why a chapter takes no submissions, by chapter id; empty
 /// when the course does not lock chapters. A newcomer's first chapters read as unlocked, as in the
-/// course material, without storing anything.
+/// course material, without storing anything. `chapters`, when given, must be every chapter of the
+/// course; otherwise they are loaded.
 pub(super) async fn chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     course: &models::courses::Course,
+    chapters: Option<&[&DatabaseChapter]>,
 ) -> ModelResult<HashMap<Uuid, ChapterLocking>> {
-    Ok(
-        models::user_chapter_locking_statuses::get_or_derive_all_with_locks_for_course(
-            conn, user_id, course,
-        )
-        .await?
+    use models::user_chapter_locking_statuses as statuses;
+    let derived = match chapters {
+        Some(chapters) => {
+            statuses::get_or_derive_all_with_locks_for_chapters(conn, user_id, course, chapters)
+                .await?
+        }
+        None => statuses::get_or_derive_all_with_locks_for_course(conn, user_id, course).await?,
+    };
+    Ok(derived
         .into_iter()
         .map(|(chapter_id, derived)| {
             (
@@ -220,8 +226,7 @@ pub(super) async fn chapter_locking(
                 },
             )
         })
-        .collect(),
-    )
+        .collect())
 }
 
 /// One chapter's [`chapter_locking`], in the client API's form.

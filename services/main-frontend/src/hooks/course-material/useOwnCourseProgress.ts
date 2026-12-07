@@ -18,7 +18,7 @@ import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOpt
  * standing and requirements. Shared by every block on the page, so one request serves them all.
  * `isNeeded: false` skips the request for callers that only need it in some courses.
  */
-export const useUserCourseProgress = (
+export const useOwnCourseProgress = (
   courseInstanceId: string | null | undefined,
   isNeeded = true,
 ) => {

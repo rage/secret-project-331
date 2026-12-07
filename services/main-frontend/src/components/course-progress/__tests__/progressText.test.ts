@@ -265,6 +265,29 @@ describe("describeChapterRow", () => {
     expect(chapterAvailability(upcoming, "closed", now)).toBe("closed")
     expect(chapterAvailability(upcoming, "locked", now)).toBe("locked")
     const [note] = describeChapterRow(upcoming, "notOpen", null, false, enT, "en").notes
-    expect(note?.text).toMatch(/^Not open yet\. Opens on December 24, 2026/)
+    expect(note?.text).toMatch(
+      /^Not open yet\. Opens on 2026-12-24 \d{2}:\d{2}:\d{2} UTC[+-]\d{2}:\d{2}/,
+    )
+  })
+
+  describe("a chapter that is not open", () => {
+    beforeEach(() => {
+      jest.useFakeTimers().setSystemTime(new Date("2026-12-01T12:00:00Z"))
+    })
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    it("does not give a past opening time", () => {
+      const past = { ...perChapter, opens_at: "2026-11-01T10:00:00Z", pending_review_count: 0 }
+      const [note] = describeChapterRow(past, "notOpen", null, false, enT, "en").notes
+      expect(note?.text).toBe("Not open yet.")
+    })
+
+    it("gives no opening time when there is none", () => {
+      const undated = { ...perChapter, opens_at: null, pending_review_count: 0 }
+      const [note] = describeChapterRow(undated, "notOpen", null, false, enT, "en").notes
+      expect(note?.text).toBe("Not open yet.")
+    })
   })
 })

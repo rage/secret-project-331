@@ -1,10 +1,11 @@
 import type { ParseKeys, TFunction } from "i18next"
 
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
+import { dateToString } from "@/shared-module/common/utils/time"
 import { formatPoints, missingExercises, missingPoints } from "@/utils/completionThresholds"
 import { formatPercent } from "@/utils/percent"
 
-import { describeChapterOpeningShort } from "./chapterOpeningText"
+import { describeChapterOpeningShort, describeGatingPendingReviews } from "./chapterOpeningText"
 
 /**
  * Whether the student can work in a chapter; every value but `open` grays out its bars. `closed`
@@ -67,7 +68,7 @@ export interface ChapterRowNote {
 }
 
 /** Everything a per-chapter course progress row says, so its text and bars cannot disagree. */
-export interface ChapterRowText {
+interface ChapterRowText {
   /** Read after the chapter name: "0.9 more points", "Not open yet". */
   stateText: string
   points: ChapterMeasure
@@ -111,45 +112,25 @@ export function describePointsMeasure(
 ): ChapterMeasure {
   const format = (value: number) => formatPoints(value, locale)
   const required = chapter.score_required ?? null
-  const percentage = chapter.score_required_percentage ?? null
-  const missing = missingPoints(required, chapter.score_given)
-  return {
+  return describeMeasure({
     given: chapter.score_given,
     max: chapter.score_maximum,
-    missingUntil: availability === CHAPTER_AVAILABILITY.OPEN && missing > 0 ? required : null,
-    givenText: format(chapter.score_given),
-    maxText: format(chapter.score_maximum),
-    srText: t("chapter-row-points-sr", {
-      given: format(chapter.score_given),
-      max: format(chapter.score_maximum),
-    }),
-    countSentence: t("chapter-row-points-count", {
-      given: format(chapter.score_given),
-      max: format(chapter.score_maximum),
-      count: chapter.score_maximum,
-    }),
-    requirementSentence:
-      required !== null && percentage !== null
-        ? requirementSentence(
-            t,
-            requiresExam,
-            missing > 0,
-            {
-              missing: format(missing),
-              count: missing,
-              percentage: formatPercent(percentage, locale),
-            },
-            {
-              missing: "chapter-row-points-missing",
-              missingExam: "chapter-row-points-missing-exam",
-            },
-          )
-        : null,
-    missingText:
-      missing > 0
-        ? t("chapter-row-state-points", { missing: format(missing), count: missing })
-        : null,
-  }
+    format,
+    required,
+    percentage: chapter.score_required_percentage ?? null,
+    missing: missingPoints(required, chapter.score_given),
+    availability,
+    requiresExam,
+    t,
+    locale,
+    keys: {
+      sr: "chapter-row-points-sr",
+      count: "chapter-row-points-count",
+      missingRequirement: "chapter-row-points-missing",
+      missingRequirementExam: "chapter-row-points-missing-exam",
+      state: "chapter-row-state-points",
+    },
+  })
 }
 
 /** The chapter's attempted exercises as a row measure; see `describePointsMeasure`. */
@@ -161,37 +142,73 @@ export function describeExercisesMeasure(
   locale: string | undefined,
 ): ChapterMeasure {
   const required = chapter.attempted_required ?? null
-  const percentage = chapter.attempted_required_percentage ?? null
-  const missing = missingExercises(required, chapter.attempted_exercises)
-  return {
+  return describeMeasure({
     given: chapter.attempted_exercises,
     max: chapter.total_exercises,
-    missingUntil: availability === CHAPTER_AVAILABILITY.OPEN && missing > 0 ? required : null,
-    givenText: String(chapter.attempted_exercises),
-    maxText: String(chapter.total_exercises),
-    srText: t("chapter-row-exercises-sr", {
-      given: chapter.attempted_exercises,
-      max: chapter.total_exercises,
-    }),
-    countSentence: t("chapter-row-exercises-count", {
-      given: chapter.attempted_exercises,
-      max: chapter.total_exercises,
-      count: chapter.total_exercises,
-    }),
+    format: String,
+    required,
+    percentage: chapter.attempted_required_percentage ?? null,
+    missing: missingExercises(required, chapter.attempted_exercises),
+    availability,
+    requiresExam,
+    t,
+    locale,
+    keys: {
+      sr: "chapter-row-exercises-sr",
+      count: "chapter-row-exercises-count",
+      missingRequirement: "chapter-row-exercises-missing",
+      missingRequirementExam: "chapter-row-exercises-missing-exam",
+      state: "chapter-row-state-exercises",
+    },
+  })
+}
+
+interface MeasureInput {
+  given: number
+  max: number
+  format: (value: number) => string
+  required: number | null
+  percentage: number | null
+  missing: number
+  availability: ChapterAvailability
+  requiresExam: boolean
+  t: TFunction
+  locale: string | undefined
+  keys: {
+    sr: ParseKeys
+    count: ParseKeys
+    missingRequirement: ParseKeys
+    missingRequirementExam: ParseKeys
+    state: ParseKeys
+  }
+}
+
+function describeMeasure(input: MeasureInput): ChapterMeasure {
+  const { given, max, format, required, percentage, missing, t, keys } = input
+  const isMissing = missing > 0
+  return {
+    given,
+    max,
+    missingUntil: input.availability === CHAPTER_AVAILABILITY.OPEN && isMissing ? required : null,
+    givenText: format(given),
+    maxText: format(max),
+    srText: t(keys.sr, { given: format(given), max: format(max) }),
+    countSentence: t(keys.count, { given: format(given), max: format(max), count: max }),
     requirementSentence:
       required !== null && percentage !== null
         ? requirementSentence(
             t,
-            requiresExam,
-            missing > 0,
-            { missing, count: missing, percentage: formatPercent(percentage, locale) },
+            input.requiresExam,
+            isMissing,
             {
-              missing: "chapter-row-exercises-missing",
-              missingExam: "chapter-row-exercises-missing-exam",
+              missing: format(missing),
+              count: missing,
+              percentage: formatPercent(percentage, input.locale),
             },
+            { missing: keys.missingRequirement, missingExam: keys.missingRequirementExam },
           )
         : null,
-    missingText: missing > 0 ? t("chapter-row-state-exercises", { missing, count: missing }) : null,
+    missingText: isMissing ? t(keys.state, { missing: format(missing), count: missing }) : null,
   }
 }
 
@@ -263,25 +280,17 @@ function describeOpening(
   locale: string | undefined,
 ): string[] {
   if (gating) {
-    const pending =
-      gating.pending_review_count > 0
-        ? [
-            t("chapter-row-gating-pending-reviews", {
-              count: gating.pending_review_count,
-              number: gating.chapter_number,
-            }),
-          ]
-        : []
-    return [describeChapterOpeningShort(gating, t, locale), ...pending]
+    return [
+      describeChapterOpeningShort(gating, t, locale),
+      ...describeGatingPendingReviews(gating, t, "chapter-row-gating-pending-reviews"),
+    ]
   }
   const opensAt = chapter.opens_at ?? null
-  if (opensAt === null) {
+  // Without a gating chapter the rule that holds it back is unknown here, so name only a future date.
+  if (opensAt === null || new Date(opensAt).getTime() <= Date.now()) {
     return []
   }
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeStyle: "short" }).format(
-    new Date(opensAt),
-  )
-  return [t("chapter-row-opens-on", { date })]
+  return [t("chapter-row-opens-on", { date: dateToString(opensAt) })]
 }
 
 function describeRowState(

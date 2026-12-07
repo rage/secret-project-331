@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next"
 
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
-import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
+import type { ChapterStanding } from "@/hooks/course-material/useOwnCourseProgress"
 import { formatPoints } from "@/utils/completionThresholds"
 
 import {
@@ -14,7 +14,7 @@ import {
 import { hasChapterRequirement } from "./progressText"
 
 /** A chapter card's points pill. */
-export interface ChapterCardPoints {
+interface ChapterCardPoints {
   /** The visible "7.5 / 12", which screen readers skip for `label`. */
   givenText: string
   maxText: string
@@ -32,7 +32,7 @@ export interface ChapterCardText {
 }
 
 /** What `describeChapterCard` describes; `standing` is `null` for a chapter without exercises. */
-export interface ChapterCardInput {
+interface ChapterCardInput {
   chapter: { opens_at?: string | null }
   standing: ChapterStanding | null
   availability: ChapterAvailability

@@ -5,7 +5,7 @@ import { useContext } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
-import { useUserCourseProgress } from "@/hooks/course-material/useUserCourseProgress"
+import { useOwnCourseProgress } from "@/hooks/course-material/useOwnCourseProgress"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Infobox, LoadingRegion, QueryResult } from "@/shared-module/components"
@@ -19,7 +19,7 @@ const CourseProgressBlock: React.FC<React.PropsWithChildren<BlockRendererProps<u
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const courseInstanceId = courseMaterialState.instance?.id
   const loginStateContext = useContext(LoginStateContext)
-  const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
+  const getUserCourseProgress = useOwnCourseProgress(courseInstanceId)
   const course = courseMaterialState.course
   const isLockingEnabled = course?.chapter_locking_enabled === true
   const { locksQuery, lockAvailabilityOf } = useChapterAvailability(course?.id, isLockingEnabled)

@@ -13,8 +13,8 @@ import type { MyStudiesCourse, MyStudiesCourseModule } from "@/generated/api/typ
 import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
 import {
   chapterStandingsById,
-  useUserCourseProgress,
-} from "@/hooks/course-material/useUserCourseProgress"
+  useOwnCourseProgress,
+} from "@/hooks/course-material/useOwnCourseProgress"
 import { formatPercent } from "@/utils/percent"
 
 const progressCss = css`
@@ -59,7 +59,7 @@ const StudiesChapterProgress: React.FC<{
   fallback: React.ReactNode
 }> = ({ course, module, fallback }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
-  const progressQuery = useUserCourseProgress(course.current_course_instance_id)
+  const progressQuery = useOwnCourseProgress(course.current_course_instance_id)
   const { locksQuery, lockAvailabilityOf } = useChapterAvailability(
     course.course_id,
     course.chapter_locking_enabled,

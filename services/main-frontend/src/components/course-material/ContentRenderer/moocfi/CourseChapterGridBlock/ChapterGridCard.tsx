@@ -11,10 +11,7 @@ import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRender
 import { getCourseMaterialPageUrlPath } from "@/generated/course-material-api/sdk.generated"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
 import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
-import {
-  type ChapterStanding,
-  gatingChapterOf,
-} from "@/hooks/course-material/useUserCourseProgress"
+import { type ChapterStanding, gatingChapterOf } from "@/hooks/course-material/useOwnCourseProgress"
 import Circle from "@/shared-module/common/img/card-defualt-bg/circle.svg"
 import Cross from "@/shared-module/common/img/card-defualt-bg/cross.svg"
 import DotCircle from "@/shared-module/common/img/card-defualt-bg/dot-circle.svg"
@@ -124,9 +121,10 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
                 chapter,
                 standing: standings.byChapterId.get(chapter.id) ?? null,
                 availability,
-                gating: standings.availability.isGatedByPoints(chapter.id)
-                  ? gatingChapterOf(standings.byChapterId, chapter.id)
-                  : null,
+                gating:
+                  lockAvailability === CHAPTER_AVAILABILITY.NOT_OPEN
+                    ? gatingChapterOf(standings.byChapterId, chapter.id)
+                    : null,
                 showsPoints: open || previewable,
               },
               t,

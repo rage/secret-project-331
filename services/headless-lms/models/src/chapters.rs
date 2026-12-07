@@ -245,17 +245,12 @@ pub fn validate_percentage_overrides(
             completion_points_percentage_override,
         ),
     ] {
-        if percentage
-            .is_some_and(|p| !course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE.contains(&p))
-        {
-            return Err(model_err!(
-                InvalidRequest,
-                format!(
-                    "{field} must be between {} and {}.",
-                    course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE.start(),
-                    course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE.end()
-                )
-            ));
+        if let Some(percentage) = percentage {
+            course_modules::check_percentage(
+                field,
+                percentage,
+                &course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE,
+            )?;
         }
     }
     Ok(())
@@ -1041,12 +1036,12 @@ pub struct ChapterLockPreview {
 
 pub async fn get_chapter_lock_preview(
     conn: &mut PgConnection,
-    chapter_id: Uuid,
+    chapter: &DatabaseChapter,
     user_id: Uuid,
-    course_id: Uuid,
 ) -> ModelResult<ChapterLockPreview> {
-    let standing =
-        user_exercise_states::get_user_chapter_standing(conn, user_id, chapter_id).await?;
+    let chapter_id = chapter.id;
+    let course_id = chapter.course_id;
+    let standing = user_exercise_states::get_user_chapter_standing(conn, user_id, chapter).await?;
     let pending_review_count =
         user_exercise_states::count_pending_reviews_by_chapter(conn, user_id, course_id)
             .await?
@@ -1133,13 +1128,12 @@ pub async fn get_chapter_lock_refusal(
     conn: &mut PgConnection,
     course: &courses::Course,
     user_id: Uuid,
-    chapter_id: Uuid,
+    chapter: &DatabaseChapter,
 ) -> ModelResult<Option<ChapterLockRefusal>> {
     if course.chapter_unlock_rule == ChapterUnlockRule::PointsInPrevious {
         return Ok(Some(ChapterLockRefusal::OpensByPoints));
     }
-    let standing =
-        user_exercise_states::get_user_chapter_standing(conn, user_id, chapter_id).await?;
+    let standing = user_exercise_states::get_user_chapter_standing(conn, user_id, chapter).await?;
     Ok(standing.and_then(|standing| {
         let percentage = standing.unlock_points_percentage()?;
         let points_required = standing.unlock_points_required()?;

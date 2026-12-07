@@ -607,9 +607,8 @@ ORDER BY u.user_id,
 pub async fn get_user_chapter_standing(
     conn: &mut PgConnection,
     user_id: Uuid,
-    chapter_id: Uuid,
+    chapter: &chapters::DatabaseChapter,
 ) -> ModelResult<Option<UserChapterStanding>> {
-    let chapter = chapters::get_chapter(conn, chapter_id).await?;
     let standings = get_user_chapter_standings(
         conn,
         &[chapter.course_id],
@@ -617,7 +616,7 @@ pub async fn get_user_chapter_standing(
         Some(chapter.course_module_id),
     )
     .await?;
-    Ok(standings.into_iter().find(|s| s.chapter_id == chapter_id))
+    Ok(standings.into_iter().find(|s| s.chapter_id == chapter.id))
 }
 
 /// `standings` grouped by course module id, keeping their order.

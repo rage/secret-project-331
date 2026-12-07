@@ -51,7 +51,7 @@ export const NEW_MODULE_COMPLETION_SETTINGS: ModuleCompletionSettings = {
 export type ExamLocation = Exclude<ExamRequirement, "none">
 
 /** The settings `completionPolicyOf` and `settingsOfPolicy` translate. */
-export type CompletionPolicySettings = Pick<
+type CompletionPolicySettings = Pick<
   ModuleCompletionSettings,
   | "completion_method"
   | "requirement_scope"

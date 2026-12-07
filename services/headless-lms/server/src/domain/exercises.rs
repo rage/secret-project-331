@@ -346,12 +346,13 @@ fn has_earned_model_solution(
 
 /// Rejects answering, or reviewing, in a chapter the user has not unlocked yet, or has already
 /// locked, on courses that use chapter locking. Every submit, upload and peer or self review route
-/// calls it.
+/// calls it. Decides from the derived statuses and stores nothing.
 pub(crate) async fn enforce_chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: &Exercise,
 ) -> Result<(), ControllerError> {
+    use models::user_chapter_locking_statuses::{ChapterLockingStatus, ChapterStatusWithLock};
     let Some(chapter_id) = exercise.chapter_id else {
         return Ok(());
     };
@@ -363,41 +364,30 @@ pub(crate) async fn enforce_chapter_locking(
     if !course.chapter_locking_enabled {
         return Ok(());
     }
-    let status = models::user_chapter_locking_statuses::get_or_init_status_row(
-        conn,
-        user_id,
-        chapter_id,
-        Some(course_id),
-        Some(true),
-    )
-    .await?;
-    let key = if status.is_none_or(|s| {
-        s.status == models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet
-    }) {
-        MessageKey::ChapterNotUnlockedYet
-    } else if models::user_chapter_locking_statuses::is_chapter_exercises_locked(
-        conn, user_id, chapter_id, course_id,
-    )
-    .await?
-    {
-        MessageKey::ChapterCompletedAndLocked
-    } else {
-        return Ok(());
+    let (status, lock) =
+        match models::user_chapter_locking_statuses::get_or_derive_all_with_locks_for_course(
+            conn, user_id, &course,
+        )
+        .await?
+        .remove(&chapter_id)
+        {
+            Some(ChapterStatusWithLock { lock: None, .. }) => return Ok(()),
+            Some(ChapterStatusWithLock { status, lock }) => (status, lock),
+            None => (ChapterLockingStatus::NotUnlockedYet, None),
+        };
+    let key = match status {
+        ChapterLockingStatus::CompletedAndLocked => MessageKey::ChapterCompletedAndLocked,
+        ChapterLockingStatus::Unlocked | ChapterLockingStatus::NotUnlockedYet => {
+            MessageKey::ChapterNotUnlockedYet
+        }
     };
-    let lock = models::user_chapter_locking_statuses::get_or_derive_all_with_locks_for_course(
-        conn, user_id, &course,
-    )
-    .await?
-    .remove(&chapter_id)
-    .and_then(|derived| derived.lock);
-    Err(controller_err!(Forbidden, chapter_lock_message(lock.as_ref(), &key)).with_message_key(key))
+    Err(controller_err!(Forbidden, chapter_lock_message(lock.as_ref())).with_message_key(key))
 }
 
-/// The submit refusal's text for the chapter's `lock`, as the client API reports it; `key` words it
-/// when none was derived.
+/// The submit refusal's text for the chapter's `lock`, as the client API reports it; `None` for a
+/// chapter missing from the course's derived statuses.
 fn chapter_lock_message(
     lock: Option<&models::user_chapter_locking_statuses::ChapterLock>,
-    key: &MessageKey,
 ) -> String {
     use models::user_chapter_locking_statuses::ChapterLock;
     match lock {
@@ -422,12 +412,10 @@ fn chapter_lock_message(
             "Complete and lock the previous chapters to unlock exercises in this chapter."
                 .to_string()
         }
-        Some(ChapterLock::LockedByStudent) | None
-            if *key == MessageKey::ChapterCompletedAndLocked =>
-        {
+        Some(ChapterLock::LockedByStudent) => {
             "The current chapter is locked, and you can no longer submit exercises.".to_string()
         }
-        Some(ChapterLock::LockedByStudent) | None => "This chapter is not open yet.".to_string(),
+        None => "This chapter is not open yet.".to_string(),
     }
 }
 

@@ -1,4 +1,4 @@
-import type { TFunction } from "i18next"
+import type { ParseKeys, TFunction } from "i18next"
 
 import type {
   ChapterLockPreview,
@@ -43,6 +43,17 @@ export function describeChapterOpeningShort(
     ...openingValues(gating, locale),
     count: gating.score_maximum,
   })
+}
+
+/** The sentence about answers awaiting review in the gating chapter; empty when there are none. */
+export function describeGatingPendingReviews(
+  gating: Pick<ChapterProgress, "pending_review_count" | "chapter_number">,
+  t: TFunction,
+  key: ParseKeys,
+): string[] {
+  return gating.pending_review_count > 0
+    ? [t(key, { count: gating.pending_review_count, number: gating.chapter_number })]
+    : []
 }
 
 /**

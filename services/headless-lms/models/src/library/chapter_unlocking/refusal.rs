@@ -10,8 +10,8 @@ pub enum ChapterUnlockRefusal {
     /// Marking a chapter as done would require points while these exercises are reviewed by the
     /// teacher after locking.
     DoneRequiresPointsWithReviewedExercises(Vec<ChapterUnlockConflict>),
-    /// These saved exercises are reviewed by the teacher after locking in a course whose chapters
-    /// need points to open.
+    /// These saved exercises are reviewed by the teacher after locking in chapters that ask for
+    /// points.
     ReviewedExercisesInPointsCourse(Vec<ChapterUnlockConflict>),
     /// The course opens chapters by points and these modules, by name (`None` for the default
     /// module), have exercises but no points percentage for opening the next chapter.
@@ -31,7 +31,7 @@ impl ChapterUnlockRefusal {
                 list_exercises(conflicts)
             ),
             Self::ReviewedExercisesInPointsCourse(conflicts) => format!(
-                "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
+                "These exercises are in chapters that need points to open the next chapter or to be marked done, so they can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {}.",
                 list_exercises(conflicts)
             ),
             Self::ModulesWithoutUnlockPercentage(names) => {

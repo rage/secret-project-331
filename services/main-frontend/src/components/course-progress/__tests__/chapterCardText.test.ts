@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next"
 
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
-import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
+import type { ChapterStanding } from "@/hooks/course-material/useOwnCourseProgress"
 
 import { describeChapterCard } from "../chapterCardText"
 import type { ChapterAvailability } from "../chapterRowText"

@@ -29,12 +29,13 @@ import type {
   CourseMaterialExerciseTask,
   StudentExerciseSlideSubmission,
 } from "@/generated/course-material-api/types.generated"
+import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import useCourseMaterialExerciseQuery, {
   courseMaterialExerciseQueryKey,
   isGradingPending,
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
+import { invalidateChapterStandings } from "@/hooks/course-material/useOwnCourseProgress"
 import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
-import { invalidateChapterStandings } from "@/hooks/course-material/useUserCourseProgress"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -244,8 +245,19 @@ const ExerciseBlock: React.FC<
   const getUserLocks = useUserChapterLocks(courseId)
 
   const chapterId = getCourseMaterialExercise.data?.exercise.chapter_id
+  const chapterLockMessage = useChapterLockMessage(chapterId ?? "")
   const course = courseMaterialState.course
   const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
+  // A grade that arrives after the submit (automatic grading later, peer review) changes points
+  // and may open chapters, but only this exercise's query sees it.
+  const exerciseScore = getCourseMaterialExercise.data?.exercise_status?.score_given
+  const previousScoreRef = useRef(exerciseScore)
+  useEffect(() => {
+    if (previousScoreRef.current !== undefined && exerciseScore !== previousScoreRef.current) {
+      void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
+    }
+    previousScoreRef.current = exerciseScore
+  }, [exerciseScore, queryClient, course?.chapters_open_by_points])
   useEffect(() => {
     if (!getCourseMaterialExercise.data) {
       return
@@ -818,7 +830,8 @@ const ExerciseBlock: React.FC<
                           ? t("chapter-closed-by-teacher")
                           : isChapterNotAccessible
                             ? course?.chapters_open_by_points === true
-                              ? t("exercise-answerable-when-chapter-opens")
+                              ? (chapterLockMessage?.text ??
+                                t("exercise-answerable-when-chapter-opens"))
                               : t("chapter-locked-complete-previous")
                             : t("chapter-locked-description")}
                       </div>

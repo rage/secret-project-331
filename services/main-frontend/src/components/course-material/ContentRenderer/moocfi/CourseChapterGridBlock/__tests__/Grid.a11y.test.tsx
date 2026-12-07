@@ -44,7 +44,6 @@ describe("Chapter grid list semantics (issue #72)", () => {
           availability: {
             isPending: false,
             lockAvailabilityOf: () => "open",
-            isGatedByPoints: () => false,
           },
         }}
       />,

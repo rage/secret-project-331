@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::{UnlockRequirement, exercises_by_chapter};
 use crate::{
@@ -16,8 +16,8 @@ pub struct ChapterOpeningOrder {
 
 /// A chapter in opening order, with what decides whether it holds back the next one.
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct OrderedChapter {
-    pub(super) id: Uuid,
+struct OrderedChapter {
+    id: Uuid,
     module_id: Uuid,
     has_exercises: bool,
     score_maximum: i64,
@@ -33,17 +33,6 @@ impl OrderedChapter {
             ChapterUnlockRule::PointsInPrevious => {
                 self.score_maximum > 0 && self.requirement.percentage().is_some()
             }
-        }
-    }
-
-    /// Whether a student needs fewer points here now than in `was` to open the chapters after it.
-    pub(super) fn needs_fewer_points_than(&self, was: &Self) -> bool {
-        match (was.requirement.percentage(), self.requirement.percentage()) {
-            (Some(_), None) => true,
-            (Some(was_percentage), Some(percentage)) => {
-                percentage < was_percentage || self.score_maximum < was.score_maximum
-            }
-            (None, _) => false,
         }
     }
 }
@@ -166,14 +155,16 @@ ORDER BY cm.order_number,
         order
     }
 
-    pub(super) fn chapters(&self) -> impl Iterator<Item = &OrderedChapter> {
+    fn chapters(&self) -> impl Iterator<Item = &OrderedChapter> {
         self.base_module
             .iter()
             .chain(self.additional_modules.iter().flatten())
     }
 
-    pub(super) fn chapter(&self, chapter_id: Uuid) -> Option<&OrderedChapter> {
-        self.chapters().find(|chapter| chapter.id == chapter_id)
+    /// [`OrderedChapter::holds_back_next`] of the chapter; false for a chapter not in the order.
+    pub(super) fn holds_back_next(&self, chapter_id: Uuid, rule: ChapterUnlockRule) -> bool {
+        self.chapters()
+            .any(|chapter| chapter.id == chapter_id && chapter.holds_back_next(rule))
     }
 
     /// Every chapter, in opening order. A chapter opens only chapters after it in this order.
@@ -227,12 +218,6 @@ ORDER BY cm.order_number,
             .unwrap_or_default()
     }
 
-    /// In `points_in_previous`, maps each chapter held back by a points requirement to the chapter
-    /// whose requirement does: the last one before it that holds back the next.
-    pub fn points_gating_chapters(&self) -> HashMap<Uuid, Uuid> {
-        self.gating_chapters(ChapterUnlockRule::PointsInPrevious)
-    }
-
     /// Maps each chapter held back under `rule` to the one chapter that holds it back: the last one
     /// before it that holds back the next. In `lock_previous`, the starts of additional modules wait
     /// for the whole base module and are left out.
@@ -265,20 +250,6 @@ ORDER BY cm.order_number,
             .iter()
             .flat_map(|module| through_first_holding_back(module, rule).0)
             .collect()
-    }
-
-    /// Whether a chapter of `before` is gone, or kept chapters changed module or order.
-    pub(super) fn chapters_moved_or_removed_since(&self, before: &Self) -> bool {
-        let now: HashSet<Uuid> = self.chapter_ids().collect();
-        let was: HashSet<Uuid> = before.chapter_ids().collect();
-        if !was.is_subset(&now) {
-            return true;
-        }
-        let kept_now = self
-            .chapters()
-            .filter(|c| was.contains(&c.id))
-            .map(|c| (c.module_id, c.id));
-        !kept_now.eq(before.chapters().map(|c| (c.module_id, c.id)))
     }
 }
 
@@ -413,8 +384,8 @@ mod tests {
     }
 
     #[test]
-    fn points_gating_chapters() {
-        let gating = order().points_gating_chapters();
+    fn points_in_previous_gating_chapters() {
+        let gating = order().gating_chapters(PointsInPrevious);
         let expected: HashMap<Uuid, Uuid> = [(2, 1), (3, 1), (4, 3), (6, 3), (5, 4)]
             .into_iter()
             .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
@@ -430,29 +401,5 @@ mod tests {
             .map(|(opened, gate)| (Uuid::from_u128(opened), Uuid::from_u128(gate)))
             .collect();
         assert_eq!(gating, expected);
-    }
-
-    #[test]
-    fn moved_or_removed_chapters() {
-        let before = order();
-        let reordered = ChapterOpeningOrder::for_tests(
-            &[
-                chapter(2, 10, Waived),
-                chapter(1, 10, Percentage(50)),
-                chapter(3, 10, Percentage(50)),
-            ],
-            &[],
-        );
-        assert!(reordered.chapters_moved_or_removed_since(&before));
-        let mut added = before.clone();
-        added.base_module.push(OrderedChapter {
-            id: Uuid::from_u128(7),
-            module_id: before.base_module[0].module_id,
-            has_exercises: false,
-            score_maximum: 0,
-            requirement: Unset,
-        });
-        assert!(!added.chapters_moved_or_removed_since(&before));
-        assert!(before.chapters_moved_or_removed_since(&added));
     }
 }

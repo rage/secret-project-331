@@ -66,6 +66,29 @@ COMMENT ON COLUMN chapters.completion_points_percentage_override IS 'Percentage 
 ALTER TABLE user_chapter_locking_statuses
 ADD COLUMN locked_by_teacher BOOLEAN NOT NULL DEFAULT FALSE;
 
-COMMENT ON COLUMN user_chapter_locking_statuses.locked_by_teacher IS 'True when a teacher closed this chapter for the student. Automatic unlocking by points leaves such rows alone until a teacher unlocks them.';
+-- Only teachers logged lock actions before this column, so a not_unlocked_yet status matching
+-- the latest logged action is a teacher's.
+UPDATE user_chapter_locking_statuses s
+SET locked_by_teacher = TRUE
+FROM (
+    SELECT DISTINCT ON (target_user_id, chapter_id) target_user_id,
+      chapter_id,
+      actor_user_id,
+      status
+    FROM chapter_lock_action_logs
+    WHERE deleted_at IS NULL
+    ORDER BY target_user_id,
+      chapter_id,
+      created_at DESC,
+      id DESC
+  ) latest
+WHERE latest.target_user_id = s.user_id
+  AND latest.chapter_id = s.chapter_id
+  AND latest.actor_user_id IS NOT NULL
+  AND latest.status = s.status
+  AND s.status = 'not_unlocked_yet'
+  AND s.deleted_at IS NULL;
+
+COMMENT ON COLUMN user_chapter_locking_statuses.locked_by_teacher IS 'True when a teacher closed this chapter for the student by setting it to not_unlocked_yet. Automatic opening leaves such rows alone until a teacher sets another status.';
 
 COMMENT ON TABLE chapter_lock_action_logs IS 'Stores chapter lock/unlock actions for students, both by teachers and by the system (actor_user_id NULL).';

@@ -784,13 +784,13 @@ const lockStatus = (status: string, lockedByTeacher: boolean) => ({
 })
 
 describe("ExerciseBlock in a closed chapter", () => {
-  it("says the exercise can be answered once a chapter that opens by points opens", async () => {
+  it("says what opens a chapter that opens by points", async () => {
     mockCourse.chapter_locking_enabled = true
     mockCourse.chapters_open_by_points = true
     mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
     renderLocked()
 
-    expect(await screen.findByText("exercise-answerable-when-chapter-opens")).toBeInTheDocument()
+    expect(await screen.findByText("chapter-not-open-yet-get-points")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "submit-button" })).not.toBeInTheDocument()
   })
 

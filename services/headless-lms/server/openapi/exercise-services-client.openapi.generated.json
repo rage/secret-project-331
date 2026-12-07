@@ -1525,7 +1525,7 @@
             }
           }
         ],
-        "description": "Why a chapter takes no submissions from the user, tagged by `reason`."
+        "description": "Why a chapter takes no submissions from the user, tagged by `reason`.\n\nEach reason's fields are part of the wire contract with released clients: never change an\nexisting reason's shape; add a new reason instead, which older clients read as `Unrecognized`."
       },
       "ChapterLockingStatus": {
         "type": "string",
@@ -1739,7 +1739,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ChapterLock",
-                "description": "Why the chapter's exercises take no submissions from the user, for telling them what opens\nit. Absent when the chapter takes submissions, when the course does not lock chapters, and\nfrom a host that predates the field. Exercises of a locked chapter can still be downloaded."
+                "description": "Why the chapter's exercises take no submissions from the user, for telling them what opens\nit. Null or absent when the chapter takes submissions, when the course does not lock\nchapters, and from a host that predates the field. Exercises of a locked chapter can still\nbe downloaded."
               },
               {
                 "type": "null"

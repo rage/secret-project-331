@@ -1,17 +1,18 @@
 "use client"
 
 import { useAtomValue } from "jotai"
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { describeChapterOpening } from "@/components/course-progress/chapterOpeningText"
+import {
+  describeChapterOpening,
+  describeGatingPendingReviews,
+} from "@/components/course-progress/chapterOpeningText"
+import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { courseMaterialAtom } from "@/state/course-material"
 
-import { isClosedByTeacher, useUserChapterLocks } from "./useUserChapterLocks"
-import {
-  chapterStandingsById,
-  gatingChapterOf,
-  useUserCourseProgress,
-} from "./useUserCourseProgress"
+import { useChapterAvailability } from "./useChapterAvailability"
+import { chapterStandingsById, gatingChapterOf, useOwnCourseProgress } from "./useOwnCourseProgress"
 
 /** Why the student can't answer in a chapter, worded for how the course opens chapters. */
 export interface ChapterLockMessage {
@@ -28,36 +29,40 @@ export const useChapterLockMessage = (chapterId: string): ChapterLockMessage | n
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const course = courseMaterialState.course
   const courseId = courseMaterialState.status === "ready" ? (course?.id ?? null) : null
-  const getUserLocks = useUserChapterLocks(courseId)
+  const isLockingEnabled = course?.chapter_locking_enabled === true
+  const { lockAvailabilityOf } = useChapterAvailability(courseId, isLockingEnabled)
   const opensByPoints = course?.chapters_open_by_points === true
-  const getUserCourseProgress = useUserCourseProgress(
+  const getUserCourseProgress = useOwnCourseProgress(
     courseMaterialState.instance?.id,
     opensByPoints,
   )
+  const standings = useMemo(
+    () => chapterStandingsById(getUserCourseProgress.data),
+    [getUserCourseProgress.data],
+  )
 
-  if (!course?.chapter_locking_enabled) {
+  if (!isLockingEnabled) {
     return null
   }
-  const lockStatus = getUserLocks.data?.find((status) => status.chapter_id === chapterId)
-  if (isClosedByTeacher(lockStatus)) {
+  const availability = lockAvailabilityOf(chapterId)
+  if (availability === CHAPTER_AVAILABILITY.CLOSED) {
     return { reason: "closed_by_teacher", text: t("chapter-closed-by-teacher") }
   }
-  if (lockStatus?.status !== "not_unlocked_yet") {
+  if (availability !== CHAPTER_AVAILABILITY.NOT_OPEN) {
     return null
   }
   if (!opensByPoints) {
     return { reason: "not_open", text: t("chapter-locked-complete-previous") }
   }
-  const gating = gatingChapterOf(chapterStandingsById(getUserCourseProgress.data), chapterId)
+  const gating = gatingChapterOf(standings, chapterId)
   if (!gating) {
     return { reason: "not_open", text: t("chapter-not-open-yet-get-points") }
   }
-  const pendingReviews =
-    gating.pending_review_count > 0
-      ? [t("chapter-pending-reviews", { count: gating.pending_review_count })]
-      : []
   return {
     reason: "not_open",
-    text: [describeChapterOpening(gating, t, i18n.language), ...pendingReviews].join(" "),
+    text: [
+      describeChapterOpening(gating, t, i18n.language),
+      ...describeGatingPendingReviews(gating, t, "chapter-pending-reviews"),
+    ].join(" "),
   }
 }

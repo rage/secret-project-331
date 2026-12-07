@@ -3,45 +3,63 @@ use std::collections::{HashMap, HashSet};
 use super::{ChapterOpeningOrder, opens_by_points};
 use crate::{
     chapter_lock_action_logs,
-    courses::{self, ChapterUnlockRule, Course},
+    courses::{ChapterUnlockRule, Course},
     prelude::*,
     user_chapter_locking_statuses::{self, ChapterLockState, ChapterLockingStatus},
     user_exercise_states::{self, UserChapterStanding},
 };
 
-/// How many students' standings [`open_chapters_by_points_for_course`] loads at a time.
+/// How many students' standings [`open_chapters_by_points_for_users`] loads at a time.
 const USERS_PER_BATCH: usize = 500;
 
-/// The chapters the user's points open in `points_in_previous`, given their statuses: every open
-/// chapter whose requirement the user meets opens the chapters after it, which may in turn open
-/// more. Chapters a teacher closed, and chapters that are open already, are not returned.
-pub(super) fn chapters_opened_by_points(
+/// The chapters the user's points open in `points_in_previous`, given their statuses: the starting
+/// chapters, and the chapters after each open chapter whose requirement the user meets, which may
+/// in turn open more. A completed chapter opens others only through a requirement of its own, as a
+/// teacher may have marked it done before the user reached it. Chapters a teacher closed neither
+/// open nor open others; chapters already open are not returned.
+pub(crate) fn chapters_opened_by_points<'a>(
     order: &ChapterOpeningOrder,
-    standings: &[UserChapterStanding],
+    standings: impl IntoIterator<Item = &'a UserChapterStanding>,
     states: &HashMap<Uuid, ChapterLockState>,
 ) -> Vec<Uuid> {
     let standings: HashMap<Uuid, &UserChapterStanding> =
-        standings.iter().map(|s| (s.chapter_id, s)).collect();
+        standings.into_iter().map(|s| (s.chapter_id, s)).collect();
+    let can_open = |chapter_id: &Uuid| {
+        states
+            .get(chapter_id)
+            .is_none_or(ChapterLockState::can_be_opened_automatically)
+    };
     let mut open: HashSet<Uuid> = states
         .iter()
-        .filter(|(_, state)| state.status != ChapterLockingStatus::NotUnlockedYet)
+        .filter(|(_, state)| {
+            state.status != ChapterLockingStatus::NotUnlockedYet && !state.locked_by_teacher
+        })
         .map(|(chapter_id, _)| *chapter_id)
         .collect();
     let mut opened = Vec::new();
+    for chapter_id in order.first_chapters(ChapterUnlockRule::PointsInPrevious) {
+        if can_open(&chapter_id) && open.insert(chapter_id) {
+            opened.push(chapter_id);
+        }
+    }
     for chapter_id in order.chapter_ids() {
         let requirement_met = standings
             .get(&chapter_id)
             .is_none_or(|standing| standing.meets_unlock_requirement());
-        if !open.contains(&chapter_id) || !requirement_met {
+        let is_completed = states
+            .get(&chapter_id)
+            .is_some_and(|state| state.status == ChapterLockingStatus::CompletedAndLocked);
+        if !open.contains(&chapter_id)
+            || !requirement_met
+            || (is_completed
+                && !order.holds_back_next(chapter_id, ChapterUnlockRule::PointsInPrevious))
+        {
             continue;
         }
         for next in
             order.chapters_opened_after(chapter_id, ChapterUnlockRule::PointsInPrevious, false)
         {
-            let can_open = states
-                .get(&next)
-                .is_none_or(ChapterLockState::can_be_opened_automatically);
-            if can_open && open.insert(next) {
+            if can_open(&next) && open.insert(next) {
                 opened.push(next);
             }
         }
@@ -49,37 +67,11 @@ pub(super) fn chapters_opened_by_points(
     opened
 }
 
-fn has_chapters_to_open(states: &HashMap<Uuid, ChapterLockState>) -> bool {
+/// Whether automatic opening may open any of the chapters.
+pub(crate) fn has_chapters_to_open(states: &HashMap<Uuid, ChapterLockState>) -> bool {
     states
         .values()
         .any(ChapterLockState::can_be_opened_automatically)
-}
-
-/// The chapters the user's points would open, without storing anything; empty unless the course
-/// opens chapters by points. `states` are the user's statuses, stored or derived; `order` is the
-/// course's, loaded when `None`.
-pub async fn chapters_to_open_by_points(
-    conn: &mut PgConnection,
-    course: &Course,
-    user_id: Uuid,
-    states: &HashMap<Uuid, ChapterLockState>,
-    order: Option<&ChapterOpeningOrder>,
-) -> ModelResult<Vec<Uuid>> {
-    if !opens_by_points(course) || !has_chapters_to_open(states) {
-        return Ok(Vec::new());
-    }
-    let loaded;
-    let order = match order {
-        Some(order) => order,
-        None => {
-            loaded = ChapterOpeningOrder::load(conn, course.id).await?;
-            &loaded
-        }
-    };
-    let standings =
-        user_exercise_states::get_user_chapter_standings(conn, &[course.id], &[user_id], None)
-            .await?;
-    Ok(chapters_opened_by_points(order, &standings, states))
 }
 
 /// Opens the chapters the user's points now open and logs each as opened by the system. A no-op
@@ -103,41 +95,46 @@ pub async fn open_chapters_by_points_if_met(
         return Ok(Vec::new());
     }
     let order = ChapterOpeningOrder::load(conn, course.id).await?;
-    let opened = open_for_users(conn, course.id, &order, &states).await?;
+    let standings =
+        user_exercise_states::get_user_chapter_standings(conn, &[course.id], &[user_id], None)
+            .await?;
+    let opened = open_for_users(conn, course.id, &order, &standings, &states).await?;
     Ok(opened
         .into_iter()
         .map(|(_, chapter_id)| chapter_id)
         .collect())
 }
 
-/// [`open_chapters_by_points_if_met`] for every student of the course with a chapter left to open.
-/// Returns how many statuses were opened. Only students with stored statuses are considered; the
-/// others start chapter locking on their next read of their statuses.
-pub async fn open_chapters_by_points_for_course(
+/// [`open_chapters_by_points_if_met`] for the given users who have stored statuses in the course;
+/// the others start chapter locking on their next read of their statuses. For views that show
+/// stored statuses, which are otherwise settled only on each user's own reads. `order` is the
+/// course's, and `standings` must hold the users' standings in the course.
+pub async fn open_chapters_by_points_for_users(
     conn: &mut PgConnection,
-    course_id: Uuid,
-) -> ModelResult<usize> {
-    let course = courses::get_course(conn, course_id).await?;
-    if !opens_by_points(&course) {
-        return Ok(0);
+    course: &Course,
+    order: &ChapterOpeningOrder,
+    standings: &[UserChapterStanding],
+    user_ids: &[Uuid],
+) -> ModelResult<()> {
+    if !opens_by_points(course) || user_ids.is_empty() {
+        return Ok(());
     }
-    let user_ids =
-        user_chapter_locking_statuses::get_user_ids_with_chapters_to_open(conn, course_id).await?;
-    if user_ids.is_empty() {
-        return Ok(0);
-    }
-    let order = ChapterOpeningOrder::load(conn, course_id).await?;
-    let mut opened = 0;
     for batch in user_ids.chunks(USERS_PER_BATCH) {
-        let states = states_by_user(
-            user_chapter_locking_statuses::get_all_for_users_and_course(conn, course_id, batch)
+        let mut states = states_by_user(
+            user_chapter_locking_statuses::get_all_for_users_and_course(conn, course.id, batch)
                 .await?,
         );
-        opened += open_for_users(conn, course_id, &order, &states)
-            .await?
-            .len();
+        // As settling would, a chapter without a status counts as `not_unlocked_yet`.
+        for user_states in states.values_mut() {
+            for chapter_id in order.chapter_ids() {
+                user_states
+                    .entry(chapter_id)
+                    .or_insert(ChapterLockState::NOT_UNLOCKED_YET);
+            }
+        }
+        open_for_users(conn, course.id, order, standings, &states).await?;
     }
-    Ok(opened)
+    Ok(())
 }
 
 fn states_by_user(
@@ -153,40 +150,32 @@ fn states_by_user(
     states
 }
 
-/// Opens and logs the chapters each user's points open, given their stored statuses. Returns the
-/// opened `(user id, chapter id)` pairs.
+/// Opens and logs the chapters each user's points open, given their stored statuses and
+/// `standings` in the course. Returns the opened `(user id, chapter id)` pairs.
 async fn open_for_users(
     conn: &mut PgConnection,
     course_id: Uuid,
     order: &ChapterOpeningOrder,
+    standings: &[UserChapterStanding],
     states_by_user: &HashMap<Uuid, HashMap<Uuid, ChapterLockState>>,
 ) -> ModelResult<Vec<(Uuid, Uuid)>> {
-    let users: Vec<(Uuid, &HashMap<Uuid, ChapterLockState>)> = states_by_user
-        .iter()
-        .filter(|(_, states)| has_chapters_to_open(states))
-        .map(|(user_id, states)| (*user_id, states))
-        .collect();
-    if users.is_empty() {
-        return Ok(Vec::new());
-    }
-    let mut standings_by_user: HashMap<Uuid, Vec<UserChapterStanding>> = HashMap::new();
-    let user_ids: Vec<Uuid> = users.iter().map(|(user_id, _)| *user_id).collect();
-    for standing in
-        user_exercise_states::get_user_chapter_standings(conn, &[course_id], &user_ids, None)
-            .await?
-    {
+    let mut standings_by_user: HashMap<Uuid, Vec<&UserChapterStanding>> = HashMap::new();
+    for standing in standings {
         standings_by_user
             .entry(standing.user_id)
             .or_default()
             .push(standing);
     }
-    let to_open: Vec<(Uuid, Uuid)> = users
-        .into_iter()
+    let to_open: Vec<(Uuid, Uuid)> = states_by_user
+        .iter()
+        .filter(|(_, states)| has_chapters_to_open(states))
         .flat_map(|(user_id, states)| {
+            let user_id = *user_id;
             let standings = standings_by_user
                 .get(&user_id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+                .into_iter()
+                .flatten()
+                .copied();
             chapters_opened_by_points(order, standings, states)
                 .into_iter()
                 .map(move |chapter_id| (user_id, chapter_id))

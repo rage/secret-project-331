@@ -106,7 +106,7 @@ export const hasChapterRequirement = (chapter: ChapterProgress): boolean =>
   (chapter.score_required ?? null) !== null || (chapter.attempted_required ?? null) !== null
 
 /** The words for each pair of per-chapter percentages a module can set, already formatted. */
-export interface PerChapterRequirementWords {
+interface PerChapterRequirementWords {
   both: (points: string, exercises: string) => string
   points: (points: string) => string
   exercises: (exercises: string) => string

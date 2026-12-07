@@ -163,28 +163,32 @@ ORDER BY cm.order_number,
         settings_open_by_points(self.chapter_locking_enabled, self.rule)
     }
 
-    /// Whether students need points in some chapter to open the next one or to mark it done. Such
-    /// a course can't have exercises the teacher reviews after locking.
+    /// Whether students need points in some chapter to open the next one or to mark it done.
     pub fn chapters_need_points(&self) -> bool {
         self.chapter_locking_enabled
-            && (self.opens_by_points()
-                || self
-                    .modules
-                    .iter()
-                    .flat_map(|module| &module.chapters)
-                    .any(|chapter| chapter.requirement.percentage().is_some()))
+            && (self.opens_by_points() || self.chapters_with_requirement().next().is_some())
     }
 
-    /// The exercises the teacher reviews after locking, when [`Self::chapters_need_points`];
-    /// ordered by chapter number, exercise name and id.
-    pub fn reviewed_exercise_conflicts(&self) -> Vec<ChapterUnlockConflict> {
-        if !self.chapters_need_points() {
-            return Vec::new();
-        }
-        let mut conflicts: Vec<ChapterUnlockConflict> = self
-            .modules
+    /// The chapters that ask for points to open the next one or to be marked done; none without
+    /// chapter locking. In a course that opens chapters by points, a chapter without a requirement
+    /// counts too, as it needs one once it has points.
+    fn chapters_with_requirement(&self) -> impl Iterator<Item = &ChapterUnlockInput> {
+        self.modules
             .iter()
             .flat_map(|module| &module.chapters)
+            .filter(|chapter| match chapter.requirement {
+                _ if !self.chapter_locking_enabled => false,
+                UnlockRequirement::Percentage(_) => true,
+                UnlockRequirement::Unset => self.opens_by_points(),
+                UnlockRequirement::Waived => false,
+            })
+    }
+
+    /// The exercises the teacher reviews after locking in chapters that ask for points, where their
+    /// points would arrive too late to count. Ordered by chapter number, exercise name and id.
+    pub fn reviewed_exercise_conflicts(&self) -> Vec<ChapterUnlockConflict> {
+        let mut conflicts: Vec<ChapterUnlockConflict> = self
+            .chapters_with_requirement()
             .flat_map(|chapter| {
                 chapter
                     .exercises
@@ -232,8 +236,8 @@ ORDER BY cm.order_number,
     }
 
     /// Errors with the [`ChapterUnlockRefusal`] if students could not reach the course's points
-    /// requirements for opening chapters: some exercise is reviewed by the teacher after locking
-    /// while chapters need points, or the course opens chapters by points and a module with points
+    /// requirements for opening chapters: an exercise is reviewed by the teacher after locking in a
+    /// chapter that asks for points, or the course opens chapters by points and a module with points
     /// has no requirement.
     pub fn validate(&self) -> Result<(), ChapterUnlockRefusal> {
         let conflicts = self.reviewed_exercise_conflicts();
@@ -337,6 +341,32 @@ mod tests {
             .validate(),
             Err(ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(_))
         ));
+    }
+
+    #[test]
+    fn only_chapters_asking_for_points_refuse_reviewed_exercises() {
+        for (rule, unasked) in [
+            (ChapterUnlockRule::LockPrevious, UnlockRequirement::Unset),
+            (
+                ChapterUnlockRule::PointsInPrevious,
+                UnlockRequirement::Waived,
+            ),
+        ] {
+            let mut course = input(rule, UnlockRequirement::Percentage(30), false);
+            course.modules[0].chapters.push(ChapterUnlockInput {
+                chapter_number: 2,
+                name: "Essays".to_string(),
+                requirement: unasked,
+                exercises: vec![exercise(3, "Essay", 5, true)],
+            });
+            assert!(course.chapters_need_points(), "{rule:?}");
+            assert_eq!(course.validate(), Ok(()), "{rule:?}");
+
+            course.modules[0].chapters[1].requirement = UnlockRequirement::Percentage(30);
+            let conflicts = course.reviewed_exercise_conflicts();
+            let names: Vec<_> = conflicts.iter().map(|c| c.exercise_name.as_str()).collect();
+            assert_eq!(names, ["Essay"], "{rule:?}");
+        }
     }
 
     #[test]

@@ -201,13 +201,7 @@ async fn get_chapter_lock_preview(
     .await?;
 
     let chapter = models::chapters::get_chapter(&mut conn, *chapter_id).await?;
-    let preview = models::chapters::get_chapter_lock_preview(
-        &mut conn,
-        *chapter_id,
-        user.id,
-        chapter.course_id,
-    )
-    .await?;
+    let preview = models::chapters::get_chapter_lock_preview(&mut conn, &chapter, user.id).await?;
 
     token.authorized_ok(web::Json(preview))
 }
@@ -328,7 +322,7 @@ async fn lock_chapter(
         }
     }
 
-    crate::domain::chapters::ensure_chapter_can_be_locked(&mut tx, &course, user.id, *chapter_id)
+    crate::domain::chapters::ensure_chapter_can_be_locked(&mut tx, &course, user.id, &chapter)
         .await?;
 
     models::chapters::move_chapter_exercises_to_manual_review(

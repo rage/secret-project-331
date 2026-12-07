@@ -10,9 +10,8 @@ mod validation;
 #[cfg(test)]
 mod tests;
 
-pub use opening::{
-    chapters_to_open_by_points, open_chapters_by_points_for_course, open_chapters_by_points_if_met,
-};
+pub(crate) use opening::{chapters_opened_by_points, has_chapters_to_open};
+pub use opening::{open_chapters_by_points_for_users, open_chapters_by_points_if_met};
 pub use order::ChapterOpeningOrder;
 pub use refusal::ChapterUnlockRefusal;
 pub use settings_change::{
@@ -38,8 +37,8 @@ fn settings_open_by_points(chapter_locking_enabled: bool, rule: ChapterUnlockRul
     chapter_locking_enabled && rule == ChapterUnlockRule::PointsInPrevious
 }
 
-/// [`ChapterOpeningOrder::points_gating_chapters`] of the course; empty unless it opens chapters by
-/// points.
+/// [`ChapterOpeningOrder::gating_chapters`] of the course in `points_in_previous`; empty unless it
+/// opens chapters by points.
 pub async fn points_gating_chapters(
     conn: &mut PgConnection,
     course: &Course,
@@ -49,7 +48,7 @@ pub async fn points_gating_chapters(
     }
     Ok(ChapterOpeningOrder::load(conn, course.id)
         .await?
-        .points_gating_chapters())
+        .gating_chapters(ChapterUnlockRule::PointsInPrevious))
 }
 
 /// The exercises of each chapter of `state`, placed by the pages that hold their blocks. Exercises

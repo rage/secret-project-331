@@ -15,7 +15,7 @@ export interface ChapterLock {
 export type CellIcon = "met" | "inReview" | "notOpen" | "closed"
 
 /** One line of a chapter cell: a figure, and a mark after it. */
-export interface CellLine {
+interface CellLine {
   text: string | null
   mark: { icon: CellIcon | null; text: string } | null
 }
@@ -27,7 +27,7 @@ export interface ChapterCellText {
 }
 
 /** One student's numbers in one chapter. */
-export interface ChapterCellInput {
+interface ChapterCellInput {
   points: number
   attempted: number
   exercisesTotal: number

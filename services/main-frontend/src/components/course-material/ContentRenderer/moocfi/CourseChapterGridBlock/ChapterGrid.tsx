@@ -4,18 +4,18 @@ import { css, cx } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import { useParams } from "next/navigation"
-import React from "react"
+import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CHAPTER_GRID_SCROLLING_DESTINATION_CLASSNAME_DOES_NOT_AFFECT_STYLING } from "@/components/course-material/LandingPageHeroSection"
 import { getCourseMaterialChapters } from "@/generated/course-material-api/sdk.generated"
 import type { ChaptersWithStatus } from "@/generated/course-material-api/types.generated"
 import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
-import useTime from "@/hooks/course-material/useTime"
 import {
   chapterStandingsById,
-  useUserCourseProgress,
-} from "@/hooks/course-material/useUserCourseProgress"
+  useOwnCourseProgress,
+} from "@/hooks/course-material/useOwnCourseProgress"
+import useTime from "@/hooks/course-material/useTime"
 import { baseTheme, headingFont, secondaryFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { stringToRandomNumber } from "@/shared-module/common/utils/strings"
@@ -45,7 +45,7 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
   const now = useTime()
   const courseInstance = useAtomValue(materialInstanceAtom)
   const course = useAtomValue(courseMaterialAtom).course
-  const getUserCourseProgress = useUserCourseProgress(courseInstance?.id)
+  const getUserCourseProgress = useOwnCourseProgress(courseInstance?.id)
   const getChaptersInCourse = useQuery({
     queryKey: [`course-${courseId}-chapters`],
     queryFn: (): Promise<ChaptersWithStatus> =>
@@ -62,10 +62,15 @@ const ChapterGrid: React.FC<React.PropsWithChildren<{ courseId: string }>> = ({ 
   const organizationSlug = params?.organizationSlug
 
   // Matches the progress block, so a card and its row agree on whether a chapter is open.
-  const standings: ChapterCardStandings = {
-    byChapterId: chapterStandingsById(getUserCourseProgress.data),
-    availability,
-  }
+  const byChapterId = useMemo(
+    () => chapterStandingsById(getUserCourseProgress.data),
+    [getUserCourseProgress.data],
+  )
+  const { isPending, lockAvailabilityOf } = availability
+  const standings = useMemo(
+    (): ChapterCardStandings => ({ byChapterId, availability: { isPending, lockAvailabilityOf } }),
+    [byChapterId, isPending, lockAvailabilityOf],
+  )
 
   return (
     <div

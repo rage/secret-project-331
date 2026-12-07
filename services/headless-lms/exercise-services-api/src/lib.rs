@@ -161,13 +161,17 @@ pub struct ExerciseChapter {
     #[serde(default)]
     pub locking_status: Option<ChapterLockingStatus>,
     /// Why the chapter's exercises take no submissions from the user, for telling them what opens
-    /// it. Absent when the chapter takes submissions, when the course does not lock chapters, and
-    /// from a host that predates the field. Exercises of a locked chapter can still be downloaded.
+    /// it. Null or absent when the chapter takes submissions, when the course does not lock
+    /// chapters, and from a host that predates the field. Exercises of a locked chapter can still
+    /// be downloaded.
     #[serde(default)]
     pub lock: Option<ChapterLock>,
 }
 
 /// Why a chapter takes no submissions from the user, tagged by `reason`.
+///
+/// Each reason's fields are part of the wire contract with released clients: never change an
+/// existing reason's shape; add a new reason instead, which older clients read as `Unrecognized`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 #[serde(tag = "reason", rename_all = "snake_case")]

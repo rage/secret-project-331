@@ -9,6 +9,7 @@ import { answerQuiz, getExerciseRegion, openCoursePage } from "@/utils/courseMat
 import { editModule } from "@/utils/courseModules"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { getExerciseTaskFrame, getLocatorForNthExerciseServiceIframe } from "@/utils/iframeLocators"
+import { storageStateOf } from "@/utils/languageVersions"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 
 // Seeded by `seed_points_unlock_course.rs`.
@@ -37,7 +38,7 @@ function seededId(courseId: string, name: string): string {
 }
 
 const newPage = async (browser: Browser, email: string): Promise<Page> => {
-  const context = await browser.newContext({ storageState: `src/states/${email}.json` })
+  const context = await browser.newContext({ storageState: storageStateOf(email) })
   return context.newPage()
 }
 

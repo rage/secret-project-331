@@ -19,11 +19,8 @@ import { hasChapterRequirement } from "@/components/course-progress/progressText
 import { helpButtonCss, INLINE_ELEMENT } from "@/components/course-progress/progressTheme"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
 import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
+import { type ChapterStanding, gatingChapterOf } from "@/hooks/course-material/useOwnCourseProgress"
 import useTime from "@/hooks/course-material/useTime"
-import {
-  type ChapterStanding,
-  gatingChapterOf,
-} from "@/hooks/course-material/useUserCourseProgress"
 import { baseTheme } from "@/shared-module/common/styles"
 import { Toggletip } from "@/shared-module/components"
 
@@ -73,6 +70,7 @@ const ChapterProgressRows: React.FC<ChapterProgressRowsProps> = ({
             courseModuleProgress={courseModuleProgress}
             chapter={chapter}
             availability={chapterAvailability(chapter, lockAvailabilityOf(chapter.chapter_id), now)}
+            isGatedByLock={lockAvailabilityOf(chapter.chapter_id) === CHAPTER_AVAILABILITY.NOT_OPEN}
             standings={standings}
           />
         ))}
@@ -87,6 +85,7 @@ interface ChapterProgressRowProps {
   courseModuleProgress: UserCourseProgress
   chapter: UserCourseProgress["chapters"][number]
   availability: ChapterAvailability
+  isGatedByLock: boolean
   standings: ReadonlyMap<string, ChapterStanding>
 }
 
@@ -94,6 +93,7 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
   courseModuleProgress,
   chapter,
   availability,
+  isGatedByLock,
   standings,
 }) => {
   const { t, i18n } = useTranslation()
@@ -103,7 +103,7 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
   const row = describeChapterRow(
     chapter,
     availability,
-    gatingChapterOf(standings, chapter.chapter_id),
+    isGatedByLock ? gatingChapterOf(standings, chapter.chapter_id) : null,
     courseModuleProgress.completion_method === "by_exam",
     t,
     i18n.language,

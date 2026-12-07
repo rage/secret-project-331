@@ -18,7 +18,7 @@ import {
 } from "@/components/course-progress/progressText"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
 import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
-import type { ChapterStanding } from "@/hooks/course-material/useUserCourseProgress"
+import type { ChapterStanding } from "@/hooks/course-material/useOwnCourseProgress"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
 import ChapterProgressRows from "./ChapterProgressRows"

@@ -135,9 +135,9 @@ const progress: UserCourseProgress = {
 
 let mockProgress: UserCourseProgress[] | undefined = [progress]
 
-jest.mock("@/hooks/course-material/useUserCourseProgress", () => ({
-  ...jest.requireActual("@/hooks/course-material/useUserCourseProgress"),
-  useUserCourseProgress: () => ({ data: mockProgress }),
+jest.mock("@/hooks/course-material/useOwnCourseProgress", () => ({
+  ...jest.requireActual("@/hooks/course-material/useOwnCourseProgress"),
+  useOwnCourseProgress: () => ({ data: mockProgress }),
 }))
 
 jest.mock("@/hooks/course-material/useUserChapterLocks", () => ({

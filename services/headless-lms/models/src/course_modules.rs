@@ -455,6 +455,25 @@ pub const MODULE_CHAPTER_PERCENTAGE_RANGE: RangeInclusive<i32> = 1..=100;
 /// Range of a chapter's overrides of its module's percentages; 0 exempts the chapter.
 pub const CHAPTER_OVERRIDE_PERCENTAGE_RANGE: RangeInclusive<i32> = 0..=100;
 
+/// Errors with `InvalidRequest` unless `percentage` is within `range`; the message names `field`.
+pub fn check_percentage(
+    field: &str,
+    percentage: i32,
+    range: &RangeInclusive<i32>,
+) -> ModelResult<()> {
+    if range.contains(&percentage) {
+        return Ok(());
+    }
+    Err(model_err!(
+        InvalidRequest,
+        format!(
+            "{field} must be between {} and {}.",
+            range.start(),
+            range.end()
+        )
+    ))
+}
+
 /// Whether a module's completion requirements count over the whole module or in every chapter.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Type, ToSchema)]
 #[sqlx(
@@ -1541,10 +1560,8 @@ pub fn validate_completion_registration_link(link: Option<&str>) -> ModelResult<
 ///
 /// Teacher-facing edits only; seeding and copying write whatever they are given.
 pub fn validate_completion_settings(module: &ModuleSnapshot) -> ModelResult<()> {
-    let invalid = |message: &str| {
-        let name = module.name.as_deref().unwrap_or("the default module");
-        Err(model_err!(InvalidRequest, format!("{name}: {message}")))
-    };
+    let name = module.name.as_deref().unwrap_or("the default module");
+    let invalid = |message: &str| Err(model_err!(InvalidRequest, format!("{name}: {message}")));
     let exam = module.exam_requirement;
     match (&module.completion_policy, exam) {
         (CompletionPolicy::ByExam(_), ExamRequirement::None) => {
@@ -1584,16 +1601,12 @@ pub fn validate_completion_settings(module: &ModuleSnapshot) -> ModelResult<()> 
                     "requirements per chapter need a percentage of points or of exercises attempted.",
                 );
             }
-            if percentages
-                .iter()
-                .flatten()
-                .any(|percentage| !MODULE_CHAPTER_PERCENTAGE_RANGE.contains(percentage))
-            {
-                return invalid(&format!(
-                    "percentages per chapter must be between {} and {}.",
-                    MODULE_CHAPTER_PERCENTAGE_RANGE.start(),
-                    MODULE_CHAPTER_PERCENTAGE_RANGE.end()
-                ));
+            for percentage in percentages.into_iter().flatten() {
+                check_percentage(
+                    &format!("{name}: percentages per chapter"),
+                    percentage,
+                    &MODULE_CHAPTER_PERCENTAGE_RANGE,
+                )?;
             }
         }
         if matches!(
@@ -1879,17 +1892,12 @@ pub async fn upsert_from_snapshot(
     validate_completion_registration_link(
         snapshot.completion_registration_link_override.as_deref(),
     )?;
-    if let Some(percentage) = snapshot.chapter_unlock_points_percentage
-        && !MODULE_CHAPTER_PERCENTAGE_RANGE.contains(&percentage)
-    {
-        return Err(model_err!(
-            InvalidRequest,
-            format!(
-                "The share of a chapter's points that opens the next chapter must be between {} and {}.",
-                MODULE_CHAPTER_PERCENTAGE_RANGE.start(),
-                MODULE_CHAPTER_PERCENTAGE_RANGE.end()
-            )
-        ));
+    if let Some(percentage) = snapshot.chapter_unlock_points_percentage {
+        check_percentage(
+            "The share of a chapter's points that opens the next chapter",
+            percentage,
+            &MODULE_CHAPTER_PERCENTAGE_RANGE,
+        )?;
     }
     let previous_route = get_by_id(conn, snapshot.id)
         .await

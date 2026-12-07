@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT *\nFROM user_chapter_locking_statuses\nWHERE user_id = ANY($1)\n  AND course_id = $2\n  AND deleted_at IS NULL\n        ",
+  "query": "\nSELECT *\nFROM user_chapter_locking_statuses s\nWHERE s.user_id = ANY($1)\n  AND s.course_id = $2\n  AND s.deleted_at IS NULL\n  AND EXISTS (\n    SELECT 1\n    FROM chapters c\n    WHERE c.id = s.chapter_id\n      AND c.deleted_at IS NULL\n  )\n        ",
   "describe": {
     "columns": [
       {
@@ -132,5 +132,5 @@
       false
     ]
   },
-  "hash": "d8c5c3f5301a635ba421b5c30e7ca8c4734f8e65875c4a79db76a9cd6f450583"
+  "hash": "c5bc0386a1a9c9f4adf4db131445c0e0f72805efabe1baf49f859f92be7acc6e"
 }

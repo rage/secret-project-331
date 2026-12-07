@@ -296,6 +296,29 @@ describe("CourseProgress in a per-chapter module", () => {
     expect(content).not.toHaveTextContent("chapter-row-key-missing")
   })
 
+  it("blames the opening time, not points, when the lock is open but the time is not", () => {
+    const base = perChapterModule()
+    const chapters = (base.chapters ?? []).map((chapter) =>
+      chapter.chapter_id === "chapter-3"
+        ? { ...chapter, opens_after_chapter_id: "chapter-2", opens_at: "2999-01-01T00:00:00Z" }
+        : chapter.chapter_id === "chapter-2"
+          ? { ...chapter, unlock_points_required: 10 }
+          : chapter,
+    )
+    render(
+      <CourseProgress
+        userCourseProgress={[moduleProgress({ ...base, chapters })]}
+        courseInstanceLocation={location}
+        lockAvailabilityOf={() => "open"}
+      />,
+    )
+    const description = aboutButton(2)
+    expect(description).toHaveAccessibleDescription(/chapter-row-opens-on/)
+    expect(description).not.toHaveAccessibleDescription(
+      /chapter-opens-with-points|chapter-you-have-points/,
+    )
+  })
+
   it("states the requirements as percentages of every chapter", () => {
     renderPerChapter()
     expect(screen.getByText("requirement-points-in-every-chapter")).toBeInTheDocument()

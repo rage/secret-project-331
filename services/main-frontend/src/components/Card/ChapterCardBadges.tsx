@@ -18,10 +18,10 @@ const ARROW_SIZE_PX = 12
 const DARK = baseTheme.colors.gray[800]
 const WHITE = baseTheme.colors.clear[50]
 
-export interface ChapterCardBadgesProps {
+interface ChapterCardBadgesProps {
   text: ChapterCardText
-  /** Sets the badges' inset to the card's frame, such as the illustrated card's padding. */
-  className?: string
+  /** Overrides the default margin around the badges. */
+  className?: string | undefined
 }
 
 /**
@@ -90,17 +90,16 @@ const ChapterCardBadges: React.FC<ChapterCardBadgesProps> = ({ text, className }
 export default ChapterCardBadges
 
 const badgesCss = css`
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  /* Above the title link's covering ::after (100) so the badges stay pressable. */
-  z-index: 102;
+  /* Positioned for the tips; clickable inside the overlay's pointer-events: none. */
+  position: relative;
+  pointer-events: auto;
+  align-self: flex-end;
+  margin: 1rem 1rem 0;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  max-width: calc(100% - 2rem);
 `
 
 const badgeCss = css`

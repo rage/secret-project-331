@@ -91,9 +91,9 @@ jest.mock("@/hooks/course-material/useChapterProgress", () => ({
   }),
 }))
 
-jest.mock("@/hooks/course-material/useUserCourseProgress", () => ({
-  ...jest.requireActual("@/hooks/course-material/useUserCourseProgress"),
-  useUserCourseProgress: () => ({
+jest.mock("@/hooks/course-material/useOwnCourseProgress", () => ({
+  ...jest.requireActual("@/hooks/course-material/useOwnCourseProgress"),
+  useOwnCourseProgress: () => ({
     status: "success",
     isPending: false,
     isError: false,

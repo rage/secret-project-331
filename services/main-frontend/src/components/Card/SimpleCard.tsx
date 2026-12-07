@@ -11,10 +11,7 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { dateToString } from "@/shared-module/common/utils/time"
 
 import type { CardExtraProps } from "."
-import CardDeadlineOverlay, { cardTopBandStyle } from "./CardDeadlineOverlay"
-import CardOpensText from "./CardOpensText"
-import CardOpensTextOverlay from "./CardOpenTextOverlay"
-import ChapterCardBadges from "./ChapterCardBadges"
+import CardTopOverlay from "./CardTopOverlay"
 import ChapterCardHeading, { chapterCardFrameCss, hoverFilterCss } from "./ChapterCardHeading"
 
 export interface BackgroundProps {
@@ -109,17 +106,6 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
   const shouldLink = url && (open || allowedToPreview)
   const formattedDeadline = deadline ? dateToString(deadline) : null
   const formattedExerciseDeadline = exerciseDeadline ? dateToString(exerciseDeadline) : null
-  const hasDeadlines = !!(formattedDeadline || formattedExerciseDeadline)
-
-  const topBandsWrapperStyle = css`
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-  `
 
   return (
     <div
@@ -135,22 +121,6 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
     >
       <CardContentWrapper bg={bg} className={SURFACE_CLASS}>
         {backgroundImage && StyledSVG(backgroundImage)}
-        {hasDeadlines ? (
-          <div className={topBandsWrapperStyle}>
-            {!open && (
-              <div className={cardTopBandStyle}>
-                <CardOpensText open={open} date={date} time={time} />
-              </div>
-            )}
-            <CardDeadlineOverlay
-              formattedDeadline={formattedDeadline}
-              formattedExerciseDeadline={formattedExerciseDeadline}
-              exerciseDeadlinesMultiple={!!exerciseDeadlinesMultiple}
-            />
-          </div>
-        ) : (
-          <CardOpensTextOverlay open={open} date={date} time={time} />
-        )}
         {open && (
           <div
             className={css`
@@ -202,7 +172,15 @@ const SimpleCard: React.FC<React.PropsWithChildren<CardProps>> = ({
           </div>
         </div>
       </CardContentWrapper>
-      {badges && <ChapterCardBadges text={badges} />}
+      <CardTopOverlay
+        open={open}
+        date={date}
+        time={time}
+        formattedDeadline={formattedDeadline}
+        formattedExerciseDeadline={formattedExerciseDeadline}
+        exerciseDeadlinesMultiple={!!exerciseDeadlinesMultiple}
+        badges={badges}
+      />
     </div>
   )
 }

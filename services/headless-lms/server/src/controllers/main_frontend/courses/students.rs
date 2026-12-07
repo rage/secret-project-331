@@ -186,10 +186,11 @@ async fn get_user_chapter_locking_statuses(
     )
     .await?;
 
+    let course = models::courses::get_course(&mut conn, course_id).await?;
     let statuses = models::user_chapter_locking_statuses::get_or_init_all_for_course(
         &mut conn,
         target_user_id,
-        course_id,
+        &course,
     )
     .await?;
 

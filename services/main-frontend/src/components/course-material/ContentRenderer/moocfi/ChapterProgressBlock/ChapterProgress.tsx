@@ -2,7 +2,7 @@
 
 import { css } from "@emotion/css"
 import { Clock } from "@vectopus/atlas-icons-react"
-import React from "react"
+import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -20,8 +20,8 @@ import type { UserCourseInstanceChapterProgress } from "@/generated/course-mater
 import { useChapterProgress } from "@/hooks/course-material/useChapterProgress"
 import {
   chapterStandingsById,
-  useUserCourseProgress,
-} from "@/hooks/course-material/useUserCourseProgress"
+  useOwnCourseProgress,
+} from "@/hooks/course-material/useOwnCourseProgress"
 import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -70,8 +70,12 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
   const { t, i18n } = useTranslation()
   // The course-wide progress, which other blocks on the page share, has the chapter's figures and
   // requirements. A chapter without exercises has no standing there, so only it is fetched alone.
-  const getUserCourseProgress = useUserCourseProgress(courseInstanceId)
-  const standing = chapterStandingsById(getUserCourseProgress.data).get(chapterId)
+  const getUserCourseProgress = useOwnCourseProgress(courseInstanceId)
+  const standings = useMemo(
+    () => chapterStandingsById(getUserCourseProgress.data),
+    [getUserCourseProgress.data],
+  )
+  const standing = standings.get(chapterId)
   const needsOwnFetch =
     getUserCourseProgress.isError || (getUserCourseProgress.isSuccess && standing === undefined)
   const getUserChapterProgress = useChapterProgress(courseInstanceId, chapterId, needsOwnFetch)

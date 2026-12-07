@@ -14,8 +14,6 @@ export interface ChapterLockResolver {
   /** True while the locks load, when no one can say whether a chapter is open. */
   isPending: boolean
   lockAvailabilityOf: (chapterId: string) => ChapterAvailability
-  /** Whether another chapter's points have to open this one. */
-  isGatedByPoints: (chapterId: string) => boolean
 }
 
 /**
@@ -28,7 +26,8 @@ export const useChapterAvailability = (
 ): ChapterLockResolver & { locksQuery: ReturnType<typeof useUserChapterLocks> } => {
   const locksQuery = useUserChapterLocks(isLockingEnabled ? courseId : null)
   const locks = locksQuery.data
-  const isPending = isLockingEnabled && locksQuery.isPending
+  // `isLoading`, not `isPending`: the query is disabled for signed-out visitors and stays pending.
+  const isPending = isLockingEnabled && locksQuery.isLoading
   const resolver = useMemo((): ChapterLockResolver => {
     const byChapterId = chapterAvailabilityById(locks)
     const missing =
@@ -36,7 +35,6 @@ export const useChapterAvailability = (
     return {
       isPending,
       lockAvailabilityOf: (chapterId) => byChapterId.get(chapterId) ?? missing,
-      isGatedByPoints: (chapterId) => byChapterId.get(chapterId) === CHAPTER_AVAILABILITY.NOT_OPEN,
     }
   }, [locks, isPending, isLockingEnabled])
   return { ...resolver, locksQuery }

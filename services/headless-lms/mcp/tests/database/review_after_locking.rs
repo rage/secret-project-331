@@ -1,4 +1,5 @@
 use headless_lms_models::{
+    course_modules,
     courses::{self, ChapterUnlockRule},
     exercises,
 };
@@ -144,18 +145,26 @@ impl Fixture {
     /// through the web UI's save paths.
     async fn open_chapters_by_points_live(&self) {
         let mut conn = self.pool.acquire().await.unwrap();
-        sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = FALSE WHERE course_id = $1")
-            .bind(self.course_id)
-            .execute(&mut *conn)
+        for exercise in exercises::get_exercises_by_course_id(&mut conn, self.course_id)
+            .await
+            .unwrap()
+        {
+            exercises::update_teacher_reviews_answer_after_locking(&mut conn, exercise.id, false)
+                .await
+                .unwrap();
+        }
+        let mut module = self
+            .live_state()
+            .await
+            .modules
+            .into_iter()
+            .find(|module| module.id == self.module_id)
+            .unwrap();
+        module.chapter_unlock_points_percentage = Some(50);
+        course_modules::upsert_from_snapshot(&mut conn, &module, self.user_id)
             .await
             .unwrap();
-        sqlx::query(
-            "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE id = $1",
-        )
-        .bind(self.module_id)
-        .execute(&mut *conn)
-        .await
-        .unwrap();
+        drop(conn);
         self.update_course(|update| {
             update.chapter_locking_enabled = true;
             update.chapter_unlock_rule = ChapterUnlockRule::PointsInPrevious;
@@ -195,9 +204,7 @@ async fn publish_refuses_review_after_locking_that_the_published_course_no_longe
     let exercise = fixture.add_exercise(false).await;
     fixture.set_draft(true).await;
     let mut conn = fixture.pool.acquire().await.unwrap();
-    sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = FALSE WHERE id = $1")
-        .bind(exercise.id)
-        .execute(&mut *conn)
+    exercises::update_teacher_reviews_answer_after_locking(&mut conn, exercise.id, false)
         .await
         .unwrap();
     drop(conn);
@@ -225,9 +232,7 @@ async fn staging_refuses_a_page_publishing_would_refuse_for_review_after_locking
     let exercise = fixture.add_exercise(false).await;
     fixture.open_chapters_by_points_live().await;
     let mut conn = fixture.pool.acquire().await.unwrap();
-    sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = TRUE WHERE id = $1")
-        .bind(exercise.id)
-        .execute(&mut *conn)
+    exercises::update_teacher_reviews_answer_after_locking(&mut conn, exercise.id, true)
         .await
         .unwrap();
     drop(conn);

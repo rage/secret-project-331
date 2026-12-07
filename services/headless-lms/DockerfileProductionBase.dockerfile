@@ -4,6 +4,7 @@
 # We use the development image as a source
 FROM eu.gcr.io/moocfi-public/project-331-headless-lms-dev-base:latest as source
 
+# Same Debian release as the dev base: binaries built there need its glibc, so rebuild both together.
 FROM debian:trixie-slim
 
 RUN useradd -ms /usr/sbin/nologin user

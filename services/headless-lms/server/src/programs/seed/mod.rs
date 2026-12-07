@@ -33,7 +33,7 @@ use crate::{
 
 use futures::try_join;
 
-use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
 use headless_lms_utils::futures::run_parallelly;
 use sqlx::{Pool, Postgres, migrate::MigrateDatabase, postgres::PgPoolOptions};
 use tracing::info;
@@ -42,7 +42,7 @@ pub async fn main() -> anyhow::Result<()> {
     let base_url = ProgramConfig::required("BASE_URL")?;
     let db_pool = setup_seed_environment().await?;
     let app_config = ApplicationConfiguration::mock_conf()?;
-    let jwt_password = secrecy::SecretString::new(ProgramConfig::required("JWT_PASSWORD")?.into());
+    let jwt_password = key_secret_from_env("JWT_PASSWORD")?;
     let jwt_key = Arc::new(JwtKey::new(&jwt_password).expect("Failed to create JwtKey"));
 
     // Initialize the global spec fetcher before any seeding

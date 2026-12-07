@@ -348,17 +348,12 @@ pub async fn validate_unlock_settings(
     if reviewed_on_written_pages.is_empty() || !after.settings.chapter_locking_enabled {
         return Ok(());
     }
-    let conflicts: Vec<_> = UnlockValidationInput::of_state(after, &exercises)
-        .reviewed_exercise_conflicts()
-        .into_iter()
-        .filter(|conflict| reviewed_on_written_pages.contains(&conflict.exercise_id))
-        .collect();
-    if conflicts.is_empty() {
-        return Ok(());
+    match UnlockValidationInput::of_state(after, &exercises)
+        .reviewed_exercises_refusal(|id| reviewed_on_written_pages.contains(&id))
+    {
+        Some(refusal) => Err(unlock_refusal(refusal)),
+        None => Ok(()),
     }
-    Err(unlock_refusal(
-        ChapterUnlockRefusal::ReviewedExercisesInPointsCourse(conflicts),
-    ))
 }
 
 fn unlock_refusal(refusal: ChapterUnlockRefusal) -> ToolError {

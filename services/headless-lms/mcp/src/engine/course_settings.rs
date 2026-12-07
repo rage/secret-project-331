@@ -157,9 +157,9 @@ pub fn apply(
     let mut all_exercises_teacher_reviews_answer_after_locking = None;
     for (index, op) in ops.iter().enumerate() {
         ids.set_op(index);
-        if is_all_exercises_op(op, settings.course.id) {
+        if let Some(value) = all_exercises_value(op, settings.course.id) {
             all_exercises_teacher_reviews_answer_after_locking =
-                Some(all_exercises_op(op).map_err(|e| e.at_op(index))?);
+                Some(value.map_err(|e| e.at_op(index))?);
             continue;
         }
         apply_op(&mut settings, op, &mut ids).map_err(|e| e.at_op(index))?;
@@ -171,21 +171,21 @@ pub fn apply(
     })
 }
 
-fn is_all_exercises_op(op: &Op, course_id: Uuid) -> bool {
-    split_path(op.path()).is_some_and(|segments| {
-        is_course_root(&segments[0], course_id)
-            && segments[1..] == ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING
-    })
-}
-
-fn all_exercises_op(op: &Op) -> Result<bool, EditError> {
-    match op {
+/// The value of `op` when it sets every exercise's review after locking; `None` for other ops.
+fn all_exercises_value(op: &Op, course_id: Uuid) -> Option<Result<bool, EditError>> {
+    let segments = split_path(op.path())?;
+    if !is_course_root(&segments[0], course_id)
+        || segments[1..] != ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING
+    {
+        return None;
+    }
+    Some(match op {
         Op::Replace { value, .. } => boolean(Some(value), "teacher_reviews_answer_after_locking"),
         _ => Err(EditError::new(
             EditErrorCode::InvalidOp,
             "every exercise's teacher_reviews_answer_after_locking is set with replace",
         )),
-    }
+    })
 }
 
 fn apply_op(

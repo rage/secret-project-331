@@ -1831,30 +1831,32 @@ pub async fn update_page(
         conn,
         course_id,
         async move |conn: &mut PgConnection| {
-            update_page_unchecked(conn, page_update, spec_fetcher, fetch_service_info).await
+            let saved =
+                update_page_unchecked(conn, page_update, spec_fetcher, fetch_service_info).await?;
+            refuse_reviewed_exercises_in_saved_page(conn, &saved).await?;
+            Ok(saved)
         },
     )
     .await
 }
 
-/// [`update_page`] without validating or opening chapters, for a save that runs
-/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes.
-pub(crate) async fn update_page_unchecked(
+/// Refuses the save of `page` when one of its exercises is reviewed after locking in a chapter
+/// that asks for points.
+async fn refuse_reviewed_exercises_in_saved_page(
     conn: &mut PgConnection,
-    page_update: PageUpdateArgs,
-    spec_fetcher: impl SpecFetcher,
-    fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
-) -> ModelResult<ContentManagementPage> {
-    let saved = write_page_update(conn, page_update, spec_fetcher, fetch_service_info).await?;
-    if let Some(course_id) = saved.page.course_id {
-        refuse_reviewed_exercises_in_points_chapters(
-            conn,
-            course_id,
-            &reviewed_exercise_ids(&saved.exercises),
-        )
-        .await?;
+    page: &ContentManagementPage,
+) -> ModelResult<()> {
+    match page.page.course_id {
+        Some(course_id) => {
+            refuse_reviewed_exercises_in_points_chapters(
+                conn,
+                course_id,
+                &reviewed_exercise_ids(&page.exercises),
+            )
+            .await
+        }
+        None => Ok(()),
     }
-    Ok(saved)
 }
 
 /// The exercises of `exercises` the teacher reviews after locking.
@@ -1866,9 +1868,11 @@ pub(crate) fn reviewed_exercise_ids(exercises: &[CmsPageExercise]) -> Vec<Uuid> 
         .collect()
 }
 
-/// [`update_page_unchecked`] without refusing exercises reviewed after locking in chapters that
-/// need points, for a save that checks them once all of its writes are done.
-async fn write_page_update(
+/// [`update_page`] without validating or opening chapters, nor refusing exercises reviewed after
+/// locking, for a save that runs
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes and
+/// checks the exercises with [`refuse_reviewed_exercises_in_points_chapters`] once they are done.
+pub(crate) async fn update_page_unchecked(
     conn: &mut PgConnection,
     mut page_update: PageUpdateArgs,
     spec_fetcher: impl SpecFetcher,
@@ -3343,6 +3347,7 @@ RETURNING *;
         .await?;
     }
 
+    refuse_reviewed_exercises_in_saved_page(&mut tx, &cms_page).await?;
     tx.commit().await?;
     Ok(Page {
         content: cms_page.page.content,
@@ -3606,7 +3611,7 @@ pub async fn upsert_from_snapshot(
         .await?;
         redirect = set_paths(conn, &[(page.id, &page.url_path)]).await?.pop();
     }
-    write_page_update(
+    update_page_unchecked(
         conn,
         PageUpdateArgs {
             page_id: page.id,

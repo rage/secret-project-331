@@ -23,6 +23,9 @@ const CONFLICT_COURSE_ID = "a8f3c5d2-6e1b-4a97-b0c4-2d5e8f1a9b33"
 
 const STUDENT1_USER_ID = "02364d40-2aac-4763-8a06-2381fd298d79"
 
+const CHAPTER_2_NEEDS_POINTS =
+  "To open this chapter, get at least 2 of the 4 points in chapter 1. You have 1 point."
+
 const PEER_REVIEWED_EXERCISE = "Chapter 2 Peer Reviewed Exercise"
 
 /** The ids the seed derives with `SeedContext::v5`, a UUIDv5 in the course's namespace. */
@@ -50,11 +53,10 @@ async function expectChapterOpen(page: Page, url: string) {
   ).toBeHidden()
 }
 
-async function expectChapterNotOpen(page: Page, url: string) {
+/** `message` is what the exercise says opens the chapter. */
+async function expectChapterNotOpen(page: Page, url: string, message: string | RegExp) {
   await openCoursePage(page, url)
-  await expect(
-    page.getByText("You can answer this exercise when this chapter is open."),
-  ).toBeVisible()
+  await expect(page.getByText(message).first()).toBeVisible()
   await expect(page.getByRole("button", { name: "Submit" })).toBeHidden()
 }
 
@@ -138,7 +140,11 @@ test.describe("Chapters that open by points", () => {
       await expect(notOpenBadge(student, 2)).toHaveAccessibleDescription(
         "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
       )
-      await expectChapterNotOpen(student, `${POINTS_COURSE_URL}/chapter-2/quiz`)
+      await expectChapterNotOpen(
+        student,
+        `${POINTS_COURSE_URL}/chapter-2/quiz`,
+        CHAPTER_2_NEEDS_POINTS,
+      )
     })
 
     await test.step("The server refuses answers in chapter 2", async () => {
@@ -251,7 +257,11 @@ test.describe("Chapters that open by points", () => {
           "1 answer waiting for review. Its points count once it has been reviewed.",
         ),
       ).toBeVisible()
-      await expectChapterNotOpen(reviewee, `${POINTS_COURSE_URL}/chapter-4/exercise`)
+      await expectChapterNotOpen(
+        reviewee,
+        `${POINTS_COURSE_URL}/chapter-4/exercise`,
+        /^To open this chapter|^This chapter is not open yet/,
+      )
     })
 
     // The reviewer has only the two other answers to review, so one of them is the reviewee's.
@@ -272,7 +282,11 @@ test.describe("Chapters that open by points", () => {
     const qualifying = await newPage(browser, "student2@example.com")
 
     await answerQuiz(qualifying, `${POINTS_COURSE_URL}/chapter-1/exercise-1`, true)
-    await expectChapterNotOpen(qualifying, `${POINTS_COURSE_URL}/chapter-2/quiz`)
+    await expectChapterNotOpen(
+      qualifying,
+      `${POINTS_COURSE_URL}/chapter-2/quiz`,
+      CHAPTER_2_NEEDS_POINTS,
+    )
 
     await test.step("The teacher lowers the requirement after a warning", async () => {
       await setUnlockPercentage(teacher, "25", true)
@@ -291,7 +305,11 @@ test.describe("Chapters that open by points", () => {
       await expect(notOpenBadge(newStudent, 2)).toHaveAccessibleDescription(
         "Not open yet. Opens when you have 2 of the 4 points in chapter 1. You have 1.",
       )
-      await expectChapterNotOpen(newStudent, `${POINTS_COURSE_URL}/chapter-2/quiz`)
+      await expectChapterNotOpen(
+        newStudent,
+        `${POINTS_COURSE_URL}/chapter-2/quiz`,
+        CHAPTER_2_NEEDS_POINTS,
+      )
       await newStudent.context().close()
     })
 

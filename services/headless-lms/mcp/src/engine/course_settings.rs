@@ -335,7 +335,7 @@ fn unknown_course_field(path: &str) -> EditError {
         format!("the course has no editable setting \"{path}\""),
     )
     .with_fix(format!(
-        "editable: {}, audiences; /course/{} sets it on every exercise",
+        "editable: {}, audiences; /course/{} sets review after locking in every exercise",
         EDITABLE_COURSE_FIELDS.join(", "),
         ALL_EXERCISES_TEACHER_REVIEWS_ANSWER_AFTER_LOCKING.join("/")
     ))

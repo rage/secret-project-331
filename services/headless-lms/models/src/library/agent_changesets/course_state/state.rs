@@ -243,12 +243,12 @@ impl CourseState {
                         self.exercise_task_layouts
                             .insert(exercise_id, layout.clone());
                     }
-                    if let Some(is_reviewed) = source
+                    if let Some(teacher_reviews_answer_after_locking) = source
                         .exercise_teacher_reviews_answer_after_locking
                         .get(&exercise_id)
                     {
                         self.exercise_teacher_reviews_answer_after_locking
-                            .insert(exercise_id, *is_reviewed);
+                            .insert(exercise_id, *teacher_reviews_answer_after_locking);
                     }
                 }
                 put_by_id(&mut self.pages, page.clone(), |p| p.id)

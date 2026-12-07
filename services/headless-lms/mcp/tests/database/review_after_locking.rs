@@ -218,3 +218,32 @@ async fn publish_refuses_review_after_locking_that_the_published_course_no_longe
     );
     assert!(!fixture.live_review_after_locking(&exercise).await);
 }
+
+#[tokio::test]
+async fn staging_refuses_a_page_publishing_would_refuse_for_review_after_locking() {
+    let fixture = Fixture::new().await;
+    let exercise = fixture.add_exercise(false).await;
+    fixture.open_chapters_by_points_live().await;
+    let mut conn = fixture.pool.acquire().await.unwrap();
+    sqlx::query("UPDATE exercises SET teacher_reviews_answer_after_locking = TRUE WHERE id = $1")
+        .bind(exercise.id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    drop(conn);
+
+    let refused = fixture
+        .call_result(
+            "patch_page_content",
+            json!({
+                "course": fixture.course_id,
+                "page": fixture.page_id,
+                "ops": [{"op": "replace", "path": format!("/{}/attributes/content", fixture.paragraph_id), "value": "Loops repeat."}],
+            }),
+        )
+        .await;
+    assert!(
+        refusal(&refused).contains("Turn off review after locking in these exercises"),
+        "{refused}"
+    );
+}

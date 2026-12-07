@@ -302,8 +302,8 @@ fn collect_validation_targets(
 
 /// Refuses a call that changes what opens chapters (locking, the rule, a module's percentage, a
 /// chapter's override, which chapters there are or their exercises' points) into settings students
-/// could not reach, with the rules publishing applies, and one that turns on review after locking
-/// in an exercise of a chapter that asks for points. `writes` are the call's entity writes, whose
+/// could not reach, with the rules publishing applies, and one that writes a page with an exercise
+/// reviewed after locking in a chapter that asks for points. `writes` are the call's entity writes, whose
 /// pages may hold exercise copies not saved yet.
 pub async fn validate_unlock_settings(
     conn: &mut PgConnection,
@@ -331,14 +331,10 @@ pub async fn validate_unlock_settings(
     ));
     let written_exercises: Vec<(Uuid, ExerciseUnlockFacts)> =
         page_exercises(writes.iter().filter_map(StagedEntity::after)).collect();
-    let turned_on: HashSet<Uuid> = written_exercises
+    // Publishing refuses these too, as the page save does.
+    let reviewed_on_written_pages: HashSet<Uuid> = written_exercises
         .iter()
-        .filter(|(id, facts)| {
-            facts.teacher_reviews_answer_after_locking
-                && exercises
-                    .get(id)
-                    .is_none_or(|before| !before.teacher_reviews_answer_after_locking)
-        })
+        .filter(|(_, facts)| facts.teacher_reviews_answer_after_locking)
         .map(|(id, _)| *id)
         .collect();
     exercises.extend(written_exercises);
@@ -349,13 +345,13 @@ pub async fn validate_unlock_settings(
             .validate()
             .map_err(unlock_refusal);
     }
-    if turned_on.is_empty() || !after.settings.chapter_locking_enabled {
+    if reviewed_on_written_pages.is_empty() || !after.settings.chapter_locking_enabled {
         return Ok(());
     }
     let conflicts: Vec<_> = UnlockValidationInput::of_state(after, &exercises)
         .reviewed_exercise_conflicts()
         .into_iter()
-        .filter(|conflict| turned_on.contains(&conflict.exercise_id))
+        .filter(|conflict| reviewed_on_written_pages.contains(&conflict.exercise_id))
         .collect();
     if conflicts.is_empty() {
         return Ok(());

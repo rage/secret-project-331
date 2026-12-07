@@ -144,6 +144,7 @@ impl CompletionBuilder {
             prerequisite_modules_completed: self.prerequisite_modules_completed,
             needs_to_be_reviewed: self.needs_to_be_reviewed,
             register_credits_via_suotar,
+            taken_over_at: None,
         };
 
         let completion_id = course_module_completions::insert_seed_row(conn, &seed).await?;

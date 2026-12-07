@@ -1555,6 +1555,7 @@
   "credit-registration-registering-body": "Ми реєструємо ваше завершення на прив'язаний номер студента {{studentNumber}}. Вам більше нічого робити не потрібно.",
   "credit-registration-registering-body-without-number": "Ми реєструємо ваше завершення. Вам більше нічого робити не потрібно.",
   "credit-registration-registering-heading": "Реєстрація вашого завершення",
+  "credit-registration-registration-starts-on": "Реєстрація розпочнеться {{date}}. Ви вже зараз можете прив'язати свій номер студента й записатися.",
   "credit-registration-registrations-count_few": "{{count}} реєстрації",
   "credit-registration-registrations-count_many": "{{count}} реєстрацій",
   "credit-registration-registrations-count_one": "{{count}} реєстрація",

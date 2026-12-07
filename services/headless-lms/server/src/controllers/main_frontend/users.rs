@@ -353,9 +353,10 @@ pub struct MyStudiesCourseModule {
     pub order_number: i32,
     pub ects_credits: Option<f32>,
     pub uh_course_code: Option<String>,
-    /// Whether this student's credits for the module go through credit registration via Suotar: the
-    /// flag of the completion [`models::course_module_completions::select_registration_completion`]
-    /// picks, or, before a completion is shown, whether a new one would get it.
+    /// Whether this student's credits for the module go through credit registration via Suotar:
+    /// [`models::course_module_completions::CourseModuleCompletion::has_push_path_flow`] of the
+    /// completion [`models::course_module_completions::select_registration_completion`] picks, or,
+    /// before a completion is shown, whether a new one would get it.
     pub supports_credit_registration: bool,
     /// Whether a credit registration is about to be created for the shown completion, which the
     /// student is told is `sending` until it exists.
@@ -491,6 +492,7 @@ async fn get_my_studies(
         .flat_map(|enrollment| &enrollment.course_module_completions)
         .map(|completion| completion.id)
         .collect();
+    let now = Utc::now();
     let credit_registration_expected_ids =
         models::course_module_completions::get_credit_registration_expected_ids(
             &mut conn,
@@ -557,7 +559,7 @@ async fn get_my_studies(
                         course_module.uh_course_code.as_deref(),
                         course_module.credit_registration_route,
                     ) && registration_completion
-                        .is_none_or(|completion| completion.register_credits_via_suotar),
+                        .is_none_or(|completion| completion.has_push_path_flow(now)),
                     is_credit_registration_starting: registration_completion.is_some_and(
                         |completion| credit_registration_expected_ids.contains(&completion.id),
                     ),

@@ -30,6 +30,9 @@ struct PendingMove {
     submitted_at: Option<DateTime<Utc>>,
     first_failed_at: Option<DateTime<Utc>>,
     is_withdrawn: bool,
+    /// Unsent, of a taken-over completion whose `takeover_starts_at` is ahead again, as when
+    /// mooc.fi's `taken_over_at` moved later after the row was made. Held where it stands until then.
+    waits_for_takeover: bool,
     /// Withdrawn because an earlier completion with the same grade and tier is registered, which
     /// the cancel names for admins.
     has_registered_equivalent: bool,
@@ -80,6 +83,7 @@ fn precondition_target(row: &PendingMove, now: DateTime<Utc>) -> Target {
         | State::AwaitingVerification
         | State::PartiallyRegistered => Target::Stay,
         _ if row.is_withdrawn => Target::Move(State::Cancelled),
+        _ if row.waits_for_takeover => Target::Stay,
         _ if row.grade_unrecognised => Target::Move(State::Blocked),
         State::FailedRetryable if !facts.completion_eligible => Target::Move(State::Blocked),
         State::FailedRetryable
@@ -338,6 +342,11 @@ WITH facts AS (
       AND cr.grade_id IS NOT NULL
     ) AS has_payload_snapshot,
     p.is_withdrawn,
+    COALESCE(
+      s.takeover_starts_at > now()
+      AND cr.submitted_at IS NULL,
+      FALSE
+    ) AS waits_for_takeover,
     s.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
     p.grade_unrecognised,
     p.completion_eligible AS eligible,
@@ -426,6 +435,7 @@ SELECT id,
   submitted_at,
   first_failed_at,
   is_withdrawn AS "is_withdrawn!",
+  waits_for_takeover AS "waits_for_takeover!",
   has_registered_equivalent AS "has_registered_equivalent!",
   grade_unrecognised AS "grade_unrecognised!",
   eligible AS "eligible!",
@@ -446,6 +456,10 @@ WHERE (
   )
   OR (
     state <> ALL($9::credit_registration_state [])
+    AND (
+      is_withdrawn
+      OR NOT waits_for_takeover
+    )
     AND (
       is_withdrawn
       OR (
@@ -519,6 +533,7 @@ LIMIT $1
             submitted_at: row.submitted_at,
             first_failed_at: row.first_failed_at,
             is_withdrawn: row.is_withdrawn,
+            waits_for_takeover: row.waits_for_takeover,
             has_registered_equivalent: row.has_registered_equivalent,
             grade_unrecognised: row.grade_unrecognised,
             preconditions: PendingPreconditions {

@@ -521,6 +521,7 @@ export const zCourseModuleCompletion = z.object({
   passed: z.boolean(),
   prerequisite_modules_completed: z.boolean(),
   register_credits_via_suotar: z.boolean(),
+  taken_over_at: z.iso.datetime().nullish(),
   updated_at: z.iso.datetime(),
   user_id: z.uuid(),
 })

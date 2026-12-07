@@ -25141,7 +25141,12 @@
           },
           "register_credits_via_suotar": {
             "type": "boolean",
-            "description": "Whether the push path owns this completion. See the column comment."
+            "description": "Whether the push path owned this completion from the start. See the column comment, and\n[`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now."
+          },
+          "taken_over_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the push path took over a completion from before it. See the column comment."
           },
           "updated_at": {
             "type": "string",
@@ -26659,7 +26664,7 @@
           "eligible_completion_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so\na module keeps a permanent gap against `registration_count` for the completions that predate\nthe push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn\nones left out."
+            "description": "Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than\nwhat `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a\nmodule keeps a gap against `registration_count` for the completions that predate the push\npath and are not taken over. For a mooc.fi code, exactly the completions it is responsible\nfor, withdrawn ones left out."
           },
           "enrolment_link": {
             "type": ["string", "null"],
@@ -32715,6 +32720,11 @@
             "type": "boolean",
             "description": "Whether the student may take mooc.fi's certificate instead of credits. True while mooc.fi's\nanswer is unknown: its certificate page copes with a course that has none."
           },
+          "registration_starts_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "While a completion from before the cutoff is taken over but courses has not started on it,\nwhen it will. See [`takeover_wait_ends_at`]."
+          },
           "student_facing_status": {
             "oneOf": [
               {
@@ -33442,7 +33452,7 @@
           },
           "supports_credit_registration": {
             "type": "boolean",
-            "description": "Whether this student's credits for the module go through credit registration via Suotar: the\nflag of the completion [`models::course_module_completions::select_registration_completion`]\npicks, or, before a completion is shown, whether a new one would get it."
+            "description": "Whether this student's credits for the module go through credit registration via Suotar:\n[`models::course_module_completions::CourseModuleCompletion::has_push_path_flow`] of the\ncompletion [`models::course_module_completions::select_registration_completion`] picks, or,\nbefore a completion is shown, whether a new one would get it."
           },
           "total_exercises": {
             "type": ["integer", "null"],
@@ -39804,15 +39814,20 @@
           },
           "register_credits_via_suotar": {
             "type": "boolean",
-            "description": "Whether this completion goes through the push path, which decides the flow the page shows."
+            "description": "Whether this completion goes through the push path, which decides the flow the page shows.\nSee [`CourseModuleCompletion::has_push_path_flow`]."
           },
           "registers_credits": {
             "type": "boolean",
             "description": "Whether the module has a course code, without which its completions are never registered."
           },
+          "registration_starts_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "While a taken-over completion waits for the push path to start on it, when it will. See\n[`CourseModuleCompletion::takeover_wait_ends_at`]."
+          },
           "status_before_registration": {
             "$ref": "#/components/schemas/StudentFacingCreditRegistrationStatus",
-            "description": "What the student is told while the completion has no credit registration: `sending` when\nthe push path will create one, `not_registering` when it never will."
+            "description": "What the student is told while the completion has no credit registration: `sending` when\nthe push path will create one, now or once `registration_starts_at` has passed,\n`not_registering` when it never will."
           },
           "uh_course_code": {
             "type": ["string", "null"]

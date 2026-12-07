@@ -1379,6 +1379,7 @@
   "credit-registration-registering-body": "Vi registrerer fullføringen din på det tilkoblede studentnummeret ditt, {{studentNumber}}. Du trenger ikke å gjøre noe mer.",
   "credit-registration-registering-body-without-number": "Vi registrerer fullføringen din. Du trenger ikke å gjøre noe mer.",
   "credit-registration-registering-heading": "Registrerer fullføringen din",
+  "credit-registration-registration-starts-on": "Registreringen starter {{date}}. Du kan allerede nå koble til studentnummeret ditt og melde deg på.",
   "credit-registration-registrations-count_one": "{{count}} registrering",
   "credit-registration-registrations-count_other": "{{count}} registreringer",
   "credit-registration-resend-address-they-can-read-hint": "For de fleste studenter er denne e-posten den eneste måten å koble til studentnummeret på. Den går til e-postadressen deres i Sisu, som vanligvis ikke er den de bruker her. Når du sier at den er på vei, si hvilken innboks de skal sjekke.",

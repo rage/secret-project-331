@@ -1379,6 +1379,7 @@
   "credit-registration-registering-body": "Vi registrerar ditt slutförande på ditt kopplade studentnummer {{studentNumber}}. Du behöver inte göra något mer.",
   "credit-registration-registering-body-without-number": "Vi registrerar ditt slutförande. Du behöver inte göra något mer.",
   "credit-registration-registering-heading": "Registrerar ditt slutförande",
+  "credit-registration-registration-starts-on": "Registreringen börjar {{date}}. Du kan redan nu koppla ditt studentnummer och anmäla dig.",
   "credit-registration-registrations-count_one": "{{count}} registrering",
   "credit-registration-registrations-count_other": "{{count}} registreringar",
   "credit-registration-resend-address-they-can-read-hint": "För de flesta studenter är det här mejlet det enda sättet att koppla studentnumret. Det går till deras e-postadress i Sisu, som oftast inte är den adress de använder här. När du säger att det är på väg, tala om vilken e-postlåda de ska titta i.",

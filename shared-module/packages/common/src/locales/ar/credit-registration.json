@@ -1731,6 +1731,7 @@
   "credit-registration-registering-body": "نسجّل إكمالك على رقم طالبك المربوط {{studentNumber}}. ليس عليك فعل شيء آخر.",
   "credit-registration-registering-body-without-number": "نسجّل إكمالك. ليس عليك فعل شيء آخر.",
   "credit-registration-registering-heading": "جارٍ تسجيل إكمالك",
+  "credit-registration-registration-starts-on": "يبدأ التسجيل في {{date}}. يمكنك ربط رقم طالبك والالتحاق من الآن.",
   "credit-registration-registrations-count_few": "{{count}} تسجيلات",
   "credit-registration-registrations-count_many": "{{count}} تسجيلًا",
   "credit-registration-registrations-count_one": "تسجيل واحد",

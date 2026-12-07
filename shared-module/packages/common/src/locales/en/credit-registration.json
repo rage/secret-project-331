@@ -1379,6 +1379,7 @@
   "credit-registration-registering-body": "We are registering your completion to your linked student number {{studentNumber}}. There is nothing more for you to do.",
   "credit-registration-registering-body-without-number": "We are registering your completion. There is nothing more for you to do.",
   "credit-registration-registering-heading": "Registering your completion",
+  "credit-registration-registration-starts-on": "Registration starts on {{date}}. You can link your student number and enrol already now.",
   "credit-registration-registrations-count_one": "{{count}} registration",
   "credit-registration-registrations-count_other": "{{count}} registrations",
   "credit-registration-resend-address-they-can-read-hint": "For most students, this email is the only way to link their student number. It goes to their email address in Sisu, which is usually not the address they use here. When you tell them it is on its way, say which mailbox to check.",

@@ -838,10 +838,15 @@ pub struct UserCompletionInformation {
     /// Whether the module has a course code, without which its completions are never registered.
     pub registers_credits: bool,
     /// Whether this completion goes through the push path, which decides the flow the page shows.
+    /// See [`CourseModuleCompletion::has_push_path_flow`].
     pub register_credits_via_suotar: bool,
     /// What the student is told while the completion has no credit registration: `sending` when
-    /// the push path will create one, `not_registering` when it never will.
+    /// the push path will create one, now or once `registration_starts_at` has passed,
+    /// `not_registering` when it never will.
     pub status_before_registration: StudentFacingCreditRegistrationStatus,
+    /// While a taken-over completion waits for the push path to start on it, when it will. See
+    /// [`CourseModuleCompletion::takeover_wait_ends_at`].
+    pub registration_starts_at: Option<DateTime<Utc>>,
     /// `Some` only when the student can generate a certificate for this module right now, which is
     /// also the id `/generate-certificate` wants.
     ///
@@ -920,18 +925,37 @@ pub async fn get_user_completion_information(
         )
         .await?
         .map(|row| row.justification);
-    let status_before_registration =
-        if course_module_completions::get_credit_registration_expected_ids(
+    let now = Utc::now();
+    let takeover_wait_ends_at = course_module_completion.takeover_wait_ends_at(now);
+    let has_push_path_flow = course_module_completion.has_push_path_flow(now);
+    let is_registration_coming = if takeover_wait_ends_at.is_some() {
+        // Not on the push path until the wait ends, so the eligible completions do not list it yet.
+        course_module_completion.passed
+            && course_module_completion.eligible_for_ects
+            && crate::course_module_completion_registered_to_study_registries::completion_ids_registered_by_a_registrar(
+                conn,
+                &[course_module_completion.id],
+            )
+            .await?
+            .is_empty()
+    } else {
+        !course_module_completions::get_credit_registration_expected_ids(
             conn,
             &[course_module_completion.id],
         )
         .await?
         .is_empty()
-        {
-            StudentFacingCreditRegistrationStatus::NotRegistering
-        } else {
-            StudentFacingCreditRegistrationStatus::Sending
-        };
+    };
+    // A completion still waiting on a prerequisite is not registered when the wait ends, so the date
+    // would promise too much. Review status is not checked: the page must not reveal it.
+    let registration_starts_at = takeover_wait_ends_at.filter(|_| {
+        is_registration_coming && course_module_completion.prerequisite_modules_completed
+    });
+    let status_before_registration = if is_registration_coming {
+        StudentFacingCreditRegistrationStatus::Sending
+    } else {
+        StudentFacingCreditRegistrationStatus::NotRegistering
+    };
     Ok(UserCompletionInformation {
         course_module_completion_id: course_module_completion.id,
         course_name: course.name.clone(),
@@ -949,8 +973,9 @@ pub async fn get_user_completion_information(
             course_module.uh_course_code.as_deref(),
             course_module.credit_registration_route,
         ),
-        register_credits_via_suotar: course_module_completion.register_credits_via_suotar,
+        register_credits_via_suotar: has_push_path_flow,
         status_before_registration,
+        registration_starts_at,
         certificate_configuration_id,
         credit_justification,
     })
@@ -1006,11 +1031,12 @@ pub async fn get_user_module_completion_statuses_for_course(
             .map(|best| (*module_id, best.clone()))
         })
         .collect();
+    let now = Utc::now();
     let registers_via_suotar_module_ids: HashSet<Uuid> = completions_by_module
         .into_iter()
         .filter_map(|(module_id, completions)| {
             course_module_completions::select_registration_completion(completions)
-                .filter(|c| c.register_credits_via_suotar)
+                .filter(|c| c.has_push_path_flow(now))
                 .map(|_| module_id)
         })
         .collect();
@@ -1086,7 +1112,7 @@ pub async fn get_completion_registration_link_and_save_attempt(
         )
         .await?;
     // Same condition as the registration page's choice of flow.
-    if course_module_completion.register_credits_via_suotar {
+    if course_module_completion.has_push_path_flow(Utc::now()) {
         return Err(model_err!(
             InvalidRequest,
             "This completion is registered through the study registry.".to_string()

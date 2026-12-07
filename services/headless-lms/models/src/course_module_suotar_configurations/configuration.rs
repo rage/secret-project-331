@@ -88,7 +88,7 @@ pub struct SuotarModuleOverview {
     pub config_check_message: Option<String>,
     pub last_listed_at: Option<DateTime<Utc>>,
     /// Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
-    /// what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`.
+    /// what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`).
     pub eligible_completion_count: i64,
 }
 

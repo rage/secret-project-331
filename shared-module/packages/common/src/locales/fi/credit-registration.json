@@ -1379,6 +1379,7 @@
   "credit-registration-registering-body": "Kirjaamme suoritustasi liitetylle opiskelijanumerollesi {{studentNumber}}. Sinun ei tarvitse tehdä enää mitään.",
   "credit-registration-registering-body-without-number": "Kirjaamme suoritustasi. Sinun ei tarvitse tehdä enää mitään.",
   "credit-registration-registering-heading": "Kirjaamme suoritustasi",
+  "credit-registration-registration-starts-on": "Rekisteröinti alkaa {{date}}. Voit liittää opiskelijanumerosi ja ilmoittautua jo nyt.",
   "credit-registration-registrations-count_one": "{{count}} kirjaus",
   "credit-registration-registrations-count_other": "{{count}} kirjausta",
   "credit-registration-resend-address-they-can-read-hint": "Useimmille opiskelijoille tämä viesti on ainoa tapa liittää opiskelijanumero. Se lähtee heidän Sisussa olevaan sähköpostiosoitteeseensa, joka ei yleensä ole sama kuin täällä käytetty osoite. Kun kerrot viestin olevan tulossa, kerro myös, mistä sähköpostilaatikosta sitä kannattaa etsiä.",

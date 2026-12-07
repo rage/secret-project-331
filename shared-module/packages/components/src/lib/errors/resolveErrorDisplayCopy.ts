@@ -51,6 +51,36 @@ function normalizeMessageKey(value: unknown): NormalizedMessageKey | null {
   }
 }
 
+/** Renders the lists in a chapter unlock refusal's variables as text the message can interpolate. */
+function formatListVariables(
+  variables: Record<string, unknown>,
+  t: TFunction<"errors">,
+): Record<string, string> {
+  const lists: Record<string, string> = {}
+  if (Array.isArray(variables.exercises)) {
+    lists.exercises = variables.exercises
+      .filter(isRecord)
+      .map((exercise) =>
+        t("error-metadata.exercise-in-chapter", {
+          name: exercise.exercise_name,
+          chapterNumber: exercise.chapter_number,
+          chapterName: exercise.chapter_name,
+        }),
+      )
+      .join(", ")
+  }
+  if (Array.isArray(variables.module_names)) {
+    lists.modules = variables.module_names
+      .map((name) =>
+        typeof name === "string"
+          ? t("error-metadata.named-module", { name })
+          : t("error-metadata.default-module"),
+      )
+      .join(", ")
+  }
+  return lists
+}
+
 function translateMessageKey(
   t: TFunction<"errors">,
   messageKey: NormalizedMessageKey,
@@ -65,7 +95,10 @@ function translateMessageKey(
 
   return t(`${namespace}.${key}.${type}`, {
     defaultValue,
-    replace: messageKey.translationVariables,
+    replace: messageKey.translationVariables && {
+      ...messageKey.translationVariables,
+      ...formatListVariables(messageKey.translationVariables, t),
+    },
   })
 }
 

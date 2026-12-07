@@ -11,7 +11,14 @@ use crate::engine::non_empty_string;
 /// Module fields ops may set.
 pub(crate) const MODULE_FIELDS: [&str; 1] = ["name"];
 /// Chapter fields ops may set.
-pub(crate) const CHAPTER_FIELDS: [&str; 4] = ["name", "color", "opens_at", "deadline"];
+pub(crate) const CHAPTER_FIELDS: [&str; 6] = [
+    "name",
+    "color",
+    "opens_at",
+    "deadline",
+    "unlock_points_percentage_override",
+    "completion_points_percentage_override",
+];
 /// Page fields ops may set.
 pub(crate) const PAGE_FIELDS: [&str; 3] = ["title", "url_path", "hidden"];
 /// Ids and fields the server sets from the order and nesting of the tree.
@@ -128,6 +135,18 @@ pub(super) fn optional_color(value: Option<&Value>) -> Result<Option<String>, Ed
 
 pub(super) fn is_hex_color(color: &str) -> bool {
     color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// A chapter's percentage override: 0–100, or null to use the module's value.
+pub(super) fn optional_override(
+    value: Option<&Value>,
+    field: &str,
+) -> Result<Option<i32>, EditError> {
+    crate::engine::course_settings::percentage(
+        value.unwrap_or(&Value::Null),
+        field,
+        &headless_lms_models::course_modules::CHAPTER_OVERRIDE_PERCENTAGE_RANGE,
+    )
 }
 
 pub(super) fn optional_date(

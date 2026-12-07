@@ -33,6 +33,7 @@ const COURSE: Course = {
   base_module_completion_requires_n_submodule_completions: 1,
   can_add_chatbot: false,
   chapter_locking_enabled: false,
+  chapter_unlock_rule: "lock_previous",
   cheater_detection_enabled: false,
   course_language_group_id: "language-group-1",
   created_at: "2026-01-01T00:00:00.000Z",

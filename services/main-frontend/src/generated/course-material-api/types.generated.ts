@@ -47,6 +47,26 @@ export type AnswerKind = "json" | "file"
 
 export type ChapterLockPreview = {
   has_unreturned_exercises: boolean
+  /**
+   * Whether the student has `points_required`; true when nothing is required.
+   */
+  meets_points_requirement: boolean
+  /**
+   * Answers in the chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  points_given: number
+  points_maximum: number
+  /**
+   * Points the student needs before they may mark the chapter done; `None` without a
+   * requirement.
+   */
+  points_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `points_required` is; `None` with it.
+   */
+  points_required_percentage?: number | null
   unreturned_exercises: Array<UnreturnedExercise>
   unreturned_exercises_count: number
 }
@@ -65,7 +85,116 @@ export type ChapterPointsBreakdown = {
   score_maximum: number
 }
 
+/**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export type ChapterProgress = {
+  /**
+   * Exercises the student has submitted or completed.
+   */
+  attempted_exercises: number
+  /**
+   * Exercises the per-chapter completion requirement asks the student to attempt; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  attempted_required?: number | null
+  /**
+   * The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+   */
+  attempted_required_percentage?: number | null
+  chapter_id: string
+  chapter_name: string
+  chapter_number: number
+  /**
+   * Whether the student meets this chapter's per-chapter completion requirement; true when it
+   * has none.
+   */
+  meets_requirement: boolean
+  /**
+   * Whether the student has the points `unlock_points_required` asks for; true when it is
+   * `None`.
+   */
+  meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
+   * when the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * When the chapter opens to students; `None` when it opens with the course.
+   */
+  opens_at?: string | null
+  /**
+   * Answers in this chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  score_given: number
+  score_maximum: number
+  /**
+   * Points the module's per-chapter completion requirement asks of this chapter; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  score_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+   */
+  score_required_percentage?: number | null
+  total_exercises: number
+  /**
+   * The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it.
+   */
+  unlock_points_percentage?: number | null
+  /**
+   * Points needed in this chapter to open the chapters after it, or to lock it; `None` when
+   * nothing is required. Unrelated to the completion requirement.
+   */
+  unlock_points_required?: number | null
+}
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export type ChapterRequirementCounts = {
+  /**
+   * Chapters with a requirement the student meets.
+   */
+  met: number
+  /**
+   * Chapters with a requirement.
+   */
+  total: number
+  /**
+   * Numbers of the chapters whose requirement the student does not meet yet, ascending.
+   */
+  unmet_chapter_numbers: Array<number>
+}
+
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export type ChapterRequirements = {
+  /**
+   * 1–100.
+   */
+  exercises_attempted_percentage?: number | null
+  /**
+   * 1–100; chapters can override it with their completion override.
+   */
+  points_percentage?: number | null
+}
+
 export type ChapterStatus = "open" | "closed"
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export type ChapterUnlockRule = "lock_previous" | "points_in_previous"
 
 export type ChapterWithStatus = {
   chapter_image_url?: string | null
@@ -446,6 +575,14 @@ export type CourseMaterialCourse = {
   ask_marketing_consent: boolean
   base_module_completion_requires_n_submodule_completions: number
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on.
+   */
+  chapter_unlock_rule: ChapterUnlockRule
+  /**
+   * Whether each chapter opens by the student's points in the one before it.
+   */
+  chapters_open_by_points: boolean
   closed_additional_message?: string | null
   closed_at?: string | null
   closed_course_successor_id?: string | null
@@ -717,6 +854,10 @@ export type ExamEnrollmentData =
   | {
       can_enroll: boolean
       tag: "NotEnrolled"
+      /**
+       * Chapters where the student hasn't met the per-chapter requirements for taking the exam.
+       */
+      unmet_chapters: Array<UnmetChapter>
     }
   | {
       tag: "NotYetStarted"
@@ -1318,6 +1459,14 @@ export type TermUpdate = {
  */
 export type ToolKind = "function" | "azure_ai_search" | "client_tool"
 
+/**
+ * A chapter whose per-chapter completion requirements the student hasn't met yet.
+ */
+export type UnmetChapter = {
+  chapter_number: number
+  name: string
+}
+
 export type UnreturnedExercise = {
   id: string
   name: string
@@ -1329,6 +1478,10 @@ export type UserChapterLockingStatus = {
   created_at: string
   deleted_at?: string | null
   id: string
+  /**
+   * Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+   */
+  locked_by_teacher: boolean
   status: ChapterLockingStatus
   updated_at: string
   user_id: string
@@ -1362,6 +1515,13 @@ export type UserCourseInstanceChapterProgress = {
 export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
+  chapter_requirement_counts: ChapterRequirementCounts
+  /**
+   * The module's chapters with exercises, in chapter order, including those the student has not
+   * opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+   * asked for, though the counts above still include them.
+   */
+  chapters: Array<ChapterProgress>
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
@@ -1370,6 +1530,7 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
+  per_chapter?: ChapterRequirements | null
   score_given: number
   score_maximum?: number | null
   score_required?: number | null

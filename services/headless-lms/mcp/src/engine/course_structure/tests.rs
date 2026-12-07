@@ -125,6 +125,41 @@ fn set_fields() {
 }
 
 #[test]
+fn chapter_percentage_overrides() {
+    let result = run(
+        &sample(),
+        json!([
+            {"op":"replace","path":format!("{}/unlock_points_percentage_override", p("ch2")),"value":0},
+            {"op":"replace","path":format!("{}/completion_points_percentage_override", p("ch2")),"value":75},
+            {"op":"add","path":format!("{}/chapters", p("m2")),"position":"end","value":{"name":"New","unlock_points_percentage_override":40}},
+        ]),
+    )
+    .unwrap();
+    let ch2 = result
+        .structure
+        .chapters()
+        .find(|c| c.id == id("ch2"))
+        .unwrap();
+    assert_eq!(ch2.unlock_points_percentage_override, Some(0));
+    assert_eq!(ch2.completion_points_percentage_override, Some(75));
+    let new = result
+        .structure
+        .chapters()
+        .find(|c| c.name == "New")
+        .unwrap();
+    assert_eq!(new.unlock_points_percentage_override, Some(40));
+    assert_eq!(new.completion_points_percentage_override, None);
+    for value in [json!(101), json!(-1), json!("50")] {
+        let error = run(
+            &sample(),
+            json!([{"op":"replace","path":format!("{}/unlock_points_percentage_override", p("ch2")),"value":value}]),
+        )
+        .unwrap_err();
+        assert_eq!(error.code, EditErrorCode::InvalidValue, "{value}");
+    }
+}
+
+#[test]
 fn clear_nullable_field() {
     let mut doc = sample();
     doc.modules[0].chapters[1].deadline = Some(Utc::now());

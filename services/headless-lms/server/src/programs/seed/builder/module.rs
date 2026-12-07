@@ -2,7 +2,8 @@ use anyhow::{Context, Result};
 
 use headless_lms_models::course_module_suotar_configurations::{self, SuotarPause};
 use headless_lms_models::course_modules::{
-    self, CompletionPolicy, CompletionRequirements, CourseModule, ExamRequirement, NewCourseModule,
+    self, ChapterRequirements, CompletionPolicy, CompletionRequirements, CourseModule,
+    ExamRequirement, NewCourseModule,
 };
 use sqlx::PgConnection;
 
@@ -212,6 +213,7 @@ pub struct ModuleBuilder {
     pub default_registrar_id: Option<Uuid>,
     pub uh_course_code: Option<String>,
     pub credit_registration: Option<CreditRegistrationSeed>,
+    pub chapter_unlock_points_percentage: Option<i32>,
 }
 
 impl Default for ModuleBuilder {
@@ -232,6 +234,7 @@ impl ModuleBuilder {
             default_registrar_id: None,
             uh_course_code: None,
             credit_registration: None,
+            chapter_unlock_points_percentage: None,
         }
     }
     pub fn credit_registration(mut self, seed: CreditRegistrationSeed) -> Self {
@@ -295,12 +298,41 @@ impl ModuleBuilder {
             course_module_id: uuid::Uuid::new_v4(),
             number_of_exercises_attempted_treshold: exercises_threshold,
             number_of_points_treshold: points_threshold,
+            per_chapter: None,
         };
         self.completion_policy = if requires_exam {
             CompletionPolicy::ByExam(requirements)
         } else {
             CompletionPolicy::ByRequirements(requirements)
         };
+        self
+    }
+    /// Automatic completion whose requirements must be met in every chapter, as percentages.
+    pub fn per_chapter(
+        mut self,
+        points_percentage: Option<i32>,
+        exercises_attempted_percentage: Option<i32>,
+        requires_exam: bool,
+    ) -> Self {
+        let requirements = CompletionRequirements {
+            course_module_id: uuid::Uuid::new_v4(),
+            number_of_exercises_attempted_treshold: None,
+            number_of_points_treshold: None,
+            per_chapter: Some(ChapterRequirements {
+                points_percentage,
+                exercises_attempted_percentage,
+            }),
+        };
+        self.completion_policy = if requires_exam {
+            CompletionPolicy::ByExam(requirements)
+        } else {
+            CompletionPolicy::ByRequirements(requirements)
+        };
+        self
+    }
+    /// Percentage of a chapter's points needed to open the chapters after it.
+    pub fn unlock_percentage(mut self, percentage: i32) -> Self {
+        self.chapter_unlock_points_percentage = Some(percentage);
         self
     }
 
@@ -324,6 +356,7 @@ impl ModuleBuilder {
                 .set_ects_credits(self.ects)
                 .set_exam_requirement(exam_requirement, None)
                 .set_completion_policy(self.completion_policy)
+                .set_chapter_unlock_points_percentage(self.chapter_unlock_points_percentage)
                 .set_uh_course_code(self.uh_course_code)
                 .set_completion_registration_link_override(
                     self.credit_registration

@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import { getCourseMaterialChapterExerciseProgress } from "@/generated/course-material-api/sdk.generated"
 import type { PageWithExercises } from "@/generated/course-material-api/types.generated"
+import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import ExerciseBox from "@/shared-module/common/components/ExerciseList/ExerciseBox"
 import PageBox from "@/shared-module/common/components/ExerciseList/PageBox"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -34,7 +35,16 @@ const ChapterExerciseListGroupedByPage: React.FC<
   const courseMaterialState = useAtomValue(courseMaterialAtom)
 
   const course = courseMaterialState.course
-  const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
+  const chapterLockMessage = useChapterLockMessage(chapterId)
+  // Opening by points has no locking step whose review withholds points, so only a closed chapter
+  // needs a note there.
+  const lockingNotice =
+    course?.chapter_locking_enabled !== true
+      ? null
+      : course?.chapters_open_by_points === true ||
+          chapterLockMessage?.reason === "closed_by_teacher"
+        ? (chapterLockMessage?.text ?? null)
+        : t("exercises-done-through-locking-notification")
   const getUserCourseInstanceChapterExercisesProgress = useQuery({
     queryKey: [CHAPTER_EXERCISE_PROGRESS_QUERY_KEY, courseInstanceId, chapterId] as const,
     queryFn: courseInstanceId
@@ -59,7 +69,7 @@ const ChapterExerciseListGroupedByPage: React.FC<
     return (
       <>
         <PageBox pageTitle={page.title} />
-        {chapterLockingEnabled && (
+        {lockingNotice && (
           <div
             className={css`
               padding: 1rem;
@@ -78,7 +88,7 @@ const ChapterExerciseListGroupedByPage: React.FC<
                 color: ${baseTheme.colors.gray[700]};
               `}
             >
-              {t("exercises-done-through-locking-notification")}
+              {lockingNotice}
             </p>
           </div>
         )}

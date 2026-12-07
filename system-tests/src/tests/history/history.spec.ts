@@ -206,7 +206,7 @@ screenshotTarget: page,
 
   await page.getByText("Introduction to history").click()
 
-  await page.click('a:has-text("CHAPTER 1The Basics")')
+  await page.getByRole("link", { name: "Chapter 1: The Basics" }).click()
 
   await page.getByText("1Page One").click()
 

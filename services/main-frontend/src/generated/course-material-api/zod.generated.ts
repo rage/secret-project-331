@@ -53,7 +53,108 @@ export const zChapterLockingStatus = z.enum([
   "not_unlocked_yet",
 ])
 
+/**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export const zChapterProgress = z.object({
+  attempted_exercises: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  attempted_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  attempted_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  chapter_id: z.uuid(),
+  chapter_name: z.string(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  meets_requirement: z.boolean(),
+  meets_unlock_requirement: z.boolean(),
+  opens_after_chapter_id: z.uuid().nullish(),
+  opens_at: z.iso.datetime().nullish(),
+  pending_review_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  score_given: z.number(),
+  score_maximum: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  score_required: z.number().nullish(),
+  score_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  total_exercises: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  unlock_points_required: z.number().nullish(),
+})
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export const zChapterRequirementCounts = z.object({
+  met: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  total: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unmet_chapter_numbers: z.array(
+    z
+      .int()
+      .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+      .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  ),
+})
+
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export const zChapterRequirements = z.object({
+  exercises_attempted_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+})
+
 export const zChapterStatus = z.enum(["open", "closed"])
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export const zChapterUnlockRule = z.enum(["lock_previous", "points_in_previous"])
 
 export const zChapterWithStatus = z.object({
   chapter_image_url: z.string().nullish(),
@@ -322,6 +423,8 @@ export const zCourseMaterialCourse = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  chapters_open_by_points: z.boolean(),
   closed_additional_message: z.string().nullish(),
   closed_at: z.iso.datetime().nullish(),
   closed_course_successor_id: z.uuid().nullish(),
@@ -1166,92 +1269,6 @@ export const zCourseMaterialTeacherGradingDecision = z.object({
   teacher_decision: zTeacherDecisionType,
 })
 
-export const zExamEnrollmentData = z.union([
-  z.object({
-    enrollment: zExamEnrollment,
-    page: zPage,
-    page_id: z.uuid(),
-    tag: z.enum(["EnrolledAndStarted"]),
-  }),
-  z.object({
-    can_enroll: z.boolean(),
-    tag: z.enum(["NotEnrolled"]),
-  }),
-  z.object({
-    tag: z.enum(["NotYetStarted"]),
-  }),
-  z.object({
-    tag: z.enum(["StudentTimeUp"]),
-  }),
-  z.object({
-    enrollment: zExamEnrollment,
-    gradings: z.array(
-      z.tuple([
-        z.object({
-          created_at: z.iso.datetime(),
-          deleted_at: z.iso.datetime().nullish(),
-          hidden: z.boolean().nullish(),
-          id: z.uuid(),
-          justification: z.string().nullish(),
-          score_given: z.number(),
-          teacher_decision: zTeacherDecisionType,
-          updated_at: z.iso.datetime(),
-          user_exercise_state_id: z.uuid(),
-          user_id: z.uuid().nullish(),
-        }),
-        z.object({
-          chapter_id: z.uuid().nullish(),
-          copied_from: z.uuid().nullish(),
-          course_id: z.uuid().nullish(),
-          created_at: z.iso.datetime(),
-          deadline: z.iso.datetime().nullish(),
-          deleted_at: z.iso.datetime().nullish(),
-          exam_id: z.uuid().nullish(),
-          exercise_language_group_id: z.uuid().nullish(),
-          id: z.uuid(),
-          limit_number_of_tries: z.boolean(),
-          max_tries_per_slide: z
-            .int()
-            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-            .nullish(),
-          name: z.string(),
-          needs_peer_review: z.boolean(),
-          needs_self_review: z.boolean(),
-          order_number: z
-            .int()
-            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-          page_id: z.uuid(),
-          score_maximum: z
-            .int()
-            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-          teacher_reviews_answer_after_locking: z.boolean(),
-          updated_at: z.iso.datetime(),
-          use_course_default_peer_or_self_review_config: z.boolean(),
-        }),
-      ]),
-    ),
-    tag: z.enum(["StudentCanViewGrading"]),
-  }),
-])
-
-export const zExamData = z.object({
-  ended: z.boolean(),
-  ends_at: z.iso.datetime(),
-  enrollment_data: zExamEnrollmentData,
-  id: z.uuid(),
-  instructions: z.unknown(),
-  language: z.string(),
-  name: z.string(),
-  starts_at: z.iso.datetime(),
-  time_minutes: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-})
-
 export const zTerm = z.object({
   course_id: z.uuid(),
   created_at: z.iso.datetime(),
@@ -1331,6 +1348,104 @@ export const zChatbotConversationInfo = z.object({
   suggested_messages: z.array(zChatbotConversationSuggestedMessage).nullish(),
 })
 
+/**
+ * A chapter whose per-chapter completion requirements the student hasn't met yet.
+ */
+export const zUnmetChapter = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  name: z.string(),
+})
+
+export const zExamEnrollmentData = z.union([
+  z.object({
+    enrollment: zExamEnrollment,
+    page: zPage,
+    page_id: z.uuid(),
+    tag: z.enum(["EnrolledAndStarted"]),
+  }),
+  z.object({
+    can_enroll: z.boolean(),
+    tag: z.enum(["NotEnrolled"]),
+    unmet_chapters: z.array(zUnmetChapter),
+  }),
+  z.object({
+    tag: z.enum(["NotYetStarted"]),
+  }),
+  z.object({
+    tag: z.enum(["StudentTimeUp"]),
+  }),
+  z.object({
+    enrollment: zExamEnrollment,
+    gradings: z.array(
+      z.tuple([
+        z.object({
+          created_at: z.iso.datetime(),
+          deleted_at: z.iso.datetime().nullish(),
+          hidden: z.boolean().nullish(),
+          id: z.uuid(),
+          justification: z.string().nullish(),
+          score_given: z.number(),
+          teacher_decision: zTeacherDecisionType,
+          updated_at: z.iso.datetime(),
+          user_exercise_state_id: z.uuid(),
+          user_id: z.uuid().nullish(),
+        }),
+        z.object({
+          chapter_id: z.uuid().nullish(),
+          copied_from: z.uuid().nullish(),
+          course_id: z.uuid().nullish(),
+          created_at: z.iso.datetime(),
+          deadline: z.iso.datetime().nullish(),
+          deleted_at: z.iso.datetime().nullish(),
+          exam_id: z.uuid().nullish(),
+          exercise_language_group_id: z.uuid().nullish(),
+          id: z.uuid(),
+          limit_number_of_tries: z.boolean(),
+          max_tries_per_slide: z
+            .int()
+            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+            .nullish(),
+          name: z.string(),
+          needs_peer_review: z.boolean(),
+          needs_self_review: z.boolean(),
+          order_number: z
+            .int()
+            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+          page_id: z.uuid(),
+          score_maximum: z
+            .int()
+            .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+            .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+          teacher_reviews_answer_after_locking: z.boolean(),
+          updated_at: z.iso.datetime(),
+          use_course_default_peer_or_self_review_config: z.boolean(),
+        }),
+      ]),
+    ),
+    tag: z.enum(["StudentCanViewGrading"]),
+  }),
+])
+
+export const zExamData = z.object({
+  ended: z.boolean(),
+  ends_at: z.iso.datetime(),
+  enrollment_data: zExamEnrollmentData,
+  id: z.uuid(),
+  instructions: z.unknown(),
+  language: z.string(),
+  name: z.string(),
+  starts_at: z.iso.datetime(),
+  time_minutes: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
 export const zUnreturnedExercise = z.object({
   id: z.uuid(),
   name: z.string(),
@@ -1338,6 +1453,22 @@ export const zUnreturnedExercise = z.object({
 
 export const zChapterLockPreview = z.object({
   has_unreturned_exercises: z.boolean(),
+  meets_points_requirement: z.boolean(),
+  pending_review_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  points_given: z.number(),
+  points_maximum: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  points_required: z.number().nullish(),
+  points_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   unreturned_exercises: z.array(zUnreturnedExercise),
   unreturned_exercises_count: z
     .int()
@@ -1351,6 +1482,7 @@ export const zUserChapterLockingStatus = z.object({
   created_at: z.iso.datetime(),
   deleted_at: z.iso.datetime().nullish(),
   id: z.uuid(),
+  locked_by_teacher: z.boolean(),
   status: zChapterLockingStatus,
   updated_at: z.iso.datetime(),
   user_id: z.uuid(),
@@ -1415,6 +1547,8 @@ export const zUserCourseProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  chapter_requirement_counts: zChapterRequirementCounts,
+  chapters: z.array(zChapterProgress),
   completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
   course_module_name: z.string(),
@@ -1422,6 +1556,7 @@ export const zUserCourseProgress = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  per_chapter: zChapterRequirements.nullish(),
   score_given: z.number(),
   score_maximum: z
     .int()

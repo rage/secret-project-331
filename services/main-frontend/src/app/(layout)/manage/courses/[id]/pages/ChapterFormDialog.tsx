@@ -3,7 +3,7 @@
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { Chapter } from "@/generated/api/types.generated"
+import type { Chapter, ChapterUnlockRule, CourseModule } from "@/generated/api/types.generated"
 import { Dialog } from "@/shared-module/components"
 
 import NewChapterForm, { NEW_CHAPTER_FORM_ID } from "./NewChapterForm"
@@ -16,6 +16,9 @@ interface ChapterFormDialogProps {
   chapterNumber: number
   initialData: Chapter | null
   newRecord: boolean
+  /** See `NewChapterForm`. */
+  courseModule: CourseModule | undefined
+  chapterUnlockRule: ChapterUnlockRule | null
 }
 
 const ChapterFormDialog: React.FC<ChapterFormDialogProps> = ({
@@ -26,6 +29,8 @@ const ChapterFormDialog: React.FC<ChapterFormDialogProps> = ({
   chapterNumber,
   initialData,
   newRecord,
+  courseModule,
+  chapterUnlockRule,
 }) => {
   const { t } = useTranslation()
   const [canSubmit, setCanSubmit] = useState(false)
@@ -54,6 +59,8 @@ const ChapterFormDialog: React.FC<ChapterFormDialogProps> = ({
         chapterNumber={chapterNumber}
         initialData={initialData}
         newRecord={newRecord}
+        courseModule={courseModule}
+        chapterUnlockRule={chapterUnlockRule}
         onCanSubmitChange={setCanSubmit}
       />
     </Dialog>

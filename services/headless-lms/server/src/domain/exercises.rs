@@ -344,41 +344,79 @@ fn has_earned_model_solution(
             .is_some_and(|limit| slide_submission_count >= limit)
 }
 
-/// Rejects answering in a chapter the user has not unlocked yet, or has already locked, on courses
-/// that use chapter locking. Lives here so every submit and upload route enforces it.
-async fn enforce_chapter_locking(
+/// Rejects answering, or reviewing, in a chapter the user has not unlocked yet, or has already
+/// locked, on courses that use chapter locking. Every submit, upload and peer or self review route
+/// calls it. Decides from the derived statuses and stores nothing.
+pub(crate) async fn enforce_chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: &Exercise,
 ) -> Result<(), ControllerError> {
+    use models::user_chapter_locking_statuses::{ChapterLockingStatus, ChapterStatusWithLock};
     let Some(chapter_id) = exercise.chapter_id else {
         return Ok(());
     };
-    let course_id = models::chapters::get_course_id(conn, chapter_id).await?;
-    if !models::user_chapter_locking_statuses::is_chapter_accessible(
-        conn, user_id, chapter_id, course_id,
-    )
-    .await?
-    {
-        return Err(controller_err!(
-            Forbidden,
-            "Complete and lock the previous chapter to unlock exercises in this chapter."
+    let course_id = match exercise.course_id {
+        Some(course_id) => course_id,
+        None => models::chapters::get_course_id(conn, chapter_id).await?,
+    };
+    let course = models::courses::get_course(conn, course_id).await?;
+    if !course.chapter_locking_enabled {
+        return Ok(());
+    }
+    let (status, lock) =
+        match models::user_chapter_locking_statuses::get_or_derive_all_with_locks_for_course(
+            conn, user_id, &course,
+        )
+        .await?
+        .remove(&chapter_id)
+        {
+            Some(ChapterStatusWithLock { lock: None, .. }) => return Ok(()),
+            Some(ChapterStatusWithLock { status, lock }) => (status, lock),
+            None => (ChapterLockingStatus::NotUnlockedYet, None),
+        };
+    let key = match status {
+        ChapterLockingStatus::CompletedAndLocked => MessageKey::ChapterCompletedAndLocked,
+        ChapterLockingStatus::Unlocked | ChapterLockingStatus::NotUnlockedYet => {
+            MessageKey::ChapterNotUnlockedYet
+        }
+    };
+    Err(controller_err!(Forbidden, chapter_lock_message(lock.as_ref())).with_message_key(key))
+}
+
+/// The submit refusal's text for the chapter's `lock`, as the client API reports it; `None` for a
+/// chapter missing from the course's derived statuses.
+fn chapter_lock_message(
+    lock: Option<&models::user_chapter_locking_statuses::ChapterLock>,
+) -> String {
+    use models::user_chapter_locking_statuses::ChapterLock;
+    match lock {
+        Some(ChapterLock::ClosedByTeacher) => {
+            "Your teacher has closed this chapter for you.".to_string()
+        }
+        Some(ChapterLock::RequiresPreviousCompleted {
+            chapter: Some(chapter),
+        }) => format!(
+            "Complete and lock chapter {}: {} to unlock exercises in this chapter.",
+            chapter.chapter_number, chapter.name
+        ),
+        Some(ChapterLock::RequiresPoints {
+            chapter,
+            points_required,
+            points_given,
+        }) => format!(
+            "This chapter is not open yet. Get {points_required} points in chapter {}: {} to open it; you have {points_given}.",
+            chapter.chapter_number, chapter.name
+        ),
+        Some(ChapterLock::RequiresPreviousCompleted { chapter: None }) => {
+            "Complete and lock the previous chapters to unlock exercises in this chapter."
                 .to_string()
-        )
-        .with_message_key(MessageKey::ChapterNotUnlockedYet));
-    }
-    if models::user_chapter_locking_statuses::is_chapter_exercises_locked(
-        conn, user_id, chapter_id, course_id,
-    )
-    .await?
-    {
-        return Err(controller_err!(
-            Forbidden,
+        }
+        Some(ChapterLock::LockedByStudent) => {
             "The current chapter is locked, and you can no longer submit exercises.".to_string()
-        )
-        .with_message_key(MessageKey::ChapterCompletedAndLocked));
+        }
+        None => "This chapter is not open yet.".to_string(),
     }
-    Ok(())
 }
 
 /// Returns an error if the chapter's or exercise's deadline has passed.

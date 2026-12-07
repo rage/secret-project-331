@@ -147,6 +147,23 @@ test("manage course structure works", async ({ page, headless }, testInfo) => {
       .click()
     await page.getByRole("menuitem", { name: "Edit", exact: true }).click()
 
+    await expect(
+      page.getByRole("textbox", { name: /Points to open the next chapter/ }),
+    ).toBeDisabled()
+    await expect(
+      page.getByText("This course doesn't lock chapters, so this setting has no effect."),
+    ).toBeVisible()
+    await expect(
+      page.getByRole("textbox", {
+        name: /Points for the completion requirement, needed in this chapter/,
+      }),
+    ).toBeDisabled()
+    await expect(
+      page.getByText(
+        "This chapter's module counts its requirements overall, so this setting has no effect.",
+      ),
+    ).toBeVisible()
+
     await page.getByLabel("Name").first().fill("The intermediaries TEST change")
     await page.getByRole("checkbox", { name: "Set Deadline" }).first().check()
     await new DateTimeLocalField(page, "chapter-deadline-field").setValue("2050-01-01T23:59")

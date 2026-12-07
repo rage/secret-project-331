@@ -47,6 +47,7 @@ import {
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { AdminCreditUnitCourseCode } from "@/generated/api/types.generated"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
+import { joinTitleSegments } from "@/shared-module/common/utils/pageTitle"
 import {
   creditRegistrationCoursesRoute,
   creditRegistrationItemRoute,
@@ -235,9 +236,12 @@ const CreditRegistrationCoursePage: React.FC = () => {
   const summary = summaryQuery.data
   const courseName = summary?.course_name ?? null
 
-  usePageTitle(courseName && `${courseName} · ${t("credit-registration-tab-courses")}`, {
-    order: TITLE_ORDER,
-  })
+  usePageTitle(
+    courseName && joinTitleSegments([courseName, t("credit-registration-tab-courses")]),
+    {
+      order: TITLE_ORDER,
+    },
+  )
   const crumbs = useMemo(
     () => [
       {

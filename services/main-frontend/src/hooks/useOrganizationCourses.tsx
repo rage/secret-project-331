@@ -4,21 +4,19 @@ import type { QueryClient } from "@tanstack/react-query"
 import { useQuery } from "@tanstack/react-query"
 
 import { getOrganizationCoursesOptions } from "@/generated/api/@tanstack/react-query.generated"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 
 export const invalidateOrganizationCourses = (queryClient: QueryClient, organizationId: string) => {
   queryClient.invalidateQueries({
     predicate: (query) => {
       const key = query.queryKey[0]
-      if (
-        typeof key !== "object" ||
-        key === null ||
-        !("_id" in key) ||
-        key._id !== "getOrganizationCourses"
-      ) {
+      if (generatedQueryId(query) !== "getOrganizationCourses") {
         return false
       }
 
       return (
+        typeof key === "object" &&
+        key !== null &&
         "path" in key &&
         typeof key.path === "object" &&
         key.path !== null &&

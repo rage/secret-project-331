@@ -378,6 +378,10 @@ pub struct MyStudiesCourseModule {
     /// The thresholds say something only for `by_requirements`, and for `by_exam`, where they
     /// qualify the student to take the exam rather than complete the module.
     pub completion_method: models::course_modules::CompletionMethod,
+    /// Set when the requirements count in every chapter with exercises, which leaves the absolute
+    /// thresholds above unset.
+    pub per_chapter: Option<models::course_modules::ChapterRequirements>,
+    pub chapter_requirement_counts: models::user_exercise_states::ChapterRequirementCounts,
     /// `None` when no completion may be shown to the student. May be a failed one, so check `passed`.
     pub completion: Option<MyStudiesCompletion>,
 }
@@ -408,6 +412,8 @@ pub struct MyStudiesCourse {
     pub hidden: bool,
     /// The instance the per-module progress is fetched for. `None` if the enrolment has no instance.
     pub current_course_instance_id: Option<Uuid>,
+    /// Whether chapters can be closed to the student, which per-chapter progress needs to know.
+    pub chapter_locking_enabled: bool,
     pub current_course_instance_name: Option<String>,
     pub supports_credit_registration: bool,
     /// Whether the student has passed an exam of this course, on the terms the completion check
@@ -571,6 +577,10 @@ async fn get_my_studies(
                         models::course_modules::CompletionMethod::ByRequirements,
                         |progress| progress.completion_method,
                     ),
+                    per_chapter: progress.and_then(|progress| progress.per_chapter.clone()),
+                    chapter_requirement_counts: progress
+                        .map(|progress| progress.chapter_requirement_counts.clone())
+                        .unwrap_or_default(),
                     completion: best_completion_by_module.remove(&course_module.id),
                 }
             })
@@ -632,6 +642,7 @@ async fn get_my_studies(
                 .as_ref()
                 .is_some_and(|s| s.hidden),
             current_course_instance_id: current_instance.map(|ci| ci.id),
+            chapter_locking_enabled: enrollment.course.chapter_locking_enabled,
             current_course_instance_name: current_instance.and_then(|ci| ci.name.clone()),
             supports_credit_registration: modules.iter().any(|m| m.supports_credit_registration),
             exam_passed,

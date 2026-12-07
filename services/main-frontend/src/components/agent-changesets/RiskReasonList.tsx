@@ -92,6 +92,14 @@ function riskReasonCopy(reason: RiskReason, t: TFunction): RiskReasonCopy {
       change: t("agent-risk-chapter-locking-toggled", facts),
       consequence: t("agent-risk-chapter-locking-toggled-consequence"),
     },
+    chapter_unlock_requirement_changed: {
+      change: t("agent-risk-chapter-unlock-requirement-changed"),
+      consequence: t("agent-risk-chapter-unlock-requirement-changed-consequence"),
+    },
+    chapter_completion_override_changed_after_completions: {
+      change: t("agent-risk-chapter-completion-override-changed"),
+      consequence: t("agent-risk-chapter-completion-override-changed-consequence"),
+    },
   }
   return copies[reason.code]
 }

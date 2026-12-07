@@ -4,7 +4,7 @@ import "@testing-library/jest-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 
-import type { LinkableExam, LinkedExam } from "@/generated/api/types.generated"
+import type { Course, LinkableExam, LinkedExam } from "@/generated/api/types.generated"
 
 import CourseModuleForm from "../CourseModuleForm"
 import type { ModuleView } from "../CourseModules"
@@ -17,6 +17,13 @@ jest.mock("@/generated/api/sdk.generated", () => ({
   getCourseLinkableExams: () => Promise.resolve([mockLinkableExam]),
   setExamCourse: (options: unknown) => mockSetExamCourse(options),
 }))
+
+const COURSE = {
+  id: "course-1",
+  is_draft: false,
+  chapter_locking_enabled: false,
+  chapter_unlock_rule: "lock_previous",
+} as Course
 
 const LINKS = {
   studentsTab: "/students",
@@ -68,6 +75,7 @@ function renderForm(module: ModuleView, linkedExams: LinkedExam[] = []) {
         creditRegistrationConfig={undefined}
         linkedExams={linkedExams}
         courseId="course-1"
+        course={COURSE}
         chapterNumberById={new Map()}
         links={LINKS}
         canToggleCertificates
@@ -161,6 +169,7 @@ describe("CourseModuleForm", () => {
           creditRegistrationConfig={undefined}
           linkedExams={[]}
           courseId="course-1"
+          course={COURSE}
           chapterNumberById={new Map()}
           links={LINKS}
           canToggleCertificates={false}

@@ -39,6 +39,27 @@
   },
   "components": {
     "schemas": {
+      "ChapterUnlockConflict": {
+        "type": "object",
+        "description": "An exercise the teacher reviews after locking, in a course whose chapters need points to open.\nSuch answers get points only after the review, so students could not reach the requirement.",
+        "required": ["exercise_id", "exercise_name", "chapter_number", "chapter_name"],
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_name": {
+            "type": "string"
+          }
+        }
+      },
       "ErrorSource": {
         "type": "string",
         "enum": ["backend", "frontend"]
@@ -253,6 +274,85 @@
             "type": "string",
             "description": "The user may not view the course, exercise or submission.",
             "enum": ["no_access"]
+          },
+          {
+            "type": "string",
+            "description": "The user does not yet have the share of the chapter's points needed to mark it done.",
+            "enum": ["chapter_points_requirement_not_met"]
+          },
+          {
+            "type": "object",
+            "required": ["chapters_open_by_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapters_open_by_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["chapter_done_requires_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["teacher_reviewed_exercises_in_points_course"],
+            "properties": {
+              "teacher_reviewed_exercises_in_points_course": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`None` names the default module.",
+            "required": ["modules_without_chapter_unlock_points_percentage"],
+            "properties": {
+              "modules_without_chapter_unlock_points_percentage": {
+                "type": "object",
+                "description": "`None` names the default module.",
+                "required": ["module_names"],
+                "properties": {
+                  "module_names": {
+                    "type": "array",
+                    "items": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                }
+              }
+            }
           }
         ],
         "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."

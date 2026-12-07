@@ -101,6 +101,17 @@
             "name": "status"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "locked_by_teacher",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "user_chapter_locking_statuses",
+            "name": "locked_by_teacher"
+          }
+        }
       }
     ],
     "parameters": {
@@ -113,6 +124,7 @@
       false,
       false,
       true,
+      false,
       false,
       false,
       false,

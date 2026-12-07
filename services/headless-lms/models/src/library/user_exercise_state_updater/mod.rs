@@ -144,6 +144,13 @@ pub async fn update_user_exercise_state_with_some_already_loaded_data(
     let exercise_is_part_of_exam = required_data.exercise.exam_id.is_some();
 
     let prev_user_exercise_state = required_data.current_user_exercise_state.clone();
+    let course_opening_chapters_by_points = required_data
+        .course
+        .as_ref()
+        .filter(|course| {
+            required_data.chapter.is_some() && super::chapter_unlocking::opens_by_points(course)
+        })
+        .cloned();
 
     let derived_user_exercise_state = state_deriver::derive_new_user_exercise_state(required_data)?;
 
@@ -163,6 +170,23 @@ pub async fn update_user_exercise_state_with_some_already_loaded_data(
 
     let new_saved_user_exercise_state =
         user_exercise_states::update(conn, derived_user_exercise_state).await?;
+
+    // Chapter standings count only the score and whether the exercise was answered.
+    let may_change_chapter_standings = new_saved_user_exercise_state.score_given
+        != prev_user_exercise_state.score_given
+        || new_saved_user_exercise_state.activity_progress
+            != prev_user_exercise_state.activity_progress;
+    if let Some(course) = course_opening_chapters_by_points
+        .as_ref()
+        .filter(|_| may_change_chapter_standings)
+    {
+        super::chapter_unlocking::open_chapters_by_points_if_met(
+            conn,
+            course,
+            new_saved_user_exercise_state.user_id,
+        )
+        .await?;
+    }
 
     // Always when the user_exercise_state updates, we need to also check if the user has completed the course.
     // Skip when the exercise belongs to an exam, as exams are not tied to course modules.

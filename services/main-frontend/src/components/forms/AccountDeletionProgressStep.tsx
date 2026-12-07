@@ -16,6 +16,7 @@ import type {
 } from "@/generated/api/types.generated"
 import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { Checkbox, ErrorNotice, Infobox, LoadingRegion } from "@/shared-module/components"
+import { roundPoints } from "@/utils/completionThresholds"
 
 const COURSES_MOOC_FI = "courses.mooc.fi"
 const MOOC_FI = "mooc.fi"
@@ -181,16 +182,15 @@ function groupByPlatform(progress: ProgressByPlatform, t: TFunction): PlatformCo
   return platforms.filter((platform) => platform.courses.length > 0)
 }
 
-const SUMMARY_SEPARATOR = " · "
-
-function round(points: number): number {
-  return Math.round(points * 100) / 100
-}
+const SUMMARY_SEPARATOR = "; "
 
 function pointsSummary(points: number, maxPoints: number | null | undefined, t: TFunction) {
   return maxPoints
-    ? t("delete-account-progress-points-of-max", { points: round(points), max: round(maxPoints) })
-    : t("delete-account-progress-points", { count: round(points) })
+    ? t("delete-account-progress-points-of-max", {
+        points: roundPoints(points),
+        max: roundPoints(maxPoints),
+      })
+    : t("delete-account-progress-points", { count: roundPoints(points) })
 }
 
 function coursesMoocFiSummary(course: CoursesMoocFiCourseProgress, t: TFunction): string {

@@ -247,7 +247,11 @@ const PageEditor: React.FC<React.PropsWithChildren<PageEditorProps>> = ({
     }),
   )
 
-  const chapterLockingEnabled = courseQuery.data?.chapter_locking_enabled ?? false
+  // Chapters that open by points have nothing to lock, so the lock block is not offered there;
+  // existing ones show students their progress instead.
+  const offersLockChapterBlock =
+    (courseQuery.data?.chapter_locking_enabled ?? false) &&
+    courseQuery.data?.chapter_unlock_rule !== "points_in_previous"
 
   const pageRoutingData = getNextPageRoutingData.data
   const nextPageUrl =
@@ -325,9 +329,9 @@ const PageEditor: React.FC<React.PropsWithChildren<PageEditorProps>> = ({
     () =>
       customBlocksForPageType(pageType, {
         can_add_chatbot: courseCanAddChatbot,
-        chapter_locking_enabled: chapterLockingEnabled,
+        chapter_locking_enabled: offersLockChapterBlock,
       }),
-    [pageType, courseCanAddChatbot, chapterLockingEnabled],
+    [pageType, courseCanAddChatbot, offersLockChapterBlock],
   )
   const extraSidebarViews = useMemo(
     () =>

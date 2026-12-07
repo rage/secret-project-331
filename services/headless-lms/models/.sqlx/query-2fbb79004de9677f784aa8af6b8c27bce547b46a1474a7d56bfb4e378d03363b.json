@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT c.id,\n  cm.id AS module_id,\n  cm.order_number AS module_order_number,\n  COUNT(e.id) > 0 AS \"has_exercises!\",\n  COALESCE(SUM(e.score_maximum), 0)::bigint AS \"score_maximum!\",\n  c.unlock_points_percentage_override,\n  cm.chapter_unlock_points_percentage AS module_unlock_points_percentage\nFROM chapters c\n  JOIN course_modules cm ON cm.id = c.course_module_id\n  AND cm.deleted_at IS NULL\n  LEFT JOIN exercises e ON e.chapter_id = c.id\n  AND e.deleted_at IS NULL\nWHERE c.course_id = $1\n  AND c.deleted_at IS NULL\nGROUP BY c.id,\n  cm.id\nORDER BY cm.order_number,\n  cm.id,\n  c.chapter_number,\n  c.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "module_order_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "order_number"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "has_exercises!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "score_maximum!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "unlock_points_percentage_override",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "unlock_points_percentage_override"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "module_unlock_points_percentage",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "chapter_unlock_points_percentage"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      true,
+      true
+    ]
+  },
+  "hash": "2fbb79004de9677f784aa8af6b8c27bce547b46a1474a7d56bfb4e378d03363b"
+}

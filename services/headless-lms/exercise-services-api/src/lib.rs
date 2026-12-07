@@ -160,6 +160,52 @@ pub struct ExerciseChapter {
     /// a host that predates the field.
     #[serde(default)]
     pub locking_status: Option<ChapterLockingStatus>,
+    /// Why the chapter's exercises take no submissions from the user, for telling them what opens
+    /// it. Null or absent when the chapter takes submissions, when the course does not lock
+    /// chapters, and from a host that predates the field. Exercises of a locked chapter can still
+    /// be downloaded.
+    #[serde(default)]
+    pub lock: Option<ChapterLock>,
+}
+
+/// Why a chapter takes no submissions from the user, tagged by `reason`.
+///
+/// Each reason's fields are part of the wire contract with released clients: never change an
+/// existing reason's shape; add a new reason instead, which older clients read as `Unrecognized`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(tag = "reason", rename_all = "snake_case")]
+pub enum ChapterLock {
+    /// A teacher closed the chapter for the user; only a teacher can open it again.
+    ClosedByTeacher,
+    /// The user completed the chapter and locked it.
+    LockedByStudent,
+    /// Opens once the user completes and locks `chapter`. Absent `chapter` means no single chapter
+    /// opens it, as for the start of an additional module, which waits for the whole base module.
+    RequiresPreviousCompleted {
+        #[serde(default)]
+        chapter: Option<PrecedingChapter>,
+    },
+    /// Opens once the user has `points_required` points in `chapter`.
+    RequiresPoints {
+        chapter: PrecedingChapter,
+        points_required: f32,
+        points_given: f32,
+    },
+    /// A reason newer than this crate. Deserialize-only: serializing it is an error, and the
+    /// OpenAPI schema omits it.
+    #[serde(other, skip_serializing)]
+    Unrecognized,
+}
+
+/// The earlier chapter a locked chapter waits on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct PrecedingChapter {
+    pub id: Uuid,
+    pub name: String,
+    /// The chapter's position in the course, from 1.
+    pub chapter_number: i32,
 }
 
 /// Where the user is in a course's chapter locking, which opens chapters one at a time as the
@@ -1023,6 +1069,61 @@ mod test {
             serde_json::from_value::<ChapterLockingStatus>(json!("some_future_status")).unwrap(),
             ChapterLockingStatus::Unrecognized
         );
+    }
+
+    #[test]
+    fn chapter_lock_wire_values() {
+        let chapter = PrecedingChapter {
+            id: Uuid::nil(),
+            name: "Basics".to_string(),
+            chapter_number: 1,
+        };
+        assert_eq!(
+            serde_json::to_value(ChapterLock::ClosedByTeacher).unwrap(),
+            json!({ "reason": "closed_by_teacher" })
+        );
+        assert_eq!(
+            serde_json::to_value(ChapterLock::RequiresPoints {
+                chapter: chapter.clone(),
+                points_required: 5.0,
+                points_given: 2.5,
+            })
+            .unwrap(),
+            json!({
+                "reason": "requires_points",
+                "chapter": { "id": Uuid::nil(), "name": "Basics", "chapter_number": 1 },
+                "points_required": 5.0,
+                "points_given": 2.5,
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<ChapterLock>(
+                json!({ "reason": "requires_previous_completed" })
+            )
+            .unwrap(),
+            ChapterLock::RequiresPreviousCompleted { chapter: None }
+        );
+        assert_eq!(
+            serde_json::from_value::<ChapterLock>(
+                json!({ "reason": "some_future_reason", "x": 1 })
+            )
+            .unwrap(),
+            ChapterLock::Unrecognized
+        );
+        assert!(serde_json::to_value(ChapterLock::Unrecognized).is_err());
+    }
+
+    /// A newer client reads a host that predates `lock` as the chapter taking submissions.
+    #[test]
+    fn exercise_chapter_without_lock_still_parses() {
+        let chapter: ExerciseChapter = serde_json::from_value(json!({
+            "id": Uuid::nil(),
+            "name": "name",
+            "chapter_number": 1,
+            "locking_status": "unlocked",
+        }))
+        .unwrap();
+        assert_eq!(chapter.lock, None);
     }
 
     #[test]

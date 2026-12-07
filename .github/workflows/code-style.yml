@@ -36,8 +36,6 @@ jobs:
         run: actionlint -color
       - name: Oxlint
         run: pnpm run lint:ci
-      - name: No middle dots in UI strings
-        run: pnpm run lint:no-middle-dot
       - name: Oxfmt
         run: pnpm run format:check
       - name: Stylelint

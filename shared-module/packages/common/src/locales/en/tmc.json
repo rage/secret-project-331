@@ -136,7 +136,7 @@
   "vscode-step-install": "Install Visual Studio Code and the <a>TestMyCode extension</a> for it.",
   "vscode-step-open": "Open this course and this exercise in the extension.",
   "vscode-step-send": "When your answer is ready, send it in the extension.",
-  "vscode-step-sign-in": "Sign in to the extension with your courses.mooc.fi account.",
+  "vscode-step-sign-in": "Sign in to the extension with your MOOC.fi account.",
   "vscode-try-again-note": "The Try again button takes you back to the exercise instructions. You send a new answer from Visual Studio Code, and its result is shown on this page when you refresh the page.",
   "waiting-for-content": "Loading the exercise…",
   "waiting-for-input": "The program is waiting for input",

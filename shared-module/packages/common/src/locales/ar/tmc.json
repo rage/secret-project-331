@@ -136,7 +136,7 @@
   "vscode-step-install": "ثبّت Visual Studio Code و<a>إضافة TestMyCode</a> له.",
   "vscode-step-open": "افتح هذا المقرر وهذا التمرين في الإضافة.",
   "vscode-step-send": "عندما يكتمل حلّك، أرسله من خلال الإضافة.",
-  "vscode-step-sign-in": "سجّل الدخول إلى الإضافة بحسابك في courses.mooc.fi.",
+  "vscode-step-sign-in": "سجّل الدخول إلى الإضافة بحساب MOOC.fi الخاص بك.",
   "vscode-try-again-note": "يعيدك الزر حاول مرة أخرى إلى تعليمات التمرين. ترسل حلًّا جديدًا من Visual Studio Code، وتظهر نتيجته في هذه الصفحة عند تحديث الصفحة.",
   "waiting-for-content": "جارٍ تحميل التمرين…",
   "waiting-for-input": "البرنامج ينتظر المدخلات",

@@ -43,7 +43,10 @@ export function isCurrentStateMessage(obj: unknown): obj is CurrentStateMessage 
             Array.isArray(typedObj["validityMessages"]) &&
             typedObj["validityMessages"].every((e: any) =>
                 typeof e === "string"
-            ))
+            )) &&
+        (typeof typedObj["submittedElsewhere"] === "undefined" ||
+            typedObj["submittedElsewhere"] === false ||
+            typedObj["submittedElsewhere"] === true)
     )
 }
 

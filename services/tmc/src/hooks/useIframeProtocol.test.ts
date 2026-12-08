@@ -209,6 +209,7 @@ describe("currentStateMessage", () => {
       data: null,
       valid: false,
       validityMessages: ["send-blocked-vscode"],
+      submittedElsewhere: true,
     })
   })
 
@@ -359,6 +360,7 @@ describe("useIframeProtocol", () => {
         data: null,
         valid: false,
         validityMessages: [undefined],
+        submittedElsewhere: true,
       })
     }
   })

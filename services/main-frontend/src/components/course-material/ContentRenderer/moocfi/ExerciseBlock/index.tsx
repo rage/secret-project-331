@@ -847,6 +847,10 @@ const ExerciseBlock: React.FC<
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
                     blockers={uniqueSubmissionBlockers}
+                    hideButton={
+                      sortedTasks.length > 0 &&
+                      sortedTasks.every((task) => answers.get(task.id)?.submittedElsewhere === true)
+                    }
                     buttonClassName={cx(exerciseButtonStyles)}
                     onSubmit={() => {
                       if (!courseInstanceId && !courseMaterialExercise.exercise.exam_id) {

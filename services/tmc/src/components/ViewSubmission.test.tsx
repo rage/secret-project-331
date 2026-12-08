@@ -151,7 +151,7 @@ const GRADING: ExerciseTaskGradingResult = {
 }
 
 describe("<ViewSubmission /> grading", () => {
-  it("leads with the result, with Visual Studio Code advice for an answer sent from there", () => {
+  it("shows the result with Visual Studio Code advice for an answer sent from there", () => {
     renderView(viewSubmissionState({ grading: GRADING }))
     const summary = screen.getAllByRole("alert")[0]
     expect(summary).toHaveTextContent("result-style-failed result-points advice-style-vscode")

@@ -1162,10 +1162,11 @@ async fn reset_exercises_by_payload(
         ));
     }
 
+    let mut tx = conn.begin().await?;
     // Gets all valid users and their related exercises using the given filters.
     // This selects reset candidates, but course ownership is enforced above and in the scoped reset.
     let users_and_exercises = models::exercises::collect_user_ids_and_exercise_ids_for_reset(
-        conn,
+        &mut tx,
         &payload.user_ids,
         &payload.exercise_ids,
         payload.threshold,
@@ -1176,28 +1177,30 @@ async fn reset_exercises_by_payload(
 
     let reason = Some("reset-by-staff".to_string());
     // Resets grouped user-exercise pairs to avoid cross-user cross-product resets.
-    if payload.delete_completions {
+    let result = if payload.delete_completions {
         let (reset_results, deleted_completions) =
             models::exercises::reset_exercises_and_delete_completions_for_selected_users(
-                conn,
+                &mut tx,
                 &users_and_exercises,
                 reset_by,
                 course_id,
                 reason,
             )
             .await?;
-        Ok((reset_results.len(), deleted_completions))
+        (reset_results.len(), deleted_completions)
     } else {
         let reset_results = models::exercises::reset_exercises_for_selected_users(
-            conn,
+            &mut tx,
             &users_and_exercises,
             Some(reset_by),
             course_id,
             reason,
         )
         .await?;
-        Ok((reset_results.len(), Vec::new()))
-    }
+        (reset_results.len(), Vec::new())
+    };
+    tx.commit().await?;
+    Ok(result)
 }
 
 /**

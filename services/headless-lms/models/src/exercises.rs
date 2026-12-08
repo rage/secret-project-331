@@ -1167,7 +1167,11 @@ where tasks.exercise_type = $1
     Ok(res)
 }
 
-/// Collects user_ids and related exercise_ids according to given filters
+/// Collects user_ids and related exercise_ids according to given filters.
+///
+/// Locks the matching user exercise states, so a reset run in the same transaction affects only
+/// states that still match the filters: a state that grading changes concurrently is rechecked
+/// against the committed change.
 pub async fn collect_user_ids_and_exercise_ids_for_reset(
     conn: &mut PgConnection,
     user_ids: &[Uuid],
@@ -1178,7 +1182,7 @@ pub async fn collect_user_ids_and_exercise_ids_for_reset(
 ) -> ModelResult<Vec<(Uuid, Vec<Uuid>)>> {
     let results = sqlx::query!(
         r#"
-SELECT DISTINCT ues.user_id,
+SELECT ues.user_id,
   ues.exercise_id
 FROM user_exercise_states ues
   LEFT JOIN exercises e ON ues.exercise_id = e.id
@@ -1197,6 +1201,8 @@ WHERE ues.user_id = ANY($1)
     $5 = FALSE
     OR ues.reviewing_stage = 'reviewed_and_locked'
   )
+ORDER BY ues.id
+FOR UPDATE OF ues
             "#,
         user_ids,
         exercise_ids,
@@ -1208,7 +1214,10 @@ WHERE ues.user_id = ANY($1)
     .await?;
 
     let mut user_exercise_map: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
-    for row in &results {
+    for row in results
+        .iter()
+        .unique_by(|row| (row.user_id, row.exercise_id))
+    {
         user_exercise_map
             .entry(row.user_id)
             .or_default()

@@ -60,6 +60,7 @@ import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host
 import { courseMaterialAtom } from "@/state/course-material"
 import {
   type PasteOutcome,
+  type PasteRequest,
   pasteFailure,
   pasteRequestFor,
 } from "@/utils/course-material/exercisePaste"
@@ -238,6 +239,8 @@ const ExerciseBlock: React.FC<
   >(new Map())
   const taskHandlesRef = useRef<Map<string, ExerciseTaskHandle>>(new Map())
   const [points, setPoints] = useState<number | null>(null)
+  /** The slide submission on screen, which a share link shares. */
+  const [viewedSlideSubmissionId, setViewedSlideSubmissionId] = useState<string | null>(null)
   const { t } = useTranslation()
   const { t: tErrors } = useTranslation("errors")
   const loginState = useContext(LoginStateContext)
@@ -305,6 +308,10 @@ const ExerciseBlock: React.FC<
       isChapterLocked: Boolean(isChapterLocked),
     })
     const tasks = getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks
+    setViewedSlideSubmissionId(
+      tasks.find((task) => task.previous_submission)?.previous_submission
+        ?.exercise_slide_submission_id ?? null,
+    )
     const seenSubmissionIds = previousSubmissionIdsRef.current
     const changedSubmissionTaskIds = new Set(
       tasks
@@ -346,6 +353,9 @@ const ExerciseBlock: React.FC<
           payload: data,
           signedIn: Boolean(loginState.signedIn),
         })
+        setViewedSlideSubmissionId(
+          data.exercise_task_submission_results[0]?.submission.exercise_slide_submission_id ?? null,
+        )
         // Announce grading to screen readers and move focus to the exercise heading.
         const scoreGiven = getSubmissionScore(data)
         const maxScore = getCourseMaterialExercise.data?.exercise.score_maximum
@@ -396,6 +406,7 @@ const ExerciseBlock: React.FC<
         isEnrolled: isEnrolledHere,
         isChapterLocked: Boolean(isChapterLocked),
       })
+      setViewedSlideSubmissionId(null)
       postSubmissionMutation.reset()
 
       setAnswers(answers)
@@ -448,10 +459,28 @@ const ExerciseBlock: React.FC<
     return () => clearTimeout(timeoutId)
   }, [exerciseDeadline])
 
+  const pasteLinkMutation = useToastMutation(
+    (request: PasteRequest) =>
+      request.kind === "paste"
+        ? postAnswerPaste({ path: { exercise_id: id }, body: request.body })
+        : postSubmissionShare({
+            path: {
+              exercise_id: id,
+              exercise_slide_submission_id: request.exerciseSlideSubmissionId,
+            },
+          }),
+    // The iframe shows the outcome.
+    { notify: false },
+  )
+  const removePasteMutation = useToastMutation(
+    (pasteId: string) => revokeSubmissionShare({ path: { token: pasteId } }),
+    { notify: false },
+  )
+
   const removePaste = async (pasteId: string): Promise<string | null> => {
     try {
       // A link that is already gone is as removed as the student wants it.
-      await revokeSubmissionShare({ path: { token: pasteId } })
+      await removePasteMutation.mutateAsync(pasteId)
       return null
     } catch (error) {
       return errorNotificationMessage(error, tErrors)
@@ -603,12 +632,6 @@ const ExerciseBlock: React.FC<
         const uploadForSnapshot =
           !courseMaterialExercise.can_post_submission ||
           Boolean(exerciseDeadline && exerciseDeadline.getTime() < Date.now())
-        const viewedSlideSubmissionId =
-          postSubmissionMutation.data?.exercise_task_submission_results[0]?.submission
-            .exercise_slide_submission_id ??
-          sortedTasks.find((task) => task.previous_submission)?.previous_submission
-            ?.exercise_slide_submission_id ??
-          null
         const createPaste = async (exerciseTaskId: string): Promise<PasteOutcome> => {
           const request = pasteRequestFor(
             postThisStateToIFrame?.find((state) => state.exercise_task_id === exerciseTaskId),
@@ -621,15 +644,7 @@ const ExerciseBlock: React.FC<
             return { success: false, error: t("paste-not-available") }
           }
           try {
-            const link =
-              request.kind === "paste"
-                ? await postAnswerPaste({ path: { exercise_id: id }, body: request.body })
-                : await postSubmissionShare({
-                    path: {
-                      exercise_id: id,
-                      exercise_slide_submission_id: request.exerciseSlideSubmissionId,
-                    },
-                  })
+            const link = await pasteLinkMutation.mutateAsync(request)
             return { success: true, url: link.paste_url, pasteId: link.share_id }
           } catch (error) {
             return pasteFailure(error, tErrors)

@@ -930,6 +930,44 @@ describe("ExerciseBlock pastes", () => {
     expect(reply).toMatchObject({ success: true, pasteId: PASTE_LINK.share_id })
   })
 
+  it("shares the submission the refetch put on screen, not the one this tab sent", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    mockPostSubmission.mockResolvedValue({
+      exercise_status: { score_given: 0, reviewing_stage: "NotStarted" },
+      exercise_task_submission_results: [
+        {
+          submission: makeStoredSubmission("sent-here", "task-1", { a: 1 }),
+          grading: null,
+          model_solution_spec: null,
+          exercise_task_exercise_service_slug: "survey",
+        },
+      ],
+      user_course_instance_exercise_service_variables: [],
+    } as unknown as StudentExerciseSlideSubmissionResult)
+    const otherTabsExercise = makeExercise([
+      makeTask("task-1", 0, makeStoredSubmission("sent-elsewhere", "task-1", { a: 2 })),
+    ])
+    mockFetchExercise.mockResolvedValue(otherTabsExercise)
+    fireEvent.click(submitButton())
+    await waitFor(() =>
+      expect(iframeOf("task-1").postThisStateToIFrame).toMatchObject({
+        view_type: "view-submission",
+        data: { user_answer: { a: 2 } },
+      }),
+    )
+    mockPostSubmissionShare.mockResolvedValue(PASTE_LINK)
+
+    await sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+
+    expect(mockPostSubmissionShare).toHaveBeenCalledWith({
+      path: {
+        exercise_id: EXERCISE_ID,
+        exercise_slide_submission_id: "slide-submission-of-sent-elsewhere",
+      },
+    })
+  })
+
   it("refuses a paste it did not offer, without asking the server", async () => {
     mockFetchExercise.mockResolvedValue(makeExercise([makeTask("task-1", 0)]))
     render(<ExerciseBlockUnderTest signedIn={false} />)

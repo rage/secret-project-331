@@ -275,6 +275,7 @@ export function useIframeProtocol() {
               grading: messageData.data.grading,
               submitted_files: { status: archive ? "loading" : "unreadable" },
               submitted_archive_url: archive?.url ?? null,
+              submitted_archive_id: archive?.id ?? null,
               can_create_paste: messageData.can_create_paste ?? false,
               public_spec: publicSpec,
               model_solution_spec: modelSolutionSpec,

@@ -31,15 +31,26 @@ function failureOf(action: PasteFailure["action"], error: unknown): PasteFailure
 /**
  * The share link made through `createPaste`. Owned above the views that show it, which come and go
  * with test runs and edits while the link stays live.
+ *
+ * @param sharedAnswer Identifies what a link shares; when it changes, the link and its outcome are
+ *   forgotten, since they belong to the answer shown before.
  */
 export function usePasteLink(
   createPaste: () => Promise<PasteLink>,
   removePaste: (pasteId: string) => Promise<void>,
+  sharedAnswer: string | null = null,
 ): PasteLinkControls {
   const [isBusy, setIsBusy] = useState(false)
   const [link, setLink] = useState<PasteLink | null>(null)
   const [wasRemoved, setWasRemoved] = useState(false)
   const [failure, setFailure] = useState<PasteFailure | null>(null)
+  const [linkedAnswer, setLinkedAnswer] = useState(sharedAnswer)
+  if (linkedAnswer !== sharedAnswer) {
+    setLinkedAnswer(sharedAnswer)
+    setLink(null)
+    setWasRemoved(false)
+    setFailure(null)
+  }
 
   const create = async () => {
     setIsBusy(true)

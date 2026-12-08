@@ -55,7 +55,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   removePaste,
 }) => {
   const { t } = useTranslation()
-  const pasteLink = usePasteLink(createPaste, removePaste)
+  const pasteLink = usePasteLink(createPaste, removePaste, state.submitted_archive_id)
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
   const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
   const feedbackJson = state.grading?.feedback_json

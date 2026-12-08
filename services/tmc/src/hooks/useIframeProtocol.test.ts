@@ -272,6 +272,7 @@ describe("currentStateMessage", () => {
           grading: null,
           submitted_files: { status: "unreadable" },
           submitted_archive_url: null,
+          submitted_archive_id: null,
           can_create_paste: false,
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,

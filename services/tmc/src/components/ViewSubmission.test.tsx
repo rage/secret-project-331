@@ -21,6 +21,7 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       ],
     },
     submitted_archive_url: "http://files.example/submission.tar.zst",
+    submitted_archive_id: "archive-1",
     can_create_paste: false,
     public_spec: {
       type: "editor",
@@ -305,6 +306,35 @@ describe("<ViewSubmission /> asking for help", () => {
     fireEvent.click(screen.getByRole("button", { name: "paste-create-link" }))
     expect(await screen.findByText("https://courses.example/shared-submissions/x")).toBeVisible()
     expect(createPaste).toHaveBeenCalledWith()
+  })
+
+  it("keeps the link through regrading but not beside another submission", async () => {
+    const createPaste = vi.fn(() =>
+      Promise.resolve({ url: "https://courses.example/shared-submissions/x", pasteId: "x" }),
+    )
+    const failed = viewSubmissionState({
+      can_create_paste: true,
+      grading: grading(0, "FullyGraded"),
+    })
+    const view = (state: ViewSubmissionState) => (
+      <ViewSubmission
+        state={state}
+        modelSolutionLoadFailed={false}
+        onRetryModelSolution={vi.fn()}
+        createPaste={createPaste}
+        removePaste={vi.fn()}
+      />
+    )
+    const { rerender } = render(view(failed))
+    fireEvent.click(screen.getByRole("button", { name: "need-help" }))
+    fireEvent.click(screen.getByRole("button", { name: "paste-create-link" }))
+    expect(await screen.findByText("https://courses.example/shared-submissions/x")).toBeVisible()
+
+    rerender(view({ ...failed, grading: { ...grading(0, "FullyGraded"), feedback_text: "again" } }))
+    expect(screen.getByText("https://courses.example/shared-submissions/x")).toBeVisible()
+
+    rerender(view({ ...failed, submitted_archive_id: "archive-2" }))
+    expect(screen.queryByText("https://courses.example/shared-submissions/x")).toBeNull()
   })
 
   it.each([

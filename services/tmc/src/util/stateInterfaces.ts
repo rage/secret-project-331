@@ -63,6 +63,8 @@ export interface ViewSubmissionState {
   submitted_files: ArchiveFiles
   /** Where the submitted archive can be downloaded, or null when the submission named no files. */
   submitted_archive_url: string | null
+  /** Identifies the shown submission; the URL above is minted anew on every read. */
+  submitted_archive_id: string | null
   /** The host answers `create-paste` with a link to this submission. */
   can_create_paste: boolean
   public_spec: PublicSpec

@@ -29,7 +29,7 @@ const highlightedBlockStyles = css`
 const blockMarginStyles = (topRem: number, bottomRem: number) => css`
   margin: ${topRem}rem 0 ${bottomRem}rem;
 `
-
+/** Used for rendering a single content block */
 const ContentBlockRenderer: React.FC<ContentBlockRendererProps> = ({
   block,
   isExam,

@@ -8,8 +8,8 @@ import { useAtomValue } from "jotai"
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { updatePageReadStatus } from "@/generated/api/sdk.generated"
 import {
+  updatePageReadStatus,
   getCourseMaterialChapterProgress,
   getCourseMaterialPageNavigation,
 } from "@/generated/course-material-api/sdk.generated"

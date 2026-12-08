@@ -25,7 +25,7 @@ pub struct PageReadStatusUpdate {
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, ToSchema)]
 pub struct BlockStatusUpdate {
-    pub batch_id: Uuid,
+    pub idempotency_key: Uuid,
     pub block_statuses: HashMap<String, BlockViewStatus>,
 }
 
@@ -111,22 +111,22 @@ pub async fn upsert_block_statuses(
 
     let inserted = page_status_idempotency_keys::try_insert_idempotency_key(
         &mut tx,
-        block_statuses.batch_id,
+        block_statuses.idempotency_key,
         user_id,
         page_id,
     )
     .await?;
 
     if !inserted {
-        let res = get_by_user_and_page(&mut tx, user_id, page_id)
+        let current_status = get_by_user_and_page(&mut tx, user_id, page_id)
             .await?
             .ok_or_else(|| {
                 model_err!(NotFound, "Page read status not found for duplicate batch")
             })?;
 
-        tx.commit().await?;
+        tx.rollback().await?;
 
-        return Ok(res);
+        return Ok(current_status);
     }
 
     let blocks = serde_json::to_value(&block_statuses.block_statuses)?;
@@ -134,49 +134,50 @@ pub async fn upsert_block_statuses(
         PageReadStatus,
         r#"
 INSERT INTO page_read_statuses (
-        user_id,
-        page_id,
-        page_read,
-        block_statuses
-)
+    user_id,
+    page_id,
+    page_read,
+    block_statuses
+  )
 VALUES (
-        $1,
-        $2,
-        false,
-        $3
-)
-ON CONFLICT (user_id, page_id, deleted_at)
-DO UPDATE SET
-        block_statuses = (
-                SELECT jsonb_object_agg(
-                    COALESCE(existing.key, incoming.key),
-                    CASE
-                        WHEN existing.key IS NULL THEN incoming.value
-                        WHEN incoming.key IS NULL THEN existing.value
-                        ELSE jsonb_build_object(
-                            'read_units',
-                            COALESCE(
-                                (existing.value ->> 'read_units')::numeric,
-                                0
-                            ) + COALESCE(
-                                (incoming.value ->> 'read_units')::numeric,
-                                0
-                            ),
-                            'last_seen',
-                            to_jsonb(GREATEST(
-                                (existing.value ->> 'last_seen')::timestamptz,
-                                (incoming.value ->> 'last_seen')::timestamptz
-                            ))
-                        )
-                    END
-                )
-                FROM jsonb_each(
-                    COALESCE(page_read_statuses.block_statuses, '{}'::jsonb)
-                ) AS existing
-                FULL JOIN jsonb_each($3::jsonb) AS incoming
-                    ON existing.key = incoming.key
+    $1,
+    $2,
+    false,
+    $3
+  ) ON CONFLICT (user_id, page_id, deleted_at) DO
+UPDATE
+SET block_statuses = (
+    SELECT jsonb_object_agg(
+        COALESCE(existing.key, incoming.key),
+        CASE
+          WHEN existing.key IS NULL THEN incoming.value
+          WHEN incoming.key IS NULL THEN existing.value
+          ELSE jsonb_build_object(
+            'read_units',
+            COALESCE(
+              (existing.value->>'read_units')::numeric,
+              0
+            ) + COALESCE(
+              (incoming.value->>'read_units')::numeric,
+              0
+            ),
+            'last_seen',
+            to_jsonb(
+              GREATEST(
+                (existing.value->>'last_seen')::timestamptz,
+                (incoming.value->>'last_seen')::timestamptz
+              )
             )
+          )
+        END
+      )
+    FROM jsonb_each(
+        COALESCE(page_read_statuses.block_statuses, '{}'::jsonb)
+      ) AS existing
+      FULL JOIN jsonb_each($3::jsonb) AS incoming ON existing.key = incoming.key
+  )
 RETURNING *
+
 "#,
         user_id,
         page_id,

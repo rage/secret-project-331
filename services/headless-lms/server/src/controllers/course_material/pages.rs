@@ -8,6 +8,7 @@ use crate::{
     },
     prelude::*,
 };
+use headless_lms_models::page_read_statuses::{BlockStatusUpdate, PageReadStatusUpdate};
 use models::pages::{
     IsChapterFrontPage, Page, PageChapterAndCourseInformation, PageNavigationInformation,
     PageVisibility,
@@ -21,7 +22,9 @@ use utoipa::OpenApi;
     get_page_navigation,
     get_chapter_and_course_information,
     get_url_path,
-    is_chapter_front_page
+    is_chapter_front_page,
+    update_page_read_status,
+    update_block_status
 ))]
 pub(crate) struct CourseMaterialPagesApiDoc;
 
@@ -287,6 +290,105 @@ async fn is_chapter_front_page(
     token.authorized_ok(web::Json(is_chapter_front_page))
 }
 
+/**
+POST `/api/v0/main-frontend/pages/:page_id/page-read-status` - Update if the page is read.
+*/
+#[instrument(skip(pool))]
+#[utoipa::path(
+    post,
+    path = "/{page_id}/page-read-status",
+    operation_id = "updatePageReadStatus",
+    tag = "pages",
+    params(
+        ("page_id" = Uuid, Path, description = "Page id")
+    ),
+    request_body = PageReadStatusUpdate,
+    responses(
+        (status = 200, description = "Updated page read status", body = bool)
+    )
+)]
+async fn update_page_read_status(
+    page_id: web::Path<Uuid>,
+    payload: web::Json<PageReadStatusUpdate>,
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+) -> ControllerResult<web::Json<bool>> {
+    let mut conn = pool.acquire().await?;
+
+    let page = models::pages::get_page(&mut conn, *page_id).await?;
+
+    let course_id = page.course_id.ok_or_else(|| {
+        controller_err!(
+            BadRequest,
+            "Cannot mark page without course as read".to_string()
+        )
+    })?;
+
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
+
+    let status = PageReadStatusUpdate {
+        page_read: payload.page_read,
+    };
+
+    models::page_read_statuses::upsert_page_read_status(&mut conn, user.id, *page_id, status)
+        .await?;
+
+    token.authorized_ok(web::Json(true))
+}
+
+/**
+POST `/api/v0/main-frontend/pages/:page_id/update-block-status` - Update the block viewing status.
+*/
+#[instrument(skip(pool))]
+#[utoipa::path(
+    post,
+    path = "/{page_id}/update-block-status",
+    operation_id = "updateBlockStatus",
+    tag = "pages",
+    params(
+        ("page_id" = Uuid, Path, description = "Page id")
+    ),
+    request_body = BlockStatusUpdate,
+    responses(
+        (status = 200, description = "Updated block viewing status", body = bool)
+    )
+)]
+async fn update_block_status(
+    page_id: web::Path<Uuid>,
+    payload: web::Json<BlockStatusUpdate>,
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+) -> ControllerResult<web::Json<bool>> {
+    if rand::rng().random_range(0..1000) == 0 {
+        let pool2 = pool.clone();
+        tokio::spawn(async move {
+            let mut conn = pool2.acquire().await?;
+            // Delete over week old idempotency keys for block view status batches
+            models::page_status_idempotency_keys::delete_expired_idempotency_keys(&mut conn)
+                .await?;
+            Ok::<(), ControllerError>(())
+        });
+    }
+    let mut conn = pool.acquire().await?;
+
+    let page = models::pages::get_page(&mut conn, *page_id).await?;
+
+    let course_id = page.course_id.ok_or_else(|| {
+        controller_err!(
+            BadRequest,
+            "Cannot mark page without course as read".to_string()
+        )
+    })?;
+
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
+
+    let status = payload.0;
+
+    models::page_read_statuses::upsert_block_statuses(&mut conn, user.id, *page_id, status).await?;
+
+    token.authorized_ok(web::Json(true))
+}
+
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/exam/{page_id}", web::get().to(get_by_exam_id))
         .route(
@@ -305,5 +407,13 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/{current_page_id}/page-navigation",
             web::get().to(get_page_navigation),
+        )
+        .route(
+            "/{page_id}/page-read-status",
+            web::post().to(update_page_read_status),
+        )
+        .route(
+            "/{page_id}/update-block-status",
+            web::post().to(update_block_status),
         );
 }

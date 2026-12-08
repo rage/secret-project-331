@@ -168,12 +168,16 @@ import type {
   SendChatbotMessageResponses,
   SendChatbotToolResponseData,
   SendChatbotToolResponseResponses,
+  UpdateBlockStatusData,
+  UpdateBlockStatusResponses,
   UpdateCourseMaterialGlossaryTermData,
   UpdateCourseMaterialGlossaryTermResponses,
   UpdateCourseMaterialUserInfoData,
   UpdateCourseMaterialUserInfoResponses,
   UpdateMarketingConsentData,
   UpdateMarketingConsentResponses,
+  UpdatePageReadStatusData,
+  UpdatePageReadStatusResponses,
   UpdateShowExerciseAnswersData,
   UpdateShowExerciseAnswersResponses,
   UpdateTitleData,
@@ -256,8 +260,10 @@ import {
   zSearchPagesWithWordsResponse,
   zSendChatbotMessageResponse,
   zSendChatbotToolResponseResponse,
+  zUpdateBlockStatusResponse,
   zUpdateCourseMaterialUserInfoResponse,
   zUpdateMarketingConsentResponse,
+  zUpdatePageReadStatusResponse,
 } from "./zod.generated"
 
 export type Options<
@@ -1935,6 +1941,40 @@ export const getCourseMaterialPageUrlPath = <ThrowOnError extends boolean = true
     responseStyle: "data",
     url: "/api/v0/course-material/pages/{current_page_id}/url-path",
     ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/pages/:page_id/page-read-status` - Update if the page is read.
+ */
+export const updatePageReadStatus = <ThrowOnError extends boolean = true>(
+  options: Options<UpdatePageReadStatusData, ThrowOnError>,
+): RequestResult<UpdatePageReadStatusResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<UpdatePageReadStatusResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zUpdatePageReadStatusResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/pages/{page_id}/page-read-status",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/pages/:page_id/update-block-status` - Update the block viewing status.
+ */
+export const updateBlockStatus = <ThrowOnError extends boolean = true>(
+  options: Options<UpdateBlockStatusData, ThrowOnError>,
+): RequestResult<UpdateBlockStatusResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<UpdateBlockStatusResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zUpdateBlockStatusResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/pages/{page_id}/update-block-status",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**

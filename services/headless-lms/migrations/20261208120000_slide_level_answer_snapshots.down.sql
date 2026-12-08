@@ -1,3 +1,4 @@
+DROP INDEX idx_exercise_answer_snapshots_user_exercise_pastes;
 CREATE INDEX idx_exercise_slide_submission_shares_created_by ON exercise_slide_submission_shares(created_by);
 DROP INDEX idx_exercise_slide_submission_shares_created_by_created_at;
 ALTER TABLE exercise_slide_submission_shares DROP COLUMN shared_answer_passed;

@@ -87,6 +87,10 @@ ALTER TABLE exercise_answer_snapshots DROP COLUMN exercise_task_id,
 COMMENT ON TABLE exercise_answer_snapshots IS 'Ungraded copies of a student''s answer to one exercise slide, its task answers in exercise_answer_snapshot_tasks. Kept apart from exercise_slide_submissions so that nothing that grades, counts tries, awards points, picks peer reviews or computes completion can see them.';
 COMMENT ON COLUMN exercise_answer_snapshots.exercise_slide_id IS 'The slide the answer is for.';
 
+-- The paste rate limit counts deleted pastes too, which the deleted_at IS NULL index cannot serve.
+CREATE INDEX idx_exercise_answer_snapshots_user_exercise_pastes ON exercise_answer_snapshots (user_id, exercise_id, created_at)
+WHERE purpose = 'paste';
+
 ALTER TABLE exercise_slide_submission_shares
 ADD COLUMN shared_answer_passed BOOLEAN;
 

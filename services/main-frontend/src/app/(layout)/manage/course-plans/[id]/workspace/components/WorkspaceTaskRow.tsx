@@ -59,7 +59,7 @@ const taskRowActionsStyles = css`
   display: flex;
   gap: 0.25rem;
   flex-shrink: 0;
-  opacity: 0;
+  opacity: 0.45;
   transition: opacity 120ms ease;
 
   @media (hover: none) {
@@ -77,13 +77,10 @@ const taskRowWithHoverStyles = css`
 const taskActionButtonStyles = css`
   padding: 0.35rem;
   min-width: 0;
-  color: ${baseTheme.colors.gray[500]};
 `
 
 const taskDeleteButtonStyles = css`
-  :hover {
-    color: ${baseTheme.colors.crimson[600]};
-  }
+  --btn-icon-fg-hover: ${baseTheme.colors.crimson[600]};
 `
 
 const taskContentStyles = css`
@@ -122,6 +119,35 @@ const automaticReasonStyles = css`
   font-size: 0.85rem;
   line-height: 1.4;
   color: ${baseTheme.colors.gray[600]};
+`
+
+const automaticReasonLabelStyles = css`
+  font-weight: 600;
+  color: ${baseTheme.colors.gray[800]};
+`
+
+const automaticStatusStyles = css`
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+`
+
+const automaticStatusOpenStyles = css`
+  border: 2px dotted ${baseTheme.colors.gray[500]};
+`
+
+const automaticStatusDoneStyles = css`
+  background: ${baseTheme.colors.green[600]};
+  color: white;
+`
+
+const automaticTaskLinkStyles = css`
+  flex-shrink: 0;
 `
 
 const taskMetaStyles = css`
@@ -182,33 +208,32 @@ interface WorkspaceTaskRowProps {
   isReadOnly: boolean
 }
 
-/** An automatic task's reason and the link to fix it; renders nothing for other tasks. */
-function AutomaticTaskReason({
-  task,
-  courseStatus,
-}: {
-  task: CourseDesignerPlanStageTask
-  courseStatus: CourseDesignerCourseStatus | null
-}) {
+/** Round done/not done marker for an automatic task, which cannot be ticked by hand. */
+function AutomaticTaskStatus({ isCompleted }: { isCompleted: boolean }) {
   const { t } = useTranslation()
-  if (!task.automatic_check) {
-    return null
-  }
-  const link = courseStatus && automaticTaskLink(task.automatic_check, courseStatus.course_id, t)
   return (
-    <p className={automaticReasonStyles}>
-      {automaticTaskReason(task.automatic_check, task.is_completed, courseStatus, t)}
-      {link && (
-        <>
-          {" "}
-          <Link href={link.href}>{link.label}</Link>
-        </>
+    <span
+      role="img"
+      aria-label={t(
+        isCompleted
+          ? "course-plans-task-automatic-status-done"
+          : "course-plans-task-automatic-status-open",
       )}
-    </p>
+      className={cx(
+        automaticStatusStyles,
+        isCompleted ? automaticStatusDoneStyles : automaticStatusOpenStyles,
+      )}
+    >
+      {isCompleted && (
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2 6.3l2.6 2.6L10 3.4" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      )}
+    </span>
   )
 }
 
-/** One task: completion checkbox, details, and an inline editor for title, description and assignee. */
+/** One task with its completion control, details, and an inline editor. */
 export default function WorkspaceTaskRow({
   task,
   members,
@@ -384,26 +409,25 @@ export default function WorkspaceTaskRow({
     )
   }
 
+  const automaticLink =
+    task.automatic_check && courseStatus && !task.is_completed
+      ? automaticTaskLink(task.automatic_check, courseStatus.course_id, t)
+      : null
+
   return (
     <li className={cx(taskRowStyles, taskRowWithHoverStyles)}>
-      <Checkbox
-        name="isCompleted"
-        control={completionControl}
-        label=""
-        aria-label={
-          isAutomatic
-            ? t(
-                task.is_completed
-                  ? "course-plans-task-automatic-label-done"
-                  : "course-plans-task-automatic-label-open",
-                { task: task.title },
-              )
-            : task.title
-        }
-        isDisabled={isUpdating || isReadOnly}
-        isReadOnly={isAutomatic}
-        className={taskRowCheckboxWrapperStyles}
-      />
+      {isAutomatic ? (
+        <AutomaticTaskStatus isCompleted={task.is_completed} />
+      ) : (
+        <Checkbox
+          name="isCompleted"
+          control={completionControl}
+          label=""
+          aria-label={task.title}
+          isDisabled={isUpdating || isReadOnly}
+          className={taskRowCheckboxWrapperStyles}
+        />
+      )}
       <div className={taskContentStyles}>
         <span
           id={taskHeadingId(task.id)}
@@ -413,21 +437,19 @@ export default function WorkspaceTaskRow({
           {task.title}
         </span>
         {task.description && <p className={taskDescriptionStyles}>{task.description}</p>}
-        <AutomaticTaskReason task={task} courseStatus={courseStatus} />
-        {(assignee !== null || task.is_auto_generated || isAutomatic) && (
+        {task.automatic_check && (
+          <p className={automaticReasonStyles}>
+            <span className={automaticReasonLabelStyles}>
+              {t("course-plans-task-automatic-reason-label")}
+            </span>{" "}
+            {automaticTaskReason(task.automatic_check, task.is_completed, courseStatus, t)}
+          </p>
+        )}
+        {(assignee !== null || task.is_auto_generated) && (
           <div className={taskMetaStyles}>
             {assignee !== null && (
               <Badge tone={TONE.INFO} size="compact">
                 {t("course-plans-task-assigned-to", { name: formatPlanMemberName(assignee) })}
-              </Badge>
-            )}
-            {isAutomatic && (
-              <Badge
-                tone={TONE.NEUTRAL}
-                size="compact"
-                description={t("course-plans-task-automatic-description")}
-              >
-                {t("course-plans-task-automatic")}
               </Badge>
             )}
             {task.is_auto_generated && (
@@ -438,11 +460,22 @@ export default function WorkspaceTaskRow({
           </div>
         )}
       </div>
+      {automaticLink && (
+        <Link
+          href={automaticLink.href}
+          styledAsButton
+          variant="secondary"
+          size="small"
+          className={automaticTaskLinkStyles}
+        >
+          {automaticLink.label}
+        </Link>
+      )}
       {isReadOnly ? null : (
         <div className={cx(taskRowActionsStyles, "task-row-actions")}>
           <Button
             ref={editButtonRef}
-            variant="secondary"
+            variant="icon"
             size="small"
             onClick={startEditing}
             aria-label={t("course-plans-task-edit", { task: task.title })}
@@ -451,7 +484,7 @@ export default function WorkspaceTaskRow({
             <Pencil size={16} />
           </Button>
           <Button
-            variant="secondary"
+            variant="icon"
             size="small"
             onClick={() => void confirmDelete()}
             disabled={isDeleting}

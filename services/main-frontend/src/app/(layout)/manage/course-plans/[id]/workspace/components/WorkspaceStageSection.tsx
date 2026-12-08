@@ -14,12 +14,13 @@ import {
 } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CourseDesignerCourseStatus,
+  CourseDesignerPlanStageTask,
   CourseDesignerPlanStageWithTasks,
 } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { baseTheme } from "@/shared-module/common/styles"
 import { announceAfterFocus } from "@/shared-module/common/utils/announceAfterFocus"
-import { Button, TextField, useFocusAfterRemoval } from "@/shared-module/components"
+import { Button, Disclosure, TextField, useFocusAfterRemoval } from "@/shared-module/components"
 
 import { formatPlanDateRange } from "../../../coursePlanDates"
 import { useTaskCompletionToggle } from "../hooks/useTaskCompletionToggle"
@@ -104,7 +105,13 @@ const taskListStyles = css`
   margin: 0;
 `
 
+const completedTasksStyles = css`
+  margin-top: 0.25rem;
+  border-top: 1px solid ${baseTheme.colors.gray[200]};
+`
+
 const emptyTasksStyles = css`
+  margin: 0;
   color: ${baseTheme.colors.gray[500]};
   font-size: 0.9rem;
   font-style: italic;
@@ -193,7 +200,7 @@ export default function WorkspaceStageSection({
   }
 
   // After a delete, focus the task now at the deleted one's position, else the new-task field.
-  const { containerRef: taskListRef, remember } = useFocusAfterRemoval<HTMLUListElement>(
+  const { containerRef: taskListRef, remember } = useFocusAfterRemoval<HTMLDivElement>(
     stage.tasks,
     () => setNewTaskFocus(NEW_TASK_FIELD_NAME),
   )
@@ -216,6 +223,39 @@ export default function WorkspaceStageSection({
       },
     },
   )
+
+  // Toggling moves the row between the open list and the completed disclosure, which unmounts it.
+  const toggleTaskKeepingFocus = (taskId: string, title: string, isCompleted: boolean) => {
+    remember(
+      taskHeadingId(taskId),
+      isCompleted
+        ? () => announceAfterFocus(t("course-plans-task-moved-to-completed", { task: title }))
+        : undefined,
+    )
+    return toggleTask(taskId, isCompleted)
+  }
+
+  const renderTask = (task: CourseDesignerPlanStageTask) => (
+    <WorkspaceTaskRow
+      key={task.id}
+      task={task}
+      members={members}
+      courseStatus={courseStatus}
+      onSave={(changes) => saveTask(task.id, changes)}
+      onToggle={(isCompleted) => toggleTaskKeepingFocus(task.id, task.title, isCompleted)}
+      onDelete={() =>
+        deleteMutation.mutate({
+          path: { plan_id: planId, task_id: task.id },
+        })
+      }
+      isUpdating={savingTaskIds.has(task.id)}
+      isDeleting={deleteMutation.isPending}
+      isReadOnly={isReadOnly}
+    />
+  )
+
+  const openTasks = stage.tasks.filter((task) => !task.is_completed)
+  const completedTasks = stage.tasks.filter((task) => task.is_completed)
 
   const handleAddTask = () => {
     const title = newTaskTitle.trim()
@@ -314,30 +354,24 @@ export default function WorkspaceStageSection({
           </Button>
         </form>
       )}
-      <ul className={taskListStyles} ref={taskListRef}>
+      <div ref={taskListRef}>
         {stage.tasks.length === 0 ? (
-          <li className={emptyTasksStyles}>{t("course-plans-no-tasks")}</li>
+          <p className={emptyTasksStyles}>{t("course-plans-no-tasks")}</p>
         ) : (
-          stage.tasks.map((task) => (
-            <WorkspaceTaskRow
-              key={task.id}
-              task={task}
-              members={members}
-              courseStatus={courseStatus}
-              onSave={(changes) => saveTask(task.id, changes)}
-              onToggle={(isCompleted) => toggleTask(task.id, isCompleted)}
-              onDelete={() =>
-                deleteMutation.mutate({
-                  path: { plan_id: planId, task_id: task.id },
-                })
-              }
-              isUpdating={savingTaskIds.has(task.id)}
-              isDeleting={deleteMutation.isPending}
-              isReadOnly={isReadOnly}
-            />
-          ))
+          openTasks.length > 0 && (
+            <ul className={taskListStyles}>{openTasks.map((task) => renderTask(task))}</ul>
+          )
         )}
-      </ul>
+        {completedTasks.length > 0 && (
+          <Disclosure
+            variant="plain"
+            className={completedTasksStyles}
+            title={t("course-plans-completed-tasks-heading", { count: completedTasks.length })}
+          >
+            <ul className={taskListStyles}>{completedTasks.map((task) => renderTask(task))}</ul>
+          </Disclosure>
+        )}
+      </div>
     </div>
   )
 }

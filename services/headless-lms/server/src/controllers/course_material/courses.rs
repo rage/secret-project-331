@@ -1802,7 +1802,7 @@ mod metadata_tests {
             .await
             .expect("audience");
 
-        let metadata = course_metadata(&mut **tx.as_mut(), None, course)
+        let metadata = course_metadata(tx.as_mut(), None, course)
             .await
             .expect("guests may read it")
             .data
@@ -1839,7 +1839,7 @@ mod metadata_tests {
     #[actix_web::test]
     async fn logged_in_student_gets_the_metadata() {
         insert_data!(:tx, user: student, :org, :course, instance: _instance, course_module: _course_module);
-        course_metadata(&mut **tx.as_mut(), Some(student), course)
+        course_metadata(tx.as_mut(), Some(student), course)
             .await
             .expect("student may read it");
     }
@@ -1852,12 +1852,12 @@ mod metadata_tests {
             .execute(&mut **tx.as_mut())
             .await
             .expect("draft flag");
-        let guest = course_metadata(&mut **tx.as_mut(), None, course).await;
+        let guest = course_metadata(tx.as_mut(), None, course).await;
         assert!(matches!(
             guest.err().expect("denied").error_type(),
             ControllerErrorType::Unauthorized
         ));
-        let student = course_metadata(&mut **tx.as_mut(), Some(student), course).await;
+        let student = course_metadata(tx.as_mut(), Some(student), course).await;
         assert!(matches!(
             student.err().expect("denied").error_type(),
             ControllerErrorType::Forbidden
@@ -1867,7 +1867,7 @@ mod metadata_tests {
     #[actix_web::test]
     async fn unknown_course_is_not_found() {
         insert_data!(:tx);
-        let result = course_metadata(&mut **tx.as_mut(), None, Uuid::new_v4()).await;
+        let result = course_metadata(tx.as_mut(), None, Uuid::new_v4()).await;
         assert!(matches!(
             result.err().expect("denied").error_type(),
             ControllerErrorType::NotFound

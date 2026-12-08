@@ -1775,32 +1775,45 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
 mod metadata_tests {
     use super::*;
     use crate::test_helper::*;
+    use headless_lms_models::{course_audiences, course_instances, course_prerequisites};
 
     const SECRET_EMAIL: &str = "secret-teacher@example.org";
+    const EMBEDDING_DIMENSIONS: usize = 1536;
 
     #[actix_web::test]
     async fn guest_gets_only_the_public_fields() {
         insert_data!(:tx, :user, :org, :course, instance: instance, course_module: _course_module);
-        sqlx::query(
-            "UPDATE course_instances SET teacher_in_charge_email = $1, support_email = $1 WHERE id = $2",
+        course_instances::edit(
+            tx.as_mut(),
+            instance.id,
+            course_instances::CourseInstanceForm {
+                name: instance.name.clone(),
+                description: instance.description.clone(),
+                teacher_in_charge_name: "teacher".to_string(),
+                teacher_in_charge_email: SECRET_EMAIL.to_string(),
+                support_email: Some(SECRET_EMAIL.to_string()),
+                opening_time: None,
+                closing_time: None,
+            },
         )
-        .bind(SECRET_EMAIL)
-        .bind(instance.id)
-        .execute(&mut **tx.as_mut())
         .await
         .expect("instance emails");
-        sqlx::query(
-            "INSERT INTO course_prerequisites (course_id, prerequisite) VALUES ($1, 'Basics')",
+        course_prerequisites::insert_course_prerequisites(
+            tx.as_mut(),
+            course,
+            vec!["Basics".to_string()],
+            vec![vec![0.0; EMBEDDING_DIMENSIONS]],
         )
-        .bind(course)
-        .execute(&mut **tx.as_mut())
         .await
         .expect("prerequisite");
-        sqlx::query("INSERT INTO course_audiences (course_id, audience) VALUES ($1, 'Everyone')")
-            .bind(course)
-            .execute(&mut **tx.as_mut())
-            .await
-            .expect("audience");
+        course_audiences::insert_course_audiences(
+            tx.as_mut(),
+            course,
+            vec!["Everyone".to_string()],
+            vec![vec![0.0; EMBEDDING_DIMENSIONS]],
+        )
+        .await
+        .expect("audience");
 
         let metadata = course_metadata(tx.as_mut(), None, course)
             .await
@@ -1846,12 +1859,38 @@ mod metadata_tests {
 
     #[actix_web::test]
     async fn draft_course_is_closed_like_its_material() {
-        insert_data!(:tx, user: student, :org, :course, instance: _instance, course_module: _course_module);
-        sqlx::query("UPDATE courses SET is_draft = true WHERE id = $1")
-            .bind(course)
-            .execute(&mut **tx.as_mut())
-            .await
-            .expect("draft flag");
+        insert_data!(:tx, user: student, :org);
+        let app_config = init_app_conf().expect("app config");
+        let course = headless_lms_models::library::content_management::create_new_course(
+            tx.as_mut(),
+            &app_config,
+            headless_lms_models::PKeyPolicy::Generate,
+            headless_lms_models::courses::NewCourse {
+                name: "draft".to_string(),
+                slug: "draft".to_string(),
+                organization_id: org,
+                language_code: "en".to_string(),
+                teacher_in_charge_name: "teacher".to_string(),
+                teacher_in_charge_email: "teacher@example.com".to_string(),
+                description: "draft".to_string(),
+                is_draft: true,
+                is_test_mode: false,
+                is_unlisted: false,
+                copy_user_permissions: false,
+                is_joinable_by_code_only: false,
+                join_code: None,
+                ask_marketing_consent: false,
+                flagged_answers_threshold: Some(3),
+                can_add_chatbot: false,
+            },
+            student,
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+        .expect("draft course")
+        .0
+        .id;
         let guest = course_metadata(tx.as_mut(), None, course).await;
         assert!(matches!(
             guest.err().expect("denied").error_type(),

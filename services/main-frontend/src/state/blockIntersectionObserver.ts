@@ -80,6 +80,9 @@ class PendingBatchSender {
       this.removePendingBatch(pageId, batch.idempotency_key)
     } catch (error) {
       console.error("Failed to send block statuses", error)
+      if (this.isPermanentClientError(error)) {
+        this.sendingBatchIdempotencyKeys.delete(batch.idempotency_key)
+      }
     } finally {
       this.sendingBatchIdempotencyKeys.delete(batch.idempotency_key)
     }
@@ -87,7 +90,7 @@ class PendingBatchSender {
 
   private sendExitBatch = (pageId: string, batch: BlockStatusUpdate): void => {
     const body = JSON.stringify(batch)
-    const url = `/api/v0/main-frontend/pages/${pageId}/update-block-status`
+    const url = `/api/v0/course-material/pages/${pageId}/update-block-status`
 
     if (sendWithBeacon(url, body)) {
       return
@@ -98,6 +101,19 @@ class PendingBatchSender {
         this.removePendingBatch(pageId, batch.idempotency_key)
       })
       .catch(() => {})
+  }
+
+  private isPermanentClientError = (error: unknown): boolean => {
+    if (
+      typeof error !== "object" ||
+      error === null ||
+      !("status" in error) ||
+      typeof error.status !== "number"
+    ) {
+      return false
+    }
+
+    return error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429
   }
 }
 

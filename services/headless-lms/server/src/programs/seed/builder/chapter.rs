@@ -26,6 +26,8 @@ pub struct ChapterBuilder {
     pub chapter_id: Option<Uuid>,
     pub front_page_id: Option<Uuid>,
     pub front_page_content: Option<Vec<GutenbergBlock>>,
+    pub unlock_points_percentage_override: Option<i32>,
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 impl ChapterBuilder {
@@ -39,6 +41,8 @@ impl ChapterBuilder {
             chapter_id: None,
             front_page_id: None,
             front_page_content: None,
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         }
     }
     pub fn opens(mut self, t: DateTime<Utc>) -> Self {
@@ -60,6 +64,16 @@ impl ChapterBuilder {
     pub fn fixed_ids(mut self, chapter_id: Uuid, front_page_id: Uuid) -> Self {
         self.chapter_id = Some(chapter_id);
         self.front_page_id = Some(front_page_id);
+        self
+    }
+    /// Percentage of this chapter's points needed to open the next ones, over the module's.
+    pub fn unlock_points_percentage_override(mut self, percentage: i32) -> Self {
+        self.unlock_points_percentage_override = Some(percentage);
+        self
+    }
+    /// Percentage of this chapter's points needed for per-chapter completion, over the module's.
+    pub fn completion_points_percentage_override(mut self, percentage: i32) -> Self {
+        self.completion_points_percentage_override = Some(percentage);
         self
     }
     pub fn page(mut self, p: PageBuilder) -> Self {
@@ -97,6 +111,8 @@ impl ChapterBuilder {
             opens_at: self.opens_at,
             deadline: self.deadline,
             course_module_id: Some(module_id),
+            unlock_points_percentage_override: self.unlock_points_percentage_override,
+            completion_points_percentage_override: self.completion_points_percentage_override,
         };
 
         let spec = get_seed_spec_fetcher();

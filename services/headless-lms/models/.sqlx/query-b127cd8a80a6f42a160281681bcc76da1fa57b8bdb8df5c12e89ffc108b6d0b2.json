@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO course_modules (\n    id,\n    course_id,\n    name,\n    order_number,\n    copied_from,\n    completion_method,\n    automatic_completion_number_of_exercises_attempted_treshold,\n    automatic_completion_number_of_points_treshold,\n    exam_requirement,\n    exam_location_description,\n    certification_enabled,\n    credit_registration_route,\n    completion_registration_link_override,\n    ects_credits,\n    uh_course_code,\n    chapter_unlock_points_percentage,\n    requirement_scope,\n    chapter_points_percentage_threshold,\n    chapter_exercises_attempted_percentage_threshold\n  )\nSELECT uuid_generate_v5($1, id::text),\n  $1,\n  name,\n  order_number,\n  id,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  certification_enabled,\n  credit_registration_route,\n  completion_registration_link_override,\n  ects_credits,\n  uh_course_code,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\nFROM course_modules\nWHERE course_id = $2\n  AND deleted_at IS NULL\nRETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b127cd8a80a6f42a160281681bcc76da1fa57b8bdb8df5c12e89ffc108b6d0b2"
+}

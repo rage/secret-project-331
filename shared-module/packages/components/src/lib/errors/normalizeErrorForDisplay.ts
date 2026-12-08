@@ -294,6 +294,17 @@ function getCmsBlockId(key: unknown): string | null {
   return typeof anchor.block_id === "string" ? anchor.block_id : null
 }
 
+const CHAPTER_UNLOCK_REFUSAL_KEYS = [
+  "chapters_open_by_points_with_teacher_reviewed_exercises",
+  "chapter_done_requires_points_with_teacher_reviewed_exercises",
+  "teacher_reviewed_exercises_in_points_course",
+  "modules_without_chapter_unlock_points_percentage",
+]
+
+function isChapterUnlockRefusal(key: unknown): boolean {
+  return isRecord(key) && CHAPTER_UNLOCK_REFUSAL_KEYS.some((refusal) => refusal in key)
+}
+
 function isLegacyBackendError(value: unknown): value is LegacyErrorResponse {
   return (
     isRecord(value) &&
@@ -322,10 +333,14 @@ function normalizePayload(payload: SimplifiedPayload, t: TFunction<"errors">): E
       : messageKey === "validation_error" ||
           messageKey === "course_slug_already_taken" ||
           messageKey === "response_validation_error" ||
-          (isRecord(messageKey) && "validation_error_with_cms_anchor_block_id" in messageKey)
+          (isRecord(messageKey) && "validation_error_with_cms_anchor_block_id" in messageKey) ||
+          isChapterUnlockRefusal(messageKey)
         ? "validation"
         : messageKey === "unauthorized" ||
             messageKey === "chapter_not_open_yet" ||
+            messageKey === "chapter_not_unlocked_yet" ||
+            messageKey === "chapter_completed_and_locked" ||
+            messageKey === "chapter_points_requirement_not_met" ||
             messageKey === "authentication_required_for_exam_exercise" ||
             messageKey === "forbidden"
           ? "auth"

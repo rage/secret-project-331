@@ -7,9 +7,9 @@ use crate::course_instances;
 use crate::course_instances::NewCourseInstance;
 use crate::course_language_groups;
 use crate::courses::Course;
-use crate::courses::CourseAiPolicy;
 use crate::courses::NewCourse;
 use crate::courses::get_course;
+use crate::courses::{ChapterUnlockRule, CourseAiPolicy};
 use crate::exams;
 use crate::exams::Exam;
 use crate::exams::NewExam;
@@ -88,7 +88,8 @@ INSERT INTO courses (
     chapter_locking_enabled,
     ai_policy,
     course_material_ai_instructions,
-    is_test_mode
+    is_test_mode,
+    chapter_unlock_rule
   )
 VALUES (
     $1,
@@ -112,7 +113,8 @@ VALUES (
     $19,
     $20,
     $21,
-    $22
+    $22,
+    $23
   )
 RETURNING id,
   name,
@@ -142,7 +144,8 @@ RETURNING id,
   chapter_locking_enabled,
   cheater_detection_enabled,
   ai_policy,
-  course_material_ai_instructions
+  course_material_ai_instructions,
+  chapter_unlock_rule
         "#,
         new_course.name,
         new_course.organization_id,
@@ -166,6 +169,7 @@ RETURNING id,
         parent_course.ai_policy as CourseAiPolicy,
         parent_course.course_material_ai_instructions,
         new_course.is_test_mode,
+        parent_course.chapter_unlock_rule as ChapterUnlockRule,
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -1070,7 +1074,11 @@ INSERT INTO course_modules (
     credit_registration_route,
     completion_registration_link_override,
     ects_credits,
-    uh_course_code
+    uh_course_code,
+    chapter_unlock_points_percentage,
+    requirement_scope,
+    chapter_points_percentage_threshold,
+    chapter_exercises_attempted_percentage_threshold
   )
 SELECT uuid_generate_v5($1, id::text),
   $1,
@@ -1086,7 +1094,11 @@ SELECT uuid_generate_v5($1, id::text),
   credit_registration_route,
   completion_registration_link_override,
   ects_credits,
-  uh_course_code
+  uh_course_code,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE course_id = $2
   AND deleted_at IS NULL
@@ -1122,7 +1134,9 @@ INSERT INTO chapters (
     copied_from,
     course_module_id,
     color,
-    deadline
+    deadline,
+    unlock_points_percentage_override,
+    completion_points_percentage_override
   )
 SELECT uuid_generate_v5($1, id::text),
   name,
@@ -1134,7 +1148,9 @@ SELECT uuid_generate_v5($1, id::text),
   id,
   uuid_generate_v5($1, course_module_id::text),
   color,
-  deadline
+  deadline,
+  unlock_points_percentage_override,
+  completion_points_percentage_override
 FROM chapters
 WHERE (course_id = $2)
   AND deleted_at IS NULL;

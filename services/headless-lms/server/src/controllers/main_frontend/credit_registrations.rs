@@ -1224,7 +1224,8 @@ async fn my_registration_completion_for_module(
 /// miss is a not-found.
 ///
 /// A module completion the old path owns is a not-found: enrolment answers exist only for the push
-/// path. A mooc.fi completion is always on the push path.
+/// path, which includes a taken-over completion still waiting for it to start. A mooc.fi completion
+/// is always on the push path.
 async fn my_pipeline_subject(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -1234,7 +1235,7 @@ async fn my_pipeline_subject(
         SubjectRef::CourseModule(course_module_id) => {
             let completion =
                 my_registration_completion_for_module(conn, user_id, course_module_id).await?;
-            if !completion.register_credits_via_suotar {
+            if !completion.has_push_path_flow(Utc::now()) {
                 return Err(controller_err!(NotFound, "Not found.".to_string()));
             }
             Ok(SubjectId::CourseModuleCompletion(completion.id))

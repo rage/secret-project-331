@@ -29,11 +29,13 @@ import type {
   CourseMaterialExerciseTask,
   StudentExerciseSlideSubmission,
 } from "@/generated/course-material-api/types.generated"
+import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import useCourseMaterialExerciseQuery, {
   courseMaterialExerciseQueryKey,
   isGradingPending,
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
-import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import { invalidateChapterStandings } from "@/hooks/course-material/useOwnCourseProgress"
+import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
@@ -243,8 +245,19 @@ const ExerciseBlock: React.FC<
   const getUserLocks = useUserChapterLocks(courseId)
 
   const chapterId = getCourseMaterialExercise.data?.exercise.chapter_id
+  const chapterLockMessage = useChapterLockMessage(chapterId ?? "")
   const course = courseMaterialState.course
   const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
+  // A grade that arrives after the submit (automatic grading later, peer review) changes points
+  // and may open chapters, but only this exercise's query sees it.
+  const exerciseScore = getCourseMaterialExercise.data?.exercise_status?.score_given
+  const previousScoreRef = useRef(exerciseScore)
+  useEffect(() => {
+    if (previousScoreRef.current !== undefined && exerciseScore !== previousScoreRef.current) {
+      void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
+    }
+    previousScoreRef.current = exerciseScore
+  }, [exerciseScore, queryClient, course?.chapters_open_by_points])
   useEffect(() => {
     if (!getCourseMaterialExercise.data) {
       return
@@ -319,6 +332,7 @@ const ExerciseBlock: React.FC<
         )
         await getCourseMaterialExercise.refetch()
         makeSureComponentStaysVisibleAfterChangingView(sectionRef)
+        void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
       },
     },
   )
@@ -448,6 +462,9 @@ const ExerciseBlock: React.FC<
         const isChapterNotAccessible =
           chapterId && chapterLockingEnabled && chapterStatus?.status === "not_unlocked_yet"
         const isChapterLocked = isChapterCompleted || isChapterNotAccessible
+        const isChapterClosedByTeacher = Boolean(
+          chapterLockingEnabled && isClosedByTeacher(chapterStatus ?? undefined),
+        )
 
         const isExam = !!courseMaterialState.examData
 
@@ -796,6 +813,7 @@ const ExerciseBlock: React.FC<
                 reviewingStage !== "Locked" &&
                 reviewingStage !== "NotAnsweredAndLocked" &&
                 (isChapterNotAccessible ||
+                  isChapterClosedByTeacher ||
                   courseMaterialExercise.exercise.teacher_reviews_answer_after_locking !==
                     false) && (
                   <YellowBox>
@@ -808,9 +826,14 @@ const ExerciseBlock: React.FC<
                     >
                       <Padlock size={24} />
                       <div>
-                        {isChapterNotAccessible
-                          ? t("chapter-locked-complete-previous")
-                          : t("chapter-locked-description")}
+                        {isChapterClosedByTeacher
+                          ? t("chapter-closed-by-teacher")
+                          : isChapterNotAccessible
+                            ? course?.chapters_open_by_points === true
+                              ? (chapterLockMessage?.text ??
+                                t("exercise-answerable-when-chapter-opens"))
+                              : t("chapter-locked-complete-previous")
+                            : t("chapter-locked-description")}
                       </div>
                     </div>
                   </YellowBox>
@@ -824,6 +847,10 @@ const ExerciseBlock: React.FC<
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
                     blockers={uniqueSubmissionBlockers}
+                    hideButton={
+                      sortedTasks.length > 0 &&
+                      sortedTasks.every((task) => answers.get(task.id)?.submittedElsewhere === true)
+                    }
                     buttonClassName={cx(exerciseButtonStyles)}
                     onSubmit={() => {
                       if (!courseInstanceId && !courseMaterialExercise.exercise.exam_id) {

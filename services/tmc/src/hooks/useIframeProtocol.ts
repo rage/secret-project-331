@@ -88,14 +88,15 @@ export function currentStateMessage(
       return null
     }
     const blocker = sendBlocker(state, archiveError)
-    const archiveId =
-      state === null || state.public_spec.type === "editor" ? null : state.uploaded_archive_id
+    const isEditorAnswer = state?.public_spec.type === "editor"
+    const archiveId = state === null || isEditorAnswer ? null : state.uploaded_archive_id
     return {
       message: "current-state",
       data: null,
       ...(archiveId === null ? {} : { files: [archiveId] }),
       valid: archiveId !== null && blocker === null,
       ...(blocker === null ? {} : { validityMessages: [t(blocker)] }),
+      ...(isEditorAnswer ? { submittedElsewhere: true } : {}),
     }
   }
   return null

@@ -64,6 +64,7 @@ struct ListedExercise<'a> {
     deadline_own: Option<DateTime<Utc>>,
     deadline_effective: Option<DateTime<Utc>>,
     review_source: ReviewSource,
+    teacher_reviews_answer_after_locking: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     has_submissions: bool,
     copied_from: Option<Uuid>,
@@ -234,6 +235,7 @@ impl ToolHandler<McpState> for ListExercises {
                 deadline_own: exercise.deadline,
                 deadline_effective: course_state.effective_exercise_deadline(*exercise_id),
                 review_source: review_source(exercise),
+                teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
                 has_submissions: activity.exercises_with_submissions.contains(exercise_id),
                 copied_from: row.and_then(|row| row.copied_from),
                 exercise_language_group_id: row.and_then(|row| row.exercise_language_group_id),

@@ -6,6 +6,7 @@ use chrono::{DateTime, Duration, Utc};
 use headless_lms_models::{
     agent_changeset_entities::RiskReason,
     course_modules::{CompletionPolicy, CompletionRequirements},
+    courses::ChapterUnlockRule,
     library::{
         agent_changesets::{
             course_state::{CourseState, ExerciseDeadline},
@@ -296,6 +297,7 @@ fn settings_rules() {
             course_module_id: id(module),
             number_of_exercises_attempted_treshold: Some(1),
             number_of_points_treshold: None,
+            per_chapter: None,
         })
     };
     let with_policy = |module: &str| {
@@ -329,6 +331,63 @@ fn settings_rules() {
             RiskReason::ChapterLockingToggled { is_enabled: true }
         ]
     );
+}
+
+#[test]
+fn chapter_requirement_rules() {
+    let mut live = course();
+    live.settings.chapter_locking_enabled = true;
+    let enrolled = StudentActivity {
+        has_enrolled_students: true,
+        modules_with_completions: HashSet::from([id("default")]),
+        ..Default::default()
+    };
+    let mut staged = live.clone();
+    staged.settings.chapter_unlock_rule = ChapterUnlockRule::PointsInPrevious;
+    staged
+        .modules
+        .iter_mut()
+        .find(|m| m.id == id("default"))
+        .unwrap()
+        .chapter_unlock_points_percentage = Some(50);
+    let chapter = staged
+        .chapters
+        .iter_mut()
+        .find(|c| c.id == id("ch1"))
+        .unwrap();
+    chapter.unlock_points_percentage_override = Some(0);
+    chapter.completion_points_percentage_override = Some(30);
+    let reasons = classify_now(&live, &staged, &enrolled);
+    for (entity_type, name) in [
+        (ContentEntityType::CourseSettings, "course"),
+        (ContentEntityType::Module, "default"),
+    ] {
+        assert_eq!(
+            reasons_of(&reasons, entity_type, name),
+            vec![RiskReason::ChapterUnlockRequirementChanged],
+            "{name}"
+        );
+    }
+    assert_eq!(
+        reasons_of(&reasons, ContentEntityType::Chapter, "ch1"),
+        vec![
+            RiskReason::ChapterUnlockRequirementChanged,
+            RiskReason::ChapterCompletionOverrideChangedAfterCompletions
+        ]
+    );
+
+    assert!(classify_now(&live, &staged, &StudentActivity::default()).is_empty());
+
+    let mut unlocked_live = live.clone();
+    unlocked_live.settings.chapter_locking_enabled = false;
+    let mut unlocked_staged = staged.clone();
+    unlocked_staged.settings.chapter_locking_enabled = false;
+    let reasons = classify_now(&unlocked_live, &unlocked_staged, &enrolled);
+    assert_eq!(
+        reasons_of(&reasons, ContentEntityType::Chapter, "ch1"),
+        vec![RiskReason::ChapterCompletionOverrideChangedAfterCompletions]
+    );
+    assert!(reasons_of(&reasons, ContentEntityType::CourseSettings, "course").is_empty());
 }
 
 #[test]
@@ -523,4 +582,39 @@ fn exercise_deadline_risk_follows_the_exercises_own_chapter() {
         )
         .is_empty()
     );
+}
+
+#[test]
+fn teacher_review_after_locking_changes_are_risky_only_while_chapters_lock() {
+    let (mut live, with_submissions) = with_exercise_on("ch1-a");
+    live.exercise_teacher_reviews_answer_after_locking
+        .insert(id("ex"), true);
+    live.settings.chapter_locking_enabled = true;
+    let mut staged = live.clone();
+    staged
+        .exercise_teacher_reviews_answer_after_locking
+        .insert(id("ex"), false);
+    let reasons = |live: &CourseState, staged: &CourseState, activity: &StudentActivity| {
+        reasons_of(
+            &classify_now(live, staged, activity),
+            ContentEntityType::Page,
+            "ch1-a",
+        )
+    };
+    let turned_off = vec![RiskReason::TeacherReviewsAnswerAfterLockingChanged {
+        exercise_id: id("ex"),
+        is_enabled: false,
+    }];
+    assert_eq!(reasons(&live, &staged, &with_submissions), turned_off);
+    let enrolled = StudentActivity {
+        has_enrolled_students: true,
+        ..Default::default()
+    };
+    assert_eq!(reasons(&live, &staged, &enrolled), turned_off);
+    assert!(reasons(&live, &staged, &StudentActivity::default()).is_empty());
+
+    // Without chapter locking live the setting grades nothing yet, even if the changeset turns
+    // locking on.
+    live.settings.chapter_locking_enabled = false;
+    assert!(reasons(&live, &staged, &with_submissions).is_empty());
 }

@@ -1,0 +1,16 @@
+# Only `cargo deny check bans` runs (see .github/workflows/code-style.yml).
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+deny = [
+  { crate = "ring", reason = "no post-quantum key exchange; use rustls with aws-lc-rs" },
+  { crate = "native-tls", reason = "use rustls with aws-lc-rs" },
+  { crate = "openssl", reason = "use rustls with aws-lc-rs" },
+  # libgit2 has no rustls backend; the runtime image's OpenSSL 3.5 gives it post-quantum key exchange.
+  { crate = "openssl-sys", wrappers = [
+    "git2",
+    "libgit2-sys",
+    "libssh2-sys",
+  ], reason = "use rustls with aws-lc-rs" },
+]

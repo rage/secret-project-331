@@ -5,6 +5,7 @@
 
 export { type Options, postError } from "./sdk.generated"
 export type {
+  ChapterUnlockConflict,
   ClientOptions,
   ErrorSource,
   MessageKey,

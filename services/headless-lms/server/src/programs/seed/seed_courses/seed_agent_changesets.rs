@@ -458,6 +458,65 @@ impl PageIds {
     }
 }
 
+/// Stages an edit of a live module by the seeded agent on behalf of `user_id`, as a
+/// `patch_course_settings` call would. Run it after the students and completions the risk
+/// classification should see.
+pub(crate) async fn stage_module_edit_by_agent(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Uuid,
+    module_id: Uuid,
+    summary: &str,
+    edit: impl FnOnce(&mut entity_snapshots::ModuleSnapshot),
+) -> Result<()> {
+    let agent_client = OAuthClient::upsert_metadata_document_client(
+        conn,
+        MetadataDocumentClient {
+            client_id: AGENT_CLIENT_ID,
+            client_name: AGENT_CLIENT_NAME,
+            redirect_uris: &["http://127.0.0.1/callback".to_string()],
+            client_uri: Some("https://agent.example.com"),
+            scopes: &metadata_document_client_scopes(),
+        },
+    )
+    .await?;
+    let agent_scopes = [
+        McpScope::MaterialRead,
+        McpScope::MaterialStage,
+        McpScope::MaterialPublish,
+    ]
+    .map(|scope| scope.as_str().to_string());
+    OAuthUserClientScopes::insert(conn, user_id, agent_client.id, &agent_scopes).await?;
+    let actor = agent_actor(conn, user_id, agent_client.id).await?;
+
+    let key = EntityKey::new(ContentEntityType::Module, module_id);
+    let Some(Some(EntitySnapshot::Module(mut snapshot))) =
+        entity_snapshots::load_live_many(conn, &[key])
+            .await?
+            .remove(&key)
+    else {
+        anyhow::bail!("seeded module not found");
+    };
+    edit(&mut snapshot);
+    let read = StagedStateRead::current(conn, user_id, course_id, &[key]).await?;
+    stage_call(
+        conn,
+        StageCall {
+            actor: &actor,
+            course_id,
+            tool_name: "patch_course_settings",
+            ops: &json!([{ "op": "replace", "path": format!("/modules/{module_id}") }]),
+            summary: Some(summary),
+            entities: vec![StagedEntity::Write(EntitySnapshot::Module(snapshot))],
+            revert_of_call_id: None,
+            read: &read,
+            risk: &RiskBaseline::Current,
+        },
+    )
+    .await?;
+    Ok(())
+}
+
 /// A peer reviewed exercise that uses the course default review config; `key` namespaces its ids.
 fn peer_reviewed_exercise(cx: &SeedContext, name: &str, key: &str) -> ExerciseBuilder {
     let id = |part: &str| cx.v5(format!("{key}:exercise{part}").as_bytes());

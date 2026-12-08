@@ -136,7 +136,7 @@
   "vscode-step-install": "Asenna Visual Studio Code ja siihen <a>TestMyCode-laajennus</a>.",
   "vscode-step-open": "Avaa laajennuksessa tämä kurssi ja tämä tehtävä.",
   "vscode-step-send": "Kun vastauksesi on valmis, lähetä se laajennuksessa.",
-  "vscode-step-sign-in": "Kirjaudu laajennukseen courses.mooc.fi-tunnuksellasi.",
+  "vscode-step-sign-in": "Kirjaudu laajennukseen MOOC.fi-tunnuksellasi.",
   "vscode-try-again-note": "Yritä uudelleen -painike vie takaisin tehtävän ohjeisiin. Uuden vastauksen lähetät Visual Studio Codesta, ja sen tulos näkyy tällä sivulla, kun päivität sivun.",
   "waiting-for-content": "Tehtävää ladataan…",
   "waiting-for-input": "Ohjelma odottaa syötettä",

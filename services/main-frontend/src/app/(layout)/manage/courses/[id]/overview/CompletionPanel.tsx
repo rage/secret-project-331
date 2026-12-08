@@ -7,6 +7,10 @@ import React from "react"
 import { useDateFormatter, VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import {
+  describePerChapterRequirement,
+  perChapterRequirementPhrase,
+} from "@/components/course-progress/progressText"
 import { DAY_AND_MONTH_FORMAT, formatDateWindow } from "@/components/credit-registration/constants"
 import { getCourseCompletionOverviewOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
@@ -30,6 +34,7 @@ import {
   TONE,
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
+import { formatPercent } from "@/utils/percent"
 
 import { MODULE_PARAM } from "../students/StudentsContext"
 import type { ModuleCompletionState, ModuleProblem, ModuleStatus } from "./completionProblems"
@@ -157,15 +162,25 @@ const whyListCss = css`
   color: var(--color-gray-600);
 `
 
+/** Module-wide counts, or for `isPerChapter` percentages of every chapter's. */
 interface Thresholds {
+  isPerChapter: boolean
   points: number | null
   exercises: number | null
 }
 
-const thresholdsOf = (module: CourseModuleCompletionOverview): Thresholds => ({
-  points: module.points_threshold ?? null,
-  exercises: module.exercises_attempted_threshold ?? null,
-})
+const thresholdsOf = (module: CourseModuleCompletionOverview): Thresholds =>
+  module.per_chapter
+    ? {
+        isPerChapter: true,
+        points: module.per_chapter.points_percentage ?? null,
+        exercises: module.per_chapter.exercises_attempted_percentage ?? null,
+      }
+    : {
+        isPerChapter: false,
+        points: module.points_threshold ?? null,
+        exercises: module.exercises_attempted_threshold ?? null,
+      }
 
 interface Props {
   course: Course
@@ -176,7 +191,7 @@ interface Props {
  * needs the teacher's attention. Quiet when everything is in order.
  */
 const CompletionPanel: React.FC<Props> = ({ course }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const overviewQuery = useQuery(
     getCourseCompletionOverviewOptions({ path: { course_id: course.id } }),
   )
@@ -190,6 +205,14 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
     `${completionsHref}?${new URLSearchParams({ [MODULE_PARAM]: moduleId })}`
 
   const requirementsPhrase = (thresholds: Thresholds): string | null => {
+    if (thresholds.isPerChapter) {
+      return describePerChapterRequirement(
+        thresholds.points,
+        thresholds.exercises,
+        (percentage) => formatPercent(percentage, i18n.language),
+        perChapterRequirementPhrase(t),
+      )
+    }
     const parts = [
       thresholds.points === null
         ? null
@@ -361,6 +384,12 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
             <>
               {t("problem-registration-link-missing")}{" "}
               <Link href={modulesHref}>{t("problem-registration-link-missing-fix")}</Link>
+            </>
+          )}
+          {problem.kind === "per-chapter-without-exercises" && (
+            <>
+              {t("problem-per-chapter-without-exercises")}{" "}
+              <Link href={modulesHref}>{t("problem-per-chapter-without-exercises-fix")}</Link>
             </>
           )}
           {problem.kind === "registered-outside" && (

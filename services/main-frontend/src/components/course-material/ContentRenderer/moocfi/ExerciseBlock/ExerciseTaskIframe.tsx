@@ -81,10 +81,14 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
       }
 
       if (messageContainer.message === "current-state") {
-        const { data, valid, files, validityMessages } = messageContainer
+        const { data, valid, files, validityMessages, submittedElsewhere } = messageContainer
         lastAnswerDataRef.current = data
         if (setAnswer) {
-          setAnswer({ data, valid, ...omitUndefined({ files, validityMessages }) })
+          setAnswer({
+            data,
+            valid,
+            ...omitUndefined({ files, validityMessages, submittedElsewhere }),
+          })
         }
       } else if (messageContainer.message === "file-upload") {
         let response: MessageToIframe

@@ -123,6 +123,7 @@ impl From<course_modules::CourseModule> for ModuleSnapshot {
             ects_credits: module.ects_credits,
             completion_registration_link_override: module.completion_registration_link_override,
             credit_registration_route: module.credit_registration_route,
+            chapter_unlock_points_percentage: module.chapter_unlock_points_percentage,
         }
     }
 }
@@ -140,6 +141,8 @@ impl From<crate::chapters::DatabaseChapter> for ChapterSnapshot {
             opens_at: chapter.opens_at,
             deadline: chapter.deadline,
             chapter_image_path: chapter.chapter_image_path,
+            unlock_points_percentage_override: chapter.unlock_points_percentage_override,
+            completion_points_percentage_override: chapter.completion_points_percentage_override,
         }
     }
 }
@@ -176,6 +179,7 @@ pub async fn course_settings_of(
         closed_additional_message: course.closed_additional_message.clone(),
         closed_course_successor_id: course.closed_course_successor_id,
         chapter_locking_enabled: course.chapter_locking_enabled,
+        chapter_unlock_rule: course.chapter_unlock_rule,
         ai_policy: course.ai_policy,
         course_material_ai_instructions: course.course_material_ai_instructions,
         base_module_completion_requires_n_submodule_completions: course

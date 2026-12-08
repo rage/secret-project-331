@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen } from "@testing-library/react"
 import React from "react"
 
+import type { Course } from "@/generated/api/types.generated"
+
 import CourseModuleForm from "../CourseModuleForm"
 import type { ModuleView } from "../CourseModules"
 import { NEW_MODULE_COMPLETION_SETTINGS } from "../moduleCompletionSettings"
@@ -28,6 +30,13 @@ jest.mock("react-i18next", () => ({
   }) => (components?.anchor ? React.cloneElement(components.anchor, {}, "Students tab") : null),
 }))
 
+const COURSE = {
+  id: "course-1",
+  is_draft: false,
+  chapter_locking_enabled: false,
+  chapter_unlock_rule: "lock_previous",
+} as Course
+
 const module_: ModuleView = {
   id: "module-1",
   name: null,
@@ -50,6 +59,7 @@ describe("ModuleCompletionFields links", () => {
           creditRegistrationConfig={undefined}
           linkedExams={[]}
           courseId="course-1"
+          course={COURSE}
           chapterNumberById={new Map()}
           links={{ studentsTab: "/students", examsPage: "/org/uh", certificatesPage: "/certs" }}
           canToggleCertificates

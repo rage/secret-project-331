@@ -434,8 +434,6 @@ import type {
   GetCourseLinkableExamsResponses,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponses,
-  GetCourseMetadataData,
-  GetCourseMetadataResponses,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponses,
   GetCourseModuleCompletionData,
@@ -1184,7 +1182,6 @@ import {
   zGetCourseLanguageVersionsResponse,
   zGetCourseLinkableExamsResponse,
   zGetCourseLinkedExamsResponse,
-  zGetCourseMetadataResponse,
   zGetCourseModelSolutionSettingsResponse,
   zGetCourseModuleCompletionRegistrationLinkResponse,
   zGetCourseModuleCompletionResponse,
@@ -4060,19 +4057,6 @@ export const getCourseAudiences = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetCourseAudiencesResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/courses/{course_id}/get-course-audiences",
-    ...options,
-  })
-
-/**
- * get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.
- */
-export const getCourseMetadata = <ThrowOnError extends boolean = true>(
-  options: Options<GetCourseMetadataData, ThrowOnError>,
-): RequestResult<GetCourseMetadataResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<GetCourseMetadataResponses, unknown, ThrowOnError, "data">({
-    responseValidator: async (data) => await zGetCourseMetadataResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/courses/{course_id}/get-course-metadata",
     ...options,
   })
 

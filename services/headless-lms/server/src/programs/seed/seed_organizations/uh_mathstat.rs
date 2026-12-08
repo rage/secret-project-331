@@ -20,16 +20,25 @@ use crate::{
     programs::seed::{
         seed_application_task_llms::SeedApplicationLLMsResult,
         seed_courses::{
-            CommonCourseData, seed_accessibility_course, seed_chatbot::seed_chatbot_course,
+            CommonCourseData, seed_accessibility_course,
+            seed_chatbot::seed_chatbot_course,
             seed_course_design_guide::seed_course_design_guide,
             seed_course_with_peer_review::seed_peer_review_course,
             seed_exercise_iframe_resilience::seed_exercise_iframe_resilience_course,
-            seed_generated_description, seed_introduction_to_codes::seed_introduction_to_codes,
+            seed_generated_description,
+            seed_introduction_to_codes::seed_introduction_to_codes,
             seed_introduction_to_course_auditing::seed_introduction_to_course_auditing,
             seed_lock_chapter_course, seed_material_reference_course,
             seed_metadata_course::seed_metadata_course,
-            seed_peer_review_course_without_submissions, seed_sample_course,
-            seed_switching_course_instances_course,
+            seed_peer_review_course_without_submissions,
+            seed_per_chapter_completion_course::{
+                seed_per_chapter_completion_course, seed_per_chapter_exam_course,
+            },
+            seed_points_unlock_course::{
+                seed_chapter_unlock_conflict_course, seed_points_lock_course,
+                seed_points_unlock_course,
+            },
+            seed_sample_course, seed_switching_course_instances_course,
             seed_tmc_browser_exercise::seed_tmc_browser_exercise_course,
         },
         seed_file_storage::SeedFileStorageResult,
@@ -415,6 +424,7 @@ pub async fn seed_organization_uh_mathstat(
             course_module_id: automatic_default_module.id,
             number_of_exercises_attempted_treshold: Some(1),
             number_of_points_treshold: Some(1),
+            per_chapter: None,
         }),
         ExamRequirement::None,
     )
@@ -562,6 +572,48 @@ pub async fn seed_organization_uh_mathstat(
         Uuid::parse_str("1799a6d1-c1b1-4f51-a92f-e832554fc924")?,
         "Lock Chapter Test Course",
         "lock-chapter-test-course",
+        uh_data.clone(),
+    )
+    .await?;
+
+    seed_points_unlock_course(
+        &app_config,
+        Uuid::parse_str("4c4d1f0e-5a3b-4c8e-9a21-6f0b2d9e7c11")?,
+        "Chapter Unlock By Points Course",
+        "chapter-unlock-by-points-course",
+        uh_data.clone(),
+    )
+    .await?;
+    seed_points_lock_course(
+        &app_config,
+        Uuid::parse_str("7d2e8a61-3f4b-4e0c-8b57-1c9a6e2f4d22")?,
+        "Lock Chapter With Points Course",
+        "lock-chapter-with-points-course",
+        uh_data.clone(),
+    )
+    .await?;
+    seed_chapter_unlock_conflict_course(
+        &app_config,
+        Uuid::parse_str("a8f3c5d2-6e1b-4a97-b0c4-2d5e8f1a9b33")?,
+        "Chapter Unlock Conflict Course",
+        "chapter-unlock-conflict-course",
+        uh_data.clone(),
+    )
+    .await?;
+    seed_per_chapter_completion_course(
+        &app_config,
+        Uuid::parse_str("b1e6d7a4-9c2f-4d38-8e05-3f6a9c2b1d44")?,
+        "Per Chapter Completion Course",
+        "per-chapter-completion-course",
+        uh_data.clone(),
+    )
+    .await?;
+    seed_per_chapter_exam_course(
+        &app_config,
+        Uuid::parse_str("c9a2f8e3-1d5b-4f69-a7c0-4e8b1d3f2a55")?,
+        Uuid::parse_str("d3b7e9f1-2a6c-4e80-9b14-5f9c2e4a3b66")?,
+        "Per Chapter Exam Course",
+        "per-chapter-exam-course",
         uh_data.clone(),
     )
     .await?;

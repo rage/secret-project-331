@@ -13,25 +13,16 @@ pub struct SeedOAuthClientsResult {
     pub client_db_id: Uuid,
 }
 
-/// The dev/CI HMAC key used to derive every stored client-secret digest below.
-///
-/// `kubernetes/{dev,test}/headless-lms/env.yml` are `kind: Secret` manifests, so Kubernetes
-/// base64-decodes each `data:` value before injecting it: `OAUTH_TOKEN_HMAC_KEY: cGlwcHVyaQ==`
-/// reaches the process as `pippuri`. Seeded digests must be
-/// `HMAC-SHA-256(key = "pippuri", <secret>)` or client-secret validation can never match.
-#[cfg_attr(not(test), allow(dead_code))]
-const DEV_OAUTH_TOKEN_HMAC_KEY: &str = "pippuri";
-
 /// Digest of the shared "Test Client" family secret (plaintext `very-secret`),
-/// derived under [`DEV_OAUTH_TOKEN_HMAC_KEY`].
+/// derived under [`headless_lms_base::config::DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY`].
 const TEST_CLIENT_SECRET_DIGEST_HEX: &str =
-    "396b544a35b29f7d613452a165dcaebf4d71b80e981e687e91ce6d9ba9679cb2";
+    "f393010b8cc57f156ce64608bc263a685afd948f7f40cda9a0a71073eefdb463";
 
 /// Digest of the `tmc-server-introspection-dev` client secret (plaintext
 /// `for local development only, intentionally public`), derived under
-/// [`DEV_OAUTH_TOKEN_HMAC_KEY`].
+/// [`headless_lms_base::config::DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY`].
 const INTROSPECTION_SECRET_DIGEST_HEX: &str =
-    "aca61813af4f1b77f72cc2db856aa9ff4ea4080c188359b1edc51393c824abd5";
+    "5354f251d1ae551272a6fe38d76e68a4cf1299760114fb9c2723890660949d97";
 
 pub async fn seed_oauth_clients(db_pool: Pool<Postgres>) -> anyhow::Result<SeedOAuthClientsResult> {
     info!("Inserting OAuth Clients");
@@ -227,20 +218,19 @@ pub async fn seed_oauth_clients(db_pool: Pool<Postgres>) -> anyhow::Result<SeedO
 mod tests {
     use std::str::FromStr;
 
+    use headless_lms_base::config::DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY;
     use headless_lms_models::library::oauth::{Digest, token_digest_sha256};
     use secrecy::SecretString;
 
-    use super::{
-        DEV_OAUTH_TOKEN_HMAC_KEY, INTROSPECTION_SECRET_DIGEST_HEX, TEST_CLIENT_SECRET_DIGEST_HEX,
-    };
+    use super::{INTROSPECTION_SECRET_DIGEST_HEX, TEST_CLIENT_SECRET_DIGEST_HEX};
 
     /// Pin the seeded digests to the derivation used at runtime,
-    /// `token_digest_sha256(secret, key = DEV_OAUTH_TOKEN_HMAC_KEY)`, recomputed through the real
+    /// `token_digest_sha256(secret, key = DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY)`, recomputed through the real
     /// code path rather than an offline HMAC. Digests derived under any other key can never
     /// validate, and the token endpoint then rejects the client with `invalid_client`.
     #[test]
     fn seeded_secret_digests_match_dev_hmac_key() {
-        let key = SecretString::new(DEV_OAUTH_TOKEN_HMAC_KEY.to_string().into());
+        let key = SecretString::new(DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY.into());
 
         let test_client = token_digest_sha256("very-secret", &key);
         assert_eq!(
@@ -248,7 +238,7 @@ mod tests {
             Digest::from_str(TEST_CLIENT_SECRET_DIGEST_HEX)
                 .unwrap()
                 .as_slice(),
-            "Test Client secret digest must be HMAC-SHA-256(DEV_OAUTH_TOKEN_HMAC_KEY, \
+            "Test Client secret digest must be HMAC-SHA-256(DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY, \
              \"very-secret\")"
         );
 
@@ -259,7 +249,7 @@ mod tests {
             Digest::from_str(INTROSPECTION_SECRET_DIGEST_HEX)
                 .unwrap()
                 .as_slice(),
-            "introspection secret digest must be HMAC-SHA-256(DEV_OAUTH_TOKEN_HMAC_KEY, \
+            "introspection secret digest must be HMAC-SHA-256(DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY, \
              <dev secret>)"
         );
     }

@@ -39,7 +39,7 @@ interface Props {
 }
 
 /**
- * A sent answer: its result first, then its files and the grading's details, beside the model
+ * A sent answer: its files, then the result and the grading's details, beside the model
  * solution once that is revealed.
  */
 const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
@@ -104,6 +104,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
           {source === "vscode" && downloadLink}
         </>
       )}
+      <GradingSummary grading={state.grading} source={source} />
       <GradingFeedback grading={state.grading} />
     </>
   )
@@ -111,7 +112,6 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   const isGraded = state.grading !== null && state.grading.grading_progress !== "Pending"
   return (
     <>
-      <GradingSummary grading={state.grading} source={source} />
       {state.model_solution_spec === null ? (
         answer
       ) : (

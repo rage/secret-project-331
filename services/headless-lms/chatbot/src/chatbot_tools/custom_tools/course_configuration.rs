@@ -10,8 +10,9 @@ use headless_lms_models::{
     certificate_configurations, chapters, course_instances,
     course_modules::{
         CompletionMethod, CompletionPolicy, CreditRegistrationRoute, ExamRequirement,
+        RequirementScope,
     },
-    courses::{self, CourseAiPolicy},
+    courses::{self, ChapterUnlockRule, CourseAiPolicy},
     exams, peer_or_self_review_configs,
     peer_or_self_review_configs::PeerReviewProcessingStrategy,
     roles::{Role, UserRole, get_course_related_roles},
@@ -63,10 +64,17 @@ struct ModuleInfo {
     name: Option<String>,
     order_number: i32,
     completion_method: CompletionMethod,
+    requirement_scope: RequirementScope,
     #[serde(skip_serializing_if = "Option::is_none")]
     exercises_attempted_threshold: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     points_threshold: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_points_percentage_threshold: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_exercises_attempted_percentage_threshold: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter_unlock_points_percentage: Option<i32>,
     exam_requirement: ExamRequirement,
     #[serde(skip_serializing_if = "Option::is_none")]
     exam_location_description: Option<String>,
@@ -103,6 +111,7 @@ struct ExamInfo {
 #[derive(Serialize)]
 struct ScheduleInfo {
     chapter_locking_enabled: bool,
+    chapter_unlock_rule: ChapterUnlockRule,
     chapters: Vec<ChapterScheduleInfo>,
     course_instances: Vec<CourseInstanceScheduleInfo>,
 }
@@ -115,6 +124,10 @@ struct ChapterScheduleInfo {
     opens_at: Option<DateTime<Utc>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     deadline: Option<DateTime<Utc>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    unlock_points_percentage_override: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    completion_points_percentage_override: Option<i32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     per_exercise_deadline_overrides: Option<ChapterDeadlineOverrideSummary>,
 }
@@ -481,6 +494,10 @@ impl ChatbotTool for CourseConfigurationTool {
                                 name: c.name.clone(),
                                 opens_at: c.opens_at,
                                 deadline: c.deadline,
+                                unlock_points_percentage_override: c
+                                    .unlock_points_percentage_override,
+                                completion_points_percentage_override: c
+                                    .completion_points_percentage_override,
                                 per_exercise_deadline_overrides: override_summary,
                             }
                         })
@@ -497,6 +514,7 @@ impl ChatbotTool for CourseConfigurationTool {
 
                     CourseConfigurationFacetValue::Schedule(ScheduleInfo {
                         chapter_locking_enabled: course.chapter_locking_enabled,
+                        chapter_unlock_rule: course.chapter_unlock_rule,
                         chapters: chapters_info,
                         course_instances: instances_info,
                     })
@@ -590,8 +608,13 @@ impl ChatbotTool for CourseConfigurationTool {
                 )
             }) {
                 notes.push(
-                    "Thresholds are exact counts. An absent points or exercises-attempted \
-                     threshold means that requirement isn't imposed. by_requirements completes \
+                    "With requirement_scope overall, the thresholds are exact counts over the \
+                     whole module. With per_chapter, the chapter_*_percentage_threshold values \
+                     must be met in every chapter with exercises instead; chapters that haven't \
+                     opened yet still count, so nobody completes until every such chapter has \
+                     opened, and a chapter's completion_points_percentage_override (schedule \
+                     facet) replaces the points percentage there, 0 exempting the chapter. An \
+                     absent threshold means that requirement isn't imposed. by_requirements completes \
                      the module once the thresholds are met, but an answer sitting in \
                      WaitingForManualGrading still blocks completion. by_exam: the thresholds \
                      are only the condition for taking the exam; the completion needs a passed \
@@ -686,13 +709,23 @@ impl ChatbotTool for CourseConfigurationTool {
 
         if let Some(CourseConfigurationFacetValue::Schedule(schedule)) = facets.get("schedule") {
             notes.push(
-                "chapter_locking_enabled is only the course-level switch; per-user chapter \
-                 locking (Unlocked / CompletedAndLocked / NotUnlockedYet) is separate and not \
-                 shown here, so a \"locked chapter\" complaint can come from either mechanism."
+                "Chapters open one after another only when chapter_locking_enabled is on; \
+                 chapter_unlock_rule then says how. lock_previous: the student marks a chapter \
+                 done, which locks its exercises, and the next one opens; the module's \
+                 chapter_unlock_points_percentage (modules facet), if set, is the share of the \
+                 chapter's points needed before it can be marked done. points_in_previous: the \
+                 next chapter opens once the student has that share of the previous chapter's \
+                 points. A chapter's unlock_points_percentage_override replaces the module's \
+                 value; 0 lifts the requirement. Opened chapters stay open even if the \
+                 requirement is raised later, and a teacher can still close a chapter for one \
+                 student. Per-student chapter status (Unlocked / CompletedAndLocked / \
+                 NotUnlockedYet) is not shown here, so a \"locked chapter\" complaint can come \
+                 from the course rule, a missing points share or a teacher's lock."
                     .to_string(),
             );
             notes.push(format!(
-                "chapter_locking_enabled can be checked in the Edit dialog at \
+                "chapter_locking_enabled and chapter_unlock_rule can be checked in the Edit \
+                 dialog at \
                  {base_url}/manage/courses/{course_id}/overview; chapter opens_at and deadline \
                  can be checked at {base_url}/manage/courses/{course_id}/pages, inside each \
                  chapter's own edit dialog rather than the chapter list itself.",
@@ -881,14 +914,20 @@ async fn course_modules_for(
 
 fn module_to_info(module: &headless_lms_models::course_modules::CourseModule) -> ModuleInfo {
     let requirements = module.completion_policy.requirements();
+    let per_chapter = requirements.and_then(|r| r.per_chapter.as_ref());
     ModuleInfo {
         course_module_id: module.id,
         name: module.name.clone(),
         order_number: module.order_number,
         completion_method: module.completion_policy.method(),
+        requirement_scope: module.completion_policy.requirement_scope(),
         exercises_attempted_threshold: requirements
             .and_then(|r| r.number_of_exercises_attempted_treshold),
         points_threshold: requirements.and_then(|r| r.number_of_points_treshold),
+        chapter_points_percentage_threshold: per_chapter.and_then(|c| c.points_percentage),
+        chapter_exercises_attempted_percentage_threshold: per_chapter
+            .and_then(|c| c.exercises_attempted_percentage),
+        chapter_unlock_points_percentage: module.chapter_unlock_points_percentage,
         exam_requirement: module.exam_requirement,
         exam_location_description: module.exam_location_description.clone(),
         ects_credits: module.ects_credits,

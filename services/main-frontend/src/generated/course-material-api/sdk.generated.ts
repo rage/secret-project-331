@@ -59,6 +59,8 @@ import type {
   GetCourseMaterialCourseData,
   GetCourseMaterialCourseInstancesData,
   GetCourseMaterialCourseInstancesResponses,
+  GetCourseMaterialCourseMetadataData,
+  GetCourseMaterialCourseMetadataResponses,
   GetCourseMaterialCourseModuleCompletionsForUserData,
   GetCourseMaterialCourseModuleCompletionsForUserResponses,
   GetCourseMaterialCourseModulePointsBreakdownData,
@@ -207,6 +209,7 @@ import {
   zGetCourseMaterialChaptersResponse,
   zGetCourseMaterialCountryFromIpResponse,
   zGetCourseMaterialCourseInstancesResponse,
+  zGetCourseMaterialCourseMetadataResponse,
   zGetCourseMaterialCourseModuleCompletionsForUserResponse,
   zGetCourseMaterialCourseModulePointsBreakdownResponse,
   zGetCourseMaterialCoursePageByPathResponse,
@@ -346,9 +349,11 @@ export const getCourseMaterialChapterPagesWithExercises = <ThrowOnError extends 
  * Completes a chapter for the authenticated user (marks it as done).
  *
  * Validates that:
- * - Course has chapter_locking_enabled
+ * - Course has chapter_locking_enabled and opens chapters by marking them done, not by points
  * - Chapter is currently unlocked (student can work on it)
  * - All previous chapters in the same module are completed (sequential completion)
+ * - The user has the share of the chapter's points the course requires, if any (403 with
+ * `chapter_points_requirement_not_met` otherwise)
  * - Moves all exercises to manual review
  * - Unlocks next chapters for the user
  * *
@@ -371,7 +376,8 @@ export const lockCourseMaterialChapter = <ThrowOnError extends boolean = true>(
 /**
  * GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
  *
- * Returns information about unreturned exercises in the chapter before locking.
+ * Returns information about unreturned exercises in the chapter before locking, and the user's
+ * points against the chapter's points requirement.
  * *
  */
 export const getCourseMaterialChapterLockPreview = <ThrowOnError extends boolean = true>(
@@ -1093,6 +1099,27 @@ export const getCourseMaterialLanguageVersionNavigationInfos = <
       await zGetCourseMaterialLanguageVersionNavigationInfosResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/course-material/courses/{course_id}/language-versions-navigation-info/from-page/{page_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+ *
+ * Open to anyone who can view the course material, guests included.
+ */
+export const getCourseMaterialCourseMetadata = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseMaterialCourseMetadataData, ThrowOnError>,
+): RequestResult<GetCourseMaterialCourseMetadataResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseMaterialCourseMetadataResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseMaterialCourseMetadataResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/courses/{course_id}/metadata",
     ...options,
   })
 

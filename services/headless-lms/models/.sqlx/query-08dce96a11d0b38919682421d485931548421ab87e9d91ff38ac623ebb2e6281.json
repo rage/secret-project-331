@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM chapters c\n    WHERE c.course_id = $2\n      AND c.deleted_at IS NULL\n      AND NOT EXISTS (\n        SELECT 1\n        FROM user_chapter_locking_statuses s\n        WHERE s.user_id = $1\n          AND s.chapter_id = c.id\n          AND s.deleted_at IS NULL\n      )\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "08dce96a11d0b38919682421d485931548421ab87e9d91ff38ac623ebb2e6281"
+}

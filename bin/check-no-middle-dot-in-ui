@@ -1,0 +1,25 @@
+#!/bin/bash
+# The product rule is that U+00B7 never appears in the UI, because screen readers announce it
+# inconsistently. Covers locale JSON values and UI code strings; comment-only lines are exempt.
+set -euo pipefail
+source "$(dirname "$0")/.common"
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+OFFENDERS=$(git grep -nI $'·' -- \
+  'shared-module/packages/*/src/**/*.json' \
+  'services/*/src/**/locales/**/*.json' \
+  'services/headless-lms/certificates/locales/*.json' \
+  'services/*/src/**/*.ts' 'services/*/src/**/*.tsx' \
+  'shared-module/packages/*/src/**/*.ts' 'shared-module/packages/*/src/**/*.tsx' \
+  ':!**/generated/**' ':!**/*.generated.*' ':!**/*.d.ts' \
+  ':!services/headless-lms/**/*.rs' |
+  grep -Ev '^[^:]+:[0-9]+:[[:space:]]*(//|/?\*)' || true)
+
+if [ -n "$OFFENDERS" ]; then
+  echo -e "${RED}Found the middle dot (U+00B7) in UI strings. Use separate elements, a comma or a sentence instead:${RESET_EVERYTHING}"
+  echo "$OFFENDERS"
+  exit 1
+fi
+
+echo "No middle dots in UI strings"

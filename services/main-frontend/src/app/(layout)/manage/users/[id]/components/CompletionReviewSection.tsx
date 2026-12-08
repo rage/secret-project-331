@@ -15,7 +15,7 @@ import type {
 import { baseTheme } from "@/shared-module/common/styles"
 import { manageCourseOtherCheatersSuspectedRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { Badge, Meter, MIDDLE_DOT, QueryResult, Link } from "@/shared-module/components"
+import { Badge, Meter, QueryResult, SENTENCE_SEPARATOR, Link } from "@/shared-module/components"
 
 import { ratioPercent, toHours } from "../lib/durations"
 
@@ -158,7 +158,7 @@ const CompletionReviewSection: React.FC<CompletionReviewSectionProps> = ({
                     </div>
                     <span className={metaCss}>
                       {t("points-value", { points: record.total_points })}
-                      {MIDDLE_DOT}
+                      {SENTENCE_SEPARATOR}
                       {t("first-flagged-on", {
                         date: dateToString(new Date(record.first_flagged_at)),
                       })}

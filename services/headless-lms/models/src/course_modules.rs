@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::RangeInclusive};
 
+use headless_lms_utils::numbers::f32_to_hundredths;
 use itertools::multiunzip;
 use utoipa::ToSchema;
 
@@ -7,6 +8,7 @@ use crate::{
     chapters,
     entity_history::{self, HistoryAuthor},
     error::missing_model_error,
+    library::chapter_unlocking,
     library::entity_snapshots::ModuleSnapshot,
     library::entity_snapshots::{ContentEntityType, EntityKey},
     prelude::*,
@@ -33,6 +35,10 @@ struct CourseModulesSchema {
     ects_credits: Option<f32>,
     certification_enabled: bool,
     credit_registration_route: CreditRegistrationRoute,
+    chapter_unlock_points_percentage: Option<i32>,
+    requirement_scope: RequirementScope,
+    chapter_points_percentage_threshold: Option<i32>,
+    chapter_exercises_attempted_percentage_threshold: Option<i32>,
 }
 /// Like [CourseModulesSchema], but the completion method and its thresholds are collapsed into
 /// `completion_policy`.
@@ -56,6 +62,9 @@ pub struct CourseModule {
     pub ects_credits: Option<f32>,
     pub certification_enabled: bool,
     pub credit_registration_route: CreditRegistrationRoute,
+    /// Percentage of a chapter's points a student needs before the chapters after it open (or
+    /// before they may lock it); `None` means no points requirement. Chapters can override it.
+    pub chapter_unlock_points_percentage: Option<i32>,
 }
 
 impl CourseModule {
@@ -77,6 +86,7 @@ impl CourseModule {
             ects_credits: None,
             certification_enabled: false,
             credit_registration_route: CreditRegistrationRoute::Platform,
+            chapter_unlock_points_percentage: None,
         }
     }
     pub fn set_timestamps(
@@ -132,6 +142,11 @@ impl From<CourseModulesSchema> for CourseModule {
             number_of_exercises_attempted_treshold: schema
                 .automatic_completion_number_of_exercises_attempted_treshold,
             number_of_points_treshold: schema.automatic_completion_number_of_points_treshold,
+            per_chapter: ChapterRequirements::from_columns(
+                schema.requirement_scope,
+                schema.chapter_points_percentage_threshold,
+                schema.chapter_exercises_attempted_percentage_threshold,
+            ),
         };
         let completion_policy = match schema.completion_method {
             CompletionMethod::NotDecided => CompletionPolicy::NotDecided,
@@ -156,6 +171,7 @@ impl From<CourseModulesSchema> for CourseModule {
             ects_credits: schema.ects_credits,
             certification_enabled: schema.certification_enabled,
             credit_registration_route: schema.credit_registration_route,
+            chapter_unlock_points_percentage: schema.chapter_unlock_points_percentage,
         }
     }
 }
@@ -172,6 +188,7 @@ pub struct NewCourseModule {
     order_number: i32,
     uh_course_code: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
+    chapter_unlock_points_percentage: Option<i32>,
 }
 
 impl NewCourseModule {
@@ -187,6 +204,7 @@ impl NewCourseModule {
             order_number,
             uh_course_code: None,
             credit_registration_route: CreditRegistrationRoute::Platform,
+            chapter_unlock_points_percentage: None,
         }
     }
 
@@ -209,6 +227,7 @@ impl NewCourseModule {
             ects_credits: self.ects_credits,
             completion_registration_link_override: self.completion_registration_link_override,
             credit_registration_route: self.credit_registration_route,
+            chapter_unlock_points_percentage: self.chapter_unlock_points_percentage,
         }
     }
 
@@ -252,6 +271,15 @@ impl NewCourseModule {
         self.ects_credits = ects_credits;
         self
     }
+
+    /// Sets the share of a chapter's points that opens the next chapter, `None` for the course default.
+    pub fn set_chapter_unlock_points_percentage(
+        mut self,
+        chapter_unlock_points_percentage: Option<i32>,
+    ) -> Self {
+        self.chapter_unlock_points_percentage = chapter_unlock_points_percentage;
+        self
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -266,6 +294,10 @@ pub struct NewModule {
     exam_location_description: Option<String>,
     completion_registration_link_override: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
+    /// Percentage of a chapter's points needed to open the chapters after it; `null` sets no
+    /// requirement. Per-chapter completion percentages travel in `completion_policy`.
+    #[schema(required = true)]
+    chapter_unlock_points_percentage: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -280,6 +312,11 @@ pub struct ModifiedModule {
     exam_location_description: Option<String>,
     completion_registration_link_override: Option<String>,
     credit_registration_route: CreditRegistrationRoute,
+    /// Percentage of a chapter's points needed to open the chapters after it; `null` removes the
+    /// requirement, so it must be sent back unchanged to keep it. Per-chapter completion
+    /// percentages travel in `completion_policy`.
+    #[schema(required = true)]
+    chapter_unlock_points_percentage: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -380,7 +417,7 @@ impl ExamRequirement {
 }
 
 /// How students get a module's completion; [`CompletionPolicy`] is the same with its thresholds.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Type, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default, Type, ToSchema)]
 #[sqlx(
     type_name = "course_module_completion_method",
     rename_all = "snake_case"
@@ -388,6 +425,7 @@ impl ExamRequirement {
 #[serde(rename_all = "snake_case")]
 pub enum CompletionMethod {
     /// Grants nothing until the teacher decides.
+    #[default]
     NotDecided,
     ByRequirements,
     ByExam,
@@ -410,13 +448,87 @@ pub enum CreditRegistrationRoute {
     CertificateOnly,
 }
 
-/// Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+/// Range of a module's percentages of each chapter's points or exercises: the per-chapter
+/// completion requirements and the share of points that opens the next chapter.
+pub const MODULE_CHAPTER_PERCENTAGE_RANGE: RangeInclusive<i32> = 1..=100;
+
+/// Range of a chapter's overrides of its module's percentages; 0 exempts the chapter.
+pub const CHAPTER_OVERRIDE_PERCENTAGE_RANGE: RangeInclusive<i32> = 0..=100;
+
+/// Errors with `InvalidRequest` unless `percentage` is within `range`; the message names `field`.
+pub fn check_percentage(
+    field: &str,
+    percentage: i32,
+    range: &RangeInclusive<i32>,
+) -> ModelResult<()> {
+    if range.contains(&percentage) {
+        return Ok(());
+    }
+    Err(model_err!(
+        InvalidRequest,
+        format!(
+            "{field} must be between {} and {}.",
+            range.start(),
+            range.end()
+        )
+    ))
+}
+
+/// Whether a module's completion requirements count over the whole module or in every chapter.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Type, ToSchema)]
+#[sqlx(
+    type_name = "course_module_requirement_scope",
+    rename_all = "snake_case"
+)]
+#[serde(rename_all = "snake_case")]
+pub enum RequirementScope {
+    Overall,
+    /// Met in every chapter with exercises, by [`ChapterRequirements`].
+    PerChapter,
+}
+
+/// Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact
+/// counts over the whole module, or percentages per chapter when `per_chapter` is set.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct CompletionRequirements {
     /// Course module associated with these requirements.
     pub course_module_id: Uuid,
     pub number_of_exercises_attempted_treshold: Option<i32>,
     pub number_of_points_treshold: Option<i32>,
+    /// Set for [`RequirementScope::PerChapter`], which leaves the module-wide thresholds unset.
+    /// Omitted when unset so stored snapshots of overall modules keep their digests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_chapter: Option<ChapterRequirements>,
+}
+
+/// Requirements every chapter with exercises must meet, as percentages of that chapter.
+///
+/// Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+/// exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+/// for the teacher to reason about.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct ChapterRequirements {
+    /// 1–100; chapters can override it with their completion override.
+    pub points_percentage: Option<i32>,
+    /// 1–100.
+    pub exercises_attempted_percentage: Option<i32>,
+}
+
+impl ChapterRequirements {
+    /// The requirements stored in a module's columns; `None` for [`RequirementScope::Overall`].
+    fn from_columns(
+        scope: RequirementScope,
+        points_percentage: Option<i32>,
+        exercises_attempted_percentage: Option<i32>,
+    ) -> Option<Self> {
+        match scope {
+            RequirementScope::Overall => None,
+            RequirementScope::PerChapter => Some(Self {
+                points_percentage,
+                exercises_attempted_percentage,
+            }),
+        }
+    }
 }
 
 impl CompletionRequirements {
@@ -425,6 +537,10 @@ impl CompletionRequirements {
     pub fn has_any_threshold(&self) -> bool {
         self.number_of_exercises_attempted_treshold.is_some()
             || self.number_of_points_treshold.is_some()
+            || self.per_chapter.as_ref().is_some_and(|chapter| {
+                chapter.points_percentage.is_some()
+                    || chapter.exercises_attempted_percentage.is_some()
+            })
     }
 
     /// Shorthand for checking whether the given exercise related values pass their respective
@@ -432,7 +548,7 @@ impl CompletionRequirements {
     pub fn passes_exercise_tresholds(
         &self,
         exercises_attempted: i32,
-        exercise_points: i32,
+        exercise_points: f32,
     ) -> bool {
         self.passes_number_of_exercises_attempted_treshold(exercises_attempted)
             && self.passes_number_of_exercise_points_treshold(exercise_points)
@@ -446,11 +562,14 @@ impl CompletionRequirements {
             .unwrap_or(true)
     }
 
-    /// Whether the given number is higher than the exercise points treshold. Always returns true
-    /// if there is no treshold.
-    pub fn passes_number_of_exercise_points_treshold(&self, exercise_points: i32) -> bool {
+    /// Whether the given points reach the exercise points treshold. Always returns true if there
+    /// is no treshold.
+    ///
+    /// Points are rounded to two decimals first, as the UI shows them, so 9.999 points pass a
+    /// treshold of 10 but 9.99 do not.
+    pub fn passes_number_of_exercise_points_treshold(&self, exercise_points: f32) -> bool {
         self.number_of_points_treshold
-            .map(|x| x <= exercise_points)
+            .map(|x| f32_to_hundredths(exercise_points) >= i64::from(x) * 100)
             .unwrap_or(true)
     }
 }
@@ -488,15 +607,39 @@ impl CompletionPolicy {
         }
     }
 
-    /// The `completion_method` column and the exercises-attempted and points threshold columns.
-    fn to_database_fields(&self) -> (CompletionMethod, Option<i32>, Option<i32>) {
-        let requirements = self.requirements();
-        (
-            self.method(),
-            requirements.and_then(|r| r.number_of_exercises_attempted_treshold),
-            requirements.and_then(|r| r.number_of_points_treshold),
-        )
+    /// Whether the thresholds count over the whole module or in every chapter.
+    pub fn requirement_scope(&self) -> RequirementScope {
+        if self.requirements().is_some_and(|r| r.per_chapter.is_some()) {
+            RequirementScope::PerChapter
+        } else {
+            RequirementScope::Overall
+        }
     }
+
+    fn to_database_fields(&self) -> CompletionColumns {
+        let requirements = self.requirements();
+        let per_chapter = requirements.and_then(|r| r.per_chapter.as_ref());
+        CompletionColumns {
+            completion_method: self.method(),
+            exercises_attempted_treshold: requirements
+                .and_then(|r| r.number_of_exercises_attempted_treshold),
+            points_treshold: requirements.and_then(|r| r.number_of_points_treshold),
+            requirement_scope: self.requirement_scope(),
+            chapter_points_percentage_threshold: per_chapter.and_then(|c| c.points_percentage),
+            chapter_exercises_attempted_percentage_threshold: per_chapter
+                .and_then(|c| c.exercises_attempted_percentage),
+        }
+    }
+}
+
+/// The `course_modules` columns a [`CompletionPolicy`] is stored in.
+struct CompletionColumns {
+    completion_method: CompletionMethod,
+    exercises_attempted_treshold: Option<i32>,
+    points_treshold: Option<i32>,
+    requirement_scope: RequirementScope,
+    chapter_points_percentage_threshold: Option<i32>,
+    chapter_exercises_attempted_percentage_threshold: Option<i32>,
 }
 
 pub async fn insert(
@@ -504,8 +647,7 @@ pub async fn insert(
     pkey_policy: PKeyPolicy<Uuid>,
     new_course_module: &NewCourseModule,
 ) -> ModelResult<CourseModule> {
-    let (completion_method, exercises_treshold, points_treshold) =
-        new_course_module.completion_policy.to_database_fields();
+    let completion = new_course_module.completion_policy.to_database_fields();
     let res = sqlx::query_as!(
         CourseModulesSchema,
         "
@@ -522,9 +664,31 @@ INSERT INTO course_modules (
     ects_credits,
     uh_course_code,
     completion_registration_link_override,
-    credit_registration_route
+    credit_registration_route,
+    chapter_unlock_points_percentage,
+    requirement_scope,
+    chapter_points_percentage_threshold,
+    chapter_exercises_attempted_percentage_threshold
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17
+  )
 RETURNING id,
   created_at,
   updated_at,
@@ -542,21 +706,29 @@ RETURNING id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
         ",
         pkey_policy.into_uuid(),
         new_course_module.course_id,
         new_course_module.name,
         new_course_module.order_number,
-        completion_method,
-        exercises_treshold,
-        points_treshold,
+        completion.completion_method,
+        completion.exercises_attempted_treshold,
+        completion.points_treshold,
         new_course_module.exam_requirement,
         new_course_module.exam_location_description,
         new_course_module.ects_credits,
         normalize_uh_course_code(new_course_module.uh_course_code.clone()),
         new_course_module.completion_registration_link_override,
         new_course_module.credit_registration_route,
+        new_course_module.chapter_unlock_points_percentage,
+        completion.requirement_scope,
+        completion.chapter_points_percentage_threshold,
+        completion.chapter_exercises_attempted_percentage_threshold,
     )
     .fetch_one(conn)
     .await?;
@@ -627,7 +799,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE deleted_at IS NULL
         ",
@@ -659,7 +835,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE id = $1
   AND deleted_at IS NULL
@@ -692,7 +872,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE id = ANY($1)
   AND deleted_at IS NULL
@@ -729,7 +913,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE course_id = $1
 AND deleted_at IS NULL
@@ -768,7 +956,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE course_id = ANY($1)
 AND deleted_at IS NULL
@@ -805,7 +997,11 @@ SELECT cm.id,
   cm.completion_registration_link_override,
   cm.ects_credits,
   cm.certification_enabled,
-  cm.credit_registration_route
+  cm.credit_registration_route,
+  cm.chapter_unlock_points_percentage,
+  cm.requirement_scope,
+  cm.chapter_points_percentage_threshold,
+  cm.chapter_exercises_attempted_percentage_threshold
 FROM course_modules as cm
 WHERE EXISTS (
   SELECT 1
@@ -851,7 +1047,11 @@ SELECT course_modules.id AS "id!",
   course_modules.completion_registration_link_override,
   course_modules.ects_credits,
   course_modules.certification_enabled AS "certification_enabled!",
-  course_modules.credit_registration_route AS "credit_registration_route!"
+  course_modules.credit_registration_route AS "credit_registration_route!",
+  course_modules.chapter_unlock_points_percentage,
+  course_modules.requirement_scope AS "requirement_scope!",
+  course_modules.chapter_points_percentage_threshold,
+  course_modules.chapter_exercises_attempted_percentage_threshold
 FROM exercises
   LEFT JOIN chapters ON (exercises.chapter_id = chapters.id)
   LEFT JOIN course_modules ON (chapters.course_module_id = course_modules.id)
@@ -931,7 +1131,11 @@ SELECT id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
 FROM course_modules
 WHERE course_id = $1
   AND name IS NULL
@@ -1068,10 +1272,16 @@ pub struct CourseModuleCompletionSetup {
     pub name: Option<String>,
     pub order_number: i32,
     pub completion_method: CompletionMethod,
-    /// Stored for every method, but only meaningful for those [`CompletionPolicy::requirements`]
-    /// returns thresholds for.
+    /// Set only for whole-module requirements of the by-requirements and by-exam methods.
     pub automatic_completion_number_of_points_treshold: Option<i32>,
     pub automatic_completion_number_of_exercises_attempted_treshold: Option<i32>,
+    pub requirement_scope: RequirementScope,
+    /// Set only for per-chapter requirements of the by-requirements and by-exam methods.
+    pub chapter_points_percentage_threshold: Option<i32>,
+    pub chapter_exercises_attempted_percentage_threshold: Option<i32>,
+    pub chapter_unlock_points_percentage: Option<i32>,
+    /// Non-deleted chapters of the module with at least one non-deleted exercise.
+    pub chapters_with_exercises: i64,
     pub exam_requirement: ExamRequirement,
     pub credit_registration_route: CreditRegistrationRoute,
     pub uh_course_code: Option<String>,
@@ -1082,6 +1292,25 @@ pub struct CourseModuleCompletionSetup {
     pub credit_registration_course_code_allowed: Option<bool>,
     pub credit_registration_paused_at: Option<DateTime<Utc>>,
     pub credit_registration_pause_reason: Option<String>,
+}
+
+impl CourseModuleCompletionSetup {
+    /// The per-chapter requirements, when the module counts requirements per chapter and its method
+    /// has thresholds.
+    pub fn per_chapter(&self) -> Option<ChapterRequirements> {
+        matches!(
+            self.completion_method,
+            CompletionMethod::ByRequirements | CompletionMethod::ByExam
+        )
+        .then(|| {
+            ChapterRequirements::from_columns(
+                self.requirement_scope,
+                self.chapter_points_percentage_threshold,
+                self.chapter_exercises_attempted_percentage_threshold,
+            )
+        })
+        .flatten()
+    }
 }
 
 /// The course's modules in order, each with what [`CourseModuleCompletionSetup`] carries.
@@ -1098,6 +1327,22 @@ SELECT cm.id,
   cm.completion_method,
   cm.automatic_completion_number_of_points_treshold,
   cm.automatic_completion_number_of_exercises_attempted_treshold,
+  cm.requirement_scope AS "requirement_scope!",
+  cm.chapter_points_percentage_threshold,
+  cm.chapter_exercises_attempted_percentage_threshold,
+  cm.chapter_unlock_points_percentage,
+  (
+    SELECT COUNT(*)
+    FROM chapters ch
+    WHERE ch.course_module_id = cm.id
+      AND ch.deleted_at IS NULL
+      AND EXISTS (
+        SELECT 1
+        FROM exercises e
+        WHERE e.chapter_id = ch.id
+          AND e.deleted_at IS NULL
+      )
+  ) AS "chapters_with_exercises!",
   cm.exam_requirement,
   cm.credit_registration_route,
   cm.uh_course_code,
@@ -1136,8 +1381,7 @@ pub async fn update_completion_policy(
     completion_policy: &CompletionPolicy,
     exam_requirement: ExamRequirement,
 ) -> ModelResult<CourseModule> {
-    let (completion_method, exercises_treshold, points_treshold) =
-        completion_policy.to_database_fields();
+    let completion = completion_policy.to_database_fields();
     let res = sqlx::query_as!(
         CourseModulesSchema,
         "
@@ -1145,8 +1389,11 @@ UPDATE course_modules
 SET completion_method = $1,
   automatic_completion_number_of_exercises_attempted_treshold = $2,
   automatic_completion_number_of_points_treshold = $3,
-  exam_requirement = $4
-WHERE id = $5
+  exam_requirement = $4,
+  requirement_scope = $5,
+  chapter_points_percentage_threshold = $6,
+  chapter_exercises_attempted_percentage_threshold = $7
+WHERE id = $8
   AND deleted_at IS NULL
 RETURNING id,
   created_at,
@@ -1165,12 +1412,19 @@ RETURNING id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
         ",
-        completion_method,
-        exercises_treshold,
-        points_treshold,
+        completion.completion_method,
+        completion.exercises_attempted_treshold,
+        completion.points_treshold,
         exam_requirement,
+        completion.requirement_scope,
+        completion.chapter_points_percentage_threshold,
+        completion.chapter_exercises_attempted_percentage_threshold,
         id,
     )
     .fetch_one(conn)
@@ -1207,7 +1461,11 @@ RETURNING id,
   completion_registration_link_override,
   ects_credits,
   certification_enabled,
-  credit_registration_route
+  credit_registration_route,
+  chapter_unlock_points_percentage,
+  requirement_scope,
+  chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold
         ",
         normalize_uh_course_code(uh_course_code),
         id,
@@ -1295,16 +1553,15 @@ pub fn validate_completion_registration_link(link: Option<&str>) -> ModelResult<
 }
 
 /// Errors with `InvalidRequest` naming the first rule a module's completion and credit settings
-/// break: the exam, completion method and credit registration route must fit together, an exam
+/// break: the exam, completion method and credit registration route must fit together, per-chapter
+/// requirements need a percentage of 1–100 and no module-wide thresholds, an exam
 /// elsewhere needs a description, the course code and credits are always required, and the
 /// registration link is required when this platform registers the credits.
 ///
 /// Teacher-facing edits only; seeding and copying write whatever they are given.
 pub fn validate_completion_settings(module: &ModuleSnapshot) -> ModelResult<()> {
-    let invalid = |message: &str| {
-        let name = module.name.as_deref().unwrap_or("the default module");
-        Err(model_err!(InvalidRequest, format!("{name}: {message}")))
-    };
+    let name = module.name.as_deref().unwrap_or("the default module");
+    let invalid = |message: &str| Err(model_err!(InvalidRequest, format!("{name}: {message}")));
     let exam = module.exam_requirement;
     match (&module.completion_policy, exam) {
         (CompletionPolicy::ByExam(_), ExamRequirement::None) => {
@@ -1328,6 +1585,29 @@ pub fn validate_completion_settings(module: &ModuleSnapshot) -> ModelResult<()> 
         ];
         if thresholds.iter().flatten().any(|threshold| *threshold < 0) {
             return invalid("requirements can't be negative.");
+        }
+        if let Some(per_chapter) = &requirements.per_chapter {
+            if thresholds.iter().any(Option::is_some) {
+                return invalid(
+                    "requirements per chapter can't be combined with requirements for the whole module.",
+                );
+            }
+            let percentages = [
+                per_chapter.points_percentage,
+                per_chapter.exercises_attempted_percentage,
+            ];
+            if percentages.iter().all(Option::is_none) {
+                return invalid(
+                    "requirements per chapter need a percentage of points or of exercises attempted.",
+                );
+            }
+            for percentage in percentages.into_iter().flatten() {
+                check_percentage(
+                    &format!("{name}: percentages per chapter"),
+                    percentage,
+                    &MODULE_CHAPTER_PERCENTAGE_RANGE,
+                )?;
+            }
         }
         if matches!(
             module.completion_policy,
@@ -1437,16 +1717,17 @@ SELECT NOT EXISTS (
 /// Applies the module editor's changes to `course_id` in one transaction, through
 /// [`upsert_from_snapshot`], and records the modules and chapters it changed in their history.
 ///
-/// Rejects the whole update if any referenced module or chapter is not in the course, or if a
-/// module fails [`upsert_from_snapshot`]'s checks. `actor_user_id` is the author of the history rows
-/// and of the registrations [`upsert_from_snapshot`] cancels.
+/// Rejects the whole update if any referenced module or chapter is not in the course, if a module
+/// fails [`upsert_from_snapshot`]'s checks, or if the update leaves points requirements for opening
+/// chapters that students could not meet (see
+/// [`chapter_unlocking::with_unlock_settings_change`]). `actor_user_id` is the author of the
+/// history rows and of the registrations [`upsert_from_snapshot`] cancels.
 pub async fn update_modules(
     conn: &mut PgConnection,
     course_id: Uuid,
     updates: ModuleUpdates,
     actor_user_id: Uuid,
 ) -> ModelResult<()> {
-    let author = HistoryAuthor::user(actor_user_id);
     let mut tx = conn.begin().await?;
     crate::courses::defer_structure_constraints(&mut tx).await?;
 
@@ -1464,6 +1745,27 @@ pub async fn update_modules(
         .chain(updates.moved_chapters.iter().map(|(chapter, _)| *chapter))
         .collect();
     ensure_belong_to_course(&mut tx, course_id, &module_ids, &chapter_ids).await?;
+    chapter_unlocking::with_unlock_settings_change(
+        &mut tx,
+        course_id,
+        async move |tx: &mut PgConnection| {
+            write_module_updates(tx, course_id, updates, chapter_ids, actor_user_id).await
+        },
+    )
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// The writes of [`update_modules`], after its checks.
+async fn write_module_updates(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    updates: ModuleUpdates,
+    chapter_ids: Vec<Uuid>,
+    actor_user_id: Uuid,
+) -> ModelResult<()> {
+    let author = HistoryAuthor::user(actor_user_id);
 
     let mut written_module_ids = Vec::new();
     for module in updates.modified_modules {
@@ -1479,8 +1781,9 @@ pub async fn update_modules(
             exam_location_description,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
         } = module;
-        let current = ModuleSnapshot::from(get_by_id(&mut tx, id).await?);
+        let current = ModuleSnapshot::from(get_by_id(conn, id).await?);
         let snapshot = ModuleSnapshot {
             name: name.or(current.name.clone()),
             order_number,
@@ -1491,10 +1794,11 @@ pub async fn update_modules(
             ects_credits,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
             ..current.clone()
         };
         validate_completion_settings_if_changed(Some(&current), &snapshot)?;
-        upsert_from_snapshot(&mut tx, &snapshot, actor_user_id).await?;
+        upsert_from_snapshot(conn, &snapshot, actor_user_id).await?;
         written_module_ids.push(id);
     }
     for new in updates.new_modules {
@@ -1510,6 +1814,7 @@ pub async fn update_modules(
             exam_location_description,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
         } = new;
         let snapshot = NewCourseModule::new(course_id, Some(name), order_number)
             .set_completion_policy(completion_policy)
@@ -1518,20 +1823,21 @@ pub async fn update_modules(
             .set_ects_credits(ects_credits)
             .set_completion_registration_link_override(completion_registration_link_override)
             .set_credit_registration_route(credit_registration_route)
+            .set_chapter_unlock_points_percentage(chapter_unlock_points_percentage)
             .into_snapshot(Uuid::new_v4());
         validate_completion_settings_if_changed(None, &snapshot)?;
-        upsert_from_snapshot(&mut tx, &snapshot, actor_user_id).await?;
+        upsert_from_snapshot(conn, &snapshot, actor_user_id).await?;
         for chapter in chapters {
-            chapters::set_module(&mut tx, chapter, snapshot.id).await?;
+            chapters::set_module(conn, chapter, snapshot.id).await?;
         }
         written_module_ids.push(snapshot.id);
     }
     for (chapter, module) in &updates.moved_chapters {
-        chapters::set_module(&mut tx, *chapter, *module).await?;
+        chapters::set_module(conn, *chapter, *module).await?;
     }
     for deleted in updates.deleted_modules {
-        entity_history::record_deleted(&mut tx, ContentEntityType::Module, deleted, author).await?;
-        delete(&mut tx, deleted).await?;
+        entity_history::record_deleted(conn, ContentEntityType::Module, deleted, author).await?;
+        delete(conn, deleted).await?;
     }
 
     let changed: Vec<_> = written_module_ids
@@ -1543,8 +1849,7 @@ pub async fn update_modules(
                 .map(|id| EntityKey::new(ContentEntityType::Chapter, id)),
         )
         .collect();
-    entity_history::record_current_many(&mut tx, &changed, author).await?;
-    tx.commit().await?;
+    entity_history::record_current_many(conn, &changed, author).await?;
     Ok(())
 }
 
@@ -1575,7 +1880,8 @@ pub async fn update_certification_enabled(
 /// not exist and bringing it back if it is deleted. Does not record history.
 ///
 /// Errors with `InvalidRequest` if the completion registration link fails
-/// [`validate_completion_registration_link`]. Moving the module off the
+/// [`validate_completion_registration_link`], or if `chapter_unlock_points_percentage` is outside
+/// [`MODULE_CHAPTER_PERCENTAGE_RANGE`]. Moving the module off the
 /// [`CreditRegistrationRoute::Platform`] route cancels its registrations not yet sent, on behalf
 /// of `actor_user_id`.
 pub async fn upsert_from_snapshot(
@@ -1586,12 +1892,18 @@ pub async fn upsert_from_snapshot(
     validate_completion_registration_link(
         snapshot.completion_registration_link_override.as_deref(),
     )?;
+    if let Some(percentage) = snapshot.chapter_unlock_points_percentage {
+        check_percentage(
+            "The share of a chapter's points that opens the next chapter",
+            percentage,
+            &MODULE_CHAPTER_PERCENTAGE_RANGE,
+        )?;
+    }
     let previous_route = get_by_id(conn, snapshot.id)
         .await
         .optional()?
         .map(|module| module.credit_registration_route);
-    let (completion_method, exercises_treshold, points_treshold) =
-        snapshot.completion_policy.to_database_fields();
+    let completion = snapshot.completion_policy.to_database_fields();
     sqlx::query!(
         "
 INSERT INTO course_modules (
@@ -1608,9 +1920,32 @@ INSERT INTO course_modules (
     uh_course_code,
     ects_credits,
     completion_registration_link_override,
-    credit_registration_route
+    credit_registration_route,
+    chapter_unlock_points_percentage,
+    requirement_scope,
+    chapter_points_percentage_threshold,
+    chapter_exercises_attempted_percentage_threshold
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) ON CONFLICT (id) DO
+VALUES (
+    $1,
+    $2,
+    $3,
+    $4,
+    $5,
+    $6,
+    $7,
+    $8,
+    $9,
+    $10,
+    $11,
+    $12,
+    $13,
+    $14,
+    $15,
+    $16,
+    $17,
+    $18
+  ) ON CONFLICT (id) DO
 UPDATE
 SET name = EXCLUDED.name,
   order_number = EXCLUDED.order_number,
@@ -1624,6 +1959,10 @@ SET name = EXCLUDED.name,
   ects_credits = EXCLUDED.ects_credits,
   completion_registration_link_override = EXCLUDED.completion_registration_link_override,
   credit_registration_route = EXCLUDED.credit_registration_route,
+  chapter_unlock_points_percentage = EXCLUDED.chapter_unlock_points_percentage,
+  requirement_scope = EXCLUDED.requirement_scope,
+  chapter_points_percentage_threshold = EXCLUDED.chapter_points_percentage_threshold,
+  chapter_exercises_attempted_percentage_threshold = EXCLUDED.chapter_exercises_attempted_percentage_threshold,
   deleted_at = NULL
 WHERE course_modules.course_id = EXCLUDED.course_id
         ",
@@ -1631,9 +1970,9 @@ WHERE course_modules.course_id = EXCLUDED.course_id
         snapshot.course_id,
         snapshot.name,
         snapshot.order_number,
-        completion_method,
-        exercises_treshold,
-        points_treshold,
+        completion.completion_method,
+        completion.exercises_attempted_treshold,
+        completion.points_treshold,
         snapshot.exam_requirement,
         snapshot.exam_location_description,
         snapshot.certification_enabled,
@@ -1641,6 +1980,10 @@ WHERE course_modules.course_id = EXCLUDED.course_id
         snapshot.ects_credits,
         snapshot.completion_registration_link_override,
         snapshot.credit_registration_route,
+        snapshot.chapter_unlock_points_percentage,
+        completion.requirement_scope,
+        completion.chapter_points_percentage_threshold,
+        completion.chapter_exercises_attempted_percentage_threshold,
     )
     .execute(&mut *conn)
     .await?;
@@ -1671,47 +2014,117 @@ mod tests {
                 course_module_id: Uuid::parse_str("66d98fc6-784a-4b39-a494-24ae9b1c9b14").unwrap(),
                 number_of_exercises_attempted_treshold: Some(10),
                 number_of_points_treshold: Some(50),
+                per_chapter: None,
             };
             let requirements2 = CompletionRequirements {
                 course_module_id: Uuid::parse_str("66d98fc6-784a-4b39-a494-24ae9b1c9b14").unwrap(),
                 number_of_exercises_attempted_treshold: Some(50),
                 number_of_points_treshold: Some(10),
+                per_chapter: None,
             };
 
             let requirements3 = CompletionRequirements {
                 course_module_id: Uuid::parse_str("66d98fc6-784a-4b39-a494-24ae9b1c9b14").unwrap(),
                 number_of_exercises_attempted_treshold: Some(0),
                 number_of_points_treshold: Some(0),
+                per_chapter: None,
             };
 
             let requirements4 = CompletionRequirements {
                 course_module_id: Uuid::parse_str("66d98fc6-784a-4b39-a494-24ae9b1c9b14").unwrap(),
                 number_of_exercises_attempted_treshold: Some(10),
                 number_of_points_treshold: None,
+                per_chapter: None,
             };
 
             let requirements5 = CompletionRequirements {
                 course_module_id: Uuid::parse_str("66d98fc6-784a-4b39-a494-24ae9b1c9b14").unwrap(),
                 number_of_exercises_attempted_treshold: None,
                 number_of_points_treshold: Some(10),
+                per_chapter: None,
             };
-            assert!(requirements1.passes_exercise_tresholds(10, 50));
-            assert!(requirements2.passes_exercise_tresholds(50, 10));
+            assert!(requirements1.passes_exercise_tresholds(10, 50.0));
+            assert!(requirements2.passes_exercise_tresholds(50, 10.0));
 
-            assert!(!requirements1.passes_exercise_tresholds(50, 10));
-            assert!(!requirements2.passes_exercise_tresholds(10, 50));
+            assert!(!requirements1.passes_exercise_tresholds(50, 10.0));
+            assert!(!requirements2.passes_exercise_tresholds(10, 50.0));
 
-            assert!(!requirements1.passes_exercise_tresholds(100, 0));
-            assert!(!requirements2.passes_exercise_tresholds(100, 0));
+            assert!(!requirements1.passes_exercise_tresholds(100, 0.0));
+            assert!(!requirements2.passes_exercise_tresholds(100, 0.0));
 
-            assert!(requirements3.passes_exercise_tresholds(1, 1));
-            assert!(requirements3.passes_exercise_tresholds(0, 0));
+            assert!(requirements3.passes_exercise_tresholds(1, 1.0));
+            assert!(requirements3.passes_exercise_tresholds(0, 0.0));
 
-            assert!(requirements4.passes_exercise_tresholds(10, 1));
-            assert!(!requirements4.passes_exercise_tresholds(1, 10));
+            assert!(requirements4.passes_exercise_tresholds(10, 1.0));
+            assert!(!requirements4.passes_exercise_tresholds(1, 10.0));
 
-            assert!(requirements5.passes_exercise_tresholds(0, 10));
-            assert!(!requirements5.passes_exercise_tresholds(10, 0));
+            assert!(requirements5.passes_exercise_tresholds(0, 10.0));
+            assert!(!requirements5.passes_exercise_tresholds(10, 0.0));
+            assert!(requirements5.passes_exercise_tresholds(0, 9.999));
+            assert!(!requirements5.passes_exercise_tresholds(0, 9.99));
+        }
+    }
+
+    mod per_chapter_validation {
+        use uuid::Uuid;
+
+        use super::super::*;
+
+        fn module(
+            per_chapter: ChapterRequirements,
+            points_treshold: Option<i32>,
+        ) -> ModuleSnapshot {
+            let mut module = ModuleSnapshot::new(Uuid::new_v4(), Uuid::new_v4());
+            module.completion_policy = CompletionPolicy::ByRequirements(CompletionRequirements {
+                course_module_id: module.id,
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: points_treshold,
+                per_chapter: Some(per_chapter),
+            });
+            module.exam_requirement = ExamRequirement::None;
+            module.uh_course_code = Some("TKT00000".to_string());
+            module.ects_credits = Some(5.0);
+            module.completion_registration_link_override =
+                Some("https://example.com/register".to_string());
+            module.credit_registration_route = CreditRegistrationRoute::Platform;
+            module
+        }
+
+        fn percentages(points: Option<i32>, attempted: Option<i32>) -> ChapterRequirements {
+            ChapterRequirements {
+                points_percentage: points,
+                exercises_attempted_percentage: attempted,
+            }
+        }
+
+        #[test]
+        fn accepts_percentages_within_range() {
+            assert!(
+                validate_completion_settings(&module(percentages(Some(1), None), None)).is_ok()
+            );
+            assert!(
+                validate_completion_settings(&module(percentages(None, Some(100)), None)).is_ok()
+            );
+        }
+
+        #[test]
+        fn rejects_missing_or_out_of_range_percentages() {
+            assert!(validate_completion_settings(&module(percentages(None, None), None)).is_err());
+            assert!(
+                validate_completion_settings(&module(percentages(Some(0), None), None)).is_err()
+            );
+            assert!(
+                validate_completion_settings(&module(percentages(Some(50), Some(101)), None))
+                    .is_err()
+            );
+        }
+
+        #[test]
+        fn rejects_module_wide_thresholds_alongside() {
+            assert!(
+                validate_completion_settings(&module(percentages(Some(50), None), Some(10)))
+                    .is_err()
+            );
         }
     }
 }

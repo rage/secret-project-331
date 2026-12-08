@@ -3,6 +3,7 @@ use headless_lms_models::{CourseOrExamId, ModelError, ModelErrorType, exercises:
 use models::{
     exams::{self, ExamEnrollment},
     exercises,
+    library::progressing::UnmetChapter,
     pages::{self, Page},
     teacher_grading_decisions::{self, TeacherGradingDecision},
     user_exercise_states,
@@ -163,7 +164,11 @@ pub enum ExamEnrollmentData {
         enrollment: ExamEnrollment,
     },
     /// The student has not enrolled to the exam yet. However, the the exam is open.
-    NotEnrolled { can_enroll: bool },
+    NotEnrolled {
+        can_enroll: bool,
+        /// Chapters where the student hasn't met the per-chapter requirements for taking the exam.
+        unmet_chapters: Vec<UnmetChapter>,
+    },
     /// The exam's start time is in the future, no one can enroll yet.
     NotYetStarted,
     /// The exam is still open but the student has run out of time.
@@ -365,8 +370,8 @@ pub async fn fetch_exam_for_user(
         _ => {
             // user has not started the exam
             let token = authorize(&mut conn, Act::View, Some(user.id), Res::Exam(*exam_id)).await?;
-            let can_enroll =
-                models::library::progressing::user_can_take_exam(&mut conn, *exam_id, user.id)
+            let eligibility =
+                models::library::progressing::get_exam_eligibility(&mut conn, *exam_id, user.id)
                     .await?;
             return token.authorized_ok(web::Json(ExamData {
                 id: exam.id,
@@ -376,7 +381,10 @@ pub async fn fetch_exam_for_user(
                 ends_at,
                 ended,
                 time_minutes: exam.time_minutes,
-                enrollment_data: ExamEnrollmentData::NotEnrolled { can_enroll },
+                enrollment_data: ExamEnrollmentData::NotEnrolled {
+                    can_enroll: eligibility.can_take_exam,
+                    unmet_chapters: eligibility.unmet_chapters,
+                },
                 language: exam.language,
             }));
         }
@@ -445,8 +453,8 @@ pub async fn fetch_exam_for_testing(
         _ => {
             // user has not started the exam
             let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Exam(*exam_id)).await?;
-            let can_enroll =
-                models::library::progressing::user_can_take_exam(&mut conn, *exam_id, user.id)
+            let eligibility =
+                models::library::progressing::get_exam_eligibility(&mut conn, *exam_id, user.id)
                     .await?;
             return token.authorized_ok(web::Json(ExamData {
                 id: exam.id,
@@ -456,7 +464,10 @@ pub async fn fetch_exam_for_testing(
                 ends_at,
                 ended,
                 time_minutes: exam.time_minutes,
-                enrollment_data: ExamEnrollmentData::NotEnrolled { can_enroll },
+                enrollment_data: ExamEnrollmentData::NotEnrolled {
+                    can_enroll: eligibility.can_take_exam,
+                    unmet_chapters: eligibility.unmet_chapters,
+                },
                 language: exam.language,
             }));
         }

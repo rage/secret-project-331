@@ -2084,6 +2084,68 @@ mod test {
     }
 
     #[tokio::test]
+    async fn deleting_a_submodule_completion_clears_the_base_modules_prerequisite() {
+        insert_data!(
+            :tx,
+            user: user_id,
+            org: _organization_id,
+            course: course_id,
+            instance: _course_instance,
+            :course_module,
+            chapter: _chapter_id,
+            page: _page_id,
+            exercise: exercise_id,
+            slide: _exercise_slide_id,
+            task: _exercise_task_id
+        );
+        set_points_threshold(tx.as_mut(), course_module.id, 1).await;
+        sqlx::query(
+            "UPDATE courses SET base_module_completion_requires_n_submodule_completions = 1 WHERE id = $1",
+        )
+        .bind(course_id)
+        .execute(&mut **tx.as_mut())
+        .await
+        .unwrap();
+        let default_module = course_modules::get_default_by_course_id(tx.as_mut(), course_id)
+            .await
+            .unwrap();
+        let base = insert_completion(
+            tx.as_mut(),
+            course_id,
+            default_module.id,
+            user_id,
+            CourseModuleCompletionGranter::User(user_id),
+        )
+        .await;
+        course_module_completions::update_prerequisite_modules_completed(tx.as_mut(), base, true)
+            .await
+            .unwrap();
+        insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::Automatic,
+        )
+        .await;
+
+        reset_exercises_and_delete_completions_for_selected_users(
+            tx.as_mut(),
+            &[(user_id, vec![exercise_id])],
+            user_id,
+            course_id,
+            Some("test-reset".to_string()),
+        )
+        .await
+        .unwrap();
+
+        let base = course_module_completions::get_by_id(tx.as_mut(), base)
+            .await
+            .unwrap();
+        assert!(!base.prerequisite_modules_completed);
+    }
+
+    #[tokio::test]
     async fn resetting_with_completions_tells_when_user_is_still_eligible() {
         insert_data!(
             :tx,

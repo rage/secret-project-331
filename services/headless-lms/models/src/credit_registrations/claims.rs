@@ -340,16 +340,16 @@ WITH due AS (
     AND (
       NOT $7::boolean
       OR (
-        (
+        -- Withdrawal cancels a row only on the next precondition recompute; a completion deleted
+        -- before then must not be sent meanwhile.
+        NOT s.is_withdrawn
+        AND (
           cr.external_completion_id IS NULL
-          OR (
-            NOT s.is_withdrawn
-            AND EXISTS (
-              SELECT 1
-              FROM external_completions ec
-              WHERE ec.id = cr.external_completion_id
-                AND ec.upstream_checked_at > now() - $14::interval
-            )
+          OR EXISTS (
+            SELECT 1
+            FROM external_completions ec
+            WHERE ec.id = cr.external_completion_id
+              AND ec.upstream_checked_at > now() - $14::interval
           )
         )
         AND NOT EXISTS (

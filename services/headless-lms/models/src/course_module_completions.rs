@@ -1019,6 +1019,48 @@ SELECT unnest($1::uuid []),
     .execute(&mut *tx)
     .await?;
 
+    if !deleted.is_empty() {
+        // Progressing only ever sets the flag, so the remaining completions whose prerequisites
+        // the deletions undid are cleared here, by the same rule progressing sets it by.
+        let default_module =
+            crate::course_modules::get_default_by_course_id(&mut tx, course_id).await?;
+        sqlx::query!(
+            "
+UPDATE course_module_completions cmc
+SET prerequisite_modules_completed = FALSE
+FROM courses c
+WHERE c.id = cmc.course_id
+  AND cmc.user_id = $1
+  AND cmc.course_id = $2
+  AND cmc.prerequisite_modules_completed
+  AND cmc.deleted_at IS NULL
+  AND CASE
+    WHEN cmc.course_module_id = $3 THEN (
+      SELECT COUNT(DISTINCT sub.course_module_id)
+      FROM course_module_completions sub
+      WHERE sub.user_id = $1
+        AND sub.course_id = $2
+        AND sub.course_module_id <> $3
+        AND sub.deleted_at IS NULL
+    ) < c.base_module_completion_requires_n_submodule_completions
+    ELSE NOT EXISTS (
+      SELECT 1
+      FROM course_module_completions base
+      WHERE base.user_id = $1
+        AND base.course_id = $2
+        AND base.course_module_id = $3
+        AND base.deleted_at IS NULL
+    )
+  END
+            ",
+            user_id,
+            course_id,
+            default_module.id,
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+
     sqlx::query!(
         "
 UPDATE generated_certificates gc

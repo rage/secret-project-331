@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useAtomValue } from "jotai"
 import React from "react"
 
-import { getCourseMetadataOptions } from "@/generated/api/@tanstack/react-query.generated"
-import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
+import { getCourseMaterialCourseMetadataOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { currentCourseIdAtom } from "@/state/course-material/selectors"
 
@@ -21,18 +20,13 @@ function CourseMaterialLayout({
 
   const courseId = useAtomValue(currentCourseIdAtom)
 
-  // The endpoint requires Edit; asking without it is a 403 for every student.
-  const canReadMetadata = useAuthorizeMultiple(
-    courseId ? [{ action: { type: "edit" }, resource: { type: "course", id: courseId } }] : [],
-  ).data?.[0]
-
   const metadataQuery = useQuery({
-    ...getCourseMetadataOptions({
+    ...getCourseMaterialCourseMetadataOptions({
       path: {
         course_id: courseId ?? "",
       },
     }),
-    enabled: !!courseId && canReadMetadata === true,
+    enabled: !!courseId,
   })
 
   const jsonLd = {
@@ -40,31 +34,29 @@ function CourseMaterialLayout({
     "@context": "https://schema.org",
     // oxlint-disable-next-line i18next/no-literal-string
     "@type": "Course",
-    name: metadataQuery.data?.course.name,
-    description: metadataQuery.data?.course.description,
-    courseCode: metadataQuery.data?.default_module.uh_course_code,
-    coursePrerequisites: metadataQuery.data?.course_prerequisites.map(
-      (prerequisite) => prerequisite.prerequisite,
-    ),
-    audience: metadataQuery.data?.course_audiences.map((audience) => ({
+    name: metadataQuery.data?.name,
+    description: metadataQuery.data?.description,
+    courseCode: metadataQuery.data?.course_code,
+    coursePrerequisites: metadataQuery.data?.prerequisites,
+    audience: metadataQuery.data?.audiences.map((audience) => ({
       // oxlint-disable-next-line i18next/no-literal-string
       "@type": "EducationalAudience",
       // oxlint-disable-next-line i18next/no-literal-string
       educationalRole: "student",
-      audienceType: audience.audience,
+      audienceType: audience,
     })),
-    numberOfCredits: metadataQuery.data?.default_module.ects_credits,
+    numberOfCredits: metadataQuery.data?.ects_credits,
     publisher: {
       // oxlint-disable-next-line i18next/no-literal-string
       "@type": "Organization",
       // oxlint-disable-next-line i18next/no-literal-string
-      name: metadataQuery.data?.course_organization.name,
+      name: metadataQuery.data?.organization_name,
       // oxlint-disable-next-line i18next/no-literal-string
     },
     inLanguage: {
       // oxlint-disable-next-line i18next/no-literal-string
       "@type": "Language",
-      alternateName: metadataQuery.data?.course.language_code,
+      alternateName: metadataQuery.data?.language_code,
     },
     provider: {
       // oxlint-disable-next-line i18next/no-literal-string
@@ -74,7 +66,7 @@ function CourseMaterialLayout({
       // oxlint-disable-next-line i18next/no-literal-string
       sameAs: "https://www.mooc.fi/",
     },
-    hasCourseInstance: metadataQuery.data?.course_instances.map((instance) => ({
+    hasCourseInstance: metadataQuery.data?.instances.map((instance) => ({
       // oxlint-disable-next-line i18next/no-literal-string
       "@type": "CourseInstance",
       name: instance.name,

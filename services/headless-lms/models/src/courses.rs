@@ -3,7 +3,6 @@ use std::collections::HashMap;
 use crate::{
     chapters::{Chapter, get_course_chapters},
     course_audiences::{CourseAudience, EditCourseAudience, upsert_course_audiences},
-    course_instances::CourseInstance,
     course_modules::{CourseAuditingModuleUpdate, CourseModule},
     course_prerequisites::{
         CoursePrerequisite, EditCoursePrerequisite, upsert_course_prerequisites,
@@ -14,7 +13,6 @@ use crate::{
     library::entity_snapshots::{
         self, ContentEntityType, CourseAudienceSnapshot, CourseSettingsSnapshot,
     },
-    organizations::DatabaseOrganization,
     pages::{Page, PageVisibility, get_all_by_course_id_and_visibility},
     prelude::*,
 };
@@ -56,14 +54,26 @@ pub struct CourseMetadataUpdate {
     course_prerequisites: Vec<EditCoursePrerequisite>,
 }
 
+/// The course fields behind the course page's search-engine metadata. Visible to anyone who can
+/// view the material, so it carries only what the page publishes and no internal fields.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
-pub struct CompleteCourseMetadata {
-    course: Course,
-    course_instances: Vec<CourseInstance>,
-    default_module: CourseModule,
-    course_prerequisites: Vec<CoursePrerequisite>,
-    course_audiences: Vec<CourseAudience>,
-    course_organization: DatabaseOrganization,
+pub struct PublicCourseMetadata {
+    pub name: String,
+    pub description: Option<String>,
+    pub language_code: String,
+    pub course_code: Option<String>,
+    pub ects_credits: Option<f32>,
+    pub prerequisites: Vec<String>,
+    pub audiences: Vec<String>,
+    pub organization_name: String,
+    pub instances: Vec<PublicCourseInstanceMetadata>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct PublicCourseInstanceMetadata {
+    pub name: Option<String>,
+    pub starts_at: Option<DateTime<Utc>>,
+    pub ends_at: Option<DateTime<Utc>>,
 }
 
 /// The AI policy a teacher has selected for a course. Drives which variant of the student-facing
@@ -2034,31 +2044,37 @@ async fn embed_texts(
     Ok(texts.into_iter().zip(embeddings).collect())
 }
 
-pub async fn get_metadata(
+/// Reads the [PublicCourseMetadata] of a course.
+pub async fn get_public_metadata(
     conn: &mut PgConnection,
     course_id: Uuid,
-) -> ModelResult<CompleteCourseMetadata> {
-    let prerequisites: Vec<CoursePrerequisite> =
-        crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
-    let audiences: Vec<CourseAudience> =
-        crate::course_audiences::get_by_course_id(conn, course_id).await?;
-    let course_data = get_course(conn, course_id).await?;
+) -> ModelResult<PublicCourseMetadata> {
+    let course = get_course(conn, course_id).await?;
+    let prerequisites = crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
+    let audiences = crate::course_audiences::get_by_course_id(conn, course_id).await?;
     let instances =
         crate::course_instances::get_course_instances_for_course(conn, course_id).await?;
     let module = crate::course_modules::get_default_by_course_id(conn, course_id).await?;
+    let organization = crate::organizations::get_organization(conn, course.organization_id).await?;
 
-    let organization =
-        crate::organizations::get_organization(conn, course_data.organization_id).await?;
-
-    let metadata = CompleteCourseMetadata {
-        course: course_data,
-        course_instances: instances,
-        default_module: module,
-        course_prerequisites: prerequisites,
-        course_audiences: audiences,
-        course_organization: organization,
-    };
-    Ok(metadata)
+    Ok(PublicCourseMetadata {
+        name: course.name,
+        description: course.description,
+        language_code: course.language_code,
+        course_code: module.uh_course_code,
+        ects_credits: module.ects_credits,
+        prerequisites: prerequisites.into_iter().map(|p| p.prerequisite).collect(),
+        audiences: audiences.into_iter().map(|a| a.audience).collect(),
+        organization_name: organization.name,
+        instances: instances
+            .into_iter()
+            .map(|i| PublicCourseInstanceMetadata {
+                name: i.name,
+                starts_at: i.starts_at,
+                ends_at: i.ends_at,
+            })
+            .collect(),
+    })
 }
 
 /// Saves the course's title and description embeddings, keeping the stored one where an argument

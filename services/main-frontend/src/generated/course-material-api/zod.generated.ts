@@ -1058,6 +1058,28 @@ export const zPrivacyLink = z.object({
   url: z.string(),
 })
 
+export const zPublicCourseInstanceMetadata = z.object({
+  ends_at: z.iso.datetime().nullish(),
+  name: z.string().nullish(),
+  starts_at: z.iso.datetime().nullish(),
+})
+
+/**
+ * The course fields behind the course page's search-engine metadata. Visible to anyone who can
+ * view the material, so it carries only what the page publishes and no internal fields.
+ */
+export const zPublicCourseMetadata = z.object({
+  audiences: z.array(z.string()),
+  course_code: z.string().nullish(),
+  description: z.string().nullish(),
+  ects_credits: z.number().nullish(),
+  instances: z.array(zPublicCourseInstanceMetadata),
+  language_code: z.string(),
+  name: z.string(),
+  organization_name: z.string(),
+  prerequisites: z.array(z.string()),
+})
+
 /**
  * A review as its receiver sees it: without the reviewer's identity, which peer review keeps
  * anonymous.
@@ -2099,6 +2121,15 @@ export const zGetCourseMaterialLanguageVersionNavigationInfosPath = z.object({
 export const zGetCourseMaterialLanguageVersionNavigationInfosResponse = z.array(
   zCourseLanguageVersionNavigationInfo,
 )
+
+export const zGetCourseMaterialCourseMetadataPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Public course metadata
+ */
+export const zGetCourseMaterialCourseMetadataResponse = zPublicCourseMetadata
 
 export const zGetCourseMaterialCoursePagesPath = z.object({
   course_id: z.uuid(),

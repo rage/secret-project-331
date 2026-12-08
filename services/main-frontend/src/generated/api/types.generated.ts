@@ -2352,15 +2352,6 @@ export type CohortActivity = {
   offset?: number | null
 }
 
-export type CompleteCourseMetadata = {
-  course: Course
-  course_audiences: Array<CourseAudience>
-  course_instances: Array<CourseInstance>
-  course_organization: DatabaseOrganization
-  course_prerequisites: Array<CoursePrerequisite>
-  default_module: CourseModule
-}
-
 export type CompletedProgressStep = {
   /**
    * When the registration reached the step; `None` for a step it skipped.
@@ -4655,18 +4646,6 @@ export type DatabaseChapter = {
    * in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
    */
   unlock_points_percentage_override?: number | null
-  updated_at: string
-}
-
-export type DatabaseOrganization = {
-  created_at: string
-  deleted_at?: string | null
-  description?: string | null
-  hidden: boolean
-  id: string
-  name: string
-  organization_image_path?: string | null
-  slug: string
   updated_at: string
 }
 
@@ -12847,27 +12826,6 @@ export type GetCourseAudiencesResponses = {
 
 export type GetCourseAudiencesResponse =
   GetCourseAudiencesResponses[keyof GetCourseAudiencesResponses]
-
-export type GetCourseMetadataData = {
-  body?: never
-  path: {
-    /**
-     * Course id
-     */
-    course_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/courses/{course_id}/get-course-metadata"
-}
-
-export type GetCourseMetadataResponses = {
-  /**
-   * Course metadata
-   */
-  200: CompleteCourseMetadata
-}
-
-export type GetCourseMetadataResponse = GetCourseMetadataResponses[keyof GetCourseMetadataResponses]
 
 export type GetCoursePrerequisitesData = {
   body?: never

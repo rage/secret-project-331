@@ -59,6 +59,8 @@ import type {
   GetCourseMaterialCourseData,
   GetCourseMaterialCourseInstancesData,
   GetCourseMaterialCourseInstancesResponses,
+  GetCourseMaterialCourseMetadataData,
+  GetCourseMaterialCourseMetadataResponses,
   GetCourseMaterialCourseModuleCompletionsForUserData,
   GetCourseMaterialCourseModuleCompletionsForUserResponses,
   GetCourseMaterialCourseModulePointsBreakdownData,
@@ -203,6 +205,7 @@ import {
   zGetCourseMaterialChaptersResponse,
   zGetCourseMaterialCountryFromIpResponse,
   zGetCourseMaterialCourseInstancesResponse,
+  zGetCourseMaterialCourseMetadataResponse,
   zGetCourseMaterialCourseModuleCompletionsForUserResponse,
   zGetCourseMaterialCourseModulePointsBreakdownResponse,
   zGetCourseMaterialCoursePageByPathResponse,
@@ -1090,6 +1093,27 @@ export const getCourseMaterialLanguageVersionNavigationInfos = <
       await zGetCourseMaterialLanguageVersionNavigationInfosResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/course-material/courses/{course_id}/language-versions-navigation-info/from-page/{page_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+ *
+ * Open to anyone who can view the course material, guests included.
+ */
+export const getCourseMaterialCourseMetadata = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseMaterialCourseMetadataData, ThrowOnError>,
+): RequestResult<GetCourseMaterialCourseMetadataResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseMaterialCourseMetadataResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseMaterialCourseMetadataResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/courses/{course_id}/metadata",
     ...options,
   })
 

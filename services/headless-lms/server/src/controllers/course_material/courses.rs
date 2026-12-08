@@ -8,7 +8,9 @@ use chrono::Utc;
 use futures::{FutureExt, future::OptionFuture};
 use headless_lms_chatbot::feedback_categorization::categorize_feedback;
 use headless_lms_models::application_task_default_language_models::ApplicationTask;
-use headless_lms_models::courses::{CourseLanguageVersionNavigationInfo, CourseMaterialCourse};
+use headless_lms_models::courses::{
+    CourseLanguageVersionNavigationInfo, CourseMaterialCourse, PublicCourseMetadata,
+};
 use headless_lms_models::feedback_categories::NewFeedbackCategory;
 use headless_lms_models::{
     course_custom_privacy_policy_checkbox_texts::CourseCustomPrivacyPolicyCheckboxText,
@@ -53,6 +55,7 @@ use crate::{
 #[derive(OpenApi)]
 #[openapi(paths(
     get_course,
+    get_course_metadata,
     get_course_page_by_path,
     get_current_course_instance,
     get_course_instances,
@@ -112,6 +115,36 @@ async fn get_course(
         authorize_access_to_course_material(&mut conn, auth.map(|u| u.id), *course_id).await?;
     let course = models::courses::get_course(&mut conn, *course_id).await?;
     token.authorized_ok(web::Json(course.into()))
+}
+
+/**
+GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+
+Open to anyone who can view the course material, guests included.
+*/
+#[utoipa::path(
+    get,
+    path = "/{course_id}/metadata",
+    operation_id = "getCourseMaterialCourseMetadata",
+    tag = "course-material-courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    responses(
+        (status = 200, description = "Public course metadata", body = PublicCourseMetadata)
+    )
+)]
+#[instrument(skip_all, fields(course_id = ?course_id))]
+async fn get_course_metadata(
+    course_id: web::Path<Uuid>,
+    pool: web::Data<PgPool>,
+    auth: Option<AuthUser>,
+) -> ControllerResult<web::Json<PublicCourseMetadata>> {
+    let mut conn = pool.acquire().await?;
+    let token =
+        authorize_access_to_course_material(&mut conn, auth.map(|u| u.id), *course_id).await?;
+    let metadata = courses::get_public_metadata(&mut conn, *course_id).await?;
+    token.authorized_ok(web::Json(metadata))
 }
 
 /**
@@ -1626,6 +1659,7 @@ We add the routes by calling the route method instead of using the route annotat
 */
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/{course_id}", web::get().to(get_course))
+        .route("/{course_id}/metadata", web::get().to(get_course_metadata))
         .route("/{course_id}/chapters", web::get().to(get_chapters))
         .route(
             "/{course_id}/course-instances",
@@ -1728,4 +1762,178 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             "/{course_id}/user-chapter-locks",
             web::get().to(get_user_chapter_locks),
         );
+}
+
+#[cfg(test)]
+mod metadata_tests {
+    use super::*;
+    use crate::test_helper::*;
+    use actix_session::{SessionMiddleware, storage::CookieSessionStore};
+    use actix_web::cookie::{Key, SameSite};
+    use actix_web::http::StatusCode;
+    use actix_web::{App, test};
+
+    const SESSION_KEY_BYTES: &[u8] =
+        b"course-metadata-tests-cookie-signing-key-long-enough-abcdefghijk";
+    const SECRET_EMAIL: &str = "secret-teacher@example.org";
+
+    async fn test_login(user_id: web::Path<Uuid>, session: actix_session::Session) -> HttpResponse {
+        let now = Utc::now();
+        crate::domain::authentication::remember(
+            &session,
+            models::users::User {
+                id: *user_id,
+                created_at: now,
+                updated_at: now,
+                deleted_at: None,
+                upstream_id: None,
+                email_domain: None,
+            },
+        )
+        .expect("remember the user");
+        HttpResponse::Ok().finish()
+    }
+
+    macro_rules! course_app {
+        () => {{
+            let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+            test::init_service(
+                App::new()
+                    .app_data(web::Data::new(pool))
+                    .service(
+                        web::resource("/test-login/{user_id}").route(web::post().to(test_login)),
+                    )
+                    .service(web::scope("/api/v0/course-material/courses").configure(_add_routes))
+                    .wrap(
+                        SessionMiddleware::builder(
+                            CookieSessionStore::default(),
+                            Key::from(SESSION_KEY_BYTES),
+                        )
+                        .cookie_secure(false)
+                        .cookie_same_site(SameSite::Lax)
+                        .cookie_path("/".to_string())
+                        .build(),
+                    ),
+            )
+            .await
+        }};
+    }
+
+    /// Commits a course with one prerequisite, one audience and an instance that holds emails.
+    async fn committed_course(is_draft: bool) -> (Uuid, Uuid) {
+        insert_data!(:tx, user: student, :org, course: course, instance: instance, course_module: _course_module);
+        sqlx::query("UPDATE courses SET is_draft = $1 WHERE id = $2")
+            .bind(is_draft)
+            .bind(course)
+            .execute(&mut **tx.as_mut())
+            .await
+            .expect("draft flag");
+        sqlx::query(
+            "UPDATE course_instances SET teacher_in_charge_email = $1, support_email = $1 WHERE id = $2",
+        )
+        .bind(SECRET_EMAIL)
+        .bind(instance.id)
+        .execute(&mut **tx.as_mut())
+        .await
+        .expect("instance emails");
+        sqlx::query(
+            "INSERT INTO course_prerequisites (course_id, prerequisite) VALUES ($1, 'Basics')",
+        )
+        .bind(course)
+        .execute(&mut **tx.as_mut())
+        .await
+        .expect("prerequisite");
+        sqlx::query("INSERT INTO course_audiences (course_id, audience) VALUES ($1, 'Everyone')")
+            .bind(course)
+            .execute(&mut **tx.as_mut())
+            .await
+            .expect("audience");
+        tx.commit().await;
+        (course, student)
+    }
+
+    async fn get_metadata(course: Uuid, student: Option<Uuid>) -> (StatusCode, String) {
+        let app = course_app!();
+        let mut request = test::TestRequest::get().uri(&format!(
+            "/api/v0/course-material/courses/{course}/metadata"
+        ));
+        if let Some(student) = student {
+            let login = test::TestRequest::post()
+                .uri(&format!("/test-login/{student}"))
+                .to_request();
+            let response = test::call_service(&app, login).await;
+            let cookie = response
+                .response()
+                .cookies()
+                .next()
+                .expect("session cookie")
+                .into_owned();
+            request = request.cookie(cookie);
+        }
+        let response = test::call_service(&app, request.to_request()).await;
+        let status = response.status();
+        let body = test::read_body(response).await;
+        (status, String::from_utf8_lossy(&body).into_owned())
+    }
+
+    #[actix_web::test]
+    async fn guest_gets_only_the_public_fields() {
+        let (course, _) = committed_course(false).await;
+        let (status, body) = get_metadata(course, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(!body.contains(SECRET_EMAIL), "{body}");
+        let json: serde_json::Value = serde_json::from_str(&body).unwrap();
+        let mut keys: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "audiences",
+                "course_code",
+                "description",
+                "ects_credits",
+                "instances",
+                "language_code",
+                "name",
+                "organization_name",
+                "prerequisites"
+            ]
+        );
+        assert_eq!(json["prerequisites"], serde_json::json!(["Basics"]));
+        assert_eq!(json["audiences"], serde_json::json!(["Everyone"]));
+        let instance_keys: Vec<&str> = json["instances"][0]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(instance_keys.len(), 3, "{body}");
+    }
+
+    #[actix_web::test]
+    async fn logged_in_student_gets_the_metadata() {
+        let (course, student) = committed_course(false).await;
+        let (status, _) = get_metadata(course, Some(student)).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[actix_web::test]
+    async fn draft_course_is_closed_like_its_material() {
+        let (course, student) = committed_course(true).await;
+        let (guest_status, _) = get_metadata(course, None).await;
+        assert_eq!(guest_status, StatusCode::UNAUTHORIZED);
+        let (student_status, _) = get_metadata(course, Some(student)).await;
+        assert_eq!(student_status, StatusCode::FORBIDDEN);
+    }
+
+    #[actix_web::test]
+    async fn unknown_course_is_not_found() {
+        let (status, _) = get_metadata(Uuid::new_v4(), None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
 }

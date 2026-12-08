@@ -4877,37 +4877,6 @@
         }
       }
     },
-    "/api/v0/main-frontend/courses/{course_id}/get-course-metadata": {
-      "get": {
-        "tags": ["courses"],
-        "summary": "get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.",
-        "operationId": "getCourseMetadata",
-        "parameters": [
-          {
-            "name": "course_id",
-            "in": "path",
-            "description": "Course id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Course metadata",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CompleteCourseMetadata"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v0/main-frontend/courses/{course_id}/get-course-prerequisites": {
       "get": {
         "tags": ["courses"],
@@ -22626,46 +22595,6 @@
           }
         }
       },
-      "CompleteCourseMetadata": {
-        "type": "object",
-        "required": [
-          "course",
-          "course_instances",
-          "default_module",
-          "course_prerequisites",
-          "course_audiences",
-          "course_organization"
-        ],
-        "properties": {
-          "course": {
-            "$ref": "#/components/schemas/Course"
-          },
-          "course_audiences": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CourseAudience"
-            }
-          },
-          "course_instances": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CourseInstance"
-            }
-          },
-          "course_organization": {
-            "$ref": "#/components/schemas/DatabaseOrganization"
-          },
-          "course_prerequisites": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CoursePrerequisite"
-            }
-          },
-          "default_module": {
-            "$ref": "#/components/schemas/CourseModule"
-          }
-        }
-      },
       "CompletedProgressStep": {
         "type": "object",
         "required": ["step"],
@@ -27805,43 +27734,6 @@
             "type": ["integer", "null"],
             "format": "int32",
             "description": "Percentage of this chapter's points needed to open the chapters after it (or to lock it),\nin place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement."
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
-      "DatabaseOrganization": {
-        "type": "object",
-        "required": ["id", "slug", "created_at", "updated_at", "name", "hidden"],
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "deleted_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "description": {
-            "type": ["string", "null"]
-          },
-          "hidden": {
-            "type": "boolean"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "organization_image_path": {
-            "type": ["string", "null"]
-          },
-          "slug": {
-            "type": "string"
           },
           "updated_at": {
             "type": "string",

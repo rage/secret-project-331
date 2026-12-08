@@ -206,7 +206,6 @@ import {
   getCourseLanguageVersions,
   getCourseLinkableExams,
   getCourseLinkedExams,
-  getCourseMetadata,
   getCourseModelSolutionSettings,
   getCourseModule,
   getCourseModuleCompletion,
@@ -836,8 +835,6 @@ import type {
   GetCourseLinkableExamsResponse,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponse,
-  GetCourseMetadataData,
-  GetCourseMetadataResponse,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponse,
   GetCourseModuleCompletionData,
@@ -5053,29 +5050,6 @@ export const getCourseAudiencesOptions = (options: Options<GetCourseAudiencesDat
         throwOnError: true,
       }),
     queryKey: getCourseAudiencesQueryKey(options),
-  })
-
-export const getCourseMetadataQueryKey = (options: Options<GetCourseMetadataData>) =>
-  createQueryKey("getCourseMetadata", options)
-
-/**
- * get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.
- */
-export const getCourseMetadataOptions = (options: Options<GetCourseMetadataData>) =>
-  queryOptions<
-    GetCourseMetadataResponse,
-    DefaultError,
-    GetCourseMetadataResponse,
-    ReturnType<typeof getCourseMetadataQueryKey>
-  >({
-    queryFn: async ({ queryKey, signal }) =>
-      await getCourseMetadata({
-        ...options,
-        ...queryKey[0],
-        signal,
-        throwOnError: true,
-      }),
-    queryKey: getCourseMetadataQueryKey(options),
   })
 
 export const getCoursePrerequisitesQueryKey = (options: Options<GetCoursePrerequisitesData>) =>

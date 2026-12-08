@@ -1517,6 +1517,37 @@
         }
       }
     },
+    "/api/v0/course-material/courses/{course_id}/metadata": {
+      "get": {
+        "tags": ["course-material-courses"],
+        "summary": "GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.\n\nOpen to anyone who can view the course material, guests included.",
+        "operationId": "getCourseMaterialCourseMetadata",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public course metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCourseMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/course-material/courses/{course_id}/pages": {
       "get": {
         "tags": ["course-material-courses"],
@@ -6701,6 +6732,73 @@
           },
           "url": {
             "type": "string"
+          }
+        }
+      },
+      "PublicCourseInstanceMetadata": {
+        "type": "object",
+        "properties": {
+          "ends_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "starts_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicCourseMetadata": {
+        "type": "object",
+        "description": "The course fields behind the course page's search-engine metadata. Visible to anyone who can\nview the material, so it carries only what the page publishes and no internal fields.",
+        "required": [
+          "name",
+          "language_code",
+          "prerequisites",
+          "audiences",
+          "organization_name",
+          "instances"
+        ],
+        "properties": {
+          "audiences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "course_code": {
+            "type": ["string", "null"]
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "ects_credits": {
+            "type": ["number", "null"],
+            "format": "float"
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCourseInstanceMetadata"
+            }
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_name": {
+            "type": "string"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },

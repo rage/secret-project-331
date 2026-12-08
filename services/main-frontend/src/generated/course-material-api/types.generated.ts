@@ -1302,6 +1302,28 @@ export type PrivacyLink = {
   url: string
 }
 
+export type PublicCourseInstanceMetadata = {
+  ends_at?: string | null
+  name?: string | null
+  starts_at?: string | null
+}
+
+/**
+ * The course fields behind the course page's search-engine metadata. Visible to anyone who can
+ * view the material, so it carries only what the page publishes and no internal fields.
+ */
+export type PublicCourseMetadata = {
+  audiences: Array<string>
+  course_code?: string | null
+  description?: string | null
+  ects_credits?: number | null
+  instances: Array<PublicCourseInstanceMetadata>
+  language_code: string
+  name: string
+  organization_name: string
+  prerequisites: Array<string>
+}
+
 /**
  * A review as its receiver sees it: without the reviewer's identity, which peer review keeps
  * anonymous.
@@ -2572,6 +2594,28 @@ export type GetCourseMaterialLanguageVersionNavigationInfosResponses = {
 
 export type GetCourseMaterialLanguageVersionNavigationInfosResponse =
   GetCourseMaterialLanguageVersionNavigationInfosResponses[keyof GetCourseMaterialLanguageVersionNavigationInfosResponses]
+
+export type GetCourseMaterialCourseMetadataData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/courses/{course_id}/metadata"
+}
+
+export type GetCourseMaterialCourseMetadataResponses = {
+  /**
+   * Public course metadata
+   */
+  200: PublicCourseMetadata
+}
+
+export type GetCourseMaterialCourseMetadataResponse =
+  GetCourseMaterialCourseMetadataResponses[keyof GetCourseMaterialCourseMetadataResponses]
 
 export type GetCourseMaterialCoursePagesData = {
   body?: never

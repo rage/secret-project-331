@@ -3074,18 +3074,6 @@ export const zCourseStudentsProgressStructure = z.object({
   chapters_open_by_points: z.boolean(),
 })
 
-export const zDatabaseOrganization = z.object({
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  description: z.string().nullish(),
-  hidden: z.boolean(),
-  id: z.uuid(),
-  name: z.string(),
-  organization_image_path: z.string().nullish(),
-  slug: z.string(),
-  updated_at: z.iso.datetime(),
-})
-
 export const zDeploymentInfo = z.object({
   name: z.string(),
   ready_replicas: z
@@ -3872,15 +3860,6 @@ export const zCourseModule = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   uh_course_code: z.string().nullish(),
   updated_at: z.iso.datetime(),
-})
-
-export const zCompleteCourseMetadata = z.object({
-  course: zCourse,
-  course_audiences: z.array(zCourseAudience),
-  course_instances: z.array(zCourseInstance),
-  course_organization: zDatabaseOrganization,
-  course_prerequisites: z.array(zCoursePrerequisite),
-  default_module: zCourseModule,
 })
 
 export const zCourseAuditingData = z.object({
@@ -11394,15 +11373,6 @@ export const zGetCourseAudiencesPath = z.object({
  * Course audiences
  */
 export const zGetCourseAudiencesResponse = z.array(zCourseAudience)
-
-export const zGetCourseMetadataPath = z.object({
-  course_id: z.uuid(),
-})
-
-/**
- * Course metadata
- */
-export const zGetCourseMetadataResponse = zCompleteCourseMetadata
 
 export const zGetCoursePrerequisitesPath = z.object({
   course_id: z.uuid(),

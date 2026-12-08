@@ -34,6 +34,7 @@ import {
   getCourseMaterialCountryFromIp,
   getCourseMaterialCourse,
   getCourseMaterialCourseInstances,
+  getCourseMaterialCourseMetadata,
   getCourseMaterialCourseModuleCompletionsForUser,
   getCourseMaterialCourseModulePointsBreakdown,
   getCourseMaterialCoursePageByPath,
@@ -146,6 +147,8 @@ import type {
   GetCourseMaterialCourseData,
   GetCourseMaterialCourseInstancesData,
   GetCourseMaterialCourseInstancesResponse,
+  GetCourseMaterialCourseMetadataData,
+  GetCourseMaterialCourseMetadataResponse,
   GetCourseMaterialCourseModuleCompletionsForUserData,
   GetCourseMaterialCourseModuleCompletionsForUserResponse,
   GetCourseMaterialCourseModulePointsBreakdownData,
@@ -1347,6 +1350,34 @@ export const getCourseMaterialLanguageVersionNavigationInfosOptions = (
         throwOnError: true,
       }),
     queryKey: getCourseMaterialLanguageVersionNavigationInfosQueryKey(options),
+  })
+
+export const getCourseMaterialCourseMetadataQueryKey = (
+  options: Options<GetCourseMaterialCourseMetadataData>,
+) => createQueryKey("getCourseMaterialCourseMetadata", options)
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+ *
+ * Open to anyone who can view the course material, guests included.
+ */
+export const getCourseMaterialCourseMetadataOptions = (
+  options: Options<GetCourseMaterialCourseMetadataData>,
+) =>
+  queryOptions<
+    GetCourseMaterialCourseMetadataResponse,
+    DefaultError,
+    GetCourseMaterialCourseMetadataResponse,
+    ReturnType<typeof getCourseMaterialCourseMetadataQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseMaterialCourseMetadata({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseMaterialCourseMetadataQueryKey(options),
   })
 
 export const getCourseMaterialCoursePagesQueryKey = (

@@ -3,6 +3,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
+import { usePasteLink } from "@/hooks/usePasteLink"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
@@ -65,6 +66,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   loadingMinHeight,
 }) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste)
 
   if (!state) {
     return archiveError === null ? (
@@ -116,8 +118,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
             state.can_create_paste
               ? {
                   answerSaveStatus: answerSaveStatus(state, archiveError),
-                  createPaste,
-                  removePaste,
+                  pasteLink,
                 }
               : null
           }

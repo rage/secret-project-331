@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { PasteHelpProps } from "@/components/PasteHelp"
+import type { PasteLinkControls } from "@/hooks/usePasteLink"
 import type { SendGateStatus } from "@/util/sendGate"
 
 import type { TestRunReport } from "../hooks/useTestRun"
@@ -176,10 +177,18 @@ describe("<TestResultsContent />", () => {
     expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
   })
   describe("asking for help", () => {
-    const pasteHelp: PasteHelpProps = {
+    const controls: PasteLinkControls = {
+      link: null,
+      isBusy: false,
+      wasRemoved: false,
+      failure: null,
+      create: vi.fn(),
+      remove: vi.fn(),
+    }
+    const pasteHelp: PasteHelpProps = { answerSaveStatus: "saved", pasteLink: controls }
+    const withLink: PasteHelpProps = {
       answerSaveStatus: "saved",
-      createPaste: vi.fn(),
-      removePaste: vi.fn(),
+      pasteLink: { ...controls, link: { url: "https://courses.example/s/abc", pasteId: "abc" } },
     }
 
     it.each([
@@ -200,6 +209,19 @@ describe("<TestResultsContent />", () => {
       renderReport(FAILED_REPORT, "tests-failed", { pasteHelp, isOutdated: true })
       expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
     })
+
+    it.each([
+      ["outdated results", FAILED_REPORT, "tests-failed", true],
+      ["outdated problems", TIMED_OUT_REPORT, "timed-out", true],
+      ["passing tests", PASSED_REPORT, "open", false],
+    ] as const)(
+      "keeps a link the student made removable beside %s, without offering a new one",
+      (_, report, sendGate, isOutdated) => {
+        renderReport(report, sendGate, { pasteHelp: withLink, isOutdated })
+        expect(screen.getByRole("button", { name: "paste-remove-link" })).toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "paste-create-link" })).toBeNull()
+      },
+    )
 
     it("is not offered when the host cannot make pastes", () => {
       renderReport(FAILED_REPORT, "tests-failed")

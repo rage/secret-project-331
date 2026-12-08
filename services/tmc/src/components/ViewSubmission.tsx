@@ -2,6 +2,7 @@ import { css } from "@emotion/css"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { usePasteLink } from "@/hooks/usePasteLink"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { linesByFilepath } from "@/util/citedLines"
@@ -54,6 +55,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   removePaste,
 }) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste)
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
   const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
   const feedbackJson = state.grading?.feedback_json
@@ -121,7 +123,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
       <GradingFeedback grading={state.grading} />
       {offersHelp && (
         // oxlint-disable-next-line i18next/no-literal-string -- status name
-        <PasteHelp answerSaveStatus="saved" createPaste={createPaste} removePaste={removePaste} />
+        <PasteHelp answerSaveStatus="saved" pasteLink={pasteLink} />
       )}
     </>
   )

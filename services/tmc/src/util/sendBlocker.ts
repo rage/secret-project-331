@@ -30,8 +30,11 @@ export function archiveSendBlocker(
   return state.uploaded_archive_id === null ? "send-blocked-saving" : null
 }
 
-/** Whether the answer's archive is stored, still being stored, or failed to store. */
-export type AnswerSaveStatus = "saved" | "saving" | "failed"
+/**
+ * Whether the answer's archive is stored, still being stored, or failed to store; `load-failed`
+ * when the exercise files did not load, which no upload will follow until they do.
+ */
+export type AnswerSaveStatus = "saved" | "saving" | "failed" | "load-failed"
 
 /** How far storing the answer's archive has got; a paste made before it is stored would miss it. */
 export function answerSaveStatus(
@@ -40,6 +43,9 @@ export function answerSaveStatus(
 ): AnswerSaveStatus {
   if (state.uploaded_archive_id !== null) {
     return "saved"
+  }
+  if (archiveError === "load") {
+    return "load-failed"
   }
   return archiveError === "save" ? "failed" : "saving"
 }

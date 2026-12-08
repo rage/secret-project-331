@@ -100,6 +100,10 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
   )
 
   const helpLink = pasteHelp !== null && <PasteHelp {...pasteHelp} />
+  /** Where no new link is offered, one the student made stays removable. */
+  const existingLinkHelp = pasteHelp?.pasteLink.link && (
+    <PasteHelp {...pasteHelp} canCreate={false} />
+  )
 
   if (report.results === null) {
     const { problem } = report
@@ -115,6 +119,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
           >
             <p>{t(testProblemMessageKey(problem))}</p>
           </Disclosure>
+          {existingLinkHelp}
         </>
       )
     }
@@ -171,6 +176,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         >
           <TestResultList results={results} />
         </Disclosure>
+        {existingLinkHelp}
       </>
     )
   }
@@ -191,6 +197,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         >
           <TestResultList results={results} />
         </Disclosure>
+        {existingLinkHelp}
       </>
     )
   }

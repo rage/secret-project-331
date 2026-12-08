@@ -1,12 +1,12 @@
 import { css } from "@emotion/css"
-import React, { useState } from "react"
+import React from "react"
 import { useTranslation } from "react-i18next"
 
+import type { PasteLinkControls } from "@/hooks/usePasteLink"
 import { Button } from "@/shared-module/components/components/Button"
 import { CopyButton } from "@/shared-module/components/components/CopyButton"
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
-import { PasteError, type PasteLink } from "@/util/paste"
 import type { AnswerSaveStatus } from "@/util/sendBlocker"
 
 import { infoboxParagraphCss, stateHintCss } from "./AnswerBrowserExercise/styles"
@@ -50,76 +50,38 @@ const linkCss = css`
 export interface PasteHelpProps {
   /** Until the latest answer is stored, a paste would miss it. */
   answerSaveStatus: AnswerSaveStatus
-  createPaste: () => Promise<PasteLink>
-  removePaste: (pasteId: string) => Promise<void>
+  pasteLink: PasteLinkControls
+  /** False where a new link would not match what is on screen; an existing link stays removable. */
+  canCreate?: boolean
 }
 
-/** Why the last attempt failed, as the host worded it; empty when it gave no reason. */
-interface Failure {
-  /** Which action failed, which decides the heading. */
-  action: "create" | "remove"
-  reason: string
-  retryAfterSeconds: number | null
-}
-
-function failureOf(action: Failure["action"], error: unknown): Failure {
-  return {
-    action,
-    reason: error instanceof Error ? error.message : "",
-    retryAfterSeconds: error instanceof PasteError ? error.retryAfterSeconds : null,
-  }
-}
+const UNSAVED_REASON_KEYS = {
+  saving: "paste-saving-code",
+  failed: "paste-save-failed",
+  "load-failed": "paste-load-failed",
+} as const satisfies Record<Exclude<AnswerSaveStatus, "saved">, string>
 
 /**
  * "Need help?" for an answer that did not pass: makes a link the student can share with course
  * staff, and removes it again.
  */
-const PasteHelp: React.FC<PasteHelpProps> = ({ answerSaveStatus, createPaste, removePaste }) => {
+const PasteHelp: React.FC<PasteHelpProps> = ({
+  answerSaveStatus,
+  pasteLink: { link, isBusy, wasRemoved, failure, create, remove },
+  canCreate = true,
+}) => {
   const { t } = useTranslation()
   const isAnswerSaved = answerSaveStatus === "saved"
-  const unsavedReason = t(answerSaveStatus === "failed" ? "paste-save-failed" : "paste-saving-code")
-  const [isBusy, setIsBusy] = useState(false)
-  const [link, setLink] = useState<PasteLink | null>(null)
-  const [wasRemoved, setWasRemoved] = useState(false)
-  const [failure, setFailure] = useState<Failure | null>(null)
-
-  const create = async () => {
-    if (!isAnswerSaved) {
-      return
-    }
-    setIsBusy(true)
-    setFailure(null)
-    setWasRemoved(false)
-    try {
-      setLink(await createPaste())
-    } catch (error) {
-      // oxlint-disable-next-line i18next/no-literal-string -- action name
-      setFailure(failureOf("create", error))
-    } finally {
-      setIsBusy(false)
-    }
-  }
-
-  const remove = async () => {
-    if (link === null) {
-      return
-    }
-    setIsBusy(true)
-    setFailure(null)
-    try {
-      await removePaste(link.pasteId)
-      setLink(null)
-      setWasRemoved(true)
-    } catch (error) {
-      // oxlint-disable-next-line i18next/no-literal-string -- action name
-      setFailure(failureOf("remove", error))
-    } finally {
-      setIsBusy(false)
-    }
-  }
+  const unsavedReason = isAnswerSaved ? "" : t(UNSAVED_REASON_KEYS[answerSaveStatus])
+  const showsCreate = canCreate && link === null
 
   return (
-    <Disclosure className={rootCss} variant="plain" title={t("need-help")}>
+    <Disclosure
+      className={rootCss}
+      variant="plain"
+      title={t("need-help")}
+      defaultExpanded={link !== null}
+    >
       <div className={boxCss}>
         <p className={titleCss}>{t("paste-title")}</p>
         <p className={descriptionCss}>{t("paste-description")}</p>
@@ -128,19 +90,23 @@ const PasteHelp: React.FC<PasteHelpProps> = ({ answerSaveStatus, createPaste, re
             {t("paste-link-removed")}
           </p>
         )}
-        {link === null && (
+        {showsCreate && (
           <Button
             variant="secondary"
             size="medium"
             isLoading={isBusy}
             loadingLabel={t("paste-creating-link")}
             disabledReason={isAnswerSaved ? undefined : unsavedReason}
-            onPress={() => void create()}
+            onPress={() => {
+              if (isAnswerSaved) {
+                void create()
+              }
+            }}
           >
             {t("paste-create-link")}
           </Button>
         )}
-        {!isAnswerSaved && link === null && <p className={stateHintCss}>{unsavedReason}</p>}
+        {!isAnswerSaved && showsCreate && <p className={stateHintCss}>{unsavedReason}</p>}
         {failure !== null && (
           // oxlint-disable-next-line i18next/no-literal-string -- tone name
           <Infobox tone="warning" announce className={linkRowCss}>

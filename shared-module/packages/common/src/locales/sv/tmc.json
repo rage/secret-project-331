@@ -136,7 +136,7 @@
   "vscode-step-install": "Installera Visual Studio Code och <a>TestMyCode-tillägget</a> för det.",
   "vscode-step-open": "Öppna den här kursen och den här uppgiften i tillägget.",
   "vscode-step-send": "När ditt svar är klart, skicka det i tillägget.",
-  "vscode-step-sign-in": "Logga in i tillägget med ditt courses.mooc.fi-konto.",
+  "vscode-step-sign-in": "Logga in i tillägget med ditt MOOC.fi-konto.",
   "vscode-try-again-note": "Knappen Försök igen tar dig tillbaka till uppgiftens instruktioner. Du skickar ett nytt svar från Visual Studio Code, och resultatet visas på den här sidan när du uppdaterar sidan.",
   "waiting-for-content": "Övningen laddas…",
   "waiting-for-input": "Programmet väntar på indata",

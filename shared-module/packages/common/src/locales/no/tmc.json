@@ -136,7 +136,7 @@
   "vscode-step-install": "Installer Visual Studio Code og <a>TestMyCode-utvidelsen</a> for det.",
   "vscode-step-open": "Åpne dette kurset og denne oppgaven i utvidelsen.",
   "vscode-step-send": "Når svaret ditt er ferdig, send det inn i utvidelsen.",
-  "vscode-step-sign-in": "Logg inn i utvidelsen med courses.mooc.fi-kontoen din.",
+  "vscode-step-sign-in": "Logg inn i utvidelsen med MOOC.fi-kontoen din.",
   "vscode-try-again-note": "Knappen Prøv igjen tar deg tilbake til oppgaveinstruksjonene. Du sender inn et nytt svar fra Visual Studio Code, og resultatet vises på denne siden når du oppdaterer siden.",
   "waiting-for-content": "Laster inn oppgaven…",
   "waiting-for-input": "Programmet venter på inndata",

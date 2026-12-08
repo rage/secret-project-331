@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nINSERT INTO exercise_slide_submission_shares (\n    exercise_slide_submission_id,\n    created_by,\n    shared_answer_passed\n  )\nVALUES ($1, $2, $3)\nRETURNING *\n        ",
+  "query": "\nINSERT INTO exercise_slide_submission_shares (\n    exercise_slide_submission_id,\n    created_by,\n    shared_answer_passed,\n    created_at\n  )\nVALUES ($1, $2, $3, clock_timestamp())\nRETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -110,5 +110,5 @@
       false
     ]
   },
-  "hash": "7c90e444d4ac0f2c11b9fa407498b59b3fab923a58a7f5affa228347ec651cdd"
+  "hash": "96c9f28e5fa75ff69535548d06500fea9fbdf2da49197a7358b7e6d5e04403c6"
 }

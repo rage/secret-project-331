@@ -39,15 +39,18 @@ pub async fn insert(
     created_by: Uuid,
     shared_answer_passed: bool,
 ) -> ModelResult<ExerciseSlideSubmissionShare> {
+    // clock_timestamp(), not now(): the rate limit is checked after the transaction waited on a
+    // lock, and a transaction-start time would age the new share by that wait.
     let row = sqlx::query_as!(
         ExerciseSlideSubmissionShare,
         r#"
 INSERT INTO exercise_slide_submission_shares (
     exercise_slide_submission_id,
     created_by,
-    shared_answer_passed
+    shared_answer_passed,
+    created_at
   )
-VALUES ($1, $2, $3)
+VALUES ($1, $2, $3, clock_timestamp())
 RETURNING *
         "#,
         exercise_slide_submission_id,
@@ -66,15 +69,17 @@ pub async fn insert_for_snapshot(
     created_by: Uuid,
     shared_answer_passed: bool,
 ) -> ModelResult<ExerciseSlideSubmissionShare> {
+    // clock_timestamp(), not now(): see `insert`.
     let row = sqlx::query_as!(
         ExerciseSlideSubmissionShare,
         r#"
 INSERT INTO exercise_slide_submission_shares (
     exercise_answer_snapshot_id,
     created_by,
-    shared_answer_passed
+    shared_answer_passed,
+    created_at
   )
-VALUES ($1, $2, $3)
+VALUES ($1, $2, $3, clock_timestamp())
 RETURNING *
         "#,
         exercise_answer_snapshot_id,
@@ -185,7 +190,6 @@ WHERE s.created_by = $1
   AND s.deleted_at IS NULL
   AND ess.deleted_at IS NULL
   AND eas.deleted_at IS NULL
-  AND e.deleted_at IS NULL
 ORDER BY s.created_at DESC,
   s.id DESC
         "#,
@@ -417,6 +421,32 @@ mod test {
             .await
             .unwrap();
         assert!(get_by_id(tx.as_mut(), share.id).await.is_err());
+        tx.rollback().await;
+    }
+
+    /// Deleting the exercise leaves its links open, so the sharer must still be able to remove them.
+    #[tokio::test]
+    async fn links_to_a_deleted_exercise_stay_listed_for_removal() {
+        insert_data!(:tx, user:user_id, :org, course:course_id, instance:_instance, course_module:_cm, chapter:_chapter, page:page_id, exercise:exercise_id, slide:slide_id, task:_task);
+        let submission_id =
+            insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
+        let share = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
+
+        crate::exercises::delete_exercises_by_page_id(tx.as_mut(), page_id)
+            .await
+            .unwrap();
+        assert_eq!(get_by_id(tx.as_mut(), share.id).await.unwrap().id, share.id);
+        assert_eq!(
+            list_by_creator(tx.as_mut(), user_id)
+                .await
+                .unwrap()
+                .iter()
+                .map(|s| s.share_id)
+                .collect::<Vec<_>>(),
+            vec![share.id]
+        );
         tx.rollback().await;
     }
 

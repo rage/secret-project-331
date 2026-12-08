@@ -92,6 +92,7 @@ pub async fn insert(
     task_answers: &[SnapshotTaskAnswer],
 ) -> ModelResult<ExerciseAnswerSnapshot> {
     let mut tx = conn.begin().await?;
+    // clock_timestamp(), not now(): see `exercise_slide_submission_shares::insert`.
     let res = sqlx::query_as!(
         ExerciseAnswerSnapshot,
         r#"
@@ -100,9 +101,10 @@ INSERT INTO exercise_answer_snapshots (
     course_id,
     exercise_id,
     exercise_slide_id,
-    purpose
+    purpose,
+    created_at
   )
-VALUES ($1, $2, $3, $4, $5)
+VALUES ($1, $2, $3, $4, $5, clock_timestamp())
 RETURNING *
 "#,
         snapshot.user_id,
@@ -495,7 +497,12 @@ pub async fn get_shared_view_tasks(
         .into_iter()
         .map(|task| (task.id, task))
         .collect();
-    let mut slugs: Vec<String> = tasks.values().map(|t| t.exercise_type.clone()).collect();
+    // Only the answered tasks: another task's unreachable service must not break the view.
+    let mut slugs: Vec<String> = task_rows
+        .iter()
+        .filter_map(|row| tasks.get(&row.exercise_task_id))
+        .map(|t| t.exercise_type.clone())
+        .collect();
     slugs.sort();
     slugs.dedup();
     let services = crate::exercise_service_info::get_selected_exercise_services_by_type(

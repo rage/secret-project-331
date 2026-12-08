@@ -49,10 +49,56 @@ const unavailableStyles = css`
   line-height: 1.55;
 `
 
+const placeholderHeaderStyles = css`
+  height: 82px;
+  background: ${baseTheme.colors.green[300]};
+  opacity: 0.45;
+`
+
+const placeholderBodyStyles = css`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+`
+
+const placeholderBlockStyles = css`
+  border-radius: 6px;
+  background: var(--query-skeleton-block-light);
+`
+
+const placeholderBubbleStyles = css`
+  width: 78%;
+  height: 64px;
+  border-radius: 10px;
+`
+
+const placeholderLineStyles = css`
+  height: 14px;
+`
+
+/** Static outline of the chat while its status loads. */
+function AssistantPlaceholder() {
+  const { t } = useTranslation("shared-module")
+  return (
+    <div role="status" aria-live="polite" aria-busy="true" aria-label={t("spinner.loading")}>
+      <div className={placeholderHeaderStyles} />
+      <div className={placeholderBodyStyles}>
+        <div className={cx(placeholderBlockStyles, placeholderBubbleStyles)} />
+        <div className={cx(placeholderBlockStyles, placeholderLineStyles, css({ width: "65%" }))} />
+        <div className={cx(placeholderBlockStyles, placeholderLineStyles, css({ width: "45%" }))} />
+      </div>
+    </div>
+  )
+}
+
 /** What every executed plan proposal sends the browser. */
 const executedProposalSchema = z.object({ plan_details: zCourseDesignerPlanDetails })
 
-const AssistantStatusContext = createContext<CourseDesignerAssistantStatus | undefined>(undefined)
+const AssistantStatusContext = createContext<{
+  status: CourseDesignerAssistantStatus | undefined
+  isPending: boolean
+}>({ status: undefined, isPending: false })
 
 /**
  * Holds the course design assistant's chat for a plan, so the conversation survives switching
@@ -89,8 +135,12 @@ export function CoursePlanAssistantProvider({
   )
 
   const status = statusQuery.data
+  const statusContext = useMemo(
+    () => ({ status, isPending: statusQuery.isPending }),
+    [status, statusQuery.isPending],
+  )
   return (
-    <AssistantStatusContext value={status}>
+    <AssistantStatusContext value={statusContext}>
       {status?.available ? (
         // The key starts a fresh chat state when moving to another plan.
         <ChatbotChat
@@ -112,7 +162,7 @@ export function CoursePlanAssistantProvider({
 /** The assistant's reserved, always visible area; must be inside `CoursePlanAssistantProvider`. */
 export function CoursePlanAssistantPanel({ className }: { className?: string }) {
   const { t } = useTranslation()
-  const status = useContext(AssistantStatusContext)
+  const { status, isPending } = useContext(AssistantStatusContext)
 
   return (
     <section className={cx(panelStyles, className)} aria-label={t("course-plans-assistant-name")}>
@@ -124,6 +174,8 @@ export function CoursePlanAssistantPanel({ className }: { className?: string }) 
           )}
           <ChatbotChatBody />
         </>
+      ) : isPending ? (
+        <AssistantPlaceholder />
       ) : (
         status && <p className={unavailableStyles}>{t("course-plans-assistant-unavailable")}</p>
       )}

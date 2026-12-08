@@ -6,8 +6,13 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { baseTheme } from "@/shared-module/common/styles"
+import { formatConjunctionList } from "@/utils/listFormat"
 
 import { ITEM_FIELD_LABEL_KEYS, labelKeyOf, VALUE_LABEL_KEYS } from "./proposalLabels"
+import type { ListItemDiff } from "./proposalListDiff"
+
+/** Above this many unchanged items, the bubble gives their count instead of their names. */
+const MAX_NAMED_UNCHANGED_ITEMS = 3
 
 const emptyStyle = css`
   color: ${baseTheme.colors.gray[500]};
@@ -53,6 +58,35 @@ const versionValueStyle = css`
 
 const proposedValueStyle = css`
   font-weight: 500;
+`
+
+const listItemStyle = css`
+  margin: 0.25rem 0;
+  padding: 0.35rem 0 0.35rem 0.6rem;
+  border-left: 2px solid ${baseTheme.colors.gray[300]};
+`
+
+const addedListItemStyle = css`
+  border-left-color: ${baseTheme.colors.green[500]};
+`
+
+const removedListItemStyle = css`
+  border-left-color: ${baseTheme.colors.crimson[300]};
+`
+
+const listItemHeadingStyle = css`
+  margin: 0 0 0.15rem;
+  font-weight: 500;
+`
+
+const removedValueStyle = css`
+  text-decoration: line-through;
+`
+
+const unchangedItemsStyle = css`
+  margin: 0.2rem 0 0;
+  color: ${baseTheme.colors.gray[600]};
+  font-size: 0.85rem;
 `
 
 /** Shows an empty value as such instead of as nothing. */
@@ -126,22 +160,119 @@ export const JsonValue: React.FC<{ value: unknown }> = ({ value }) => {
   return <span>{String(value)}</span>
 }
 
+const Versions: React.FC<{ current: React.ReactNode; proposed: React.ReactNode }> = ({
+  current,
+  proposed,
+}) => {
+  const { t } = useTranslation()
+  return (
+    <dl className={versionsStyle}>
+      <dt className={versionTermStyle}>{t("course-plans-assistant-current")}</dt>
+      <dd className={versionValueStyle}>{current}</dd>
+      <dt className={versionTermStyle}>{t("course-plans-assistant-proposed")}</dt>
+      <dd className={cx(versionValueStyle, proposedValueStyle)}>{proposed}</dd>
+    </dl>
+  )
+}
+
 /** One changed field: its name, then its value now and as proposed. */
 export const ProposedChange: React.FC<{
   label: string
   current: React.ReactNode
   proposed: React.ReactNode
-}> = ({ label, current, proposed }) => {
+}> = ({ label, current, proposed }) => (
+  <div className={changeStyle}>
+    <p className={changeLabelStyle}>{label}</p>
+    <Versions current={current} proposed={proposed} />
+  </div>
+)
+
+const ListItemChange: React.FC<{
+  diff: Exclude<ListItemDiff, { kind: "same" }>
+  itemLabel: (number: number) => string
+}> = ({ diff, itemLabel }) => {
   const { t } = useTranslation()
+  const item = itemLabel(diff.number)
+  switch (diff.kind) {
+    case "changed":
+      return (
+        <div className={listItemStyle}>
+          <p className={listItemHeadingStyle}>
+            {t("course-plans-assistant-list-item-changed", { item })}
+          </p>
+          <Versions
+            current={<JsonValue value={diff.current} />}
+            proposed={<JsonValue value={diff.proposed} />}
+          />
+        </div>
+      )
+    case "moved":
+      return (
+        <div className={listItemStyle}>
+          <p className={listItemHeadingStyle}>
+            {t("course-plans-assistant-list-item-moved", {
+              item,
+              previous: itemLabel(diff.previousNumber),
+            })}
+          </p>
+        </div>
+      )
+    case "added":
+      return (
+        <div className={cx(listItemStyle, addedListItemStyle)}>
+          <p className={listItemHeadingStyle}>
+            {t("course-plans-assistant-list-item-added", { item })}
+          </p>
+          <div className={proposedValueStyle}>
+            <JsonValue value={diff.proposed} />
+          </div>
+        </div>
+      )
+    case "removed":
+      return (
+        <div className={cx(listItemStyle, removedListItemStyle)}>
+          <p className={listItemHeadingStyle}>
+            {t("course-plans-assistant-list-item-removed", { item })}
+          </p>
+          <div className={removedValueStyle}>
+            <JsonValue value={diff.current} />
+          </div>
+        </div>
+      )
+  }
+}
+
+/**
+ * A changed list field: only the items that change, each named by its number, then which items
+ * stay the same. `itemLabel` names item `number` (1-based).
+ */
+export const ProposedListChange: React.FC<{
+  label: string
+  diffs: ListItemDiff[]
+  itemLabel: (number: number) => string
+}> = ({ label, diffs, itemLabel }) => {
+  const { t, i18n } = useTranslation()
+  const unchanged = diffs.filter((diff) => diff.kind === "same")
+  const changes = diffs.filter((diff) => diff.kind !== "same")
   return (
     <div className={changeStyle}>
       <p className={changeLabelStyle}>{label}</p>
-      <dl className={versionsStyle}>
-        <dt className={versionTermStyle}>{t("course-plans-assistant-current")}</dt>
-        <dd className={versionValueStyle}>{current}</dd>
-        <dt className={versionTermStyle}>{t("course-plans-assistant-proposed")}</dt>
-        <dd className={cx(versionValueStyle, proposedValueStyle)}>{proposed}</dd>
-      </dl>
+      {changes.map((diff) => (
+        <ListItemChange key={`${diff.kind}-${diff.number}`} diff={diff} itemLabel={itemLabel} />
+      ))}
+      {unchanged.length > 0 && (
+        <p className={unchangedItemsStyle}>
+          {unchanged.length > MAX_NAMED_UNCHANGED_ITEMS
+            ? t("course-plans-assistant-list-items-unchanged-count", { count: unchanged.length })
+            : t("course-plans-assistant-list-items-unchanged", {
+                count: unchanged.length,
+                items: formatConjunctionList(
+                  i18n.language,
+                  unchanged.map((diff) => itemLabel(diff.number)),
+                ),
+              })}
+        </p>
+      )}
     </div>
   )
 }

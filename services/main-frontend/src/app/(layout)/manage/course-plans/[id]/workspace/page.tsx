@@ -135,9 +135,8 @@ const workspaceGridStyles = css`
       minmax(34rem, 2.1fr);
     grid-template-areas:
       "header header"
-      "tasks instructions"
-      "tasks workspace"
-      "chatbot workspace";
+      "rail instructions"
+      "rail workspace";
     gap: 1.75rem;
   }
 
@@ -147,9 +146,8 @@ const workspaceGridStyles = css`
       minmax(40rem, 2.1fr);
     grid-template-areas:
       "header header"
-      "tasks instructions"
-      "tasks workspace"
-      "chatbot workspace";
+      "rail instructions"
+      "rail workspace";
     gap: 2rem;
   }
 
@@ -198,13 +196,74 @@ const chatbotAreaStyles = css`
   grid-area: chatbot;
 `
 
+const STICKY_TOP = "1rem"
+const stickyPaneHeight = `calc(100vh - 2 * ${STICKY_TOP})`
+
+/** Pins a pane to the viewport while the main column scrolls; it scrolls its own overflow. */
+const stickyPaneStyles = `
+  position: sticky;
+  top: ${STICKY_TOP};
+  align-self: start;
+  height: ${stickyPaneHeight};
+`
+
 /** Keeps the chat usable beside long forms: its own scroll area, pinned while the page scrolls. */
 const chatbotPanelStyles = css`
   height: min(80vh, 56rem);
 
   ${respondToOrLarger.xl} {
     position: sticky;
-    top: 1rem;
+    top: ${STICKY_TOP};
+  }
+`
+
+/**
+ * Tasks and chat stacked in one pinned column on two-column layouts. On one and three columns the
+ * rail dissolves and both panes take their own grid areas.
+ */
+const railStyles = css`
+  display: contents;
+
+  ${respondToOrLarger.xl} {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    ${stickyPaneStyles}
+  }
+
+  ${respondToOrLarger.xxl} {
+    gap: 2rem;
+  }
+
+  ${respondToOrLarger.xxxxl} {
+    display: contents;
+  }
+`
+
+const railTasksStyles = css`
+  ${respondToOrLarger.xl} {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  ${respondToOrLarger.xxxxl} {
+    ${stickyPaneStyles}
+  }
+`
+
+const railChatbotStyles = css`
+  height: min(80vh, 56rem);
+
+  ${respondToOrLarger.xl} {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+  }
+
+  ${respondToOrLarger.xxxxl} {
+    ${stickyPaneStyles}
   }
 `
 
@@ -220,6 +279,10 @@ const tasksCardStyles = css`
   min-height: 80vh;
   display: flex;
   flex-direction: column;
+
+  ${respondToOrLarger.xl} {
+    min-height: 0;
+  }
 `
 
 const workspaceCardStyles = css`
@@ -727,16 +790,19 @@ function CoursePlanWorkspacePage() {
                     }
                   >
                     {viewedTab === MOOC_DESIGN_TAB ? (
-                      <div>
-                        <h2 className={currentStageTitleStyles}>
-                          {t("course-plans-mooc-design-tab")}
-                        </h2>
-                        <MoocDesignOverview
-                          planId={planId}
-                          greatMoocVision={plan.great_mooc_vision}
-                          isReadOnly={plan.status === "Archived"}
-                        />
-                      </div>
+                      <>
+                        <div>
+                          <h2 className={currentStageTitleStyles}>
+                            {t("course-plans-mooc-design-tab")}
+                          </h2>
+                          <MoocDesignOverview
+                            planId={planId}
+                            greatMoocVision={plan.great_mooc_vision}
+                            isReadOnly={plan.status === "Archived"}
+                          />
+                        </div>
+                        <CoursePlanAssistantPanel className={chatbotPanelStyles} />
+                      </>
                     ) : (
                       <>
                         <div className={headerAreaStyles}>
@@ -846,24 +912,34 @@ function CoursePlanWorkspacePage() {
                           <ul className={keyGoalsListStyles}>{keyGoalsContent}</ul>
                         </section>
 
-                        {isAwaitingCourse ? null : (
-                          <section
-                            className={`${cardStyles} ${tasksAreaStyles} ${tasksCardStyles}`}
-                            aria-label={t("course-plans-tasks-aria-label")}
-                          >
-                            <h3 className={sectionTitleStyles}>
-                              {t("course-plans-tasks-heading")}
-                            </h3>
-                            {isCourseStage && course_status ? (
-                              <CourseStatusCard status={course_status} />
-                            ) : null}
-                            {currentStageSection ?? (
-                              <p className={emptyStateStyles}>
-                                {t("course-plans-no-active-stage")}
-                              </p>
-                            )}
-                          </section>
-                        )}
+                        <div className={railStyles}>
+                          {isAwaitingCourse ? null : (
+                            <section
+                              className={cx(
+                                cardStyles,
+                                tasksAreaStyles,
+                                tasksCardStyles,
+                                railTasksStyles,
+                              )}
+                              aria-label={t("course-plans-tasks-aria-label")}
+                            >
+                              <h3 className={sectionTitleStyles}>
+                                {t("course-plans-tasks-heading")}
+                              </h3>
+                              {isCourseStage && course_status ? (
+                                <CourseStatusCard status={course_status} />
+                              ) : null}
+                              {currentStageSection ?? (
+                                <p className={emptyStateStyles}>
+                                  {t("course-plans-no-active-stage")}
+                                </p>
+                              )}
+                            </section>
+                          )}
+                          <CoursePlanAssistantPanel
+                            className={cx(chatbotAreaStyles, railChatbotStyles)}
+                          />
+                        </div>
 
                         <section
                           className={`${cardStyles} ${workspaceAreaStyles} ${workspaceCardStyles}`}
@@ -890,12 +966,6 @@ function CoursePlanWorkspacePage() {
                         </section>
                       </>
                     )}
-                    <CoursePlanAssistantPanel
-                      className={cx(
-                        chatbotPanelStyles,
-                        viewedTab !== MOOC_DESIGN_TAB && chatbotAreaStyles,
-                      )}
-                    />
                   </StageTimelineTabStrip>
                 </>
               )

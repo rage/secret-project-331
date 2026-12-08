@@ -11,7 +11,7 @@ pub struct HeadingEmailBlock {
 }
 
 impl EmailBlock for HeadingEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         let level = self
             .block
             .attributes
@@ -22,7 +22,7 @@ impl EmailBlock for HeadingEmailBlock {
         format!("<h{level}>{}</h{level}>", self.block.rich_text("content"))
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_plaintext: &str) -> String {
         self.block.rich_text_as_text("content")
     }
 

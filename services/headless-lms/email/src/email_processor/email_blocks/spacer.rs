@@ -9,14 +9,14 @@ pub struct SpacerEmailBlock {
 }
 
 impl EmailBlock for SpacerEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         let height = self.block.spacer_height_px();
         format!(
             r#"<table role="presentation" class="email-spacer" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="{height}" style="height: {height}px; font-size: {height}px; line-height: {height}px; mso-line-height-rule: exactly; padding: 0; border: 0;">&nbsp;</td></tr></table>"#
         )
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_plaintext: &str) -> String {
         String::new()
     }
 

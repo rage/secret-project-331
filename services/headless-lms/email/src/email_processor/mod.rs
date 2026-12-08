@@ -2,7 +2,20 @@
 //! plain-text parts of a message.
 pub mod email_blocks;
 
+use crate::email_processor::email_blocks::button::ButtonEmailBlock;
+use crate::email_processor::email_blocks::buttons::ButtonsEmailBlock;
+use crate::email_processor::email_blocks::callout::CalloutEmailBlock;
+use crate::email_processor::email_blocks::code::CodeEmailBlock;
 use crate::email_processor::email_blocks::heading::HeadingEmailBlock;
+use crate::email_processor::email_blocks::image::ImageEmailBlock;
+use crate::email_processor::email_blocks::list::ListEmailBlock;
+use crate::email_processor::email_blocks::list_item::ListItemEmailBlock;
+use crate::email_processor::email_blocks::one_time_code::OneTimeCodeEmailBlock;
+use crate::email_processor::email_blocks::paragraph::ParagraphEmailBlock;
+use crate::email_processor::email_blocks::quote::QuoteEmailBlock;
+use crate::email_processor::email_blocks::separator::SeparatorEmailBlock;
+use crate::email_processor::email_blocks::spacer::SpacerEmailBlock;
+use crate::email_processor::email_blocks::table::TableEmailBlock;
 use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
 use crate::email_processor::email_blocks::{EmailBlockLoadDataInput, EmailBlockType};
 use crate::email_result::EmailResult;
@@ -55,13 +68,9 @@ const RICH_TEXT_TAGS: [&str; 11] = [
     "a", "strong", "b", "em", "i", "s", "sub", "sup", "code", "kbd", "br",
 ];
 const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
-const IMAGE_SCHEMES: [&str; 2] = ["https", "http"];
 
 static RICH_TEXT_SANITIZER: Lazy<ammonia::Builder<'static>> =
     Lazy::new(|| rich_text_sanitizer(&[]));
-/// For the `value` of quotes saved before quotes held inner blocks, which is a run of `<p>`s.
-static QUOTE_VALUE_SANITIZER: Lazy<ammonia::Builder<'static>> =
-    Lazy::new(|| rich_text_sanitizer(&["p"]));
 
 static CSS_INLINER: Lazy<css_inline::CSSInliner<'static>> = Lazy::new(|| {
     // The style tags stay for the clients that read them: media queries cannot be inlined, and
@@ -79,22 +88,6 @@ const UNCHANGED_ALT_TEXT: &str = "Add alt";
 
 /// The width of the content column of the shells: 640px minus 40px padding on both sides.
 const MAX_IMAGE_WIDTH_PX: f64 = 560.0;
-
-/// Where the images the renderer links to are served from: `services/main-frontend/public/static/email`.
-/// Sent emails keep linking to these files, so they must never be renamed or removed.
-const EMAIL_ASSET_BASE_URL: &str = "https://courses.mooc.fi/static/email";
-
-const CALLOUT_BACKGROUND_COLOR: &str = "#EDF3F2";
-const CALLOUT_BORDER_COLOR: &str = "#DAE6E5";
-
-const QUOTE_BORDER_COLOR: &str = "#DAE6E5";
-const QUOTE_TEXT_COLOR: &str = "#535A66";
-
-const ONE_TIME_CODE_BACKGROUND_COLOR: &str = "#F7F8F9";
-const ONE_TIME_CODE_BORDER_COLOR: &str = "#DDDEE0";
-const ONE_TIME_CODE_TEXT_COLOR: &str = "#1A2333";
-const ONE_TIME_CODE_FONT_FAMILY: &str =
-    "SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
 /// Block types an email body may contain; must match `allowedEmailCoreBlocks` and
 /// `blockTypeMapForEmails` in the CMS. Any other type fails deserialization, so a body is never sent
@@ -421,274 +414,230 @@ fn replace_placeholders<'a>(
 }
 
 /// Renders a body into the HTML a shell's `{{CONTENT}}` is replaced with.
-pub(crate) async fn process_content_to_html(
+pub fn process_content_to_html(
     blocks: &[EmailGutenbergBlock],
-    theme: EmailTheme<'_>,
-    email_block_load_data_input: &EmailBlockLoadDataInput,
-    conn: &mut PgConnection,
-) -> anyhow::Result<String> {
-    let mut html = String::new();
-
-    for block in blocks {
-        let block_html = Box::pin(block_to_html(
-            block,
-            theme,
-            email_block_load_data_input,
-            conn,
-        ))
-        .await?;
-        html.push_str(&block_html);
-    }
-
-    Ok(html)
+    theme: EmailTheme,
+    block_rendering_data: &HashMap<Uuid, EmailBlockType>,
+) -> String {
+    blocks
+        .iter()
+        .map(|block| block_to_html(block, theme, block_rendering_data))
+        .collect()
 }
 
-// async fn get_block_rendering_data(
-//     conn: &mut PgConnection,
-//     email_block_load_data_input: &EmailBlockLoadDataInput,
-//     blocks: &[EmailGutenbergBlock],
-// ) -> HashMap<Uuid, EmailResult<EmailBlockType>> {
-//     let mut data: HashMap<Uuid, EmailResult<EmailBlockType>> = HashMap::new();
-//     for block in blocks {
-//         match block.name {
-//             EmailBlockName::Button => (),
-//             EmailBlockName::Buttons => {}
-//             EmailBlockName::Callout => {}
-//             EmailBlockName::Code => {}
-//             EmailBlockName::Heading => {
-//                 let block_data = HeadingEmailBlock::load_data(
-//                     conn,
-//                     email_block_load_data_input.clone(),
-//                     block.clone(),
-//                 )
-//                 .await
-//                 .map(|_loaded_block| EmailBlockType::HeadingEmailBlock);
-//                 data.insert(block.client_id, block_data);
-//             }
-//             EmailBlockName::Image => {}
-//             EmailBlockName::List => {}
-//             EmailBlockName::ListItem => {}
-//             EmailBlockName::OneTimeCode => {}
-//             EmailBlockName::Paragraph => {}
-//             EmailBlockName::Quote => {}
-//             EmailBlockName::Separator => {}
-//             EmailBlockName::Spacer => {}
-//             EmailBlockName::Table => {}
-//             EmailBlockName::TeacherNewsletter => {
-//                 let block_data = TeacherNewsletterEmailBlock::load_data(
-//                     conn,
-//                     email_block_load_data_input.clone(),
-//                     block.clone(),
-//                 )
-//                 .await;
-//                 data.insert(block.client_id, block_data);
-//             }
-//         }
-//     }
-//     data
-// }
-
-async fn block_to_html(
-    block: &EmailGutenbergBlock,
-    theme: EmailTheme<'_>,
-    email_block_load_data_input: &EmailBlockLoadDataInput,
+async fn get_block_rendering_data(
     conn: &mut PgConnection,
-) -> anyhow::Result<String> {
-    match block.name {
-        // Inline, not `h1 + p` in the shell: Gmail and Outlook ignore sibling selectors.
-        EmailBlockName::Paragraph if block.has_style("lead") => Ok(format!(
-            r#"<p class="email-lead" style="font-size: 18px; line-height: 28px;">{}</p>"#,
-            block.rich_text("content")
-        )),
-        EmailBlockName::Paragraph => Ok(format!("<p>{}</p>", block.rich_text("content"))),
-        EmailBlockName::Heading => {
-            let level = block
-                .attributes
-                .get("level")
-                .and_then(Value::as_u64)
-                .filter(|level| (1..=6).contains(level))
-                .unwrap_or(2);
-            Ok(format!("<h{level}>{}</h{level}>", block.rich_text("content")))
-        }
-        EmailBlockName::Image => {
-            // The width attribute is for Outlook desktop, which ignores CSS widths on images.
-            let img = match url_with_scheme(block.str_attribute("url"), &IMAGE_SCHEMES) {
-                Some(src) => {
-                    let width = block.image_width_px();
-                    format!(
-                        r#"<img src="{}" alt="{}" width="{width}" style="width: 100%; max-width: {width}px; height: auto;">"#,
-                        escape_html(src),
-                        escape_html(block.image_alt())
-                    )
-                }
-                None => String::new(),
-            };
-            let img = match url_with_scheme(block.str_attribute("href"), &LINK_SCHEMES) {
-                Some(href) if !img.is_empty() => {
-                    format!(r#"<a href="{}">{img}</a>"#, escape_html(href))
-                }
-                _ => img,
-            };
-            match block.rich_text("caption").as_str() {
-                "" => Ok(img),
-                caption => Ok(format!(
-                    r#"<div class="email-image">{img}<p class="email-image-caption">{caption}</p></div>"#
-                )),
-            }
-        }
-        EmailBlockName::List => {
-            let items = process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?;
-            if !block.is_ordered() {
-                return Ok(format!("<ul>{items}</ul>"));
-            }
-            let start = match block.attributes.get("start").and_then(Value::as_i64) {
-                Some(start) => format!(r#" start="{start}""#),
-                None => String::new(),
-            };
-            let reversed = if block.is_reversed() { " reversed" } else { "" };
-            Ok(format!("<ol{start}{reversed}>{items}</ol>"))
-        }
-        EmailBlockName::ListItem => Ok(format!(
-            "<li>{}{}</li>",
-            block.rich_text("content"),
-            process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
-        )),
-        EmailBlockName::Table => {
-            let section = |name: &str, tag: &str| {
-                let rows = block.table_rows(name);
-                if rows.is_empty() {
-                    return String::new();
-                }
-                let rows: String = rows
-                    .iter()
-                    .map(|cells| {
-                        let cells: String = cells
-                            .iter()
-                            .map(|cell| {
-                                let mut spans = String::new();
-                                if let Some(colspan) = cell.colspan {
-                                    spans.push_str(&format!(r#" colspan="{colspan}""#));
-                                }
-                                if let Some(rowspan) = cell.rowspan {
-                                    spans.push_str(&format!(r#" rowspan="{rowspan}""#));
-                                }
-                                format!(
-                                    "<{tag}{spans}>{}</{tag}>",
-                                    sanitize_rich_text(cell.content, &RICH_TEXT_SANITIZER),
-                                    tag = cell.tag
-                                )
-                            })
-                            .collect();
-                        format!("<tr>{cells}</tr>")
-                    })
-                    .collect();
-                format!("<{tag}>{rows}</{tag}>")
-            };
-            let caption = match block.rich_text("caption").as_str() {
-                "" => String::new(),
-                caption => format!("<caption>{caption}</caption>"),
-            };
-            Ok(format!(
-                "<table>{caption}{}{}{}</table>",
-                section("head", "thead"),
-                section("body", "tbody"),
-                section("foot", "tfoot")
-            ))
-        }
-        EmailBlockName::Buttons => Ok(format!(
-            r#"<div class="email-buttons">{}</div>"#,
-            process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
-        )),
-        // Outlook desktop drops padding and background on <a>, so the cell repeats them in bgcolor
-        // and `mso-padding-alt`, which only Outlook reads. The arrow is text because Gmail and
-        // Outlook drop CSS `::after`.
-        EmailBlockName::Button => {
-            let (open_tag, close_tag) =
-                match url_with_scheme(block.str_attribute("url"), &LINK_SCHEMES) {
-                    Some(url) => (format!(r#"a href="{}""#, escape_html(url)), "a"),
-                    None => ("span".to_string(), "span"),
-                };
-            Ok(format!(
-                r#"<table role="presentation" class="email-button" cellpadding="0" cellspacing="0" border="0"><tr><td class="email-button-cell" bgcolor="{background}" style="background-color: {background}; border-radius: 6px; mso-padding-alt: 14px 26px;"><{open_tag} class="email-button-link" style="display: inline-block; padding: 14px 26px; font-size: 16px; line-height: 20px; font-weight: 600; color: {text}; text-decoration: none;">{}{}</{close_tag}></td></tr></table>"#,
-                block.rich_text("text"),
-                if block.has_style("arrow") {
-                    "&nbsp;&rarr;"
-                } else {
-                    ""
-                },
-                background = escape_html(theme.button_background_color),
-                text = escape_html(theme.button_text_color),
-            ))
-        }
-        // A cell, not <blockquote>: Outlook desktop ignores padding on a blockquote, so its text would
-        // touch the bar.
-        EmailBlockName::Quote => {
-            let citation = match block.rich_text("citation").as_str() {
-                "" => String::new(),
-                citation => format!(
-                    r#"<cite style="display: block; margin: 0; font-size: 14px; font-style: normal;">{citation}</cite>"#
-                ),
-            };
-            let body = if block.inner_blocks.is_empty() {
-                sanitize_rich_text(block.str_attribute("value"), &QUOTE_VALUE_SANITIZER)
-            } else {
-                process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
-            };
-            Ok(format!(
-                r#"<table role="presentation" class="email-quote" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin: 0 0 18px;"><tr><td style="padding: 0 0 0 16px; border: 0; border-left: 4px solid {QUOTE_BORDER_COLOR}; font-size: 16px; line-height: 26px; color: {QUOTE_TEXT_COLOR};">{body}{citation}</td></tr></table>"#
-            ))
-        }
-        // Tables, not <hr> or a sized <div>: Outlook desktop ignores their borders, heights and margins.
-        EmailBlockName::Separator => Ok(r##"<table role="presentation" class="email-separator" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="1" style="height: 1px; font-size: 1px; line-height: 1px; mso-line-height-rule: exactly; border-top: 1px solid #DDDEE0;">&nbsp;</td></tr></table>"##.to_string()),
-        EmailBlockName::Spacer => {
-            let height = block.spacer_height_px();
-            Ok(format!(
-                r#"<table role="presentation" class="email-spacer" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="{height}" style="height: {height}px; font-size: {height}px; line-height: {height}px; mso-line-height-rule: exactly; padding: 0; border: 0;">&nbsp;</td></tr></table>"#
-            ))
-        }
-        EmailBlockName::Code => Ok(format!(
-            "<pre class=\"email-code\"><code>{}</code></pre>",
-            block.rich_text("content").replace("<br>", "\n")
-        )),
-        EmailBlockName::OneTimeCode => {
-            let code = block.str_attribute("code").trim();
-            if code.is_empty() {
-                return Ok(String::new());
-            }
-            // The extra left padding offsets the letter-spacing trailing the last character.
-            Ok(format!(
-                r#"<table role="presentation" class="email-one-time-code" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{ONE_TIME_CODE_BACKGROUND_COLOR}" style="width: 100%; margin: 0 0 18px; background-color: {ONE_TIME_CODE_BACKGROUND_COLOR}; border: 1px solid {ONE_TIME_CODE_BORDER_COLOR}; border-radius: 6px; border-collapse: separate;"><tr><td align="center" style="padding: 16px 16px 16px 20px; border: 0; text-align: center; font-family: {ONE_TIME_CODE_FONT_FAMILY}; font-size: 22px; line-height: 30px; mso-line-height-rule: exactly; font-weight: 600; letter-spacing: 4px; color: {ONE_TIME_CODE_TEXT_COLOR}; overflow-wrap: anywhere; word-break: break-word; user-select: all;">{}</td></tr></table>"#,
-                escape_html(code)
-            ))
-        }
-        EmailBlockName::Callout => {
-            let icon_cell = match callout_icon_file(block.str_attribute("icon")) {
-                Some(file) => format!(
-                    r#"<td class="email-callout-icon" width="24" valign="top" style="width: 24px; padding: 20px 0 20px 20px; border: 0;"><img src="{EMAIL_ASSET_BASE_URL}/{file}" width="24" height="24" alt="" style="display: block; width: 24px; height: 24px; margin: 1px 0 0; border: 0; border-radius: 0;"></td>"#
-                ),
-                None => String::new(),
-            };
-            let body_padding = if icon_cell.is_empty() {
-                "20px"
-            } else {
-                "20px 20px 20px 14px"
-            };
-            let title = match block.rich_text("title").as_str() {
-                "" => String::new(),
-                title => format!(
-                    r#"<p class="email-callout-title" style="margin: 0 0 6px;"><strong>{title}</strong></p>"#
-                ),
-            };
-            Ok(format!(
-                r#"<table role="presentation" class="email-callout" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{CALLOUT_BACKGROUND_COLOR}" style="width: 100%; background-color: {CALLOUT_BACKGROUND_COLOR}; border: 1px solid {CALLOUT_BORDER_COLOR}; border-radius: 8px; border-collapse: separate;"><tr>{icon_cell}<td class="email-callout-body" valign="top" style="padding: {body_padding}; border: 0;">{title}{}</td></tr></table>"#,
-                process_content_to_html(&block.inner_blocks, theme, email_block_load_data_input, conn).await?
-            ))
-        }
-        EmailBlockName::TeacherNewsletter => {
-            let block = TeacherNewsletterEmailBlock::load_data(conn, email_block_load_data_input.clone(), block.clone()).await?;
+    email_block_load_data_input: &EmailBlockLoadDataInput,
+    blocks: &[EmailGutenbergBlock],
+) -> EmailResult<HashMap<Uuid, EmailBlockType>> {
+    let mut data: HashMap<Uuid, EmailBlockType> = HashMap::new();
+    for block in blocks {
+        match block.name {
+            EmailBlockName::Button => {
+                let block_data = ButtonEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
 
-            Ok(block.as_html())
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::ButtonEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Buttons => {
+                let block_data = ButtonsEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::ButtonsEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Callout => {
+                let block_data = CalloutEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::CalloutEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Code => {
+                let block_data = CodeEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(block.client_id, EmailBlockType::CodeEmailBlock(block_data));
+            }
+            EmailBlockName::Heading => {
+                let block_data = HeadingEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::HeadingEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Image => {
+                let block_data = ImageEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(block.client_id, EmailBlockType::ImageEmailBlock(block_data));
+            }
+            EmailBlockName::List => {
+                let block_data = ListEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(block.client_id, EmailBlockType::ListEmailBlock(block_data));
+            }
+            EmailBlockName::ListItem => {
+                let block_data = ListItemEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::ListItemEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::OneTimeCode => {
+                let block_data = OneTimeCodeEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::OneTimeCodeEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Paragraph => {
+                let block_data = ParagraphEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::ParagraphEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Quote => {
+                let block_data = QuoteEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(block.client_id, EmailBlockType::QuoteEmailBlock(block_data));
+            }
+            EmailBlockName::Separator => {
+                let block_data = SeparatorEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::SeparatorEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Spacer => {
+                let block_data = SpacerEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::SpacerEmailBlock(block_data),
+                );
+            }
+            EmailBlockName::Table => {
+                let block_data = TableEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(block.client_id, EmailBlockType::TableEmailBlock(block_data));
+            }
+            EmailBlockName::TeacherNewsletter => {
+                let block_data = TeacherNewsletterEmailBlock::load_data(
+                    conn,
+                    email_block_load_data_input.clone(),
+                    block.clone(),
+                )
+                .await?;
+                data.insert(
+                    block.client_id,
+                    EmailBlockType::TeacherNewsletterEmailBlock(block_data),
+                );
+            }
         }
+        if !block.inner_blocks.is_empty() {
+            let inner_data = Box::pin(get_block_rendering_data(
+                conn,
+                email_block_load_data_input,
+                &block.inner_blocks,
+            ))
+            .await?;
+            data.extend(inner_data);
+        }
+    }
+
+    Ok(data)
+}
+
+fn block_to_html(
+    block: &EmailGutenbergBlock,
+    theme: EmailTheme,
+    block_rendering_data: &HashMap<Uuid, EmailBlockType>,
+) -> String {
+    let inner_html = process_content_to_html(&block.inner_blocks, theme, block_rendering_data);
+
+    let block_result = block_rendering_data.get(&block.client_id).unwrap();
+    match block_result {
+        EmailBlockType::ButtonEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ButtonsEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::CalloutEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::CodeEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::HeadingEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ImageEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ListEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ListItemEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::OneTimeCodeEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ParagraphEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::QuoteEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::SeparatorEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::SpacerEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::TableEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_html(&inner_html),
     }
 }
 
@@ -704,107 +653,41 @@ fn callout_icon_file(icon: &str) -> Option<&'static str> {
 }
 
 /// Renders a body into the plain-text part of a message. Links keep their targets in the text.
-pub fn process_content_to_plaintext(blocks: &[EmailGutenbergBlock]) -> String {
+pub fn process_content_to_plaintext(
+    blocks: &[EmailGutenbergBlock],
+    block_rendering_data: &HashMap<Uuid, EmailBlockType>,
+) -> String {
     blocks
         .iter()
-        .map(|b| block_to_plaintext(b))
+        .map(|b| block_to_plaintext(b, block_rendering_data))
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
         .join("\n\n")
 }
 
-fn block_to_plaintext(block: &EmailGutenbergBlock) -> String {
-    match block.name {
-        EmailBlockName::Paragraph | EmailBlockName::Heading => block.rich_text_as_text("content"),
-        EmailBlockName::Image => {
-            let alt = block.image_alt().replace('"', "");
-            let image =
-                url_with_scheme(block.str_attribute("url"), &IMAGE_SCHEMES).map(|url| {
-                    match (
-                        url_with_scheme(block.str_attribute("href"), &LINK_SCHEMES),
-                        alt.as_str(),
-                    ) {
-                        (Some(href), "") => href.to_string(),
-                        (Some(href), alt) => format!("{alt}: {href}"),
-                        (None, "") => format!("<{url}>"),
-                        (None, alt) => format!("\"{alt}\", <{url}>"),
-                    }
-                });
-            let caption = Some(block.rich_text_as_text("caption")).filter(|text| !text.is_empty());
-            image
-                .into_iter()
-                .chain(caption)
-                .collect::<Vec<_>>()
-                .join("\n")
-        }
-        EmailBlockName::List | EmailBlockName::ListItem => list_to_plaintext(block, 0),
-        EmailBlockName::Table => {
-            let mut lines = vec![];
-            let caption = block.rich_text_as_text("caption");
-            if !caption.is_empty() {
-                lines.push(caption);
-            }
-            for section in ["head", "body", "foot"] {
-                for cells in block.table_rows(section) {
-                    let cells: Vec<String> = cells
-                        .iter()
-                        .map(|cell| {
-                            html_to_text(&sanitize_rich_text(cell.content, &RICH_TEXT_SANITIZER))
-                        })
-                        .collect();
-                    lines.push(cells.join(" | "));
-                }
-            }
-            lines.join("\n")
-        }
-        EmailBlockName::Buttons => block
-            .inner_blocks
-            .iter()
-            .map(|b| block_to_plaintext(b))
-            .collect::<Vec<_>>()
-            .join("\n"),
-        EmailBlockName::Button => {
-            let text = block.rich_text_as_text("text");
-            match url_with_scheme(block.str_attribute("url"), &LINK_SCHEMES) {
-                Some(url) => format!("{text}: {url}"),
-                None => text,
-            }
-        }
-        EmailBlockName::Quote => {
-            let body = if block.inner_blocks.is_empty() {
-                let value =
-                    sanitize_rich_text(block.str_attribute("value"), &QUOTE_VALUE_SANITIZER);
-                html_to_text(&value.replace("</p>", "\n"))
-            } else {
-                process_content_to_plaintext(&block.inner_blocks)
-            };
-            let mut lines: Vec<String> = body
-                .lines()
-                .map(|line| format!("> {line}").trim_end().to_string())
-                .collect();
-            let citation = block.rich_text_as_text("citation");
-            if !citation.is_empty() {
-                lines.push(format!("— {citation}"));
-            }
-            lines.join("\n")
-        }
-        EmailBlockName::Separator => "---".to_string(),
-        EmailBlockName::Spacer => String::new(),
-        EmailBlockName::Code => html_to_preformatted_text(&block.rich_text("content"))
-            .lines()
-            .map(|line| format!("    {line}").trim_end().to_string())
-            .collect::<Vec<_>>()
-            .join("\n"),
-        EmailBlockName::OneTimeCode => block.str_attribute("code").trim().to_string(),
-        EmailBlockName::Callout => [
-            block.rich_text_as_text("title"),
-            process_content_to_plaintext(&block.inner_blocks),
-        ]
-        .into_iter()
-        .filter(|text| !text.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n"),
-        EmailBlockName::TeacherNewsletter => String::new(),
+fn block_to_plaintext(
+    block: &EmailGutenbergBlock,
+    block_rendering_data: &HashMap<Uuid, EmailBlockType>,
+) -> String {
+    let inner_plaintext = process_content_to_plaintext(&block.inner_blocks, block_rendering_data);
+
+    let block_result = block_rendering_data.get(&block.client_id).unwrap();
+    match block_result {
+        EmailBlockType::ButtonEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::ButtonsEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::CalloutEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::CodeEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::HeadingEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::ImageEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::ListEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::ListItemEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::OneTimeCodeEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::ParagraphEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::QuoteEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::SeparatorEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::SpacerEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::TableEmailBlock(b) => b.as_plaintext(&inner_plaintext),
+        EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_plaintext(&inner_plaintext),
     }
 }
 
@@ -945,16 +828,14 @@ pub async fn render_email(
     let subject =
         fill_placeholders_in_text(subject, replacements, false, &mut unfilled_placeholders)
             .into_owned();
+
+    let block_rendering_data =
+        get_block_rendering_data(conn, &email_block_load_data_input, &body).await?;
+
     let html = wrap_in_layout(
         layout_html,
         &EmailLayoutFields {
-            content_html: &process_content_to_html(
-                &body,
-                theme,
-                &email_block_load_data_input,
-                conn,
-            )
-            .await?,
+            content_html: &process_content_to_html(&body, theme, &block_rendering_data),
             subject: &subject,
             preheader: &preheader(&body),
             language,
@@ -962,7 +843,7 @@ pub async fn render_email(
     );
     Ok(RenderedEmail {
         html: inline_css(html),
-        plain_text: process_content_to_plaintext(&body),
+        plain_text: process_content_to_plaintext(&body, &block_rendering_data),
         subject,
         unfilled_placeholders,
     })
@@ -1002,8 +883,6 @@ pub fn layout_warnings(layout_html: &str) -> Vec<String> {
 
 #[cfg(test)]
 mod email_processor_tests {
-    use headless_lms_models::insert_data;
-    use headless_lms_models::test_helper::Conn;
     use models::email_layouts::DEFAULT_EMAIL_THEME;
     use pretty_assertions::assert_eq;
     use serde_json::json;
@@ -1028,144 +907,127 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_paragraph_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(json!([paragraph("testi paragraph.")]));
-        assert_eq!("testi paragraph.", process_content_to_plaintext(&input));
+        assert_eq!(
+            "testi paragraph.",
+            process_content_to_plaintext(&input, &block_rendering_data)
+        );
     }
 
     #[test]
     fn it_converts_paragraph_wrapped_in_tags_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(json!([paragraph(
             "<strong><em>testi paragraph.</em></strong>"
         )]));
-        assert_eq!("testi paragraph.", process_content_to_plaintext(&input));
+        assert_eq!(
+            "testi paragraph.",
+            process_content_to_plaintext(&input, &block_rendering_data)
+        );
     }
 
     #[test]
     fn it_converts_heading_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(
             json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 2 } }]),
         );
-        assert_eq!("Email heading", process_content_to_plaintext(&input));
+        assert_eq!(
+            "Email heading",
+            process_content_to_plaintext(&input, &block_rendering_data)
+        );
     }
 
     #[test]
     fn it_converts_image_containing_double_quotes_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(
             json!([{ "name": "core/image", "attributes": { "alt": r#""Alternative title""#, "url": "https://example.com/a.png" } }]),
         );
         assert_eq!(
             "\"Alternative title\", <https://example.com/a.png>",
-            process_content_to_plaintext(&input)
+            process_content_to_plaintext(&input, &block_rendering_data)
         );
     }
 
     #[test]
     fn it_converts_unordered_list_containing_other_tags_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(json!([list(
             false,
             &["<code>1</code>", "<kbd>2</kbd>", "3"]
         )]));
-        assert_eq!("* 1\n* 2\n* 3", process_content_to_plaintext(&input));
+        assert_eq!(
+            "* 1\n* 2\n* 3",
+            process_content_to_plaintext(&input, &block_rendering_data)
+        );
     }
 
     #[test]
     fn it_converts_ordered_list_correctly_to_plain_text() {
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(json!([list(true, &["first", "second", "third"])]));
         assert_eq!(
             "1. first\n2. second\n3. third",
-            process_content_to_plaintext(&input)
+            process_content_to_plaintext(&input, &block_rendering_data)
         );
     }
 
     #[tokio::test]
     async fn it_converts_paragraph_correctly_to_html() {
-        let email_block_load_data_input = EmailBlockLoadDataInput {
-            email_delivery_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-        };
+        let block_rendering_data = HashMap::new();
 
-        insert_data!(:tx);
         let input = blocks(json!([paragraph("testi paragraph.")]));
         assert_eq!(
             "<p>testi paragraph.</p>",
-            process_content_to_html(
-                &input,
-                DEFAULT_EMAIL_THEME,
-                &email_block_load_data_input,
-                tx.as_mut() as &mut PgConnection
-            )
-            .await
-            .unwrap()
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
         );
     }
 
     #[tokio::test]
     async fn it_converts_heading_correctly_to_html() {
-        let email_block_load_data_input = EmailBlockLoadDataInput {
-            email_delivery_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-        };
-        insert_data!(:tx);
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(
             json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 3 } }]),
         );
         assert_eq!(
             "<h3>Email heading</h3>",
-            process_content_to_html(
-                &input,
-                DEFAULT_EMAIL_THEME,
-                &email_block_load_data_input,
-                tx.as_mut() as &mut PgConnection
-            )
-            .await
-            .unwrap()
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
         );
     }
 
     #[tokio::test]
     async fn it_converts_image_correctly_to_html() {
-        let email_block_load_data_input = EmailBlockLoadDataInput {
-            email_delivery_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-        };
-        insert_data!(:tx);
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(
             json!([{ "name": "core/image", "attributes": { "alt": "A \"title\"", "url": "https://example.com/a.png" } }]),
         );
         assert_eq!(
             r#"<img src="https://example.com/a.png" alt="A &quot;title&quot;" width="560" style="width: 100%; max-width: 560px; height: auto;">"#,
-            process_content_to_html(
-                &input,
-                DEFAULT_EMAIL_THEME,
-                &email_block_load_data_input,
-                tx.as_mut() as &mut PgConnection
-            )
-            .await
-            .unwrap()
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
         );
     }
 
     #[tokio::test]
     async fn it_converts_lists_correctly_to_html() {
-        let email_block_load_data_input = EmailBlockLoadDataInput {
-            email_delivery_id: Uuid::nil(),
-            user_id: Uuid::nil(),
-        };
-        insert_data!(:tx);
+        let block_rendering_data = HashMap::new();
+
         let input = blocks(json!([
             list(false, &["<code>1</code>", "2"]),
             list(true, &["first", "second"])
         ]));
         assert_eq!(
             "<ul><li><code>1</code></li><li>2</li></ul><ol><li>first</li><li>second</li></ol>",
-            process_content_to_html(
-                &input,
-                DEFAULT_EMAIL_THEME,
-                &email_block_load_data_input,
-                tx.as_mut() as &mut PgConnection
-            )
-            .await
-            .unwrap()
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
         );
     }
 }

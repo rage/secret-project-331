@@ -9,14 +9,14 @@ pub struct CodeEmailBlock {
 }
 
 impl EmailBlock for CodeEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         format!(
             "<pre class=\"email-code\"><code>{}</code></pre>",
             self.block.rich_text("content").replace("<br>", "\n")
         )
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_plaintext: &str) -> String {
         html_to_preformatted_text(&self.block.rich_text("content"))
             .lines()
             .map(|line| format!("    {line}").trim_end().to_string())

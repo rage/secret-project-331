@@ -17,7 +17,7 @@ const ONE_TIME_CODE_FONT_FAMILY: &str =
     "SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'Courier New', monospace";
 
 impl EmailBlock for OneTimeCodeEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         let code = self.block.str_attribute("code").trim();
         if code.is_empty() {
             return String::new();
@@ -29,7 +29,7 @@ impl EmailBlock for OneTimeCodeEmailBlock {
         )
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_text: &str) -> String {
         self.block.str_attribute("code").trim().to_string()
     }
 

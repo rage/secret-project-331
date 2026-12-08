@@ -9,7 +9,7 @@ use models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_b
 use models::teacher_newsletter_items::{TeacherNewsletterItem, get_newsletter_items};
 
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct TeacherNewsletterEmailBlock {
+pub struct TeacherNewsletterEmailBlock {
     pub newsletter_items: Vec<TeacherNewsletterItem>,
 }
 
@@ -82,7 +82,7 @@ impl TeacherNewsletterEmailBlock {
 }
 
 impl EmailBlock for TeacherNewsletterEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         let mut result: Vec<String> = Vec::new();
         for item in &self.newsletter_items {
             let cheaters = self.section_block(
@@ -156,7 +156,7 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
         result.join(" ")
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_plaintext: &str) -> String {
         let mut result: Vec<String> = Vec::new();
         for item in &self.newsletter_items {
             let cheaters = self.section_block(

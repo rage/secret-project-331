@@ -14,7 +14,7 @@ const IMAGE_SCHEMES: [&str; 2] = ["https", "http"];
 const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 
 impl EmailBlock for ImageEmailBlock {
-    fn as_html(&self) -> String {
+    fn as_html(&self, _inner_html: &str) -> String {
         // The width attribute is for Outlook desktop, which ignores CSS widths on images.
         let img = match url_with_scheme(self.block.str_attribute("url"), &IMAGE_SCHEMES) {
             Some(src) => {
@@ -41,7 +41,7 @@ impl EmailBlock for ImageEmailBlock {
         }
     }
 
-    fn as_plaintext(&self) -> String {
+    fn as_plaintext(&self, _inner_plaintext: &str) -> String {
         let alt = self.block.image_alt().replace('"', "");
         let image = url_with_scheme(self.block.str_attribute("url"), &IMAGE_SCHEMES).map(|url| {
             match (

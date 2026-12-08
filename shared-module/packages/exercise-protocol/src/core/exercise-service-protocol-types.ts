@@ -67,6 +67,11 @@ export interface CurrentStateMessage {
    * or the service supplies no reasons.
    */
   validityMessages?: string[]
+  /**
+   * The service sends the answer by other means, so the parent hides its submit button and still
+   * shows `validityMessages`. Absent means the parent submits.
+   */
+  submittedElsewhere?: boolean
 }
 
 export interface HeightChangedMessage {

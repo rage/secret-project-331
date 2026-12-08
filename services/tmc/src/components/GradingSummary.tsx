@@ -65,8 +65,8 @@ function lead(t: TFunction, feedback: ParsedFeedback | null, passed: boolean): s
 }
 
 /**
- * The outcome of a sent answer, first in the submission view: its score, why grading failed, or
- * that grading is still going on. The host refreshes the view once grading ends.
+ * The outcome of a sent answer, shown after its files in the submission view: its score, why
+ * grading failed, or that grading is still going on. The host refreshes the view once grading ends.
  */
 const GradingSummary: React.FC<{
   grading: ExerciseTaskGradingResult | null

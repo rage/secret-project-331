@@ -169,10 +169,12 @@ interface WorkspaceTaskRowProps {
   members: PlanMemberWithDetails[]
   /** The plan's course, for automatic tasks; `null` before it is created. */
   courseStatus: CourseDesignerCourseStatus | null
-  onToggle: (is_completed: boolean) => void
+  /** Saves the task's completion; rejects when the save fails. */
+  onToggle: (isCompleted: boolean) => Promise<void>
   onDelete: () => void
   /** Saves an edit; rejects when the save fails so the editor stays open. */
   onSave: (changes: TaskChanges) => Promise<void>
+  /** The task's completion is being saved. */
   isUpdating: boolean
   isDeleting: boolean
   /** Hides editing and deleting, and disables the completion checkbox. */

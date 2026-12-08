@@ -22,6 +22,7 @@ import { announceAfterFocus } from "@/shared-module/common/utils/announceAfterFo
 import { Button, TextField, useFocusAfterRemoval } from "@/shared-module/components"
 
 import { formatPlanDateRange } from "../../../coursePlanDates"
+import { useTaskCompletionToggle } from "../hooks/useTaskCompletionToggle"
 import WorkspaceTaskRow, { taskHeadingId, type TaskChanges } from "./WorkspaceTaskRow"
 
 const cardStyles = css`
@@ -204,11 +205,7 @@ export default function WorkspaceStageSection({
     },
   )
 
-  const updateMutation = useToastMutationOptions(
-    updateCourseDesignerStageTaskMutation(),
-    { notify: false },
-    { onSuccess: onInvalidate },
-  )
+  const { toggleTask, savingTaskIds } = useTaskCompletionToggle(planId, onInvalidate)
 
   const editMutation = useToastMutationOptions(
     updateCourseDesignerStageTaskMutation(),
@@ -374,18 +371,13 @@ export default function WorkspaceStageSection({
               members={members}
               courseStatus={courseStatus}
               onSave={(changes) => saveTask(task.id, changes)}
-              onToggle={(is_completed) =>
-                updateMutation.mutate({
-                  body: { is_completed },
-                  path: { plan_id: planId, task_id: task.id },
-                })
-              }
+              onToggle={(isCompleted) => toggleTask(task.id, isCompleted)}
               onDelete={() =>
                 deleteMutation.mutate({
                   path: { plan_id: planId, task_id: task.id },
                 })
               }
-              isUpdating={updateMutation.isPending}
+              isUpdating={savingTaskIds.has(task.id)}
               isDeleting={deleteMutation.isPending}
               isReadOnly={isReadOnly}
             />

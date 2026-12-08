@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 
 import type { CourseDesignerStage } from "@/generated/api/types.generated"
 
-import { usePendingSaves } from "../../components/PendingSavesContext"
+import { PENDING_SAVE_RESULT, usePendingSaves } from "../../components/PendingSavesContext"
 import { MOOC_DESIGN_TAB, type WorkspaceTab } from "../components/stageTimelineShared"
 
 type StageBriefTranslationKey =
@@ -79,10 +79,14 @@ export function useCoursePlanWorkspacePageState({
       if (tab === viewedTab) {
         return
       }
-      const isSaved = !workspaceDirty || (await pendingSaves?.saveAll()) === true
-      if (!isSaved) {
+      const saveResult = workspaceDirty
+        ? ((await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED)
+        : PENDING_SAVE_RESULT.SAVED
+      if (saveResult !== PENDING_SAVE_RESULT.SAVED) {
         const discardUnsaved = await confirmDiscardUnsavedChanges(
-          t("course-plans-analysis-unsaved-confirm"),
+          saveResult === PENDING_SAVE_RESULT.INVALID
+            ? t("course-plans-analysis-invalid-field-confirm")
+            : t("course-plans-analysis-unsaved-confirm"),
         )
         if (!discardUnsaved) {
           return
@@ -95,6 +99,17 @@ export function useCoursePlanWorkspacePageState({
   )
 
   const handleAdvanceStage = useCallback(async () => {
+    const saveResult = (await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED
+    if (saveResult !== PENDING_SAVE_RESULT.SAVED) {
+      await showDialogAlert({
+        title: t("course-plans-complete-stage-not-completed-title"),
+        message:
+          saveResult === PENDING_SAVE_RESULT.INVALID
+            ? t("course-plans-complete-stage-invalid-field")
+            : t("course-plans-complete-stage-unsaved-edits"),
+      })
+      return
+    }
     const previousStage = planData?.plan.active_stage ?? null
     let result
     try {
@@ -168,6 +183,7 @@ export function useCoursePlanWorkspacePageState({
   }, [
     advanceStage,
     buildStageDescriptionItems,
+    pendingSaves,
     planData?.plan.active_stage,
     showDialogAlert,
     stageLabel,

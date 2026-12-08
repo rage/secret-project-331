@@ -2,12 +2,25 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useRef } from "react"
 
-/** Saves a form's unsaved edits now; resolves to whether everything was saved. */
-type SavePendingEdits = () => Promise<boolean>
+/**
+ * Outcomes of saving unsaved edits. `INVALID`: the valid fields were saved, but at least one field
+ * has an invalid value that stays unsaved until it is fixed.
+ */
+export const PENDING_SAVE_RESULT = {
+  SAVED: "saved",
+  INVALID: "invalid",
+  FAILED: "failed",
+} as const
+
+/** Outcome of saving unsaved edits; see `PENDING_SAVE_RESULT`. */
+export type PendingSaveResult = (typeof PENDING_SAVE_RESULT)[keyof typeof PENDING_SAVE_RESULT]
+
+/** Saves a form's unsaved edits now. */
+type SavePendingEdits = () => Promise<PendingSaveResult>
 
 interface PendingSaves {
-  /** Saves the unsaved edits of every autosaving form on the plan's pages. */
-  saveAll: () => Promise<boolean>
+  /** Saves the unsaved edits of every autosaving form on the plan's pages; the worst result wins. */
+  saveAll: () => Promise<PendingSaveResult>
   register: (save: SavePendingEdits) => () => void
 }
 
@@ -24,7 +37,12 @@ export function PendingSavesProvider({ children }: { children: React.ReactNode }
     () => ({
       saveAll: async () => {
         const results = await Promise.all(Array.from(savesRef.current, (save) => save()))
-        return results.every(Boolean)
+        if (results.includes(PENDING_SAVE_RESULT.FAILED)) {
+          return PENDING_SAVE_RESULT.FAILED
+        }
+        return results.includes(PENDING_SAVE_RESULT.INVALID)
+          ? PENDING_SAVE_RESULT.INVALID
+          : PENDING_SAVE_RESULT.SAVED
       },
       register: (save) => {
         savesRef.current.add(save)

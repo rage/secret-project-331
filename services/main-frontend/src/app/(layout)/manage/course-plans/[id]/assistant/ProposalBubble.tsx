@@ -10,7 +10,11 @@ import type { ClientToolName } from "@/generated/course-material-api/types.gener
 import { baseTheme } from "@/shared-module/common/styles"
 import { getErrorMessage } from "@/shared-module/components"
 
-import { usePendingSaves } from "../components/PendingSavesContext"
+import {
+  PENDING_SAVE_RESULT,
+  type PendingSaveResult,
+  usePendingSaves,
+} from "../components/PendingSavesContext"
 
 const noticeStyle = css`
   margin: 0 0 0.75rem;
@@ -50,23 +54,29 @@ const ProposalBubble = <TCall,>({
   const { t } = useTranslation()
   const pendingSaves = usePendingSaves()
   const [isSavingEdits, setIsSavingEdits] = useState(false)
-  const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false)
+  const [editsSaveResult, setEditsSaveResult] = useState<PendingSaveResult>(
+    PENDING_SAVE_RESULT.SAVED,
+  )
 
   const saveEditsBeforeApplying = async () => {
     if (!pendingSaves) {
       return true
     }
     setIsSavingEdits(true)
-    const isAllSaved = await pendingSaves.saveAll().finally(() => setIsSavingEdits(false))
-    setHasUnsavedEdits(!isAllSaved)
-    return isAllSaved
+    const result = await pendingSaves.saveAll().finally(() => setIsSavingEdits(false))
+    setEditsSaveResult(result)
+    return result === PENDING_SAVE_RESULT.SAVED
   }
 
   let notice: React.ReactNode = null
-  if (hasUnsavedEdits) {
+  if (editsSaveResult !== PENDING_SAVE_RESULT.SAVED) {
     notice = (
       <div className={noticeStyle} role="alert">
-        <p className={noticeTextStyle}>{t("course-plans-assistant-unsaved-edits")}</p>
+        <p className={noticeTextStyle}>
+          {editsSaveResult === PENDING_SAVE_RESULT.INVALID
+            ? t("course-plans-assistant-invalid-field")
+            : t("course-plans-assistant-unsaved-edits")}
+        </p>
       </div>
     )
   } else if (answerError !== undefined) {

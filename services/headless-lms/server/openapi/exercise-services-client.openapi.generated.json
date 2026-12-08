@@ -591,10 +591,116 @@
         ]
       }
     },
+    "/api/v0/exercise-services/client/exercises/{id}/backups": {
+      "post": {
+        "tags": ["exercise-services-client"],
+        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/backups\n *\n * Stores an ungraded copy of an answer before the client discards local changes. Only the newest\n * few backups per user and exercise are kept, a number the host sets; storing another deletes the\n * oldest. Accepted after the deadline and when out of tries, like a paste.",
+        "operationId": "createClientAnswerBackup",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Client-Version",
+            "in": "header",
+            "description": "Optional client version; obsolete clients get 426",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseSlideSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The stored backup's id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerBackupResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The bearer token is missing or was rejected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No exercise with the given id exists, the exercise belongs to an exam, or the referenced slide/task does not exist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "The client is obsolete and must be upgraded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer_auth": []
+          }
+        ]
+      }
+    },
     "/api/v0/exercise-services/client/exercises/{id}/files": {
       "post": {
         "tags": ["exercise-services-client"],
-        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/files\n *\n * Stores files for a later submission to this exercise. Every multipart field name must be a\n * UUID the client picks; the host assigns the ids a submit request then names. Uploads are\n * bound to this exercise and user, and unreferenced ones are reaped, so a client should upload\n * immediately before submitting.\n *\n * Gated on the caller being able to answer the exercise at all, so stored objects cannot be\n * accumulated past a deadline or a closed exam. The per-slide try limit is only checked across the\n * whole exercise here, because this route is bound to an exercise rather than a slide. Files for a\n * snapshot (`?for=snapshot`) skip the deadline, try-limit and chapter-lock checks, as the\n * snapshot route does.",
+        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/files\n *\n * Stores files for a later submission to this exercise. Every multipart field name must be a\n * UUID the client picks; the host assigns the ids a submit request then names. Uploads are\n * bound to this exercise and user, and unreferenced ones are reaped, so a client should upload\n * immediately before submitting.\n *\n * Gated on the caller being able to answer the exercise at all, so stored objects cannot be\n * accumulated past a deadline or a closed exam. The per-slide try limit is only checked across the\n * whole exercise here, because this route is bound to an exercise rather than a slide. Files for a\n * paste or backup (`?for=snapshot`) skip the deadline, try-limit and chapter-lock checks, as\n * those routes do.",
         "operationId": "uploadClientExerciseFiles",
         "parameters": [
           {
@@ -610,7 +716,7 @@
           {
             "name": "for",
             "in": "query",
-            "description": "`snapshot` for files a `snapshots` request will name; absent means a submission's.",
+            "description": "`snapshot` for files a `pastes` or `backups` request will name; absent means a submission's.",
             "required": false,
             "schema": {
               "type": "string",
@@ -718,11 +824,11 @@
         ]
       }
     },
-    "/api/v0/exercise-services/client/exercises/{id}/snapshots": {
+    "/api/v0/exercise-services/client/exercises/{id}/pastes": {
       "post": {
         "tags": ["exercise-services-client"],
-        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/snapshots\n *\n * Stores an ungraded copy of an answer: a paste to share, or a backup kept before local changes are\n * discarded. A snapshot uses no try, awards no points and is never graded, so it is accepted after\n * the deadline and when out of tries. Its files come from this exercise's `files` endpoint,\n * uploaded with `?for=snapshot`.",
-        "operationId": "createClientAnswerSnapshot",
+        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/pastes\n *\n * Stores an ungraded copy of an answer to share and returns the link to it, both in one\n * transaction. Uses no try, so it is accepted after the deadline and when out of tries. Takes the\n * submit body; its files are uploaded with `?for=snapshot`.",
+        "operationId": "createClientAnswerPaste",
         "parameters": [
           {
             "name": "id",
@@ -745,11 +851,11 @@
           }
         ],
         "requestBody": {
-          "description": "Why the snapshot is stored, the slide and task it is for, and the files it consists of",
+          "description": "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both",
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/NewAnswerSnapshot"
+                "$ref": "#/components/schemas/ExerciseSlideSubmission"
               }
             }
           },
@@ -757,11 +863,11 @@
         },
         "responses": {
           "200": {
-            "description": "The stored snapshot's id",
+            "description": "The link to the paste",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AnswerSnapshotResult"
+                  "$ref": "#/components/schemas/PasteResult"
                 }
               }
             }
@@ -797,7 +903,7 @@
             }
           },
           "422": {
-            "description": "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, no files are named, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)",
+            "description": "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -817,7 +923,7 @@
             }
           },
           "429": {
-            "description": "Too many pastes of this exercise by this user recently",
+            "description": "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`",
             "content": {
               "application/json": {
                 "schema": {
@@ -1276,13 +1382,13 @@
     "/api/v0/exercise-services/client/submissions/{id}/share": {
       "post": {
         "tags": ["exercise-services-client"],
-        "summary": "* POST /api/v0/exercise-services/client/submissions/:id/share\n *\n * Mints a shareable link to an existing submission or paste of the current user and returns\n * its URL. A paste is a share of a `paste` snapshot.",
+        "summary": "* POST /api/v0/exercise-services/client/submissions/:id/share\n *\n * Mints a shareable link to an existing graded submission of the current user and returns its URL.\n * A paste gets its link when it is made, from `exercises/{id}/pastes`.",
         "operationId": "shareClientSubmission",
         "parameters": [
           {
             "name": "id",
             "in": "path",
-            "description": "Exercise-slide-submission or paste snapshot id",
+            "description": "Exercise-slide-submission id",
             "required": true,
             "schema": {
               "type": "string",
@@ -1301,7 +1407,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The shareable URL for the submission or paste",
+            "description": "The shareable URL for the submission",
             "content": {
               "application/json": {
                 "schema": {
@@ -1320,28 +1426,8 @@
               }
             }
           },
-          "403": {
-            "description": "Cannot share another user's submission (message_key `no_access`)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          },
           "404": {
-            "description": "No submission with the given id exists, or it belongs to an exam",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "The id is a backup, which cannot be shared (message_key `backup_not_shareable`)",
+            "description": "The current user has no submission with the given id, or it belongs to an exam",
             "content": {
               "application/json": {
                 "schema": {
@@ -1352,6 +1438,16 @@
           },
           "426": {
             "description": "The client is obsolete and must be upgraded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has created too many share links recently (`share_rate_limited`), with `Retry-After`",
             "content": {
               "application/json": {
                 "schema": {
@@ -1371,6 +1467,17 @@
   },
   "components": {
     "schemas": {
+      "AnswerBackupResult": {
+        "type": "object",
+        "description": "Result of `POST exercises/{id}/backups`. `backup_id` is what `submissions/{id}/download` takes,\nand what the submissions list reports as the entry's `id`.",
+        "required": ["backup_id"],
+        "properties": {
+          "backup_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
       "AnswerFile": {
         "type": "object",
         "description": "A file the host stored on a client's behalf. The host assigns `id`; a client never invents\none. Returned by the upload endpoint and echoed back by submission download.",
@@ -1408,17 +1515,6 @@
         "type": "string",
         "description": "Which of the two representations an answer is: the JSON in `data_json`, or the files in\n`data_files`. A request that omits it means `Json`.",
         "enum": ["json", "file"]
-      },
-      "AnswerSnapshotResult": {
-        "type": "object",
-        "description": "Result of storing a snapshot. `snapshot_id` is what `submissions/{id}/download` (and, for a\npaste, `submissions/{id}/share`) takes, and what the submissions list reports as the entry's `id`.",
-        "required": ["snapshot_id"],
-        "properties": {
-          "snapshot_id": {
-            "type": "string",
-            "format": "uuid"
-          }
-        }
       },
       "ApiErrorIssue": {
         "type": "object",
@@ -1917,7 +2013,7 @@
       },
       "ExerciseSlideSubmission": {
         "type": "object",
-        "description": "Body of `POST exercises/{id}/submit`. Plain JSON — no file parts, no archive: the previously\nuploaded files named here are the answer.",
+        "description": "Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer\nungraded. Plain JSON: the previously uploaded files it names are the answer. For a paste or\nbackup they are uploaded with `?for=snapshot`, so a passed deadline or used-up tries do not\nrefuse the upload.",
         "required": ["exercise_slide_id", "exercise_task_id"],
         "properties": {
           "answer_kind": {
@@ -1954,7 +2050,7 @@
       },
       "ExerciseSlideSubmissionListItem": {
         "type": "object",
-        "description": "A past submission or snapshot of the current user to an exercise. `id` is what\n`submissions/{id}/download` takes, and `submissions/{id}/share` for anything but a backup.",
+        "description": "A past submission or snapshot of the current user to an exercise. `id` is what\n`submissions/{id}/download` takes, and for a graded submission `submissions/{id}/share`.",
         "required": ["id", "exercise_id", "created_at"],
         "properties": {
           "created_at": {
@@ -2223,8 +2319,23 @@
           },
           {
             "type": "string",
-            "description": "Only a paste snapshot can be shared, not a backup.",
-            "enum": ["backup_not_shareable"]
+            "description": "The user has stored as many pastes of the exercise as anyone may keep.",
+            "enum": ["paste_limit_reached"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.",
+            "enum": ["paste_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The user has created too many share links recently; `Retry-After` says when to retry.",
+            "enum": ["share_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The answer is for a slide other than the one the user was given to answer.",
+            "enum": ["wrong_exercise_slide"]
           },
           {
             "type": "string",
@@ -2398,35 +2509,6 @@
         ],
         "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."
       },
-      "NewAnswerSnapshot": {
-        "type": "object",
-        "description": "Body of `POST exercises/{id}/snapshots`. Names files from this exercise's `files` endpoint\nlike a `file` submit does, uploaded with `?for=snapshot` so that a passed deadline or used-up\ntries do not refuse the upload.",
-        "required": ["purpose", "exercise_slide_id", "exercise_task_id", "data_files"],
-        "properties": {
-          "data_files": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "At least one id, each uploaded by this user for this exercise."
-          },
-          "data_json": {
-            "description": "The exercise service's own JSON about the files, as in a `file` submit."
-          },
-          "exercise_slide_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "exercise_task_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "purpose": {
-            "$ref": "#/components/schemas/SnapshotPurpose"
-          }
-        }
-      },
       "PasteResult": {
         "type": "object",
         "description": "A shareable URL for a submission or paste.",
@@ -2473,11 +2555,6 @@
           "locked",
           "not_answered_and_locked"
         ]
-      },
-      "SnapshotPurpose": {
-        "type": "string",
-        "description": "Why a client stores an answer snapshot. Neither purpose is graded, uses a try or awards points,\nand both are accepted after the deadline and when out of tries.",
-        "enum": ["paste", "backup"]
       },
       "SubmissionFiles": {
         "type": "object",

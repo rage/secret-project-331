@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import type { PasteHelpProps } from "@/components/PasteHelp"
+import type { PasteLinkControls } from "@/hooks/usePasteLink"
 import type { SendGateStatus } from "@/util/sendGate"
 
 import type { TestRunReport } from "../hooks/useTestRun"
@@ -49,10 +51,20 @@ const TIMED_OUT_REPORT: TestRunReport = {
   problem: { kind: "timed-out" },
 }
 
+const COULD_NOT_RUN_REPORT: TestRunReport = {
+  contents: "def broken(:",
+  results: null,
+  problem: { kind: "could-not-run", detail: "SyntaxError" },
+}
+
 const renderReport = (
   report: TestRunReport,
   sendGate: SendGateStatus,
-  overrides: { isOutdated?: boolean; isSubmitAvailable?: boolean } = {},
+  overrides: {
+    isOutdated?: boolean
+    isSubmitAvailable?: boolean
+    pasteHelp?: PasteHelpProps | null
+  } = {},
 ) =>
   render(
     <TestResultsContent
@@ -61,6 +73,7 @@ const renderReport = (
       sendGate={sendGate}
       isSubmitAvailable={overrides.isSubmitAvailable ?? true}
       onAllowSendingAnyway={vi.fn()}
+      pasteHelp={overrides.pasteHelp ?? null}
     />,
   )
 
@@ -162,5 +175,57 @@ describe("<TestResultsContent />", () => {
       "true",
     )
     expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
+  })
+  describe("asking for help", () => {
+    const controls: PasteLinkControls = {
+      link: null,
+      isBusy: false,
+      wasRemoved: false,
+      failure: null,
+      create: vi.fn(),
+      remove: vi.fn(),
+    }
+    const pasteHelp: PasteHelpProps = { answerSaveStatus: "saved", pasteLink: controls }
+    const withLink: PasteHelpProps = {
+      answerSaveStatus: "saved",
+      pasteLink: { ...controls, link: { url: "https://courses.example/s/abc", pasteId: "abc" } },
+    }
+
+    it.each([
+      ["failing tests", FAILED_REPORT, "tests-failed"],
+      ["tests that timed out", TIMED_OUT_REPORT, "timed-out"],
+      ["tests that could not run", COULD_NOT_RUN_REPORT, "open"],
+    ] as const)("is offered after %s", (_, report, sendGate) => {
+      renderReport(report, sendGate, { pasteHelp })
+      expect(screen.getByRole("button", { name: "need-help" })).toBeInTheDocument()
+    })
+
+    it("is not offered after passing tests", () => {
+      renderReport(PASSED_REPORT, "open", { pasteHelp })
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
+
+    it("is not offered for outdated results", () => {
+      renderReport(FAILED_REPORT, "tests-failed", { pasteHelp, isOutdated: true })
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
+
+    it.each([
+      ["outdated results", FAILED_REPORT, "tests-failed", true],
+      ["outdated problems", TIMED_OUT_REPORT, "timed-out", true],
+      ["passing tests", PASSED_REPORT, "open", false],
+    ] as const)(
+      "keeps a link the student made removable beside %s, without offering a new one",
+      (_, report, sendGate, isOutdated) => {
+        renderReport(report, sendGate, { pasteHelp: withLink, isOutdated })
+        expect(screen.getByRole("button", { name: "paste-remove-link" })).toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "paste-create-link" })).toBeNull()
+      },
+    )
+
+    it("is not offered when the host cannot make pastes", () => {
+      renderReport(FAILED_REPORT, "tests-failed")
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
   })
 })

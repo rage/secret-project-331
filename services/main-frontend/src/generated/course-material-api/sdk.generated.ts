@@ -140,6 +140,9 @@ import type {
   LockCourseMaterialChapterResponses,
   NewChatbotConversationData,
   NewChatbotConversationResponses,
+  PostAnswerPasteData,
+  PostAnswerPasteErrors,
+  PostAnswerPasteResponses,
   PostCourseMaterialCourseEditProposalData,
   PostCourseMaterialCourseEditProposalResponses,
   PostCourseMaterialProposedEditsData,
@@ -158,6 +161,9 @@ import type {
   PostStartPeerOrSelfReviewResponses,
   PostSubmissionData,
   PostSubmissionResponses,
+  PostSubmissionShareData,
+  PostSubmissionShareErrors,
+  PostSubmissionShareResponses,
   ResetExamProgressData,
   ResetExamProgressResponses,
   SaveCourseMaterialCourseSettingsData,
@@ -246,6 +252,7 @@ import {
   zGetDefaultChatbotConfigurationForCourseResponse,
   zLockCourseMaterialChapterResponse,
   zNewChatbotConversationResponse,
+  zPostAnswerPasteResponse,
   zPostCourseMaterialCourseEditProposalResponse,
   zPostCourseMaterialResearchConsentFormAnswerResponse,
   zPostCourseMaterialStudentCountryResponse,
@@ -254,6 +261,7 @@ import {
   zPostPeerOrSelfReviewSubmissionResponse,
   zPostStartPeerOrSelfReviewResponse,
   zPostSubmissionResponse,
+  zPostSubmissionShareResponse,
   zSaveCourseMaterialCourseSettingsResponse,
   zSearchPagesWithPhraseResponse,
   zSearchPagesWithWordsResponse,
@@ -1686,6 +1694,33 @@ export const postFlagAnswerInPeerReview = <ThrowOnError extends boolean = true>(
   })
 
 /**
+ * POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a
+ * slide as an ungraded paste and returns a link to share it.
+ *
+ * Takes the same body as a submit, and checks its answers the same way, but uses no try, awards no
+ * points and is accepted after the deadline. The paste and its link are created together. Opening
+ * the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
+ */
+export const postAnswerPaste = <ThrowOnError extends boolean = true>(
+  options: Options<PostAnswerPasteData, ThrowOnError>,
+): RequestResult<PostAnswerPasteResponses, PostAnswerPasteErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostAnswerPasteResponses,
+    PostAnswerPasteErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zPostAnswerPasteResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/exercises/{exercise_id}/pastes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * * POST `/api/v0/course-material/exercises/:exercise_id/peer-or-self-reviews - Post a peer review or a self review for an
  * * exercise submission.
  */
@@ -1787,6 +1822,28 @@ export const postSubmission = <ThrowOnError extends boolean = true>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`
+ * - Creates a link to share one of the student's graded submissions of the exercise.
+ *
+ * The course-material counterpart of the exercise-services client's share endpoint: nothing is
+ * copied, and the link shows the submission with its grading.
+ */
+export const postSubmissionShare = <ThrowOnError extends boolean = true>(
+  options: Options<PostSubmissionShareData, ThrowOnError>,
+): RequestResult<PostSubmissionShareResponses, PostSubmissionShareErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostSubmissionShareResponses,
+    PostSubmissionShareErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zPostSubmissionShareResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/exercises/{exercise_id}/submissions/{exercise_slide_submission_id}/share",
+    ...options,
   })
 
 /**

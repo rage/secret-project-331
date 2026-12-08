@@ -31,6 +31,26 @@ export function archiveSendBlocker(
 }
 
 /**
+ * Whether the answer's archive is stored, still being stored, or failed to store; `load-failed`
+ * when the exercise files did not load, which no upload will follow until they do.
+ */
+export type AnswerSaveStatus = "saved" | "saving" | "failed" | "load-failed"
+
+/** How far storing the answer's archive has got; a paste made before it is stored would miss it. */
+export function answerSaveStatus(
+  state: AnswerExerciseState,
+  archiveError: AnswerArchiveError | null,
+): AnswerSaveStatus {
+  if (state.uploaded_archive_id !== null) {
+    return "saved"
+  }
+  if (archiveError === "load") {
+    return "load-failed"
+  }
+  return archiveError === "save" ? "failed" : "saving"
+}
+
+/**
  * Why the answer in `state` cannot be sent, or null when it can. The parent shows only this
  * reason, so it says what has to happen before sending rather than repeating what the view shows.
  */

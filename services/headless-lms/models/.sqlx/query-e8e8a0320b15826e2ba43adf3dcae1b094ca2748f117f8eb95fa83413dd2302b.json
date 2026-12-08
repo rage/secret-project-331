@@ -79,6 +79,17 @@
             "name": "exercise_answer_snapshot_id"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "shared_answer_passed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submission_shares",
+            "name": "shared_answer_passed"
+          }
+        }
       }
     ],
     "parameters": {
@@ -93,7 +104,8 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
   "hash": "e8e8a0320b15826e2ba43adf3dcae1b094ca2748f117f8eb95fa83413dd2302b"

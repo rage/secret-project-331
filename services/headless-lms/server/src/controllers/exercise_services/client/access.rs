@@ -342,30 +342,9 @@ pub(super) async fn verify_enrolled(
     Ok(())
 }
 
-/// Rejects a user who never enrolled on the exercise's course. Unlike [verify_enrolled], passes a
-/// user whose enrollment was removed, who may still keep ungraded snapshots of their own work.
-pub(super) async fn verify_was_enrolled(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    course_id: Uuid,
-) -> Result<(), ControllerError> {
-    if models::user_course_settings::get_user_course_settings_by_course_id(conn, user_id, course_id)
-        .await?
-        .is_some()
-    {
-        return Ok(());
-    }
-    Err(not_enrolled_error())
-}
-
-/// The refusal both enrollment checks report, with the `not_enrolled` key clients branch on.
-pub(super) fn not_enrolled_error() -> ControllerError {
-    controller_err!(
-        BadRequest,
-        "User is not enrolled to this exercise's course".to_string()
-    )
-    .with_message_key(MessageKey::NotEnrolled)
-}
+pub(super) use crate::domain::exercise_services::answer_snapshots::{
+    not_enrolled_error, verify_was_enrolled,
+};
 
 /// Rejects a user who may not answer the exercise here: a course exercise needs an enrollment (one
 /// that once existed, for a snapshot) and an open chapter, an exam exercise an exam the user can
@@ -447,19 +426,6 @@ pub(super) async fn exam_hides_gradings(
         return Ok(true);
     }
     Ok(answerable_exam(conn, exam_id, user_id).await?.is_some())
-}
-
-/// Answers an exam submission as not found where this API offers nothing for exams.
-pub(super) fn verify_not_exam_submission(
-    slide_submission: &models::exercise_slide_submissions::ExerciseSlideSubmission,
-) -> Result<(), ControllerError> {
-    if slide_submission.exam_id.is_some() {
-        return Err(controller_err!(
-            NotFound,
-            "This submission belongs to an exam, which the client API does not serve".to_string()
-        ));
-    }
-    Ok(())
 }
 
 /// Rejects a submission to a task whose exercise service cannot serve a native client.

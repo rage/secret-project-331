@@ -250,6 +250,40 @@ pub fn message_key_of(error: &crate::domain::error::ControllerError) -> String {
         .to_string()
 }
 
+/// Stores `count` answerless pastes of the exercise, each with a live link, created `age` ago so
+/// that they fill the paste cap but no rate-limit window.
+pub async fn insert_aged_pastes_with_links(
+    conn: &mut PgConnection,
+    owner: &headless_lms_models::exercise_answer_snapshots::NewExerciseAnswerSnapshot,
+    count: usize,
+    age: chrono::Duration,
+) {
+    use headless_lms_models::{exercise_answer_snapshots, exercise_slide_submission_shares};
+    for _ in 0..count {
+        let snapshot = exercise_answer_snapshots::insert(
+            conn,
+            exercise_answer_snapshots::NewExerciseAnswerSnapshot { ..*owner },
+            &[],
+        )
+        .await
+        .expect("paste");
+        exercise_answer_snapshots::backdate(conn, snapshot.id, age)
+            .await
+            .expect("aging the paste");
+        let share = exercise_slide_submission_shares::insert_for_snapshot(
+            conn,
+            snapshot.id,
+            owner.user_id,
+            false,
+        )
+        .await
+        .expect("link");
+        exercise_slide_submission_shares::backdate(conn, share.id, age)
+            .await
+            .expect("aging the link");
+    }
+}
+
 /// A `TempFileStore` whose directory is removed when it is dropped.
 pub fn temp_file_store() -> TempFileStore {
     TempFileStore(tempfile::tempdir().expect("temp dir"))

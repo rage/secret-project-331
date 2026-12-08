@@ -85,6 +85,14 @@
       "message": "Logga in igen.",
       "title": "Autentiseringen misslyckades"
     },
+    "paste_limit_reached": {
+      "message": "Du har sparat det största tillåtna antalet delningar av den här uppgiften.",
+      "title": "Gränsen för delningar nådd"
+    },
+    "paste_rate_limited": {
+      "message": "Du har skapat flera delningar av den här uppgiften på kort tid. Vänta en stund och försök igen.",
+      "title": "För många delningar"
+    },
     "rate_limited": {
       "message": "Vänta en stund och försök igen.",
       "title": "För många förfrågningar"
@@ -92,6 +100,10 @@
     "response_validation_error": {
       "message": "Servern svarade, men data hade inte det format som förväntades.",
       "title": "Det gick inte att visa data"
+    },
+    "share_rate_limited": {
+      "message": "Du har skapat många delningslänkar på kort tid. Vänta en stund och försök igen.",
+      "title": "För många delningslänkar"
     },
     "sisu_resource_not_found": {
       "message": "Det gick inte att hitta resurser i Sisu.",
@@ -112,6 +124,10 @@
     "validation_error_with_cms_anchor_block_id": {
       "message": "Kontrollera det markerade innehållet och försök igen.",
       "title": "Ogiltig inmatning"
+    },
+    "wrong_exercise_slide": {
+      "message": "Svaret gäller en annan version av uppgiften än den du fick. Ladda om sidan och försök igen.",
+      "title": "Fel version av uppgiften"
     }
   },
   "error-message-key-line": "Meddelandenyckel: {{messageKey}}",

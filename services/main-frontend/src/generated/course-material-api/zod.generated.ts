@@ -47,6 +47,20 @@ export const zAnswerFile = z.object({
  */
 export const zAnswerKind = z.enum(["json", "file"])
 
+/**
+ * A share link a student created, to a paste or to one of their submissions.
+ */
+export const zAnswerShareLink = z.object({
+  paste_url: z.string(),
+  share_id: z.uuid(),
+})
+
+export const zApiErrorIssue = z.object({
+  code: z.string().nullish(),
+  message: z.string(),
+  path: z.string().nullish(),
+})
+
 export const zChapterLockingStatus = z.enum([
   "unlocked",
   "completed_and_locked",
@@ -150,6 +164,20 @@ export const zChapterRequirements = z.object({
 })
 
 export const zChapterStatus = z.enum(["open", "closed"])
+
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export const zChapterUnlockConflict = z.object({
+  chapter_name: z.string(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  exercise_name: z.string(),
+})
 
 /**
  * How chapters open for students when `chapter_locking_enabled` is on.
@@ -777,6 +805,100 @@ export const zMaterialReference = z.object({
   id: z.uuid(),
   reference: z.string(),
   updated_at: z.iso.datetime(),
+})
+
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export const zMessageKey = z.union([
+  z.enum(["internal_error"]),
+  z.enum(["validation_error"]),
+  z.enum(["obsolete_client"]),
+  z.enum(["not_found"]),
+  z.enum(["rate_limited"]),
+  z.enum(["unauthorized"]),
+  z.enum(["forbidden"]),
+  z.enum(["oauth_error"]),
+  z.enum(["course_slug_already_taken"]),
+  z.object({
+    foreign_key_violation: z.object({
+      constraint: z.string().nullish(),
+      table: z.string().nullish(),
+    }),
+  }),
+  z.object({
+    database_constraint: z.object({
+      constraint: z.string(),
+    }),
+  }),
+  z.object({
+    validation_error_with_cms_anchor_block_id: z.object({
+      block_id: z.uuid(),
+    }),
+  }),
+  z.enum(["not_enrolled"]),
+  z.enum(["deadline_passed"]),
+  z.enum(["out_of_tries"]),
+  z.enum(["upload_expired"]),
+  z.enum(["unknown_upload"]),
+  z.enum(["duplicate_upload"]),
+  z.enum(["paste_limit_reached"]),
+  z.enum(["paste_rate_limited"]),
+  z.enum(["share_rate_limited"]),
+  z.enum(["wrong_exercise_slide"]),
+  z.enum(["external_credit_target_moocfi_course_taken"]),
+  z.enum(["external_credit_target_course_code_taken"]),
+  z.enum(["external_credit_target_moocfi_course_fixed"]),
+  z.enum(["external_credit_target_code_prerequisite_tier_above"]),
+  z.enum(["external_credit_target_code_prerequisites_circular"]),
+  z.enum(["stale_version"]),
+  z.enum(["form_verification_failed"]),
+  z.enum(["course_drafting_failed"]),
+  z.enum(["authentication_required_for_exam_exercise"]),
+  z.enum(["response_validation_error"]),
+  z.enum(["invalid_course_code"]),
+  z.enum(["generic_sisu_error"]),
+  z.enum(["sisu_resource_not_found"]),
+  z.enum(["chapter_not_open_yet"]),
+  z.enum(["chapter_not_unlocked_yet"]),
+  z.enum(["chapter_completed_and_locked"]),
+  z.enum(["exercise_locked"]),
+  z.enum(["insufficient_scope"]),
+  z.enum(["no_access"]),
+  z.enum(["chapter_points_requirement_not_met"]),
+  z.object({
+    chapters_open_by_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    chapter_done_requires_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    teacher_reviewed_exercises_in_points_course: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    modules_without_chapter_unlock_points_percentage: z.object({
+      module_names: z.array(z.string().nullable()),
+    }),
+  }),
+])
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export const zApiErrorResponse = z.object({
+  errors: z.array(zApiErrorIssue).optional(),
+  message: z.string(),
+  message_key: zMessageKey,
+  type: z.string(),
 })
 
 export const zMessageRole = z.enum(["assistant", "user", "developer", "system"])
@@ -2384,6 +2506,17 @@ export const zPostFlagAnswerInPeerReviewPath = z.object({
  */
 export const zPostFlagAnswerInPeerReviewResponse = zFlaggedAnswer
 
+export const zPostAnswerPasteBody = zStudentExerciseSlideSubmission
+
+export const zPostAnswerPastePath = z.object({
+  exercise_id: z.uuid(),
+})
+
+/**
+ * Link to the paste
+ */
+export const zPostAnswerPasteResponse = zAnswerShareLink
+
 export const zPostPeerOrSelfReviewSubmissionBody = zCourseMaterialPeerOrSelfReviewSubmission
 
 export const zPostPeerOrSelfReviewSubmissionPath = z.object({
@@ -2424,6 +2557,16 @@ export const zPostSubmissionPath = z.object({
  * Submission result
  */
 export const zPostSubmissionResponse = zStudentExerciseSlideSubmissionResult
+
+export const zPostSubmissionSharePath = z.object({
+  exercise_id: z.uuid(),
+  exercise_slide_submission_id: z.uuid(),
+})
+
+/**
+ * Link to the submission
+ */
+export const zPostSubmissionShareResponse = zAnswerShareLink
 
 export const zGetCourseMaterialMentimeterOembedQuery = z.object({
   url: z.string(),

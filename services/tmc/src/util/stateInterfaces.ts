@@ -48,6 +48,8 @@ export interface AnswerExerciseState {
   send_anyway_files: ExerciseFile[] | null
   /** What keeps the browser editor busy, so the parent can say why sending must wait. */
   activity: AnswerActivity | null
+  /** The host answers `create-paste` with a paste of the uploaded answer. */
+  can_create_paste: boolean
 }
 
 /** Work in the browser editor that the student has to wait for before testing. */
@@ -61,6 +63,10 @@ export interface ViewSubmissionState {
   submitted_files: ArchiveFiles
   /** Where the submitted archive can be downloaded, or null when the submission named no files. */
   submitted_archive_url: string | null
+  /** Identifies the shown submission; the URL above is minted anew on every read. */
+  submitted_archive_id: string | null
+  /** The host answers `create-paste` with a link to this submission. */
+  can_create_paste: boolean
   public_spec: PublicSpec
   /** Set once the student may see the model solution. */
   model_solution_spec: ModelSolutionSpec | null

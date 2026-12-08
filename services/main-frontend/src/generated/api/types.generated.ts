@@ -1497,6 +1497,22 @@ export type AnswersRequiringAttention = {
   total_pages: number
 }
 
+export type ApiErrorIssue = {
+  code?: string | null
+  message: string
+  path?: string | null
+}
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export type ApiErrorResponse = {
+  errors?: Array<ApiErrorIssue>
+  message: string
+  message_key: MessageKey
+  type: string
+}
+
 /**
  * Which section of the Needs attention tab a picked row belongs to. Exactly one per row.
  */
@@ -1899,6 +1915,17 @@ export type ChapterRequirements = {
 export type ChapterScore = DatabaseChapter & {
   score_given: number
   score_total: number
+}
+
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export type ChapterUnlockConflict = {
+  chapter_name: string
+  chapter_number: number
+  exercise_id: string
+  exercise_name: string
 }
 
 /**
@@ -5548,21 +5575,6 @@ export type ExerciseSlideSubmissionInfo = {
   user_exercise_state?: UserExerciseState | null
 }
 
-/**
- * A shareable link to an exercise-slide submission or to an ungraded answer snapshot; exactly one
- * of the two ids is set. The `id` is the unguessable token used in the shareable URL; a viewer
- * resolves the token back to what it points at.
- */
-export type ExerciseSlideSubmissionShare = {
-  created_at: string
-  created_by: string
-  deleted_at?: string | null
-  exercise_answer_snapshot_id?: string | null
-  exercise_slide_submission_id?: string | null
-  id: string
-  updated_at: string
-}
-
 export type ExerciseStatusSummaryForUser = {
   exercise: Exercise
   exercise_slide_submissions: Array<ExerciseSlideSubmission>
@@ -6497,6 +6509,92 @@ export type Message =
   | ChatbotConversationMessageToolOutput
   | ChatbotConversationMessageReasoning
 
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export type MessageKey =
+  | "internal_error"
+  | "validation_error"
+  | "obsolete_client"
+  | "not_found"
+  | "rate_limited"
+  | "unauthorized"
+  | "forbidden"
+  | "oauth_error"
+  | "course_slug_already_taken"
+  | {
+      foreign_key_violation: {
+        constraint?: string | null
+        table?: string | null
+      }
+    }
+  | {
+      database_constraint: {
+        constraint: string
+      }
+    }
+  | {
+      validation_error_with_cms_anchor_block_id: {
+        block_id: string
+      }
+    }
+  | "not_enrolled"
+  | "deadline_passed"
+  | "out_of_tries"
+  | "upload_expired"
+  | "unknown_upload"
+  | "duplicate_upload"
+  | "paste_limit_reached"
+  | "paste_rate_limited"
+  | "share_rate_limited"
+  | "wrong_exercise_slide"
+  | "external_credit_target_moocfi_course_taken"
+  | "external_credit_target_course_code_taken"
+  | "external_credit_target_moocfi_course_fixed"
+  | "external_credit_target_code_prerequisite_tier_above"
+  | "external_credit_target_code_prerequisites_circular"
+  | "stale_version"
+  | "form_verification_failed"
+  | "course_drafting_failed"
+  | "authentication_required_for_exam_exercise"
+  | "response_validation_error"
+  | "invalid_course_code"
+  | "generic_sisu_error"
+  | "sisu_resource_not_found"
+  | "chapter_not_open_yet"
+  | "chapter_not_unlocked_yet"
+  | "chapter_completed_and_locked"
+  | "exercise_locked"
+  | "insufficient_scope"
+  | "no_access"
+  | "chapter_points_requirement_not_met"
+  | {
+      chapters_open_by_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      chapter_done_requires_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      teacher_reviewed_exercises_in_points_course: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      /**
+       * `None` names the default module.
+       */
+      modules_without_chapter_unlock_points_percentage: {
+        module_names: Array<string | null>
+      }
+    }
+
 export type MessageRole = "assistant" | "user" | "developer" | "system"
 
 /**
@@ -7365,6 +7463,24 @@ export type OrganizationUpdatePayload = {
   hidden: boolean
   name: string
   slug: string
+}
+
+/**
+ * A live share the user has minted, as listed to them so they can withdraw it.
+ */
+export type OwnSubmissionShare = {
+  course_name?: string | null
+  created_at: string
+  exercise_id: string
+  exercise_name: string
+  /**
+   * `false` for a paste, which is never graded.
+   */
+  is_graded: boolean
+  /**
+   * The token the shared view takes.
+   */
+  share_id: string
 }
 
 export type Page = {
@@ -9793,9 +9909,36 @@ export type UploadFilesForExerciseAnswerData = {
      */
     exercise_task_id: string
   }
-  query?: never
+  query?: {
+    /**
+     * What uploaded answer files will be named in.
+     */
+    for?: "submission" | "snapshot"
+  }
   url: "/api/v0/files/answer-uploads/{exercise_task_id}"
 }
+
+export type UploadFilesForExerciseAnswerErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The exercise is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise task, or `?for=snapshot` for an exam exercise
+   */
+  404: ApiErrorResponse
+  /**
+   * The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)
+   */
+  422: ApiErrorResponse
+}
+
+export type UploadFilesForExerciseAnswerError =
+  UploadFilesForExerciseAnswerErrors[keyof UploadFilesForExerciseAnswerErrors]
 
 export type UploadFilesForExerciseAnswerResponses = {
   /**
@@ -19922,7 +20065,7 @@ export type ListOwnSubmissionSharesResponses = {
   /**
    * The caller's live shares, newest first
    */
-  200: Array<ExerciseSlideSubmissionShare>
+  200: Array<OwnSubmissionShare>
 }
 
 export type ListOwnSubmissionSharesResponse =
@@ -19986,10 +20129,17 @@ export type GetSharedSubmissionInfoData = {
 
 export type GetSharedSubmissionInfoErrors = {
   /**
-   * The shared answer passed the exercise and the viewer has not passed it themselves
+   * The viewer may not see the course material or the exercise's chapter, or the shared answer passed the exercise and the viewer has not passed it themselves
    */
-  403: unknown
+  403: ApiErrorResponse
+  /**
+   * No live share has this token
+   */
+  404: ApiErrorResponse
 }
+
+export type GetSharedSubmissionInfoError =
+  GetSharedSubmissionInfoErrors[keyof GetSharedSubmissionInfoErrors]
 
 export type GetSharedSubmissionInfoResponses = {
   /**

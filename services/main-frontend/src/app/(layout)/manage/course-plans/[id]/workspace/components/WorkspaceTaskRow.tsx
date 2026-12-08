@@ -22,6 +22,7 @@ import {
   TextArea,
   TextField,
   TONE,
+  useDialog,
 } from "@/shared-module/components"
 
 import { formatPlanMemberName } from "../../../coursePlanMembers"
@@ -220,6 +221,7 @@ export default function WorkspaceTaskRow({
   isReadOnly,
 }: WorkspaceTaskRowProps) {
   const { t } = useTranslation()
+  const { confirm } = useDialog()
   const { control: completionControl } = useWorkspaceTaskCompletionField(
     task.is_completed,
     onToggle,
@@ -279,6 +281,23 @@ export default function WorkspaceTaskRow({
   const stopEditing = () => {
     shouldRestoreFocusRef.current = true
     setIsEditing(false)
+  }
+
+  const confirmDelete = async () => {
+    const isConfirmed = await confirm({
+      title: t("course-plans-task-delete-confirm-title"),
+      message: t(
+        task.is_auto_generated
+          ? "course-plans-task-delete-confirm-default"
+          : "course-plans-task-delete-confirm",
+        { task: task.title },
+      ),
+      confirmLabel: t("button-text-delete"),
+      isDestructive: true,
+    })
+    if (isConfirmed) {
+      onDelete()
+    }
   }
 
   const submitEdit = handleSubmit(async (values) => {
@@ -438,7 +457,7 @@ export default function WorkspaceTaskRow({
           <Button
             variant="secondary"
             size="small"
-            onClick={onDelete}
+            onClick={() => void confirmDelete()}
             disabled={isDeleting}
             aria-label={t("course-plans-task-delete", { task: task.title })}
             className={cx(taskActionButtonStyles, taskDeleteButtonStyles)}

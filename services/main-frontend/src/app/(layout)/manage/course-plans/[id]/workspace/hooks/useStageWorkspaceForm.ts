@@ -41,6 +41,8 @@ export interface WorkspaceSaveStatus {
   errorMessage: string | null
   /** The last save kept the previously saved value for fields that failed validation. */
   hasSkippedInvalidFields: boolean
+  /** When this form last saved successfully in this session. */
+  savedAt: Date | null
 }
 
 interface UseStageWorkspaceFormOptions<TValues extends FieldValues> {
@@ -123,6 +125,7 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
     state: "idle",
     errorMessage: null,
     hasSkippedInvalidFields: false,
+    savedAt: null,
   })
 
   const updateDirty = useCallback((dirty: boolean) => {
@@ -193,15 +196,21 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
     } catch (error) {
       if (isStaleVersionError(error)) {
         hasConflictRef.current = true
-        setSaveStatus({ state: "conflict", errorMessage: null, hasSkippedInvalidFields: false })
+        setSaveStatus((previous) => ({
+          ...previous,
+          state: "conflict",
+          errorMessage: null,
+          hasSkippedInvalidFields: false,
+        }))
         await invalidatePlan()
         return PENDING_SAVE_RESULT.FAILED
       }
-      setSaveStatus({
+      setSaveStatus((previous) => ({
+        ...previous,
         state: "error",
         errorMessage: getErrorMessage(error),
         hasSkippedInvalidFields: !isValid,
-      })
+      }))
       return PENDING_SAVE_RESULT.FAILED
     }
     lastSavedRef.current = submitted
@@ -212,6 +221,7 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
       state: stillDirty ? "unsaved" : "saved",
       errorMessage: null,
       hasSkippedInvalidFields: !isValid,
+      savedAt: new Date(),
     })
     queryClient.setQueryData(getCourseDesignerPlanQueryKey({ path: { plan_id: planId } }), details)
     return isValid ? PENDING_SAVE_RESULT.SAVED : PENDING_SAVE_RESULT.INVALID
@@ -237,7 +247,12 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
     isDirtyRef.current = false
     reset(serverValues)
     setIsDirty(false)
-    setSaveStatus({ state: "idle", errorMessage: null, hasSkippedInvalidFields: false })
+    setSaveStatus({
+      state: "idle",
+      errorMessage: null,
+      hasSkippedInvalidFields: false,
+      savedAt: null,
+    })
   }, [reset, toFormValues])
 
   // Saves run one at a time so an older payload can never overwrite a newer one.

@@ -9,11 +9,13 @@ import { daysUntilPlanDate, formatPlanDate } from "../../../coursePlanDates"
 interface CompletableStage {
   stage: CourseDesignerStage
   planned_ends_on: string
+  tasks: { is_completed: boolean }[]
 }
 
 /**
- * Asks the member to confirm completing the active stage, explaining that finishing before the
- * planned end keeps the planned dates. Resolves `true` when confirmed.
+ * Asks the member to confirm completing the active stage, saying how many of its tasks are still
+ * open and that finishing before the planned end keeps the planned dates. Resolves `true` when
+ * confirmed.
  */
 export function useConfirmStageCompletion() {
   const { t, i18n } = useTranslation()
@@ -34,6 +36,12 @@ export function useConfirmStageCompletion() {
             })
           : t("course-plans-complete-stage-confirm-body-final", { stage: name }),
       ]
+      const openTaskCount = stage.tasks.filter((task) => !task.is_completed).length
+      if (openTaskCount > 0) {
+        sentences.push(
+          t("course-plans-complete-stage-confirm-open-tasks", { count: openTaskCount }),
+        )
+      }
       if (nextStageLabel && daysUntilPlanDate(stage.planned_ends_on) >= 0) {
         sentences.push(
           t("course-plans-complete-stage-confirm-early", {

@@ -276,13 +276,8 @@ const cardStyles = css`
 `
 
 const tasksCardStyles = css`
-  min-height: 80vh;
   display: flex;
   flex-direction: column;
-
-  ${respondToOrLarger.xl} {
-    min-height: 0;
-  }
 `
 
 const workspaceCardStyles = css`

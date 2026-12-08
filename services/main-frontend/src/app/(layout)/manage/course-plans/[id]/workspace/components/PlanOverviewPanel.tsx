@@ -268,6 +268,7 @@ export interface OverviewStage {
   planned_ends_on: string
   status: CourseDesignerPlanStageStatus
   stage: CourseDesignerStage
+  tasks: { is_completed: boolean }[]
 }
 
 export interface PlanOverviewPanelProps {

@@ -55,22 +55,22 @@ const taskRowCheckboxWrapperStyles = css`
   }
 `
 
+/** Lighter icons at rest; gray-400 still meets the 3:1 non-text contrast minimum on white. */
 const taskRowActionsStyles = css`
   display: flex;
   gap: 0.25rem;
   flex-shrink: 0;
-  opacity: 0.45;
-  transition: opacity 120ms ease;
+  --btn-icon-fg: ${baseTheme.colors.gray[400]};
 
   @media (hover: none) {
-    opacity: 1;
+    --btn-icon-fg: ${baseTheme.colors.gray[700]};
   }
 `
 
 const taskRowWithHoverStyles = css`
   :hover .task-row-actions,
   :focus-within .task-row-actions {
-    opacity: 1;
+    --btn-icon-fg: ${baseTheme.colors.gray[700]};
   }
 `
 
@@ -143,7 +143,7 @@ const automaticStatusOpenStyles = css`
 
 const automaticStatusDoneStyles = css`
   background: ${baseTheme.colors.green[600]};
-  color: white;
+  color: ${baseTheme.colors.clear[50]};
 `
 
 const automaticTaskLinkStyles = css`

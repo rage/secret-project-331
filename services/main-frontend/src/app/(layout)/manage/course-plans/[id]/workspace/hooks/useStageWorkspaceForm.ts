@@ -160,7 +160,7 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
 
   const saveOnce = useCallback(async (): Promise<PendingSaveResult> => {
     if (hasConflictRef.current) {
-      return PENDING_SAVE_RESULT.FAILED
+      return PENDING_SAVE_RESULT.CONFLICT
     }
     if (!isDirtyRef.current || isReadOnly) {
       return PENDING_SAVE_RESULT.SAVED
@@ -203,7 +203,7 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
           hasSkippedInvalidFields: false,
         }))
         await invalidatePlan()
-        return PENDING_SAVE_RESULT.FAILED
+        return PENDING_SAVE_RESULT.CONFLICT
       }
       setSaveStatus((previous) => ({
         ...previous,

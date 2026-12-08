@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -11,6 +11,7 @@ import {
   errorNotificationMessage,
   showErrorNotification,
 } from "@/shared-module/common/components/Notifications/notificationHelpers"
+import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 
 /**
  * Marks plan tasks done or not done, showing the change in the plan at once and reverting it with
@@ -21,6 +22,8 @@ export function useTaskCompletionToggle(planId: string, onSettled: () => void) {
   const queryClient = useQueryClient()
   const planQueryKey = getCourseDesignerPlanQueryKey({ path: { plan_id: planId } })
   const [savingTaskIds, setSavingTaskIds] = useState<ReadonlySet<string>>(new Set())
+  // A refetch while another toggle is saving would return that task's old state and undo it.
+  const pendingSaveCountRef = useRef(0)
 
   const setCachedCompletion = (taskId: string, isCompleted: boolean) => {
     queryClient.setQueryData<CourseDesignerPlanDetails>(planQueryKey, (details) =>
@@ -39,27 +42,34 @@ export function useTaskCompletionToggle(planId: string, onSettled: () => void) {
   }
 
   // Error toast only: a toast for every checkbox click would be noise.
-  const mutation = useMutation({
-    ...updateCourseDesignerStageTaskMutation(),
-    onMutate: async ({ path, body }) => {
-      setSavingTaskIds((ids) => new Set(ids).add(path.task_id))
-      await queryClient.cancelQueries({ queryKey: planQueryKey })
-      setCachedCompletion(path.task_id, Boolean(body.is_completed))
+  const mutation = useToastMutationOptions(
+    updateCourseDesignerStageTaskMutation(),
+    { notify: false },
+    {
+      onMutate: async ({ path, body }) => {
+        pendingSaveCountRef.current += 1
+        setSavingTaskIds((ids) => new Set(ids).add(path.task_id))
+        await queryClient.cancelQueries({ queryKey: planQueryKey })
+        setCachedCompletion(path.task_id, Boolean(body.is_completed))
+      },
+      // Reverts only this task: a snapshot of the whole plan would also undo other tasks' toggles.
+      onError: (error, { path, body }) => {
+        setCachedCompletion(path.task_id, !body.is_completed)
+        showErrorNotification({ message: errorNotificationMessage(error, t) })
+      },
+      onSettled: (_data, _error, { path }) => {
+        setSavingTaskIds((ids) => {
+          const remaining = new Set(ids)
+          remaining.delete(path.task_id)
+          return remaining
+        })
+        pendingSaveCountRef.current -= 1
+        if (pendingSaveCountRef.current === 0) {
+          onSettled()
+        }
+      },
     },
-    // Reverts only this task: a snapshot of the whole plan would also undo other tasks' toggles.
-    onError: (error, { path, body }) => {
-      setCachedCompletion(path.task_id, !body.is_completed)
-      showErrorNotification({ message: errorNotificationMessage(error, t) })
-    },
-    onSettled: (_data, _error, { path }) => {
-      setSavingTaskIds((ids) => {
-        const remaining = new Set(ids)
-        remaining.delete(path.task_id)
-        return remaining
-      })
-      onSettled()
-    },
-  })
+  )
 
   /** Saves a task's completion; rejects when the save fails. */
   const toggleTask = async (taskId: string, isCompleted: boolean): Promise<void> => {

@@ -4,13 +4,21 @@ import React, { createContext, useContext, useEffect, useMemo, useRef } from "re
 
 /**
  * Outcomes of saving unsaved edits. `INVALID`: the valid fields were saved, but at least one field
- * has an invalid value that stays unsaved until it is fixed.
+ * has an invalid value that stays unsaved until it is fixed. `CONFLICT`: someone else saved the form
+ * first, and saving cannot succeed until the latest version is loaded.
  */
 export const PENDING_SAVE_RESULT = {
   SAVED: "saved",
   INVALID: "invalid",
   FAILED: "failed",
+  CONFLICT: "conflict",
 } as const
+
+const UNSAVED_RESULTS_WORST_FIRST = [
+  PENDING_SAVE_RESULT.CONFLICT,
+  PENDING_SAVE_RESULT.FAILED,
+  PENDING_SAVE_RESULT.INVALID,
+] as const
 
 /** Outcome of saving unsaved edits; see `PENDING_SAVE_RESULT`. */
 export type PendingSaveResult = (typeof PENDING_SAVE_RESULT)[keyof typeof PENDING_SAVE_RESULT]
@@ -37,12 +45,10 @@ export function PendingSavesProvider({ children }: { children: React.ReactNode }
     () => ({
       saveAll: async () => {
         const results = await Promise.all(Array.from(savesRef.current, (save) => save()))
-        if (results.includes(PENDING_SAVE_RESULT.FAILED)) {
-          return PENDING_SAVE_RESULT.FAILED
-        }
-        return results.includes(PENDING_SAVE_RESULT.INVALID)
-          ? PENDING_SAVE_RESULT.INVALID
-          : PENDING_SAVE_RESULT.SAVED
+        return (
+          UNSAVED_RESULTS_WORST_FIRST.find((result) => results.includes(result)) ??
+          PENDING_SAVE_RESULT.SAVED
+        )
       },
       register: (save) => {
         savesRef.current.add(save)

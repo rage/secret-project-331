@@ -116,7 +116,6 @@ export function CoursePlanAssistantProvider({
   const statusQuery = useQuery(
     getCourseDesignerAssistantStatusOptions({ path: { plan_id: planId } }),
   )
-  const endpoints = useMemo(() => coursePlanAssistantEndpoints(planId), [planId])
 
   const handleActionExecuted = useCallback(
     (_toolName: string, payload: unknown) => {
@@ -135,26 +134,28 @@ export function CoursePlanAssistantProvider({
   )
 
   const status = statusQuery.data
+  const isAvailable = status?.available ?? false
+  const endpoints = useMemo(
+    () => coursePlanAssistantEndpoints(planId, isAvailable),
+    [planId, isAvailable],
+  )
   const statusContext = useMemo(
     () => ({ status, isPending: statusQuery.isPending }),
     [status, statusQuery.isPending],
   )
   return (
     <AssistantStatusContext value={statusContext}>
-      {status?.available ? (
-        // The key starts a fresh chat state when moving to another plan.
-        <ChatbotChat
-          key={planId}
-          endpoints={endpoints}
-          isAlwaysOpen={true}
-          pageId={null}
-          onActionExecuted={handleActionExecuted}
-        >
-          {children}
-        </ChatbotChat>
-      ) : (
-        children
-      )}
+      {/* Mounted even when unavailable: wrapping the children later would remount the whole page.
+          The key starts a fresh chat state when moving to another plan. */}
+      <ChatbotChat
+        key={planId}
+        endpoints={endpoints}
+        isAlwaysOpen={true}
+        pageId={null}
+        onActionExecuted={handleActionExecuted}
+      >
+        {children}
+      </ChatbotChat>
     </AssistantStatusContext>
   )
 }

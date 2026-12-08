@@ -199,11 +199,12 @@ export default function WorkspaceStageSection({
     }
   }
 
-  // After a delete, focus the task now at the deleted one's position, else the new-task field.
-  const { containerRef: taskListRef, remember } = useFocusAfterRemoval<HTMLDivElement>(
-    stage.tasks,
-    () => setNewTaskFocus(NEW_TASK_FIELD_NAME),
-  )
+  // After a delete or a tick, focus the task now at that position, else the new-task field.
+  const {
+    containerRef: taskListRef,
+    remember,
+    rememberMoved,
+  } = useFocusAfterRemoval<HTMLDivElement>(stage.tasks, () => setNewTaskFocus(NEW_TASK_FIELD_NAME))
 
   const deleteMutation = useToastMutationOptions(
     deleteCourseDesignerStageTaskMutation(),
@@ -226,12 +227,16 @@ export default function WorkspaceStageSection({
 
   // Toggling moves the row between the open list and the completed disclosure, which unmounts it.
   const toggleTaskKeepingFocus = (taskId: string, title: string, isCompleted: boolean) => {
-    remember(
-      taskHeadingId(taskId),
-      isCompleted
-        ? () => announceAfterFocus(t("course-plans-task-moved-to-completed", { task: title }))
-        : undefined,
-    )
+    if (isCompleted) {
+      remember(taskHeadingId(taskId), () =>
+        announceAfterFocus(t("course-plans-task-moved-to-completed", { task: title })),
+      )
+    } else {
+      // A reopened task lands at its own place among the open tasks.
+      rememberMoved(taskHeadingId(taskId), () =>
+        announceAfterFocus(t("course-plans-task-moved-to-open", { task: title })),
+      )
+    }
     return toggleTask(taskId, isCompleted)
   }
 

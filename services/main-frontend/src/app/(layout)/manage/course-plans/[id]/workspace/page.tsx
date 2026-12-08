@@ -30,8 +30,10 @@ import { CoursePlanAssistantPanel } from "../assistant/CoursePlanAssistant"
 import { SCHEDULE_STAGE_ORDER } from "../schedule/scheduleConstants"
 import ActiveStageDeadlineCard from "./components/ActiveStageDeadlineCard"
 import CourseStatusCard from "./components/CourseStatusCard"
+import NoActiveStageNotice from "./components/NoActiveStageNotice"
 import MoocDesignOverview from "./components/overview/MoocDesignOverview"
 import PlanOverviewPanel from "./components/PlanOverviewPanel"
+import StageContextNotice from "./components/StageContextNotice"
 import { MOOC_DESIGN_TAB } from "./components/stageTimelineShared"
 import StageTimelineTabStrip from "./components/StageTimelineTabStrip"
 import StageWorkspaceContent from "./components/StageWorkspaceContent"
@@ -241,6 +243,11 @@ const railStyles = css`
   }
 `
 
+/** On the MOOC design tab the panel is a plain grid item beside the overview. */
+const overviewRailStyles = css`
+  display: contents;
+`
+
 const railTasksStyles = css`
   ${respondToOrLarger.xl} {
     flex: 1 1 0;
@@ -354,54 +361,6 @@ const emptyStateStyles = css`
   color: ${baseTheme.colors.gray[500]};
   font-size: 0.95rem;
   font-style: italic;
-`
-
-const stageContextNoticeStyles = css`
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.85rem 1rem;
-  margin: 0 0 1rem 0;
-  border-radius: 10px;
-  background: ${baseTheme.colors.gray[50]};
-  border: 1px solid ${baseTheme.colors.gray[200]};
-  border-left: 3px solid ${baseTheme.colors.gray[300]};
-`
-
-const stageContextNoticeFutureStyles = css`
-  background: ${baseTheme.colors.primary[100]};
-  border-color: ${baseTheme.colors.gray[200]};
-  border-left-color: ${baseTheme.colors.green[400]};
-`
-
-const stageContextEyebrowStyles = css`
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: ${baseTheme.colors.gray[500]};
-  margin: 0;
-`
-
-const stageContextTitleStyles = css`
-  font-size: 1rem;
-  font-weight: 600;
-  color: ${baseTheme.colors.gray[800]};
-  margin: 0;
-`
-
-const stageContextBodyStyles = css`
-  font-size: 0.9rem;
-  color: ${baseTheme.colors.gray[600]};
-  margin: 0;
-  line-height: 1.5;
-`
-
-const stageContextActionRowStyles = css`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.35rem;
 `
 
 const welcomeDialogBodyStyles = css`
@@ -520,8 +479,15 @@ function buildStageDescriptionItems(stage: CourseDesignerStage | null, t: TFunct
   }
 }
 
-/* oxlint-disable i18next/no-literal-string -- internal state discriminants, not user-facing copy */
-type StageRelation = "current" | "past" | "future" | "noActive" | "none"
+const STAGE_RELATION = {
+  CURRENT: "current",
+  PAST: "past",
+  FUTURE: "future",
+  NO_ACTIVE: "noActive",
+  NONE: "none",
+} as const
+
+type StageRelation = (typeof STAGE_RELATION)[keyof typeof STAGE_RELATION]
 
 /** Computes the relation of the selected stage to the active stage for messaging context. */
 function computeStageRelation(
@@ -529,33 +495,37 @@ function computeStageRelation(
   active: CourseDesignerStage | null,
 ): StageRelation {
   if (!selected) {
-    return "none"
+    return STAGE_RELATION.NONE
   }
   if (!active) {
-    return "noActive"
+    return STAGE_RELATION.NO_ACTIVE
   }
   if (selected === active) {
-    return "current"
+    return STAGE_RELATION.CURRENT
   }
   const selectedIndex = SCHEDULE_STAGE_ORDER.indexOf(selected)
   const activeIndex = SCHEDULE_STAGE_ORDER.indexOf(active)
   if (selectedIndex < 0 || activeIndex < 0) {
-    return "none"
+    return STAGE_RELATION.NONE
   }
-  return selectedIndex < activeIndex ? "past" : "future"
+  return selectedIndex < activeIndex ? STAGE_RELATION.PAST : STAGE_RELATION.FUTURE
 }
+
+const DURATION_UNIT = { MONTH: "month", DAY: "day" } as const
 
 /** A duration such as "1 month, 24 days" in `language`, leaving out a zero part. */
 function formatMonthsAndDays(months: number, days: number, language: string): string {
-  const formatUnit = (value: number, unit: "month" | "day") =>
+  const formatUnit = (value: number, unit: (typeof DURATION_UNIT)[keyof typeof DURATION_UNIT]) =>
     new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(value)
-  const parts = [
-    ...(months > 0 ? [formatUnit(months, "month")] : []),
-    ...(days > 0 || months === 0 ? [formatUnit(days, "day")] : []),
-  ]
+  const parts: string[] = []
+  if (months > 0) {
+    parts.push(formatUnit(months, DURATION_UNIT.MONTH))
+  }
+  if (days > 0 || months === 0) {
+    parts.push(formatUnit(days, DURATION_UNIT.DAY))
+  }
   return new Intl.ListFormat(language, { type: "unit", style: "long" }).format(parts)
 }
-/* oxlint-enable i18next/no-literal-string */
 
 function CoursePlanWorkspacePage() {
   const { t, i18n } = useTranslation()
@@ -601,6 +571,7 @@ function CoursePlanWorkspacePage() {
     setWorkspaceDirty,
     handleSelectedTabChange,
     handleAdvanceStage,
+    isAdvancing,
   } = useCoursePlanWorkspacePageState({
     planData: planQuery.data,
     t,
@@ -713,6 +684,20 @@ function CoursePlanWorkspacePage() {
               const activeStageNameForCopy = currentStage ? stageLabel(currentStage) : ""
               const viewedStageNameForCopy = viewedStage ? stageLabel(viewedStage) : ""
 
+              const isMoocDesignTab = viewedTab === MOOC_DESIGN_TAB
+
+              const goToActiveStageButton = currentStage ? (
+                <Button
+                  variant="tertiary"
+                  size="small"
+                  onClick={() => handleSelectedTabChange(currentStage)}
+                >
+                  {t("course-plans-stage-context-go-to-active", {
+                    activeStage: activeStageNameForCopy,
+                  })}
+                </Button>
+              ) : null
+
               const keyGoalsContent =
                 viewedStage && stageDescriptionItems.length > 0
                   ? stageDescriptionItems.map((line, index) => (
@@ -756,7 +741,7 @@ function CoursePlanWorkspacePage() {
                       void handleAdvanceStage()
                     }}
                     isExtendPending={extendMutation.isPending}
-                    isAdvancePending={advanceMutation.isPending}
+                    isAdvancePending={isAdvancing}
                     timeRemainingText={timeRemainingText}
                     timeRemainingShort={timeRemainingShort}
                     currentPhaseEndDateFormatted={currentPhaseEndDateFormatted}
@@ -788,24 +773,19 @@ function CoursePlanWorkspacePage() {
                     stageLabel={stageLabel}
                     onOpenOverview={() => setIsOverviewOpen(true)}
                     currentStageLabel={currentStage ? stageLabel(currentStage) : null}
-                    panelClassName={
-                      viewedTab === MOOC_DESIGN_TAB ? overviewGridStyles : workspaceGridStyles
-                    }
+                    panelClassName={isMoocDesignTab ? overviewGridStyles : workspaceGridStyles}
                   >
-                    {viewedTab === MOOC_DESIGN_TAB ? (
-                      <>
-                        <div>
-                          <h2 className={currentStageTitleStyles}>
-                            {t("course-plans-mooc-design-tab")}
-                          </h2>
-                          <MoocDesignOverview
-                            planId={planId}
-                            greatMoocVision={plan.great_mooc_vision}
-                            isReadOnly={plan.status === "Archived"}
-                          />
-                        </div>
-                        <CoursePlanAssistantPanel className={chatbotPanelStyles} />
-                      </>
+                    {isMoocDesignTab ? (
+                      <div>
+                        <h2 className={currentStageTitleStyles}>
+                          {t("course-plans-mooc-design-tab")}
+                        </h2>
+                        <MoocDesignOverview
+                          planId={planId}
+                          greatMoocVision={plan.great_mooc_vision}
+                          isReadOnly={plan.status === "Archived"}
+                        />
+                      </div>
                     ) : (
                       <>
                         <div className={headerAreaStyles}>
@@ -819,7 +799,7 @@ function CoursePlanWorkspacePage() {
                               planId={planId}
                               stageLabel={stageLabel}
                               onCompleteStage={() => void handleAdvanceStage()}
-                              isCompletePending={advanceMutation.isPending}
+                              isCompletePending={isAdvancing}
                               onExtendActiveStage={(months) =>
                                 currentStage &&
                                 extendMutation.mutate({
@@ -831,70 +811,36 @@ function CoursePlanWorkspacePage() {
                             />
                           )}
                           {stageRelation === "past" && (
-                            <aside
-                              className={stageContextNoticeStyles}
-                              aria-label={t("course-plans-stage-context-aria-label")}
-                            >
-                              <p className={stageContextEyebrowStyles}>
-                                {t("course-plans-stage-context-past-eyebrow")}
-                              </p>
-                              <p className={stageContextTitleStyles}>
-                                {t("course-plans-stage-context-past-title", {
-                                  selectedStage: viewedStageNameForCopy,
-                                })}
-                              </p>
-                              <p className={stageContextBodyStyles}>
-                                {t("course-plans-stage-context-past-body", {
-                                  activeStage: activeStageNameForCopy,
-                                })}
-                              </p>
-                              {currentStage && (
-                                <div className={stageContextActionRowStyles}>
-                                  <Button
-                                    variant="tertiary"
-                                    size="small"
-                                    onClick={() => handleSelectedTabChange(currentStage)}
-                                  >
-                                    {t("course-plans-stage-context-go-to-active", {
-                                      activeStage: activeStageNameForCopy,
-                                    })}
-                                  </Button>
-                                </div>
-                              )}
-                            </aside>
+                            <StageContextNotice
+                              eyebrow={t("course-plans-stage-context-past-eyebrow")}
+                              title={t("course-plans-stage-context-past-title", {
+                                selectedStage: viewedStageNameForCopy,
+                              })}
+                              body={t("course-plans-stage-context-past-body", {
+                                activeStage: activeStageNameForCopy,
+                              })}
+                              actions={goToActiveStageButton}
+                            />
                           )}
                           {stageRelation === "future" && (
-                            <aside
-                              className={`${stageContextNoticeStyles} ${stageContextNoticeFutureStyles}`}
-                              aria-label={t("course-plans-stage-context-aria-label")}
-                            >
-                              <p className={stageContextEyebrowStyles}>
-                                {t("course-plans-stage-context-future-eyebrow")}
-                              </p>
-                              <p className={stageContextTitleStyles}>
-                                {t("course-plans-stage-context-future-title", {
-                                  selectedStage: viewedStageNameForCopy,
-                                })}
-                              </p>
-                              <p className={stageContextBodyStyles}>
-                                {t("course-plans-stage-context-future-body", {
-                                  activeStage: activeStageNameForCopy,
-                                })}
-                              </p>
-                              {currentStage && (
-                                <div className={stageContextActionRowStyles}>
-                                  <Button
-                                    variant="tertiary"
-                                    size="small"
-                                    onClick={() => handleSelectedTabChange(currentStage)}
-                                  >
-                                    {t("course-plans-stage-context-go-to-active", {
-                                      activeStage: activeStageNameForCopy,
-                                    })}
-                                  </Button>
-                                </div>
-                              )}
-                            </aside>
+                            <StageContextNotice
+                              isHighlighted
+                              eyebrow={t("course-plans-stage-context-future-eyebrow")}
+                              title={t("course-plans-stage-context-future-title", {
+                                selectedStage: viewedStageNameForCopy,
+                              })}
+                              body={t("course-plans-stage-context-future-body", {
+                                activeStage: activeStageNameForCopy,
+                              })}
+                              actions={goToActiveStageButton}
+                            />
+                          )}
+                          {stageRelation === "noActive" && (
+                            <NoActiveStageNotice
+                              plan={plan}
+                              stages={stages}
+                              courseStatus={course_status ?? null}
+                            />
                           )}
                         </div>
 
@@ -914,60 +860,63 @@ function CoursePlanWorkspacePage() {
                           <p className={keyGoalsHeadingStyles}>{t("course-plans-key-goals")}</p>
                           <ul className={keyGoalsListStyles}>{keyGoalsContent}</ul>
                         </section>
-
-                        <div className={railStyles}>
-                          {isAwaitingCourse ? null : (
-                            <section
-                              className={cx(
-                                cardStyles,
-                                tasksAreaStyles,
-                                tasksCardStyles,
-                                railTasksStyles,
-                              )}
-                              aria-label={t("course-plans-tasks-aria-label")}
-                            >
-                              <h3 className={sectionTitleStyles}>
-                                {t("course-plans-tasks-heading")}
-                              </h3>
-                              {isCourseStage && course_status ? (
-                                <CourseStatusCard status={course_status} />
-                              ) : null}
-                              {currentStageSection ?? (
-                                <p className={emptyStateStyles}>
-                                  {t("course-plans-no-active-stage")}
-                                </p>
-                              )}
-                            </section>
-                          )}
-                          <CoursePlanAssistantPanel
-                            className={cx(chatbotAreaStyles, railChatbotStyles)}
-                          />
-                        </div>
-
-                        <section
-                          className={`${cardStyles} ${workspaceAreaStyles} ${workspaceCardStyles}`}
-                          aria-label={t("course-plans-workspace-aria-label")}
-                        >
-                          <h3 className={sectionTitleStyles}>
-                            {t("course-plans-workspace-heading")}
-                          </h3>
-                          <p className={aboutTextStyles}>
-                            {viewedStage === "Analysis" || viewedStage === "Design"
-                              ? t("course-plans-workspace-description")
-                              : t("course-plans-workspace-description-other-stages")}
-                          </p>
-                          {viewedStage ? (
-                            <StageWorkspaceContent
-                              key={viewedStage}
-                              plan={plan}
-                              hasCourse={Boolean(course_status)}
-                              stage={viewedStage}
-                              stages={stages}
-                              onDirtyChange={setWorkspaceDirty}
-                            />
-                          ) : null}
-                        </section>
                       </>
+                    )}
+
+                    {/* One panel instance for every tab, so switching tabs keeps the chat mounted. */}
+                    <div className={isMoocDesignTab ? overviewRailStyles : railStyles}>
+                      {isMoocDesignTab || isAwaitingCourse ? null : (
+                        <section
+                          className={cx(
+                            cardStyles,
+                            tasksAreaStyles,
+                            tasksCardStyles,
+                            railTasksStyles,
+                          )}
+                          aria-label={t("course-plans-tasks-aria-label")}
+                        >
+                          <h3 className={sectionTitleStyles}>{t("course-plans-tasks-heading")}</h3>
+                          {isCourseStage && course_status ? (
+                            <CourseStatusCard status={course_status} />
+                          ) : null}
+                          {currentStageSection ?? (
+                            <p className={emptyStateStyles}>{t("course-plans-no-active-stage")}</p>
+                          )}
+                        </section>
+                      )}
+                      <CoursePlanAssistantPanel
+                        className={
+                          isMoocDesignTab
+                            ? chatbotPanelStyles
+                            : cx(chatbotAreaStyles, railChatbotStyles)
+                        }
+                      />
+                    </div>
+
+                    {isMoocDesignTab ? null : (
+                      <section
+                        className={`${cardStyles} ${workspaceAreaStyles} ${workspaceCardStyles}`}
+                        aria-label={t("course-plans-workspace-aria-label")}
+                      >
+                        <h3 className={sectionTitleStyles}>
+                          {t("course-plans-workspace-heading")}
+                        </h3>
+                        <p className={aboutTextStyles}>
+                          {viewedStage === "Analysis" || viewedStage === "Design"
+                            ? t("course-plans-workspace-description")
+                            : t("course-plans-workspace-description-other-stages")}
+                        </p>
+                        {viewedStage ? (
+                          <StageWorkspaceContent
+                            key={viewedStage}
+                            plan={plan}
+                            hasCourse={Boolean(course_status)}
+                            stage={viewedStage}
+                            stages={stages}
+                            onDirtyChange={setWorkspaceDirty}
+                          />
+                        ) : null}
+                      </section>
                     )}
                   </StageTimelineTabStrip>
                 </>

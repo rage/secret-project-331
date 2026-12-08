@@ -28,6 +28,7 @@ const STAGE_BRIEF_KEYS = {
 const STAGE_SEARCH_PARAM = "stage"
 const MOOC_DESIGN_TAB_SLUG = "mooc-design"
 
+/** The tab's value for the `stage` URL parameter. */
 function tabSlug(tab: WorkspaceTab): string {
   return tab === MOOC_DESIGN_TAB ? MOOC_DESIGN_TAB_SLUG : tab.toLowerCase()
 }
@@ -77,6 +78,9 @@ export function useCoursePlanWorkspacePageState({
   const [isOverviewOpen, setIsOverviewOpen] = useState(false)
   const [viewedTab, setViewedTab] = useState<WorkspaceTab | null>(null)
   const [workspaceDirty, setWorkspaceDirty] = useState(false)
+  // Covers the save before the advance too, which the advance mutation's pending state misses.
+  const [isAdvancing, setIsAdvancing] = useState(false)
+  const isAdvancingRef = useRef(false)
   const viewedStage = viewedTab === MOOC_DESIGN_TAB ? null : viewedTab
   const previousActiveStageRef = useRef<CourseDesignerStage | null>(null)
   const welcomedStageRef = useRef<string | null>(null)
@@ -164,23 +168,43 @@ export function useCoursePlanWorkspacePageState({
     void followUrlTab()
   }, [requestedStageSlug])
 
-  const handleAdvanceStage = useCallback(async () => {
+  /** Saves pending edits and completes the stage; resolves to null when either step fails. */
+  const saveAndAdvance = useCallback(async () => {
     const saveResult = (await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED
     if (saveResult !== PENDING_SAVE_RESULT.SAVED) {
       await showDialogAlert({
         title: t("course-plans-complete-stage-not-completed-title"),
-        message:
-          saveResult === PENDING_SAVE_RESULT.INVALID
-            ? t("course-plans-complete-stage-invalid-field")
-            : t("course-plans-complete-stage-unsaved-edits"),
+        message: {
+          [PENDING_SAVE_RESULT.INVALID]: t("course-plans-complete-stage-invalid-field"),
+          [PENDING_SAVE_RESULT.FAILED]: t("course-plans-complete-stage-unsaved-edits"),
+          [PENDING_SAVE_RESULT.CONFLICT]: t("course-plans-complete-stage-conflict"),
+        }[saveResult],
       })
+      return null
+    }
+    try {
+      return await advanceStage()
+    } catch {
+      return null
+    }
+  }, [advanceStage, pendingSaves, showDialogAlert, t])
+
+  const handleAdvanceStage = useCallback(async () => {
+    // A second confirmed click during the save would complete the next stage too.
+    if (isAdvancingRef.current) {
       return
     }
+    isAdvancingRef.current = true
+    setIsAdvancing(true)
     const previousStage = planData?.plan.active_stage ?? null
     let result
     try {
-      result = await advanceStage()
-    } catch {
+      result = await saveAndAdvance()
+    } finally {
+      isAdvancingRef.current = false
+      setIsAdvancing(false)
+    }
+    if (result === null) {
       return
     }
 
@@ -247,10 +271,9 @@ export function useCoursePlanWorkspacePageState({
       title: t("course-plans-welcome-dialog-final-title"),
     })
   }, [
-    advanceStage,
     buildStageDescriptionItems,
-    pendingSaves,
     planData?.plan.active_stage,
+    saveAndAdvance,
     showDialogAlert,
     stageLabel,
     t,
@@ -302,5 +325,6 @@ export function useCoursePlanWorkspacePageState({
     setWorkspaceDirty,
     handleSelectedTabChange,
     handleAdvanceStage,
+    isAdvancing,
   }
 }

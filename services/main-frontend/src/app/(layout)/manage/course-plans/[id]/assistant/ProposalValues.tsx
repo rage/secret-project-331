@@ -160,6 +160,7 @@ export const JsonValue: React.FC<{ value: unknown }> = ({ value }) => {
   return <span>{String(value)}</span>
 }
 
+/** The value now and as proposed, side by side. */
 const Versions: React.FC<{ current: React.ReactNode; proposed: React.ReactNode }> = ({
   current,
   proposed,
@@ -187,59 +188,57 @@ export const ProposedChange: React.FC<{
   </div>
 )
 
+/** One list item that is changed, moved, added or removed. */
 const ListItemChange: React.FC<{
   diff: Exclude<ListItemDiff, { kind: "same" }>
   itemLabel: (number: number) => string
 }> = ({ diff, itemLabel }) => {
   const { t } = useTranslation()
   const item = itemLabel(diff.number)
+  let heading: string
+  let body: React.ReactNode = null
+  let className: string | undefined
   switch (diff.kind) {
     case "changed":
-      return (
-        <div className={listItemStyle}>
-          <p className={listItemHeadingStyle}>
-            {t("course-plans-assistant-list-item-changed", { item })}
-          </p>
-          <Versions
-            current={<JsonValue value={diff.current} />}
-            proposed={<JsonValue value={diff.proposed} />}
-          />
-        </div>
+      heading = t("course-plans-assistant-list-item-changed", { item })
+      body = (
+        <Versions
+          current={<JsonValue value={diff.current} />}
+          proposed={<JsonValue value={diff.proposed} />}
+        />
       )
+      break
     case "moved":
-      return (
-        <div className={listItemStyle}>
-          <p className={listItemHeadingStyle}>
-            {t("course-plans-assistant-list-item-moved", {
-              item,
-              previous: itemLabel(diff.previousNumber),
-            })}
-          </p>
-        </div>
-      )
+      heading = t("course-plans-assistant-list-item-moved", {
+        item,
+        previous: itemLabel(diff.previousNumber),
+      })
+      break
     case "added":
-      return (
-        <div className={cx(listItemStyle, addedListItemStyle)}>
-          <p className={listItemHeadingStyle}>
-            {t("course-plans-assistant-list-item-added", { item })}
-          </p>
-          <div className={proposedValueStyle}>
-            <JsonValue value={diff.proposed} />
-          </div>
+      heading = t("course-plans-assistant-list-item-added", { item })
+      className = addedListItemStyle
+      body = (
+        <div className={proposedValueStyle}>
+          <JsonValue value={diff.proposed} />
         </div>
       )
+      break
     case "removed":
-      return (
-        <div className={cx(listItemStyle, removedListItemStyle)}>
-          <p className={listItemHeadingStyle}>
-            {t("course-plans-assistant-list-item-removed", { item })}
-          </p>
-          <div className={removedValueStyle}>
-            <JsonValue value={diff.current} />
-          </div>
+      heading = t("course-plans-assistant-list-item-removed", { item })
+      className = removedListItemStyle
+      body = (
+        <div className={removedValueStyle}>
+          <JsonValue value={diff.current} />
         </div>
       )
+      break
   }
+  return (
+    <div className={cx(listItemStyle, className)}>
+      <p className={listItemHeadingStyle}>{heading}</p>
+      {body}
+    </div>
+  )
 }
 
 /**

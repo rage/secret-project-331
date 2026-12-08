@@ -73,9 +73,13 @@ const ProposalBubble = <TCall,>({
     notice = (
       <div className={noticeStyle} role="alert">
         <p className={noticeTextStyle}>
-          {editsSaveResult === PENDING_SAVE_RESULT.INVALID
-            ? t("course-plans-assistant-invalid-field")
-            : t("course-plans-assistant-unsaved-edits")}
+          {
+            {
+              [PENDING_SAVE_RESULT.INVALID]: t("course-plans-assistant-invalid-field"),
+              [PENDING_SAVE_RESULT.FAILED]: t("course-plans-assistant-unsaved-edits"),
+              [PENDING_SAVE_RESULT.CONFLICT]: t("course-plans-assistant-conflict"),
+            }[editsSaveResult]
+          }
         </p>
       </div>
     )

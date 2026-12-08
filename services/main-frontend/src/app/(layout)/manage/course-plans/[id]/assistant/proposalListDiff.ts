@@ -8,6 +8,7 @@ export type ListItemDiff =
   | { kind: "added"; number: number; proposed: unknown }
   | { kind: "removed"; number: number; current: unknown }
 
+/** The item's `id` when it is an object with a string id, else null. */
 const idOf = (item: unknown): string | null => {
   if (typeof item !== "object" || item === null) {
     return null

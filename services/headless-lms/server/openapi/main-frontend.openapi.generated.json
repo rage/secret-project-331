@@ -17,7 +17,7 @@
     "/api/v0/files/answer-uploads/{exercise_task_id}": {
       "post": {
         "tags": ["files"],
-        "summary": "POST `/api/v0/files/answer-uploads/:exercise_task_id`\nUsed to upload the files a student is attaching to an answer for the given exercise task.\n\nUnlike `POST /api/v0/files/:exercise_service_slug` this binds every stored file to the uploader and\nthe task's exercise, which is what lets a later submission verify that the answer only names files\nthe submitter uploaded for that exercise.\n\n# Returns\nAn ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.",
+        "summary": "POST `/api/v0/files/answer-uploads/:exercise_task_id`\nUsed to upload the files a student is attaching to an answer for the given exercise task.\n\nUnlike `POST /api/v0/files/:exercise_service_slug` this binds every stored file to the uploader and\nthe task's exercise, which is what lets a later submission verify that the answer only names files\nthe submitter uploaded for that exercise.\n\nRefused once the student could no longer submit, past the deadline or out of tries, unless\n`?for=snapshot`: files only a paste will name, which needs the course material open and an\nenrollment that once existed, but no deadline or try left.\n\n# Returns\nAn ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.",
         "operationId": "uploadFilesForExerciseAnswer",
         "parameters": [
           {
@@ -28,6 +28,17 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "for",
+            "in": "query",
+            "description": "`snapshot` for files only a paste will name; absent means a submission's.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "What uploaded answer files will be named in.",
+              "enum": ["submission", "snapshot"]
             }
           }
         ],
@@ -58,6 +69,46 @@
                   "items": {
                     "$ref": "#/components/schemas/ExerciseServiceUploadResultEntry"
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No user is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The exercise is not open to the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such exercise task, or `?for=snapshot` for an exam exercise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -16039,7 +16090,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ExerciseSlideSubmissionShare"
+                    "$ref": "#/components/schemas/OwnSubmissionShare"
                   }
                 }
               }
@@ -16083,7 +16134,7 @@
     "/api/v0/main-frontend/shared-submissions/{token}": {
       "get": {
         "tags": ["shared_submissions"],
-        "summary": "GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to\nrender a shared submission or ungraded snapshot.\n\nThe `token` is the unguessable share id minted by the client share endpoint. Who may open it\nfollows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff\nalways; any logged-in user while the student has not passed the exercise; once they have, only\nusers who have passed it themselves.",
+        "summary": "GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to\nrender a shared submission or ungraded snapshot.\n\nThe `token` is the unguessable share id a share or paste endpoint minted. The student who shared\nit and the course's staff may always open it. Anyone else needs the course material and the\nexercise's chapter open to them, and, when the student had passed the exercise at the time the link\nwas created, to have passed it themselves.",
         "operationId": "getSharedSubmissionInfo",
         "parameters": [
           {
@@ -16109,7 +16160,24 @@
             }
           },
           "403": {
-            "description": "The shared answer passed the exercise and the viewer has not passed it themselves"
+            "description": "The viewer may not see the course material or the exercise's chapter, or the shared answer passed the exercise and the viewer has not passed it themselves",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No live share has this token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -20462,6 +20530,43 @@
           }
         }
       },
+      "ApiErrorIssue": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "code": {
+            "type": ["string", "null"]
+          },
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "description": "Canonical API error envelope returned for controlled application errors.",
+        "required": ["type", "message_key", "message"],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorIssue"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "message_key": {
+            "$ref": "#/components/schemas/MessageKey"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
       "AttentionStanding": {
         "type": "string",
         "description": "Which section of the Needs attention tab a picked row belongs to. Exactly one per row.",
@@ -21417,6 +21522,27 @@
             }
           }
         ]
+      },
+      "ChapterUnlockConflict": {
+        "type": "object",
+        "description": "An exercise the teacher reviews after locking, in a course whose chapters need points to open.\nSuch answers get points only after the review, so students could not reach the requirement.",
+        "required": ["exercise_id", "exercise_name", "chapter_number", "chapter_name"],
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_name": {
+            "type": "string"
+          }
+        }
       },
       "ChapterUnlockRule": {
         "type": "string",
@@ -29978,41 +30104,6 @@
           }
         }
       },
-      "ExerciseSlideSubmissionShare": {
-        "type": "object",
-        "description": "A shareable link to an exercise-slide submission or to an ungraded answer snapshot; exactly one\nof the two ids is set. The `id` is the unguessable token used in the shareable URL; a viewer\nresolves the token back to what it points at.",
-        "required": ["id", "created_by", "created_at", "updated_at"],
-        "properties": {
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "created_by": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "deleted_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "exercise_answer_snapshot_id": {
-            "type": ["string", "null"],
-            "format": "uuid"
-          },
-          "exercise_slide_submission_id": {
-            "type": ["string", "null"],
-            "format": "uuid"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        }
-      },
       "ExerciseStatusSummaryForUser": {
         "type": "object",
         "required": [
@@ -32468,6 +32559,314 @@
           }
         ]
       },
+      "MessageKey": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": ["internal_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["validation_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["obsolete_client"]
+          },
+          {
+            "type": "string",
+            "enum": ["not_found"]
+          },
+          {
+            "type": "string",
+            "enum": ["rate_limited"]
+          },
+          {
+            "type": "string",
+            "enum": ["unauthorized"]
+          },
+          {
+            "type": "string",
+            "enum": ["forbidden"]
+          },
+          {
+            "type": "string",
+            "enum": ["oauth_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["course_slug_already_taken"]
+          },
+          {
+            "type": "object",
+            "required": ["foreign_key_violation"],
+            "properties": {
+              "foreign_key_violation": {
+                "type": "object",
+                "properties": {
+                  "constraint": {
+                    "type": ["string", "null"]
+                  },
+                  "table": {
+                    "type": ["string", "null"]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["database_constraint"],
+            "properties": {
+              "database_constraint": {
+                "type": "object",
+                "required": ["constraint"],
+                "properties": {
+                  "constraint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["validation_error_with_cms_anchor_block_id"],
+            "properties": {
+              "validation_error_with_cms_anchor_block_id": {
+                "type": "object",
+                "required": ["block_id"],
+                "properties": {
+                  "block_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "string",
+            "description": "The user is not enrolled on the course the requested exercise belongs to.",
+            "enum": ["not_enrolled"]
+          },
+          {
+            "type": "string",
+            "description": "The exercise's deadline, or its chapter's, has passed.",
+            "enum": ["deadline_passed"]
+          },
+          {
+            "type": "string",
+            "description": "The user has used every try the exercise allows.",
+            "enum": ["out_of_tries"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named a file that was uploaded but has since been reaped.",
+            "enum": ["upload_expired"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named a file the host has no upload record of for this exercise and user.",
+            "enum": ["unknown_upload"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named the same uploaded file more than once.",
+            "enum": ["duplicate_upload"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored as many pastes of the exercise as anyone may keep.",
+            "enum": ["paste_limit_reached"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.",
+            "enum": ["paste_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The user has created too many share links recently; `Retry-After` says when to retry.",
+            "enum": ["share_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The answer is for a slide other than the one the user was given to answer.",
+            "enum": ["wrong_exercise_slide"]
+          },
+          {
+            "type": "string",
+            "description": "The mooc.fi course already has a live target.",
+            "enum": ["external_credit_target_moocfi_course_taken"]
+          },
+          {
+            "type": "string",
+            "description": "The mooc.fi target already has a live code with this course code.",
+            "enum": ["external_credit_target_course_code_taken"]
+          },
+          {
+            "type": "string",
+            "description": "A mooc.fi target with completions cannot be moved to another mooc.fi course.",
+            "enum": ["external_credit_target_moocfi_course_fixed"]
+          },
+          {
+            "type": "string",
+            "description": "A code's prerequisite needs a higher completion tier than the code itself.",
+            "enum": ["external_credit_target_code_prerequisite_tier_above"]
+          },
+          {
+            "type": "string",
+            "description": "The prerequisites of a mooc.fi target's codes lead round in a circle.",
+            "enum": ["external_credit_target_code_prerequisites_circular"]
+          },
+          {
+            "type": "string",
+            "description": "A save named a version of the record that is no longer the latest.",
+            "enum": ["stale_version"]
+          },
+          {
+            "type": "string",
+            "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
+            "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "The AI could not draft the texts of a course created from a course design plan, so no\ncourse was created.",
+            "enum": ["course_drafting_failed"]
+          },
+          {
+            "type": "string",
+            "enum": ["authentication_required_for_exam_exercise"]
+          },
+          {
+            "type": "string",
+            "enum": ["response_validation_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["invalid_course_code"]
+          },
+          {
+            "type": "string",
+            "enum": ["generic_sisu_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["sisu_resource_not_found"]
+          },
+          {
+            "type": "string",
+            "description": "The exercise's chapter has not opened yet.",
+            "enum": ["chapter_not_open_yet"]
+          },
+          {
+            "type": "string",
+            "description": "Chapter locking keeps the chapter closed until the previous ones are completed.",
+            "enum": ["chapter_not_unlocked_yet"]
+          },
+          {
+            "type": "string",
+            "description": "The user has completed and locked the chapter.",
+            "enum": ["chapter_completed_and_locked"]
+          },
+          {
+            "type": "string",
+            "description": "The user's exercise state takes no more answers, though the chapter may be open again.",
+            "enum": ["exercise_locked"]
+          },
+          {
+            "type": "string",
+            "description": "The access token does not grant the scope the route needs.",
+            "enum": ["insufficient_scope"]
+          },
+          {
+            "type": "string",
+            "description": "The user may not view the course, exercise or submission.",
+            "enum": ["no_access"]
+          },
+          {
+            "type": "string",
+            "description": "The user does not yet have the share of the chapter's points needed to mark it done.",
+            "enum": ["chapter_points_requirement_not_met"]
+          },
+          {
+            "type": "object",
+            "required": ["chapters_open_by_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapters_open_by_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["chapter_done_requires_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["teacher_reviewed_exercises_in_points_course"],
+            "properties": {
+              "teacher_reviewed_exercises_in_points_course": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`None` names the default module.",
+            "required": ["modules_without_chapter_unlock_points_percentage"],
+            "properties": {
+              "modules_without_chapter_unlock_points_percentage": {
+                "type": "object",
+                "description": "`None` names the default module.",
+                "required": ["module_names"],
+                "properties": {
+                  "module_names": {
+                    "type": "array",
+                    "items": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."
+      },
       "MessageRole": {
         "type": "string",
         "enum": ["assistant", "user", "developer", "system"]
@@ -34370,6 +34769,36 @@
           },
           "slug": {
             "type": "string"
+          }
+        }
+      },
+      "OwnSubmissionShare": {
+        "type": "object",
+        "description": "A live share the user has minted, as listed to them so they can withdraw it.",
+        "required": ["share_id", "created_at", "exercise_id", "exercise_name", "is_graded"],
+        "properties": {
+          "course_name": {
+            "type": ["string", "null"]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_name": {
+            "type": "string"
+          },
+          "is_graded": {
+            "type": "boolean",
+            "description": "`false` for a paste, which is never graded."
+          },
+          "share_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The token the shared view takes."
           }
         }
       },

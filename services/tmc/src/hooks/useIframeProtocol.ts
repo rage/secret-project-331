@@ -38,6 +38,9 @@ import type {
  */
 const PACK_IDLE_MS = 800
 
+/** How long to wait for the parent's `paste-result` before giving up. */
+const PASTE_TIMEOUT_MS = 60_000
+
 /** Archive prefix for a spec that names none; consumers ignore the prefix. */
 const FALLBACK_ARCHIVE_PREFIX = "exercise"
 
@@ -142,6 +145,16 @@ export function useIframeProtocol() {
   const filesOpenedWithoutDraftRef = useRef<ExerciseFile[] | null>(null)
   const packedFilesRef = useRef<ExerciseFile[] | null>(null)
   const latestPackRequestRef = useRef(0)
+  const pendingPastesRef = useRef(
+    new Map<
+      string,
+      {
+        resolve: (url: string) => void
+        reject: (error: Error) => void
+        timer: ReturnType<typeof setTimeout>
+      }
+    >(),
+  )
 
   const debug = (message: string, ...optionalParams: unknown[]): void => {
     console.debug(`[tmc-iframe/${iframeId}]`, message, ...optionalParams)
@@ -230,6 +243,7 @@ export function useIframeProtocol() {
                   send_anyway_files: null,
                   // The mounted editor reports only when its activity changes.
                   activity: old?.view_type === "answer-exercise" ? old.activity : null,
+                  can_create_paste: messageData.can_create_paste ?? false,
                 }))
               } catch (error) {
                 if (requestToken === latestPublicSpecRequestRef.current) {
@@ -261,6 +275,8 @@ export function useIframeProtocol() {
               grading: messageData.data.grading,
               submitted_files: { status: archive ? "loading" : "unreadable" },
               submitted_archive_url: archive?.url ?? null,
+              submitted_archive_id: archive?.id ?? null,
+              can_create_paste: messageData.can_create_paste ?? false,
               public_spec: publicSpec,
               model_solution_spec: modelSolutionSpec,
               model_solution_files: { status: "loading" },
@@ -346,6 +362,19 @@ export function useIframeProtocol() {
         } else {
           logError("Failed to upload:", messageData.error)
           setArchiveError("save")
+        }
+      } else if (messageData.message === "paste-result") {
+        const pending = pendingPastesRef.current.get(messageData.requestId)
+        if (pending === undefined) {
+          debug("Ignoring paste result for an unknown request", messageData.requestId)
+          return
+        }
+        clearTimeout(pending.timer)
+        pendingPastesRef.current.delete(messageData.requestId)
+        if (messageData.success) {
+          pending.resolve(messageData.url)
+        } else {
+          pending.reject(new Error(messageData.error))
         }
       } else if (messageData.message === "repository-exercises") {
         setState((oldState) => {
@@ -436,9 +465,27 @@ export function useIframeProtocol() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- run per debounced edit and per retry, not per render
   }, [debouncedFilesToPack, saveAttempt])
 
+  /** Asks the parent to store the answer's files as a paste; resolves with the link to share. */
+  const createPaste = (files: string[]): Promise<string> =>
+    new Promise<string>((resolve, reject) => {
+      if (port === null) {
+        reject(new Error(""))
+        return
+      }
+      const requestId = v4()
+      const timer = setTimeout(() => {
+        pendingPastesRef.current.delete(requestId)
+        reject(new Error(""))
+      }, PASTE_TIMEOUT_MS)
+      pendingPastesRef.current.set(requestId, { resolve, reject, timer })
+      const message: MessageToParent = { message: "create-paste", requestId, files }
+      port.postMessage(message)
+    })
+
   return {
     port,
     state,
+    createPaste,
     archiveError,
     retryArchiveOperation: () => {
       if (archiveError === "load" || archiveError === "model-solution") {

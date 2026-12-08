@@ -63,10 +63,6 @@
       "message": "Kirjaudu sisään nähdäksesi tenttitehtävät.",
       "title": "Kirjautuminen vaaditaan"
     },
-    "backup_not_shareable": {
-      "message": "Vain liitetyn tekstin voi jakaa, ei varmuuskopiota.",
-      "title": "Varmuuskopiota ei voi jakaa"
-    },
     "chapter_completed_and_locked": {
       "message": "Nykyinen luku on lukittu, etkä voi enää palauttaa tehtäviä.",
       "title": "Luku suoritettu"
@@ -171,6 +167,14 @@
       "message": "Yrityskerrat ovat loppuneet.",
       "title": "Yrityskerrat käytetty"
     },
+    "paste_limit_reached": {
+      "message": "Olet tallentanut tästä tehtävästä suurimman sallitun määrän jakolinkkejä.",
+      "title": "Jakolinkkien enimmäismäärä täynnä"
+    },
+    "paste_rate_limited": {
+      "message": "Olet luonut tästä tehtävästä useita jakolinkkejä lyhyessä ajassa. Odota hetki ja yritä uudelleen.",
+      "title": "Liikaa jakolinkkejä"
+    },
     "rate_limited": {
       "message": "Odota hetki ja yritä uudelleen.",
       "title": "Liikaa pyyntöjä"
@@ -178,6 +182,10 @@
     "response_validation_error": {
       "message": "Palvelin vastasi onnistuneesti, mutta tiedot eivät olleet odotetussa muodossa.",
       "title": "Tietoja ei voitu näyttää"
+    },
+    "share_rate_limited": {
+      "message": "Olet luonut monta jakolinkkiä lyhyessä ajassa. Odota hetki ja yritä uudelleen.",
+      "title": "Liikaa jakolinkkejä"
     },
     "sisu_resource_not_found": {
       "message": "Sisu-palvelusta ei löytynyt resursseja.",
@@ -210,6 +218,10 @@
     "validation_error_with_cms_anchor_block_id": {
       "message": "Tarkista korostettu sisältö ja yritä uudelleen.",
       "title": "Virheellinen syöte"
+    },
+    "wrong_exercise_slide": {
+      "message": "Vastaus on eri versioon tehtävästä kuin sinulle annettu. Lataa sivu uudelleen ja yritä uudestaan.",
+      "title": "Väärä tehtävän versio"
     }
   },
   "error-message-key-line": "Viestiavain: {{messageKey}}",

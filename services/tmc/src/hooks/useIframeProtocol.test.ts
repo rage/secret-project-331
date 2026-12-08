@@ -51,6 +51,7 @@ const answerState = (uploadedArchiveId: string | null): AnswerExerciseState => (
   browser_test_run: null,
   send_anyway_files: null,
   activity: null,
+  can_create_paste: false,
 })
 
 /** Returns the key, so assertions name the message rather than its wording. */
@@ -270,6 +271,8 @@ describe("currentStateMessage", () => {
           grading: null,
           submitted_files: { status: "unreadable" },
           submitted_archive_url: null,
+          submitted_archive_id: null,
+          can_create_paste: false,
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,
           model_solution_files: { status: "loading" },
@@ -345,6 +348,11 @@ const PREVIOUS_ARCHIVE: AnswerFileRef = {
   name: "submission.tar.zst",
   mime: "application/x-zstd-compressed-tar",
 }
+
+const sentRequest = (host: { received: unknown[] }) =>
+  host.received.find((message) => (message as { message?: string }).message === "create-paste") as
+    | { requestId: string; files: string[] }
+    | undefined
 
 describe("useIframeProtocol", () => {
   it("posts a Visual Studio Code answer as one sent from there, with or without a previous one", async () => {
@@ -672,5 +680,57 @@ describe("useIframeProtocol drafts", () => {
       }),
     )
     expect(loadDraft(KEY)).toBeNull()
+  })
+
+  describe("createPaste", () => {
+    it("asks the parent to paste the files and resolves with its link", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      let link: Promise<string> | undefined
+      await act(async () => {
+        link = result.current.createPaste(["file-1"])
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+      const request = sentRequest(host)
+      expect(request?.files).toEqual(["file-1"])
+
+      await act(() =>
+        host.postAndSettle({
+          message: "paste-result",
+          requestId: request?.requestId,
+          success: true,
+          url: "https://courses.example/shared-submissions/x",
+        }),
+      )
+      await expect(link).resolves.toBe("https://courses.example/shared-submissions/x")
+    })
+
+    it("rejects with the parent's reason when the paste fails", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      let link: Promise<string> | undefined
+      await act(async () => {
+        link = result.current.createPaste(["file-1"])
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+      const rejection = expect(link).rejects.toThrow("Too many pastes")
+      await act(() =>
+        host.postAndSettle({
+          message: "paste-result",
+          requestId: sentRequest(host)?.requestId,
+          success: false,
+          error: "Too many pastes",
+        }),
+      )
+      await rejection
+    })
   })
 })

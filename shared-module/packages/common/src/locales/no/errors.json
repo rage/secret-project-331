@@ -85,6 +85,14 @@
       "message": "Logg inn på nytt.",
       "title": "Autentiseringen feilet"
     },
+    "paste_limit_reached": {
+      "message": "Du har lagret det største tillatte antallet delinger av denne oppgaven.",
+      "title": "Grensen for delinger er nådd"
+    },
+    "paste_rate_limited": {
+      "message": "Du har laget flere delinger av denne oppgaven på kort tid. Vent litt og prøv igjen.",
+      "title": "For mange delinger"
+    },
     "rate_limited": {
       "message": "Vent litt og prøv igjen.",
       "title": "For mange forespørsler"
@@ -92,6 +100,10 @@
     "response_validation_error": {
       "message": "Serveren svarte, men dataene hadde ikke det forventede formatet.",
       "title": "Kunne ikke vise dataene"
+    },
+    "share_rate_limited": {
+      "message": "Du har laget mange delingslenker på kort tid. Vent litt og prøv igjen.",
+      "title": "For mange delingslenker"
     },
     "sisu_resource_not_found": {
       "message": "Fant ikke ressursene i Sisu.",
@@ -112,6 +124,10 @@
     "validation_error_with_cms_anchor_block_id": {
       "message": "Kontroller det markerte innholdet, og prøv igjen.",
       "title": "Ugyldig inndata"
+    },
+    "wrong_exercise_slide": {
+      "message": "Svaret gjelder en annen versjon av oppgaven enn den du fikk. Last inn siden på nytt og prøv igjen.",
+      "title": "Feil versjon av oppgaven"
     }
   },
   "error-message-key-line": "Meldingsnøkkel: {{messageKey}}",

@@ -11,8 +11,9 @@ import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
 
 import GradingFeedback from "./GradingFeedback"
-import GradingSummary, { type AnswerSource } from "./GradingSummary"
+import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
+import PasteHelp from "./PasteHelp"
 import { linkCss } from "./sectionStyles"
 import SourceFiles from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
@@ -36,6 +37,7 @@ interface Props {
   /** The model solution archive could not be read; `onRetryModelSolution` reads it again. */
   modelSolutionLoadFailed: boolean
   onRetryModelSolution: () => void
+  createPaste: (files: string[]) => Promise<string>
 }
 
 /**
@@ -46,6 +48,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   modelSolutionLoadFailed,
   onRetryModelSolution,
+  createPaste,
 }) => {
   const { t } = useTranslation()
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
@@ -79,6 +82,15 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
         : `${t("submission-unreadable")} ${t("submission-download-instead")}`
   }
 
+  const grading = state.grading
+  const helpArchiveId =
+    state.can_create_paste &&
+    grading !== null &&
+    grading.grading_progress !== "Pending" &&
+    grading.grading_progress !== "Failed" &&
+    !hasFullPoints(grading)
+      ? state.submitted_archive_id
+      : null
   const answer = (
     <>
       {submitted.status === "loading" && (
@@ -106,6 +118,9 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
       )}
       <GradingSummary grading={state.grading} source={source} />
       <GradingFeedback grading={state.grading} />
+      {helpArchiveId !== null && (
+        <PasteHelp answerFileId={helpArchiveId} createPaste={createPaste} />
+      )}
     </>
   )
 

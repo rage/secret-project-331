@@ -5,6 +5,7 @@ import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInter
 
 import AnswerBrowserExercise from "./AnswerBrowserExercise"
 import AnswerEditorExercise from "./AnswerEditorExercise"
+import type { PasteHelpProps } from "./PasteHelp"
 
 interface Props {
   publicSpec: PublicSpec
@@ -19,6 +20,8 @@ interface Props {
   onAllowSendingAnyway: (files: ExerciseFile[]) => void
   onActivityChange: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
+  /** Null when the host cannot make pastes. */
+  pasteHelp: PasteHelpProps | null
 }
 
 const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
@@ -32,6 +35,7 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
   onAllowSendingAnyway,
   onActivityChange,
   focusFirstInvalidRequest,
+  pasteHelp,
 }) => {
   if (publicSpec.type === "browser") {
     return (
@@ -46,6 +50,7 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
         onAllowSendingAnyway={onAllowSendingAnyway}
         onActivityChange={onActivityChange}
         focusTestButtonRequest={focusFirstInvalidRequest}
+        pasteHelp={pasteHelp}
       />
     )
   }

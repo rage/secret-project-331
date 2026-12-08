@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nINSERT INTO exercise_answer_snapshots (\n    user_id,\n    course_id,\n    exercise_id,\n    exercise_slide_id,\n    exercise_task_id,\n    purpose,\n    data_json\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7)\nRETURNING *\n",
+  "query": "\nSELECT id,\n  created_at,\n  updated_at,\n  deleted_at,\n  user_id,\n  course_id,\n  exercise_id,\n  exercise_slide_id,\n  purpose AS \"purpose: SnapshotPurpose\"\nFROM exercise_answer_snapshots\nWHERE user_id = $1\n  AND exercise_id = $2\n  AND deleted_at IS NULL\nORDER BY created_at DESC,\n  id DESC\n",
   "describe": {
     "columns": [
       {
@@ -93,18 +93,7 @@
       },
       {
         "ordinal": 8,
-        "name": "exercise_task_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "exercise_answer_snapshots",
-            "name": "exercise_task_id"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
-        "name": "purpose",
+        "name": "purpose: SnapshotPurpose",
         "type_info": {
           "Custom": {
             "name": "exercise_answer_snapshot_purpose",
@@ -122,38 +111,12 @@
             "name": "purpose"
           }
         }
-      },
-      {
-        "ordinal": 10,
-        "name": "data_json",
-        "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "exercise_answer_snapshots",
-            "name": "data_json"
-          }
-        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid",
-        "Uuid",
-        "Uuid",
-        "Uuid",
-        {
-          "Custom": {
-            "name": "exercise_answer_snapshot_purpose",
-            "kind": {
-              "Enum": [
-                "paste",
-                "backup"
-              ]
-            }
-          }
-        },
-        "Jsonb"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -165,10 +128,8 @@
       false,
       false,
       false,
-      false,
-      false,
-      true
+      false
     ]
   },
-  "hash": "304fdd1bc8797078da1ec296a5159be5da450e91068d721549e3c04e37feb067"
+  "hash": "35b2ce88c36aea78df438fffead894ea1ecdd89daaf82ac9de245bcae536bed1"
 }

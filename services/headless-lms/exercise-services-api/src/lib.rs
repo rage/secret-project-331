@@ -279,8 +279,10 @@ pub struct UploadedFiles {
     pub data_files: Vec<AnswerFile>,
 }
 
-/// Body of `POST exercises/{id}/submit`. Plain JSON — no file parts, no archive: the previously
-/// uploaded files named here are the answer.
+/// Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer
+/// ungraded. Plain JSON — no file parts, no archive: the previously uploaded files named here are
+/// the answer. For a paste or backup they are uploaded with `?for=snapshot`, so that a passed
+/// deadline or used-up tries do not refuse the upload.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ExerciseSlideSubmission {
@@ -300,42 +302,12 @@ pub struct ExerciseSlideSubmission {
     pub data_files: Option<Vec<Uuid>>,
 }
 
-/// Why a client stores an answer snapshot. Neither purpose is graded, uses a try or awards points,
-/// and both are accepted after the deadline and when out of tries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum SnapshotPurpose {
-    /// To share through `submissions/{id}/share`. Never deleted to make room for others, so
-    /// rate limited per user and exercise.
-    Paste,
-    /// To keep the answer before discarding local changes. Only the newest few per user and
-    /// exercise are kept, a number the host sets; storing another deletes the oldest.
-    Backup,
-}
-
-/// Body of `POST exercises/{id}/snapshots`. Names files from this exercise's `files` endpoint
-/// like a `file` submit does, uploaded with `?for=snapshot` so that a passed deadline or used-up
-/// tries do not refuse the upload.
+/// Result of `POST exercises/{id}/backups`. `backup_id` is what `submissions/{id}/download` takes,
+/// and what the submissions list reports as the entry's `id`.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-pub struct NewAnswerSnapshot {
-    pub purpose: SnapshotPurpose,
-    pub exercise_slide_id: Uuid,
-    pub exercise_task_id: Uuid,
-    /// The exercise service's own JSON about the files, as in a `file` submit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data_json: Option<serde_json::Value>,
-    /// At least one id, each uploaded by this user for this exercise.
-    pub data_files: Vec<Uuid>,
-}
-
-/// Result of storing a snapshot. `snapshot_id` is what `submissions/{id}/download` (and, for a
-/// paste, `submissions/{id}/share`) takes, and what the submissions list reports as the entry's `id`.
-#[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-pub struct AnswerSnapshotResult {
-    pub snapshot_id: Uuid,
+pub struct AnswerBackupResult {
+    pub backup_id: Uuid,
 }
 
 /// Result of a submit. Carries both ids so a client never re-derives one from the other:
@@ -483,7 +455,7 @@ pub enum SubmissionKind {
 }
 
 /// A past submission or snapshot of the current user to an exercise. `id` is what
-/// `submissions/{id}/download` takes, and `submissions/{id}/share` for anything but a backup.
+/// `submissions/{id}/download` takes, and for a graded submission `submissions/{id}/share`.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ExerciseSlideSubmissionListItem {
@@ -1205,7 +1177,7 @@ mod test {
     }
 
     #[test]
-    fn snapshot_kinds_and_purposes_are_snake_case_on_the_wire() {
+    fn snapshot_kinds_are_snake_case_on_the_wire() {
         let value = json!({
             "id": Uuid::nil(),
             "exercise_id": Uuid::nil(),
@@ -1217,7 +1189,7 @@ mod test {
         let item: ExerciseSlideSubmissionListItem = serde_json::from_value(value).unwrap();
         assert_eq!(item.kind, SubmissionKind::Backup);
         assert_eq!(
-            serde_json::to_value(SnapshotPurpose::Paste).unwrap(),
+            serde_json::to_value(SubmissionKind::Paste).unwrap(),
             json!("paste")
         );
     }

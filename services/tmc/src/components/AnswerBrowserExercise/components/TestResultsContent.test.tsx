@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
+import type { PasteHelpProps } from "@/components/PasteHelp"
 import type { SendGateStatus } from "@/util/sendGate"
 
 import type { TestRunReport } from "../hooks/useTestRun"
@@ -52,7 +53,11 @@ const TIMED_OUT_REPORT: TestRunReport = {
 const renderReport = (
   report: TestRunReport,
   sendGate: SendGateStatus,
-  overrides: { isOutdated?: boolean; isSubmitAvailable?: boolean } = {},
+  overrides: {
+    isOutdated?: boolean
+    isSubmitAvailable?: boolean
+    pasteHelp?: PasteHelpProps | null
+  } = {},
 ) =>
   render(
     <TestResultsContent
@@ -61,6 +66,7 @@ const renderReport = (
       sendGate={sendGate}
       isSubmitAvailable={overrides.isSubmitAvailable ?? true}
       onAllowSendingAnyway={vi.fn()}
+      pasteHelp={overrides.pasteHelp ?? null}
     />,
   )
 
@@ -162,5 +168,31 @@ describe("<TestResultsContent />", () => {
       "true",
     )
     expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
+  })
+  describe("asking for help", () => {
+    const pasteHelp: PasteHelpProps = { answerFileId: "file-1", createPaste: vi.fn() }
+
+    it("is offered below failing tests", () => {
+      renderReport(FAILED_REPORT, "tests-failed", { pasteHelp })
+      expect(screen.getByRole("button", { name: "need-help" })).toBeInTheDocument()
+    })
+
+    it.each([
+      ["passing tests", PASSED_REPORT],
+      ["tests that timed out", TIMED_OUT_REPORT],
+    ])("is not offered after %s", (_, report) => {
+      renderReport(report, "open", { pasteHelp })
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
+
+    it("is not offered for outdated results", () => {
+      renderReport(FAILED_REPORT, "tests-failed", { pasteHelp, isOutdated: true })
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
+
+    it("is not offered when the host cannot make pastes", () => {
+      renderReport(FAILED_REPORT, "tests-failed")
+      expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
+    })
   })
 })

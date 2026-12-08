@@ -23,6 +23,7 @@ const answer = (overrides: Partial<AnswerExerciseState>): AnswerExerciseState =>
   browser_test_run: null,
   send_anyway_files: null,
   activity: null,
+  can_create_paste: false,
   ...overrides,
 })
 

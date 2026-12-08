@@ -14,6 +14,9 @@ pub struct ExerciseSlideSubmissionShare {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
+    /// Whether the sharer had full points on the exercise when the link was created, which decides
+    /// who besides course staff may open it.
+    pub shared_answer_passed: bool,
 }
 
 /// What a share-link holder is shown: the shared answer, without the model solution or anything
@@ -29,20 +32,27 @@ pub struct SharedSubmissionInfo {
     pub exercise_page_url: Option<String>,
 }
 
+/// Creates a share link to a graded submission; [`insert_for_snapshot`] shares a snapshot.
 pub async fn insert(
     conn: &mut PgConnection,
     exercise_slide_submission_id: Uuid,
     created_by: Uuid,
+    shared_answer_passed: bool,
 ) -> ModelResult<ExerciseSlideSubmissionShare> {
     let row = sqlx::query_as!(
         ExerciseSlideSubmissionShare,
         r#"
-INSERT INTO exercise_slide_submission_shares (exercise_slide_submission_id, created_by)
-VALUES ($1, $2)
+INSERT INTO exercise_slide_submission_shares (
+    exercise_slide_submission_id,
+    created_by,
+    shared_answer_passed
+  )
+VALUES ($1, $2, $3)
 RETURNING *
         "#,
         exercise_slide_submission_id,
         created_by,
+        shared_answer_passed,
     )
     .fetch_one(conn)
     .await?;
@@ -54,16 +64,22 @@ pub async fn insert_for_snapshot(
     conn: &mut PgConnection,
     exercise_answer_snapshot_id: Uuid,
     created_by: Uuid,
+    shared_answer_passed: bool,
 ) -> ModelResult<ExerciseSlideSubmissionShare> {
     let row = sqlx::query_as!(
         ExerciseSlideSubmissionShare,
         r#"
-INSERT INTO exercise_slide_submission_shares (exercise_answer_snapshot_id, created_by)
-VALUES ($1, $2)
+INSERT INTO exercise_slide_submission_shares (
+    exercise_answer_snapshot_id,
+    created_by,
+    shared_answer_passed
+  )
+VALUES ($1, $2, $3)
 RETURNING *
         "#,
         exercise_answer_snapshot_id,
         created_by,
+        shared_answer_passed,
     )
     .fetch_one(conn)
     .await?;
@@ -133,25 +149,83 @@ ORDER BY s.created_at DESC,
     Ok(rows)
 }
 
+/// A live share the user has minted, as listed to them so they can withdraw it.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, utoipa::ToSchema)]
+pub struct OwnSubmissionShare {
+    /// The token the shared view takes.
+    pub share_id: Uuid,
+    pub created_at: DateTime<Utc>,
+    pub exercise_id: Uuid,
+    pub exercise_name: String,
+    pub course_name: Option<String>,
+    /// `false` for a paste, which is never graded.
+    pub is_graded: bool,
+}
+
 /// The shares the user has minted, newest first, so they can be reviewed and withdrawn.
 pub async fn list_by_creator(
     conn: &mut PgConnection,
     created_by: Uuid,
-) -> ModelResult<Vec<ExerciseSlideSubmissionShare>> {
+) -> ModelResult<Vec<OwnSubmissionShare>> {
     let rows = sqlx::query_as!(
-        ExerciseSlideSubmissionShare,
+        OwnSubmissionShare,
         r#"
-SELECT *
-FROM exercise_slide_submission_shares
-WHERE created_by = $1
-  AND deleted_at IS NULL
-ORDER BY created_at DESC, id DESC
+SELECT s.id AS share_id,
+  s.created_at,
+  e.id AS exercise_id,
+  e.name AS exercise_name,
+  c.name AS "course_name?",
+  (s.exercise_slide_submission_id IS NOT NULL) AS "is_graded!"
+FROM exercise_slide_submission_shares AS s
+  LEFT JOIN exercise_slide_submissions AS ess ON ess.id = s.exercise_slide_submission_id
+  LEFT JOIN exercise_answer_snapshots AS eas ON eas.id = s.exercise_answer_snapshot_id
+  JOIN exercises AS e ON e.id = COALESCE(ess.exercise_id, eas.exercise_id)
+  LEFT JOIN courses AS c ON c.id = e.course_id
+WHERE s.created_by = $1
+  AND s.deleted_at IS NULL
+ORDER BY s.created_at DESC,
+  s.id DESC
         "#,
         created_by,
     )
     .fetch_all(conn)
     .await?;
     Ok(rows)
+}
+
+/// When the user minted each share since `since`, oldest first. Revoked shares are included, so
+/// that revoking one does not hand its rate-limit slot back.
+pub async fn creation_times_since(
+    conn: &mut PgConnection,
+    created_by: Uuid,
+    since: DateTime<Utc>,
+) -> ModelResult<Vec<DateTime<Utc>>> {
+    let rows = sqlx::query_scalar!(
+        r#"
+SELECT created_at
+FROM exercise_slide_submission_shares
+WHERE created_by = $1
+  AND created_at >= $2
+ORDER BY created_at
+        "#,
+        created_by,
+        since,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows)
+}
+
+/// Serializes the user's share minting until the transaction ends, so that a count read under it
+/// stays true until the insert.
+pub async fn lock_shares_of_user(conn: &mut PgConnection, created_by: Uuid) -> ModelResult<()> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('exercise_slide_submission_shares:' || $1::uuid::text, 0))",
+        created_by,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Which of `submission_or_snapshot_ids` the user has a live share of.
@@ -235,40 +309,6 @@ WHERE (
     Ok(revoked)
 }
 
-/// Withdraws the user's shares of their snapshots in the course, or of only `exercise_ids`, for a
-/// teacher's reset. The reset deletes the submissions, which ends their links; a snapshot's link
-/// must not outlive them.
-pub async fn revoke_snapshot_shares_for_reset(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    course_id: Uuid,
-    exercise_ids: Option<&[Uuid]>,
-) -> ModelResult<()> {
-    sqlx::query!(
-        r#"
-UPDATE exercise_slide_submission_shares
-SET deleted_at = now()
-WHERE exercise_answer_snapshot_id IN (
-    SELECT id
-    FROM exercise_answer_snapshots
-    WHERE user_id = $1
-      AND course_id = $2
-      AND (
-        $3::uuid [] IS NULL
-        OR exercise_id = ANY($3)
-      )
-  )
-  AND deleted_at IS NULL
-        "#,
-        user_id,
-        course_id,
-        exercise_ids as Option<&[Uuid]>,
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod test {
     use super::*;
@@ -309,7 +349,9 @@ mod test {
         insert_data!(:tx, user:user_id, :org, course:course_id, instance:_instance, course_module:_cm, chapter:_chapter, page:_page, exercise:exercise_id, slide:slide_id, task:_task);
         let submission_id =
             insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
-        let share = insert(tx.as_mut(), submission_id, user_id).await.unwrap();
+        let share = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
 
         assert_eq!(get_by_id(tx.as_mut(), share.id).await.unwrap().id, share.id);
         assert_eq!(
@@ -317,7 +359,7 @@ mod test {
                 .await
                 .unwrap()
                 .iter()
-                .map(|s| s.id)
+                .map(|s| s.share_id)
                 .collect::<Vec<_>>(),
             vec![share.id]
         );
@@ -345,7 +387,9 @@ mod test {
         insert_data!(:tx, user:user_id, :org, course:course_id, instance:_instance, course_module:_cm, chapter:_chapter, page:_page, exercise:exercise_id, slide:slide_id, task:_task);
         let submission_id =
             insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
-        let share = insert(tx.as_mut(), submission_id, user_id).await.unwrap();
+        let share = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
 
         crate::users::delete_user(tx.as_mut(), user_id)
             .await
@@ -369,7 +413,9 @@ mod test {
         .unwrap();
         let submission_id =
             insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
-        let share = insert(tx.as_mut(), submission_id, user_id).await.unwrap();
+        let share = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
 
         assert!(!revoke(tx.as_mut(), share.id, other_user).await.unwrap());
         assert_eq!(get_by_id(tx.as_mut(), share.id).await.unwrap().id, share.id);
@@ -384,9 +430,13 @@ mod test {
             insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
         let other_submission =
             insert_submission(tx.as_mut(), course_id, user_id, exercise_id, slide_id).await;
-        let first = insert(tx.as_mut(), submission_id, user_id).await.unwrap();
-        let second = insert(tx.as_mut(), submission_id, user_id).await.unwrap();
-        let unrelated = insert(tx.as_mut(), other_submission, user_id)
+        let first = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
+        let second = insert(tx.as_mut(), submission_id, user_id, false)
+            .await
+            .unwrap();
+        let unrelated = insert(tx.as_mut(), other_submission, user_id, false)
             .await
             .unwrap();
 
@@ -418,15 +468,20 @@ mod test {
                     course_id,
                     exercise_id,
                     exercise_slide_id: slide_id,
-                    exercise_task_id: task_id,
                     purpose: crate::exercise_answer_snapshots::SnapshotPurpose::Paste,
-                    data_json: None,
                 },
-                &[],
+                &[crate::exercise_answer_snapshots::SnapshotTaskAnswer {
+                    exercise_task_id: task_id,
+                    answer: crate::library::grading::SubmittedAnswer::Json {
+                        data: serde_json::json!({}),
+                    },
+                }],
             )
             .await
             .unwrap();
-            insert_for_snapshot(tx, snapshot.id, user_id).await.unwrap()
+            insert_for_snapshot(tx, snapshot.id, user_id, false)
+                .await
+                .unwrap()
         };
 
         let share = share_snapshot(tx.as_mut()).await;
@@ -450,6 +505,13 @@ mod test {
         .await
         .unwrap();
         assert!(get_by_id(tx.as_mut(), share.id).await.is_err());
+        assert_eq!(
+            crate::exercise_answer_snapshots::count_pastes(tx.as_mut(), user_id, exercise_id)
+                .await
+                .unwrap(),
+            0,
+            "a reset must delete the pastes, not only end their links"
+        );
         tx.rollback().await;
     }
 }

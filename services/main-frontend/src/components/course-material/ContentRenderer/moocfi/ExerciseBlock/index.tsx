@@ -7,7 +7,7 @@ import { CheckCircle, Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue } from "jotai"
 import { uniqBy } from "lodash"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useContext, useEffect, useId, useReducer, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useId, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import UserOnWrongCourseNotification from "@/components/course-material/notifications/UserOnWrongCourseNotification"
@@ -20,10 +20,13 @@ import {
   ExerciseCardWrapper,
 } from "@/components/exercise-card"
 import { exerciseCardPillShell } from "@/components/exercise-card/exerciseCardPillShell"
+import { revokeSubmissionShare } from "@/generated/api/sdk.generated"
 import {
   getCourseMaterialExercise as fetchCourseMaterialExercise,
+  postAnswerPaste,
   postStartPeerOrSelfReview,
   postSubmission,
+  postSubmissionShare,
 } from "@/generated/course-material-api/sdk.generated"
 import type {
   CourseMaterialExerciseTask,
@@ -37,6 +40,7 @@ import useCourseMaterialExerciseQuery, {
 import { invalidateChapterStandings } from "@/hooks/course-material/useOwnCourseProgress"
 import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
+import { errorNotificationMessage } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { useDateStringAsDateNullable } from "@/shared-module/common/hooks/useDateStringAsDate"
@@ -54,6 +58,11 @@ import { QueryResult, ErrorNotice } from "@/shared-module/components"
 import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
+import {
+  type PasteOutcome,
+  pasteFailure,
+  pasteRequestFor,
+} from "@/utils/course-material/exercisePaste"
 import {
   type CapturedExerciseTaskAnswer,
   capturedAnswerToTaskSubmission,
@@ -212,7 +221,17 @@ const ExerciseBlock: React.FC<
     pathname + (searchParams.toString() ? `?${searchParams.toString()}` : ""),
   )
   const queryClient = useQueryClient()
-  const [answers, setAnswers] = useState<CapturedAnswers>(new Map())
+  const [answers, setAnswersState] = useState<CapturedAnswers>(new Map())
+  /** `answers` without waiting for a render, so a paste sent right after a `current-state` has it. */
+  const latestAnswersRef = useRef<CapturedAnswers>(answers)
+  const setAnswers = useCallback(
+    (update: CapturedAnswers | ((prev: CapturedAnswers) => CapturedAnswers)) => {
+      const next = typeof update === "function" ? update(latestAnswersRef.current) : update
+      latestAnswersRef.current = next
+      setAnswersState(next)
+    },
+    [],
+  )
   const previousSubmissionIdsRef = useRef<Map<string, string>>(new Map())
   const [connectionStatuses, setConnectionStatuses] = useState<
     Map<string, IframeConnectionState["status"]>
@@ -220,6 +239,7 @@ const ExerciseBlock: React.FC<
   const taskHandlesRef = useRef<Map<string, ExerciseTaskHandle>>(new Map())
   const [points, setPoints] = useState<number | null>(null)
   const { t } = useTranslation()
+  const { t: tErrors } = useTranslation("errors")
   const loginState = useContext(LoginStateContext)
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const showExercise =
@@ -233,6 +253,10 @@ const ExerciseBlock: React.FC<
   const userOnWrongLanguageVersion =
     courseMaterialState.settings &&
     courseMaterialState.settings.current_course_instance_id !== courseMaterialState.instance?.id
+  const isEnrolledHere =
+    Boolean(courseMaterialState.settings) &&
+    Boolean(courseMaterialState.instance?.id) &&
+    !userOnWrongLanguageVersion
 
   const id = props.data.attributes.id
   const getCourseMaterialExercise = useCourseMaterialExerciseQuery(
@@ -277,6 +301,7 @@ const ExerciseBlock: React.FC<
       type: "exerciseDownloaded",
       payload: getCourseMaterialExercise.data,
       signedIn: Boolean(loginState.signedIn),
+      isEnrolled: isEnrolledHere,
       isChapterLocked: Boolean(isChapterLocked),
     })
     const tasks = getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks
@@ -292,7 +317,7 @@ const ExerciseBlock: React.FC<
       ),
     )
     setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, changedSubmissionTaskIds))
-  }, [getCourseMaterialExercise.data, loginState.signedIn, getUserLocks.data])
+  }, [getCourseMaterialExercise.data, loginState.signedIn, getUserLocks.data, isEnrolledHere])
 
   const postSubmissionMutation = useToastMutation(
     (submission: StudentExerciseSlideSubmission) =>
@@ -362,6 +387,7 @@ const ExerciseBlock: React.FC<
         type: "tryAgain",
         payload: data,
         signedIn: Boolean(loginState.signedIn),
+        isEnrolled: isEnrolledHere,
         isChapterLocked: Boolean(isChapterLocked),
       })
       postSubmissionMutation.reset()
@@ -415,6 +441,16 @@ const ExerciseBlock: React.FC<
     timeoutId = setTimeout(scheduleCheck, Math.min(msUntilDeadline, MAX_TIMEOUT_MS))
     return () => clearTimeout(timeoutId)
   }, [exerciseDeadline])
+
+  const removePaste = async (pasteId: string): Promise<string | null> => {
+    try {
+      // A link that is already gone is as removed as the student wants it.
+      await revokeSubmissionShare({ path: { token: pasteId } })
+      return null
+    } catch (error) {
+      return errorNotificationMessage(error, tErrors)
+    }
+  }
 
   const startPeerOrSelfReviewMutation = useToastMutation(
     () =>
@@ -556,6 +592,43 @@ const ExerciseBlock: React.FC<
           submissionBlockers.push({ message: t("submission-blocked-cannot-submit") })
         }
         const uniqueSubmissionBlockers = uniqBy(submissionBlockers, (blocker) => blocker.message)
+
+        // Files uploaded for an answer that can no longer be submitted can only become a paste.
+        const uploadForSnapshot =
+          !courseMaterialExercise.can_post_submission ||
+          Boolean(exerciseDeadline && exerciseDeadline.getTime() < Date.now())
+        const viewedSlideSubmissionId =
+          postSubmissionMutation.data?.exercise_task_submission_results[0]?.submission
+            .exercise_slide_submission_id ??
+          sortedTasks.find((task) => task.previous_submission)?.previous_submission
+            ?.exercise_slide_submission_id ??
+          null
+        const createPaste = async (exerciseTaskId: string): Promise<PasteOutcome> => {
+          const request = pasteRequestFor(
+            postThisStateToIFrame?.find((state) => state.exercise_task_id === exerciseTaskId),
+            courseMaterialExercise.current_exercise_slide.id,
+            sortedTasks.map((task) => task.id),
+            latestAnswersRef.current,
+            viewedSlideSubmissionId,
+          )
+          if (request === null) {
+            return { success: false, error: t("paste-not-available") }
+          }
+          try {
+            const link =
+              request.kind === "paste"
+                ? await postAnswerPaste({ path: { exercise_id: id }, body: request.body })
+                : await postSubmissionShare({
+                    path: {
+                      exercise_id: id,
+                      exercise_slide_submission_id: request.exerciseSlideSubmissionId,
+                    },
+                  })
+            return { success: true, url: link.paste_url, pasteId: link.share_id }
+          } catch (error) {
+            return pasteFailure(error, tErrors)
+          }
+        }
 
         return (
           <ExerciseCardWrapper
@@ -765,6 +838,9 @@ const ExerciseBlock: React.FC<
                       (x) => x.exercise_task_id === task.id,
                     )}
                     canPostSubmission={courseMaterialExercise.can_post_submission}
+                    uploadForSnapshot={uploadForSnapshot}
+                    onCreatePaste={() => createPaste(task.id)}
+                    onRemovePaste={removePaste}
                     exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
                     exerciseName={courseMaterialExercise.exercise.name}
                     isChapterLocked={Boolean(isChapterLocked)}

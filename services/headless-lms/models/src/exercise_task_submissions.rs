@@ -311,15 +311,15 @@ fn answer_from_aggregated_files(
 }
 
 /// The columns a `SubmittedAnswer` writes, plus the files that must be recorded alongside them.
-struct AnswerColumns<'a> {
-    data_json: Option<&'a serde_json::Value>,
-    answer_kind: AnswerKind,
-    file_upload_ids: Option<&'a [Uuid]>,
+pub(crate) struct AnswerColumns<'a> {
+    pub data_json: Option<&'a serde_json::Value>,
+    pub answer_kind: AnswerKind,
+    pub file_upload_ids: Option<&'a [Uuid]>,
 }
 
 /// Splits a submitted answer into the columns it is stored in. The ids are assumed to be uploads
 /// the submitter is allowed to name; this does not check that.
-fn answer_columns(answer: &SubmittedAnswer) -> ModelResult<AnswerColumns<'_>> {
+pub(crate) fn answer_columns(answer: &SubmittedAnswer) -> ModelResult<AnswerColumns<'_>> {
     match answer {
         SubmittedAnswer::Json { data } => Ok(AnswerColumns {
             data_json: Some(data),

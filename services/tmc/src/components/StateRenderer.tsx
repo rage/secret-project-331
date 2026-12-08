@@ -40,6 +40,7 @@ interface Props {
   setAnswerActivity: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
   requestRepositoryExercises: () => void
+  createPaste: (files: string[]) => Promise<string>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -55,6 +56,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   setAnswerActivity,
   focusFirstInvalidRequest,
   requestRepositoryExercises,
+  createPaste,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
@@ -107,6 +109,9 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           onAllowSendingAnyway={allowSendingAnyway}
           onActivityChange={setAnswerActivity}
           focusFirstInvalidRequest={focusFirstInvalidRequest}
+          pasteHelp={
+            state.can_create_paste ? { answerFileId: state.uploaded_archive_id, createPaste } : null
+          }
         />
         {archiveError === "save" && isBrowser && (
           <ArchiveErrorNotice
@@ -124,6 +129,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           state={state}
           modelSolutionLoadFailed={archiveError === "model-solution"}
           onRetryModelSolution={retryArchiveOperation}
+          createPaste={createPaste}
         />
       </div>
     )

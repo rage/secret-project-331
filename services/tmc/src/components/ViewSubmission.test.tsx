@@ -21,6 +21,8 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       ],
     },
     submitted_archive_url: "http://files.example/submission.tar.zst",
+    submitted_archive_id: "archive-1",
+    can_create_paste: false,
     public_spec: {
       type: "editor",
       archive_name: "python3_simple.tar.zst",
@@ -38,12 +40,14 @@ const renderView = (
   state: ViewSubmissionState,
   modelSolutionLoadFailed = false,
   onRetryModelSolution = vi.fn(),
+  createPaste = vi.fn(),
 ) =>
   render(
     <ViewSubmission
       state={state}
       modelSolutionLoadFailed={modelSolutionLoadFailed}
       onRetryModelSolution={onRetryModelSolution}
+      createPaste={createPaste}
     />,
   )
 
@@ -273,5 +277,47 @@ describe("<ViewSubmission /> model solution", () => {
     fireEvent.click(screen.getByRole("tab", { name: "model-solution" }))
     fireEvent.click(screen.getByRole("button", { name: "retry-load-model-solution" }))
     expect(onRetry).toHaveBeenCalled()
+  })
+})
+
+const grading = (score_given: number, grading_progress: "FullyGraded" | "Pending" | "Failed") =>
+  ({
+    grading_progress,
+    score_given,
+    score_maximum: 1,
+    feedback_text: null,
+    feedback_json: null,
+  }) as ExerciseTaskGradingResult
+
+describe("<ViewSubmission /> asking for help", () => {
+  it("offers a paste of the submitted archive when the answer did not pass", async () => {
+    const createPaste = vi.fn(() => Promise.resolve("https://courses.example/shared-submissions/x"))
+    renderView(
+      viewSubmissionState({ can_create_paste: true, grading: grading(0, "FullyGraded") }),
+      false,
+      vi.fn(),
+      createPaste,
+    )
+    fireEvent.click(screen.getByRole("button", { name: "need-help" }))
+    fireEvent.click(screen.getByRole("button", { name: "paste-create-link" }))
+    expect(await screen.findByText("https://courses.example/shared-submissions/x")).toBeVisible()
+    expect(createPaste).toHaveBeenCalledWith(["archive-1"])
+  })
+
+  it.each([
+    ["a passed answer", { can_create_paste: true, grading: grading(1, "FullyGraded") }],
+    ["a grading still going on", { can_create_paste: true, grading: grading(0, "Pending") }],
+    ["a grading that could not run", { can_create_paste: true, grading: grading(0, "Failed") }],
+    [
+      "a host that cannot make pastes",
+      { can_create_paste: false, grading: grading(0, "FullyGraded") },
+    ],
+    [
+      "a submission without files",
+      { can_create_paste: true, submitted_archive_id: null, grading: grading(0, "FullyGraded") },
+    ],
+  ])("does not offer it for %s", (_, overrides) => {
+    renderView(viewSubmissionState(overrides))
+    expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
   })
 })

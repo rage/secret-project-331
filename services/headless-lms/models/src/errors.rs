@@ -86,8 +86,14 @@ pub enum MessageKey {
     UnknownUpload,
     /// A submission named the same uploaded file more than once.
     DuplicateUpload,
-    /// Only a paste snapshot can be shared, not a backup.
-    BackupNotShareable,
+    /// The user has stored as many pastes of the exercise as anyone may keep.
+    PasteLimitReached,
+    /// The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.
+    PasteRateLimited,
+    /// The user has created too many share links recently; `Retry-After` says when to retry.
+    ShareRateLimited,
+    /// The answer is for a slide other than the one the user was given to answer.
+    WrongExerciseSlide,
     /// The mooc.fi course already has a live target.
     ExternalCreditTargetMoocfiCourseTaken,
     /// The mooc.fi target already has a live code with this course code.

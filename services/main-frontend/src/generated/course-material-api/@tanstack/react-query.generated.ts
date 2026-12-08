@@ -74,6 +74,7 @@ import {
   lockCourseMaterialChapter,
   newChatbotConversation,
   type Options,
+  postAnswerPaste,
   postCourseMaterialCourseEditProposal,
   postCourseMaterialProposedEdits,
   postCourseMaterialResearchConsentFormAnswer,
@@ -83,6 +84,7 @@ import {
   postPeerOrSelfReviewSubmission,
   postStartPeerOrSelfReview,
   postSubmission,
+  postSubmissionShare,
   resetExamProgress,
   saveCourseMaterialCourseSettings,
   searchPagesWithPhrase,
@@ -225,6 +227,9 @@ import type {
   LockCourseMaterialChapterResponse,
   NewChatbotConversationData,
   NewChatbotConversationResponse,
+  PostAnswerPasteData,
+  PostAnswerPasteError,
+  PostAnswerPasteResponse,
   PostCourseMaterialCourseEditProposalData,
   PostCourseMaterialCourseEditProposalResponse,
   PostCourseMaterialProposedEditsData,
@@ -242,6 +247,9 @@ import type {
   PostStartPeerOrSelfReviewResponse,
   PostSubmissionData,
   PostSubmissionResponse,
+  PostSubmissionShareData,
+  PostSubmissionShareError,
+  PostSubmissionShareResponse,
   ResetExamProgressData,
   SaveCourseMaterialCourseSettingsData,
   SaveCourseMaterialCourseSettingsResponse,
@@ -2082,6 +2090,36 @@ export const postFlagAnswerInPeerReviewMutation = (
 }
 
 /**
+ * POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a
+ * slide as an ungraded paste and returns a link to share it.
+ *
+ * Takes the same body as a submit, and checks its answers the same way, but uses no try, awards no
+ * points and is accepted after the deadline. The paste and its link are created together. Opening
+ * the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
+ */
+export const postAnswerPasteMutation = (
+  options?: Partial<Options<PostAnswerPasteData>>,
+): UseMutationOptions<
+  PostAnswerPasteResponse,
+  PostAnswerPasteError,
+  Options<PostAnswerPasteData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostAnswerPasteResponse,
+    PostAnswerPasteError,
+    Options<PostAnswerPasteData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postAnswerPaste({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * * POST `/api/v0/course-material/exercises/:exercise_id/peer-or-self-reviews - Post a peer review or a self review for an
  * * exercise submission.
  */
@@ -2197,6 +2235,35 @@ export const postSubmissionMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await postSubmission({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`
+ * - Creates a link to share one of the student's graded submissions of the exercise.
+ *
+ * The course-material counterpart of the exercise-services client's share endpoint: nothing is
+ * copied, and the link shows the submission with its grading.
+ */
+export const postSubmissionShareMutation = (
+  options?: Partial<Options<PostSubmissionShareData>>,
+): UseMutationOptions<
+  PostSubmissionShareResponse,
+  PostSubmissionShareError,
+  Options<PostSubmissionShareData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostSubmissionShareResponse,
+    PostSubmissionShareError,
+    Options<PostSubmissionShareData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postSubmissionShare({
         ...options,
         ...fnOptions,
         throwOnError: true,

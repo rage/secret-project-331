@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT s.id AS share_id,\n  s.created_at,\n  e.id AS exercise_id,\n  e.name AS exercise_name,\n  c.name AS \"course_name?\",\n  (s.exercise_slide_submission_id IS NOT NULL) AS \"is_graded!\"\nFROM exercise_slide_submission_shares AS s\n  LEFT JOIN exercise_slide_submissions AS ess ON ess.id = s.exercise_slide_submission_id\n  LEFT JOIN exercise_answer_snapshots AS eas ON eas.id = s.exercise_answer_snapshot_id\n  JOIN exercises AS e ON e.id = COALESCE(ess.exercise_id, eas.exercise_id)\n  LEFT JOIN courses AS c ON c.id = e.course_id\nWHERE s.created_by = $1\n  AND s.deleted_at IS NULL\nORDER BY s.created_at DESC,\n  s.id DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "share_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submission_shares",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submission_shares",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "exercise_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "course_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_graded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "1a383849acbab346c0272b2dd2dd94198d2e5da11cbe86bae166214ab546b1c1"
+}

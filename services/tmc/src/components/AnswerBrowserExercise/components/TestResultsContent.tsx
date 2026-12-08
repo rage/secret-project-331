@@ -2,6 +2,7 @@ import { css } from "@emotion/css"
 import React, { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import PasteHelp, { type PasteHelpProps } from "@/components/PasteHelp"
 import { Button } from "@/shared-module/components/components/Button"
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
@@ -46,6 +47,8 @@ interface TestResultsContentProps {
    */
   isSubmitAvailable: boolean
   onAllowSendingAnyway: () => void
+  /** Offered below failing tests; null or absent when the host cannot make pastes. */
+  pasteHelp?: PasteHelpProps | null
 }
 
 export const TestResultsContent: React.FC<TestResultsContentProps> = ({
@@ -54,6 +57,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
   sendGate,
   isSubmitAvailable,
   onAllowSendingAnyway,
+  pasteHelp = null,
 }) => {
   const { t } = useTranslation()
   const confirmationRef = useRef<HTMLDivElement>(null)
@@ -191,6 +195,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         </Infobox>
       )}
       <TestResultList results={results} />
+      {pasteHelp !== null && <PasteHelp {...pasteHelp} />}
       {sendGate === "tests-failed" && sendAnyway}
     </>
   )

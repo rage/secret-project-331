@@ -11,15 +11,20 @@ import type { FileUploadResultEntry } from "@/shared-module/exercise-protocol/co
 /**
  * Uploads files an iframe exercise task collected from the student, binding each upload to the
  * given exercise task so a later submit can verify the student is naming their own files.
+ * `forSnapshot` uploads files only a paste will name, which the host takes after the deadline and
+ * when out of tries.
  */
 export async function uploadFilesForExerciseTaskAnswer(
   exerciseTaskId: string,
   files: readonly File[],
+  forSnapshot = false,
 ): Promise<FileUploadResultEntry[]> {
   const body = await buildMultipartBody(files)
   const response = await uploadFilesForExerciseAnswer({
     body,
     path: { exercise_task_id: exerciseTaskId },
+    // oxlint-disable-next-line i18next/no-literal-string
+    ...(forSnapshot ? { query: { for: "snapshot" as const } } : {}),
   })
   return validateUploadResponse(response, files.length)
 }

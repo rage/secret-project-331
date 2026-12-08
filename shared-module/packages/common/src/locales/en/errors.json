@@ -63,10 +63,6 @@
       "message": "Please sign in to view exam exercises.",
       "title": "Sign in required"
     },
-    "backup_not_shareable": {
-      "message": "Only a paste can be shared, not a backup.",
-      "title": "Backup not shareable"
-    },
     "chapter_completed_and_locked": {
       "message": "The current chapter is locked, and you can no longer submit exercises.",
       "title": "Chapter completed"
@@ -187,6 +183,14 @@
       "message": "Out of tries",
       "title": "You've run out of tries."
     },
+    "paste_limit_reached": {
+      "message": "You have stored the maximum number of pastes of this exercise.",
+      "title": "Paste limit reached"
+    },
+    "paste_rate_limited": {
+      "message": "You have created several pastes of this exercise in a short time. Please wait and try again.",
+      "title": "Too many pastes"
+    },
     "rate_limited": {
       "message": "Please wait and try again.",
       "title": "Too many requests"
@@ -194,6 +198,10 @@
     "response_validation_error": {
       "message": "The server responded successfully, but the data was not in the expected format.",
       "title": "Could not display data"
+    },
+    "share_rate_limited": {
+      "message": "You have created many share links in a short time. Please wait and try again.",
+      "title": "Too many share links"
     },
     "sisu_resource_not_found": {
       "message": "Unable to find resources from Sisu.",
@@ -226,6 +234,10 @@
     "validation_error_with_cms_anchor_block_id": {
       "message": "Please check the highlighted content and try again.",
       "title": "Invalid input"
+    },
+    "wrong_exercise_slide": {
+      "message": "This answer is for a different version of the exercise than the one you were given. Reload the page and try again.",
+      "title": "Wrong exercise version"
     }
   },
   "error-message-key-line": "Message key: {{messageKey}}",

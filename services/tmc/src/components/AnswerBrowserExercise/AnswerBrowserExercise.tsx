@@ -59,6 +59,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
   onAllowSendingAnyway,
   onActivityChange,
   focusTestButtonRequest,
+  pasteHelp,
 }) => {
   const { t } = useTranslation()
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
@@ -291,6 +292,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
               sendGate={sendGate}
               isSubmitAvailable={isSubmitAvailable}
               onAllowSendingAnyway={() => onAllowSendingAnyway(editorFiles)}
+              pasteHelp={pasteHelp}
             />
           )}
         </OutputPanel>

@@ -1,3 +1,4 @@
+import type { PasteHelpProps } from "@/components/PasteHelp"
 import type { BrowserTestOutcome, SendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
@@ -19,4 +20,6 @@ export interface AnswerBrowserExerciseProps {
   onActivityChange: (activity: AnswerActivity | null) => void
   /** Changes when the parent asks to focus what blocks sending: the Test button. */
   focusTestButtonRequest: number
+  /** Offered with failing tests; null when the host cannot make pastes. */
+  pasteHelp: PasteHelpProps | null
 }

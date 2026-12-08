@@ -39,6 +39,11 @@ const LEADING_FEEDBACK_KEYS: ReadonlySet<GradingFeedbackKey> = new Set([
 /** Where the answer was written decides how the student fixes it. */
 export type AnswerSource = "browser" | "vscode"
 
+/** Whether the graded answer earned every point. */
+export function hasFullPoints(grading: ExerciseTaskGradingResult): boolean {
+  return grading.score_maximum > 0 && grading.score_given >= grading.score_maximum
+}
+
 /** What the student can do about a result that did not give full points. */
 function advice(t: TFunction, feedback: ParsedFeedback | null, source: AnswerSource): string {
   if (feedback?.feedbackKey === "style_check_failed") {
@@ -101,7 +106,7 @@ const GradingSummary: React.FC<{
       </Infobox>
     )
   }
-  const passed = grading.score_maximum > 0 && grading.score_given >= grading.score_maximum
+  const passed = hasFullPoints(grading)
   const sentences = [
     lead(t, feedback, passed),
     t("result-points", { score: grading.score_given, max: grading.score_maximum }),

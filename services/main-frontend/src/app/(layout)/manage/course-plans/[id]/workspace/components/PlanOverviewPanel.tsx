@@ -402,7 +402,7 @@ const PlanOverviewPanel: React.FC<PlanOverviewPanelProps> = ({
               <Meter
                 kind={METER_KIND.PROGRESS}
                 tone={TONE.SUCCESS}
-                label={t("course-plans-overview-course-progress")}
+                label={t("course-plans-overview-stage-tasks-label")}
                 value={activeStageTaskCompleted}
                 maxValue={activeStageTaskTotal}
                 valueLabel={t("course-plans-overview-phase-tasks-progress", {

@@ -431,11 +431,7 @@ export default function WorkspaceTaskRow({
               </Badge>
             )}
             {task.is_auto_generated && (
-              <Badge
-                tone={TONE.NEUTRAL}
-                size="compact"
-                description={t("course-plans-task-default-description")}
-              >
+              <Badge tone={TONE.NEUTRAL} size="compact">
                 {t("course-plans-task-default")}
               </Badge>
             )}

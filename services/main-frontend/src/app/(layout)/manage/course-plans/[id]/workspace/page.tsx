@@ -544,6 +544,17 @@ function computeStageRelation(
   }
   return selectedIndex < activeIndex ? "past" : "future"
 }
+
+/** A duration such as "1 month, 24 days" in `language`, leaving out a zero part. */
+function formatMonthsAndDays(months: number, days: number, language: string): string {
+  const formatUnit = (value: number, unit: "month" | "day") =>
+    new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "long" }).format(value)
+  const parts = [
+    ...(months > 0 ? [formatUnit(months, "month")] : []),
+    ...(days > 0 || months === 0 ? [formatUnit(days, "day")] : []),
+  ]
+  return new Intl.ListFormat(language, { type: "unit", style: "long" }).format(parts)
+}
 /* oxlint-enable i18next/no-literal-string */
 
 function CoursePlanWorkspacePage() {
@@ -631,8 +642,7 @@ function CoursePlanWorkspacePage() {
                   const months = Math.floor(days / 30)
                   const remainingDays = days % 30
                   timeRemainingText = t("course-plans-time-remaining-summary", {
-                    months,
-                    days: remainingDays,
+                    duration: formatMonthsAndDays(months, remainingDays, i18n.language),
                   })
                   timeRemainingShort =
                     days <= 31 ? t("course-plans-days-left", { count: days }) : timeRemainingText

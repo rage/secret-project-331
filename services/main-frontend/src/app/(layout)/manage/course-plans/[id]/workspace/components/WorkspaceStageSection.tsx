@@ -82,52 +82,6 @@ const progressFillStyles = css`
   transition: width 200ms ease;
 `
 
-const criteriaBlockStyles = css`
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid ${baseTheme.colors.gray[200]};
-`
-
-const criteriaTitleStyles = css`
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: ${baseTheme.colors.gray[500]};
-  margin: 0 0 0.4rem 0;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-`
-
-const criteriaListStyles = css`
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 0.8rem;
-  color: ${baseTheme.colors.gray[600]};
-  line-height: 1.5;
-`
-
-const criteriaItemStyles = css`
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0;
-  padding-left: 0;
-  position: relative;
-  line-height: 1.25;
-
-  ::before {
-    content: "☐";
-    flex-shrink: 0;
-    width: 1.1em;
-    font-size: 0.8rem;
-    line-height: 1;
-    color: ${baseTheme.colors.gray[500]};
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-`
-
 const addRowStyles = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -384,12 +338,6 @@ export default function WorkspaceStageSection({
           ))
         )}
       </ul>
-      <div className={criteriaBlockStyles}>
-        <p className={criteriaTitleStyles}>{t("course-plans-phase-complete-when")}</p>
-        <ul className={criteriaListStyles}>
-          <li className={criteriaItemStyles}>{t("course-plans-phase-criteria-generic")}</li>
-        </ul>
-      </div>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { PasteError, type PasteLink } from "@/util/paste"
 
@@ -47,21 +47,36 @@ export function usePasteLink(
   const [linkedAnswer, setLinkedAnswer] = useState(sharedAnswer)
   if (linkedAnswer !== sharedAnswer) {
     setLinkedAnswer(sharedAnswer)
+    setIsBusy(false)
     setLink(null)
     setWasRemoved(false)
     setFailure(null)
   }
+  // An operation that settles after the answer changed reports on the answer shown before.
+  const currentAnswerRef = useRef(sharedAnswer)
+  useEffect(() => {
+    currentAnswerRef.current = sharedAnswer
+  }, [sharedAnswer])
 
   const create = async () => {
+    const answer = currentAnswerRef.current
+    const isCurrent = () => currentAnswerRef.current === answer
     setIsBusy(true)
     setFailure(null)
     setWasRemoved(false)
     try {
-      setLink(await createPaste())
+      const created = await createPaste()
+      if (isCurrent()) {
+        setLink(created)
+      }
     } catch (error) {
-      setFailure(failureOf("create", error))
+      if (isCurrent()) {
+        setFailure(failureOf("create", error))
+      }
     } finally {
-      setIsBusy(false)
+      if (isCurrent()) {
+        setIsBusy(false)
+      }
     }
   }
 
@@ -69,16 +84,24 @@ export function usePasteLink(
     if (link === null) {
       return
     }
+    const answer = currentAnswerRef.current
+    const isCurrent = () => currentAnswerRef.current === answer
     setIsBusy(true)
     setFailure(null)
     try {
       await removePaste(link.pasteId)
-      setLink(null)
-      setWasRemoved(true)
+      if (isCurrent()) {
+        setLink(null)
+        setWasRemoved(true)
+      }
     } catch (error) {
-      setFailure(failureOf("remove", error))
+      if (isCurrent()) {
+        setFailure(failureOf("remove", error))
+      }
     } finally {
-      setIsBusy(false)
+      if (isCurrent()) {
+        setIsBusy(false)
+      }
     }
   }
 

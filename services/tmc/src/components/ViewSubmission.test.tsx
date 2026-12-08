@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
@@ -335,6 +335,40 @@ describe("<ViewSubmission /> asking for help", () => {
 
     rerender(view({ ...failed, submitted_archive_id: "archive-2" }))
     expect(screen.queryByText("https://courses.example/shared-submissions/x")).toBeNull()
+  })
+
+  it("does not show a link that arrives after another submission is shown", async () => {
+    let resolveCreate: ((link: { url: string; pasteId: string }) => void) | undefined
+    const createPaste = vi.fn(
+      () =>
+        new Promise<{ url: string; pasteId: string }>((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+    const failed = viewSubmissionState({
+      can_create_paste: true,
+      grading: grading(0, "FullyGraded"),
+    })
+    const view = (state: ViewSubmissionState) => (
+      <ViewSubmission
+        state={state}
+        modelSolutionLoadFailed={false}
+        onRetryModelSolution={vi.fn()}
+        createPaste={createPaste}
+        removePaste={vi.fn()}
+      />
+    )
+    const { rerender } = render(view(failed))
+    fireEvent.click(screen.getByRole("button", { name: "need-help" }))
+    fireEvent.click(screen.getByRole("button", { name: "paste-create-link" }))
+    rerender(view({ ...failed, submitted_archive_id: "archive-2" }))
+    await act(() =>
+      Promise.resolve().then(() =>
+        resolveCreate?.({ url: "https://courses.example/shared-submissions/x", pasteId: "x" }),
+      ),
+    )
+    expect(screen.queryByText("https://courses.example/shared-submissions/x")).toBeNull()
+    expect(screen.getByRole("button", { name: "paste-create-link" })).toBeEnabled()
   })
 
   it.each([

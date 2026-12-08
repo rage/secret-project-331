@@ -2055,7 +2055,11 @@ pub async fn get_public_metadata(
     let instances =
         crate::course_instances::get_course_instances_for_course(conn, course_id).await?;
     let module = crate::course_modules::get_default_by_course_id(conn, course_id).await?;
-    let organization = crate::organizations::get_organization(conn, course.organization_id).await?;
+    let organization_name = crate::organizations::get_by_ids(conn, &[course.organization_id])
+        .await?
+        .pop()
+        .map(|o| o.name)
+        .unwrap_or_default();
 
     Ok(PublicCourseMetadata {
         name: course.name,
@@ -2065,7 +2069,7 @@ pub async fn get_public_metadata(
         ects_credits: module.ects_credits,
         prerequisites: prerequisites.into_iter().map(|p| p.prerequisite).collect(),
         audiences: audiences.into_iter().map(|a| a.audience).collect(),
-        organization_name: organization.name,
+        organization_name,
         instances: instances
             .into_iter()
             .map(|i| PublicCourseInstanceMetadata {

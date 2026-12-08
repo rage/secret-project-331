@@ -27,6 +27,7 @@ function CourseMaterialLayout({
       },
     }),
     enabled: !!courseId,
+    retry: false,
   })
 
   const jsonLd = {
@@ -50,7 +51,7 @@ function CourseMaterialLayout({
       // oxlint-disable-next-line i18next/no-literal-string
       "@type": "Organization",
       // oxlint-disable-next-line i18next/no-literal-string
-      name: metadataQuery.data?.organization_name,
+      name: metadataQuery.data?.organization_name || undefined,
       // oxlint-disable-next-line i18next/no-literal-string
     },
     inLanguage: {
@@ -78,14 +79,16 @@ function CourseMaterialLayout({
   }
   return (
     <>
-      <section>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{
-            __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c"),
-          }}
-        />
-      </section>
+      {metadataQuery.data && (
+        <section>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c"),
+            }}
+          />
+        </section>
+      )}
       {children}
     </>
   )

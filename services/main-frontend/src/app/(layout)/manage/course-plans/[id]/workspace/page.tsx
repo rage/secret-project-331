@@ -3,7 +3,7 @@
 import { css, cx } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
-import { useParams, useSearchParams } from "next/navigation"
+import { useParams } from "next/navigation"
 import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -550,7 +550,6 @@ function CoursePlanWorkspacePage() {
   const { t, i18n } = useTranslation()
   const params = useParams<{ id: string }>()
   const planId = params.id ?? ""
-  const requestedStageSlug = useSearchParams().get("stage")
   const invalidatePlan = useInvalidatePlan(planId)
   const { alert: showDialogAlert, confirm } = useDialog()
   const planQuery = useQuery(
@@ -593,7 +592,6 @@ function CoursePlanWorkspacePage() {
     handleAdvanceStage,
   } = useCoursePlanWorkspacePageState({
     planData: planQuery.data,
-    requestedStageSlug,
     t,
     stageLabel,
     buildStageDescriptionItems,

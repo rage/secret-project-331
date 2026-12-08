@@ -1,8 +1,9 @@
 "use client"
 
 import type { TFunction } from "i18next"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import type { ReactNode } from "react"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react"
 
 import type { CourseDesignerStage } from "@/generated/api/types.generated"
 
@@ -24,6 +25,13 @@ const STAGE_BRIEF_KEYS = {
   Evaluation: "course-plans-phase-brief-evaluation",
 } satisfies Record<CourseDesignerStage, StageBriefTranslationKey>
 
+const STAGE_SEARCH_PARAM = "stage"
+const MOOC_DESIGN_TAB_SLUG = "mooc-design"
+
+function tabSlug(tab: WorkspaceTab): string {
+  return tab === MOOC_DESIGN_TAB ? MOOC_DESIGN_TAB_SLUG : tab.toLowerCase()
+}
+
 interface PlanQueryData {
   plan: { active_stage?: CourseDesignerStage | null }
   stages: { stage: CourseDesignerStage }[]
@@ -31,8 +39,6 @@ interface PlanQueryData {
 
 interface UseCoursePlanWorkspacePageStateOptions {
   planData: PlanQueryData | undefined
-  /** The `stage` search parameter (e.g. `design`), opened instead of the active stage. */
-  requestedStageSlug: string | null
   t: TFunction
   stageLabel: (stage: CourseDesignerStage) => string
   buildStageDescriptionItems: (stage: CourseDesignerStage | null, t: TFunction) => string[]
@@ -48,10 +54,12 @@ interface UseCoursePlanWorkspacePageStateOptions {
   advanceStage: () => Promise<{ plan: { active_stage?: CourseDesignerStage | null } }>
 }
 
-/** Workspace chrome state: overview panel, viewed tab, and unsaved-form tracking. */
+/**
+ * Workspace chrome state: overview panel, viewed tab, and unsaved-form tracking. The viewed tab is
+ * kept in the `stage` search parameter, so back and forward move between tabs.
+ */
 export function useCoursePlanWorkspacePageState({
   planData,
-  requestedStageSlug,
   t,
   stageLabel,
   buildStageDescriptionItems,
@@ -73,30 +81,88 @@ export function useCoursePlanWorkspacePageState({
   const previousActiveStageRef = useRef<CourseDesignerStage | null>(null)
   const welcomedStageRef = useRef<string | null>(null)
   const pendingSaves = usePendingSaves()
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const requestedStageSlug = searchParams.get(STAGE_SEARCH_PARAM)
+
+  const writeTabToUrl = useCallback(
+    (tab: WorkspaceTab, { replace }: { replace: boolean }) => {
+      const params = new URLSearchParams(searchParams.toString())
+      params.set(STAGE_SEARCH_PARAM, tabSlug(tab))
+      const url = `${pathname}?${params.toString()}`
+      if (replace) {
+        router.replace(url, { scroll: false })
+      } else {
+        router.push(url, { scroll: false })
+      }
+    },
+    [pathname, router, searchParams],
+  )
+
+  /** Saves the open form before leaving its tab; resolves `false` when the member stays. */
+  const canLeaveViewedTab = useCallback(async (): Promise<boolean> => {
+    const saveResult = workspaceDirty
+      ? ((await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED)
+      : PENDING_SAVE_RESULT.SAVED
+    if (saveResult === PENDING_SAVE_RESULT.SAVED) {
+      return true
+    }
+    return confirmDiscardUnsavedChanges(
+      saveResult === PENDING_SAVE_RESULT.INVALID
+        ? t("course-plans-analysis-invalid-field-confirm")
+        : t("course-plans-analysis-unsaved-confirm"),
+    )
+  }, [workspaceDirty, pendingSaves, confirmDiscardUnsavedChanges, t])
 
   const handleSelectedTabChange = useCallback(
     async (tab: WorkspaceTab) => {
-      if (tab === viewedTab) {
+      if (tab === viewedTab || !(await canLeaveViewedTab())) {
         return
-      }
-      const saveResult = workspaceDirty
-        ? ((await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED)
-        : PENDING_SAVE_RESULT.SAVED
-      if (saveResult !== PENDING_SAVE_RESULT.SAVED) {
-        const discardUnsaved = await confirmDiscardUnsavedChanges(
-          saveResult === PENDING_SAVE_RESULT.INVALID
-            ? t("course-plans-analysis-invalid-field-confirm")
-            : t("course-plans-analysis-unsaved-confirm"),
-        )
-        if (!discardUnsaved) {
-          return
-        }
       }
       setWorkspaceDirty(false)
       setViewedTab(tab)
+      writeTabToUrl(tab, { replace: false })
     },
-    [workspaceDirty, viewedTab, pendingSaves, confirmDiscardUnsavedChanges, t],
+    [viewedTab, canLeaveViewedTab, writeTabToUrl],
   )
+
+  /** The tab the URL asks for; without a valid `stage` parameter, the active stage. */
+  const tabFromUrl = useCallback(
+    (data: PlanQueryData): WorkspaceTab => {
+      if (requestedStageSlug === MOOC_DESIGN_TAB_SLUG) {
+        return MOOC_DESIGN_TAB
+      }
+      return (
+        data.stages.find((stage) => stage.stage.toLowerCase() === requestedStageSlug)?.stage ??
+        data.plan.active_stage ??
+        data.stages[0]?.stage ??
+        MOOC_DESIGN_TAB
+      )
+    },
+    [requestedStageSlug],
+  )
+
+  const followUrlTab = useEffectEvent(async () => {
+    if (!planData || viewedTab === null) {
+      return
+    }
+    const urlTab = tabFromUrl(planData)
+    if (urlTab === viewedTab) {
+      return
+    }
+    if (await canLeaveViewedTab()) {
+      setWorkspaceDirty(false)
+      setViewedTab(urlTab)
+    } else {
+      writeTabToUrl(viewedTab, { replace: true })
+    }
+  })
+
+  // Only URL changes, i.e. back and forward: a tab click updates the tab before the URL.
+  useEffect(() => {
+    void followUrlTab()
+  }, [requestedStageSlug])
 
   const handleAdvanceStage = useCallback(async () => {
     const saveResult = (await pendingSaves?.saveAll()) ?? PENDING_SAVE_RESULT.SAVED
@@ -203,16 +269,12 @@ export function useCoursePlanWorkspacePageState({
     }
 
     const nextActiveStage = planData.plan.active_stage ?? null
-    const firstAvailableStage = planData.stages[0]?.stage ?? null
     const hasViewedTab =
       viewedTab === MOOC_DESIGN_TAB ||
       (viewedTab !== null && planData.stages.some((stage) => stage.stage === viewedTab))
 
     if (!hasViewedTab) {
-      const requestedStage =
-        planData.stages.find((stage) => stage.stage.toLowerCase() === requestedStageSlug)?.stage ??
-        null
-      setViewedTab(requestedStage ?? nextActiveStage ?? firstAvailableStage ?? MOOC_DESIGN_TAB)
+      setViewedTab(tabFromUrl(planData))
       previousActiveStageRef.current = nextActiveStage
       return
     }
@@ -224,10 +286,13 @@ export function useCoursePlanWorkspacePageState({
       viewedTab === previousActiveStageRef.current
     ) {
       setViewedTab(nextActiveStage)
+      if (requestedStageSlug !== null) {
+        writeTabToUrl(nextActiveStage, { replace: true })
+      }
     }
 
     previousActiveStageRef.current = nextActiveStage
-  }, [planData, requestedStageSlug, viewedTab])
+  }, [planData, requestedStageSlug, tabFromUrl, viewedTab, writeTabToUrl])
 
   return {
     isOverviewOpen,

@@ -5,6 +5,7 @@ import { useAtomValue } from "jotai"
 import React from "react"
 
 import { getCourseMetadataOptions } from "@/generated/api/@tanstack/react-query.generated"
+import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { currentCourseIdAtom } from "@/state/course-material/selectors"
 
@@ -20,13 +21,18 @@ function CourseMaterialLayout({
 
   const courseId = useAtomValue(currentCourseIdAtom)
 
+  // The endpoint requires Edit; asking without it is a 403 for every student.
+  const canReadMetadata = useAuthorizeMultiple(
+    courseId ? [{ action: { type: "edit" }, resource: { type: "course", id: courseId } }] : [],
+  ).data?.[0]
+
   const metadataQuery = useQuery({
     ...getCourseMetadataOptions({
       path: {
         course_id: courseId ?? "",
       },
     }),
-    enabled: !!courseId,
+    enabled: !!courseId && canReadMetadata === true,
   })
 
   const jsonLd = {

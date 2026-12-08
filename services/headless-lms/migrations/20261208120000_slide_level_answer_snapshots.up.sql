@@ -13,8 +13,7 @@ CREATE TABLE exercise_answer_snapshot_tasks (
   )
 );
 
-CREATE UNIQUE INDEX idx_exercise_answer_snapshot_tasks_snapshot_task ON exercise_answer_snapshot_tasks (exercise_answer_snapshot_id, exercise_task_id)
-WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX idx_exercise_answer_snapshot_tasks_snapshot_task ON exercise_answer_snapshot_tasks (exercise_answer_snapshot_id, exercise_task_id, deleted_at) NULLS NOT DISTINCT;
 
 CREATE TRIGGER set_timestamp BEFORE
 UPDATE ON exercise_answer_snapshot_tasks FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
@@ -115,6 +114,7 @@ ALTER COLUMN shared_answer_passed
 SET NOT NULL;
 
 CREATE INDEX idx_exercise_slide_submission_shares_created_by_created_at ON exercise_slide_submission_shares (created_by, created_at);
+DROP INDEX idx_exercise_slide_submission_shares_created_by;
 
 COMMENT ON TABLE exercise_slide_submission_shares IS 'Shareable-link tokens for a student''s graded submission or ungraded paste snapshot.';
 COMMENT ON COLUMN exercise_slide_submission_shares.shared_answer_passed IS 'Whether the sharer had full points on the exercise when the link was created. A link to a passing answer opens only to course staff and students who have passed the exercise themselves; a link to a failing one stays open to the course''s students even after the sharer passes.';

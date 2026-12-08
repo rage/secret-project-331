@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nINSERT INTO exercise_answer_snapshots (\n    user_id,\n    course_id,\n    exercise_id,\n    exercise_slide_id,\n    purpose\n  )\nVALUES ($1, $2, $3, $4, $5)\nRETURNING id,\n  created_at,\n  updated_at,\n  deleted_at,\n  user_id,\n  course_id,\n  exercise_id,\n  exercise_slide_id,\n  purpose AS \"purpose: SnapshotPurpose\"\n",
+  "query": "\nINSERT INTO exercise_answer_snapshots (\n    user_id,\n    course_id,\n    exercise_id,\n    exercise_slide_id,\n    purpose\n  )\nVALUES ($1, $2, $3, $4, $5)\nRETURNING *\n",
   "describe": {
     "columns": [
       {
@@ -93,7 +93,7 @@
       },
       {
         "ordinal": 8,
-        "name": "purpose: SnapshotPurpose",
+        "name": "purpose",
         "type_info": {
           "Custom": {
             "name": "exercise_answer_snapshot_purpose",
@@ -144,5 +144,5 @@
       false
     ]
   },
-  "hash": "735580e12f925a139cf1323d6afdca1d0ee96e56b29a3c98f79e98e7085d74f1"
+  "hash": "e0f417a13fd99da79f54bf372a9e2ce4b293461d664ed97a30c13c72b27d9891"
 }

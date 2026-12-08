@@ -30,6 +30,20 @@ export function archiveSendBlocker(
   return state.uploaded_archive_id === null ? "send-blocked-saving" : null
 }
 
+/** Whether the answer's archive is stored, still being stored, or failed to store. */
+export type AnswerSaveStatus = "saved" | "saving" | "failed"
+
+/** How far storing the answer's archive has got; a paste made before it is stored would miss it. */
+export function answerSaveStatus(
+  state: AnswerExerciseState,
+  archiveError: AnswerArchiveError | null,
+): AnswerSaveStatus {
+  if (state.uploaded_archive_id !== null) {
+    return "saved"
+  }
+  return archiveError === "save" ? "failed" : "saving"
+}
+
 /**
  * Why the answer in `state` cannot be sent, or null when it can. The parent shows only this
  * reason, so it says what has to happen before sending rather than repeating what the view shows.

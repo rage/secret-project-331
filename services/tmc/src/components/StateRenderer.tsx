@@ -8,7 +8,8 @@ import { LoadingRegion } from "@/shared-module/components/components/LoadingRegi
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
-import { archiveSendBlocker } from "@/util/sendBlocker"
+import type { PasteLink } from "@/util/paste"
+import { answerSaveStatus, archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
@@ -40,7 +41,8 @@ interface Props {
   setAnswerActivity: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
   requestRepositoryExercises: () => void
-  createPaste: (files: string[]) => Promise<string>
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -57,6 +59,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   focusFirstInvalidRequest,
   requestRepositoryExercises,
   createPaste,
+  removePaste,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
@@ -110,7 +113,13 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           onActivityChange={setAnswerActivity}
           focusFirstInvalidRequest={focusFirstInvalidRequest}
           pasteHelp={
-            state.can_create_paste ? { answerFileId: state.uploaded_archive_id, createPaste } : null
+            state.can_create_paste
+              ? {
+                  answerSaveStatus: answerSaveStatus(state, archiveError),
+                  createPaste,
+                  removePaste,
+                }
+              : null
           }
         />
         {archiveError === "save" && isBrowser && (
@@ -130,6 +139,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           modelSolutionLoadFailed={archiveError === "model-solution"}
           onRetryModelSolution={retryArchiveOperation}
           createPaste={createPaste}
+          removePaste={removePaste}
         />
       </div>
     )

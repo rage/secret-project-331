@@ -2935,7 +2935,7 @@
   "set-threshold": "Lagre terskel",
   "settings": "Innstillinger",
   "shared-link-copy": "Kopi av et svar",
-  "shared-link-created-at": "Opprettet {{time}}",
+  "shared-link-created-at": "Opprettet {{date}}",
   "shared-link-remove-button-label": "Fjern lenken til {{exercise}}",
   "shared-link-remove-description": "Lenken slutter å virke for alle du har gitt den til. Selve svaret ditt beholdes.",
   "shared-link-remove-title": "Fjerne lenken til {{exercise}}?",

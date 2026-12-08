@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
+use crate::domain::authorization::{AuthorizationToken, authorize_access_to_course_exercise};
 use crate::domain::exercise_services::{answer_uploads, submission_sharing};
 use crate::prelude::*;
 use chrono::{DateTime, Utc};
@@ -18,13 +19,12 @@ use models::library::grading::{StudentExerciseTaskSubmission, SubmittedAnswer};
 /// not counted, since each one backs a link the user has handed out.
 pub const MAX_BACKUPS_PER_USER_AND_EXERCISE: i64 = 20;
 
-/// Pastes a user may keep of one exercise. Old pastes are never deleted to make room, since each
-/// backs a link the user has handed out, so further pastes are refused instead.
+/// Live pastes of one exercise a user may hold. Never trimmed, since each backs a handed-out link;
+/// further pastes are refused until the user removes links.
 pub const MAX_PASTES_PER_USER_AND_EXERCISE: i64 = 200;
 
-/// Pastes a user may store of one exercise per window. Backups need no limit of their own: each
-/// one past [`MAX_BACKUPS_PER_USER_AND_EXERCISE`] deletes the oldest, so their storage stays
-/// bounded.
+/// Pastes a user may store of one exercise per window. Backups need none: they are capped by
+/// [`MAX_BACKUPS_PER_USER_AND_EXERCISE`].
 const PASTE_LIMITS: &[RateWindow] = &[
     RateWindow {
         length: Duration::from_secs(60),
@@ -43,8 +43,9 @@ pub struct RateWindow {
     pub max: usize,
 }
 
-/// How long until one more event fits every window, or `None` when it fits now. `event_times` are
-/// the past events, oldest first, at least as far back as the longest window.
+/// How long until one more event fits every window, in whole seconds (rounded up, as `Retry-After`
+/// counts seconds), or `None` when it fits now. `event_times` are past events, oldest first,
+/// reaching back at least [`longest_window`].
 pub fn retry_after(
     event_times: &[DateTime<Utc>],
     now: DateTime<Utc>,
@@ -63,7 +64,10 @@ pub fn retry_after(
             }
             // The window has room again once the event that fills it from the oldest end expires.
             let freeing = in_window[in_window.len() - window.max];
-            (*freeing + length - now).to_std().ok()
+            let wait = (*freeing + length - now).to_std().ok()?;
+            Some(Duration::from_secs(
+                wait.as_secs() + u64::from(wait.subsec_nanos() > 0),
+            ))
         })
         .max()
 }
@@ -103,6 +107,27 @@ impl VerifiedSlideAnswer {
             })
             .collect()
     }
+}
+
+/// Rejects a course exercise the user may not paste from, share or upload a snapshot's files for:
+/// an exam exercise, one whose material or chapter is not open to them, or one of a course they
+/// never enrolled on. Returns the exercise's course.
+pub async fn authorize_snapshotting(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise: &models::exercises::Exercise,
+) -> Result<(AuthorizationToken, Uuid), ControllerError> {
+    let Some(course_id) = exercise.course_id else {
+        return Err(controller_err!(
+            NotFound,
+            "Exam answers cannot be pasted or shared".to_string()
+        ));
+    };
+    let token =
+        authorize_access_to_course_exercise(conn, Some(user_id), course_id, exercise.chapter_id)
+            .await?;
+    verify_was_enrolled(conn, user_id, course_id).await?;
+    Ok((token, course_id))
 }
 
 /// Rejects a user who never enrolled on the exercise's course. Unlike the client API's
@@ -252,13 +277,12 @@ pub async fn store_backup(
     Ok(snapshot)
 }
 
-/// Stores a paste and the share link to it in one transaction, so that a failure leaves no paste
-/// without a link.
+/// Stores a paste and its share link in one transaction, so a failure leaves no paste without a
+/// link.
 ///
-/// Refused with 429 `paste_limit_reached` once the user keeps
-/// [`MAX_PASTES_PER_USER_AND_EXERCISE`] pastes of the exercise, `paste_rate_limited` past the
-/// per-exercise rate, and `share_rate_limited` past the per-user share rate. No deadline, try limit
-/// or chapter lock applies, because a paste is never graded.
+/// Refused with 429: `paste_limit_reached` at [`MAX_PASTES_PER_USER_AND_EXERCISE`] live pastes of
+/// the exercise, `paste_rate_limited` past the per-exercise rate, `share_rate_limited` past the
+/// per-user share rate. No deadline, try limit or chapter lock applies: a paste is never graded.
 pub async fn create_paste(
     conn: &mut PgConnection,
     owner: SnapshotOwner,
@@ -342,5 +366,14 @@ mod tests {
         hour.sort();
         let wait = retry_after(&hour, now, PASTE_LIMITS).expect("the hour is full");
         assert_eq!(wait.as_secs(), 600);
+    }
+
+    #[test]
+    fn a_wait_with_a_fraction_of_a_second_rounds_up() {
+        let now = Utc::now();
+        let oldest = now - chrono::Duration::milliseconds(50_200);
+        let wait = retry_after(&[oldest, at(20, now), at(10, now)], now, PASTE_LIMITS)
+            .expect("the minute is full");
+        assert_eq!(wait, Duration::from_secs(10));
     }
 }

@@ -1,3 +1,4 @@
+CREATE INDEX idx_exercise_slide_submission_shares_created_by ON exercise_slide_submission_shares(created_by);
 DROP INDEX idx_exercise_slide_submission_shares_created_by_created_at;
 ALTER TABLE exercise_slide_submission_shares DROP COLUMN shared_answer_passed;
 COMMENT ON TABLE exercise_slide_submission_shares IS 'Shareable-link tokens for existing exercise slide submissions (the share capability behind the exercise-services client share endpoint).';
@@ -6,7 +7,8 @@ ALTER TABLE exercise_answer_snapshots
 ADD COLUMN exercise_task_id UUID REFERENCES exercise_tasks(id),
   ADD COLUMN data_json JSONB;
 
--- Keeps one task answer per snapshot; a multi-task snapshot loses the others.
+-- Keeps one task answer per snapshot, a file answer when there is one, since the old schema serves
+-- every snapshot as files; a multi-task snapshot loses the others.
 UPDATE exercise_answer_snapshots AS s
 SET exercise_task_id = t.exercise_task_id,
   data_json = t.data_json
@@ -16,6 +18,7 @@ FROM (
       data_json
     FROM exercise_answer_snapshot_tasks
     ORDER BY exercise_answer_snapshot_id,
+      (answer_kind = 'file') DESC,
       created_at,
       id
   ) AS t

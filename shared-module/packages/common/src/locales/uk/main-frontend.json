@@ -3126,7 +3126,7 @@
   "set-threshold": "Встановити поріг",
   "settings": "Налаштування",
   "shared-link-copy": "Копія відповіді",
-  "shared-link-created-at": "Створено {{time}}",
+  "shared-link-created-at": "Створено {{date}}",
   "shared-link-remove-button-label": "Видалити посилання на {{exercise}}",
   "shared-link-remove-description": "Посилання перестане працювати для всіх, кому ви його дали. Сама відповідь збережеться.",
   "shared-link-remove-title": "Видалити посилання на {{exercise}}?",

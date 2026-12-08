@@ -22,7 +22,7 @@ import type {
 import { isMessageFromIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import { courseMaterialAtom } from "@/state/course-material"
 import { EXERCISE_IFRAME_QUEUE_ID } from "@/stores/course-material/throttledRendererStore"
-import type { PasteOutcome } from "@/utils/course-material/exercisePaste"
+import { canCreatePaste, type PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 import { uploadFilesForExerciseTaskAnswer } from "@/utils/uploadFilesFromExerciseIframe"
 
@@ -84,10 +84,7 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
     exerciseTaskId,
   })
 
-  const offersPaste =
-    postThisStateToIFrame !== null &&
-    postThisStateToIFrame.view_type !== "exercise-editor" &&
-    postThisStateToIFrame.can_create_paste === true
+  const offersPaste = postThisStateToIFrame !== null && canCreatePaste(postThisStateToIFrame)
 
   const handleMessageFromIframe = useCallback(
     async (messageContainer: unknown, responsePort: MessagePort) => {
@@ -142,8 +139,8 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- MessagePort.postMessage takes no targetOrigin
         responsePort.postMessage(response)
       } else if (messageContainer.message === "remove-paste") {
-        // oxlint-disable-next-line i18next/no-literal-string
         const envelope = {
+          // oxlint-disable-next-line i18next/no-literal-string
           message: "remove-paste-result",
           requestId: messageContainer.requestId,
         } as const

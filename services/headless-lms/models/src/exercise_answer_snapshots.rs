@@ -62,11 +62,12 @@ pub struct SnapshotTaskAnswer {
 }
 
 /// One task answer of a snapshot as stored.
-struct SnapshotTaskRow {
-    id: Uuid,
-    exercise_task_id: Uuid,
-    answer_kind: AnswerKind,
-    data_json: Option<serde_json::Value>,
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnapshotTaskRow {
+    pub id: Uuid,
+    pub exercise_task_id: Uuid,
+    pub answer_kind: AnswerKind,
+    pub data_json: Option<serde_json::Value>,
 }
 
 /// One file of a snapshot, joined with the `file_uploads` row it points at.
@@ -102,15 +103,7 @@ INSERT INTO exercise_answer_snapshots (
     purpose
   )
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id,
-  created_at,
-  updated_at,
-  deleted_at,
-  user_id,
-  course_id,
-  exercise_id,
-  exercise_slide_id,
-  purpose AS "purpose: SnapshotPurpose"
+RETURNING *
 "#,
         snapshot.user_id,
         snapshot.course_id,
@@ -173,15 +166,7 @@ pub async fn try_get_by_id(
     let res = sqlx::query_as!(
         ExerciseAnswerSnapshot,
         r#"
-SELECT id,
-  created_at,
-  updated_at,
-  deleted_at,
-  user_id,
-  course_id,
-  exercise_id,
-  exercise_slide_id,
-  purpose AS "purpose: SnapshotPurpose"
+SELECT *
 FROM exercise_answer_snapshots
 WHERE id = $1
   AND deleted_at IS NULL
@@ -212,15 +197,7 @@ pub async fn get_by_user_and_exercise(
     let res = sqlx::query_as!(
         ExerciseAnswerSnapshot,
         r#"
-SELECT id,
-  created_at,
-  updated_at,
-  deleted_at,
-  user_id,
-  course_id,
-  exercise_id,
-  exercise_slide_id,
-  purpose AS "purpose: SnapshotPurpose"
+SELECT *
 FROM exercise_answer_snapshots
 WHERE user_id = $1
   AND exercise_id = $2
@@ -236,7 +213,8 @@ ORDER BY created_at DESC,
     Ok(res)
 }
 
-async fn get_task_rows(
+/// The snapshot's task answers in the slide's task order; [`get_files`] has their files.
+pub async fn get_task_rows(
     conn: &mut PgConnection,
     snapshot_id: Uuid,
 ) -> ModelResult<Vec<SnapshotTaskRow>> {
@@ -245,7 +223,7 @@ async fn get_task_rows(
         r#"
 SELECT st.id,
   st.exercise_task_id,
-  st.answer_kind AS "answer_kind: AnswerKind",
+  st.answer_kind,
   st.data_json
 FROM exercise_answer_snapshot_tasks AS st
   JOIN exercise_tasks AS et ON et.id = st.exercise_task_id
@@ -295,7 +273,8 @@ ORDER BY et.order_number,
     Ok(res)
 }
 
-/// How many pastes of the exercise the user keeps.
+/// How many pastes of the exercise the user keeps a live link to; removing a paste's links frees
+/// its place under the cap.
 pub async fn count_pastes(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -309,6 +288,12 @@ WHERE user_id = $1
   AND exercise_id = $2
   AND purpose = 'paste'
   AND deleted_at IS NULL
+  AND EXISTS (
+    SELECT 1
+    FROM exercise_slide_submission_shares AS s
+    WHERE s.exercise_answer_snapshot_id = exercise_answer_snapshots.id
+      AND s.deleted_at IS NULL
+  )
 "#,
         user_id,
         exercise_id

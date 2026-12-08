@@ -3326,7 +3326,7 @@
   "set-threshold": "Save threshold",
   "settings": "Settings",
   "shared-link-copy": "Copy of an answer",
-  "shared-link-created-at": "Created {{time}}",
+  "shared-link-created-at": "Created {{date}}",
   "shared-link-remove-button-label": "Remove the link to {{exercise}}",
   "shared-link-remove-description": "The link stops working for everyone you have given it to. Your answer itself is kept.",
   "shared-link-remove-title": "Remove the link to {{exercise}}?",

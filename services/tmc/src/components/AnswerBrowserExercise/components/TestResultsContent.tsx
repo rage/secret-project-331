@@ -99,6 +99,8 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
     </div>
   )
 
+  const helpLink = pasteHelp !== null && <PasteHelp {...pasteHelp} />
+
   if (report.results === null) {
     const { problem } = report
     if (isOutdated) {
@@ -118,26 +120,35 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
     }
     if (problem.kind === "timed-out") {
       if (sendGate === "open") {
-        return sendingAllowed(t("tests-timed-out"))
+        return (
+          <>
+            {sendingAllowed(t("tests-timed-out"))}
+            {helpLink}
+          </>
+        )
       }
       return (
         <>
           {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
           <Infobox tone="warning">{t("tests-timed-out")}</Infobox>
+          {helpLink}
           {sendGate === "timed-out" && sendAnyway}
         </>
       )
     }
     if (problem.kind === "could-not-run") {
       return (
-        // oxlint-disable-next-line i18next/no-literal-string -- tone name
-        <Infobox tone="warning">
-          <p className={infoboxParagraphCss}>{t("tests-could-not-run")}</p>
-          <p className={infoboxParagraphCss}>{t("tests-could-not-run-send-anyway")}</p>
-          <Disclosure variant="plain" title={t("technical-details")}>
-            <pre className={monospaceBlockCss}>{problem.detail}</pre>
-          </Disclosure>
-        </Infobox>
+        <>
+          {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
+          <Infobox tone="warning">
+            <p className={infoboxParagraphCss}>{t("tests-could-not-run")}</p>
+            <p className={infoboxParagraphCss}>{t("tests-could-not-run-send-anyway")}</p>
+            <Disclosure variant="plain" title={t("technical-details")}>
+              <pre className={monospaceBlockCss}>{problem.detail}</pre>
+            </Disclosure>
+          </Infobox>
+          {helpLink}
+        </>
       )
     }
     // oxlint-disable-next-line i18next/no-literal-string -- tone name
@@ -195,7 +206,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         </Infobox>
       )}
       <TestResultList results={results} />
-      {pasteHelp !== null && <PasteHelp {...pasteHelp} />}
+      {helpLink}
       {sendGate === "tests-failed" && sendAnyway}
     </>
   )

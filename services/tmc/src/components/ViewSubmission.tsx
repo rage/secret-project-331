@@ -6,6 +6,7 @@ import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { linesByFilepath } from "@/util/citedLines"
 import { parseFeedback } from "@/util/gradingFeedback"
+import type { PasteLink } from "@/util/paste"
 import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
 import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
@@ -37,7 +38,8 @@ interface Props {
   /** The model solution archive could not be read; `onRetryModelSolution` reads it again. */
   modelSolutionLoadFailed: boolean
   onRetryModelSolution: () => void
-  createPaste: (files: string[]) => Promise<string>
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
 }
 
 /**
@@ -49,6 +51,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   modelSolutionLoadFailed,
   onRetryModelSolution,
   createPaste,
+  removePaste,
 }) => {
   const { t } = useTranslation()
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
@@ -83,14 +86,12 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   }
 
   const grading = state.grading
-  const helpArchiveId =
+  const offersHelp =
     state.can_create_paste &&
     grading !== null &&
     grading.grading_progress !== "Pending" &&
     grading.grading_progress !== "Failed" &&
     !hasFullPoints(grading)
-      ? state.submitted_archive_id
-      : null
   const answer = (
     <>
       {submitted.status === "loading" && (
@@ -118,8 +119,9 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
       )}
       <GradingSummary grading={state.grading} source={source} />
       <GradingFeedback grading={state.grading} />
-      {helpArchiveId !== null && (
-        <PasteHelp answerFileId={helpArchiveId} createPaste={createPaste} />
+      {offersHelp && (
+        // oxlint-disable-next-line i18next/no-literal-string -- status name
+        <PasteHelp answerSaveStatus="saved" createPaste={createPaste} removePaste={removePaste} />
       )}
     </>
   )

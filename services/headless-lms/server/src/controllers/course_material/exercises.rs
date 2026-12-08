@@ -590,24 +590,13 @@ pub struct AnswerShareLink {
     pub share_id: Uuid,
 }
 
-/// Rejects a course exercise the user may not paste from or share: an exam exercise, one whose
-/// material or chapter is not open to them, or one of a course they never enrolled on.
-async fn authorize_sharing_course_exercise(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    exercise: &models::exercises::Exercise,
-) -> Result<(AuthorizationToken, Uuid), ControllerError> {
-    let Some(course_id) = exercise.course_id else {
-        return Err(controller_err!(
-            NotFound,
-            "Exam answers cannot be shared".to_string()
-        ));
-    };
-    let token =
-        authorize_access_to_course_exercise(conn, Some(user_id), course_id, exercise.chapter_id)
-            .await?;
-    answer_snapshots::verify_was_enrolled(conn, user_id, course_id).await?;
-    Ok((token, course_id))
+impl AnswerShareLink {
+    fn new(app_conf: &ApplicationConfiguration, share_id: Uuid) -> Self {
+        Self {
+            paste_url: submission_sharing::shared_submission_url(app_conf, share_id),
+            share_id,
+        }
+    }
 }
 
 /**
@@ -648,7 +637,7 @@ async fn post_answer_paste(
     let mut conn = pool.acquire().await?;
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     let (token, course_id) =
-        authorize_sharing_course_exercise(&mut conn, user.id, &exercise).await?;
+        answer_snapshots::authorize_snapshotting(&mut conn, user.id, &exercise).await?;
     let selected_slide_id = user_exercise_states::get_user_exercise_state_if_exists(
         &mut conn,
         user.id,
@@ -681,10 +670,7 @@ async fn post_answer_paste(
         verified,
     )
     .await?;
-    token.authorized_ok(web::Json(AnswerShareLink {
-        paste_url: submission_sharing::shared_submission_url(&app_conf, share.id),
-        share_id: share.id,
-    }))
+    token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))
 }
 
 /**
@@ -722,7 +708,8 @@ async fn post_submission_share(
     let (exercise_id, exercise_slide_submission_id) = path.into_inner();
     let mut conn = pool.acquire().await?;
     let exercise = models::exercises::get_by_id(&mut conn, exercise_id).await?;
-    let (token, _) = authorize_sharing_course_exercise(&mut conn, user.id, &exercise).await?;
+    let (token, _) =
+        answer_snapshots::authorize_snapshotting(&mut conn, user.id, &exercise).await?;
     let share = submission_sharing::share_submission(
         &mut conn,
         exercise_slide_submission_id,
@@ -730,10 +717,7 @@ async fn post_submission_share(
         user.id,
     )
     .await?;
-    token.authorized_ok(web::Json(AnswerShareLink {
-        paste_url: submission_sharing::shared_submission_url(&app_conf, share.id),
-        share_id: share.id,
-    }))
+    token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))
 }
 
 /**

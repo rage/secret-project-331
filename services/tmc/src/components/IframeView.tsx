@@ -22,6 +22,7 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
     port,
     state,
     createPaste,
+    removePaste,
     archiveError,
     retryArchiveOperation,
     setStateAndSend,
@@ -71,6 +72,7 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
           loadingMinHeight={lastContentHeightRef.current}
           requestRepositoryExercises={requestRepositoryExercises}
           createPaste={createPaste}
+          removePaste={removePaste}
         />
       </div>
     </HeightTrackingContainer>

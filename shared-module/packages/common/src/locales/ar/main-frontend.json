@@ -3300,7 +3300,7 @@
   "set-threshold": "تعيين العتبة",
   "settings": "إعدادات",
   "shared-link-copy": "نسخة من إجابة",
-  "shared-link-created-at": "أُنشئ في {{time}}",
+  "shared-link-created-at": "أُنشئ في {{date}}",
   "shared-link-remove-button-label": "إزالة الرابط إلى {{exercise}}",
   "shared-link-remove-description": "سيتوقف الرابط عن العمل لكل من أعطيته إياه. ستبقى إجابتك نفسها محفوظة.",
   "shared-link-remove-title": "هل تريد إزالة الرابط إلى {{exercise}}؟",

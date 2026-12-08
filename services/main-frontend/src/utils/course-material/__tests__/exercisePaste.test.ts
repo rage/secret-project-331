@@ -1,3 +1,4 @@
+import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 
 import { pasteRequestFor } from "../exercisePaste"
@@ -8,7 +9,7 @@ const answering = (can_create_paste?: boolean): ExerciseIframeState => ({
   view_type: "answer-exercise",
   exercise_task_id: "task-1",
   user_information: USER,
-  ...(can_create_paste === undefined ? {} : { can_create_paste }),
+  ...omitUndefined({ can_create_paste }),
   data: { public_spec: null, previous_submission: null },
 })
 

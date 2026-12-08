@@ -280,9 +280,9 @@ pub struct UploadedFiles {
 }
 
 /// Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer
-/// ungraded. Plain JSON — no file parts, no archive: the previously uploaded files named here are
-/// the answer. For a paste or backup they are uploaded with `?for=snapshot`, so that a passed
-/// deadline or used-up tries do not refuse the upload.
+/// ungraded. Plain JSON: the previously uploaded files it names are the answer. For a paste or
+/// backup they are uploaded with `?for=snapshot`, so a passed deadline or used-up tries do not
+/// refuse the upload.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ExerciseSlideSubmission {

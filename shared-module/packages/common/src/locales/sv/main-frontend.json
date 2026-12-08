@@ -3303,7 +3303,7 @@
   "set-threshold": "Ställ in tröskel",
   "settings": "Inställningar",
   "shared-link-copy": "Kopia av ett svar",
-  "shared-link-created-at": "Skapad {{time}}",
+  "shared-link-created-at": "Skapad {{date}}",
   "shared-link-remove-button-label": "Ta bort länken till {{exercise}}",
   "shared-link-remove-description": "Länken slutar fungera för alla som du har gett den till. Själva svaret sparas.",
   "shared-link-remove-title": "Ta bort länken till {{exercise}}?",

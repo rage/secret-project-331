@@ -827,7 +827,7 @@
     "/api/v0/exercise-services/client/exercises/{id}/pastes": {
       "post": {
         "tags": ["exercise-services-client"],
-        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/pastes\n *\n * Stores an ungraded copy of an answer to share and returns the link to it, both in one\n * transaction. A paste uses no try, awards no points and is never graded, so it is accepted after\n * the deadline and when out of tries. Takes the submit body; its files come from this exercise's\n * `files` endpoint, uploaded with `?for=snapshot`.",
+        "summary": "* POST /api/v0/exercise-services/client/exercises/:id/pastes\n *\n * Stores an ungraded copy of an answer to share and returns the link to it, both in one\n * transaction. Uses no try, so it is accepted after the deadline and when out of tries. Takes the\n * submit body; its files are uploaded with `?for=snapshot`.",
         "operationId": "createClientAnswerPaste",
         "parameters": [
           {
@@ -2013,7 +2013,7 @@
       },
       "ExerciseSlideSubmission": {
         "type": "object",
-        "description": "Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer\nungraded. Plain JSON — no file parts, no archive: the previously uploaded files named here are\nthe answer. For a paste or backup they are uploaded with `?for=snapshot`, so that a passed\ndeadline or used-up tries do not refuse the upload.",
+        "description": "Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer\nungraded. Plain JSON: the previously uploaded files it names are the answer. For a paste or\nbackup they are uploaded with `?for=snapshot`, so a passed deadline or used-up tries do not\nrefuse the upload.",
         "required": ["exercise_slide_id", "exercise_task_id"],
         "properties": {
           "answer_kind": {

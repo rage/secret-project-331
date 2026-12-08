@@ -3326,7 +3326,7 @@
   "set-threshold": "Aseta kynnysarvo",
   "settings": "Asetukset",
   "shared-link-copy": "Kopio vastauksesta",
-  "shared-link-created-at": "Luotu {{time}}",
+  "shared-link-created-at": "Luotu {{date}}",
   "shared-link-remove-button-label": "Poista linkki tehtävään {{exercise}}",
   "shared-link-remove-description": "Linkki lakkaa toimimasta kaikilta, joille olet antanut sen. Itse vastauksesi säilyy.",
   "shared-link-remove-title": "Poistetaanko linkki tehtävään {{exercise}}?",

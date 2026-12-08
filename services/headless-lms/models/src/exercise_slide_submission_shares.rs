@@ -183,6 +183,9 @@ FROM exercise_slide_submission_shares AS s
   LEFT JOIN courses AS c ON c.id = e.course_id
 WHERE s.created_by = $1
   AND s.deleted_at IS NULL
+  AND ess.deleted_at IS NULL
+  AND eas.deleted_at IS NULL
+  AND e.deleted_at IS NULL
 ORDER BY s.created_at DESC,
   s.id DESC
         "#,
@@ -307,6 +310,25 @@ WHERE (
     .await?
     .rows_affected();
     Ok(revoked)
+}
+
+/// Moves a share's creation time `age` into the past, out of the share rate limit's windows.
+///
+/// Nothing in production backdates a share; this exists for tests, and is not `#[cfg(test)]`
+/// because `bin/sqlx-prepare` caches only the library's queries.
+pub async fn backdate(conn: &mut PgConnection, id: Uuid, age: chrono::Duration) -> ModelResult<()> {
+    sqlx::query!(
+        "
+UPDATE exercise_slide_submission_shares
+SET created_at = now() - $2::interval
+WHERE id = $1
+",
+        id,
+        age as chrono::Duration
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

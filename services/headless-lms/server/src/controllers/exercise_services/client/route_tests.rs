@@ -2704,19 +2704,23 @@ async fn a_json_answer_can_be_pasted() {
     assert_eq!(response.status(), StatusCode::OK);
     let paste: api::PasteResult = test::read_body_json(response).await;
     let share = share_by_token(share_token(&paste.paste_url)).await;
-    let row = sqlx::query_as::<_, (String, Option<serde_json::Value>)>(
-        "SELECT answer_kind::text, data_json FROM exercise_answer_snapshot_tasks WHERE exercise_answer_snapshot_id = $1",
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let rows = models::exercise_answer_snapshots::get_task_rows(
+        &mut conn,
+        share.exercise_answer_snapshot_id.expect("a paste share"),
     )
-    .bind(share.exercise_answer_snapshot_id.expect("a paste share"))
-    .fetch_one(&PgPool::connect(&dev_database_url()).await.expect("pool"))
     .await
     .expect("the task answer");
+    assert_eq!(rows.len(), 1);
     assert_eq!(
-        row,
-        (
-            "json".to_string(),
-            Some(serde_json::json!({ "code": "print(1)" }))
-        )
+        rows[0].answer_kind,
+        models::exercise_task_submissions::AnswerKind::Json
+    );
+    assert_eq!(
+        rows[0].data_json,
+        Some(serde_json::json!({ "code": "print(1)" }))
     );
 }
 
@@ -2938,30 +2942,35 @@ async fn refused_pastes_do_not_use_up_the_limit() {
     );
 }
 
+/// A paste of the fixture's slide by the fixture's user, as the models crate records one.
+fn paste_owner(fixture: &Fixture) -> models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+    models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+        user_id: fixture.user,
+        course_id: fixture.course,
+        exercise_id: fixture.exercise,
+        exercise_slide_id: fixture.slide,
+        purpose: models::exercise_answer_snapshots::SnapshotPurpose::Paste,
+    }
+}
+
 /// The cap is a standing condition, not a rate, so it has a key of its own and no `Retry-After`.
 #[actix_web::test]
 async fn a_paste_past_the_cap_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
-    let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
-    sqlx::query(
-        "INSERT INTO exercise_answer_snapshots (user_id, course_id, exercise_id, exercise_slide_id, purpose, created_at)
-SELECT $1, $2, $3, $4, 'paste', now() - interval '2 hours'
-FROM generate_series(1, $5)",
-    )
-    .bind(fixture.user)
-    .bind(fixture.course)
-    .bind(fixture.exercise)
-    .bind(fixture.slide)
-    .bind(
-        i32::try_from(
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    insert_aged_pastes_with_links(
+        &mut conn,
+        &paste_owner(&fixture),
+        usize::try_from(
             domain::exercise_services::answer_snapshots::MAX_PASTES_PER_USER_AND_EXERCISE,
         )
         .expect("cap"),
+        ChronoDuration::hours(2),
     )
-    .execute(&pool)
-    .await
-    .expect("pastes up to the cap");
+    .await;
     let app = client_api_app!();
     let request =
         paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
@@ -2981,27 +2990,25 @@ FROM generate_series(1, $5)",
 async fn minting_too_many_links_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
-    let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
-    let snapshot: Uuid = sqlx::query_scalar(
-        "INSERT INTO exercise_answer_snapshots (user_id, course_id, exercise_id, exercise_slide_id, purpose)
-VALUES ($1, $2, $3, $4, 'paste') RETURNING id",
-    )
-    .bind(fixture.user)
-    .bind(fixture.course)
-    .bind(fixture.exercise)
-    .bind(fixture.slide)
-    .fetch_one(&pool)
-    .await
-    .expect("a paste");
-    sqlx::query(
-        "INSERT INTO exercise_slide_submission_shares (exercise_answer_snapshot_id, created_by, shared_answer_passed, deleted_at)
-SELECT $1, $2, FALSE, now() FROM generate_series(1, 10)",
-    )
-    .bind(snapshot)
-    .bind(fixture.user)
-    .execute(&pool)
-    .await
-    .expect("revoked links, which still count");
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let snapshot = models::exercise_answer_snapshots::insert(&mut conn, paste_owner(&fixture), &[])
+        .await
+        .expect("a paste");
+    for _ in 0..10 {
+        let share = models::exercise_slide_submission_shares::insert_for_snapshot(
+            &mut conn,
+            snapshot.id,
+            fixture.user,
+            false,
+        )
+        .await
+        .expect("a link");
+        models::exercise_slide_submission_shares::revoke(&mut conn, share.id, fixture.user)
+            .await
+            .expect("revoked links, which still count");
+    }
     let app = client_api_app!();
     let request =
         paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT st.id,\n  st.exercise_task_id,\n  st.answer_kind AS \"answer_kind: AnswerKind\",\n  st.data_json\nFROM exercise_answer_snapshot_tasks AS st\n  JOIN exercise_tasks AS et ON et.id = st.exercise_task_id\nWHERE st.exercise_answer_snapshot_id = $1\n  AND st.deleted_at IS NULL\nORDER BY et.order_number,\n  st.id\n",
+  "query": "\nSELECT st.id,\n  st.exercise_task_id,\n  st.answer_kind,\n  st.data_json\nFROM exercise_answer_snapshot_tasks AS st\n  JOIN exercise_tasks AS et ON et.id = st.exercise_task_id\nWHERE st.exercise_answer_snapshot_id = $1\n  AND st.deleted_at IS NULL\nORDER BY et.order_number,\n  st.id\n",
   "describe": {
     "columns": [
       {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "answer_kind: AnswerKind",
+        "name": "answer_kind",
         "type_info": {
           "Custom": {
             "name": "answer_kind",
@@ -70,5 +70,5 @@
       true
     ]
   },
-  "hash": "35d58f9c75b31cae773ffda263b7cbd6cc9985b800cf6c2286e6da8c4ac3773f"
+  "hash": "da511d99951c68f9918166530fd0adfdac1aac7cb2d9f743c0ebb8caabe6a02c"
 }

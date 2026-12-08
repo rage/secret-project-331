@@ -417,21 +417,8 @@ async fn upload_answer_files(
     // `Act::View` on an exercise task falls through to the organization check, which grants every
     // logged in user, so the right to answer this particular task has to be established here.
     if query.r#for == Some(AnswerUploadFor::Snapshot) {
-        let Some(course_id) = exercise.course_id else {
-            return Err(controller_err!(
-                NotFound,
-                "Exam answers cannot be pasted".to_string()
-            ));
-        };
-        crate::domain::authorization::authorize_access_to_course_exercise(
-            &mut conn,
-            Some(user.id),
-            course_id,
-            exercise.chapter_id,
-        )
-        .await?;
-        domain::exercise_services::answer_snapshots::verify_was_enrolled(
-            &mut conn, user.id, course_id,
+        domain::exercise_services::answer_snapshots::authorize_snapshotting(
+            &mut conn, user.id, &exercise,
         )
         .await?;
     } else {

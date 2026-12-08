@@ -317,7 +317,13 @@ const ExerciseBlock: React.FC<
       ),
     )
     setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, changedSubmissionTaskIds))
-  }, [getCourseMaterialExercise.data, loginState.signedIn, getUserLocks.data, isEnrolledHere])
+  }, [
+    getCourseMaterialExercise.data,
+    loginState.signedIn,
+    getUserLocks.data,
+    isEnrolledHere,
+    setAnswers,
+  ])
 
   const postSubmissionMutation = useToastMutation(
     (submission: StudentExerciseSlideSubmission) =>

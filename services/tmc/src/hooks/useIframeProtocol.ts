@@ -6,6 +6,12 @@ import ReactDOM from "react-dom"
 import { useDebounce } from "use-debounce"
 import { v4 } from "uuid"
 
+import type {
+  CreatePasteMessage,
+  PasteResultMessage,
+  RemovePasteMessage,
+  RemovePasteResultMessage,
+} from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
 import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
@@ -19,6 +25,7 @@ import {
   pruneDrafts,
   saveDraft,
 } from "@/util/localDraft"
+import { PasteError, type PasteLink } from "@/util/paste"
 import { type SendBlockerKey, sendBlocker } from "@/util/sendBlocker"
 import type { BrowserTestOutcome } from "@/util/sendGate"
 import type {
@@ -38,8 +45,9 @@ import type {
  */
 const PACK_IDLE_MS = 800
 
-/** How long to wait for the parent's `paste-result` before giving up. */
-const PASTE_TIMEOUT_MS = 60_000
+type PasteReply = PasteResultMessage | RemovePasteResultMessage
+
+type PendingPasteRequest = (reply: PasteReply | null) => void
 
 /** Archive prefix for a spec that names none; consumers ignore the prefix. */
 const FALLBACK_ARCHIVE_PREFIX = "exercise"
@@ -129,7 +137,7 @@ function requestRepoExercises(port: MessagePort | null) {
 /**
  * Manages the iframe–parent protocol for the TMC exercise iframe.
  * Listens for: set-state, upload-result, repository-exercises, test-results, set-language,
- * focus-first-invalid.
+ * focus-first-invalid, paste-result, remove-paste-result.
  * set-state payloads include view_type (exercise-editor | answer-exercise | view-submission) and type-specific data.
  *
  * An answer is one uploaded archive: browser edits are packed and uploaded after a short idle
@@ -145,16 +153,8 @@ export function useIframeProtocol() {
   const filesOpenedWithoutDraftRef = useRef<ExerciseFile[] | null>(null)
   const packedFilesRef = useRef<ExerciseFile[] | null>(null)
   const latestPackRequestRef = useRef(0)
-  const pendingPastesRef = useRef(
-    new Map<
-      string,
-      {
-        resolve: (url: string) => void
-        reject: (error: Error) => void
-        timer: ReturnType<typeof setTimeout>
-      }
-    >(),
-  )
+  /** Paste requests awaiting the parent's reply, by `requestId`. */
+  const pendingPasteRequestsRef = useRef(new Map<string, PendingPasteRequest>())
 
   const debug = (message: string, ...optionalParams: unknown[]): void => {
     console.debug(`[tmc-iframe/${iframeId}]`, message, ...optionalParams)
@@ -275,7 +275,6 @@ export function useIframeProtocol() {
               grading: messageData.data.grading,
               submitted_files: { status: archive ? "loading" : "unreadable" },
               submitted_archive_url: archive?.url ?? null,
-              submitted_archive_id: archive?.id ?? null,
               can_create_paste: messageData.can_create_paste ?? false,
               public_spec: publicSpec,
               model_solution_spec: modelSolutionSpec,
@@ -363,19 +362,17 @@ export function useIframeProtocol() {
           logError("Failed to upload:", messageData.error)
           setArchiveError("save")
         }
-      } else if (messageData.message === "paste-result") {
-        const pending = pendingPastesRef.current.get(messageData.requestId)
+      } else if (
+        messageData.message === "paste-result" ||
+        messageData.message === "remove-paste-result"
+      ) {
+        const pending = pendingPasteRequestsRef.current.get(messageData.requestId)
         if (pending === undefined) {
-          debug("Ignoring paste result for an unknown request", messageData.requestId)
+          debug("Ignoring a reply to an unknown paste request", messageData.requestId)
           return
         }
-        clearTimeout(pending.timer)
-        pendingPastesRef.current.delete(messageData.requestId)
-        if (messageData.success) {
-          pending.resolve(messageData.url)
-        } else {
-          pending.reject(new Error(messageData.error))
-        }
+        pendingPasteRequestsRef.current.delete(messageData.requestId)
+        pending(messageData)
       } else if (messageData.message === "repository-exercises") {
         setState((oldState) => {
           if (oldState && oldState.view_type === "exercise-editor") {
@@ -465,27 +462,58 @@ export function useIframeProtocol() {
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- run per debounced edit and per retry, not per render
   }, [debouncedFilesToPack, saveAttempt])
 
-  /** Asks the parent to store the answer's files as a paste; resolves with the link to share. */
-  const createPaste = (files: string[]): Promise<string> =>
-    new Promise<string>((resolve, reject) => {
+  // A reply cannot arrive over a closed port, so its requests would otherwise wait forever.
+  useEffect(() => {
+    const pending = pendingPasteRequestsRef.current
+    return () => {
+      for (const settle of pending.values()) {
+        settle(null)
+      }
+      pending.clear()
+    }
+  }, [port])
+
+  /** Sends a paste request and waits for the parent's reply; `null` when the port went away. */
+  const requestPaste = (
+    message: CreatePasteMessage | RemovePasteMessage,
+  ): Promise<PasteReply | null> =>
+    new Promise((resolve) => {
       if (port === null) {
-        reject(new Error(""))
+        resolve(null)
         return
       }
-      const requestId = v4()
-      const timer = setTimeout(() => {
-        pendingPastesRef.current.delete(requestId)
-        reject(new Error(""))
-      }, PASTE_TIMEOUT_MS)
-      pendingPastesRef.current.set(requestId, { resolve, reject, timer })
-      const message: MessageToParent = { message: "create-paste", requestId, files }
+      pendingPasteRequestsRef.current.set(message.requestId, resolve)
       port.postMessage(message)
     })
+
+  /** Asks the parent for a link to share the answer the parent holds; resolves with the link. */
+  const createPaste = async (): Promise<PasteLink> => {
+    const reply = await requestPaste({ message: "create-paste", requestId: v4() })
+    if (reply === null || reply.message !== "paste-result") {
+      throw new PasteError("", null)
+    }
+    if (!reply.success) {
+      throw new PasteError(reply.error, reply.retryAfterSeconds ?? null)
+    }
+    return { url: reply.url, pasteId: reply.pasteId }
+  }
+
+  /** Asks the parent to remove a link `createPaste` made, so it no longer opens. */
+  const removePaste = async (pasteId: string): Promise<void> => {
+    const reply = await requestPaste({ message: "remove-paste", requestId: v4(), pasteId })
+    if (reply === null || reply.message !== "remove-paste-result") {
+      throw new PasteError("", null)
+    }
+    if (!reply.success) {
+      throw new PasteError(reply.error, null)
+    }
+  }
 
   return {
     port,
     state,
     createPaste,
+    removePaste,
     archiveError,
     retryArchiveOperation: () => {
       if (archiveError === "load" || archiveError === "model-solution") {

@@ -8,6 +8,7 @@ import type { AnswerFileRef } from "@/shared-module/exercise-protocol/core/exerc
 import { packAnswerArchive, tarStudentFiles } from "@/util/canonicalArchive"
 import type { RepositoryExercise } from "@/util/exerciseServiceApi"
 import { draftBasis, draftKey, loadDraft, saveDraft } from "@/util/localDraft"
+import { PasteError, type PasteLink } from "@/util/paste"
 import type { AnswerExerciseState, PrivateSpec, PublicSpec } from "@/util/stateInterfaces"
 
 vi.mock("@/util/canonicalArchive", async (importOriginal) => {
@@ -271,7 +272,6 @@ describe("currentStateMessage", () => {
           grading: null,
           submitted_files: { status: "unreadable" },
           submitted_archive_url: null,
-          submitted_archive_id: null,
           can_create_paste: false,
           public_spec: PUBLIC_SPEC,
           model_solution_spec: null,
@@ -349,10 +349,27 @@ const PREVIOUS_ARCHIVE: AnswerFileRef = {
   mime: "application/x-zstd-compressed-tar",
 }
 
-const sentRequest = (host: { received: unknown[] }) =>
-  host.received.find((message) => (message as { message?: string }).message === "create-paste") as
-    | { requestId: string; files: string[] }
+const sentRequest = (host: { received: unknown[] }, kind = "create-paste") =>
+  host.received.find((message) => (message as { message?: string }).message === kind) as
+    | { requestId: string; pasteId?: string }
     | undefined
+
+const askForLink = async (result: {
+  current: ReturnType<typeof useIframeProtocol>
+}): Promise<{ link: Promise<PasteLink> }> => {
+  let link: Promise<PasteLink> | undefined
+  await act(async () => {
+    link = result.current.createPaste()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  })
+  if (link === undefined) {
+    throw new Error("createPaste was not called")
+  }
+  // Wrapped, or awaiting the helper would wait for the parent's reply.
+  return { link }
+}
 
 describe("useIframeProtocol", () => {
   it("posts a Visual Studio Code answer as one sent from there, with or without a previous one", async () => {
@@ -683,20 +700,14 @@ describe("useIframeProtocol drafts", () => {
   })
 
   describe("createPaste", () => {
-    it("asks the parent to paste the files and resolves with its link", async () => {
+    it("asks the parent for a link, naming no answer, and resolves with it", async () => {
       const { result } = renderHook(() => useIframeProtocol())
       const host = connectAsHost()
       await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
 
-      let link: Promise<string> | undefined
-      await act(async () => {
-        link = result.current.createPaste(["file-1"])
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, 0)
-        })
-      })
+      const { link } = await askForLink(result)
       const request = sentRequest(host)
-      expect(request?.files).toEqual(["file-1"])
+      expect(Object.keys(request ?? {}).toSorted()).toEqual(["message", "requestId"])
 
       await act(() =>
         host.postAndSettle({
@@ -704,32 +715,69 @@ describe("useIframeProtocol drafts", () => {
           requestId: request?.requestId,
           success: true,
           url: "https://courses.example/shared-submissions/x",
+          pasteId: "x",
         }),
       )
-      await expect(link).resolves.toBe("https://courses.example/shared-submissions/x")
+      await expect(link).resolves.toEqual({
+        url: "https://courses.example/shared-submissions/x",
+        pasteId: "x",
+      })
     })
 
-    it("rejects with the parent's reason when the paste fails", async () => {
+    it("rejects with the parent's reason and wait when the paste fails", async () => {
       const { result } = renderHook(() => useIframeProtocol())
       const host = connectAsHost()
       await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
 
-      let link: Promise<string> | undefined
-      await act(async () => {
-        link = result.current.createPaste(["file-1"])
-        await new Promise<void>((resolve) => {
-          setTimeout(resolve, 0)
-        })
+      const { link } = await askForLink(result)
+      const rejection = expect(link).rejects.toMatchObject({
+        message: "Too many pastes",
+        retryAfterSeconds: 30,
       })
-      const rejection = expect(link).rejects.toThrow("Too many pastes")
       await act(() =>
         host.postAndSettle({
           message: "paste-result",
           requestId: sentRequest(host)?.requestId,
           success: false,
           error: "Too many pastes",
+          retryAfterSeconds: 30,
         }),
       )
+      await rejection
+    })
+
+    it("asks the parent to remove a link and resolves once it has", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      let removal: Promise<void> | undefined
+      await act(async () => {
+        removal = result.current.removePaste("x")
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+      const request = sentRequest(host, "remove-paste")
+      expect(request?.pasteId).toBe("x")
+      await act(() =>
+        host.postAndSettle({
+          message: "remove-paste-result",
+          requestId: request?.requestId,
+          success: true,
+        }),
+      )
+      await expect(removal).resolves.toBeUndefined()
+    })
+
+    it("gives up on a request when the iframe goes away", async () => {
+      const { result, unmount } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      const { link } = await askForLink(result)
+      const rejection = expect(link).rejects.toBeInstanceOf(PasteError)
+      unmount()
       await rejection
     })
   })

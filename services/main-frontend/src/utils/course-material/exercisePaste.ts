@@ -3,6 +3,7 @@ import type { TFunction } from "i18next"
 import type { StudentExerciseSlideSubmission } from "@/generated/course-material-api/types.generated"
 import { errorNotificationMessage } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import { normalizeErrorForDisplay } from "@/shared-module/common/errors/normalizeErrorForDisplay"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 
 import {
@@ -54,7 +55,8 @@ export function pasteRequestFor(
   }
 }
 
-function canCreatePaste(state: ExerciseIframeState): boolean {
+/** Whether the iframe in `state` may ask for a paste or remove one it made. */
+export function canCreatePaste(state: ExerciseIframeState): boolean {
   return state.view_type !== "exercise-editor" && state.can_create_paste === true
 }
 
@@ -65,6 +67,6 @@ export function pasteFailure(error: unknown, t: TFunction<"errors">): PasteOutco
   return {
     success: false,
     error: errorNotificationMessage(error, t),
-    ...(retryAfterSeconds === null ? {} : { retryAfterSeconds }),
+    ...includeIf(retryAfterSeconds !== null, { retryAfterSeconds }),
   }
 }

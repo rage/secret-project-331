@@ -348,9 +348,8 @@ async fn verify_client_snapshot(
  * POST /api/v0/exercise-services/client/exercises/:id/pastes
  *
  * Stores an ungraded copy of an answer to share and returns the link to it, both in one
- * transaction. A paste uses no try, awards no points and is never graded, so it is accepted after
- * the deadline and when out of tries. Takes the submit body; its files come from this exercise's
- * `files` endpoint, uploaded with `?for=snapshot`.
+ * transaction. Uses no try, so it is accepted after the deadline and when out of tries. Takes the
+ * submit body; its files are uploaded with `?for=snapshot`.
  */
 #[utoipa::path(
     post,

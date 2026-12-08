@@ -139,12 +139,7 @@ async fn insert_user(conn: &mut PgConnection, name: &str) -> Uuid {
 }
 
 async fn fixture() -> Fixture {
-    insert_data!(:tx, user: student, :org, course: course, instance: instance, :course_module, chapter: chapter, :page, exercise: exercise, slide: slide, task: default_task);
-    sqlx::query("DELETE FROM exercise_tasks WHERE id = $1")
-        .bind(default_task)
-        .execute(&mut **tx.as_mut())
-        .await
-        .expect("dropping the fixture's own task");
+    insert_data!(:tx, user: student, :org, course: course, instance: instance, :course_module, chapter: chapter, :page, exercise: exercise, slide: slide);
     let slug = format!("paste-test-{}", Uuid::new_v4());
     let service = models::exercise_services::insert_exercise_service(
         tx.as_mut(),
@@ -234,13 +229,26 @@ async fn connect() -> PgConnection {
 
 /// Gives the user full points or none on the exercise.
 async fn set_passed(fixture: &Fixture, user: Uuid, passed: bool) {
-    sqlx::query(
-        "UPDATE user_exercise_states SET score_given = $3 WHERE user_id = $1 AND exercise_id = $2 AND deleted_at IS NULL",
+    let mut conn = connect().await;
+    let state = models::user_exercise_states::get_or_create_user_exercise_state(
+        &mut conn,
+        user,
+        fixture.exercise,
+        Some(fixture.course),
+        None,
     )
-    .bind(user)
-    .bind(fixture.exercise)
-    .bind(if passed { 1.0_f32 } else { 0.0_f32 })
-    .execute(&mut connect().await)
+    .await
+    .expect("state");
+    models::user_exercise_states::update(
+        &mut conn,
+        models::user_exercise_states::UserExerciseStateUpdate {
+            id: state.id,
+            score_given: Some(if passed { 1.0 } else { 0.0 }),
+            activity_progress: state.activity_progress,
+            reviewing_stage: state.reviewing_stage,
+            grading_progress: state.grading_progress,
+        },
+    )
     .await
     .expect("score");
 }
@@ -657,32 +665,36 @@ async fn pastes_past_the_rate_and_the_cap_are_refused_with_distinct_keys() {
     let body: serde_json::Value = test::read_body_json(response).await;
     assert_eq!(message_key(&body), "paste_rate_limited");
 
-    sqlx::query(
-        "UPDATE exercise_answer_snapshots SET created_at = now() - interval '2 hours' WHERE user_id = $1",
+    let mut conn = connect().await;
+    for paste in models::exercise_answer_snapshots::get_by_user_and_exercise(
+        &mut conn,
+        fixture.student,
+        fixture.exercise,
     )
-    .bind(fixture.student)
-    .execute(&mut connect().await)
     .await
-    .expect("aging the pastes");
-    sqlx::query(
-        "INSERT INTO exercise_answer_snapshots (user_id, course_id, exercise_id, exercise_slide_id, purpose, created_at)
-SELECT $1, $2, $3, $4, 'paste', now() - interval '2 hours'
-FROM generate_series(1, $5)",
-    )
-    .bind(fixture.student)
-    .bind(fixture.course)
-    .bind(fixture.exercise)
-    .bind(fixture.slide)
-    .bind(
-        i32::try_from(
+    .expect("pastes")
+    {
+        models::exercise_answer_snapshots::backdate(&mut conn, paste.id, Duration::hours(2))
+            .await
+            .expect("aging the paste");
+    }
+    insert_aged_pastes_with_links(
+        &mut conn,
+        &models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+            user_id: fixture.student,
+            course_id: fixture.course,
+            exercise_id: fixture.exercise,
+            exercise_slide_id: fixture.slide,
+            purpose: models::exercise_answer_snapshots::SnapshotPurpose::Paste,
+        },
+        usize::try_from(
             crate::domain::exercise_services::answer_snapshots::MAX_PASTES_PER_USER_AND_EXERCISE
                 - 3,
         )
         .expect("cap"),
+        Duration::hours(2),
     )
-    .execute(&mut connect().await)
-    .await
-    .expect("pastes up to the cap");
+    .await;
     let (status, key) = status_and_key!(
         app,
         paste_request(fixture.exercise, &cookie, &json_answer(&fixture))
@@ -691,6 +703,21 @@ FROM generate_series(1, $5)",
         (status, key.as_str()),
         (StatusCode::TOO_MANY_REQUESTS, "paste_limit_reached")
     );
+
+    for share in
+        models::exercise_slide_submission_shares::list_by_creator(&mut conn, fixture.student)
+            .await
+            .expect("links")
+    {
+        models::exercise_slide_submission_shares::revoke(
+            &mut conn,
+            share.share_id,
+            fixture.student,
+        )
+        .await
+        .expect("removing the link");
+    }
+    paste_ok!(app, fixture, &cookie, &json_answer(&fixture));
 }
 
 #[actix_web::test]

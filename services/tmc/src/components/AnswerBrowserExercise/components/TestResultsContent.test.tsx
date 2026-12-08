@@ -50,6 +50,12 @@ const TIMED_OUT_REPORT: TestRunReport = {
   problem: { kind: "timed-out" },
 }
 
+const COULD_NOT_RUN_REPORT: TestRunReport = {
+  contents: "def broken(:",
+  results: null,
+  problem: { kind: "could-not-run", detail: "SyntaxError" },
+}
+
 const renderReport = (
   report: TestRunReport,
   sendGate: SendGateStatus,
@@ -170,18 +176,23 @@ describe("<TestResultsContent />", () => {
     expect(screen.queryByRole("button", { name: "allow-sending-unfinished" })).toBeNull()
   })
   describe("asking for help", () => {
-    const pasteHelp: PasteHelpProps = { answerFileId: "file-1", createPaste: vi.fn() }
+    const pasteHelp: PasteHelpProps = {
+      answerSaveStatus: "saved",
+      createPaste: vi.fn(),
+      removePaste: vi.fn(),
+    }
 
-    it("is offered below failing tests", () => {
-      renderReport(FAILED_REPORT, "tests-failed", { pasteHelp })
+    it.each([
+      ["failing tests", FAILED_REPORT, "tests-failed"],
+      ["tests that timed out", TIMED_OUT_REPORT, "timed-out"],
+      ["tests that could not run", COULD_NOT_RUN_REPORT, "open"],
+    ] as const)("is offered after %s", (_, report, sendGate) => {
+      renderReport(report, sendGate, { pasteHelp })
       expect(screen.getByRole("button", { name: "need-help" })).toBeInTheDocument()
     })
 
-    it.each([
-      ["passing tests", PASSED_REPORT],
-      ["tests that timed out", TIMED_OUT_REPORT],
-    ])("is not offered after %s", (_, report) => {
-      renderReport(report, "open", { pasteHelp })
+    it("is not offered after passing tests", () => {
+      renderReport(PASSED_REPORT, "open", { pasteHelp })
       expect(screen.queryByRole("button", { name: "need-help" })).toBeNull()
     })
 

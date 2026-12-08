@@ -2,8 +2,10 @@
 //! plain-text parts of a message.
 pub mod email_blocks;
 
-use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
+use crate::email_processor::email_blocks::heading::HeadingEmailBlock;
 use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
+use crate::email_processor::email_blocks::{EmailBlockLoadDataInput, EmailBlockType};
+use crate::email_result::EmailResult;
 use crate::prelude::*;
 
 use once_cell::sync::Lazy;
@@ -441,8 +443,49 @@ pub(crate) async fn process_content_to_html(
     Ok(html)
 }
 
-// async fn get_block_rendering_data(blocks: &[EmailGutenbergBlock]) -> HashMap<Uuid, ()> {
-
+// async fn get_block_rendering_data(
+//     conn: &mut PgConnection,
+//     email_block_load_data_input: &EmailBlockLoadDataInput,
+//     blocks: &[EmailGutenbergBlock],
+// ) -> HashMap<Uuid, EmailResult<EmailBlockType>> {
+//     let mut data: HashMap<Uuid, EmailResult<EmailBlockType>> = HashMap::new();
+//     for block in blocks {
+//         match block.name {
+//             EmailBlockName::Button => (),
+//             EmailBlockName::Buttons => {}
+//             EmailBlockName::Callout => {}
+//             EmailBlockName::Code => {}
+//             EmailBlockName::Heading => {
+//                 let block_data = HeadingEmailBlock::load_data(
+//                     conn,
+//                     email_block_load_data_input.clone(),
+//                     block.clone(),
+//                 )
+//                 .await
+//                 .map(|_loaded_block| EmailBlockType::HeadingEmailBlock);
+//                 data.insert(block.client_id, block_data);
+//             }
+//             EmailBlockName::Image => {}
+//             EmailBlockName::List => {}
+//             EmailBlockName::ListItem => {}
+//             EmailBlockName::OneTimeCode => {}
+//             EmailBlockName::Paragraph => {}
+//             EmailBlockName::Quote => {}
+//             EmailBlockName::Separator => {}
+//             EmailBlockName::Spacer => {}
+//             EmailBlockName::Table => {}
+//             EmailBlockName::TeacherNewsletter => {
+//                 let block_data = TeacherNewsletterEmailBlock::load_data(
+//                     conn,
+//                     email_block_load_data_input.clone(),
+//                     block.clone(),
+//                 )
+//                 .await;
+//                 data.insert(block.client_id, block_data);
+//             }
+//         }
+//     }
+//     data
 // }
 
 async fn block_to_html(
@@ -642,7 +685,7 @@ async fn block_to_html(
             ))
         }
         EmailBlockName::TeacherNewsletter => {
-            let block = TeacherNewsletterEmailBlock::load_data(conn, email_block_load_data_input.clone()).await?;
+            let block = TeacherNewsletterEmailBlock::load_data(conn, email_block_load_data_input.clone(), block.clone()).await?;
 
             Ok(block.as_html())
         }

@@ -62,7 +62,7 @@ pub(crate) trait EmailBlock: Sized {
     fn as_plaintext(&self, inner_plain_text: &str) -> String;
     async fn load_data(
         conn: &mut PgConnection,
-        email_block_load_data_input: EmailBlockLoadDataInput,
+        email_block_load_data_input: &EmailBlockLoadDataInput,
         email_gutenberg_block: EmailGutenbergBlock,
     ) -> EmailResult<Self>;
 }

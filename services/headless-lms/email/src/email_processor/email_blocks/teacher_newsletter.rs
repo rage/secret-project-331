@@ -224,19 +224,19 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
 
     async fn load_data(
         conn: &mut PgConnection,
-        email_block_load_data_input: EmailBlockLoadDataInput,
+        email_block_load_data_input: &EmailBlockLoadDataInput,
         _email_gutenberg_block: EmailGutenbergBlock,
     ) -> EmailResult<Self> {
         let EmailBlockLoadDataInput {
             email_delivery_id,
             user_id,
         } = email_block_load_data_input;
-        let courses = all_courses_with_role_teacher_for_user(conn, Some(user_id)).await?;
+        let courses = all_courses_with_role_teacher_for_user(conn, Some(*user_id)).await?;
 
         let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
 
         let period =
-            get_teacher_newsletter_period_by_email_delivery_id(conn, email_delivery_id).await?;
+            get_teacher_newsletter_period_by_email_delivery_id(conn, *email_delivery_id).await?;
 
         let period_start = period.period_start;
         let period_end = period.period_end;

@@ -28,7 +28,7 @@ impl EmailBlock for HeadingEmailBlock {
 
     async fn load_data(
         _conn: &mut PgConnection,
-        _email_block_load_data_input: EmailBlockLoadDataInput,
+        _email_block_load_data_input: &EmailBlockLoadDataInput,
         email_gutenberg_block: EmailGutenbergBlock,
     ) -> EmailResult<Self> {
         Ok(Self {

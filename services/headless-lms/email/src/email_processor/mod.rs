@@ -434,12 +434,9 @@ async fn get_block_rendering_data(
     for block in blocks {
         match block.name {
             EmailBlockName::Button => {
-                let block_data = ButtonEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    ButtonEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
 
                 data.insert(
                     block.client_id,
@@ -447,75 +444,54 @@ async fn get_block_rendering_data(
                 );
             }
             EmailBlockName::Buttons => {
-                let block_data = ButtonsEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    ButtonsEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(
                     block.client_id,
                     EmailBlockType::ButtonsEmailBlock(block_data),
                 );
             }
             EmailBlockName::Callout => {
-                let block_data = CalloutEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    CalloutEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(
                     block.client_id,
                     EmailBlockType::CalloutEmailBlock(block_data),
                 );
             }
             EmailBlockName::Code => {
-                let block_data = CodeEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    CodeEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(block.client_id, EmailBlockType::CodeEmailBlock(block_data));
             }
             EmailBlockName::Heading => {
-                let block_data = HeadingEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    HeadingEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(
                     block.client_id,
                     EmailBlockType::HeadingEmailBlock(block_data),
                 );
             }
             EmailBlockName::Image => {
-                let block_data = ImageEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    ImageEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(block.client_id, EmailBlockType::ImageEmailBlock(block_data));
             }
             EmailBlockName::List => {
-                let block_data = ListEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    ListEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(block.client_id, EmailBlockType::ListEmailBlock(block_data));
             }
             EmailBlockName::ListItem => {
-                let block_data = ListItemEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    ListItemEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(
                     block.client_id,
                     EmailBlockType::ListItemEmailBlock(block_data),
@@ -524,7 +500,7 @@ async fn get_block_rendering_data(
             EmailBlockName::OneTimeCode => {
                 let block_data = OneTimeCodeEmailBlock::load_data(
                     conn,
-                    email_block_load_data_input.clone(),
+                    email_block_load_data_input,
                     block.clone(),
                 )
                 .await?;
@@ -536,7 +512,7 @@ async fn get_block_rendering_data(
             EmailBlockName::Paragraph => {
                 let block_data = ParagraphEmailBlock::load_data(
                     conn,
-                    email_block_load_data_input.clone(),
+                    email_block_load_data_input,
                     block.clone(),
                 )
                 .await?;
@@ -546,18 +522,15 @@ async fn get_block_rendering_data(
                 );
             }
             EmailBlockName::Quote => {
-                let block_data = QuoteEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    QuoteEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(block.client_id, EmailBlockType::QuoteEmailBlock(block_data));
             }
             EmailBlockName::Separator => {
                 let block_data = SeparatorEmailBlock::load_data(
                     conn,
-                    email_block_load_data_input.clone(),
+                    email_block_load_data_input,
                     block.clone(),
                 )
                 .await?;
@@ -567,30 +540,24 @@ async fn get_block_rendering_data(
                 );
             }
             EmailBlockName::Spacer => {
-                let block_data = SpacerEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    SpacerEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(
                     block.client_id,
                     EmailBlockType::SpacerEmailBlock(block_data),
                 );
             }
             EmailBlockName::Table => {
-                let block_data = TableEmailBlock::load_data(
-                    conn,
-                    email_block_load_data_input.clone(),
-                    block.clone(),
-                )
-                .await?;
+                let block_data =
+                    TableEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
+                        .await?;
                 data.insert(block.client_id, EmailBlockType::TableEmailBlock(block_data));
             }
             EmailBlockName::TeacherNewsletter => {
                 let block_data = TeacherNewsletterEmailBlock::load_data(
                     conn,
-                    email_block_load_data_input.clone(),
+                    email_block_load_data_input,
                     block.clone(),
                 )
                 .await?;

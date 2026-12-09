@@ -13,15 +13,28 @@ import {
 } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 
+interface TaskCompletionToggleCallbacks {
+  /** Runs once no toggle is saving, to refetch the plan. */
+  onSettled: () => void
+  /** Runs before a failed toggle is put back, with the completion the task returns to. */
+  onRevert: (taskId: string, isCompleted: boolean) => void
+}
+
 /**
- * Marks plan tasks done or not done, showing the change in the plan at once and reverting it with
- * an error toast when the save fails.
+ * Marks plan tasks done or not done, showing the change at once and reverting it with an error
+ * toast when the save fails. Render tasks through `withPendingCompletions` so a plan refetch that
+ * lands mid-save cannot show the old state.
  */
-export function useTaskCompletionToggle(planId: string, onSettled: () => void) {
+export function useTaskCompletionToggle(
+  planId: string,
+  { onSettled, onRevert }: TaskCompletionToggleCallbacks,
+) {
   const { t } = useTranslation("errors")
   const queryClient = useQueryClient()
   const planQueryKey = getCourseDesignerPlanQueryKey({ path: { plan_id: planId } })
-  const [savingTaskIds, setSavingTaskIds] = useState<ReadonlySet<string>>(new Set())
+  const [pendingCompletions, setPendingCompletions] = useState<ReadonlyMap<string, boolean>>(
+    new Map(),
+  )
   // A refetch while another toggle is saving would return that task's old state and undo it.
   const pendingSaveCountRef = useRef(0)
 
@@ -48,18 +61,26 @@ export function useTaskCompletionToggle(planId: string, onSettled: () => void) {
     {
       onMutate: async ({ path, body }) => {
         pendingSaveCountRef.current += 1
-        setSavingTaskIds((ids) => new Set(ids).add(path.task_id))
+        setPendingCompletions((pending) =>
+          new Map(pending).set(path.task_id, Boolean(body.is_completed)),
+        )
+        await queryClient.cancelQueries({ queryKey: planQueryKey })
+        setCachedCompletion(path.task_id, Boolean(body.is_completed))
+      },
+      onSuccess: async (_data, { path, body }) => {
+        // A refetch started before the save finished would still bring back the old state.
         await queryClient.cancelQueries({ queryKey: planQueryKey })
         setCachedCompletion(path.task_id, Boolean(body.is_completed))
       },
       // Reverts only this task: a snapshot of the whole plan would also undo other tasks' toggles.
       onError: (error, { path, body }) => {
+        onRevert(path.task_id, !body.is_completed)
         setCachedCompletion(path.task_id, !body.is_completed)
         showErrorNotification({ message: errorNotificationMessage(error, t) })
       },
       onSettled: (_data, _error, { path }) => {
-        setSavingTaskIds((ids) => {
-          const remaining = new Set(ids)
+        setPendingCompletions((pending) => {
+          const remaining = new Map(pending)
           remaining.delete(path.task_id)
           return remaining
         })
@@ -79,5 +100,18 @@ export function useTaskCompletionToggle(planId: string, onSettled: () => void) {
     })
   }
 
-  return { toggleTask, savingTaskIds }
+  /** `tasks` with the completion of each task still saving as the user set it. */
+  const withPendingCompletions = <Task extends { id: string; is_completed: boolean }>(
+    tasks: Task[],
+  ): Task[] =>
+    tasks.map((task) => {
+      const isCompleted = pendingCompletions.get(task.id)
+      return isCompleted === undefined ? task : { ...task, is_completed: isCompleted }
+    })
+
+  return {
+    toggleTask,
+    withPendingCompletions,
+    isSaving: (taskId: string) => pendingCompletions.has(taskId),
+  }
 }

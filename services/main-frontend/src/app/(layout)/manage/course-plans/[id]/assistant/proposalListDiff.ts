@@ -1,4 +1,4 @@
-import { isEqual } from "lodash"
+import { isEqual, omit } from "lodash"
 
 /** One list item in a proposed list change. Numbers are 1-based positions in the list they come from. */
 export type ListItemDiff =
@@ -15,6 +15,24 @@ const idOf = (item: unknown): string | null => {
   }
   const id = (item as { id?: unknown }).id
   return typeof id === "string" ? id : null
+}
+
+/** The item's title, trimmed and lowercased, when it is a string or an object with a string title. */
+const titleKeyOf = (item: unknown): string | null => {
+  const title =
+    typeof item === "object" && item !== null ? (item as { title?: unknown }).title : item
+  return typeof title === "string" ? title.trim().toLowerCase() : null
+}
+
+/** The item as an object without its id, so a bare title equals an object with only that title. */
+const withoutId = (item: unknown): unknown => {
+  if (typeof item === "string") {
+    return { title: item }
+  }
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    return item
+  }
+  return omit(item, "id")
 }
 
 /** Positions in `sequence` that are part of one longest increasing run; the rest are out of order. */
@@ -39,9 +57,9 @@ function longestIncreasingPositions(sequence: number[]): Set<number> {
 }
 
 /**
- * Compares a list now and as proposed. Items with ids are matched by id; plain lists by position,
- * so an insertion there shows as changes to every later item. An item counts as moved only when
- * its order among the kept items changes, not when an insertion or removal shifts it.
+ * Compares a list now and as proposed. Lists with ids match items by id, else by title; plain
+ * lists by position, so an insertion there shows as changes to every later item. An item counts as
+ * moved only when its order among the kept items changes, not when an insertion or removal shifts it.
  */
 export function diffList(current: unknown[], proposed: unknown[]): ListItemDiff[] {
   const isById = [...current, ...proposed].some((item) => idOf(item) !== null)
@@ -60,17 +78,28 @@ export function diffList(current: unknown[], proposed: unknown[]): ListItemDiff[
     return diffs
   }
 
-  const currentIndexById = new Map<string, number>()
-  current.forEach((item, index) => {
-    const id = idOf(item)
-    if (id !== null) {
-      currentIndexById.set(id, index)
-    }
-  })
-  const proposedIds = new Set(proposed.map((item) => idOf(item)).filter((id) => id !== null))
+  // Matches like fill_ids in the backend's workspace_json.rs: by id, else by title, because the
+  // model may leave ids out of either list.
+  const matchedCurrent = new Set<number>()
+  const findCurrent = (isCandidate: (item: unknown) => boolean) => {
+    const index = current.findIndex((item, i) => !matchedCurrent.has(i) && isCandidate(item))
+    return index === -1 ? undefined : index
+  }
   const currentIndices = proposed.map((item) => {
     const id = idOf(item)
-    return id === null ? undefined : currentIndexById.get(id)
+    const title = titleKeyOf(item)
+    const index =
+      (id === null ? undefined : findCurrent((candidate) => idOf(candidate) === id)) ??
+      (title === null
+        ? undefined
+        : findCurrent(
+            (candidate) =>
+              (id === null || idOf(candidate) === null) && titleKeyOf(candidate) === title,
+          ))
+    if (index !== undefined) {
+      matchedCurrent.add(index)
+    }
+    return index
   })
   const keptIndices = currentIndices.filter((index) => index !== undefined)
   const inOrder = longestIncreasingPositions(keptIndices)
@@ -83,7 +112,7 @@ export function diffList(current: unknown[], proposed: unknown[]): ListItemDiff[
     }
     keptPosition++
     const currentItem = current[currentIndex]
-    if (!isEqual(currentItem, item)) {
+    if (!isEqual(withoutId(currentItem), withoutId(item))) {
       return { kind: "changed", number: index + 1, current: currentItem, proposed: item }
     }
     return inOrder.has(keptPosition)
@@ -91,8 +120,7 @@ export function diffList(current: unknown[], proposed: unknown[]): ListItemDiff[
       : { kind: "moved", number: index + 1, previousNumber: currentIndex + 1 }
   })
   current.forEach((item, index) => {
-    const id = idOf(item)
-    if (id === null || !proposedIds.has(id)) {
+    if (!matchedCurrent.has(index)) {
       diffs.push({ kind: "removed", number: index + 1, current: item })
     }
   })

@@ -147,7 +147,11 @@ export function useCoursePlanWorkspacePageState({
     [requestedStageSlug],
   )
 
+  // Back then forward during the save would otherwise apply the older navigation last.
+  const urlNavigationCountRef = useRef(0)
   const followUrlTab = useEffectEvent(async () => {
+    urlNavigationCountRef.current += 1
+    const navigation = urlNavigationCountRef.current
     if (!planData || viewedTab === null) {
       return
     }
@@ -155,7 +159,11 @@ export function useCoursePlanWorkspacePageState({
     if (urlTab === viewedTab) {
       return
     }
-    if (await canLeaveViewedTab()) {
+    const canLeave = await canLeaveViewedTab()
+    if (navigation !== urlNavigationCountRef.current) {
+      return
+    }
+    if (canLeave) {
       setWorkspaceDirty(false)
       setViewedTab(urlTab)
     } else {

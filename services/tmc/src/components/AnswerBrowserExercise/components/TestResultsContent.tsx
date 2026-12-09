@@ -2,6 +2,7 @@ import { css } from "@emotion/css"
 import React, { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
+import PasteHelp, { type PasteHelpProps } from "@/components/PasteHelp"
 import { Button } from "@/shared-module/components/components/Button"
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
@@ -46,6 +47,8 @@ interface TestResultsContentProps {
    */
   isSubmitAvailable: boolean
   onAllowSendingAnyway: () => void
+  /** Offered below failing tests; null or absent when the host cannot make pastes. */
+  pasteHelp?: PasteHelpProps | null
 }
 
 export const TestResultsContent: React.FC<TestResultsContentProps> = ({
@@ -54,6 +57,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
   sendGate,
   isSubmitAvailable,
   onAllowSendingAnyway,
+  pasteHelp = null,
 }) => {
   const { t } = useTranslation()
   const confirmationRef = useRef<HTMLDivElement>(null)
@@ -95,6 +99,12 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
     </div>
   )
 
+  const helpLink = pasteHelp !== null && <PasteHelp {...pasteHelp} />
+  /** Where no new link is offered, one the student made stays removable. */
+  const existingLinkHelp = pasteHelp?.pasteLink.link && (
+    <PasteHelp {...pasteHelp} canCreate={false} />
+  )
+
   if (report.results === null) {
     const { problem } = report
     if (isOutdated) {
@@ -109,31 +119,41 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
           >
             <p>{t(testProblemMessageKey(problem))}</p>
           </Disclosure>
+          {existingLinkHelp}
         </>
       )
     }
     if (problem.kind === "timed-out") {
       if (sendGate === "open") {
-        return sendingAllowed(t("tests-timed-out"))
+        return (
+          <>
+            {sendingAllowed(t("tests-timed-out"))}
+            {helpLink}
+          </>
+        )
       }
       return (
         <>
           {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
           <Infobox tone="warning">{t("tests-timed-out")}</Infobox>
+          {helpLink}
           {sendGate === "timed-out" && sendAnyway}
         </>
       )
     }
     if (problem.kind === "could-not-run") {
       return (
-        // oxlint-disable-next-line i18next/no-literal-string -- tone name
-        <Infobox tone="warning">
-          <p className={infoboxParagraphCss}>{t("tests-could-not-run")}</p>
-          <p className={infoboxParagraphCss}>{t("tests-could-not-run-send-anyway")}</p>
-          <Disclosure variant="plain" title={t("technical-details")}>
-            <pre className={monospaceBlockCss}>{problem.detail}</pre>
-          </Disclosure>
-        </Infobox>
+        <>
+          {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
+          <Infobox tone="warning">
+            <p className={infoboxParagraphCss}>{t("tests-could-not-run")}</p>
+            <p className={infoboxParagraphCss}>{t("tests-could-not-run-send-anyway")}</p>
+            <Disclosure variant="plain" title={t("technical-details")}>
+              <pre className={monospaceBlockCss}>{problem.detail}</pre>
+            </Disclosure>
+          </Infobox>
+          {helpLink}
+        </>
       )
     }
     // oxlint-disable-next-line i18next/no-literal-string -- tone name
@@ -156,6 +176,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         >
           <TestResultList results={results} />
         </Disclosure>
+        {existingLinkHelp}
       </>
     )
   }
@@ -176,6 +197,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         >
           <TestResultList results={results} />
         </Disclosure>
+        {existingLinkHelp}
       </>
     )
   }
@@ -191,6 +213,7 @@ export const TestResultsContent: React.FC<TestResultsContentProps> = ({
         </Infobox>
       )}
       <TestResultList results={results} />
+      {helpLink}
       {sendGate === "tests-failed" && sendAnyway}
     </>
   )

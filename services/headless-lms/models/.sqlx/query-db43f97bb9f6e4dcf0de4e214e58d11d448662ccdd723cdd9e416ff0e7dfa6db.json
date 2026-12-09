@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nINSERT INTO exercise_slide_submission_shares (exercise_answer_snapshot_id, created_by)\nVALUES ($1, $2)\nRETURNING *\n        ",
+  "query": "\nINSERT INTO exercise_slide_submission_shares (\n    exercise_answer_snapshot_id,\n    created_by,\n    shared_answer_passed,\n    created_at\n  )\nVALUES ($1, $2, $3, clock_timestamp())\nRETURNING *\n        ",
   "describe": {
     "columns": [
       {
@@ -79,12 +79,24 @@
             "name": "exercise_answer_snapshot_id"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "shared_answer_passed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercise_slide_submission_shares",
+            "name": "shared_answer_passed"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Bool"
       ]
     },
     "nullable": [
@@ -94,8 +106,9 @@
       false,
       false,
       true,
-      true
+      true,
+      false
     ]
   },
-  "hash": "86554616a23a34cbadf2d1e22b4db8e753afa4e5a61ba8445046ba2c2dc919d1"
+  "hash": "db43f97bb9f6e4dcf0de4e214e58d11d448662ccdd723cdd9e416ff0e7dfa6db"
 }

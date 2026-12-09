@@ -45,6 +45,37 @@ export type AnswerFile = {
  */
 export type AnswerKind = "json" | "file"
 
+/**
+ * A share link a student created, to a paste or to one of their submissions.
+ */
+export type AnswerShareLink = {
+  /**
+   * The URL to hand out.
+   */
+  paste_url: string
+  /**
+   * The token in the URL, which `DELETE /api/v0/main-frontend/shared-submissions/{token}` takes
+   * to remove the link.
+   */
+  share_id: string
+}
+
+export type ApiErrorIssue = {
+  code?: string | null
+  message: string
+  path?: string | null
+}
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export type ApiErrorResponse = {
+  errors?: Array<ApiErrorIssue>
+  message: string
+  message_key: MessageKey
+  type: string
+}
+
 export type BlockStatusUpdate = {
   block_statuses: {
     [key: string]: BlockViewStatus
@@ -202,6 +233,17 @@ export type ChapterRequirements = {
 }
 
 export type ChapterStatus = "open" | "closed"
+
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export type ChapterUnlockConflict = {
+  chapter_name: string
+  chapter_number: number
+  exercise_id: string
+  exercise_name: string
+}
 
 /**
  * How chapters open for students when `chapter_locking_enabled` is on.
@@ -1096,6 +1138,92 @@ export type Message =
   | ChatbotConversationMessageToolCall
   | ChatbotConversationMessageToolOutput
   | ChatbotConversationMessageReasoning
+
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export type MessageKey =
+  | "internal_error"
+  | "validation_error"
+  | "obsolete_client"
+  | "not_found"
+  | "rate_limited"
+  | "unauthorized"
+  | "forbidden"
+  | "oauth_error"
+  | "course_slug_already_taken"
+  | {
+      foreign_key_violation: {
+        constraint?: string | null
+        table?: string | null
+      }
+    }
+  | {
+      database_constraint: {
+        constraint: string
+      }
+    }
+  | {
+      validation_error_with_cms_anchor_block_id: {
+        block_id: string
+      }
+    }
+  | "not_enrolled"
+  | "deadline_passed"
+  | "out_of_tries"
+  | "upload_expired"
+  | "unknown_upload"
+  | "duplicate_upload"
+  | "paste_limit_reached"
+  | "paste_rate_limited"
+  | "share_rate_limited"
+  | "wrong_exercise_slide"
+  | "external_credit_target_moocfi_course_taken"
+  | "external_credit_target_course_code_taken"
+  | "external_credit_target_moocfi_course_fixed"
+  | "external_credit_target_code_prerequisite_tier_above"
+  | "external_credit_target_code_prerequisites_circular"
+  | "stale_version"
+  | "form_verification_failed"
+  | "course_drafting_failed"
+  | "authentication_required_for_exam_exercise"
+  | "response_validation_error"
+  | "invalid_course_code"
+  | "generic_sisu_error"
+  | "sisu_resource_not_found"
+  | "chapter_not_open_yet"
+  | "chapter_not_unlocked_yet"
+  | "chapter_completed_and_locked"
+  | "exercise_locked"
+  | "insufficient_scope"
+  | "no_access"
+  | "chapter_points_requirement_not_met"
+  | {
+      chapters_open_by_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      chapter_done_requires_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      teacher_reviewed_exercises_in_points_course: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      /**
+       * `None` names the default module.
+       */
+      modules_without_chapter_unlock_points_percentage: {
+        module_names: Array<string | null>
+      }
+    }
 
 export type MessageRole = "assistant" | "user" | "developer" | "system"
 
@@ -3249,6 +3377,52 @@ export type PostFlagAnswerInPeerReviewResponses = {
 export type PostFlagAnswerInPeerReviewResponse =
   PostFlagAnswerInPeerReviewResponses[keyof PostFlagAnswerInPeerReviewResponses]
 
+export type PostAnswerPasteData = {
+  body: StudentExerciseSlideSubmission
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/exercises/{exercise_id}/pastes"
+}
+
+export type PostAnswerPasteErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The course material or the exercise's chapter is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise, or it belongs to an exam
+   */
+  404: ApiErrorResponse
+  /**
+   * The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)
+   */
+  422: ApiErrorResponse
+  /**
+   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`
+   */
+  429: ApiErrorResponse
+}
+
+export type PostAnswerPasteError = PostAnswerPasteErrors[keyof PostAnswerPasteErrors]
+
+export type PostAnswerPasteResponses = {
+  /**
+   * Link to the paste
+   */
+  200: AnswerShareLink
+}
+
+export type PostAnswerPasteResponse = PostAnswerPasteResponses[keyof PostAnswerPasteResponses]
+
 export type PostPeerOrSelfReviewSubmissionData = {
   body: CourseMaterialPeerOrSelfReviewSubmission
   path: {
@@ -3335,6 +3509,57 @@ export type PostSubmissionResponses = {
 }
 
 export type PostSubmissionResponse = PostSubmissionResponses[keyof PostSubmissionResponses]
+
+export type PostSubmissionShareData = {
+  body?: never
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+    /**
+     * The student's slide submission
+     */
+    exercise_slide_submission_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/exercises/{exercise_id}/submissions/{exercise_slide_submission_id}/share"
+}
+
+export type PostSubmissionShareErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The course material or the exercise's chapter is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise, it belongs to an exam, or the submission is not the user's submission of it
+   */
+  404: ApiErrorResponse
+  /**
+   * The user never enrolled on the course (message_key `not_enrolled`)
+   */
+  422: ApiErrorResponse
+  /**
+   * The user has created too many share links recently (`share_rate_limited`), with `Retry-After`
+   */
+  429: ApiErrorResponse
+}
+
+export type PostSubmissionShareError = PostSubmissionShareErrors[keyof PostSubmissionShareErrors]
+
+export type PostSubmissionShareResponses = {
+  /**
+   * Link to the submission
+   */
+  200: AnswerShareLink
+}
+
+export type PostSubmissionShareResponse =
+  PostSubmissionShareResponses[keyof PostSubmissionShareResponses]
 
 export type GetCourseMaterialMentimeterOembedData = {
   body?: never

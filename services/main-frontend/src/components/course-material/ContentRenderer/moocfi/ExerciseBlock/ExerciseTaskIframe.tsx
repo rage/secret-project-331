@@ -22,6 +22,7 @@ import type {
 import { isMessageFromIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import { courseMaterialAtom } from "@/state/course-material"
 import { EXERCISE_IFRAME_QUEUE_ID } from "@/stores/course-material/throttledRendererStore"
+import { canCreatePaste, type PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 import { uploadFilesForExerciseTaskAnswer } from "@/utils/uploadFilesFromExerciseIframe"
 
@@ -38,6 +39,12 @@ interface ExerciseTaskIframeProps {
   /** See `MessageChannelIFrame`; enable only for views whose iframe always sends `ready`. */
   detectLoadFailure?: boolean
   onConnectionStateChange?: (state: IframeConnectionState) => void
+  /** Uploads with `?for=snapshot`, for an answer that can no longer be submitted, only pasted. */
+  uploadForSnapshot?: boolean
+  /** Answers `create-paste`; absent when the host offers no paste here. */
+  onCreatePaste?: () => Promise<PasteOutcome>
+  /** Answers `remove-paste`, resolving with the error to show or `null` on success. */
+  onRemovePaste?: (pasteId: string) => Promise<string | null>
   ref?: React.Ref<MessageChannelIFrameHandle>
 }
 
@@ -57,6 +64,9 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
   overrideDownloadFilename,
   detectLoadFailure,
   onConnectionStateChange,
+  uploadForSnapshot = false,
+  onCreatePaste,
+  onRemovePaste,
   ref,
 }) => {
   const { t } = useTranslation()
@@ -73,6 +83,8 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
     pageId: courseMaterialState.page?.id,
     exerciseTaskId,
   })
+
+  const offersPaste = postThisStateToIFrame !== null && canCreatePaste(postThisStateToIFrame)
 
   const handleMessageFromIframe = useCallback(
     async (messageContainer: unknown, responsePort: MessagePort) => {
@@ -96,6 +108,7 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
           const files = await uploadFilesForExerciseTaskAnswer(
             exerciseTaskId,
             messageContainer.files,
+            uploadForSnapshot,
           )
           response = {
             // oxlint-disable-next-line i18next/no-literal-string
@@ -115,9 +128,33 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
         }
         // oxlint-disable-next-line unicorn/require-post-message-target-origin -- MessagePort.postMessage takes no targetOrigin
         responsePort.postMessage(response)
+      } else if (messageContainer.message === "create-paste") {
+        // oxlint-disable-next-line i18next/no-literal-string
+        const envelope = { message: "paste-result", requestId: messageContainer.requestId } as const
+        const outcome: PasteOutcome =
+          onCreatePaste && offersPaste
+            ? await onCreatePaste()
+            : { success: false, error: t("paste-not-available") }
+        const response: MessageToIframe = { ...envelope, ...outcome }
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- MessagePort.postMessage takes no targetOrigin
+        responsePort.postMessage(response)
+      } else if (messageContainer.message === "remove-paste") {
+        const envelope = {
+          // oxlint-disable-next-line i18next/no-literal-string
+          message: "remove-paste-result",
+          requestId: messageContainer.requestId,
+        } as const
+        const error =
+          onRemovePaste && offersPaste
+            ? await onRemovePaste(messageContainer.pasteId)
+            : t("paste-not-available")
+        const response: MessageToIframe =
+          error === null ? { ...envelope, success: true } : { ...envelope, success: false, error }
+        // oxlint-disable-next-line unicorn/require-post-message-target-origin -- MessagePort.postMessage takes no targetOrigin
+        responsePort.postMessage(response)
       }
     },
-    [setAnswer, exerciseTaskId],
+    [setAnswer, exerciseTaskId, uploadForSnapshot, onCreatePaste, onRemovePaste, offersPaste, t],
   )
 
   const childFactory = useCallback<ChildFactoryWithCallback>(

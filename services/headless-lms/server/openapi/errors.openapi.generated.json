@@ -182,8 +182,23 @@
           },
           {
             "type": "string",
-            "description": "Only a paste snapshot can be shared, not a backup.",
-            "enum": ["backup_not_shareable"]
+            "description": "The user has stored as many pastes of the exercise as anyone may keep.",
+            "enum": ["paste_limit_reached"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.",
+            "enum": ["paste_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The user has created too many share links recently; `Retry-After` says when to retry.",
+            "enum": ["share_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The answer is for a slide other than the one the user was given to answer.",
+            "enum": ["wrong_exercise_slide"]
           },
           {
             "type": "string",

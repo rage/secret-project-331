@@ -57,7 +57,8 @@ use submissions::*;
         get_exercise,
         upload_exercise_files,
         submit_exercise,
-        create_answer_snapshot,
+        create_answer_paste,
+        create_answer_backup,
         get_submission_grading,
         get_exercise_submissions,
         download_submission,
@@ -67,9 +68,7 @@ use submissions::*;
         api::ExerciseSlideSubmission,
         api::ExerciseSlideSubmissionListItem,
         api::SubmissionKind,
-        api::NewAnswerSnapshot,
-        api::AnswerSnapshotResult,
-        api::SnapshotPurpose,
+        api::AnswerBackupResult,
         api::AnswerFile,
         api::AnswerKind,
         api::UploadedFiles,
@@ -825,8 +824,12 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         )
         .route("/exercises/{id}/submit", web::post().to(submit_exercise))
         .route(
-            "/exercises/{id}/snapshots",
-            web::post().to(create_answer_snapshot),
+            "/exercises/{id}/pastes",
+            web::post().to(create_answer_paste),
+        )
+        .route(
+            "/exercises/{id}/backups",
+            web::post().to(create_answer_backup),
         )
         .route(
             "/exercises/{id}/submissions",

@@ -3,12 +3,14 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
+import { usePasteLink } from "@/hooks/usePasteLink"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
-import { archiveSendBlocker } from "@/util/sendBlocker"
+import type { PasteLink } from "@/util/paste"
+import { answerSaveStatus, archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
@@ -40,6 +42,8 @@ interface Props {
   setAnswerActivity: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
   requestRepositoryExercises: () => void
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -55,11 +59,14 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   setAnswerActivity,
   focusFirstInvalidRequest,
   requestRepositoryExercises,
+  createPaste,
+  removePaste,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
 }) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste)
 
   if (!state) {
     return archiveError === null ? (
@@ -107,6 +114,14 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           onAllowSendingAnyway={allowSendingAnyway}
           onActivityChange={setAnswerActivity}
           focusFirstInvalidRequest={focusFirstInvalidRequest}
+          pasteHelp={
+            state.can_create_paste
+              ? {
+                  answerSaveStatus: answerSaveStatus(state, archiveError),
+                  pasteLink,
+                }
+              : null
+          }
         />
         {archiveError === "save" && isBrowser && (
           <ArchiveErrorNotice
@@ -124,6 +139,8 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           state={state}
           modelSolutionLoadFailed={archiveError === "model-solution"}
           onRetryModelSolution={retryArchiveOperation}
+          createPaste={createPaste}
+          removePaste={removePaste}
         />
       </div>
     )

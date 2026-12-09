@@ -21,6 +21,9 @@ pub mod pages;
 pub mod proposed_edits;
 pub mod user_details;
 
+#[cfg(test)]
+mod paste_tests;
+
 use actix_web::web::{self, ServiceConfig};
 use utoipa::OpenApi;
 

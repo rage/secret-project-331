@@ -1246,7 +1246,7 @@ pub async fn reset_exercises_for_selected_users(
     let mut successful_resets = Vec::new();
     let mut tx = conn.begin().await?;
     for (user_id, exercise_ids) in users_and_exercises {
-        crate::exercise_slide_submission_shares::revoke_snapshot_shares_for_reset(
+        crate::exercise_answer_snapshots::delete_for_reset(
             &mut tx,
             *user_id,
             course_id,

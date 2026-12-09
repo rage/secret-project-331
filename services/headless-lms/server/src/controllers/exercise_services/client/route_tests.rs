@@ -2565,13 +2565,24 @@ async fn a_locked_exercise_refuses_submissions_until_a_teacher_resets_it() {
     assert_eq!(response.status(), StatusCode::OK);
 }
 
-fn snapshot_request(
+fn paste_request(
     exercise: Uuid,
     token: &str,
-    body: &api::NewAnswerSnapshot,
+    body: &api::ExerciseSlideSubmission,
 ) -> test::TestRequest {
     test::TestRequest::post()
-        .uri(&format!("/exercises/{exercise}/snapshots"))
+        .uri(&format!("/exercises/{exercise}/pastes"))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .set_json(body)
+}
+
+fn backup_request(
+    exercise: Uuid,
+    token: &str,
+    body: &api::ExerciseSlideSubmission,
+) -> test::TestRequest {
+    test::TestRequest::post()
+        .uri(&format!("/exercises/{exercise}/backups"))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(body)
 }
@@ -2599,10 +2610,33 @@ async fn list_submissions(
     test::read_body_json(response).await
 }
 
-/// A snapshot is the student's own data and is never graded, so neither the deadline nor the
-/// try limit stands in its way, and storing one must not use a try.
+fn paste_of(fixture: &Fixture, file: Uuid) -> api::ExerciseSlideSubmission {
+    file_submission(fixture.slide, fixture.task, vec![file])
+}
+
+/// The share token at the end of a paste URL.
+fn share_token(paste_url: &str) -> Uuid {
+    paste_url
+        .rsplit_once("/shared-submissions/")
+        .map(|(_, token)| Uuid::parse_str(token).expect("a uuid token"))
+        .expect("a shared submission url")
+}
+
+async fn share_by_token(
+    token: Uuid,
+) -> models::exercise_slide_submission_shares::ExerciseSlideSubmissionShare {
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    models::exercise_slide_submission_shares::get_by_id(&mut conn, token)
+        .await
+        .expect("the share")
+}
+
+/// A paste is the student's own data and is never graded, so neither the deadline nor the try
+/// limit stands in its way, and storing one must not use a try.
 #[actix_web::test]
-async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_without_using_a_try() {
+async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_linked_without_using_a_try() {
     let fixture = committed_fixture(true).await;
     expire_deadline(fixture.exercise).await;
     let app = client_api_app!();
@@ -2621,7 +2655,7 @@ async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_withou
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
     let file_id = uploaded.data_files[0].id;
 
-    let request = snapshot_request(
+    let request = paste_request(
         fixture.exercise,
         &fixture.token,
         &paste_of(&fixture, file_id),
@@ -2629,29 +2663,117 @@ async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_withou
     .to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
+    let paste: api::PasteResult = test::read_body_json(response).await;
     assert_eq!(
         slide_submission_count(fixture.exercise, fixture.user).await,
         0
     );
+    let share = share_by_token(share_token(&paste.paste_url)).await;
+    let snapshot_id = share.exercise_answer_snapshot_id.expect("a paste share");
+    assert_eq!(share.created_by, fixture.user);
 
-    let downloaded = download(&app, &fixture.token, snapshot.snapshot_id).await;
+    let downloaded = download(&app, &fixture.token, snapshot_id).await;
     assert_eq!(downloaded["data_files"][0]["id"], file_id.to_string());
-
-    let request = share_request(snapshot.snapshot_id, &fixture.token).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::OK);
 
     let listed = list_submissions(&app, &fixture).await;
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, snapshot.snapshot_id);
+    assert_eq!(listed[0].id, snapshot_id);
     assert_eq!(listed[0].kind, api::SubmissionKind::Paste);
     assert!(listed[0].is_shared);
     assert!(listed[0].score_given.is_none());
 }
 
+/// Paste does not depend on the answer's shape: a JSON answer is stored as one.
 #[actix_web::test]
-async fn another_users_snapshot_cannot_be_downloaded_or_shared() {
+async fn a_json_answer_can_be_pasted() {
+    let fixture = committed_fixture(true).await;
+    let app = client_api_app!();
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &api::ExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            exercise_task_id: fixture.task,
+            answer_kind: None,
+            data_json: Some(serde_json::json!({ "code": "print(1)" })),
+            data_files: None,
+        },
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let paste: api::PasteResult = test::read_body_json(response).await;
+    let share = share_by_token(share_token(&paste.paste_url)).await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let rows = models::exercise_answer_snapshots::get_task_rows(
+        &mut conn,
+        share.exercise_answer_snapshot_id.expect("a paste share"),
+    )
+    .await
+    .expect("the task answer");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].answer_kind,
+        models::exercise_task_submissions::AnswerKind::Json
+    );
+    assert_eq!(
+        rows[0].data_json,
+        Some(serde_json::json!({ "code": "print(1)" }))
+    );
+}
+
+/// A paste uses no try, so a student who has used every try can still ask for help.
+#[actix_web::test]
+async fn a_student_out_of_tries_can_paste() {
+    let mut zero_points = stub_grading();
+    zero_points.score_given = 0.0;
+    let state = Arc::new(StubState::new(StubGrading::Graded(zero_points)));
+    let (fixture, ids) = fixture_with_stub(state).await;
+    {
+        let mut conn = Conn::init().await;
+        let mut tx = conn.begin().await;
+        models::exercises::set_try_limit(tx.as_mut(), fixture.exercise, true, Some(1))
+            .await
+            .expect("try limit");
+        tx.commit().await;
+    }
+    let app = client_api_app!();
+    let request = submit_request(
+        fixture.exercise,
+        &fixture.token,
+        &file_submission(fixture.slide, fixture.task, vec![ids[0]]),
+    )
+    .to_request();
+    assert_eq!(
+        test::call_service(&app, request).await.status(),
+        StatusCode::OK
+    );
+    let request = submit_request(
+        fixture.exercise,
+        &fixture.token,
+        &file_submission(fixture.slide, fixture.task, vec![ids[1]]),
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "out_of_tries");
+
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &paste_of(&fixture, ids[1]),
+    )
+    .to_request();
+    assert_eq!(
+        test::call_service(&app, request).await.status(),
+        StatusCode::OK
+    );
+}
+
+#[actix_web::test]
+async fn another_users_backup_cannot_be_downloaded_or_shared() {
     let owner = committed_fixture(true).await;
     let other = committed_fixture(true).await;
     let app = client_api_app!();
@@ -2663,32 +2785,34 @@ async fn another_users_snapshot_cannot_be_downloaded_or_shared() {
     .to_request();
     let response = test::call_service(&app, request).await;
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
-    let request = snapshot_request(
+    let request = backup_request(
         owner.exercise,
         &owner.token,
-        &api::NewAnswerSnapshot {
-            purpose: api::SnapshotPurpose::Backup,
-            ..paste_of(&owner, uploaded.data_files[0].id)
-        },
+        &paste_of(&owner, uploaded.data_files[0].id),
     )
     .to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
+    let backup: api::AnswerBackupResult = test::read_body_json(response).await;
 
-    for request in [
-        test::TestRequest::get()
-            .uri(&format!("/submissions/{}/download", snapshot.snapshot_id))
-            .insert_header(("Authorization", format!("Bearer {}", other.token))),
-        share_request(snapshot.snapshot_id, &other.token),
-    ] {
-        let response = test::call_service(&app, request.to_request()).await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let request = test::TestRequest::get()
+        .uri(&format!("/submissions/{}/download", backup.backup_id))
+        .insert_header(("Authorization", format!("Bearer {}", other.token)));
+    let response = test::call_service(&app, request.to_request()).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    for token in [&other.token, &owner.token] {
+        let response =
+            test::call_service(&app, share_request(backup.backup_id, token).to_request()).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::NOT_FOUND,
+            "only a graded submission is shared by id"
+        );
     }
 }
 
 #[actix_web::test]
-async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
+async fn a_paste_naming_another_users_upload_is_reported_as_unknown() {
     let owner = committed_fixture(true).await;
     let thief = committed_fixture(true).await;
     let app = client_api_app!();
@@ -2701,7 +2825,7 @@ async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
     let response = test::call_service(&app, request).await;
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
 
-    let request = snapshot_request(
+    let request = paste_request(
         thief.exercise,
         &thief.token,
         &paste_of(&thief, uploaded.data_files[0].id),
@@ -2713,14 +2837,50 @@ async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
     assert_eq!(message_key(&body), "unknown_upload");
 }
 
-fn paste_of(fixture: &Fixture, file: Uuid) -> api::NewAnswerSnapshot {
-    api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Paste,
-        exercise_slide_id: fixture.slide,
-        exercise_task_id: fixture.task,
-        data_json: None,
-        data_files: vec![file],
-    }
+#[actix_web::test]
+async fn a_user_who_never_enrolled_cannot_paste() {
+    let fixture = committed_fixture(false).await;
+    let app = client_api_app!();
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &api::ExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            exercise_task_id: fixture.task,
+            answer_kind: None,
+            data_json: Some(serde_json::json!({})),
+            data_files: None,
+        },
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "not_enrolled");
+}
+
+#[actix_web::test]
+async fn an_exercise_in_a_closed_chapter_cannot_be_pasted() {
+    let fixture = committed_fixture(true).await;
+    let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let chapter = models::exercises::get_by_id(&mut conn, fixture.exercise)
+        .await
+        .expect("exercise")
+        .chapter_id
+        .expect("a chapter");
+    models::chapters::set_opens_at(&mut conn, chapter, Utc::now() + ChronoDuration::days(2))
+        .await
+        .expect("opens_at");
+    let app = client_api_app!();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "chapter_not_open_yet");
 }
 
 #[actix_web::test]
@@ -2730,8 +2890,8 @@ async fn pastes_beyond_the_per_minute_limit_are_refused() {
     let app = client_api_app!();
     let mut responses = vec![];
     for _ in 0..4 {
-        let request = snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file))
-            .to_request();
+        let request =
+            paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
         responses.push(test::call_service(&app, request).await);
     }
     assert_eq!(
@@ -2743,17 +2903,17 @@ async fn pastes_beyond_the_per_minute_limit_are_refused() {
             StatusCode::TOO_MANY_REQUESTS
         ]
     );
+    let refused = responses.pop().expect("the refused paste");
     assert!(
-        responses[3]
+        refused
             .headers()
             .contains_key(actix_web::http::header::RETRY_AFTER)
     );
+    let body: serde_json::Value = test::read_body_json(refused).await;
+    assert_eq!(message_key(&body), "paste_rate_limited");
 
-    let backup = api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Backup,
-        ..paste_of(&fixture, file)
-    };
-    let request = snapshot_request(fixture.exercise, &fixture.token, &backup).to_request();
+    let request =
+        backup_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     assert_eq!(
         test::call_service(&app, request).await.status(),
         StatusCode::OK,
@@ -2768,40 +2928,104 @@ async fn refused_pastes_do_not_use_up_the_limit() {
     let app = client_api_app!();
     let unknown_upload = paste_of(&fixture, Uuid::new_v4());
     for _ in 0..4 {
-        let request =
-            snapshot_request(fixture.exercise, &fixture.token, &unknown_upload).to_request();
+        let request = paste_request(fixture.exercise, &fixture.token, &unknown_upload).to_request();
         assert_eq!(
             test::call_service(&app, request).await.status(),
             StatusCode::UNPROCESSABLE_ENTITY
         );
     }
     let request =
-        snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     assert_eq!(
         test::call_service(&app, request).await.status(),
         StatusCode::OK
     );
 }
 
+/// A paste of the fixture's slide by the fixture's user, as the models crate records one.
+fn paste_owner(fixture: &Fixture) -> models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+    models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+        user_id: fixture.user,
+        course_id: fixture.course,
+        exercise_id: fixture.exercise,
+        exercise_slide_id: fixture.slide,
+        purpose: models::exercise_answer_snapshots::SnapshotPurpose::Paste,
+    }
+}
+
+/// The cap is a standing condition, not a rate, so it has a key of its own and no `Retry-After`.
 #[actix_web::test]
-async fn a_backup_cannot_be_shared() {
+async fn a_paste_past_the_cap_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    insert_aged_pastes_with_links(
+        &mut conn,
+        &paste_owner(&fixture),
+        usize::try_from(
+            domain::exercise_services::answer_snapshots::MAX_PASTES_PER_USER_AND_EXERCISE,
+        )
+        .expect("cap"),
+        ChronoDuration::hours(2),
+    )
+    .await;
     let app = client_api_app!();
-    let backup = api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Backup,
-        ..paste_of(&fixture, file)
-    };
-    let request = snapshot_request(fixture.exercise, &fixture.token, &backup).to_request();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
-
-    let request = share_request(snapshot.snapshot_id, &fixture.token).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        !response
+            .headers()
+            .contains_key(actix_web::http::header::RETRY_AFTER)
+    );
     let body: serde_json::Value = test::read_body_json(response).await;
-    assert_eq!(message_key(&body), "backup_not_shareable");
+    assert_eq!(message_key(&body), "paste_limit_reached");
+}
+
+/// Minting links is limited per user over all exercises, pastes included.
+#[actix_web::test]
+async fn minting_too_many_links_is_refused_with_its_own_key() {
+    let fixture = committed_fixture(true).await;
+    let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let snapshot = models::exercise_answer_snapshots::insert(&mut conn, paste_owner(&fixture), &[])
+        .await
+        .expect("a paste");
+    for _ in 0..10 {
+        let share = models::exercise_slide_submission_shares::insert_for_snapshot(
+            &mut conn,
+            snapshot.id,
+            fixture.user,
+            false,
+        )
+        .await
+        .expect("a link");
+        models::exercise_slide_submission_shares::revoke(&mut conn, share.id, fixture.user)
+            .await
+            .expect("revoked links, which still count");
+    }
+    let app = client_api_app!();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        response
+            .headers()
+            .contains_key(actix_web::http::header::RETRY_AFTER)
+    );
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "share_rate_limited");
+    assert_eq!(
+        list_submissions(&app, &fixture).await.len(),
+        1,
+        "a refused share must leave no paste behind"
+    );
 }
 
 /// Moves the fixture's exercise into a running exam, which the user has started when
@@ -2916,15 +3140,18 @@ async fn an_exam_the_user_has_not_started_is_not_served() {
 }
 
 #[actix_web::test]
-async fn an_exam_exercise_cannot_be_snapshotted() {
+async fn an_exam_exercise_cannot_be_pasted_or_backed_up() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
     move_fixture_exercise_to_running_exam(&fixture, true).await;
     let app = client_api_app!();
-    let request =
-        snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    for request in [
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)),
+        backup_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)),
+    ] {
+        let response = test::call_service(&app, request.to_request()).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
 }
 
 /// An exercise in the fixture exercise's chapter and page, with a slide per entry of

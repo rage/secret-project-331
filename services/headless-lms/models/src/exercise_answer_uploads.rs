@@ -717,11 +717,18 @@ mod test {
             course_id,
             exercise_id,
             exercise_slide_id: slide_id,
-            exercise_task_id: task_id,
             purpose: crate::exercise_answer_snapshots::SnapshotPurpose::Backup,
-            data_json: None,
         };
-        crate::exercise_answer_snapshots::insert(tx.as_mut(), new_backup(), &[pruned])
+        let files = |file_upload_id| {
+            [crate::exercise_answer_snapshots::SnapshotTaskAnswer {
+                exercise_task_id: task_id,
+                answer: crate::library::grading::SubmittedAnswer::File {
+                    file_upload_ids: vec![file_upload_id],
+                    metadata: None,
+                },
+            }]
+        };
+        crate::exercise_answer_snapshots::insert(tx.as_mut(), new_backup(), &files(pruned))
             .await
             .unwrap();
         crate::exercise_answer_snapshots::delete_backups_beyond(
@@ -732,7 +739,7 @@ mod test {
         )
         .await
         .unwrap();
-        crate::exercise_answer_snapshots::insert(tx.as_mut(), new_backup(), &[snapshotted])
+        crate::exercise_answer_snapshots::insert(tx.as_mut(), new_backup(), &files(snapshotted))
             .await
             .unwrap();
 

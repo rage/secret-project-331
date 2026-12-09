@@ -2,17 +2,20 @@ import { css } from "@emotion/css"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { usePasteLink } from "@/hooks/usePasteLink"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { linesByFilepath } from "@/util/citedLines"
 import { parseFeedback } from "@/util/gradingFeedback"
+import type { PasteLink } from "@/util/paste"
 import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
 import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
 
 import GradingFeedback from "./GradingFeedback"
-import GradingSummary, { type AnswerSource } from "./GradingSummary"
+import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
+import PasteHelp from "./PasteHelp"
 import { linkCss } from "./sectionStyles"
 import SourceFiles from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
@@ -36,6 +39,8 @@ interface Props {
   /** The model solution archive could not be read; `onRetryModelSolution` reads it again. */
   modelSolutionLoadFailed: boolean
   onRetryModelSolution: () => void
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
 }
 
 /**
@@ -46,8 +51,11 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   modelSolutionLoadFailed,
   onRetryModelSolution,
+  createPaste,
+  removePaste,
 }) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste, state.submitted_archive_id)
   // oxlint-disable-next-line i18next/no-literal-string -- answer source names
   const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
   const feedbackJson = state.grading?.feedback_json
@@ -79,6 +87,13 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
         : `${t("submission-unreadable")} ${t("submission-download-instead")}`
   }
 
+  const grading = state.grading
+  const offersHelp =
+    state.can_create_paste &&
+    grading !== null &&
+    grading.grading_progress !== "Pending" &&
+    grading.grading_progress !== "Failed" &&
+    !hasFullPoints(grading)
   const answer = (
     <>
       {submitted.status === "loading" && (
@@ -106,6 +121,10 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
       )}
       <GradingSummary grading={state.grading} source={source} />
       <GradingFeedback grading={state.grading} />
+      {offersHelp && (
+        // oxlint-disable-next-line i18next/no-literal-string -- status name
+        <PasteHelp answerSaveStatus="saved" pasteLink={pasteLink} />
+      )}
     </>
   )
 

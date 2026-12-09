@@ -264,6 +264,29 @@ pub fn ensure_branch_name_is_valid(branch: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Checks a clone URL and branch the way saving a repository does. Returns the branch with blank
+/// treated as none.
+pub async fn check_url_and_branch<'a>(
+    url: &str,
+    branch: Option<&'a str>,
+) -> anyhow::Result<Option<&'a str>> {
+    ensure_clone_url_is_allowed(url).await?;
+    let branch = branch.map(str::trim).filter(|b| !b.is_empty());
+    if let Some(branch) = branch {
+        ensure_branch_name_is_valid(branch)?;
+    }
+    Ok(branch)
+}
+
+/// A new ed25519 deploy key pair in OpenSSH format: the public key line and the private key.
+pub fn generate_deploy_key() -> anyhow::Result<(String, SecretString)> {
+    let private_key =
+        ssh_key::PrivateKey::random(&mut ssh_key::rand_core::OsRng, ssh_key::Algorithm::Ed25519)?;
+    let public_key = private_key.public_key().to_openssh()?;
+    let private_key = private_key.to_openssh(ssh_key::LineEnding::LF)?;
+    Ok((public_key, SecretString::from(private_key.to_string())))
+}
+
 /// Syncs started for a repository before it is marked failed.
 const MAX_SYNC_ATTEMPTS: i32 = 3;
 /// A sync running longer than this is assumed dead, for example with the server that ran it.
@@ -392,7 +415,15 @@ async fn sync(
     )
     .await?;
     let mut report = sync_checkout(conn, job.id, found, file_store, app_conf).await?;
-    refresh_exercise_tasks(conn, job.id, spec_fetcher, fetch_service_info, &mut report).await?;
+    refresh_exercise_tasks(
+        conn,
+        job.id,
+        job.refresh_all_specs,
+        spec_fetcher,
+        fetch_service_info,
+        &mut report,
+    )
+    .await?;
     remove_unused_archives(conn, job.id, file_store).await;
     Ok(report)
 }
@@ -732,16 +763,19 @@ async fn upload_archive(
 }
 
 /// Re-derives the public and model solution specs of every live exercise task whose specs come
-/// from an older version of one of the repository's exercises. A task whose specs cannot be
-/// derived keeps its previous ones and is retried on the next sync.
+/// from an older version of one of the repository's exercises, or of every one with `refresh_all`.
+/// A task whose specs cannot be derived keeps its previous ones and is listed in the report; a plain
+/// sync retries it only if its exercise is outdated, so a `refresh_all` one needs another forced sync.
 async fn refresh_exercise_tasks(
     conn: &mut PgConnection,
     repository_id: Uuid,
+    refresh_all: bool,
     spec_fetcher: impl SpecFetcher,
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
     report: &mut ExerciseRepositorySyncReport,
 ) -> anyhow::Result<()> {
-    let outdated = repository_exercises::get_outdated_exercise_tasks(conn, repository_id).await?;
+    let outdated =
+        repository_exercises::get_outdated_exercise_tasks(conn, repository_id, refresh_all).await?;
     if outdated.is_empty() {
         return Ok(());
     }
@@ -1522,6 +1556,7 @@ mod test {
             refresh_exercise_tasks(
                 tx.as_mut(),
                 repository_id,
+                false,
                 derive_from_download_url,
                 unused_service_info_fetcher,
                 &mut report,
@@ -1559,12 +1594,26 @@ mod test {
             refresh_exercise_tasks(
                 tx.as_mut(),
                 repository_id,
+                false,
                 unused_spec_fetcher,
                 unused_service_info_fetcher,
                 &mut ExerciseRepositorySyncReport::default(),
             )
             .await
             .unwrap();
+
+            let mut report = ExerciseRepositorySyncReport::default();
+            refresh_exercise_tasks(
+                tx.as_mut(),
+                repository_id,
+                true,
+                derive_from_download_url,
+                unused_service_info_fetcher,
+                &mut report,
+            )
+            .await
+            .unwrap();
+            assert_eq!(report.refreshed_exercise_task_count, 1);
         }
     }
 }

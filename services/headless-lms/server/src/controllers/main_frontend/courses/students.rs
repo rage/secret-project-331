@@ -89,7 +89,7 @@ fn validate_grade_filter(grade: &str) -> Result<(), ControllerError> {
         (status = 200, description = "Course-level progress structure", body = CourseStudentsProgressStructure)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_progress_structure(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -124,7 +124,7 @@ async fn get_progress_structure(
         (status = 200, description = "Per-user course progress for the given users", body = CourseStudentsProgressUsers)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_progress(
     course_id: web::Path<Uuid>,
     payload: web::Json<UserIdsPayload>,
@@ -163,7 +163,7 @@ async fn get_progress(
         (status = 200, description = "Student chapter locking statuses", body = [UserChapterLockingStatus])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_user_chapter_locking_statuses(
     path: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -186,10 +186,11 @@ async fn get_user_chapter_locking_statuses(
     )
     .await?;
 
+    let course = models::courses::get_course(&mut conn, course_id).await?;
     let statuses = models::user_chapter_locking_statuses::get_or_init_all_for_course(
         &mut conn,
         target_user_id,
-        course_id,
+        &course,
     )
     .await?;
 
@@ -218,7 +219,7 @@ async fn get_user_chapter_locking_statuses(
         (status = 200, description = "A page of enrolled students", body = StudentsListPage)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_course_users(
     course_id: web::Path<Uuid>,
     query: MultiQuery<GetStudentsQuery>,
@@ -283,7 +284,7 @@ async fn get_course_users(
         (status = 200, description = "Course completions for the given users", body = [CompletionGridRow])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_completions(
     course_id: web::Path<Uuid>,
     payload: web::Json<UserIdsPayload>,
@@ -322,7 +323,7 @@ async fn get_completions(
         (status = 200, description = "Course certificates for the given users", body = [CertificateGridRow])
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_certificates(
     course_id: web::Path<Uuid>,
     payload: web::Json<UserIdsPayload>,
@@ -362,7 +363,7 @@ async fn get_certificates(
         (status = 200, description = "Updated chapter locking status", body = UserChapterLockingStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn teacher_lock_student_chapter(
     path: web::Path<(Uuid, Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -397,11 +398,12 @@ async fn teacher_lock_student_chapter(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::complete_and_lock_chapter(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,
         course_id,
+        ChapterLockingStatus::CompletedAndLocked,
     )
     .await?;
     chapter_lock_action_logs::insert(
@@ -433,7 +435,7 @@ async fn teacher_lock_student_chapter(
         (status = 200, description = "Updated chapter locking status", body = UserChapterLockingStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn teacher_unlock_student_chapter(
     path: web::Path<(Uuid, Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -468,11 +470,12 @@ async fn teacher_unlock_student_chapter(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::unlock_chapter(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,
         course_id,
+        ChapterLockingStatus::Unlocked,
     )
     .await?;
     models::user_exercise_states::reopen_unanswered_locked_in_chapter(
@@ -512,7 +515,7 @@ async fn teacher_unlock_student_chapter(
         (status = 200, description = "Updated chapter locking status", body = UserChapterLockingStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn teacher_set_student_chapter_status(
     path: web::Path<(Uuid, Uuid, Uuid)>,
     payload: web::Json<ChapterLockStatusActionPayload>,
@@ -548,7 +551,7 @@ async fn teacher_set_student_chapter_status(
     .await?;
 
     let mut tx = conn.begin().await?;
-    let status = models::user_chapter_locking_statuses::set_chapter_status(
+    let status = models::user_chapter_locking_statuses::set_status_by_teacher(
         &mut tx,
         target_user_id,
         chapter_id,

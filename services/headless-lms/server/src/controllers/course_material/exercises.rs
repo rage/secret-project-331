@@ -3,13 +3,15 @@
 use crate::{
     domain::{
         authorization::{AuthorizationToken, authorize_access_to_course_exercise, skip_authorize},
+        exercise_services::{answer_snapshots, submission_sharing},
         exercises::process_submission,
         models_requests::{self, GivePeerReviewClaim, JwtKey},
     },
     prelude::*,
 };
 use headless_lms_models::{
-    ModelError, ModelErrorType, flagged_answers::FlaggedAnswer, peer_or_self_review_configs,
+    ModelError, ModelErrorType, errors::MessageKey, flagged_answers::FlaggedAnswer,
+    peer_or_self_review_configs,
 };
 use models::{
     exercise_task_submissions::PeerOrSelfReviewsReceived,
@@ -21,7 +23,7 @@ use models::{
             CourseMaterialPeerOrSelfReviewData, CourseMaterialPeerOrSelfReviewSubmission,
         },
     },
-    user_chapter_locking_statuses, user_exercise_states,
+    user_exercise_states,
 };
 use utoipa::OpenApi;
 
@@ -31,6 +33,8 @@ use utoipa::OpenApi;
     get_peer_review_for_exercise,
     get_peer_reviews_received,
     post_submission,
+    post_answer_paste,
+    post_submission_share,
     start_peer_or_self_review,
     submit_peer_or_self_review,
     post_flag_answer_in_peer_review
@@ -63,7 +67,7 @@ expose the correct answers to the user.
         (status = 200, description = "Course material exercise", body = CourseMaterialExercise)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -90,13 +94,11 @@ async fn get_exercise(
     // Check if teacher is testing an exam and wants to see the exercise answers
     if let Some(exam_id) = course_material_exercise.exercise.exam_id {
         let user_id_for_exam = user_id.ok_or_else(|| {
-            ControllerError::new(
-                ControllerErrorType::UnauthorizedWithReason(
-                    crate::domain::error::UnauthorizedReason::AuthenticationRequiredForExamExercise,
-                ),
-                "User must be authenticated to view exam exercises".to_string(),
-                None,
+            controller_err!(
+                Unauthorized,
+                "User must be authenticated to view exam exercises".to_string()
             )
+            .with_message_key(MessageKey::AuthenticationRequiredForExamExercise)
         })?;
         let user_enrollment =
             models::exams::get_enrollment(&mut conn, exam_id, user_id_for_exam).await?;
@@ -159,13 +161,11 @@ async fn authorize_exercise_access(
         }
         (None, Some(exam_id)) => {
             let user_id = user_id.ok_or_else(|| {
-                ControllerError::new(
-                    ControllerErrorType::UnauthorizedWithReason(
-                        crate::domain::error::UnauthorizedReason::AuthenticationRequiredForExamExercise,
-                    ),
-                    "User must be authenticated to view exam exercises".to_string(),
-                    None,
+                controller_err!(
+                    Unauthorized,
+                    "User must be authenticated to view exam exercises".to_string()
                 )
+                .with_message_key(MessageKey::AuthenticationRequiredForExamExercise)
             })?;
             super::exams::authorize_exam_content_access(conn, exam_id, user_id).await
         }
@@ -197,7 +197,7 @@ This request will fail if the user is not in the peer review stage yet because t
         )
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn get_peer_review_for_exercise(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -257,7 +257,7 @@ GET `/api/v0/course-material/exercises/:exercise_id/peer-review-received` - Get 
         (status = 200, description = "Peer reviews received", body = PeerOrSelfReviewsReceived)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(params = ?params))]
 async fn get_peer_reviews_received(
     pool: web::Data<PgPool>,
     params: web::Path<(Uuid, Uuid)>,
@@ -316,7 +316,7 @@ Content-Type: application/json
         )
     )
 )]
-#[instrument(skip(pool, file_store, jwt_key, app_conf))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
@@ -363,7 +363,7 @@ async fn post_submission(
         (status = 200, description = "Peer or self review started", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn start_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -373,33 +373,7 @@ async fn start_peer_or_self_review(
 
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
 
-    if let Some(chapter_id) = exercise.chapter_id {
-        let course_id = models::chapters::get_course_id(&mut conn, chapter_id).await?;
-        let is_accessible = user_chapter_locking_statuses::is_chapter_accessible(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if !is_accessible {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "Complete and lock the previous chapter to unlock exercises in this chapter."
-                    .to_string(),
-                None,
-            ));
-        }
-        let exercises_locked = user_chapter_locking_statuses::is_chapter_exercises_locked(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if exercises_locked {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "The current chapter is locked, and you can no longer submit exercises."
-                    .to_string(),
-                None,
-            ));
-        }
-    }
+    crate::domain::exercises::enforce_chapter_locking(&mut conn, user.id, &exercise).await?;
 
     let user_exercise_state =
         user_exercise_states::get_users_current_by_exercise(&mut conn, user.id, &exercise).await?;
@@ -431,7 +405,7 @@ async fn start_peer_or_self_review(
         (status = 200, description = "Peer or self review submitted", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn submit_peer_or_self_review(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
@@ -444,33 +418,7 @@ async fn submit_peer_or_self_review(
     let exercise = models::exercises::get_non_deleted_by_id(&mut conn, *exercise_id).await?;
     let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
 
-    if let Some(chapter_id) = exercise.chapter_id {
-        let course_id = models::chapters::get_course_id(&mut conn, chapter_id).await?;
-        let is_accessible = user_chapter_locking_statuses::is_chapter_accessible(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if !is_accessible {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "Complete and lock the previous chapter to unlock exercises in this chapter."
-                    .to_string(),
-                None,
-            ));
-        }
-        let exercises_locked = user_chapter_locking_statuses::is_chapter_exercises_locked(
-            &mut conn, user.id, chapter_id, course_id,
-        )
-        .await?;
-        if exercises_locked {
-            return Err(ControllerError::new(
-                ControllerErrorType::Forbidden,
-                "The current chapter is locked, and you can no longer submit exercises."
-                    .to_string(),
-                None,
-            ));
-        }
-    }
+    crate::domain::exercises::enforce_chapter_locking(&mut conn, user.id, &exercise).await?;
 
     // If the claim in the token validates, we can be sure that the user submitting this peer review got the peer review candidate from the backend.
     // The validation prevents users from chaging which answer they peer review.
@@ -600,7 +548,7 @@ async fn submit_peer_or_self_review(
         (status = 200, description = "Created flagged answer", body = FlaggedAnswer)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn post_flag_answer_in_peer_review(
     pool: web::Data<PgPool>,
     payload: web::Json<NewFlaggedAnswerWithToken>,
@@ -632,6 +580,146 @@ async fn post_flag_answer_in_peer_review(
     token.authorized_ok(web::Json(insert_result))
 }
 
+/// A share link a student created, to a paste or to one of their submissions.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, utoipa::ToSchema)]
+pub struct AnswerShareLink {
+    /// The URL to hand out.
+    pub paste_url: String,
+    /// The token in the URL, which `DELETE /api/v0/main-frontend/shared-submissions/{token}` takes
+    /// to remove the link.
+    pub share_id: Uuid,
+}
+
+impl AnswerShareLink {
+    fn new(app_conf: &ApplicationConfiguration, share_id: Uuid) -> Self {
+        Self {
+            paste_url: submission_sharing::shared_submission_url(app_conf, share_id),
+            share_id,
+        }
+    }
+}
+
+/**
+POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a
+slide as an ungraded paste and returns a link to share it.
+
+Takes the same body as a submit, and checks its answers the same way, but uses no try, awards no
+points and is accepted after the deadline. The paste and its link are created together. Opening
+the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
+*/
+#[utoipa::path(
+    post,
+    path = "/{exercise_id}/pastes",
+    operation_id = "postAnswerPaste",
+    tag = "course-material-exercises",
+    params(
+        ("exercise_id" = Uuid, Path, description = "Exercise id")
+    ),
+    request_body = StudentExerciseSlideSubmission,
+    responses(
+        (status = 200, description = "Link to the paste", body = AnswerShareLink),
+        (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The course material or the exercise's chapter is not open to the user", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No such exercise, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+    )
+)]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
+async fn post_answer_paste(
+    pool: web::Data<PgPool>,
+    exercise_id: web::Path<Uuid>,
+    payload: web::Json<StudentExerciseSlideSubmission>,
+    user: AuthUser,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<web::Json<AnswerShareLink>> {
+    let answer = payload.into_inner();
+    let mut conn = pool.acquire().await?;
+    let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
+    let (token, course_id) =
+        answer_snapshots::authorize_snapshotting(&mut conn, user.id, &exercise).await?;
+    let selected_slide_id = user_exercise_states::get_user_exercise_state_if_exists(
+        &mut conn,
+        user.id,
+        exercise.id,
+        models::CourseOrExamId::Course(course_id),
+    )
+    .await?
+    .and_then(|state| state.selected_exercise_slide_id);
+    if selected_slide_id != Some(answer.exercise_slide_id) {
+        return Err(controller_err!(
+            BadRequest,
+            "The answer is for a slide you were not given".to_string()
+        )
+        .with_message_key(MessageKey::WrongExerciseSlide));
+    }
+    let verified = answer_snapshots::verify_slide_answer(
+        &mut conn,
+        exercise.id,
+        answer.exercise_slide_id,
+        &answer.exercise_task_submissions,
+    )
+    .await?;
+    let share = answer_snapshots::create_paste(
+        &mut conn,
+        answer_snapshots::SnapshotOwner {
+            user_id: user.id,
+            course_id,
+            exercise_id: exercise.id,
+        },
+        verified,
+    )
+    .await?;
+    token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))
+}
+
+/**
+POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`
+- Creates a link to share one of the student's graded submissions of the exercise.
+
+The course-material counterpart of the exercise-services client's share endpoint: nothing is
+copied, and the link shows the submission with its grading.
+*/
+#[utoipa::path(
+    post,
+    path = "/{exercise_id}/submissions/{exercise_slide_submission_id}/share",
+    operation_id = "postSubmissionShare",
+    tag = "course-material-exercises",
+    params(
+        ("exercise_id" = Uuid, Path, description = "Exercise id"),
+        ("exercise_slide_submission_id" = Uuid, Path, description = "The student's slide submission")
+    ),
+    responses(
+        (status = 200, description = "Link to the submission", body = AnswerShareLink),
+        (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The course material or the exercise's chapter is not open to the user", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No such exercise, it belongs to an exam, or the submission is not the user's submission of it", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = "The user never enrolled on the course (message_key `not_enrolled`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = "The user has created too many share links recently (`share_rate_limited`), with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+    )
+)]
+#[instrument(skip_all, fields(exercise_id = ?path.0, exercise_slide_submission_id = ?path.1))]
+async fn post_submission_share(
+    pool: web::Data<PgPool>,
+    path: web::Path<(Uuid, Uuid)>,
+    user: AuthUser,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<web::Json<AnswerShareLink>> {
+    let (exercise_id, exercise_slide_submission_id) = path.into_inner();
+    let mut conn = pool.acquire().await?;
+    let exercise = models::exercises::get_by_id(&mut conn, exercise_id).await?;
+    let (token, _) =
+        answer_snapshots::authorize_snapshotting(&mut conn, user.id, &exercise).await?;
+    let share = submission_sharing::share_submission(
+        &mut conn,
+        exercise_slide_submission_id,
+        Some(exercise.id),
+        user.id,
+    )
+    .await?;
+    token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))
+}
+
 /**
 Add a route for each controller in this module.
 
@@ -660,7 +748,13 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/{exercise_id}/submissions",
             web::post().to(post_submission),
-        ).route(
+        )
+        .route("/{exercise_id}/pastes", web::post().to(post_answer_paste))
+        .route(
+            "/{exercise_id}/submissions/{exercise_slide_submission_id}/share",
+            web::post().to(post_submission_share),
+        )
+        .route(
             "/{exercise_id}/flag-peer-review-answer",
             web::post().to(post_flag_answer_in_peer_review),
         );

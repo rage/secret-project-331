@@ -21,6 +21,8 @@ import type {
   GetAllChaptersByCourseIdResponses,
   GetCmsCodeGiveawaysByCourseData,
   GetCmsCodeGiveawaysByCourseResponses,
+  GetCmsCourseChapterPointsRequirementData,
+  GetCmsCourseChapterPointsRequirementResponses,
   GetCmsCourseData,
   GetCmsCourseDefaultPeerReviewData,
   GetCmsCourseDefaultPeerReviewResponses,
@@ -99,6 +101,7 @@ import {
   zDeleteCmsEmailTemplateResponse,
   zGetAllChaptersByCourseIdResponse,
   zGetCmsCodeGiveawaysByCourseResponse,
+  zGetCmsCourseChapterPointsRequirementResponse,
   zGetCmsCourseDefaultPeerReviewResponse,
   zGetCmsCourseInstanceOrganizationIdResponse,
   zGetCmsCourseInstanceResponse,
@@ -281,6 +284,25 @@ export const getCmsCourse = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetCmsCourseResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/cms/courses/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/cms/courses/:course_id/chapter-points-requirement` - Whether the course's chapters need points.
+ */
+export const getCmsCourseChapterPointsRequirement = <ThrowOnError extends boolean = true>(
+  options: Options<GetCmsCourseChapterPointsRequirementData, ThrowOnError>,
+): RequestResult<GetCmsCourseChapterPointsRequirementResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCmsCourseChapterPointsRequirementResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCmsCourseChapterPointsRequirementResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/courses/{course_id}/chapter-points-requirement",
     ...options,
   })
 

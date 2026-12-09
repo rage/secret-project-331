@@ -33,7 +33,13 @@ import {
   completionRegistrationRoute,
   navigateToCourseRoute,
 } from "@/shared-module/common/utils/routes"
-import { Link, MIDDLE_DOT, RegistrationStatusBadge, RelativeTime } from "@/shared-module/components"
+import {
+  LIST_SEPARATOR,
+  Link,
+  RegistrationStatusBadge,
+  RelativeTime,
+  SENTENCE_SEPARATOR,
+} from "@/shared-module/components"
 import { formatPoints } from "@/utils/completionThresholds"
 
 import {
@@ -50,6 +56,7 @@ import {
 } from "./completionRequirements"
 import { sameLanguage } from "./language"
 import { FIGURE_WIDTH, figureRowCss, ModuleDimension } from "./ModuleFigures"
+import StudiesChapterProgress from "./StudiesChapterProgress"
 
 export interface StudiesCourseCardProps {
   course: MyStudiesCourse
@@ -133,6 +140,14 @@ const dimensionsCss = css`
   gap: var(--space-3-5) var(--space-5);
 `
 
+const perChapterStatusCss = cx(
+  noteCss,
+  css`
+    display: grid;
+    gap: var(--space-1);
+  `,
+)
+
 const examResultCss = css`
   color: var(--color-gray-700);
   font-weight: 600;
@@ -208,7 +223,9 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
     sameLanguage(course.language_code, i18n.language)
       ? null
       : ietfLanguageTagToHumanReadableName(course.language_code, i18n.language),
-    ectsSaidForWholeCourse && courseEcts > 0 ? t("ects-n", { n: courseEcts }) : null,
+    ectsSaidForWholeCourse && courseEcts > 0
+      ? t("ects-n", { count: courseEcts, n: courseEcts })
+      : null,
     hasSeveralModules
       ? t("completed-of-total", {
           completed: modules.filter((module) => module.completion?.passed).length,
@@ -238,7 +255,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
         </div>
         {headerFacts.length > 0 ? (
           <p className={cx(noteCss, courseIsComplete && completedFactsCss)}>
-            {headerFacts.join(MIDDLE_DOT)}
+            {headerFacts.join(LIST_SEPARATOR)}
           </p>
         ) : null}
         {/* "Kept for its completions" is only true once there are some. */}
@@ -253,6 +270,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
             {modules.map((module) => (
               <ModuleRow
                 key={module.course_module_id}
+                course={course}
                 module={module}
                 // The default module is the course itself, so it is named after it. A lone
                 // module's name would only repeat the course heading, but among several every
@@ -273,6 +291,7 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
 }
 
 const ModuleRow: React.FC<{
+  course: MyStudiesCourse
   module: MyStudiesCourseModule
   nameLabel: string | null
   /** The default module is not a module to a student — it is the course they signed up for. */
@@ -283,6 +302,7 @@ const ModuleRow: React.FC<{
   /** False once the card has said the credits for every module at once. */
   showEcts: boolean
 }> = ({
+  course,
   module,
   nameLabel,
   isCourseItself,
@@ -296,7 +316,7 @@ const ModuleRow: React.FC<{
 
   const ectsLabel =
     showEcts && typeof module.ects_credits === "number"
-      ? t("ects-n", { n: module.ects_credits })
+      ? t("ects-n", { count: module.ects_credits, n: module.ects_credits })
       : null
   const registersOnCompletion = !completion && module.supports_credit_registration
   const registrationStatus =
@@ -308,13 +328,13 @@ const ModuleRow: React.FC<{
     : registrationStatus && registrationStatusLabel(t, registrationStatus)
   const factsLine = completion ? (
     <>
-      {ectsLabel ? `${ectsLabel}${MIDDLE_DOT}` : null}
+      {ectsLabel ? `${ectsLabel}${SENTENCE_SEPARATOR}` : null}
       {t("label-completed")}{" "}
       <RelativeTime at={completion.completion_date} absoluteTime={TIME_DATE} />
     </>
   ) : registersOnCompletion ? (
     <>
-      {ectsLabel ? `${ectsLabel}${MIDDLE_DOT}` : null}
+      {ectsLabel ? `${ectsLabel}${SENTENCE_SEPARATOR}` : null}
       {isCourseItself
         ? t("credit-registration-registers-on-course-completion")
         : t("credit-registration-registers-on-module-completion")}
@@ -357,6 +377,7 @@ const ModuleRow: React.FC<{
 
       {completion ? null : (
         <ModuleProgress
+          course={course}
           module={module}
           isCourseItself={isCourseItself}
           examPassed={examPassed}
@@ -399,6 +420,17 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
   }
 
+  if (countsPerChapter(module)) {
+    // Until every chapter meets it, the chapter rows below say what is missing.
+    return module.chapter_requirement_counts.unmet_chapter_numbers.length === 0 ? (
+      <span className={achievedCss}>
+        {module.completion_method === "by_exam"
+          ? t("label-ready-to-take-the-exam")
+          : t("label-requirements-met")}
+      </span>
+    ) : null
+  }
+
   const remaining = remainingRequirements(
     module.score_required ?? null,
     module.score_given,
@@ -428,6 +460,41 @@ const ModuleStatus: React.FC<{
   )
 }
 
+/** Whether the module's requirements count in every chapter, which its chapter rows show. */
+const countsPerChapter = (module: MyStudiesCourseModule): boolean =>
+  (module.per_chapter ?? null) !== null && module.chapter_requirement_counts.total > 0
+
+/**
+ * How many chapters meet the requirement, and which don't: what a per-chapter module says while
+ * its chapter rows can't be loaded.
+ */
+const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module }) => {
+  const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
+  const { met, total, unmet_chapter_numbers: unmet } = module.chapter_requirement_counts
+  if (unmet.length === 0) {
+    return null
+  }
+  return (
+    <span className={perChapterStatusCss}>
+      <span>
+        {t("requirement-met-in-chapters", {
+          met,
+          count: total,
+        })}
+      </span>
+      <span>
+        {t("still-missing-chapters", {
+          chapters: new Intl.ListFormat(i18n.language, {
+            style: "long",
+            type: "conjunction",
+          }).format(unmet.map(String)),
+          count: unmet.length,
+        })}
+      </span>
+    </span>
+  )
+}
+
 /**
  * Where the student stands, for a module they have not completed.
  *
@@ -436,12 +503,13 @@ const ModuleStatus: React.FC<{
  * conclusive thing on the card the loudest.
  */
 const ModuleProgress: React.FC<{
+  course: MyStudiesCourse
   module: MyStudiesCourseModule
   isCourseItself: boolean
   /** Course-wide, since an exam belongs to the course rather than to one of its modules. */
   examPassed: boolean | null
   language: string
-}> = ({ module, isCourseItself, examPassed, language }) => {
+}> = ({ course, module, isCourseItself, examPassed, language }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
 
   const pointsMaximum = module.score_maximum ?? 0
@@ -498,6 +566,19 @@ const ModuleProgress: React.FC<{
         </span>
       </div>
     ) : null
+
+  if (countsPerChapter(module)) {
+    return (
+      <div className={progressCss}>
+        <StudiesChapterProgress
+          course={course}
+          module={module}
+          fallback={<PerChapterStatus module={module} />}
+        />
+        {examRow}
+      </div>
+    )
+  }
 
   if (dimensions.length === 0 && examRow === null) {
     return null

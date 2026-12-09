@@ -79,11 +79,15 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       CARGO_INCREMENTAL: 0
       # Job-wide so cargo test reuses the build step's artifacts instead of recompiling.
       SQLX_OFFLINE: 1
+      # Four parallel rustc processes peak above the runner's 16 GB (async-fn analysis in the
+      # models and server test targets, rust-lang/rust#122944) and the job stalls in swap.
+      CARGO_BUILD_JOBS: 2
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
       DATABASE_URL: postgres://postgres:postgres@localhost/headless_lms_test
       DATABASE_URL_TEST: postgres://postgres:postgres@localhost/headless_lms_integration
       REDIS_URL: redis://localhost:6379/1
@@ -160,8 +164,28 @@ jobs:
           sqlx database setup
           sqlx database setup --database-url "$DATABASE_URL_TEST"
 
+      # A step timeout, unlike the job's, keeps the log and lets the memory log upload. It leaves
+      # room for a cold build, since the CARGO_* env above is part of rust-cache's key.
       - name: Build tests
-        run: cargo test --no-run
+        timeout-minutes: 40
+        env:
+          MEMORY_LOG: ${{ runner.temp }}/build-memory.log
+        run: |
+          (while true; do
+            { date -u +%T; free -m; ps -eo rss,etime,args --sort=-rss | head -6 | cut -c1-200; } >> "$MEMORY_LOG"
+            sleep 10
+          done) &
+          sampler=$!
+          trap 'kill "$sampler"' EXIT
+          cargo test --no-run
+
+      - name: Upload build memory log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: headless-lms-build-memory
+          path: ${{ runner.temp }}/build-memory.log
+          retention-days: 7
 
       - name: Run tests
         run: cargo test
@@ -343,6 +367,19 @@ jobs:
       contents: read
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      # Runs the remote-grading store tests against Redis too.
+      TMC_TEST_REDIS_URL: redis://localhost:6379/0
+    services:
+      redis:
+        image: redis:7.2
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

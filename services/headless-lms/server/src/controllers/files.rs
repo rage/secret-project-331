@@ -10,7 +10,7 @@ use actix_files::NamedFile;
 use headless_lms_utils::file_store::attachment_content_disposition;
 use std::path::{Component, Path};
 use tokio::fs::read;
-use utoipa::{OpenApi, PartialSchema, ToSchema};
+use utoipa::{IntoParams, OpenApi, PartialSchema, ToSchema};
 
 /// OpenAPI-only representation of an arbitrary multipart binary part.
 struct ExerciseUploadBinary;
@@ -108,7 +108,7 @@ Response headers:
 ```
 
 */
-#[instrument(skip(file_store))]
+#[instrument(skip_all)]
 #[allow(clippy::async_yields_async)]
 async fn redirect_to_storage_service(
     tail: web::Path<String>,
@@ -142,8 +142,9 @@ async fn redirect_to_storage_service(
             .finish(),
         Err(e) => {
             error!("Could not get file {:?}", e);
+            // The file may still arrive: start_file_upload hands out its URL before the upload.
             HttpResponse::NotFound()
-                .append_header(("cache-control", "max-age=300, private"))
+                .append_header(("cache-control", "no-store"))
                 .finish()
         }
     }
@@ -161,7 +162,7 @@ Result:
 
 The file.
 */
-#[instrument(skip(req))]
+#[instrument(skip_all)]
 async fn serve_upload(
     req: HttpRequest,
     query: web::Query<FileQuery>,
@@ -264,7 +265,7 @@ Used to upload data from exercise service iframes.
 # Returns
 An ordered list of host-assigned file ids and stored URLs.
 */
-#[instrument(skip(payload, file_store, app_conf, upload_claim))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/{exercise_service_slug}",
@@ -360,29 +361,39 @@ Unlike `POST /api/v0/files/:exercise_service_slug` this binds every stored file 
 the task's exercise, which is what lets a later submission verify that the answer only names files
 the submitter uploaded for that exercise.
 
+Refused once the student could no longer submit, past the deadline or out of tries, unless
+`?for=snapshot`: files only a paste will name, which needs the course material open and an
+enrollment that once existed, but no deadline or try left.
+
 # Returns
 An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
 */
-#[instrument(skip(payload, file_store, app_conf))]
+#[instrument(skip_all, fields(exercise_task_id = ?exercise_task_id))]
 #[utoipa::path(
     post,
     path = "/answer-uploads/{exercise_task_id}",
     operation_id = "uploadFilesForExerciseAnswer",
     tag = "files",
     params(
-        ("exercise_task_id" = Uuid, Path, description = "Exercise task the files are attached to")
+        ("exercise_task_id" = Uuid, Path, description = "Exercise task the files are attached to"),
+        AnswerUploadQuery
     ),
     request_body(
         content = inline(std::collections::HashMap<String, ExerciseUploadBinary>),
         content_type = "multipart/form-data"
     ),
     responses(
-        (status = 200, description = "Uploaded files", body = [file_uploading::ExerciseServiceUploadResultEntry])
+        (status = 200, description = "Uploaded files", body = [file_uploading::ExerciseServiceUploadResultEntry]),
+        (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No such exercise task, or `?for=snapshot` for an exam exercise", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = "The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)", body = crate::domain::error::ApiErrorResponse)
     )
 )]
 async fn upload_answer_files(
     pool: web::Data<PgPool>,
     exercise_task_id: web::Path<Uuid>,
+    query: web::Query<AnswerUploadQuery>,
     payload: Multipart,
     file_store: web::Data<dyn FileStore>,
     user: AuthUser,
@@ -405,10 +416,17 @@ async fn upload_answer_files(
     let exercise = models::exercises::get_by_id(&mut conn, slide.exercise_id).await?;
     // `Act::View` on an exercise task falls through to the organization check, which grants every
     // logged in user, so the right to answer this particular task has to be established here.
-    domain::exercises::verify_user_can_answer_exercise_slide(
-        &mut conn, user.id, &exercise, slide.id,
-    )
-    .await?;
+    if query.r#for == Some(AnswerUploadFor::Snapshot) {
+        domain::exercise_services::answer_snapshots::authorize_snapshotting(
+            &mut conn, user.id, &exercise,
+        )
+        .await?;
+    } else {
+        domain::exercises::verify_user_can_answer_exercise_slide(
+            &mut conn, user.id, &exercise, slide.id,
+        )
+        .await?;
+    }
 
     let mut cleanup = file_uploading::UploadCleanup::new(file_store.clone());
     let stored = store_answer_uploads(
@@ -437,6 +455,22 @@ async fn upload_answer_files(
     token.authorized_ok(web::Json(entries))
 }
 
+/// What uploaded answer files will be named in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+enum AnswerUploadFor {
+    Submission,
+    Snapshot,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct AnswerUploadQuery {
+    /// `snapshot` for files only a paste will name; absent means a submission's.
+    #[param(inline)]
+    r#for: Option<AnswerUploadFor>,
+}
+
 /// The download claim as it rides in the URL the host puts in a grading request.
 #[derive(Debug, Deserialize)]
 struct DownloadClaimQuery {
@@ -451,7 +485,7 @@ Redirects to one host-stored file, authorized by a claim naming that file.
 Used by exercise services grading a file-typed answer: the claim, not a session, is the
 authorization, and it names a single file so a service cannot reach any other one.
 */
-#[instrument(skip(file_store, jwt_key, query))]
+#[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
 async fn redirect_claimed_file(
     file_upload_id: web::Path<Uuid>,
     query: web::Query<DownloadClaimQuery>,
@@ -805,16 +839,43 @@ mod answer_upload_tests {
     }
 
     async fn upload_status(fixture: &CourseTask) -> StatusCode {
+        upload_status_at(fixture, &answer_upload_uri(fixture.task)).await
+    }
+
+    async fn upload_status_at(fixture: &CourseTask, uri: &str) -> StatusCode {
         let app = files_app!();
         let cookie = login!(app, fixture.user);
-        let request = upload_request(
-            &answer_upload_uri(fixture.task),
-            Some(&cookie),
-            &[(Uuid::new_v4(), "a.txt", "first")],
-        )
-        .to_request();
+        let request =
+            upload_request(uri, Some(&cookie), &[(Uuid::new_v4(), "a.txt", "first")]).to_request();
 
         test::call_service(&app, request).await.status()
+    }
+
+    fn snapshot_upload_uri(exercise_task_id: Uuid) -> String {
+        format!("{}?for=snapshot", answer_upload_uri(exercise_task_id))
+    }
+
+    /// A paste uses no try, so its files are taken when a submission's would not be.
+    #[actix_web::test]
+    async fn snapshot_uploads_are_taken_past_the_deadline_and_out_of_tries() {
+        let fixture = course_task(true).await;
+        expire_deadline(fixture.exercise).await;
+        exhaust_tries(fixture.exercise).await;
+
+        assert_eq!(
+            upload_status_at(&fixture, &snapshot_upload_uri(fixture.task)).await,
+            StatusCode::OK
+        );
+    }
+
+    #[actix_web::test]
+    async fn snapshot_uploads_from_a_user_who_never_enrolled_are_rejected() {
+        let fixture = course_task(false).await;
+
+        assert_eq!(
+            upload_status_at(&fixture, &snapshot_upload_uri(fixture.task)).await,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
     }
 
     #[actix_web::test]

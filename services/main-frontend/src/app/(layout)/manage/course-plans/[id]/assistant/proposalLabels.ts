@@ -98,12 +98,6 @@ export const ITEM_FIELD_LABEL_KEYS = {
   minutes_each: "course-plans-design-workload-minutes-each",
 } as const
 
-export const SECTION_STATUS_LABEL_KEYS = {
-  ready: "course-plans-section-status-ready",
-  unfinished: "course-plans-section-status-unfinished",
-  not_marked: "course-plans-section-status-not-marked",
-} as const
-
 export const TASK_FIELD_LABEL_KEYS = {
   title: "course-plans-task-title-label",
   description: "course-plans-task-description-label",
@@ -157,4 +151,33 @@ export function workspaceFieldLabel(
     }
   }
   return path
+}
+
+/**
+ * The form's name for item `number` (1-based) of the list at a workspace field path, such as
+ * "Goal 2" or "Topic 3"; lists the forms do not number get a generic name.
+ */
+export function workspaceListItemLabel(path: string, number: number, t: TFunction): string {
+  const segments = path.split(".")
+  const head = segments[0]
+  const last = segments.at(-1)
+  if (segments.length === 1) {
+    switch (head) {
+      case "learning_goals":
+        return t("course-plans-design-goal-label", { number })
+      case "chapters":
+        return t("course-plans-design-chapter-heading", { number })
+      case "workload_activities":
+        return t("course-plans-design-workload-activity-title", { number })
+    }
+  }
+  if (head === "chapters" && segments.length === 3) {
+    if (last === "learning_objectives") {
+      return t("course-plans-design-objective-label", { number })
+    }
+    if (last === "topics") {
+      return t("course-plans-design-topic-label", { number })
+    }
+  }
+  return t("course-plans-assistant-list-item", { number })
 }

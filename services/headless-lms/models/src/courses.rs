@@ -3,17 +3,16 @@ use std::collections::HashMap;
 use crate::{
     chapters::{Chapter, get_course_chapters},
     course_audiences::{CourseAudience, EditCourseAudience, upsert_course_audiences},
-    course_instances::CourseInstance,
     course_modules::{CourseAuditingModuleUpdate, CourseModule},
     course_prerequisites::{
         CoursePrerequisite, EditCoursePrerequisite, upsert_course_prerequisites,
     },
     entity_history::{self, HistoryAuthor},
     error::missing_model_error,
+    library::chapter_unlocking,
     library::entity_snapshots::{
         self, ContentEntityType, CourseAudienceSnapshot, CourseSettingsSnapshot,
     },
-    organizations::DatabaseOrganization,
     pages::{Page, PageVisibility, get_all_by_course_id_and_visibility},
     prelude::*,
 };
@@ -55,14 +54,26 @@ pub struct CourseMetadataUpdate {
     course_prerequisites: Vec<EditCoursePrerequisite>,
 }
 
+/// The course fields behind the course page's search-engine metadata. Visible to anyone who can
+/// view the material, so it carries only what the page publishes and no internal fields.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
-pub struct CompleteCourseMetadata {
-    course: Course,
-    course_instances: Vec<CourseInstance>,
-    default_module: CourseModule,
-    course_prerequisites: Vec<CoursePrerequisite>,
-    course_audiences: Vec<CourseAudience>,
-    course_organization: DatabaseOrganization,
+pub struct PublicCourseMetadata {
+    pub name: String,
+    pub description: Option<String>,
+    pub language_code: String,
+    pub course_code: Option<String>,
+    pub ects_credits: Option<f32>,
+    pub prerequisites: Vec<String>,
+    pub audiences: Vec<String>,
+    pub organization_name: String,
+    pub instances: Vec<PublicCourseInstanceMetadata>,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct PublicCourseInstanceMetadata {
+    pub name: Option<String>,
+    pub starts_at: Option<DateTime<Utc>>,
+    pub ends_at: Option<DateTime<Utc>>,
 }
 
 /// The AI policy a teacher has selected for a course. Drives which variant of the student-facing
@@ -85,6 +96,27 @@ pub enum CourseAiPolicy {
     FullUse,
     /// AI use is expected or mandatory.
     Required,
+}
+
+/// How chapters open for students when `chapter_locking_enabled` is on.
+#[derive(
+    Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default, sqlx::Type, ToSchema,
+)]
+#[sqlx(type_name = "chapter_unlock_rule", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ChapterUnlockRule {
+    /// The student marks the previous chapter done, which locks it, to open the next one.
+    #[default]
+    LockPrevious,
+    /// The next chapter opens once the student has enough of the previous chapter's points.
+    PointsInPrevious,
+}
+
+impl ChapterUnlockRule {
+    /// Whether this is the default rule, which course settings snapshots leave out.
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -119,6 +151,7 @@ pub struct Course {
     pub cheater_detection_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 impl Course {
     pub fn is_closed(&self) -> bool {
@@ -156,10 +189,15 @@ pub struct CourseMaterialCourse {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
+    /// Whether each chapter opens by the student's points in the one before it.
+    pub chapters_open_by_points: bool,
 }
 
 impl From<Course> for CourseMaterialCourse {
     fn from(course: Course) -> Self {
+        let chapters_open_by_points = crate::library::chapter_unlocking::opens_by_points(&course);
         CourseMaterialCourse {
             id: course.id,
             slug: course.slug,
@@ -183,6 +221,8 @@ impl From<Course> for CourseMaterialCourse {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
+            chapters_open_by_points,
         }
     }
 }
@@ -923,7 +963,8 @@ SELECT
     c.chapter_locking_enabled,
     c.cheater_detection_enabled,
     c.ai_policy,
-    c.course_material_ai_instructions
+    c.course_material_ai_instructions,
+    c.chapter_unlock_rule
 FROM courses as c
     LEFT JOIN course_instances as ci on c.id = ci.course_id
 WHERE
@@ -1142,7 +1183,8 @@ SELECT courses.id,
   courses.chapter_locking_enabled,
   courses.cheater_detection_enabled,
   courses.ai_policy,
-  courses.course_material_ai_instructions
+  courses.course_material_ai_instructions,
+  courses.chapter_unlock_rule
 FROM courses
 WHERE courses.organization_id = $1
   AND (
@@ -1215,6 +1257,8 @@ pub struct CourseUpdate {
     pub chapter_locking_enabled: bool,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
 }
 
 /// Lets the rest of the transaction swap chapter numbers, module and page order numbers, page
@@ -1255,6 +1299,7 @@ impl From<&Course> for CourseUpdate {
             chapter_locking_enabled: course.chapter_locking_enabled,
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
+            chapter_unlock_rule: course.chapter_unlock_rule,
         }
     }
 }
@@ -1287,6 +1332,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
     } = course_update;
     let edit = move |live: &CourseSettingsSnapshot| CourseSettingsSnapshot {
         name: name.clone(),
@@ -1305,6 +1351,7 @@ pub async fn update_course(
         chapter_locking_enabled,
         ai_policy,
         course_material_ai_instructions,
+        chapter_unlock_rule,
         ..live.clone()
     };
     let live = load_settings(conn, course_id).await?;
@@ -1316,14 +1363,21 @@ pub async fn update_course(
         course_id,
         HistoryAuthor::user(author_user_id),
         async move |tx| {
-            let live = load_settings(&mut *tx, course_id).await?;
-            write_settings(
+            chapter_unlocking::with_unlock_settings_change(
                 tx,
-                app_config,
-                &edit(&live),
-                &live,
-                can_change_chatbot,
-                &embeddings,
+                course_id,
+                async move |tx: &mut PgConnection| {
+                    let live = load_settings(&mut *tx, course_id).await?;
+                    write_settings(
+                        tx,
+                        app_config,
+                        &edit(&live),
+                        &live,
+                        can_change_chatbot,
+                        &embeddings,
+                    )
+                    .await
+                },
             )
             .await
         },
@@ -1343,7 +1397,8 @@ async fn load_settings(
 /// write, and the audiences that differ from `live`, the current settings. Embeddings of the
 /// changed name, description and audiences come from `embeddings` where it has them. Errors with
 /// `PreconditionFailed` if the snapshot is of another course, or if it changes `can_add_chatbot`
-/// and `can_change_chatbot` is false.
+/// and `can_change_chatbot` is false. A change to how chapters open needs
+/// [`chapter_unlocking::with_unlock_settings_change`] around it, as [`update_course`] has.
 pub async fn write_settings(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
@@ -1386,8 +1441,9 @@ SET name = $1,
   chapter_locking_enabled = $14,
   ai_policy = $15,
   course_material_ai_instructions = $16,
-  base_module_completion_requires_n_submodule_completions = $17
-WHERE id = $18
+  base_module_completion_requires_n_submodule_completions = $17,
+  chapter_unlock_rule = $18
+WHERE id = $19
   AND deleted_at IS NULL
 RETURNING *
     "#,
@@ -1408,6 +1464,7 @@ RETURNING *
         settings.ai_policy as CourseAiPolicy,
         settings.course_material_ai_instructions,
         settings.base_module_completion_requires_n_submodule_completions,
+        settings.chapter_unlock_rule as ChapterUnlockRule,
         course_id
     )
     .fetch_one(&mut *tx)
@@ -1489,6 +1546,40 @@ WHERE id = $2
     .execute(conn)
     .await?;
     Ok(())
+}
+
+/// An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+/// Such answers get points only after the review, so students could not reach the requirement.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ChapterUnlockConflict {
+    pub exercise_id: Uuid,
+    pub exercise_name: String,
+    pub chapter_number: i32,
+    pub chapter_name: String,
+}
+
+/// Sets how chapters open, without recording history or opening any chapters. For seeding courses
+/// that have no students yet.
+pub async fn set_chapter_unlock_rule(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    chapter_unlock_rule: ChapterUnlockRule,
+) -> ModelResult<Course> {
+    let course = sqlx::query_as!(
+        Course,
+        "
+UPDATE courses
+SET chapter_unlock_rule = $1
+WHERE id = $2
+  AND deleted_at IS NULL
+RETURNING *
+        ",
+        chapter_unlock_rule as ChapterUnlockRule,
+        course_id,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(course)
 }
 
 pub async fn update_course_base_module_completion_count_requirement(
@@ -1991,31 +2082,41 @@ async fn embed_texts(
     Ok(texts.into_iter().zip(embeddings).collect())
 }
 
-pub async fn get_metadata(
+/// Reads the [PublicCourseMetadata] of a course.
+pub async fn get_public_metadata(
     conn: &mut PgConnection,
     course_id: Uuid,
-) -> ModelResult<CompleteCourseMetadata> {
-    let prerequisites: Vec<CoursePrerequisite> =
-        crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
-    let audiences: Vec<CourseAudience> =
-        crate::course_audiences::get_by_course_id(conn, course_id).await?;
-    let course_data = get_course(conn, course_id).await?;
+) -> ModelResult<PublicCourseMetadata> {
+    let course = get_course(conn, course_id).await?;
+    let prerequisites = crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
+    let audiences = crate::course_audiences::get_by_course_id(conn, course_id).await?;
     let instances =
         crate::course_instances::get_course_instances_for_course(conn, course_id).await?;
     let module = crate::course_modules::get_default_by_course_id(conn, course_id).await?;
+    let organization_name = crate::organizations::get_by_ids(conn, &[course.organization_id])
+        .await?
+        .pop()
+        .map(|o| o.name)
+        .unwrap_or_default();
 
-    let organization =
-        crate::organizations::get_organization(conn, course_data.organization_id).await?;
-
-    let metadata = CompleteCourseMetadata {
-        course: course_data,
-        course_instances: instances,
-        default_module: module,
-        course_prerequisites: prerequisites,
-        course_audiences: audiences,
-        course_organization: organization,
-    };
-    Ok(metadata)
+    Ok(PublicCourseMetadata {
+        name: course.name,
+        description: course.description,
+        language_code: course.language_code,
+        course_code: module.uh_course_code,
+        ects_credits: module.ects_credits,
+        prerequisites: prerequisites.into_iter().map(|p| p.prerequisite).collect(),
+        audiences: audiences.into_iter().map(|a| a.audience).collect(),
+        organization_name,
+        instances: instances
+            .into_iter()
+            .map(|i| PublicCourseInstanceMetadata {
+                name: i.name,
+                starts_at: i.starts_at,
+                ends_at: i.ends_at,
+            })
+            .collect(),
+    })
 }
 
 /// Saves the course's title and description embeddings, keeping the stored one where an argument

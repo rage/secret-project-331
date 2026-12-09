@@ -34,7 +34,7 @@ pub(crate) struct MainFrontendChatbotsApiDoc;
         (status = 200, description = "Chatbot configuration", body = ChatbotConfiguration)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chatbot_configuration_id = ?chatbot_configuration_id))]
 async fn get_chatbot(
     chatbot_configuration_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -68,7 +68,7 @@ async fn get_chatbot(
         (status = 403, description = "Enabling or disabling admin-support tool categories requires global admin permissions")
     )
 )]
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(chatbot_configuration_id = ?chatbot_configuration_id))]
 async fn edit_chatbot(
     chatbot_configuration_id: web::Path<Uuid>,
     payload: web::Json<NewChatbotConf>,
@@ -126,7 +126,7 @@ async fn edit_chatbot(
         (status = 200, description = "Deleted chatbot configuration")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chatbot_configuration_id = ?chatbot_configuration_id))]
 async fn delete_chatbot(
     chatbot_configuration_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -155,7 +155,7 @@ async fn delete_chatbot(
         (status = 200, description = "All chatbots", body = Vec<ChatbotConfiguration>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn get_all_chatbots(
     pool: web::Data<PgPool>,
     user: AuthUser,
@@ -181,7 +181,7 @@ async fn get_all_chatbots(
         (status = 200, description = "Created chatbot", body = ChatbotConfiguration)
     )
 )]
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all)]
 async fn create_chatbot(
     payload: web::Json<CreateChatbotRequest>,
     app_conf: web::Data<ApplicationConfiguration>,
@@ -295,7 +295,7 @@ pub struct SetCourseDesignerAssistantRequest {
         (status = 200, description = "Updated chatbot configuration", body = ChatbotConfiguration)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chatbot_configuration_id = ?chatbot_configuration_id))]
 async fn put_course_designer_assistant(
     chatbot_configuration_id: web::Path<Uuid>,
     payload: web::Json<SetCourseDesignerAssistantRequest>,

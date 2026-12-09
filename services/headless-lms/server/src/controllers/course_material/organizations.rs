@@ -24,7 +24,7 @@ GET /organizations/:organization_id - Get organization.
         (status = 200, description = "Organization", body = Organization)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(organization_id = ?organization_id))]
 async fn get_organization(
     organization_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

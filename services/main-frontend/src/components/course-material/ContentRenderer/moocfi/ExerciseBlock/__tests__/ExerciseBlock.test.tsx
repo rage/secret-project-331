@@ -12,6 +12,7 @@ import type {
   StudentExerciseSlideSubmissionResult,
 } from "@/generated/course-material-api/types.generated"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
+import { AppApiError } from "@/shared-module/common/errors/AppApiError"
 import { DialogProvider } from "@/shared-module/components"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
@@ -35,6 +36,15 @@ const mockFocusFirstInvalid = jest.fn<void, [string]>()
 const mockFetchExercise = jest.fn<Promise<CourseMaterialExercise>, []>()
 const mockFetchLocks = jest.fn<Promise<unknown[]>, []>()
 const mockPostSubmission = jest.fn()
+const mockPostAnswerPaste = jest.fn()
+const mockPostSubmissionShare = jest.fn()
+const mockRevokeSubmissionShare = jest.fn()
+const mockUploadFiles = jest.fn()
+const mockCourse: {
+  id: string
+  chapter_locking_enabled: boolean
+  chapters_open_by_points: boolean
+} = { id: "course-1", chapter_locking_enabled: false, chapters_open_by_points: false }
 
 jest.mock("@react-aria/live-announcer", () => ({ announce: jest.fn() }))
 
@@ -50,7 +60,7 @@ jest.mock("jotai", () => ({
     status: "ready",
     error: null,
     page: { id: "page-1" },
-    course: { id: "course-1", chapter_locking_enabled: false },
+    course: mockCourse,
     instance: { id: "instance-1" },
     settings: {
       current_course_instance_id: "instance-1",
@@ -73,6 +83,9 @@ jest.mock("@/hooks/course-material/useCourseMaterialExerciseQuery", () => {
   const { useQuery } = jest.requireActual("@tanstack/react-query")
   return {
     __esModule: true,
+    isGradingPending: jest.requireActual("@/hooks/course-material/useCourseMaterialExerciseQuery")
+      .isGradingPending,
+    courseMaterialExerciseQueryKey: (exerciseId: string) => ["exercise", exerciseId],
     default: function useCourseMaterialExerciseQuery(exerciseId: string) {
       return useQuery({ queryKey: ["exercise", exerciseId], queryFn: () => mockFetchExercise() })
     },
@@ -82,6 +95,7 @@ jest.mock("@/hooks/course-material/useCourseMaterialExerciseQuery", () => {
 jest.mock("@/hooks/course-material/useUserChapterLocks", () => {
   const { useQuery } = jest.requireActual("@tanstack/react-query")
   return {
+    ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),
     useUserChapterLocks: function useUserChapterLocks(courseId: string | null) {
       return useQuery({ queryKey: ["locks", courseId], queryFn: () => mockFetchLocks() })
     },
@@ -89,8 +103,19 @@ jest.mock("@/hooks/course-material/useUserChapterLocks", () => {
 })
 
 jest.mock("@/generated/course-material-api/sdk.generated", () => ({
+  getCourseMaterialExercise: () => mockFetchExercise(),
   postSubmission: (...args: unknown[]) => mockPostSubmission(...args),
+  postAnswerPaste: (...args: unknown[]) => mockPostAnswerPaste(...args),
+  postSubmissionShare: (...args: unknown[]) => mockPostSubmissionShare(...args),
   postStartPeerOrSelfReview: jest.fn(),
+}))
+
+jest.mock("@/generated/api/sdk.generated", () => ({
+  revokeSubmissionShare: (...args: unknown[]) => mockRevokeSubmissionShare(...args),
+}))
+
+jest.mock("@/utils/uploadFilesFromExerciseIframe", () => ({
+  uploadFilesForExerciseTaskAnswer: (...args: unknown[]) => mockUploadFiles(...args),
 }))
 
 jest.mock("@/components/course-material/ContentRenderer", () => ({
@@ -142,6 +167,7 @@ const makeTask = (
 const makeStoredSubmission = (submissionId: string, taskId: string, dataJson: unknown) =>
   ({
     id: submissionId,
+    exercise_slide_submission_id: `slide-submission-of-${submissionId}`,
     exercise_task_id: taskId,
     answer_kind: "json",
     data_json: dataJson,
@@ -156,6 +182,7 @@ const makeExercise = (
     exercise: {
       id: EXERCISE_ID,
       name: "Alusta-arkuus",
+      course_id: "course-1",
       chapter_id: null,
       exam_id: null,
       deadline: null,
@@ -304,6 +331,12 @@ beforeEach(() => {
   mockFetchExercise.mockReset()
   mockFetchLocks.mockReset().mockResolvedValue([])
   mockPostSubmission.mockReset()
+  mockPostAnswerPaste.mockReset()
+  mockPostSubmissionShare.mockReset()
+  mockRevokeSubmissionShare.mockReset()
+  mockUploadFiles.mockReset().mockResolvedValue([])
+  mockCourse.chapter_locking_enabled = false
+  mockCourse.chapters_open_by_points = false
   mockFetch.mockClear()
   global.fetch = mockFetch as unknown as typeof fetch
   jest.mocked(announce).mockClear()
@@ -589,6 +622,59 @@ describe("ExerciseBlock try again", () => {
     })
     expectSubmittable()
   })
+
+  it("opens the answer view from a freshly fetched exercise, whose file links have not expired", async () => {
+    await renderExerciseBlock(
+      makeExercise([
+        makeTask("task-1", 0, makeStoredSubmission("sub-1", "task-1", { a: "cached" })),
+      ]),
+    )
+    const tryAgain = await screen.findByRole("button", { name: "try-again" })
+    mockFetchExercise.mockResolvedValue(
+      makeExercise([
+        makeTask("task-1", 0, makeStoredSubmission("sub-1", "task-1", { a: "fresh" })),
+      ]),
+    )
+
+    fireEvent.click(tryAgain)
+
+    await waitFor(() =>
+      expect(iframeOf("task-1").postThisStateToIFrame.view_type).toBe("answer-exercise"),
+    )
+    expect(iframeOf("task-1").postThisStateToIFrame.data).toMatchObject({
+      previous_submission: { a: "fresh" },
+    })
+  })
+
+  it("keeps Try again disabled until a pending grading arrives", async () => {
+    const submission = makeStoredSubmission("sub-1", "task-1", { a: 1 })
+    const pendingTask = {
+      ...makeTask("task-1", 0, submission),
+      previous_submission_grading: { id: "grading-1", grading_progress: "Pending" },
+    } as unknown as CourseMaterialExerciseTask
+    await renderExerciseBlock(makeExercise([pendingTask]))
+    const tryAgain = await screen.findByRole("button", { name: "try-again" })
+    expect(tryAgain).toBeDisabled()
+
+    const refetch = createDeferred<CourseMaterialExercise>()
+    mockFetchExercise.mockReturnValueOnce(refetch.promise)
+    await act(async () => {
+      void queryClient.refetchQueries({ queryKey: ["exercise", EXERCISE_ID] })
+      await flushQueryNotifications()
+    })
+    await act(async () => {
+      refetch.resolve(
+        makeExercise([
+          {
+            ...pendingTask,
+            previous_submission_grading: { id: "grading-1", grading_progress: "FullyGraded" },
+          } as unknown as CourseMaterialExerciseTask,
+        ]),
+      )
+      await flushQueryNotifications()
+    })
+    await waitFor(() => expect(screen.getByRole("button", { name: "try-again" })).toBeEnabled())
+  })
 })
 
 describe("ExerciseBlock iframe failure reporting", () => {
@@ -695,5 +781,260 @@ describe("ExerciseBlock iframe failure reporting", () => {
       message: "Exercise iframe requested a reload (survey)",
       details: { failure: "reload-requested", stage: "port-sent", elapsed_ms: 900 },
     })
+  })
+})
+
+const lockedChapterExercise = () =>
+  makeExercise([makeTask("task-1", 0)], {
+    exercise: {
+      ...makeExercise([]).exercise,
+      chapter_id: "chapter-2",
+    },
+  })
+
+// A closed chapter renders no iframes, so `renderExerciseBlock` would wait for them in vain.
+const renderLocked = () => {
+  mockFetchExercise.mockResolvedValue(lockedChapterExercise())
+  render(<ExerciseBlockUnderTest />)
+}
+
+const lockStatus = (status: string, lockedByTeacher: boolean) => ({
+  chapter_id: "chapter-2",
+  status,
+  locked_by_teacher: lockedByTeacher,
+})
+
+describe("ExerciseBlock in a closed chapter", () => {
+  it("says what opens a chapter that opens by points", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockCourse.chapters_open_by_points = true
+    mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
+    renderLocked()
+
+    expect(await screen.findByText("chapter-not-open-yet-get-points")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "submit-button" })).not.toBeInTheDocument()
+  })
+
+  it("keeps the lock-to-continue wording when chapters are marked as done", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockFetchLocks.mockResolvedValue([lockStatus("not_unlocked_yet", false)])
+    renderLocked()
+
+    expect(await screen.findByText("chapter-locked-complete-previous")).toBeInTheDocument()
+  })
+
+  it("says the teacher closed the chapter", async () => {
+    mockCourse.chapter_locking_enabled = true
+    mockCourse.chapters_open_by_points = true
+    mockFetchLocks.mockResolvedValue([lockStatus("completed_and_locked", true)])
+    renderLocked()
+
+    expect(await screen.findByText("chapter-closed-by-teacher")).toBeInTheDocument()
+  })
+})
+
+describe("ExerciseBlock after grading", () => {
+  it("refetches the course progress, which can have opened chapters", async () => {
+    const progressKey = [{ _id: "getCourseMaterialUserCourseProgress" }]
+    queryClient.setQueryData(progressKey, [])
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    const submission = makeStoredSubmission("sub-1", "task-1", { a: 1 })
+    mockPostSubmission.mockResolvedValue({
+      exercise_status: { score_given: 1, reviewing_stage: "NotStarted" },
+      exercise_task_submission_results: [
+        {
+          submission,
+          grading: null,
+          model_solution_spec: null,
+          exercise_task_exercise_service_slug: "survey",
+        },
+      ],
+      user_course_instance_exercise_service_variables: [],
+    } as unknown as StudentExerciseSlideSubmissionResult)
+    mockFetchExercise.mockResolvedValue(makeExercise([makeTask("task-1", 0, submission)]))
+    expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(false)
+
+    fireEvent.click(submitButton())
+
+    await waitFor(() => expect(queryClient.getQueryState(progressKey)?.isInvalidated).toBe(true))
+  })
+})
+
+/** Sends `message` from the task's iframe and returns what the host answered on the port. */
+const sendFromIframe = async (taskId: string, message: object): Promise<unknown> => {
+  const postMessage = jest.fn()
+  await act(async () => {
+    await iframeOf(taskId).onMessageFromIframe(message, { postMessage } as unknown as MessagePort)
+  })
+  return postMessage.mock.calls[0]?.[0]
+}
+
+const PASTE_LINK = {
+  paste_url: "http://project-331.local/shared-submissions/share-1",
+  share_id: "share-1",
+}
+
+describe("ExerciseBlock pastes", () => {
+  it("pastes the slide's latest answers, invalid ones and files included, and replies with the link", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0), makeTask("task-2", 1)]))
+    reportConnection("task-1", "connected")
+    await act(async () => {
+      await iframeOf("task-1").onMessageFromIframe(
+        { message: "current-state", data: null, files: ["upload-1"], valid: false },
+        {} as unknown as MessagePort,
+      )
+    })
+    await reportAnswer("task-2", { data: { b: 2 }, valid: true })
+    mockPostAnswerPaste.mockResolvedValue(PASTE_LINK)
+
+    const reply = await sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+
+    expect(mockPostAnswerPaste).toHaveBeenCalledWith({
+      path: { exercise_id: EXERCISE_ID },
+      body: {
+        exercise_slide_id: "slide-1",
+        exercise_task_submissions: [
+          {
+            exercise_task_id: "task-1",
+            answer_kind: "file",
+            data_json: null,
+            data_files: ["upload-1"],
+          },
+          { exercise_task_id: "task-2", answer_kind: "json", data_json: { b: 2 } },
+        ],
+      },
+    })
+    expect(reply).toEqual({
+      message: "paste-result",
+      requestId: "r-1",
+      success: true,
+      url: PASTE_LINK.paste_url,
+      pasteId: PASTE_LINK.share_id,
+    })
+  })
+
+  it("shares the submission on screen rather than copying it", async () => {
+    await renderExerciseBlock(withSubmission("submission-1"))
+    mockPostSubmissionShare.mockResolvedValue(PASTE_LINK)
+
+    const reply = await sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+
+    expect(mockPostAnswerPaste).not.toHaveBeenCalled()
+    expect(mockPostSubmissionShare).toHaveBeenCalledWith({
+      path: {
+        exercise_id: EXERCISE_ID,
+        exercise_slide_submission_id: "slide-submission-of-submission-1",
+      },
+    })
+    expect(reply).toMatchObject({ success: true, pasteId: PASTE_LINK.share_id })
+  })
+
+  it("shares the submission the refetch put on screen, not the one this tab sent", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    mockPostSubmission.mockResolvedValue({
+      exercise_status: { score_given: 0, reviewing_stage: "NotStarted" },
+      exercise_task_submission_results: [
+        {
+          submission: makeStoredSubmission("sent-here", "task-1", { a: 1 }),
+          grading: null,
+          model_solution_spec: null,
+          exercise_task_exercise_service_slug: "survey",
+        },
+      ],
+      user_course_instance_exercise_service_variables: [],
+    } as unknown as StudentExerciseSlideSubmissionResult)
+    const otherTabsExercise = makeExercise([
+      makeTask("task-1", 0, makeStoredSubmission("sent-elsewhere", "task-1", { a: 2 })),
+    ])
+    mockFetchExercise.mockResolvedValue(otherTabsExercise)
+    fireEvent.click(submitButton())
+    await waitFor(() =>
+      expect(iframeOf("task-1").postThisStateToIFrame).toMatchObject({
+        view_type: "view-submission",
+        data: { user_answer: { a: 2 } },
+      }),
+    )
+    mockPostSubmissionShare.mockResolvedValue(PASTE_LINK)
+
+    await sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+
+    expect(mockPostSubmissionShare).toHaveBeenCalledWith({
+      path: {
+        exercise_id: EXERCISE_ID,
+        exercise_slide_submission_id: "slide-submission-of-sent-elsewhere",
+      },
+    })
+  })
+
+  it("refuses a paste it did not offer, without asking the server", async () => {
+    mockFetchExercise.mockResolvedValue(makeExercise([makeTask("task-1", 0)]))
+    render(<ExerciseBlockUnderTest signedIn={false} />)
+    await waitFor(() => expect(mockIframeProps.get("task-1")).toBeDefined())
+
+    const reply = await sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+
+    expect(mockPostAnswerPaste).not.toHaveBeenCalled()
+    expect(reply).toEqual({
+      message: "paste-result",
+      requestId: "r-1",
+      success: false,
+      error: "paste-not-available",
+    })
+  })
+
+  it("passes on a refusal in the student's language with when to try again", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    mockPostAnswerPaste.mockRejectedValue(
+      new AppApiError({
+        kind: "api",
+        status: 429,
+        messageKey: "paste_rate_limited",
+        retryAfterSeconds: 30,
+        userMessage: "Too many pastes of this exercise; try again later.",
+      }),
+    )
+
+    const reply = (await sendFromIframe("task-1", {
+      message: "create-paste",
+      requestId: "r-1",
+    })) as { success: boolean; error: string; retryAfterSeconds?: number }
+
+    expect(reply.success).toBe(false)
+    expect(reply.error).toContain("paste_rate_limited")
+    expect(reply.error).not.toContain("try again later")
+    expect(reply.retryAfterSeconds).toBe(30)
+  })
+
+  it("removes a link it made when the iframe asks", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    mockRevokeSubmissionShare.mockResolvedValue(true)
+
+    const reply = await sendFromIframe("task-1", {
+      message: "remove-paste",
+      requestId: "r-2",
+      pasteId: "share-1",
+    })
+
+    expect(mockRevokeSubmissionShare).toHaveBeenCalledWith({ path: { token: "share-1" } })
+    expect(reply).toEqual({ message: "remove-paste-result", requestId: "r-2", success: true })
+  })
+
+  it("uploads files for a paste once the deadline has passed", async () => {
+    await renderExerciseBlock(
+      makeExercise([makeTask("task-1", 0)], {
+        exercise: {
+          ...makeExercise([]).exercise,
+          deadline: "2020-01-01T00:00:00Z",
+        },
+      } as Partial<CourseMaterialExercise>),
+    )
+    const file = new File(["fn main() {}"], "main.rs")
+
+    await sendFromIframe("task-1", { message: "file-upload", requestId: "u-1", files: [file] })
+
+    expect(mockUploadFiles).toHaveBeenCalledWith("task-1", [file], true)
   })
 })

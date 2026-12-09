@@ -116,7 +116,8 @@ pub struct AdminCreditRegistrationRow {
     pub sisu_person_id: Option<String>,
     /// The code submitted, frozen with `student_number`.
     pub uh_course_code: Option<String>,
-    /// The module's or mooc.fi target's code now; differs from `uh_course_code` after a later edit.
+    /// The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later
+    /// edit.
     pub current_uh_course_code: Option<String>,
     pub selected_enrolment_id: Option<String>,
     pub grade_scale_id: Option<String>,
@@ -438,7 +439,7 @@ pub struct AdminBulkTransitionResult {
 pub struct AdminRequeueRetryablePayload {
     pub course_id: Option<Uuid>,
     pub external_credit_target_id: Option<Uuid>,
-    /// A course module, or a mooc.fi target.
+    /// A course module, or a mooc.fi code.
     pub course_module_id: Option<Uuid>,
     pub reason: String,
 }
@@ -457,7 +458,7 @@ pub struct ListCreditRegistrationsQuery {
     error_code: Option<Vec<CreditRegistrationErrorCode>>,
     /// A course or a mooc.fi target.
     course_id: Option<Uuid>,
-    /// A module or a mooc.fi target.
+    /// A module or a mooc.fi code.
     course_module_id: Option<Uuid>,
     user_id: Option<Uuid>,
     student_number: Option<SecretString>,
@@ -477,7 +478,7 @@ pub struct ListCreditRegistrationsQuery {
 GET `/api/v0/main-frontend/credit-registration-admin/registrations` - A page of the ledger, filtered
 and sorted.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/registrations",
@@ -489,7 +490,7 @@ and sorted.
         ("state" = Option<Vec<CreditRegistrationState>>, Query, description = "Ledger states; repeat the parameter for several"),
         ("error_code" = Option<Vec<CreditRegistrationErrorCode>>, Query, description = "Error codes; repeat the parameter for several"),
         ("course_id" = Option<Uuid>, Query, description = "Course or mooc.fi target filter"),
-        ("course_module_id" = Option<Uuid>, Query, description = "Course module or mooc.fi target filter"),
+        ("course_module_id" = Option<Uuid>, Query, description = "Course module or mooc.fi code filter"),
         ("user_id" = Option<Uuid>, Query, description = "Student filter"),
         ("student_number" = Option<String>, Query, description = "Exact student number, frozen on the row or linked to the account"),
         ("step" = Option<Vec<TimelineStep>>, Query, description = "Timeline steps; repeat the parameter for several. A row waiting for a student number matches only if it completed since account linking began, as the overview counts it"),
@@ -602,7 +603,7 @@ GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regis
 row with its timeline, the calls that timeline refers to, the other attempts for the same completion,
 the actions taken on it and its linking mails.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     get,
     path = "/registrations/{credit_registration_id}",
@@ -850,7 +851,7 @@ re-importing could put a second attainment on a real transcript. Even here, a ro
 while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
 `submission_pending`). The row's `hand_actions` says in advance what this refuses.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     post,
     path = "/registrations/{credit_registration_id}/transition",
@@ -946,7 +947,7 @@ here would put a second attainment on every one of them. Those rows are reported
 be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
 (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/registrations/bulk-transition",
@@ -1059,7 +1060,7 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/requeue-retr
 The button pressed once the study registry says an outage is over. Touches nothing but
 `next_attempt_at`: the rows are already where the pipeline wants them, they are merely waiting.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/registrations/requeue-retryable",

@@ -1,3 +1,5 @@
+import { htmlToPlainText } from "@/shared-module/common/utils/dom"
+
 export interface ParagraphAiSource {
   originalHtml: string
   originalText: string
@@ -13,10 +15,8 @@ export const extractPlainTextFromHtml = (html: string): string => {
     return ""
   }
 
-  if (typeof window !== "undefined" && typeof document !== "undefined") {
-    const element = document.createElement("div")
-    element.innerHTML = html
-    return element.textContent || element.innerText || ""
+  if (typeof DOMParser !== "undefined") {
+    return htmlToPlainText(html)
   }
 
   return html.replaceAll(/<[^>]+>/g, "")

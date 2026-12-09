@@ -7,7 +7,7 @@ use utoipa::ToSchema;
 use super::{ContentEntity, ContentEntityType, EntityKey};
 use crate::{
     course_modules::{self, CompletionPolicy, CreditRegistrationRoute, ExamRequirement},
-    courses::CourseAiPolicy,
+    courses::{ChapterUnlockRule, CourseAiPolicy},
     pages::{
         CmsPageExercise, CmsPageExerciseSlide, CmsPageExerciseTask, CmsPageUpdate,
         fork_peer_or_self_review_config,
@@ -211,6 +211,10 @@ pub struct ChapterSnapshot {
     pub opens_at: Option<DateTime<Utc>>,
     pub deadline: Option<DateTime<Utc>>,
     pub chapter_image_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_points_percentage_override: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completion_points_percentage_override: Option<i32>,
 }
 
 impl ChapterSnapshot {
@@ -227,6 +231,8 @@ impl ChapterSnapshot {
             opens_at: None,
             deadline: None,
             chapter_image_path: None,
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         }
     }
 }
@@ -248,6 +254,8 @@ pub struct ModuleSnapshot {
     pub ects_credits: Option<f32>,
     pub completion_registration_link_override: Option<String>,
     pub credit_registration_route: CreditRegistrationRoute,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter_unlock_points_percentage: Option<i32>,
 }
 
 impl ModuleSnapshot {
@@ -263,6 +271,7 @@ impl ModuleSnapshot {
             name: None,
             order_number: 0,
             certification_enabled: false,
+            chapter_unlock_points_percentage: None,
             ..self.clone()
         }
     }
@@ -292,6 +301,8 @@ pub struct CourseSettingsSnapshot {
     pub closed_additional_message: Option<String>,
     pub closed_course_successor_id: Option<Uuid>,
     pub chapter_locking_enabled: bool,
+    #[serde(default, skip_serializing_if = "ChapterUnlockRule::is_default")]
+    pub chapter_unlock_rule: ChapterUnlockRule,
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
     pub base_module_completion_requires_n_submodule_completions: i32,
@@ -484,5 +495,104 @@ impl From<ReferenceSnapshot> for EntitySnapshot {
 impl From<CourseDefaultReviewConfigSnapshot> for EntitySnapshot {
     fn from(snapshot: CourseDefaultReviewConfigSnapshot) -> Self {
         Self::CourseDefaultReviewConfig(snapshot)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::course_modules::{ChapterRequirements, CompletionRequirements};
+
+    fn uuid(n: u128) -> Uuid {
+        Uuid::from_u128(n)
+    }
+
+    // Stored snapshots are compared by digest, so optional fields at their defaults must stay out
+    // of the JSON.
+
+    #[test]
+    fn overall_module_serialises_without_new_keys() {
+        let module = ModuleSnapshot {
+            name: Some("Module".to_string()),
+            order_number: 1,
+            completion_policy: CompletionPolicy::ByRequirements(CompletionRequirements {
+                course_module_id: uuid(1),
+                number_of_exercises_attempted_treshold: Some(3),
+                number_of_points_treshold: None,
+                per_chapter: None,
+            }),
+            ..ModuleSnapshot::new(uuid(1), uuid(2))
+        };
+        let json = r#"{"id":"00000000-0000-0000-0000-000000000001","course_id":"00000000-0000-0000-0000-000000000002","name":"Module","order_number":1,"completion_policy":{"method":"by_requirements","course_module_id":"00000000-0000-0000-0000-000000000001","number_of_exercises_attempted_treshold":3,"number_of_points_treshold":null},"exam_requirement":"none","exam_location_description":null,"certification_enabled":false,"uh_course_code":null,"ects_credits":null,"completion_registration_link_override":null,"credit_registration_route":"platform"}"#;
+        assert_eq!(serde_json::to_string(&module).unwrap(), json);
+        assert_eq!(
+            serde_json::from_str::<ModuleSnapshot>(json).unwrap(),
+            module
+        );
+    }
+
+    #[test]
+    fn per_chapter_module_round_trips() {
+        let module = ModuleSnapshot {
+            completion_policy: CompletionPolicy::ByExam(CompletionRequirements {
+                course_module_id: uuid(1),
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: None,
+                per_chapter: Some(ChapterRequirements {
+                    points_percentage: Some(25),
+                    exercises_attempted_percentage: None,
+                }),
+            }),
+            chapter_unlock_points_percentage: Some(50),
+            ..ModuleSnapshot::new(uuid(1), uuid(2))
+        };
+        let json = serde_json::to_string(&module).unwrap();
+        assert_eq!(
+            serde_json::from_str::<ModuleSnapshot>(&json).unwrap(),
+            module
+        );
+    }
+
+    #[test]
+    fn chapter_without_overrides_serialises_without_new_keys() {
+        let chapter = ChapterSnapshot::new(uuid(3), uuid(2), uuid(1));
+        let json = r#"{"id":"00000000-0000-0000-0000-000000000003","course_id":"00000000-0000-0000-0000-000000000002","course_module_id":"00000000-0000-0000-0000-000000000001","name":"","color":null,"chapter_number":0,"front_page_id":null,"opens_at":null,"deadline":null,"chapter_image_path":null}"#;
+        assert_eq!(serde_json::to_string(&chapter).unwrap(), json);
+        assert_eq!(
+            serde_json::from_str::<ChapterSnapshot>(json).unwrap(),
+            chapter
+        );
+    }
+
+    #[test]
+    fn default_course_settings_serialise_without_unlock_rule() {
+        let settings = CourseSettingsSnapshot {
+            course_id: uuid(2),
+            name: "Course".to_string(),
+            description: None,
+            is_draft: false,
+            is_test_mode: false,
+            is_unlisted: false,
+            can_add_chatbot: false,
+            is_joinable_by_code_only: false,
+            ask_marketing_consent: false,
+            flagged_answers_threshold: None,
+            flagged_answers_skip_manual_review_and_allow_retry: false,
+            closed_at: None,
+            closed_additional_message: None,
+            closed_course_successor_id: None,
+            chapter_locking_enabled: true,
+            chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
+            ai_policy: CourseAiPolicy::NotSet,
+            course_material_ai_instructions: None,
+            base_module_completion_requires_n_submodule_completions: 0,
+            audiences: vec![],
+        };
+        let json = r#"{"course_id":"00000000-0000-0000-0000-000000000002","name":"Course","description":null,"is_draft":false,"is_test_mode":false,"is_unlisted":false,"can_add_chatbot":false,"is_joinable_by_code_only":false,"ask_marketing_consent":false,"flagged_answers_threshold":null,"flagged_answers_skip_manual_review_and_allow_retry":false,"closed_at":null,"closed_additional_message":null,"closed_course_successor_id":null,"chapter_locking_enabled":true,"ai_policy":"NotSet","course_material_ai_instructions":null,"base_module_completion_requires_n_submodule_completions":0,"audiences":[]}"#;
+        assert_eq!(serde_json::to_string(&settings).unwrap(), json);
+        assert_eq!(
+            serde_json::from_str::<CourseSettingsSnapshot>(json).unwrap(),
+            settings
+        );
     }
 }

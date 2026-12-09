@@ -38,6 +38,7 @@ pub enum ExerciseBuilder {
         needs_peer_review: bool,
         peer_or_self_review_config: Option<CmsPeerOrSelfReviewConfig>,
         peer_or_self_review_questions: Option<Vec<CmsPeerOrSelfReviewQuestion>>,
+        teacher_reviews_answer_after_locking: bool,
     },
     /// Quizzes service exercise with JSON specification
     Quizzes {
@@ -113,6 +114,34 @@ impl ExerciseBuilder {
             needs_peer_review,
             peer_or_self_review_config,
             peer_or_self_review_questions,
+            teacher_reviews_answer_after_locking: true,
+        }
+    }
+
+    /// Turns off the teacher's review after locking on an example exercise, which a course whose
+    /// chapters need points to open refuses.
+    pub fn without_teacher_review_after_locking(self) -> Self {
+        match self {
+            Self::ExampleExercise {
+                ids,
+                assignment_blocks,
+                name,
+                options,
+                needs_peer_review,
+                peer_or_self_review_config,
+                peer_or_self_review_questions,
+                ..
+            } => Self::ExampleExercise {
+                ids,
+                assignment_blocks,
+                name,
+                options,
+                needs_peer_review,
+                peer_or_self_review_config,
+                peer_or_self_review_questions,
+                teacher_reviews_answer_after_locking: false,
+            },
+            other => other,
         }
     }
 
@@ -192,6 +221,7 @@ impl ExerciseBuilder {
                 needs_peer_review,
                 peer_or_self_review_config,
                 peer_or_self_review_questions,
+                teacher_reviews_answer_after_locking,
             } => {
                 let assignment_json = serde_json::to_value(assignment_blocks)?;
                 let (_block, mut exercise, slides, tasks) =
@@ -211,7 +241,7 @@ impl ExerciseBuilder {
                         needs_peer_review: Some(*needs_peer_review),
                         peer_or_self_review_config: peer_or_self_review_config.clone(),
                         peer_or_self_review_questions: peer_or_self_review_questions.clone(),
-                        teacher_reviews_answer_after_locking: true,
+                        teacher_reviews_answer_after_locking: *teacher_reviews_answer_after_locking,
                     });
                 exercise.use_course_default_peer_or_self_review_config =
                     *needs_peer_review && peer_or_self_review_config.is_none();
@@ -361,6 +391,7 @@ mod tests {
                 needs_peer_review: _,
                 peer_or_self_review_config: _,
                 peer_or_self_review_questions: _,
+                teacher_reviews_answer_after_locking: _,
             } => {
                 assert_eq!(name, "Test Example Exercise");
                 assert_eq!(builder_ids.exercise_id, ids.exercise_id);

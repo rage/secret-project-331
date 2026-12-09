@@ -24,7 +24,7 @@ GET `/api/v0/main-frontend/org/:slug
         (status = 200, description = "Organization", body = Organization)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all)]
 async fn get_organization_by_slug(
     pool: web::Data<PgPool>,
     organization_slug: web::Path<String>,

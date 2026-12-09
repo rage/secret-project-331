@@ -6,7 +6,7 @@ use crate::domain::authorization::{authorize_with_fetched_list_of_roles, is_perm
 use crate::prelude::*;
 
 use headless_lms_models::course_modules::{
-    CompletionMethod, CreditRegistrationRoute, ExamRequirement, is_non_blank,
+    ChapterRequirements, CompletionMethod, CreditRegistrationRoute, ExamRequirement, is_non_blank,
 };
 use headless_lms_models::library::credit_registration::StudentFacingCreditRegistrationStatus;
 use utoipa::{OpenApi, ToSchema};
@@ -39,6 +39,15 @@ pub struct CourseModuleCompletionOverview {
     pub points_threshold: Option<i32>,
     /// By requirements, the exercises attempted needed to pass; by an exam, to take the exam.
     pub exercises_attempted_threshold: Option<i32>,
+    /// Set when a module passed by requirements or an exam counts them in every chapter with
+    /// exercises, which leaves `points_threshold` and `exercises_attempted_threshold` unset. A
+    /// chapter's override replaces the points percentage.
+    pub per_chapter: Option<ChapterRequirements>,
+    /// Chapters of the module with at least one exercise, which per-chapter requirements count.
+    pub chapters_with_exercises: i64,
+    /// Percentage of a chapter's points needed to open the chapters after it, or to lock it;
+    /// `None` means no requirement. A chapter's override replaces it.
+    pub chapter_unlock_points_percentage: Option<i32>,
     pub exam_requirement: ExamRequirement,
     pub credit_registration_route: CreditRegistrationRoute,
     pub uh_course_code: Option<String>,
@@ -81,7 +90,7 @@ GET `/api/v0/main-frontend/courses/{course_id}/completion-overview`
         (status = 200, description = "How students complete the course and get its credits", body = CourseCompletionOverview)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_completion_overview(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -143,6 +152,9 @@ async fn get_completion_overview(
                 exercises_attempted_threshold: setup
                     .automatic_completion_number_of_exercises_attempted_treshold
                     .filter(|_| has_thresholds),
+                per_chapter: setup.per_chapter(),
+                chapters_with_exercises: setup.chapters_with_exercises,
+                chapter_unlock_points_percentage: setup.chapter_unlock_points_percentage,
                 exam_requirement: setup.exam_requirement,
                 credit_registration_route: setup.credit_registration_route,
                 certification_enabled: setup.certification_enabled,

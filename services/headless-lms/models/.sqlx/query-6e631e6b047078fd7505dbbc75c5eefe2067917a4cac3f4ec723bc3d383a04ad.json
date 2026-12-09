@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT id\nFROM exercise_answer_snapshots\nWHERE user_id = $1\n  AND course_id = $2\n  AND (\n    $3::uuid [] IS NULL\n    OR exercise_id = ANY($3)\n  )\n  AND deleted_at IS NULL\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_answer_snapshots",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6e631e6b047078fd7505dbbc75c5eefe2067917a4cac3f4ec723bc3d383a04ad"
+}

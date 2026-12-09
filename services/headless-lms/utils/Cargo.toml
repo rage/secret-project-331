@@ -31,15 +31,15 @@ chrono = { version = "0.4.45", features = ["serde"] }
 # A JSON serialization file format
 serde_json = "1.0.154"
 # Rust client library for Google Cloud Storage.
-google-cloud-storage = "1.21.0"
+google-cloud-storage.workspace = true
 # Authentication and signing helpers for Google Cloud Rust client libraries.
-google-cloud-auth = "1.18.0"
+google-cloud-auth.workspace = true
 # Error types shared by the Google Cloud Rust client libraries.
-google-cloud-gax = "1.15.0"
+google-cloud-gax.workspace = true
 # A library for managing temporary files and directories.
 tempfile = "3.27.0"
 # Type erasure for async trait methods
-async-trait = "0.1.92"
+async-trait.workspace = true
 # Asynchronous streams using async & await notation
 async-stream = "0.3.6"
 # Types and traits for working with bytes
@@ -75,16 +75,16 @@ anyhow = "1.0.104"
 # DEFLATE compression and decompression exposed as Read/BufRead/Write streams.
 flate2 = "1.1.10"
 # higher level HTTP client library
-reqwest = { version = "0.13.5", features = ["brotli", "gzip", "json", "http2", "rustls", "stream"] }
+reqwest.workspace = true
 # Redis driver for Rust.
-redis = { version = "1.8.1", features = ["aio", "tokio-comp", "connection-manager"] }
+redis.workspace = true
 # Secret value wrapper to avoid leaking secrets in logs and memory
 secrecy.workspace = true
 # Code-first OpenAPI schema generation for shared utility structs used in request/response models.
 utoipa.workspace = true
-# 🧰 The Rust SQL Toolkit. Only the derive macro: this crate owns no queries, but its endpoint enum
+# 🧰 The Rust SQL Toolkit. Only its derive macro is used here: this crate owns no queries, but its endpoint enum
 # is stored in a postgres enum column by the models crate.
-sqlx = { version = "0.9.0", default-features = false, features = ["derive", "postgres"] }
+sqlx.workspace = true
 
 [features]
 # Lets tests send to a plain-http mock server without `TEST_MODE`. Enable only from dev-dependencies.

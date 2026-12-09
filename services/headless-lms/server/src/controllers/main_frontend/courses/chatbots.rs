@@ -21,7 +21,7 @@ pub(crate) struct MainFrontendCourseChatbotsApiDoc;
         (status = 200, description = "Course chatbots", body = Vec<ChatbotConfiguration>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_chatbots(
     course_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -49,7 +49,7 @@ async fn get_chatbots(
         (status = 200, description = "Updated course chatbot", body = ChatbotConfiguration)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(ids = ?ids))]
 async fn set_default_chatbot(
     ids: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,
@@ -106,7 +106,7 @@ async fn set_default_chatbot(
         (status = 200, description = "Updated course chatbot", body = ChatbotConfiguration)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(ids = ?ids))]
 async fn set_non_default_chatbot(
     ids: web::Path<(Uuid, Uuid)>,
     pool: web::Data<PgPool>,

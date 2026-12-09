@@ -11,6 +11,16 @@ import type {
 
 import StudiesCourseCard from "../StudiesCourseCard"
 
+// The per-chapter rows' own data is covered in StudiesChapterProgress.a11y.test.tsx.
+jest.mock("@/hooks/course-material/useOwnCourseProgress", () => ({
+  ...jest.requireActual("@/hooks/course-material/useOwnCourseProgress"),
+  useOwnCourseProgress: () => ({ data: undefined }),
+}))
+jest.mock("@/hooks/course-material/useUserChapterLocks", () => ({
+  ...jest.requireActual("@/hooks/course-material/useUserChapterLocks"),
+  useUserChapterLocks: () => ({ data: undefined }),
+}))
+
 // t is mocked in tests/setup-jest.js to return the key verbatim, so interpolated counts are not in
 // the rendered text.
 const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCourseModule => ({
@@ -27,6 +37,8 @@ const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCours
   attempted_exercises: 6,
   attempted_exercises_required: 8,
   completion_method: "by_requirements",
+  per_chapter: null,
+  chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
   completion: null,
   ...overrides,
 })
@@ -44,6 +56,7 @@ const course = (
   is_current: false,
   hidden: false,
   current_course_instance_id: null,
+  chapter_locking_enabled: false,
   supports_credit_registration: false,
   exam_passed: null,
   modules,
@@ -316,5 +329,41 @@ describe("StudiesCourseCard", () => {
 
     expect(screen.queryByText("x-to-complete-this-course")).not.toBeInTheDocument()
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument()
+  })
+
+  it("names the chapters a per-chapter module still misses until its rows load", () => {
+    render(
+      <StudiesCourseCard
+        course={course([
+          courseModule({
+            per_chapter: { points_percentage: 25 },
+            score_required: null,
+            attempted_exercises_required: null,
+            chapter_requirement_counts: { met: 4, total: 7, unmet_chapter_numbers: [3, 5, 6] },
+          }),
+        ])}
+        registrationByCourseModuleId={noRegistrations}
+      />,
+    )
+    expect(screen.getByText("requirement-met-in-chapters")).toBeInTheDocument()
+    expect(screen.getByText("still-missing-chapters")).toBeInTheDocument()
+    expect(screen.queryByText("label-requirements-met")).not.toBeInTheDocument()
+  })
+
+  it("calls a per-chapter module met once no chapter is missing", () => {
+    render(
+      <StudiesCourseCard
+        course={course([
+          courseModule({
+            per_chapter: { points_percentage: 25 },
+            score_required: null,
+            attempted_exercises_required: null,
+            chapter_requirement_counts: { met: 7, total: 7, unmet_chapter_numbers: [] },
+          }),
+        ])}
+        registrationByCourseModuleId={noRegistrations}
+      />,
+    )
+    expect(screen.getByText("label-requirements-met")).toBeInTheDocument()
   })
 })

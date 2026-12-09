@@ -41,7 +41,9 @@ impl AzureBlobClient {
             &storage_account,
             access_key.expose_secret().to_string(),
         );
-        let blob_service_client = BlobServiceClient::new(storage_account, storage_credentials);
+        let blob_service_client = BlobServiceClient::builder(storage_account, storage_credentials)
+            .transport(crate::azure_http_client::transport_options()?)
+            .blob_service_client();
         let container_client = blob_service_client.container_client(container_name.clone());
 
         Ok(AzureBlobClient {

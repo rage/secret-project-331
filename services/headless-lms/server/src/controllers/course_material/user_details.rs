@@ -22,7 +22,7 @@ GET `/api/v0/course-material/user-details/user` - Find user details by user id
         (status = 200, description = "Authenticated user details", body = UserDetail)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 pub async fn get_user_details(
     user: AuthUser,
     pool: web::Data<PgPool>,
@@ -48,7 +48,7 @@ POST `/api/v0/course-material/user-details/update-user-info` - Updates the users
         (status = 200, description = "Updated user details", body = UserDetail)
     )
 )]
-#[instrument(skip(pool, app_conf, tmc_client))]
+#[instrument(skip_all)]
 pub async fn update_user_info(
     user: AuthUser,
     pool: web::Data<PgPool>,

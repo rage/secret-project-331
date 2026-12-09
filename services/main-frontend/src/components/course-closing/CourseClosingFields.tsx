@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import {
   DateTimeLocalField,
   Infobox,
+  LIST_SEPARATOR,
   nullIfEmpty,
   Select,
   Switch,
@@ -39,7 +40,6 @@ interface CourseClosingFieldsProps {
 }
 
 const NO_SUCCESSOR_VALUE = ""
-const SECONDARY_SEPARATOR = " · "
 const WARNING_TONE = "warning"
 
 const containerStyles = css`
@@ -99,7 +99,7 @@ const CourseClosingFields: React.FC<CourseClosingFieldsProps> = ({
         candidate.languageCode,
         candidate.slug,
         ...(groupByOrganization ? [candidate.organizationName] : []),
-      ].join(SECONDARY_SEPARATOR)
+      ].join(LIST_SEPARATOR)
       const marker = candidate.isDraft
         ? t("draft")
         : candidate.isUnlisted

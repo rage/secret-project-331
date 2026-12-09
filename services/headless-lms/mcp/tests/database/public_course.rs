@@ -10,7 +10,7 @@ use headless_lms_utils::course_url::{build_course_url, course_page_url};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::fixture::{Fixture, TestExercise};
+use crate::fixture::{Fixture, TestExercise, refusal};
 
 impl Fixture {
     /// The course site URL of the fixture's course, with `path` appended.
@@ -90,14 +90,6 @@ impl Fixture {
 fn succeeded(result: &Value) -> &Value {
     assert_eq!(result["isError"], json!(false), "{result}");
     &result["structuredContent"]
-}
-
-fn refusal(result: &Value) -> String {
-    assert_eq!(result["isError"], json!(true), "{result}");
-    result["structuredContent"]["error"]["message"]
-        .as_str()
-        .unwrap()
-        .to_string()
 }
 
 #[tokio::test]
@@ -357,6 +349,8 @@ async fn outline_continuations_carry_only_further_chapters() {
             opens_at: None,
             deadline: None,
             course_module_id: None,
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
     )
     .await

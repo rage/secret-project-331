@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE exercise_repositories\nSET status = CASE\n    WHEN sync_requested_at > sync_started_at THEN 'pending'\n    ELSE 'success'\n  END::exercise_repository_status,\n  sync_started_at = NULL,\n  sync_attempts = 0,\n  error_message = NULL,\n  refresh_all_specs = refresh_all_specs\n  AND sync_requested_at > sync_started_at,\n  last_synced_at = now(),\n  last_sync_report = $3\nWHERE id = $1\n  AND sync_started_at = $2\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "95f7265cb52556c55ed7bd38c3e093a50d35ea261fff0912389bf6471b51e3d3"
+}

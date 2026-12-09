@@ -65,9 +65,7 @@ fn submission_list_items_interleave_ungraded_snapshots_newest_first() {
         course_id: Uuid::nil(),
         exercise_id: Uuid::nil(),
         exercise_slide_id: Uuid::nil(),
-        exercise_task_id: Uuid::nil(),
         purpose,
-        data_json: None,
     };
     let paste = snapshot(SnapshotPurpose::Paste, now);
     let backup = snapshot(SnapshotPurpose::Backup, now - chrono::Duration::minutes(2));
@@ -328,9 +326,10 @@ fn not_enrolled_submit_error_maps_to_422_not_enrolled() {
     use futures_util::FutureExt;
 
     let err = controller_err!(
-        BadRequestWithReason(BadRequestReason::NotEnrolled),
+        BadRequest,
         "User is not enrolled to this exercise's course".to_string()
-    );
+    )
+    .with_message_key(MessageKey::NotEnrolled);
     let response = err.error_response();
     assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 

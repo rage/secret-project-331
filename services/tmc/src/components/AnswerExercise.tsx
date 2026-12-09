@@ -1,53 +1,60 @@
 import React from "react"
 
-import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
-import type { RunResult } from "@/tmc/cli"
-import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
-import type { ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
+import type { BrowserTestOutcome, SendGateStatus } from "@/util/sendGate"
+import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
 import AnswerBrowserExercise from "./AnswerBrowserExercise"
 import AnswerEditorExercise from "./AnswerEditorExercise"
+import type { PasteHelpProps } from "./PasteHelp"
 
 interface Props {
   publicSpec: PublicSpec
   /** The browser editor's files; ignored by an editor-mode exercise. */
   files: ExerciseFile[]
-  /** Called with the edited files; omit to keep the editor read-only. */
-  onFilesChange?: ((files: ExerciseFile[]) => void) | undefined
-  testRequestResponse: RunResult | null
-  sendFileUploadMessage: (file: File) => void
-  fileUploadResponse: UploadResultMessage | null
-  grading?: ExerciseTaskGradingResult | null
+  /** What the browser editor's Reset restores, null for no Reset. */
+  startingFiles: ExerciseFile[] | null
+  onFilesChange: (files: ExerciseFile[]) => void
+  sendGate: SendGateStatus
+  isSubmitAvailable: boolean
+  onTestRunFinished: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
+  onAllowSendingAnyway: (files: ExerciseFile[]) => void
+  onActivityChange: (activity: AnswerActivity | null) => void
+  focusFirstInvalidRequest: number
+  /** Null when the host cannot make pastes. */
+  pasteHelp: PasteHelpProps | null
 }
 
 const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
   publicSpec,
   files,
+  startingFiles,
   onFilesChange,
-  testRequestResponse,
-  sendFileUploadMessage,
-  fileUploadResponse,
-  grading,
+  sendGate,
+  isSubmitAvailable,
+  onTestRunFinished,
+  onAllowSendingAnyway,
+  onActivityChange,
+  focusFirstInvalidRequest,
+  pasteHelp,
 }) => {
   if (publicSpec.type === "browser") {
     return (
       <AnswerBrowserExercise
         publicSpec={publicSpec}
         initialState={files}
-        testRequestResponse={testRequestResponse}
+        startingFiles={startingFiles}
         onFilesChange={onFilesChange}
-        grading={grading}
-        readOnly={onFilesChange === undefined || (grading !== null && grading !== undefined)}
+        sendGate={sendGate}
+        isSubmitAvailable={isSubmitAvailable}
+        onTestRunFinished={onTestRunFinished}
+        onAllowSendingAnyway={onAllowSendingAnyway}
+        onActivityChange={onActivityChange}
+        focusTestButtonRequest={focusFirstInvalidRequest}
+        pasteHelp={pasteHelp}
       />
     )
   }
-  return (
-    <AnswerEditorExercise
-      publicSpec={publicSpec}
-      sendFileUploadMessage={sendFileUploadMessage}
-      fileUploadResponse={fileUploadResponse}
-    />
-  )
+  return <AnswerEditorExercise />
 }
 
 export default AnswerExercise

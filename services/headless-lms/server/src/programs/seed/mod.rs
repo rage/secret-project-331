@@ -33,7 +33,7 @@ use crate::{
 
 use futures::try_join;
 
-use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
 use headless_lms_utils::futures::run_parallelly;
 use sqlx::{Pool, Postgres, migrate::MigrateDatabase, postgres::PgPoolOptions};
 use tracing::info;
@@ -42,7 +42,7 @@ pub async fn main() -> anyhow::Result<()> {
     let base_url = ProgramConfig::required("BASE_URL")?;
     let db_pool = setup_seed_environment().await?;
     let app_config = ApplicationConfiguration::mock_conf()?;
-    let jwt_password = secrecy::SecretString::new(ProgramConfig::required("JWT_PASSWORD")?.into());
+    let jwt_password = key_secret_from_env("JWT_PASSWORD")?;
     let jwt_key = Arc::new(JwtKey::new(&jwt_password).expect("Failed to create JwtKey"));
 
     // Initialize the global spec fetcher before any seeding
@@ -64,7 +64,7 @@ pub async fn main() -> anyhow::Result<()> {
     // Not run parallely because waits another future that is not send.
     let seed_file_storage_result = seed_file_storage::seed_file_storage().await?;
 
-    let (uh_cs_organization_result, _uh_mathstat_organization_id, _no_users_organization_id) = try_join!(
+    let (uh_cs_organization_result, uh_mathstat_organization_id, _no_users_organization_id) = try_join!(
         run_parallelly(seed_organizations::uh_cs::seed_organization_uh_cs(
             db_pool.clone(),
             app_config.clone(),
@@ -121,7 +121,10 @@ pub async fn main() -> anyhow::Result<()> {
         run_parallelly(seed_oauth_clients(db_pool.clone())),
         run_parallelly(seed_course_designer_plans::seed_course_designer_plans(
             db_pool.clone(),
-            seed_users_result
+            app_config.clone(),
+            seed_users_result,
+            // Not uh-cs: its course list is screenshot-tested.
+            uh_mathstat_organization_id
         )),
         run_parallelly(
             seed_courses::seed_language_versions::seed_language_version_sets(

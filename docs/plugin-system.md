@@ -91,23 +91,27 @@ Communication between the parent page and the IFrame is restricted to specific m
 
 #### Message Summary
 
-| Message                        | From   | To     | Description                                                                                                                                                                                                                                                  |
-| ------------------------------ | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `set-state`                    | Parent | IFrame | Sets the view and state of the IFrame. The IFrame discards its own state and switches to the specified view. After the parent reloads an `answer-exercise` IFrame, it may carry `answer_draft`, the last answer the IFrame reported, for restoring the form. |
-| `current-state`                | IFrame | Parent | Informs the parent that the IFrame's state has changed. Includes data, an optional `files` list of host file ids, and validity status. See below.                                                                                                            |
-| `height-changed`               | IFrame | Parent | Notifies the parent that the content height has changed, allowing the parent to resize the IFrame.                                                                                                                                                           |
-| `set-language`                 | Parent | IFrame | Informs the IFrame of the user's preferred language using IETF BCP 47 language tags.                                                                                                                                                                         |
-| `open-link`                    | Iframe | Parent | The IFrame asks the parent to open a link in a new browser tab. The parent confirms with the user first. See below.                                                                                                                                          |
-| `download-file`                | Iframe | Parent | The IFrame asks the parent to download a file for the user. Carries the `url` and an optional suggested `filename`. The parent confirms with the user first. See below.                                                                                      |
-| `request-iframe-reload`        | Iframe | Parent | The IFrame encountered a serious client-side problem (for example, a failed chunk load) and asks the parent to reload it.                                                                                                                                    |
-| `file-upload`                  | Iframe | Parent | The IFrame asks the parent to upload files on its behalf (plugins never store data themselves). Carries a `requestId` and an ordered `File[]`; it never sends file ids. See below.                                                                           |
-| `upload-result`                | Parent | IFrame | The parent's reply to `file-upload`, echoing the `requestId`; on success carries ordered `{ id, url }[]` entries whose `id` is the host's own file id, on failure an error.                                                                                  |
-| `open-dialog`                  | Iframe | Parent | The IFrame asks the parent to show a confirm/warning dialog and awaits the choice. Carries a `requestId` echoed back in `dialog-response`.                                                                                                                   |
-| `dialog-response`              | Parent | IFrame | The parent's reply to `open-dialog` (whether the user confirmed), correlated by `requestId`.                                                                                                                                                                 |
-| `focus-first-invalid`          | Parent | IFrame | Optional. Asks the IFrame to scroll to and focus its first unanswered required item, after the student tried to submit an invalid answer.                                                                                                                    |
-| `request-repository-exercises` | Iframe | Parent | Programming-exercise (TMC) extension: the IFrame requests the list of repository exercises.                                                                                                                                                                  |
-| `repository-exercises`         | Parent | Iframe | Programming-exercise (TMC) extension: the parent's reply, carrying the list of repository exercises.                                                                                                                                                         |
-| `test-results`                 | Parent | IFrame | Programming-exercise (TMC) extension: delivers test-run results to the IFrame.                                                                                                                                                                               |
+| Message                        | From   | To     | Description                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------ | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `set-state`                    | Parent | IFrame | Sets the view and state of the IFrame. The IFrame discards its own state and switches to the specified view. After the parent reloads an `answer-exercise` IFrame, it may carry `answer_draft`, the last answer the IFrame reported, for restoring the form.                                                                                      |
+| `current-state`                | IFrame | Parent | Informs the parent that the IFrame's state has changed. Includes data, an optional `files` list of host file ids, and validity status. See below.                                                                                                                                                                                                 |
+| `height-changed`               | IFrame | Parent | Notifies the parent that the content height has changed, allowing the parent to resize the IFrame.                                                                                                                                                                                                                                                |
+| `set-language`                 | Parent | IFrame | Informs the IFrame of the user's preferred language using IETF BCP 47 language tags.                                                                                                                                                                                                                                                              |
+| `open-link`                    | Iframe | Parent | The IFrame asks the parent to open a link in a new browser tab. The parent confirms with the user first. See below.                                                                                                                                                                                                                               |
+| `download-file`                | Iframe | Parent | The IFrame asks the parent to download a file for the user. Carries the `url` and an optional suggested `filename`. The parent confirms with the user first. See below.                                                                                                                                                                           |
+| `request-iframe-reload`        | Iframe | Parent | The IFrame encountered a serious client-side problem (for example, a failed chunk load) and asks the parent to reload it.                                                                                                                                                                                                                         |
+| `file-upload`                  | Iframe | Parent | The IFrame asks the parent to upload files on its behalf (plugins never store data themselves). Carries a `requestId` and an ordered `File[]`; it never sends file ids. See below.                                                                                                                                                                |
+| `upload-result`                | Parent | IFrame | The parent's reply to `file-upload`, echoing the `requestId`; on success carries ordered `{ id, url }[]` entries whose `id` is the host's own file id, on failure an error.                                                                                                                                                                       |
+| `open-dialog`                  | Iframe | Parent | The IFrame asks the parent to show a confirm/warning dialog and awaits the choice. Carries a `requestId` echoed back in `dialog-response`.                                                                                                                                                                                                        |
+| `dialog-response`              | Parent | IFrame | The parent's reply to `open-dialog` (whether the user confirmed), correlated by `requestId`.                                                                                                                                                                                                                                                      |
+| `create-paste`                 | Iframe | Parent | The IFrame asks for a link the student can share to get help. From `answer-exercise` the parent pastes the answers it last got in `current-state` for every task on the slide, whatever their shape and validity; from `view-submission` it shares the submission shown. Only sent when the state said `can_create_paste`. Carries a `requestId`. |
+| `paste-result`                 | Parent | IFrame | The parent's reply to `create-paste`, correlated by `requestId`: the link and a `pasteId`, or an already localized error, with `retryAfterSeconds` when waiting helps.                                                                                                                                                                            |
+| `remove-paste`                 | Iframe | Parent | The IFrame asks the parent to remove a link from `paste-result`, named by its `pasteId`, so it no longer opens. Carries a `requestId`.                                                                                                                                                                                                            |
+| `remove-paste-result`          | Parent | IFrame | The parent's reply to `remove-paste`, correlated by `requestId`: success, or an already localized error.                                                                                                                                                                                                                                          |
+| `focus-first-invalid`          | Parent | IFrame | Optional. Asks the IFrame to scroll to and focus its first unanswered required item, after the student tried to submit an invalid answer.                                                                                                                                                                                                         |
+| `request-repository-exercises` | Iframe | Parent | Programming-exercise (TMC) extension: the IFrame requests the list of repository exercises.                                                                                                                                                                                                                                                       |
+| `repository-exercises`         | Parent | Iframe | Programming-exercise (TMC) extension: the parent's reply, carrying the list of repository exercises.                                                                                                                                                                                                                                              |
+| `test-results`                 | Parent | IFrame | Programming-exercise (TMC) extension: delivers test-run results to the IFrame.                                                                                                                                                                                                                                                                    |
 
 > **File uploads.** Plugins do not store files themselves, the host does. To let a student attach
 > files, the IFrame sends a `file-upload` message and the parent replies with an `upload-result`
@@ -152,12 +156,20 @@ Plugins must implement the following views, each serving a specific purpose. Rem
 - **Purpose**: Allows students to attempt exercises.
 - **Inputs**: `public_spec`, optional `answer` (via `set-state` message).
 - **Outputs**: `answer` (via `current-state` message).
+- **`can_create_paste`**: `true` when the parent answers `create-paste` and `remove-paste`. A plugin
+  may then offer the student a link to their answer, for example to ask for help. Any exercise type
+  can: the parent pastes whatever the plugin last reported in `current-state`, so files the answer
+  names must already be uploaded. A paste uses no try and is accepted after the deadline.
 
 #### 3. View Submission View
 
 - **Purpose**: Displays submitted answers along with feedback.
 - **Inputs**: `public_spec`, `answer`, optional `grading_feedback`, optional `model_solution_spec` (via `set-state` message).
+  `grading` may be `null`: the submission is not graded yet, or the parent does not show its
+  grading, as in an exam whose results are not out.
 - **Outputs**: None (read-only).
+- **`can_create_paste`**: as in Answer Exercise, but `create-paste` shares the submission shown
+  instead of copying it.
 
 ### Data Types for User Interfaces
 
@@ -250,6 +262,18 @@ The backend communicates with the plugin via REST to grade answers and generate 
 > request and expires — fetch it while grading, never store it. `submission_data` still carries
 > whatever metadata the plugin put in the answer, and may be absent when the files are the whole
 > answer.
+
+#### 6. Private Spec Schema Endpoint (optional)
+
+- **Method**: GET
+- **Purpose**: Serves the JSON Schema of the plugin's private spec, so AI agents can validate a
+  private spec they write before staging it.
+- **Declared by**: `private_spec_schema_endpoint_path` in service info.
+- **Outputs**: `{ "schema": <JSON Schema>, "examples"?: [...], "notes"?: "..." }`. `examples` are
+  valid private specs to imitate; `notes` holds constraints the schema cannot express.
+
+A plugin that omits the path, or answers 404, simply has no schema: the host treats both as "no
+schema" and the plugin is otherwise unaffected.
 
 ## Input and Output Types Summary
 

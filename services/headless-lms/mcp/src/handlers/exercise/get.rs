@@ -78,7 +78,6 @@ fn read_only_settings(
         "score_maximum": exercise.score_maximum,
         "max_tries_per_slide": exercise.max_tries_per_slide,
         "limit_number_of_tries": exercise.limit_number_of_tries,
-        "teacher_reviews_answer_after_locking": exercise.teacher_reviews_answer_after_locking,
     });
     if let Some(config) = own_config {
         settings["review"] = json!({
@@ -205,9 +204,13 @@ impl ToolHandler<McpState> for GetExercise {
             "name": exercise.name,
             "page": page_id,
             "deadline": ExerciseDeadline::of(&view.staged, exercise_id),
+            "teacher_reviews_answer_after_locking": exercise.teacher_reviews_answer_after_locking,
+            "slides": exercise.slides,
             "tasks": exercise.tasks.iter().map(|task| json!({
                 "id": task.id,
+                "slide": task.slide_id,
                 "exercise_type": task.exercise_type,
+                "repository_exercise_id": task.repository_exercise_id,
                 "path": format!("/tasks/{}", task.id),
                 "specs_path": format!("/tasks/{}/specs", task.id),
             })).collect::<Vec<_>>(),

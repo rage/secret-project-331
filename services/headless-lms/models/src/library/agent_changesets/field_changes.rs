@@ -6,10 +6,10 @@ use utoipa::ToSchema;
 
 use crate::{
     course_modules::{CompletionPolicy, CreditRegistrationRoute, ExamRequirement},
-    courses::CourseAiPolicy,
+    courses::{ChapterUnlockRule, CourseAiPolicy},
     library::{
         agent_changesets::course_state::{
-            CourseState, ExerciseRecord, PageRecord, ReviewConfigKind,
+            CourseState, ExerciseRecord, ExerciseTaskRecord, PageRecord, ReviewConfigKind,
         },
         entity_snapshots::{
             ChapterSnapshot, ContentEntity, ContentEntityType, CourseDefaultReviewConfigSnapshot,
@@ -38,6 +38,10 @@ pub enum EntityField {
     OpensAt,
     Deadline,
     ChapterImagePath,
+    /// Percentage of the chapter's points that opens the next chapter, replacing its module's.
+    UnlockPointsPercentageOverride,
+    /// Percentage of the chapter's points a per-chapter module needs, replacing its module's.
+    CompletionPointsPercentageOverride,
     CompletionPolicy,
     ExamRequirement,
     ExamLocationDescription,
@@ -46,6 +50,8 @@ pub enum EntityField {
     EctsCredits,
     CompletionRegistrationLinkOverride,
     CreditRegistrationRoute,
+    /// Percentage of each chapter's points that opens the next chapter.
+    ChapterUnlockPointsPercentage,
     Description,
     IsDraft,
     IsTestMode,
@@ -59,6 +65,7 @@ pub enum EntityField {
     ClosedAdditionalMessage,
     ClosedCourseSuccessorId,
     ChapterLockingEnabled,
+    ChapterUnlockRule,
     AiPolicy,
     CourseMaterialAiInstructions,
     BaseModuleCompletionRequiresNSubmoduleCompletions,
@@ -72,10 +79,20 @@ pub enum EntityField {
     ExerciseName,
     /// An exercise's own deadline.
     ExerciseDeadline,
+    /// Whether the teacher reviews an exercise's answers after the chapter locks.
+    ExerciseTeacherReviewsAnswerAfterLocking,
     /// One task's instructions.
     TaskInstructions,
     /// Whether an exercise uses the course default review config or its own.
     ReviewConfig,
+    /// An exercise's slides and tasks: which there are, in which order.
+    ExerciseTasks,
+    /// The exercise service of one task.
+    TaskExerciseType,
+    /// One task's private spec, as JSON.
+    TaskPrivateSpec,
+    /// The repository exercise one task uses.
+    TaskRepositoryExercise,
 }
 
 impl EntityField {
@@ -107,6 +124,7 @@ pub enum FieldValue {
     ExamRequirement(ExamRequirement),
     CreditRegistrationRoute(CreditRegistrationRoute),
     AiPolicy(CourseAiPolicy),
+    ChapterUnlockRule(ChapterUnlockRule),
     /// Blocks, as stored.
     Blocks(serde_json::Value),
     ReviewConfig(ReviewConfigKind),
@@ -118,7 +136,7 @@ pub struct ExerciseFieldOwner {
     pub exercise_id: Uuid,
     /// The exercise's name after the change.
     pub exercise_name: String,
-    /// The task, for [`EntityField::TaskInstructions`].
+    /// The task, for the `Task*` fields.
     pub task_id: Option<Uuid>,
 }
 
@@ -224,6 +242,8 @@ impl HasFields for ChapterSnapshot {
             opens_at,
             deadline,
             chapter_image_path,
+            unlock_points_percentage_override,
+            completion_points_percentage_override,
         } = self;
         vec![
             (EntityField::Name, text(name)),
@@ -242,6 +262,14 @@ impl HasFields for ChapterSnapshot {
             (
                 EntityField::ChapterImagePath,
                 optional_text(chapter_image_path),
+            ),
+            (
+                EntityField::UnlockPointsPercentageOverride,
+                unlock_points_percentage_override.and_then(number),
+            ),
+            (
+                EntityField::CompletionPointsPercentageOverride,
+                completion_points_percentage_override.and_then(number),
             ),
         ]
     }
@@ -262,6 +290,7 @@ impl HasFields for ModuleSnapshot {
             ects_credits,
             completion_registration_link_override,
             credit_registration_route,
+            chapter_unlock_points_percentage,
         } = self;
         vec![
             (EntityField::Name, optional_text(name)),
@@ -294,6 +323,10 @@ impl HasFields for ModuleSnapshot {
                     *credit_registration_route,
                 )),
             ),
+            (
+                EntityField::ChapterUnlockPointsPercentage,
+                chapter_unlock_points_percentage.and_then(number),
+            ),
         ]
     }
 }
@@ -316,6 +349,7 @@ impl HasFields for CourseSettingsSnapshot {
             closed_additional_message,
             closed_course_successor_id,
             chapter_locking_enabled,
+            chapter_unlock_rule,
             ai_policy,
             course_material_ai_instructions,
             base_module_completion_requires_n_submodule_completions,
@@ -359,6 +393,10 @@ impl HasFields for CourseSettingsSnapshot {
             (
                 EntityField::ChapterLockingEnabled,
                 flag(*chapter_locking_enabled),
+            ),
+            (
+                EntityField::ChapterUnlockRule,
+                Some(FieldValue::ChapterUnlockRule(*chapter_unlock_rule)),
             ),
             (
                 EntityField::AiPolicy,
@@ -531,6 +569,14 @@ pub fn exercise_field_changes(before: &ExerciseRecord, after: &ExerciseRecord) -
             after: date_time(after.deadline),
         });
     }
+    if before.teacher_reviews_answer_after_locking != after.teacher_reviews_answer_after_locking {
+        changes.push(FieldChange {
+            field: EntityField::ExerciseTeacherReviewsAnswerAfterLocking,
+            exercise: owner(None),
+            before: flag(before.teacher_reviews_answer_after_locking),
+            after: flag(after.teacher_reviews_answer_after_locking),
+        });
+    }
     for task in &after.tasks {
         if let Some(before_task) = before.tasks.iter().find(|t| t.id == task.id)
             && before_task.assignment != task.assignment
@@ -540,6 +586,43 @@ pub fn exercise_field_changes(before: &ExerciseRecord, after: &ExerciseRecord) -
                 exercise: owner(Some(task.id)),
                 before: Some(FieldValue::Blocks((*before_task.assignment).clone())),
                 after: Some(FieldValue::Blocks((*task.assignment).clone())),
+            });
+        }
+    }
+    if before.slides != after.slides || task_layout(before) != task_layout(after) {
+        changes.push(FieldChange {
+            field: EntityField::ExerciseTasks,
+            exercise: owner(None),
+            before: Some(FieldValue::TextList(task_layout(before))),
+            after: Some(FieldValue::TextList(task_layout(after))),
+        });
+    }
+    for task in &after.tasks {
+        let Some(before_task) = before.tasks.iter().find(|t| t.id == task.id) else {
+            continue;
+        };
+        if before_task.exercise_type != task.exercise_type {
+            changes.push(FieldChange {
+                field: EntityField::TaskExerciseType,
+                exercise: owner(Some(task.id)),
+                before: text(&before_task.exercise_type),
+                after: text(&task.exercise_type),
+            });
+        }
+        if before_task.private_spec != task.private_spec {
+            changes.push(FieldChange {
+                field: EntityField::TaskPrivateSpec,
+                exercise: owner(Some(task.id)),
+                before: before_task.private_spec.as_deref().map(spec_text),
+                after: task.private_spec.as_deref().map(spec_text),
+            });
+        }
+        if before_task.repository_exercise_id != task.repository_exercise_id {
+            changes.push(FieldChange {
+                field: EntityField::TaskRepositoryExercise,
+                exercise: owner(Some(task.id)),
+                before: repository_exercise_label(before_task),
+                after: repository_exercise_label(task),
             });
         }
     }
@@ -576,6 +659,41 @@ pub fn exercise_field_changes(before: &ExerciseRecord, after: &ExerciseRecord) -
         });
     }
     changes
+}
+
+/// Each task as `<slide number>: <exercise type> (<task id>)`, in order.
+fn task_layout(exercise: &ExerciseRecord) -> Vec<String> {
+    exercise
+        .tasks
+        .iter()
+        .map(|task| {
+            let slide = exercise
+                .slides
+                .iter()
+                .position(|id| *id == task.slide_id)
+                .map_or(0, |index| index + 1);
+            format!("{slide}: {} ({})", task.exercise_type, task.id)
+        })
+        .collect()
+}
+
+fn spec_text(spec: &serde_json::Value) -> FieldValue {
+    FieldValue::Text(spec.to_string())
+}
+
+/// The repository exercise as `part/name` from the task's spec, or its id when the spec doesn't
+/// name it.
+fn repository_exercise_label(task: &ExerciseTaskRecord) -> Option<FieldValue> {
+    let id = task.repository_exercise_id?;
+    let named = task.private_spec.as_deref().and_then(|spec| {
+        let exercise = spec.get("repository_exercise")?;
+        Some(format!(
+            "{}/{}",
+            exercise.get("part")?.as_str()?,
+            exercise.get("name")?.as_str()?
+        ))
+    });
+    text(&named.unwrap_or_else(|| id.to_string()))
 }
 
 impl CourseState {

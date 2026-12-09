@@ -94,7 +94,7 @@ pub(crate) struct MainFrontendOauthTokenApiDoc;
 /// HTTP/1.1 401 Unauthorized
 /// WWW-Authenticate: DPoP error="use_dpop_proof", error_description="Missing DPoP header"
 /// ```
-#[instrument(skip(pool, app_conf, form, cache))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/token",

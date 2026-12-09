@@ -93,17 +93,6 @@
       },
       {
         "ordinal": 8,
-        "name": "exercise_task_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "exercise_answer_snapshots",
-            "name": "exercise_task_id"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
         "name": "purpose",
         "type_info": {
           "Custom": {
@@ -120,17 +109,6 @@
           "Table": {
             "table": "exercise_answer_snapshots",
             "name": "purpose"
-          }
-        }
-      },
-      {
-        "ordinal": 10,
-        "name": "data_json",
-        "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "exercise_answer_snapshots",
-            "name": "data_json"
           }
         }
       }
@@ -150,9 +128,7 @@
       false,
       false,
       false,
-      false,
-      false,
-      true
+      false
     ]
   },
   "hash": "85e18efc916540ac00cab50cecbdf395896baff6fd94005d64fd3fe7448a3c02"

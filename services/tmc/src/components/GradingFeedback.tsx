@@ -1,91 +1,127 @@
 import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
-import { baseTheme, monospaceFont } from "@/shared-module/common/styles"
+import { Disclosure } from "@/shared-module/components/components/Disclosure"
+import type { StyleValidationError } from "@/tmc/cli"
 import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
-import { feedbackMessage, parseFeedback } from "@/util/gradingFeedback"
+import { parseFeedback } from "@/util/gradingFeedback"
+import { styleErrorExplanation } from "@/util/styleErrors"
 
-import { TestResultCard } from "./AnswerBrowserExercise/components/TestResultCard"
-import { TestResultMessage } from "./AnswerBrowserExercise/styles"
+import { TestResultList } from "./AnswerBrowserExercise/components/TestResultCard"
+import { monospaceBlockCss } from "./AnswerBrowserExercise/styles"
 import { formatLogsForDisplay } from "./AnswerBrowserExercise/utils"
+import { sectionCss, sectionHeadingCss } from "./sectionStyles"
 
-const sectionStyle = css`
-  margin-top: 1rem;
+const countCss = css`
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-1);
+  color: var(--color-gray-600);
 `
 
-interface Props {
-  grading: ExerciseTaskGradingResult | null
-  /** Show the grading's message too, for views that do not show it elsewhere. */
-  showMessage: boolean
+const styleFileCss = css`
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+`
+
+const styleErrorListCss = css`
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4-5);
+  font-size: var(--font-size-1);
+  color: var(--color-gray-700);
+`
+
+const styleOriginalCss = css`
+  color: var(--color-gray-600);
+`
+
+const passedTestsCss = css`
+  margin-top: var(--space-2);
+`
+
+/** One style error: where it is and what to fix, with the checker's own words for searching. */
+const StyleErrorItem: React.FC<{ error: StyleValidationError }> = ({ error }) => {
+  const { t } = useTranslation()
+  const { checkName, messageKey } = styleErrorExplanation(error)
+  return (
+    <li>
+      {t("style-error-position", { line: error.line, column: error.column })}{" "}
+      {messageKey === null ? (
+        error.message
+      ) : (
+        <>
+          {t(messageKey)}{" "}
+          <span className={styleOriginalCss}>
+            ({checkName} {error.message})
+          </span>
+        </>
+      )}
+    </li>
+  )
 }
 
-/** Per-test results, style check errors and run logs of a grading, for students and teachers. */
-const GradingFeedback: React.FC<Props> = ({ grading, showMessage }) => {
+/** Style check errors, per-test results and run logs of a grading, for students and teachers. */
+const GradingFeedback: React.FC<{ grading: ExerciseTaskGradingResult | null }> = ({ grading }) => {
   const { t } = useTranslation()
   if (grading === null) {
     return null
   }
   const feedback = parseFeedback(grading.feedback_json)
-  const message = showMessage ? feedbackMessage(t, grading) : null
   const styleErrors = Object.entries(feedback?.validations?.validation_errors ?? {})
   const logs = Object.entries(feedback?.run?.logs ?? {}).filter(([, log]) => log.trim() !== "")
   const testResults = feedback?.run?.testResults ?? []
-  if (
-    message === null &&
-    testResults.length === 0 &&
-    styleErrors.length === 0 &&
-    logs.length === 0
-  ) {
-    return null
-  }
+  const passedCount = testResults.filter((result) => result.successful).length
   return (
-    <section className={sectionStyle}>
-      {message !== null && <p>{message}</p>}
-      {testResults.length > 0 && (
-        <>
-          <h3>{t("test-results")}</h3>
-          {testResults.map((result, i) => (
-            <TestResultCard
-              key={`${result.name}-${i.toString()}`}
-              name={result.name}
-              passed={result.successful}
-              message={result.message}
-              exception={result.exception}
-            />
-          ))}
-        </>
-      )}
+    <>
       {styleErrors.length > 0 && (
-        <div className={sectionStyle}>
-          <h3>{t("code-style-errors")}</h3>
+        <section className={sectionCss}>
+          <h3 className={sectionHeadingCss}>{t("code-style-errors")}</h3>
           {styleErrors.map(([file, errors]) => (
             <div key={file}>
-              <strong>{file}</strong>
-              <ul
-                className={css`
-                  font-family: ${monospaceFont};
-                  font-size: 0.8125rem;
-                  color: ${baseTheme.colors.gray[700]};
-                `}
-              >
+              <p className={styleFileCss}>{file}</p>
+              <ul className={styleErrorListCss}>
                 {errors.map((error, i) => (
-                  // oxlint-disable-next-line i18next/no-literal-string -- file position
-                  <li
-                    key={i}
-                  >{`${error.line.toString()}:${error.column.toString()} ${error.message}`}</li>
+                  <StyleErrorItem key={i} error={error} />
                 ))}
               </ul>
             </div>
           ))}
-        </div>
+        </section>
+      )}
+      {testResults.length > 0 && (
+        <section className={sectionCss}>
+          <h3 className={sectionHeadingCss}>{t("test-results")}</h3>
+          {passedCount === testResults.length ? (
+            // Foldable, so the student can bring what follows closer on a phone.
+            <Disclosure
+              className={passedTestsCss}
+              variant="plain"
+              title={t("tests-count", { total: testResults.length })}
+              defaultExpanded
+            >
+              <TestResultList results={testResults} />
+            </Disclosure>
+          ) : (
+            <>
+              <p className={countCss}>
+                {t("tests-passed-count", { passed: passedCount, total: testResults.length })}
+              </p>
+              <TestResultList results={testResults} />
+            </>
+          )}
+        </section>
       )}
       {logs.length > 0 && (
-        <details className={sectionStyle}>
-          <summary>{t("test-logs")}</summary>
-          <TestResultMessage>{formatLogsForDisplay(Object.fromEntries(logs))}</TestResultMessage>
-        </details>
+        <div className={sectionCss}>
+          <Disclosure title={t("test-logs")}>
+            <pre className={monospaceBlockCss}>
+              {formatLogsForDisplay(Object.fromEntries(logs))}
+            </pre>
+          </Disclosure>
+        </div>
       )}
-    </section>
+    </>
   )
 }
 

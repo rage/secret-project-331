@@ -64,7 +64,7 @@ pub struct StudentNotificationToQueue {
     pub kind: CreditRegistrationNotificationKind,
     pub user_id: Uuid,
     pub status_page: RegistrationStatusPage,
-    /// The course's name, or a mooc.fi target's.
+    /// The course's name, or a mooc.fi code's.
     pub course_name: String,
     pub course_language_code: String,
     pub course_module_name: Option<String>,
@@ -82,6 +82,10 @@ pub struct StudentNotificationToQueue {
 /// action-needed mail only while its student has no student number and
 /// `is_account_linking_enabled`, since only then does enrolling lead to one. A mooc.fi target's row
 /// is never owed it: those registrations only start when the student starts them on mooc.fi.
+///
+/// A row of a taken-over completion (`takeover_starts_at` in `credit_registration_subjects`) was
+/// started without the student, so it is never owed the action-needed mail, and the registered
+/// mail only for a credit we put in the registry ourselves.
 pub async fn claim_unnotified(
     conn: &mut PgConnection,
     scope: &RegistrationScope,
@@ -95,24 +99,26 @@ SELECT cr.id AS "credit_registration_id!",
   cr.user_id AS "user_id!",
   cr.course_module_id,
   t.moocfi_course_id AS "moocfi_course_id?",
-  COALESCE(c.name, t.name) AS "course_name!",
+  COALESCE(c.name, code.name) AS "course_name!",
   COALESCE(c.language_code, t.language_code) AS "course_language_code!",
   cm.name AS "course_module_name?",
   ud.first_name AS "first_name?",
-  COALESCE(cr.credits, cm.ects_credits, t.ects_credits) AS "credits?",
+  COALESCE(cr.credits, cm.ects_credits, code.ects_credits) AS "credits?",
   NULLIF(
     TRIM(
       COALESCE(
         cm.completion_registration_link_override,
-        t.enrolment_link
+        code.enrolment_link
       )
     ),
     ''
   ) AS "enrolment_link?"
 FROM credit_registrations cr
+  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id
   LEFT JOIN courses c ON c.id = cr.course_id
   LEFT JOIN course_modules cm ON cm.id = cr.course_module_id
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
+  LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
   LEFT JOIN user_details ud ON ud.user_id = cr.user_id
 WHERE cr.deleted_at IS NULL
   AND c.deleted_at IS NULL
@@ -122,11 +128,13 @@ WHERE cr.deleted_at IS NULL
     (
       cr.state = 'no_usable_enrolment'
       AND cr.external_credit_target_id IS NULL
+      AND s.takeover_starts_at IS NULL
       AND cr.action_needed_email_delivery_id IS NULL
     )
     OR (
       cr.state = 'pending'
       AND cr.external_credit_target_id IS NULL
+      AND s.takeover_starts_at IS NULL
       AND $7
       AND cr.action_needed_email_delivery_id IS NULL
       AND NOT EXISTS (
@@ -138,6 +146,10 @@ WHERE cr.deleted_at IS NULL
     )
     OR (
       cr.state = ANY($5::credit_registration_state [])
+      AND (
+        s.takeover_starts_at IS NULL
+        OR cr.state = 'registered'
+      )
       AND cr.registered_email_delivery_id IS NULL
       -- A credit found already recorded is no news to a student told of one for the module.
       AND NOT (
@@ -315,4 +327,257 @@ WHERE id = ANY($1::uuid [])
         }
     }
     Ok(res)
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeDelta;
+
+    use super::*;
+    use crate::course_module_completions::{NewCourseModuleCompletionSeed, insert_seed_row};
+    use crate::credit_registrations::{
+        NewCreditRegistration, NewRegistrationSubject, PayloadSnapshot, Transition,
+    };
+    use crate::library::credit_registration::account_linking::registerable_completion_courses_by_account_email;
+    use crate::library::credit_registration::takeover::TAKEOVER_WAIT;
+    use crate::test_helper::*;
+
+    /// How a test completion came to be on the push path.
+    #[derive(Clone, Copy)]
+    enum Ownership {
+        Flagged,
+        TakenOver,
+    }
+
+    async fn completion(
+        conn: &mut PgConnection,
+        user: Uuid,
+        course: Uuid,
+        course_module: Uuid,
+        ownership: Ownership,
+    ) -> Uuid {
+        let (register_credits_via_suotar, taken_over_at) = match ownership {
+            Ownership::Flagged => (true, None),
+            Ownership::TakenOver => (
+                false,
+                Some(Utc::now() - TAKEOVER_WAIT - TimeDelta::hours(1)),
+            ),
+        };
+        insert_seed_row(
+            conn,
+            &NewCourseModuleCompletionSeed {
+                course_id: course,
+                course_module_id: course_module,
+                user_id: user,
+                completion_date: Some(Utc::now() - TimeDelta::days(30)),
+                completion_language: Some("en".to_string()),
+                eligible_for_ects: Some(true),
+                email: Some("student@example.com".to_string()),
+                grade: Some(4),
+                passed: Some(true),
+                prerequisite_modules_completed: Some(true),
+                needs_to_be_reviewed: Some(false),
+                register_credits_via_suotar,
+                taken_over_at,
+            },
+        )
+        .await
+        .unwrap()
+    }
+
+    async fn row_in_state(
+        conn: &mut PgConnection,
+        user: Uuid,
+        course: Uuid,
+        instance: Uuid,
+        course_module: Uuid,
+        ownership: Ownership,
+        state: CreditRegistrationState,
+    ) -> Uuid {
+        let completion_id = completion(conn, user, course, course_module, ownership).await;
+        let id = crate::credit_registrations::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &NewCreditRegistration {
+                subject: NewRegistrationSubject::CourseModule {
+                    course_module_completion_id: completion_id,
+                    course_id: course,
+                    course_module_id: course_module,
+                    course_instance_id: instance,
+                },
+                user_id: user,
+                attempt_number: 1,
+            },
+            None,
+        )
+        .await
+        .unwrap();
+        if CreditRegistrationState::SUCCESS_STATES.contains(&state) {
+            let student_number = user.simple().to_string()[..9].to_string();
+            crate::credit_registrations::set_payload_snapshot(
+                conn,
+                id,
+                &PayloadSnapshot {
+                    student_number: DbSecret::new(student_number.clone()),
+                    sisu_person_id: Some(DbSecret::new(format!("hy-hlo-{student_number}"))),
+                    uh_course_code: "CRS-101".to_string(),
+                    selected_enrolment_id: Some("otm-900000201-degree".to_string()),
+                    selected_enrolment_kind: Some("degree".to_string()),
+                    selected_enrolment_realisation_id: Some("hy-opt-cur-1".to_string()),
+                    selected_enrolment_realisation_name: None,
+                    attained_at: Utc::now(),
+                    attainment_language: "en".to_string(),
+                    grade_scale_id: "sis-0-5".to_string(),
+                    grade_id: "4".to_string(),
+                    credits: 5.0,
+                },
+            )
+            .await
+            .unwrap();
+        }
+        if state != CreditRegistrationState::Pending {
+            crate::credit_registrations::transition(conn, id, &Transition::planted(state))
+                .await
+                .unwrap();
+        }
+        id
+    }
+
+    async fn claimed_kinds(
+        conn: &mut PgConnection,
+        course: Uuid,
+    ) -> Vec<CreditRegistrationNotificationKind> {
+        claim_unnotified(
+            conn,
+            &RegistrationScope::for_course(course),
+            STUDENT_NOTIFICATION_LIMIT,
+            true,
+        )
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|mail| mail.kind)
+        .collect()
+    }
+
+    #[tokio::test]
+    async fn a_taken_over_row_never_gets_the_action_needed_mail() {
+        for state in [
+            CreditRegistrationState::Pending,
+            CreditRegistrationState::NoUsableEnrolment,
+        ] {
+            insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+            row_in_state(
+                tx.as_mut(),
+                user,
+                course,
+                instance.id,
+                course_module.id,
+                Ownership::TakenOver,
+                state,
+            )
+            .await;
+            assert!(claimed_kinds(tx.as_mut(), course).await.is_empty());
+
+            insert_data!(tx: tx; user: flagged_student);
+            row_in_state(
+                tx.as_mut(),
+                flagged_student,
+                course,
+                instance.id,
+                course_module.id,
+                Ownership::Flagged,
+                state,
+            )
+            .await;
+            assert_eq!(
+                claimed_kinds(tx.as_mut(), course).await,
+                vec![CreditRegistrationNotificationKind::ActionNeeded]
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_taken_over_row_gets_the_registered_mail_only_for_its_own_registration() {
+        insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+        row_in_state(
+            tx.as_mut(),
+            user,
+            course,
+            instance.id,
+            course_module.id,
+            Ownership::TakenOver,
+            CreditRegistrationState::Duplicate,
+        )
+        .await;
+        assert!(claimed_kinds(tx.as_mut(), course).await.is_empty());
+
+        insert_data!(tx: tx; user: registered_student);
+        row_in_state(
+            tx.as_mut(),
+            registered_student,
+            course,
+            instance.id,
+            course_module.id,
+            Ownership::TakenOver,
+            CreditRegistrationState::Registered,
+        )
+        .await;
+        assert_eq!(
+            claimed_kinds(tx.as_mut(), course).await,
+            vec![CreditRegistrationNotificationKind::Registered]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_taken_over_completion_never_makes_its_student_a_late_completer() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+        crate::course_modules::update_uh_course_code(
+            tx.as_mut(),
+            course_module.id,
+            Some("CRS-101".to_string()),
+        )
+        .await
+        .unwrap();
+        let since = Utc::now() - TimeDelta::days(365);
+        let taken_over_email = crate::user_details::get_user_details_by_user_id(tx.as_mut(), user)
+            .await
+            .unwrap()
+            .email
+            .to_lowercase();
+        completion(
+            tx.as_mut(),
+            user,
+            course,
+            course_module.id,
+            Ownership::TakenOver,
+        )
+        .await;
+        insert_data!(tx: tx; user: flagged_student);
+        let flagged_email =
+            crate::user_details::get_user_details_by_user_id(tx.as_mut(), flagged_student)
+                .await
+                .unwrap()
+                .email
+                .to_lowercase();
+        completion(
+            tx.as_mut(),
+            flagged_student,
+            course,
+            course_module.id,
+            Ownership::Flagged,
+        )
+        .await;
+
+        let courses_by_email = registerable_completion_courses_by_account_email(
+            tx.as_mut(),
+            &[course],
+            since,
+            &[taken_over_email.clone(), flagged_email.clone()],
+        )
+        .await
+        .unwrap();
+        assert!(!courses_by_email.contains_key(&taken_over_email));
+        assert!(courses_by_email.contains_key(&flagged_email));
+    }
 }

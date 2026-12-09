@@ -27,10 +27,10 @@ struct Program {
 }
 
 fn main() -> Result<()> {
-    // Both ring and aws-lc-rs end up in the dependency tree, so rustls can't pick one on its own.
-    rustls::crypto::ring::default_provider()
+    // Only aws-lc-rs offers the X25519MLKEM768 post-quantum key exchange; ring does not.
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
-        .expect("failed to install rustls ring crypto provider");
+        .expect("failed to install rustls aws-lc-rs crypto provider");
 
     let programs_list = vec![
         Program {

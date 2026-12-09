@@ -1,5 +1,51 @@
 {
   "button-text-try-again": "Yritä uudelleen",
+  "database-constraint-error": {
+    "course_language_groups_slug_unique_non_deleted": {
+      "message": "Tällä tunnisteella oleva kurssi on jo olemassa.",
+      "title": "Virheellinen syöte"
+    },
+    "courses_slug_key_when_not_deleted": {
+      "message": "Tällä polkutunnuksella oleva kurssi on jo olemassa.",
+      "title": "Virheellinen syöte"
+    },
+    "email_templates_subject_check": {
+      "message": "Aihe ei saa olla tyhjä.",
+      "title": "Virheellinen syöte"
+    },
+    "external_credit_targets_tier_overlap": {
+      "message": "Nämä tasot ovat päällekkäisiä saman kurssin toisen mooc.fi-kohteen kanssa.",
+      "title": "Virheellinen syöte"
+    },
+    "unique_chatbot_names_within_course": {
+      "message": "Toinen tämän kurssin keskustelurobotti käyttää jo tätä nimeä.",
+      "title": "Virheellinen syöte"
+    },
+    "uq_credit_registrations_sisu_attainment": {
+      "message": "Toinen opintosuorituksen rekisteröinti on jo liitetty tähän Sisu-opintosuoritukseen.",
+      "title": "Virheellinen syöte"
+    },
+    "uq_external_credit_targets_course_code": {
+      "message": "Mooc.fi-kurssilla on jo kohde tällä kurssikoodilla",
+      "title": "Virheellinen syöte"
+    },
+    "uq_oauth_device_codes_user_code_pending": {
+      "message": "Tämä käyttäjäkoodi on jo käytössä odottavassa laitevaltuutuksessa.",
+      "title": "Virheellinen syöte"
+    },
+    "user_details_email_check": {
+      "message": "Sähköpostiosoitteessa on oltava @-merkki.",
+      "title": "Virheellinen syöte"
+    },
+    "users_email": {
+      "message": "Sähköpostiosoite on jo käytössä.",
+      "title": "Virheellinen syöte"
+    },
+    "users_upstream_id_active_uniq_idx": {
+      "message": "Tällä ulkoisella tunnisteella varustettu käyttäjä on jo olemassa.",
+      "title": "Virheellinen syöte"
+    }
+  },
   "default-toast-error-message": "Tapahtui virhe",
   "default-toast-error-title": "Virhe",
   "dynamic-import-error-boundary-reload": "Lataa sivu uudelleen",
@@ -17,13 +63,61 @@
       "message": "Kirjaudu sisään nähdäksesi tenttitehtävät.",
       "title": "Kirjautuminen vaaditaan"
     },
+    "chapter_completed_and_locked": {
+      "message": "Nykyinen luku on lukittu, etkä voi enää palauttaa tehtäviä.",
+      "title": "Luku suoritettu"
+    },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Luvun merkitseminen tehdyksi ei voi vaatia pisteitä, kun joitakin tehtäviä tarkistetaan lukituksen jälkeen. Niiden pisteet tulevat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Muuta ensin nämä tehtävät: {{exercises}}.",
+      "title": "Luvun merkitseminen tehdyksi ei voi vaatia pisteitä"
+    },
     "chapter_not_open_yet": {
       "message": "Tämä luku ei ole vielä avoinna.",
       "title": "Luku on suljettu"
     },
+    "chapter_not_unlocked_yet": {
+      "message": "Tämä luku ei ole vielä auki, joten et voi vastata sen tehtäviin.",
+      "title": "Luku ei ole vielä auki"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Tarvitset tästä luvusta lisää pisteitä, ennen kuin voit merkitä sen tehdyksi.",
+      "title": "Pisteitä ei ole vielä tarpeeksi"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Luvut eivät voi avautua pisteillä, kun joitakin tehtäviä tarkistetaan lukituksen jälkeen. Niiden pisteet tulevat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Muuta ensin nämä tehtävät: {{exercises}}.",
+      "title": "Luvut eivät voi avautua pisteillä"
+    },
+    "course_drafting_failed": {
+      "message": "Tekoäly ei ehtinyt luonnostella kurssin tekstejä, joten kurssia ei luotu. Yritä uudelleen.",
+      "title": "Kurssia ei voitu luonnostella"
+    },
     "course_slug_already_taken": {
       "message": "Toinen kurssi käyttää jo tätä lyhyttä nimeä. Valitse jokin muu.",
       "title": "Lyhyt nimi on jo käytössä"
+    },
+    "deadline_passed": {
+      "message": "Tämän sisällön määräaika on jo umpeutunut.",
+      "title": "Määräaika umpeutunut"
+    },
+    "duplicate_upload": {
+      "message": "Sama tiedosto on liitetty palautukseen useammin kuin kerran.",
+      "title": "Päällekkäinen tiedosto"
+    },
+    "exercise_locked": {
+      "message": "Tämä tehtävä on lukittu, etkä voi enää palauttaa siihen vastauksia.",
+      "title": "Tehtävä lukittu"
+    },
+    "external_credit_target_course_code_taken": {
+      "message": "Kyseisellä mooc.fi-kurssilla on jo aktiivinen kohde tällä kurssikoodilla.",
+      "title": "Virheellinen syöte"
+    },
+    "external_credit_target_moocfi_course_fixed": {
+      "message": "mooc.fi-kurssia ei voi muuttaa sen jälkeen, kun kohteeseen on kirjattu suorituksia.",
+      "title": "Virheellinen syöte"
+    },
+    "external_credit_target_tiers_overlap": {
+      "message": "Nämä tasot ovat päällekkäisiä saman kurssin toisen mooc.fi-kohteen kanssa.",
+      "title": "Virheellinen syöte"
     },
     "forbidden": {
       "message": "Sinulla ei ole oikeutta tähän toimintoon.",
@@ -49,6 +143,14 @@
       "message": "Tarkista, että moduuleihin annetut Helsingin yliopiston kurssikoodit ovat kelvollisia.",
       "title": "Kuvausta ei voitu luoda"
     },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Tämän kurssin luvut avautuvat pisteillä, joten jokaiselle moduulille, jossa on tehtäviä, pitää asettaa, kuinka suuri osuus luvun pisteistä avaa seuraavan luvun. Aseta se näille moduuleille: {{modules}}.",
+      "title": "Lukujen avaamiseen tarvittavat pisteet puuttuvat"
+    },
+    "not_enrolled": {
+      "message": "Et ole ilmoittautunut tämän tehtävän kurssille.",
+      "title": "Ei ilmoittautumista"
+    },
     "not_found": {
       "message": "Pyydettyä resurssia ei löytynyt.",
       "title": "Ei löytynyt"
@@ -56,6 +158,22 @@
     "oauth_error": {
       "message": "Kirjaudu sisään uudelleen.",
       "title": "Tunnistautuminen epäonnistui"
+    },
+    "obsolete_client": {
+      "message": "Sovellus on vanhentunut ja se on päivitettävä.",
+      "title": "Vanhentunut sovellus"
+    },
+    "out_of_tries": {
+      "message": "Yrityskerrat ovat loppuneet.",
+      "title": "Yrityskerrat käytetty"
+    },
+    "paste_limit_reached": {
+      "message": "Olet tallentanut tästä tehtävästä suurimman sallitun määrän jakolinkkejä.",
+      "title": "Jakolinkkien enimmäismäärä täynnä"
+    },
+    "paste_rate_limited": {
+      "message": "Olet luonut tästä tehtävästä useita jakolinkkejä lyhyessä ajassa. Odota hetki ja yritä uudelleen.",
+      "title": "Liikaa jakolinkkejä"
     },
     "rate_limited": {
       "message": "Odota hetki ja yritä uudelleen.",
@@ -65,24 +183,53 @@
       "message": "Palvelin vastasi onnistuneesti, mutta tiedot eivät olleet odotetussa muodossa.",
       "title": "Tietoja ei voitu näyttää"
     },
+    "share_rate_limited": {
+      "message": "Olet luonut monta jakolinkkiä lyhyessä ajassa. Odota hetki ja yritä uudelleen.",
+      "title": "Liikaa jakolinkkejä"
+    },
     "sisu_resource_not_found": {
       "message": "Sisu-palvelusta ei löytynyt resursseja.",
       "title": "Resursseja ei löytynyt"
+    },
+    "stale_version": {
+      "message": "Tätä sisältöä on päivitetty sen avaamisen jälkeen.",
+      "title": "Vanhentunut versio"
+    },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "Tämän kurssin luvut vaativat pisteitä avautuakseen, joten sen tehtäviä ei voi tarkistaa lukituksen jälkeen. Niiden pisteet tulisivat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Poista lukituksen jälkeinen tarkistus käytöstä näistä tehtävistä: {{exercises}}.",
+      "title": "Tehtäviä ei voi tarkistaa lukituksen jälkeen"
     },
     "unauthorized": {
       "message": "Kirjaudu sisään ja yritä uudelleen.",
       "title": "Ei käyttöoikeutta"
     },
+    "unknown_upload": {
+      "message": "Et ole ladannut tätä tiedostoa kyseistä tehtävää varten.",
+      "title": "Tuntematon tiedosto"
+    },
+    "upload_expired": {
+      "message": "Ladattu tiedosto ei ole enää saatavilla. Lataa se uudelleen.",
+      "title": "Tiedoston lataus vanhentunut"
+    },
     "validation_error": {
       "message": "Tarkista antamasi tiedot ja yritä uudelleen.",
       "title": "Virheellinen syöte"
     },
-    "validation_error_with_metadata": {
+    "validation_error_with_cms_anchor_block_id": {
       "message": "Tarkista korostettu sisältö ja yritä uudelleen.",
       "title": "Virheellinen syöte"
+    },
+    "wrong_exercise_slide": {
+      "message": "Vastaus on eri versioon tehtävästä kuin sinulle annettu. Lataa sivu uudelleen ja yritä uudestaan.",
+      "title": "Väärä tehtävän versio"
     }
   },
   "error-message-key-line": "Viestiavain: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "oletusmoduuli",
+    "exercise-in-chapter": "”{{name}}” luvussa {{chapterNumber}} ({{chapterName}})",
+    "named-module": "”{{name}}”"
+  },
   "error-multiple-errors-occurred": "Useita virheitä",
   "error-original-message": "Alkuperäinen viesti",
   "error-page-without-course": "Virhe: Sivu ei liity mihinkään kurssiin",
@@ -111,6 +258,7 @@
   "errorNotice.code": "Koodi",
   "errorNotice.copyReport": "Kopioi virheraportti",
   "errorNotice.detail": "Lisätiedot",
+  "errorNotice.message": "Viesti",
   "errorNotice.messageKey": "Viestiavain",
   "errorNotice.method": "Metodi",
   "errorNotice.page": "Sivu",

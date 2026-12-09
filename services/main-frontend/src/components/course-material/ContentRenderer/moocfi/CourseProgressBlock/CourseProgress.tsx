@@ -1,11 +1,13 @@
 "use client"
 
 import { css } from "@emotion/css"
-import React, { useState } from "react"
+import React, { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
+import { chapterStandingsById } from "@/hooks/course-material/useOwnCourseProgress"
 
 import CourseModuleProgressBars from "./CourseModuleProgressBars"
 import TempAccordionItem from "./TempAccordionItem"
@@ -14,14 +16,20 @@ export interface CourseProgressProps {
   userCourseProgress: UserCourseProgress[]
   /** `null` leaves out the buttons that list every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
+  /** Defaults to every chapter open. */
+  lockAvailabilityOf?: ChapterLockResolver["lockAvailabilityOf"]
 }
+
+const ALL_OPEN: ChapterLockResolver["lockAvailabilityOf"] = () => "open"
 
 const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = ({
   userCourseProgress,
   courseInstanceLocation,
+  lockAvailabilityOf = ALL_OPEN,
 }) => {
   const [openedModule, setOpenedModule] = useState(0)
   const { t } = useTranslation()
+  const standings = useMemo(() => chapterStandingsById(userCourseProgress), [userCourseProgress])
 
   const handleAccordionToggle = (sourceId: number) => {
     setOpenedModule((prev) => (prev !== sourceId ? sourceId : -1))
@@ -53,6 +61,8 @@ const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = (
             <CourseModuleProgressBars
               courseModuleProgress={courseModuleProgress}
               courseInstanceLocation={courseInstanceLocation}
+              lockAvailabilityOf={lockAvailabilityOf}
+              standings={standings}
             />
           </TempAccordionItem>
         ))}

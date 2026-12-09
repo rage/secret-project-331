@@ -39,6 +39,9 @@ pub struct DelegatedCompletion {
     pub grade: Option<String>,
     pub tier: Option<i32>,
     pub eligible_for_ects: Option<bool>,
+    /// When courses took the completion over from the registrars that pull it from mooc.fi.
+    #[serde(default)]
+    pub taken_over_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub registrations: Vec<DelegatedCompletionRegistration>,
 }
@@ -47,6 +50,12 @@ impl DelegatedCompletion {
     /// The date both platforms split the completion by at the cutoff.
     pub fn effective_date(&self) -> DateTime<Utc> {
         self.completion_date.unwrap_or(self.created_at)
+    }
+
+    /// Whether courses has taken the completion over by `now`.
+    pub fn is_taken_over(&self, now: DateTime<Utc>) -> bool {
+        self.taken_over_at
+            .is_some_and(|taken_over_at| taken_over_at <= now)
     }
 }
 
@@ -57,6 +66,10 @@ pub struct DelegatedCompletionRegistration {
     pub organization_slug: Option<String>,
     pub registration_date: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
+    /// The course code the registration was under. `None` from organizations or times that did not
+    /// say.
+    #[serde(default)]
+    pub course_code: Option<String>,
 }
 
 /// What courses reads of a handler course from mooc.fi's delegated-courses lookup.
@@ -80,6 +93,10 @@ pub struct CompletionRegistrationReport {
     #[serde(serialize_with = "serialize_exposed")]
     pub student_number: SecretString,
     pub registration_date: DateTime<Utc>,
+    /// The course code the completion was registered under; a completion can be registered under
+    /// several.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub course_code: Option<String>,
 }
 
 /// Why a mooc.fi call got no usable answer.
@@ -128,7 +145,7 @@ impl MoocfiClient {
 
     /// Every completion, eligible or not, of the TMC user `upstream_id` on the mooc.fi course
     /// `moocfi_course_id`, which must be the handler course. Empty is a valid answer.
-    #[instrument(skip(self))]
+    #[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
     pub async fn get_user_completions(
         &self,
         moocfi_course_id: Uuid,
@@ -149,7 +166,7 @@ impl MoocfiClient {
 
     /// The handler course `moocfi_course_id`, or `None` when mooc.fi has no delegated handler course
     /// by that id.
-    #[instrument(skip(self))]
+    #[instrument(skip_all, fields(moocfi_course_id = ?moocfi_course_id))]
     pub async fn get_delegated_course(
         &self,
         moocfi_course_id: Uuid,

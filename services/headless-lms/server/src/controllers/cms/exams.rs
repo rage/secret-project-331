@@ -40,7 +40,7 @@ BINARY_DATA
         (status = 200, description = "Uploaded media result", body = UploadResult)
     )
 )]
-#[instrument(skip(payload, request, file_store, app_conf))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 async fn add_media(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -69,7 +69,7 @@ async fn add_media(
 /**
 GET `/api/v0/cms/exams/:exam_id/edit` - Get the exam instructions for Gutenberg Editor.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 #[utoipa::path(
     get,
     path = "/{exam_id}/edit",
@@ -106,7 +106,7 @@ PUT /api/v0/cms/exams/d86cf910-4d26-40e9-8c9c-1cc35294fdbb/edit HTTP/1.1
 ```
 */
 
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 #[utoipa::path(
     put,
     path = "/{exam_id}/edit",

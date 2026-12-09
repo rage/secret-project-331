@@ -2,7 +2,7 @@
 
 import { css, cx } from "@emotion/css"
 import { useAtom } from "jotai"
-import React, { useCallback, useEffect, useRef } from "react"
+import React, { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -37,6 +37,13 @@ const feedbackButtonCss = css`
   /* On very short viewports a fixed button can cover the focused control (WCAG 2.4.11). */
   @media (max-height: 400px) {
     position: absolute;
+  }
+`
+
+// On a phone the fixed button covers much of an exercise's editor while the student types in it.
+const feedbackButtonHiddenOnNarrowCss = css`
+  @media (max-width: 47.99rem) {
+    visibility: hidden;
   }
 `
 
@@ -79,6 +86,26 @@ const FeedbackHandler: React.FC<React.PropsWithChildren<Props>> = ({
   }
 
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const [isFocusInIframe, setIsFocusInIframe] = useState(false)
+
+  // Focus moving into an iframe blurs the window and makes the iframe the active element; Firefox
+  // does the latter only after the blur event, hence the deferred check.
+  useEffect(() => {
+    const update = () => setIsFocusInIframe(document.activeElement instanceof HTMLIFrameElement)
+    let blurTimeout: ReturnType<typeof setTimeout> | undefined
+    const updateAfterBlur = () => {
+      blurTimeout = setTimeout(update)
+    }
+    window.addEventListener("blur", updateAfterBlur)
+    window.addEventListener("focus", update)
+    document.addEventListener("focusin", update)
+    return () => {
+      clearTimeout(blurTimeout)
+      window.removeEventListener("blur", updateAfterBlur)
+      window.removeEventListener("focus", update)
+      document.removeEventListener("focusin", update)
+    }
+  }, [])
   const previousTypeRef = useRef(type)
 
   const focusDialog = useCallback(() => {
@@ -139,7 +166,11 @@ const FeedbackHandler: React.FC<React.PropsWithChildren<Props>> = ({
     <>
       <div
         data-testid="give-feedback-button"
-        className={cx(feedbackButtonCss, !showFeedbackButton && feedbackButtonHiddenCss)}
+        className={cx(
+          feedbackButtonCss,
+          !showFeedbackButton && feedbackButtonHiddenCss,
+          isFocusInIframe && feedbackButtonHiddenOnNarrowCss,
+        )}
       >
         <Button ref={triggerRef} variant="primary" size="medium" onPress={handleGiveFeedbackClick}>
           {t("give-feedback")}

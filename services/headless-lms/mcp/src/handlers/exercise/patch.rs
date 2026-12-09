@@ -1,4 +1,5 @@
-//! `patch_exercise`: edits of an exercise's name, own deadline, instructions and review config.
+//! `patch_exercise`: edits of an exercise's name, own deadline, instructions, review config and
+//! review after locking.
 
 use std::collections::BTreeMap;
 
@@ -138,6 +139,8 @@ struct ExerciseSummary<'a> {
     existing_review_count: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     course_default_review_config: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    teacher_reviews_answer_after_locking: Option<bool>,
 }
 
 #[async_trait(?Send)]
@@ -155,10 +158,11 @@ impl ToolHandler<McpState> for PatchExercise {
             && args.deadline.is_none()
             && raw_ops.is_empty()
             && args.review_config.is_none()
+            && args.teacher_reviews_answer_after_locking.is_none()
         {
             return Err(ToolError::Edit(EditError::new(
                 EditErrorCode::MissingField,
-                "the call changes nothing; give name, deadline, ops or review_config",
+                "the call changes nothing; give name, deadline, ops, review_config or teacher_reviews_answer_after_locking",
             )));
         }
         let name = args
@@ -192,6 +196,12 @@ impl ToolHandler<McpState> for PatchExercise {
             && let Some(record) = after.exercise_mut(exercise_id)
         {
             record.name = name;
+        }
+        if let Some(teacher_reviews_answer_after_locking) =
+            args.teacher_reviews_answer_after_locking
+            && let Some(record) = after.exercise_mut(exercise_id)
+        {
+            record.teacher_reviews_answer_after_locking = teacher_reviews_answer_after_locking;
         }
         let mut warnings = Vec::new();
         if let Some(deadline) = deadline {
@@ -286,6 +296,7 @@ impl ToolHandler<McpState> for PatchExercise {
             course_default_review_config: edits_course_default.then_some(
                 "edited: the change shows in every exercise that uses the course default review config",
             ),
+            teacher_reviews_answer_after_locking: args.teacher_reviews_answer_after_locking,
         };
         let mut result = report.into_result(&summary);
         if let Some(count) = existing_review_count.filter(|count| *count > 0) {

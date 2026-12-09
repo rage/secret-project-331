@@ -7,7 +7,7 @@ use rmcp::model::{MetaObject, ToolAnnotations};
 use serde_json::{Map, Value, json};
 
 use super::schema::input_schema;
-use super::{McpScope, Tool, ToolHandler};
+use super::{McpPrincipal, McpScope, Tool, ToolHandler};
 use crate::engine::op::PatchTarget;
 use crate::hints::SKILL_DECLINED;
 
@@ -19,13 +19,28 @@ pub struct ToolDefinition {
     pub scope: McpScope,
     /// Whether calls without `skill_version` are refused; see [`crate::hints::skill_missing`].
     pub requires_skill: bool,
+    /// Listed to and callable by global admins only.
+    pub is_admin_only: bool,
     /// The arguments the tool promotes to `Mcp-Param-*` headers, with the header suffix.
     pub header_params: Vec<(String, String)>,
     /// The tool as `tools/list` lists it.
     pub listing: rmcp::model::Tool,
 }
 
+impl ToolDefinition {
+    /// Whether `principal` may see and call the tool.
+    pub fn is_available_to(&self, principal: &McpPrincipal) -> bool {
+        principal.has_scope(self.scope) && (!self.is_admin_only || principal.is_global_admin)
+    }
+}
+
 impl<S> Tool<S> {
+    /// Hides the tool from everyone but global admins.
+    fn admin_only(mut self) -> Self {
+        self.definition.is_admin_only = true;
+        self
+    }
+
     /// Lets agents without the skill call the tool.
     fn usable_without_skill(mut self) -> Self {
         self.definition.requires_skill = false;
@@ -111,6 +126,7 @@ fn define<S, H: ToolHandler<S> + 'static>(
             name,
             scope,
             requires_skill: true,
+            is_admin_only: false,
             header_params,
             listing: listing.with_annotations(annotations),
         },
@@ -177,7 +193,7 @@ pub fn get_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S>
     define(
         handler,
         "get_course_settings",
-        "Reads course settings (name, description, listing, chapter locking, AI policy, audiences, module completion requirement) and each module's exam, completion method, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
+        "Reads course settings (name, description, listing, chapter locking and how chapters open, AI policy, audiences, module completion requirement) and each module's exam, completion method and requirements, chapter opening percentage, credits and certificates. Publishing and closing switches are shown but read-only. default_peer_review is the course default peer review config (counts, threshold, strategy, questions; read-only) or null; get_exercise reads its instructions.",
         read("Read course settings"),
         McpScope::MaterialRead,
     )
@@ -199,7 +215,7 @@ pub fn get_exercise<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
     define(
         handler,
         "get_exercise",
-        "Reads an exercise: name, tasks, own and effective deadline, whether it uses the course default review config or its own, read-only settings, has_submissions (only when students have answered), and an outline of each task's instructions and of the review instructions it shows. Selectors as in get_page_content, with paths starting at /tasks/<task id> or /review_instructions. /tasks/<task id>/specs (each task's specs_path) reads the task's private, public and model solution specs (answer keys included); /specs/<kind>/<JSON pointer> reads part of one when the whole is too large.",
+        "Reads an exercise: name, slides, tasks (with exercise_type and repository_exercise_id), own and effective deadline, whether it uses the course default review config or its own, read-only settings, has_submissions (only when students have answered), and an outline of each task's instructions and of the review instructions it shows. Selectors as in get_page_content, with paths starting at /tasks/<task id> or /review_instructions. /tasks/<task id>/specs (each task's specs_path) reads the task's private, public and model solution specs (answer keys included); /specs/<kind>/<JSON pointer> reads part of one when the whole is too large.",
         read("Read exercise"),
         McpScope::MaterialRead,
     )
@@ -253,7 +269,7 @@ pub fn patch_course_structure<S>(handler: impl ToolHandler<S> + 'static) -> Tool
         handler,
         PatchTarget::CourseStructure.tool_name(),
         concat!(
-            "Edits modules, chapters and pages: add (a module, a chapter with an automatic front page, or a page, optionally with blocks, and with pair_with: the id of the published page it translates in another language version of the course), remove (+through), replace fields (module name; chapter name, color, opens_at, deadline; page title, url_path, hidden; remove sets nullable fields to null), move (+through), copy (page or chapter, new ids), reorder (value: all current ids in the new order). ",
+            "Edits modules, chapters and pages: add (a module, a chapter with an automatic front page, or a page, optionally with blocks, and with pair_with: the id of the published page it translates in another language version of the course), remove (+through), replace fields (module name; chapter name, color, opens_at, deadline, unlock_points_percentage_override, completion_points_percentage_override; page title, url_path, hidden; remove sets nullable fields to null), move (+through), copy (page or chapter, new ids), reorder (value: all current ids in the new order). ",
             "Paths: /course/modules, /course/pages, /<module id>/chapters, /<chapter id>/pages, /<id>, /<id>/<field>. The first page of a chapter is its front page; the course front page (/) and the default module stay first. Chapter numbers and paths are recomputed after each call; changed paths get redirects automatically. The only way to create pages. dry_run: true returns an outline (outline: counts and one line per created, removed or changed chapter and page, with old and new paths, titles and positions; changed_paths: the redirects) instead of the full diff; detail: true adds the diff.",
             staging_note!()
         ),
@@ -269,7 +285,7 @@ pub fn patch_course_settings<S>(handler: impl ToolHandler<S> + 'static) -> Tool<
         handler,
         PatchTarget::CourseSettings.tool_name(),
         concat!(
-            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, ai_policy, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, points_threshold, exercises_attempted_threshold, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them). ",
+            "Edits settings: replace /course/<field> (name, description, is_unlisted, chapter_locking_enabled, chapter_unlock_rule, ai_policy, base_module_completion_requires_n_submodule_completions), add to /course/audiences (value {\"name\"}), remove /<audience id>, replace /<module id>/<setting> (exam_requirement, exam_location_description, completion_method, requirement_scope, points_threshold, exercises_attempted_threshold, chapter_points_percentage_threshold, chapter_exercises_attempted_percentage_threshold, chapter_unlock_points_percentage, credit_registration_route, uh_course_code, ects_credits, registration_link, certification_enabled; guide topic course-settings explains them, including how chapters open and that opened chapters stay open), replace /course/all_exercises/teacher_reviews_answer_after_locking (true or false) to set it in every exercise of the course. ",
             "Draft, test-mode and closing switches are read-only for agents. Module names are edited with patch_course_structure.",
             staging_note!()
         ),
@@ -301,7 +317,7 @@ pub fn patch_exercise<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
         handler,
         "patch_exercise",
         concat!(
-            "Edits an exercise's name, own deadline and instructions; its other settings are read-only. deadline overrides the chapter's; null clears it so the chapter's applies. Prefer chapter deadlines (patch_course_structure) and ask the teacher before adding an own one; making the deadline that applies earlier, or adding one, to an open exercise is risky. ops are patch_page_content ops with paths starting at /tasks/<task id> (that task's instructions) or /review_instructions; to_page isn't available. ",
+            "Edits an exercise's name, own deadline, instructions and teacher_reviews_answer_after_locking; its other settings are read-only. teacher_reviews_answer_after_locking can't be on in a chapter that needs points; patch_course_settings sets it in every exercise at once. deadline overrides the chapter's; null clears it so the chapter's applies. Prefer chapter deadlines (patch_course_structure) and ask the teacher before adding an own one; making the deadline that applies earlier, or adding one, to an open exercise is risky. ops are patch_page_content ops with paths starting at /tasks/<task id> (that task's instructions) or /review_instructions; to_page isn't available. ",
             "Review instructions of an exercise using the course default review config are shared: set review_config edit_course_default to edit them for every exercise using it (preferred), or fork to give only this exercise its own copy of the default, for an exercise with special needs. use_course_default drops the exercise's own review settings. The result warns when students have already given reviews, or answered an exercise whose task instructions the call edits.",
             staging_note!()
         ),
@@ -309,6 +325,47 @@ pub fn patch_exercise<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
         McpScope::MaterialStage,
     )
     .taking_ops(PatchTarget::PageContent)
+}
+
+/// The `patch_exercise_tasks` tool, run by `handler`.
+pub fn patch_exercise_tasks<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
+    define(
+        handler,
+        "patch_exercise_tasks",
+        concat!(
+            "Global admins only. Edits an exercise's slides and tasks. ops: link_repository_exercise {task, repository_exercise, answer_type editor|browser} makes the task use a repository exercise (sets the exercise type and builds the private spec as the editor does; a TMC task needs a repository exercise to publish; browser is for Python exercises only); unlink_repository_exercise {task, exercise_type, private_spec?} switches the task from its repository exercise to another exercise service; ",
+            "replace_task {task, exercise_type, private_spec?} switches the task to another exercise service or replaces its private spec, checked against the service's schema when it serves one (guide exercise_types); a spec naming a repository exercise is rebuilt from it as link_repository_exercise does, keeping only its type; add_task {slide or before, exercise_type and private_spec?, or repository_exercise and answer_type?, label?} adds a task with empty instructions (patch_exercise edits them); remove_task {task}; move_task {task, slide or before}; add_slide {before?, label?}; remove_slide {slide} with its tasks. ",
+            "task, slide and before take ids or $labels of items added earlier in the call. Every slide keeps at least one task. Changing the tasks, slides, private specs or repository exercises of an exercise with submissions is risky. Repository exercises come from get_exercise_repositories.",
+            staging_note!()
+        ),
+        write("Edit exercise tasks", true),
+        McpScope::MaterialStage,
+    )
+    .admin_only()
+}
+
+/// The `get_exercise_repositories` tool, run by `handler`.
+pub fn get_exercise_repositories<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
+    define(
+        handler,
+        "get_exercise_repositories",
+        "Global admins only. Lists the course's exercise repositories (id, url, branch, sync status, error_message, last_sync_report, has_deploy_key, public_key, exercise and task counts). With repository: its exercises (id, part, name, plugin, used_by: the published tasks using each); part filters them, and a list too long for one result ends with next_offset to pass as offset. The ids go to patch_exercise_tasks link_repository_exercise.",
+        read("Read exercise repositories"),
+        McpScope::MaterialRead,
+    )
+    .admin_only()
+}
+
+/// The `manage_exercise_repository` tool, run by `handler`.
+pub fn manage_exercise_repository<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
+    define(
+        handler,
+        "manage_exercise_repository",
+        "Global admins only. Takes effect immediately; not staged, so it can't be discarded or reverted. action add {url, branch?, generate_deploy_key?}, update {repository, url?, branch? (null clears), generate_deploy_key?}, sync {repository, refresh_specs?} or delete {repository, even_if_in_use?}. add, update and sync queue a background sync; a sync re-derives the specs of tasks whose exercise changed, and refresh_specs: true re-derives them for every linked task, for when the exercise service changed how it derives specs (refreshed_exercise_task_count and failed_exercise_tasks in last_sync_report; repeat refresh_specs: true to retry failed ones); read its outcome with get_exercise_repositories. A private repository needs a deploy key: generate_deploy_key makes a key pair on the server and returns only the public key, which someone adds to the repository as a read-only deploy key before syncing. Private keys are never taken. delete is refused while published or staged tasks use the repository's exercises unless even_if_in_use, which needs the teacher's agreement.",
+        write("Manage exercise repository", true),
+        McpScope::MaterialStage,
+    )
+    .admin_only()
 }
 
 /// The `find_replace` tool, run by `handler`.
@@ -333,13 +390,13 @@ pub fn structural_replace<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> 
     )
 }
 
-/// The `upload_file` tool, run by `handler`.
-pub fn upload_file<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
+/// The `start_file_upload` tool, run by `handler`.
+pub fn start_file_upload<S>(handler: impl ToolHandler<S> + 'static) -> Tool<S> {
     define(
         handler,
-        "upload_file",
-        "Uploads an image or file for the course and returns its URL, to use in image or file block attributes.",
-        write("Upload a file", false),
+        "start_file_upload",
+        "Uploads one image or file for the course in two steps: this returns upload_url, a single-use link valid 15 minutes, and url, the address the file will have. Then send the file's raw bytes with one PUT, e.g. curl -sS -T <local file> <upload_url>; the answer confirms url, mime_type and size_bytes. Needs an agent that can run a shell. Images may be at most 10 MiB; the type comes from the content, which must match the file name's extension, and HEIC/HEIF is refused. guide topic uploads explains the ways to add an image.",
+        write("Start a file upload", false),
         McpScope::MaterialStage,
     )
 }
@@ -476,7 +533,7 @@ mod tests {
         let names: Vec<_> = tools.iter().map(|t| t.name).collect();
         assert_eq!(names.first(), Some(&"list_courses"));
         assert_eq!(names.last(), Some(&"guide"));
-        assert_eq!(names.len(), 23);
+        assert_eq!(names.len(), 26);
         let mut unique = names.clone();
         unique.sort_unstable();
         unique.dedup();

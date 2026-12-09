@@ -4,7 +4,6 @@ import { css, cx } from "@emotion/css"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { CourseDesignerStage } from "@/generated/api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { Button } from "@/shared-module/components"
 
@@ -16,7 +15,6 @@ import {
   stickyToolbarStyles,
   toolbarRowStyles,
 } from "./analysis-form/analysisFormDomain"
-import { SectionStatusDot } from "./section-status/SectionStatusBadge"
 
 const saveAreaStyles = css`
   display: flex;
@@ -39,16 +37,14 @@ const statusErrorStyles = css`
 
 export interface WorkspaceFormSectionLink {
   domId: string
-  sectionKey: string
   title: string
 }
 
 /**
- * Sticky bar of a stage form: section links with their marks, save status and Save now, or Load
+ * Sticky bar of a stage form: section links, save status and Save now, or Load
  * latest after another member saved first. Read-only forms show only the section links.
  */
 export default function WorkspaceFormToolbar(props: {
-  stage: CourseDesignerStage
   sections: readonly WorkspaceFormSectionLink[]
   activeSectionId: string | null
   scrollToSection: (domId: string) => (event: MouseEvent<HTMLAnchorElement>) => void
@@ -58,7 +54,6 @@ export default function WorkspaceFormToolbar(props: {
   isReadOnly: boolean
 }) {
   const {
-    stage,
     sections,
     activeSectionId,
     scrollToSection,
@@ -67,7 +62,7 @@ export default function WorkspaceFormToolbar(props: {
     onLoadLatest,
     isReadOnly,
   } = props
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   let statusText: string | null = null
   switch (saveStatus.state) {
@@ -75,7 +70,14 @@ export default function WorkspaceFormToolbar(props: {
       statusText = t("course-plans-save-status-saving")
       break
     case "saved":
-      statusText = t("course-plans-save-status-saved")
+      statusText = saveStatus.savedAt
+        ? t("course-plans-save-status-saved-at", {
+            time: saveStatus.savedAt.toLocaleTimeString(i18n.language, {
+              hour: "numeric",
+              minute: "2-digit",
+            }),
+          })
+        : t("course-plans-save-status-saved")
       break
     case "unsaved":
       statusText = t("course-plans-save-status-unsaved")
@@ -91,6 +93,7 @@ export default function WorkspaceFormToolbar(props: {
       break
   }
   const isError = saveStatus.state === "error" || saveStatus.state === "conflict"
+  const hasChangesToSave = saveStatus.state === "unsaved" || saveStatus.state === "error"
 
   return (
     <div className={stickyToolbarStyles}>
@@ -107,7 +110,6 @@ export default function WorkspaceFormToolbar(props: {
               onClick={scrollToSection(section.domId)}
             >
               {section.title}
-              <SectionStatusDot stage={stage} sectionKey={section.sectionKey} />
             </a>
           ))}
         </nav>
@@ -129,8 +131,7 @@ export default function WorkspaceFormToolbar(props: {
                 variant="primary"
                 size="medium"
                 onClick={onSaveNow}
-                disabled={saveStatus.state === "saving"}
-                aria-label={t("course-plans-analysis-sticky-save-aria")}
+                disabled={!hasChangesToSave}
               >
                 {saveStatus.state === "saving"
                   ? t("course-plans-analysis-saving")

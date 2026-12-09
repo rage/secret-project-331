@@ -13,6 +13,7 @@ import { narrowPageCss } from "@/components/credit-registration/styles"
 import { client } from "@/generated/api/client.generated"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { Dialog, Infobox, Select, Switch } from "@/shared-module/components"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 
 import {
   buildDemoState,
@@ -62,14 +63,8 @@ const pickerCss = css`
 
 /** Whether a cached query holds one of the fake server's answers. */
 const isDemoQuery = (queryKey: readonly unknown[]): boolean => {
-  const first = queryKey[0]
-  return (
-    typeof first === "object" &&
-    first !== null &&
-    "_id" in first &&
-    typeof first._id === "string" &&
-    DEMO_QUERY_IDS.has(first._id)
-  )
+  const id = generatedQueryId(queryKey)
+  return typeof id === "string" && DEMO_QUERY_IDS.has(id)
 }
 
 /**

@@ -2,6 +2,7 @@
 
 import { css, cx } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
+import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
@@ -12,13 +13,18 @@ import {
   setCourseDesignerTaskAssigneeMutation,
   updateCourseDesignerStageTaskMutation,
 } from "@/generated/api/@tanstack/react-query.generated"
-import type { CourseDesignerPlanStageWithTasks } from "@/generated/api/types.generated"
+import type {
+  CourseDesignerCourseStatus,
+  CourseDesignerPlanStageTask,
+  CourseDesignerPlanStageWithTasks,
+} from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { baseTheme } from "@/shared-module/common/styles"
 import { announceAfterFocus } from "@/shared-module/common/utils/announceAfterFocus"
-import { Button, TextField, useFocusAfterRemoval } from "@/shared-module/components"
+import { Button, Disclosure, TextField, useFocusAfterRemoval } from "@/shared-module/components"
 
 import { formatPlanDateRange } from "../../../coursePlanDates"
+import { useTaskCompletionToggle } from "../hooks/useTaskCompletionToggle"
 import WorkspaceTaskRow, { taskHeadingId, type TaskChanges } from "./WorkspaceTaskRow"
 
 const cardStyles = css`
@@ -78,52 +84,6 @@ const progressFillStyles = css`
   transition: width 200ms ease;
 `
 
-const criteriaBlockStyles = css`
-  margin-top: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid ${baseTheme.colors.gray[200]};
-`
-
-const criteriaTitleStyles = css`
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: ${baseTheme.colors.gray[500]};
-  margin: 0 0 0.4rem 0;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-`
-
-const criteriaListStyles = css`
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  font-size: 0.8rem;
-  color: ${baseTheme.colors.gray[600]};
-  line-height: 1.5;
-`
-
-const criteriaItemStyles = css`
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0;
-  padding-left: 0;
-  position: relative;
-  line-height: 1.25;
-
-  ::before {
-    content: "☐";
-    flex-shrink: 0;
-    width: 1.1em;
-    font-size: 0.8rem;
-    line-height: 1;
-    color: ${baseTheme.colors.gray[500]};
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-`
-
 const addRowStyles = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -146,7 +106,13 @@ const taskListStyles = css`
   margin: 0;
 `
 
+const completedTasksStyles = css`
+  margin-top: 0.25rem;
+  border-top: 1px solid ${baseTheme.colors.gray[200]};
+`
+
 const emptyTasksStyles = css`
+  margin: 0;
   color: ${baseTheme.colors.gray[500]};
   font-size: 0.9rem;
   font-style: italic;
@@ -156,6 +122,7 @@ const emptyTasksStyles = css`
 interface WorkspaceStageSectionProps {
   planId: string
   stage: CourseDesignerPlanStageWithTasks
+  courseStatus: CourseDesignerCourseStatus | null
   stageLabel: string
   isActive: boolean
   onInvalidate: () => void
@@ -169,6 +136,7 @@ const NEW_TASK_FIELD_NAME = "newTaskTitle" as const
 export default function WorkspaceStageSection({
   planId,
   stage,
+  courseStatus,
   stageLabel,
   isActive,
   onInvalidate,
@@ -199,11 +167,32 @@ export default function WorkspaceStageSection({
     },
   )
 
-  const updateMutation = useToastMutationOptions(
-    updateCourseDesignerStageTaskMutation(),
-    { notify: false },
-    { onSuccess: onInvalidate },
-  )
+  const [isCompletedExpanded, setIsCompletedExpanded] = useState(false)
+  const { toggleTask, withPendingCompletions, isSaving } = useTaskCompletionToggle(planId, {
+    onSettled: onInvalidate,
+    onRevert: (taskId, isCompleted) => {
+      const title = stage.tasks.find((task) => task.id === taskId)?.title ?? ""
+      if (isCompleted) {
+        // Expanded so the returning task has a heading to take focus.
+        setIsCompletedExpanded(true)
+      }
+      rememberMoved(taskHeadingId(taskId), () =>
+        announceAfterFocus(
+          t(
+            isCompleted
+              ? "course-plans-task-moved-to-completed"
+              : "course-plans-task-moved-to-open",
+            {
+              task: title,
+            },
+          ),
+        ),
+      )
+    },
+  })
+  const tasks = withPendingCompletions(stage.tasks)
+  // Content, not identity: the overlay and the plan cache update in separate renders.
+  const taskOrderKey = tasks.map((task) => `${task.id}:${task.is_completed}`).join(",")
 
   const editMutation = useToastMutationOptions(
     updateCourseDesignerStageTaskMutation(),
@@ -236,18 +225,19 @@ export default function WorkspaceStageSection({
     }
   }
 
-  // After a delete, focus the task now at the deleted one's position, else the new-task field.
-  const { containerRef: taskListRef, remember } = useFocusAfterRemoval<HTMLUListElement>(
-    stage.tasks,
-    () => setNewTaskFocus(NEW_TASK_FIELD_NAME),
-  )
+  // After a delete or a tick, focus the task now at that position, else the new-task field.
+  const {
+    containerRef: taskListRef,
+    remember,
+    rememberMoved,
+  } = useFocusAfterRemoval<HTMLDivElement>(taskOrderKey, () => setNewTaskFocus(NEW_TASK_FIELD_NAME))
 
   const deleteMutation = useToastMutationOptions(
     deleteCourseDesignerStageTaskMutation(),
     { notify: true, method: "DELETE" },
     {
       onSuccess: (_data, variables) => {
-        const deleted = stage.tasks.find((task) => task.id === variables.path.task_id)
+        const deleted = tasks.find((task) => task.id === variables.path.task_id)
         // Announced after the focus move, which would otherwise cut it.
         remember(taskHeadingId(variables.path.task_id), () =>
           announceAfterFocus(
@@ -260,6 +250,43 @@ export default function WorkspaceStageSection({
       },
     },
   )
+
+  // Toggling moves the row between the open list and the completed disclosure, which unmounts it.
+  const toggleTaskKeepingFocus = (taskId: string, title: string, isCompleted: boolean) => {
+    if (isCompleted) {
+      remember(taskHeadingId(taskId), () =>
+        announceAfterFocus(t("course-plans-task-moved-to-completed", { task: title })),
+      )
+    } else {
+      // A reopened task lands at its own place among the open tasks.
+      rememberMoved(taskHeadingId(taskId), () =>
+        announceAfterFocus(t("course-plans-task-moved-to-open", { task: title })),
+      )
+    }
+    return toggleTask(taskId, isCompleted)
+  }
+
+  const renderTask = (task: CourseDesignerPlanStageTask) => (
+    <WorkspaceTaskRow
+      key={task.id}
+      task={task}
+      members={members}
+      courseStatus={courseStatus}
+      onSave={(changes) => saveTask(task.id, changes)}
+      onToggle={(isCompleted) => toggleTaskKeepingFocus(task.id, task.title, isCompleted)}
+      onDelete={() =>
+        deleteMutation.mutate({
+          path: { plan_id: planId, task_id: task.id },
+        })
+      }
+      isUpdating={isSaving(task.id)}
+      isDeleting={deleteMutation.isPending}
+      isReadOnly={isReadOnly}
+    />
+  )
+
+  const openTasks = tasks.filter((task) => !task.is_completed)
+  const completedTasks = tasks.filter((task) => task.is_completed)
 
   const handleAddTask = () => {
     const title = newTaskTitle.trim()
@@ -300,16 +327,15 @@ export default function WorkspaceStageSection({
       <div className={progressBlockStyles}>
         <div className={progressLabelStyles}>
           {t("course-plans-phase-progress", {
-            completed: stage.tasks.filter((task) => task.is_completed).length,
-            total: stage.tasks.length,
+            completed: tasks.filter((task) => task.is_completed).length,
+            total: tasks.length,
           })}
-          {stage.tasks.length > 0 && (
+          {tasks.length > 0 && (
             <span className={progressPercentStyles}>
               {" "}
               {t("course-plans-phase-progress-percent", {
                 percent: Math.round(
-                  (stage.tasks.filter((task) => task.is_completed).length / stage.tasks.length) *
-                    100,
+                  (tasks.filter((task) => task.is_completed).length / tasks.length) * 100,
                 ),
               })}
             </span>
@@ -321,10 +347,8 @@ export default function WorkspaceStageSection({
               progressFillStyles,
               css({
                 width: `${
-                  stage.tasks.length > 0
-                    ? (stage.tasks.filter((task) => task.is_completed).length /
-                        stage.tasks.length) *
-                      100
+                  tasks.length > 0
+                    ? (tasks.filter((task) => task.is_completed).length / tasks.length) * 100
                     : 0
                 }%`,
               }),
@@ -358,39 +382,25 @@ export default function WorkspaceStageSection({
           </Button>
         </form>
       )}
-      <ul className={taskListStyles} ref={taskListRef}>
-        {stage.tasks.length === 0 ? (
-          <li className={emptyTasksStyles}>{t("course-plans-no-tasks")}</li>
+      <div ref={taskListRef}>
+        {tasks.length === 0 ? (
+          <p className={emptyTasksStyles}>{t("course-plans-no-tasks")}</p>
         ) : (
-          stage.tasks.map((task) => (
-            <WorkspaceTaskRow
-              key={task.id}
-              task={task}
-              members={members}
-              onSave={(changes) => saveTask(task.id, changes)}
-              onToggle={(is_completed) =>
-                updateMutation.mutate({
-                  body: { is_completed },
-                  path: { plan_id: planId, task_id: task.id },
-                })
-              }
-              onDelete={() =>
-                deleteMutation.mutate({
-                  path: { plan_id: planId, task_id: task.id },
-                })
-              }
-              isUpdating={updateMutation.isPending}
-              isDeleting={deleteMutation.isPending}
-              isReadOnly={isReadOnly}
-            />
-          ))
+          openTasks.length > 0 && (
+            <ul className={taskListStyles}>{openTasks.map((task) => renderTask(task))}</ul>
+          )
         )}
-      </ul>
-      <div className={criteriaBlockStyles}>
-        <p className={criteriaTitleStyles}>{t("course-plans-phase-complete-when")}</p>
-        <ul className={criteriaListStyles}>
-          <li className={criteriaItemStyles}>{t("course-plans-phase-criteria-generic")}</li>
-        </ul>
+        {completedTasks.length > 0 && (
+          <Disclosure
+            variant="plain"
+            className={completedTasksStyles}
+            title={t("course-plans-completed-tasks-heading", { count: completedTasks.length })}
+            expanded={isCompletedExpanded}
+            onExpandedChange={setIsCompletedExpanded}
+          >
+            <ul className={taskListStyles}>{completedTasks.map((task) => renderTask(task))}</ul>
+          </Disclosure>
+        )}
       </div>
     </div>
   )

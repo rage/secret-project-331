@@ -36,7 +36,7 @@ GET `/api/v0/main-frontend/code-giveaways/by-course/:course_id` - Returns code g
         (status = 200, description = "Code giveaways for course", body = Vec<CodeGiveaway>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_code_giveaways_by_course(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -64,7 +64,7 @@ async fn get_code_giveaways_by_course(
         (status = 200, description = "Created code giveaway", body = CodeGiveaway)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn create_code_giveaway(
     pool: web::Data<PgPool>,
     code_giveaway: web::Json<NewCodeGiveaway>,
@@ -100,7 +100,7 @@ async fn create_code_giveaway(
         (status = 200, description = "Code giveaway", body = CodeGiveaway)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn get_code_giveaway_by_id(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,
@@ -137,7 +137,7 @@ async fn get_code_giveaway_by_id(
         (status = 200, description = "Added giveaway codes", body = Vec<CodeGiveawayCode>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn add_codes_to_code_giveaway(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,
@@ -176,7 +176,7 @@ async fn add_codes_to_code_giveaway(
         (status = 200, description = "Giveaway codes", body = Vec<CodeGiveawayCode>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn get_codes_by_code_giveaway_id(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,
@@ -215,7 +215,7 @@ async fn get_codes_by_code_giveaway_id(
         (status = 200, description = "Deleted giveaway code")
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn delete_code_giveaway_code(
     pool: web::Data<PgPool>,
     path: web::Path<(Uuid, Uuid)>,
@@ -263,7 +263,7 @@ async fn delete_code_giveaway_code(
         (status = 200, description = "Giveaway codes CSV", content_type = "text/csv", body = String)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(id = ?id))]
 async fn get_codes_by_code_giveaway_id_csv(
     pool: web::Data<PgPool>,
     id: web::Path<Uuid>,

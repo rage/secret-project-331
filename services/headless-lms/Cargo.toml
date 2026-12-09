@@ -51,7 +51,7 @@ tokio = { version = "1.54.1", features = [
 ] }
 
 # Rustls is a modern TLS library written in Rust.
-rustls = { version = "0.23.46", default-features = false, features = ["ring"] }
+rustls = { version = "0.23.48", default-features = false, features = ["aws-lc-rs", "std", "tls12"] }
 # Pure Rust implementation of the Hash-based Message Authentication Code (HMAC).
 hmac = "0.13.0"
 # Pure Rust implementation of the SHA-2 hash function family.
@@ -65,7 +65,7 @@ sqlx = { version = "0.9.0", default-features = false, features = [
   "derive",
   "migrate",
   "runtime-tokio",
-  "tls-rustls",
+  "tls-rustls-aws-lc-rs",
   "uuid",
   "chrono",
   "json",
@@ -81,3 +81,49 @@ utoipa = { version = "6.0.0", features = ["chrono", "uuid"] }
 
 # Create and decode JWTs.
 jsonwebtoken = { version = "11.1.0", features = ["rust_crypto"] }
+
+# Async functions in traits that need `dyn` dispatch.
+async-trait = "0.1.92"
+
+# A higher-level HTTP client; rustls with aws-lc-rs.
+reqwest = { version = "0.13.5", features = ["brotli", "gzip", "json", "http2", "rustls", "stream"] }
+
+# Email client; its default features would add native-tls.
+lettre = { version = "0.11.23", default-features = false, features = [
+  "smtp-transport",
+  "pool",
+  "hostname",
+  "builder",
+  "rustls",
+  "aws-lc-rs",
+  "rustls-platform-verifier",
+] }
+
+# OAuth2 types only; its default reqwest 0.12 transport is unused and would add native-tls.
+oauth2 = { version = "5.0.0", default-features = false }
+
+# Azure SDK; its reqwest backends pull in native-tls or ring, so requests use `headless-lms-chatbot`'s own transport.
+azure_core = { version = "0.21.0", default-features = false }
+azure_storage = { version = "0.21.0", default-features = false, features = ["hmac_rust"] }
+azure_storage_blobs = { version = "0.21.0", default-features = false, features = ["hmac_rust"] }
+
+# Kubernetes client; its defaults would enable ring.
+kube = { version = "4.0.0", default-features = false, features = [
+  "runtime",
+  "derive",
+  "client",
+  "rustls-tls",
+  "aws-lc-rs",
+] }
+
+# Google Cloud clients; their default rustls provider is aws-lc-rs.
+google-cloud-storage = "1.21.0"
+google-cloud-auth = "1.18.0"
+google-cloud-gax = "1.15.0"
+
+# Git bindings; HTTPS and SSH go through OpenSSL and libssh2.
+git2 = { version = "0.21.0", features = ["https", "ssh"] }
+libgit2-sys = "0.18.8"
+
+# Redis client.
+redis = { version = "1.8.1", features = ["aio", "tokio-comp", "connection-manager"] }

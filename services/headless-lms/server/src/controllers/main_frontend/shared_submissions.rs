@@ -1,8 +1,9 @@
-use crate::domain::authorization::AuthorizationToken;
+use crate::domain::authorization::{AuthorizationToken, authorize_access_to_course_exercise};
+use crate::domain::exercise_services::submission_sharing;
 use crate::{domain::models_requests, prelude::*};
 use headless_lms_models::ModelErrorType;
 use headless_lms_models::exercise_slide_submission_shares::{
-    ExerciseSlideSubmissionShare, SharedSubmissionInfo,
+    OwnSubmissionShare, SharedSubmissionInfo,
 };
 use utoipa::OpenApi;
 
@@ -19,10 +20,10 @@ pub(crate) struct MainFrontendSharedSubmissionsApiDoc;
 GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to
 render a shared submission or ungraded snapshot.
 
-The `token` is the unguessable share id minted by the client share endpoint. Who may open it
-follows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff
-always; any logged-in user while the student has not passed the exercise; once they have, only
-users who have passed it themselves.
+The `token` is the unguessable share id a share or paste endpoint minted. The student who shared
+it and the course's staff may always open it. Anyone else needs the course material and the
+exercise's chapter open to them, and, when the student had passed the exercise at the time the link
+was created, to have passed it themselves.
 */
 #[utoipa::path(
     get,
@@ -34,10 +35,11 @@ users who have passed it themselves.
     ),
     responses(
         (status = 200, description = "Data needed to render the shared submission or snapshot", body = SharedSubmissionInfo),
-        (status = 403, description = "The shared answer passed the exercise and the viewer has not passed it themselves")
+        (status = 403, description = "The viewer may not see the course material or the exercise's chapter, or the shared answer passed the exercise and the viewer has not passed it themselves", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No live share has this token", body = crate::domain::error::ApiErrorResponse)
     )
 )]
-#[instrument(skip(pool, file_store, app_conf))]
+#[instrument(skip_all, fields(token = ?token))]
 async fn get_shared_submission_info(
     token: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -80,7 +82,7 @@ async fn get_shared_submission_info(
         (None, Some(snapshot_id)) => {
             let snapshot =
                 models::exercise_answer_snapshots::get_by_id(&mut conn, snapshot_id).await?;
-            let task = models::exercise_answer_snapshots::get_shared_view_task(
+            let tasks = models::exercise_answer_snapshots::get_shared_view_tasks(
                 &mut conn,
                 &snapshot,
                 models_requests::fetch_service_info,
@@ -93,7 +95,7 @@ async fn get_shared_submission_info(
                 exercise_page_url: exercise_page_url(&mut conn, &exercise, &app_conf.base_url)
                     .await?,
                 exercise,
-                tasks: vec![task],
+                tasks,
                 created_at: snapshot.created_at,
                 is_graded: false,
             }
@@ -109,9 +111,9 @@ async fn get_shared_submission_info(
     auth_token.authorized_ok(web::Json(res))
 }
 
-/// Lets the viewer open the share as tmc.mooc.fi's default paste visibility does. Whether the shared
-/// answer passed is read from the sharer's standing on the exercise: a paste is never graded, and a
-/// student who has passed is assumed to be sharing working code.
+/// Lets the viewer open the share: its creator and the course's staff always, anyone else only with
+/// the exercise open to them in the course material, and for an answer that had passed, only after
+/// passing the exercise themselves.
 async fn authorize_share_view(
     conn: &mut PgConnection,
     viewer_id: Uuid,
@@ -152,36 +154,24 @@ async fn authorize_share_view(
         return Ok(token);
     }
     let exercise = models::exercises::get_by_id(conn, exercise_id).await?;
-    if !has_passed(conn, share.created_by, &exercise).await?
-        || has_passed(conn, viewer_id, &exercise).await?
-    {
-        return Ok(skip_authorize());
-    }
-    Err(controller_err!(
-        Forbidden,
-        "This answer passed the exercise, so only course staff and students who have passed the exercise themselves can see it.".to_string()
-    ))
-}
-
-/// Whether the user has full points on the exercise.
-async fn has_passed(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    exercise: &models::exercises::Exercise,
-) -> ModelResult<bool> {
-    let Ok(course_or_exam_id) = models::CourseOrExamId::try_from(exercise) else {
-        return Ok(false);
+    let Some(course_id) = exercise.course_id else {
+        return Err(controller_err!(
+            Forbidden,
+            "Only course staff can see answers to exam exercises.".to_string()
+        ));
     };
-    let score_given = models::user_exercise_states::get_user_exercise_state_if_exists(
-        conn,
-        user_id,
-        exercise.id,
-        course_or_exam_id,
-    )
-    .await?
-    .and_then(|state| state.score_given);
-    Ok(score_given
-        .is_some_and(|score| models::exercises::is_full_points(score, exercise.score_maximum)))
+    let token =
+        authorize_access_to_course_exercise(conn, Some(viewer_id), course_id, exercise.chapter_id)
+            .await?;
+    if share.shared_answer_passed
+        && !submission_sharing::has_passed(conn, viewer_id, exercise.id).await?
+    {
+        return Err(controller_err!(
+            Forbidden,
+            "This answer passed the exercise, so only course staff and students who have passed the exercise themselves can see it.".to_string()
+        ));
+    }
+    Ok(token)
 }
 
 /// The course material page the exercise is on, or `None` for an exam exercise or a deleted course.
@@ -226,14 +216,14 @@ newest first, so they can be reviewed and withdrawn.
     operation_id = "listOwnSubmissionShares",
     tag = "shared_submissions",
     responses(
-        (status = 200, description = "The caller's live shares, newest first", body = Vec<ExerciseSlideSubmissionShare>)
+        (status = 200, description = "The caller's live shares, newest first", body = Vec<OwnSubmissionShare>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 async fn list_own_shares(
     pool: web::Data<PgPool>,
     user: AuthUser,
-) -> ControllerResult<web::Json<Vec<ExerciseSlideSubmissionShare>>> {
+) -> ControllerResult<web::Json<Vec<OwnSubmissionShare>>> {
     let mut conn = pool.acquire().await?;
     // Scoped to the caller's own shares, so no further authorization is needed.
     let auth_token = skip_authorize();
@@ -261,7 +251,7 @@ Revoking an unknown or already-revoked share is a no-op, reported as `false`.
         (status = 200, description = "Whether a live share was withdrawn", body = bool)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(token = ?token))]
 async fn revoke_share(
     token: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -291,7 +281,7 @@ share the current user has minted for one submission or snapshot.
         (status = 200, description = "How many shares were withdrawn", body = i64)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(submission_id = ?submission_id))]
 async fn revoke_shares_of_submission(
     submission_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,

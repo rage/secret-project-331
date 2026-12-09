@@ -4,7 +4,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use headless_lms_models::{
-    course_modules::{CompletionMethod, CompletionPolicy, CompletionRequirements},
+    course_modules::{
+        ChapterRequirements, CompletionMethod, CompletionPolicy, CompletionRequirements,
+        RequirementScope,
+    },
     courses::{Course, CourseAiPolicy},
     library::agent_changesets::course_state::{CourseState, PageRecord},
     library::entity_snapshots::{
@@ -69,6 +72,9 @@ pub fn structure(state: &CourseState, facts: &PageFacts) -> CourseStructure {
                     color: chapter.color.clone(),
                     opens_at: chapter.opens_at,
                     deadline: chapter.deadline,
+                    unlock_points_percentage_override: chapter.unlock_points_percentage_override,
+                    completion_points_percentage_override: chapter
+                        .completion_points_percentage_override,
                     pages: state
                         .pages_in_order(Some(chapter.id))
                         .into_iter()
@@ -207,6 +213,10 @@ pub fn apply_structure(
             chapter.color = structure_chapter.color.clone();
             chapter.opens_at = structure_chapter.opens_at;
             chapter.deadline = structure_chapter.deadline;
+            chapter.unlock_points_percentage_override =
+                structure_chapter.unlock_points_percentage_override;
+            chapter.completion_points_percentage_override =
+                structure_chapter.completion_points_percentage_override;
             chapter.chapter_number = structure_chapter.chapter_number;
             chapter.front_page_id = structure_chapter.pages.first().map(|p| p.id);
             chapters.push(chapter);
@@ -329,12 +339,20 @@ impl From<AiPolicy> for CourseAiPolicy {
     }
 }
 
-/// The policy the settings document's method and thresholds describe.
+/// The policy the settings document's method, scope and thresholds describe.
 fn completion_policy(module_id: Uuid, settings: &ModuleSettings) -> CompletionPolicy {
     let requirements = CompletionRequirements {
         course_module_id: module_id,
         number_of_exercises_attempted_treshold: settings.exercises_attempted_threshold,
         number_of_points_treshold: settings.points_threshold,
+        per_chapter: match settings.requirement_scope {
+            RequirementScope::Overall => None,
+            RequirementScope::PerChapter => Some(ChapterRequirements {
+                points_percentage: settings.chapter_points_percentage_threshold,
+                exercises_attempted_percentage: settings
+                    .chapter_exercises_attempted_percentage_threshold,
+            }),
+        },
     };
     match settings.completion_method {
         CompletionMethod::NotDecided => CompletionPolicy::NotDecided,
@@ -358,6 +376,7 @@ pub fn settings_document(state: &CourseState, course: &Course) -> CourseSettings
             is_test_mode: settings.is_test_mode,
             is_unlisted: settings.is_unlisted,
             chapter_locking_enabled: settings.chapter_locking_enabled,
+            chapter_unlock_rule: settings.chapter_unlock_rule,
             base_module_completion_requires_n_submodule_completions: settings
                 .base_module_completion_requires_n_submodule_completions,
             ai_policy: settings.ai_policy.into(),
@@ -376,15 +395,22 @@ pub fn settings_document(state: &CourseState, course: &Course) -> CourseSettings
             .into_iter()
             .map(|m| {
                 let requirements = m.completion_policy.requirements();
+                let per_chapter = requirements.and_then(|r| r.per_chapter.as_ref());
                 ModuleSettings {
                     id: m.id,
                     name: m.name.clone(),
                     exam_requirement: m.exam_requirement,
                     exam_location_description: m.exam_location_description.clone(),
                     completion_method: m.completion_policy.method(),
+                    requirement_scope: m.completion_policy.requirement_scope(),
                     points_threshold: requirements.and_then(|r| r.number_of_points_treshold),
                     exercises_attempted_threshold: requirements
                         .and_then(|r| r.number_of_exercises_attempted_treshold),
+                    chapter_points_percentage_threshold: per_chapter
+                        .and_then(|c| c.points_percentage),
+                    chapter_exercises_attempted_percentage_threshold: per_chapter
+                        .and_then(|c| c.exercises_attempted_percentage),
+                    chapter_unlock_points_percentage: m.chapter_unlock_points_percentage,
                     credit_registration_route: m.credit_registration_route,
                     uh_course_code: m.uh_course_code.clone(),
                     ects_credits: m.ects_credits,
@@ -404,6 +430,7 @@ pub fn apply_settings(state: &mut CourseState, document: &CourseSettings) {
     settings.description = course.description.clone();
     settings.is_unlisted = course.is_unlisted;
     settings.chapter_locking_enabled = course.chapter_locking_enabled;
+    settings.chapter_unlock_rule = course.chapter_unlock_rule;
     settings.base_module_completion_requires_n_submodule_completions =
         course.base_module_completion_requires_n_submodule_completions;
     settings.ai_policy = course.ai_policy.into();
@@ -423,6 +450,8 @@ pub fn apply_settings(state: &mut CourseState, document: &CourseSettings) {
             .find(|m| m.id == module_settings.id)
         {
             module.completion_policy = completion_policy(module.id, module_settings);
+            module.chapter_unlock_points_percentage =
+                module_settings.chapter_unlock_points_percentage;
             module.exam_requirement = module_settings.exam_requirement;
             module.exam_location_description = module_settings.exam_location_description.clone();
             module.credit_registration_route = module_settings.credit_registration_route;

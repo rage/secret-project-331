@@ -3,78 +3,79 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
-import Button from "@/shared-module/common/components/Button"
-import { baseTheme } from "@/shared-module/common/styles"
+import { usePasteLink } from "@/hooks/usePasteLink"
+import { includeIf } from "@/shared-module/common/utils/nullability"
+import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
-import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
-import type { RunResult } from "@/tmc/cli"
-import type { ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
+import type { PasteLink } from "@/util/paste"
+import { answerSaveStatus, archiveSendBlocker } from "@/util/sendBlocker"
+import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
+import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
 import AnswerExercise from "./AnswerExercise"
+import ArchiveErrorNotice from "./ArchiveErrorNotice"
 import ExerciseEditor from "./ExerciseEditor"
-import GradingFeedback from "./GradingFeedback"
-import ModelSolution from "./ModelSolution"
 import ViewSubmission from "./ViewSubmission"
+
+// The held height can be a long graded view; the spinner stays where the student is looking.
+const loadingCss = css`
+  align-items: flex-start;
+`
+
+const loadErrorCss = css`
+  margin-bottom: var(--space-4);
+`
+
+// Last in the view, right above the parent's Submit button that it keeps unavailable.
+const saveErrorCss = css`
+  margin-top: var(--space-4);
+`
 
 interface Props {
   state: ExerciseIframeState | null
   setState: (updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null) => void
   setAnswerFiles: (files: ExerciseFile[]) => void
-  testRequestResponse: RunResult | null
-  sendFileUploadMessage: (file: File) => void
+  recordBrowserTestRun: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
+  allowSendingAnyway: (files: ExerciseFile[]) => void
+  setAnswerActivity: (activity: AnswerActivity | null) => void
+  focusFirstInvalidRequest: number
   requestRepositoryExercises: () => void
-  fileUploadResponse: UploadResultMessage | null
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
-}
-
-const ArchiveErrorNotice: React.FC<{ error: AnswerArchiveError; onRetry: () => void }> = ({
-  error,
-  onRetry,
-}) => {
-  const { t } = useTranslation()
-  return (
-    <div
-      role="alert"
-      className={css`
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        flex-wrap: wrap;
-        margin-bottom: 1rem;
-        padding: 0.75rem 1rem;
-        border-radius: 0.5rem;
-        background-color: ${baseTheme.colors.yellow[100]};
-        color: ${baseTheme.colors.yellow[800]};
-        font-size: 0.9375rem;
-      `}
-    >
-      <span>{error === "load" ? t("answer-load-failed") : t("answer-save-failed")}</span>
-      <Button variant="secondary" size="small" onClick={onRetry}>
-        {t("try-again")}
-      </Button>
-    </div>
-  )
+  /** Height in px of the view being replaced, which the loading view keeps. */
+  loadingMinHeight: number | undefined
 }
 
 export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   state,
   setState,
   setAnswerFiles,
-  testRequestResponse,
+  recordBrowserTestRun,
+  allowSendingAnyway,
+  setAnswerActivity,
+  focusFirstInvalidRequest,
   requestRepositoryExercises,
-  sendFileUploadMessage,
-  fileUploadResponse,
+  createPaste,
+  removePaste,
   archiveError,
   retryArchiveOperation,
+  loadingMinHeight,
 }) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste)
 
   if (!state) {
     return archiveError === null ? (
-      <>{t("waiting-for-content")}</>
+      // The parent says the exercise is loading; a caption here would say it twice.
+      <LoadingRegion
+        className={loadingCss}
+        label={t("waiting-for-content")}
+        {...includeIf(loadingMinHeight !== undefined, { minHeight: loadingMinHeight })}
+      />
     ) : (
       <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
     )
@@ -91,45 +92,56 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
       </div>
     )
   } else if (state.view_type === "answer-exercise") {
+    // Only the browser editor packs and uploads, so only it can fail to.
+    const isBrowser = state.public_spec.type === "browser"
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
-        {/* Only the browser editor packs and uploads on its own; an editor-mode upload is manual
-            and AnswerEditorExercise reports its own result. */}
-        {archiveError !== null && state.public_spec.type === "browser" && (
-          <ArchiveErrorNotice error={archiveError} onRetry={retryArchiveOperation} />
+        {archiveError === "load" && isBrowser && (
+          <ArchiveErrorNotice
+            className={loadErrorCss}
+            error={archiveError}
+            onRetry={retryArchiveOperation}
+          />
         )}
         <AnswerExercise
           publicSpec={state.public_spec}
           files={state.editor_files}
+          startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
-          testRequestResponse={testRequestResponse}
-          sendFileUploadMessage={sendFileUploadMessage}
-          fileUploadResponse={fileUploadResponse}
+          sendGate={sendGateStatus(state)}
+          isSubmitAvailable={archiveSendBlocker(state, archiveError) === null}
+          onTestRunFinished={recordBrowserTestRun}
+          onAllowSendingAnyway={allowSendingAnyway}
+          onActivityChange={setAnswerActivity}
+          focusFirstInvalidRequest={focusFirstInvalidRequest}
+          pasteHelp={
+            state.can_create_paste
+              ? {
+                  answerSaveStatus: answerSaveStatus(state, archiveError),
+                  pasteLink,
+                }
+              : null
+          }
         />
+        {archiveError === "save" && isBrowser && (
+          <ArchiveErrorNotice
+            className={saveErrorCss}
+            error={archiveError}
+            onRetry={retryArchiveOperation}
+          />
+        )}
       </div>
     )
   } else if (state.view_type === "view-submission") {
-    if (state.public_spec.type === "browser" && state.submitted_files.length > 0) {
-      return (
-        <div id={EXERCISE_SERVICE_CONTENT_ID}>
-          <AnswerExercise
-            publicSpec={state.public_spec}
-            files={state.submitted_files}
-            testRequestResponse={null}
-            sendFileUploadMessage={sendFileUploadMessage}
-            fileUploadResponse={fileUploadResponse}
-            grading={state.grading}
-          />
-          <GradingFeedback grading={state.grading} showMessage={false} />
-          <ModelSolution state={state} />
-        </div>
-      )
-    }
-    // An editor-mode answer, or one whose archive could not be read.
     return (
       <div id={EXERCISE_SERVICE_CONTENT_ID}>
-        <ViewSubmission state={state} />
-        <ModelSolution state={state} />
+        <ViewSubmission
+          state={state}
+          modelSolutionLoadFailed={archiveError === "model-solution"}
+          onRetryModelSolution={retryArchiveOperation}
+          createPaste={createPaste}
+          removePaste={removePaste}
+        />
       </div>
     )
   }

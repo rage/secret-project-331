@@ -3,3 +3,5 @@ node_modules
 .vscode
 .next
 .playwright-cli
+public/pyodide
+public/monaco-editor

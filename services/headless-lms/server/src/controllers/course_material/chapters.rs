@@ -33,7 +33,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/pages` - Returns a list of pag
         (status = 200, description = "Public chapter pages", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_public_chapter_pages(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -78,7 +78,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/exercises` - Returns a list of
         (status = 200, description = "Chapter pages with exercises", body = Vec<PageWithExercises>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapters_exercises(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -140,7 +140,7 @@ GET `/api/v0/course-material/chapters/:chapter_id/pages-exclude-mainfrontpage` -
         (status = 200, description = "Visible chapter pages without main front page", body = Vec<Page>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapters_pages_without_main_frontpage(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -170,7 +170,8 @@ async fn get_chapters_pages_without_main_frontpage(
 /**
 GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
 
-Returns information about unreturned exercises in the chapter before locking.
+Returns information about unreturned exercises in the chapter before locking, and the user's
+points against the chapter's points requirement.
 **/
 #[utoipa::path(
     get,
@@ -184,7 +185,7 @@ Returns information about unreturned exercises in the chapter before locking.
         (status = 200, description = "Chapter lock preview", body = ChapterLockPreview)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn get_chapter_lock_preview(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -200,13 +201,7 @@ async fn get_chapter_lock_preview(
     .await?;
 
     let chapter = models::chapters::get_chapter(&mut conn, *chapter_id).await?;
-    let preview = models::chapters::get_chapter_lock_preview(
-        &mut conn,
-        *chapter_id,
-        user.id,
-        chapter.course_id,
-    )
-    .await?;
+    let preview = models::chapters::get_chapter_lock_preview(&mut conn, &chapter, user.id).await?;
 
     token.authorized_ok(web::Json(preview))
 }
@@ -217,9 +212,11 @@ POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mar
 Completes a chapter for the authenticated user (marks it as done).
 
 Validates that:
-- Course has chapter_locking_enabled
+- Course has chapter_locking_enabled and opens chapters by marking them done, not by points
 - Chapter is currently unlocked (student can work on it)
 - All previous chapters in the same module are completed (sequential completion)
+- The user has the share of the chapter's points the course requires, if any (403 with
+  `chapter_points_requirement_not_met` otherwise)
 - Moves all exercises to manual review
 - Unlocks next chapters for the user
 **/
@@ -235,7 +232,7 @@ Validates that:
         (status = 200, description = "Updated chapter locking status", body = user_chapter_locking_statuses::UserChapterLockingStatus)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(chapter_id = ?chapter_id))]
 async fn lock_chapter(
     chapter_id: web::Path<Uuid>,
     pool: web::Data<PgPool>,
@@ -246,7 +243,12 @@ async fn lock_chapter(
     let token =
         authorize_access_to_course_material(&mut conn, Some(user.id), chapter.course_id).await?;
 
-    let course = models::courses::get_course(&mut conn, chapter.course_id).await?;
+    let previous_chapters =
+        models::chapters::get_previous_chapters_in_module(&mut conn, *chapter_id).await?;
+
+    let mut tx = conn.begin().await?;
+
+    let course = models::courses::get_course(&mut tx, chapter.course_id).await?;
 
     if !course.chapter_locking_enabled {
         return Err(ControllerError::new(
@@ -255,11 +257,12 @@ async fn lock_chapter(
             None,
         ));
     }
-
-    let previous_chapters =
-        models::chapters::get_previous_chapters_in_module(&mut conn, *chapter_id).await?;
-
-    let mut tx = conn.begin().await?;
+    if course.chapter_unlock_rule == models::courses::ChapterUnlockRule::PointsInPrevious {
+        return Err(controller_err!(
+            BadRequest,
+            models::chapters::ChapterLockRefusal::OpensByPoints.message()
+        ));
+    }
 
     let current_status = user_chapter_locking_statuses::get_or_init_status(
         &mut tx,
@@ -318,6 +321,9 @@ async fn lock_chapter(
             }
         }
     }
+
+    crate::domain::chapters::ensure_chapter_can_be_locked(&mut tx, &course, user.id, &chapter)
+        .await?;
 
     models::chapters::move_chapter_exercises_to_manual_review(
         &mut tx,

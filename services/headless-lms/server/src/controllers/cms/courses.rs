@@ -1,7 +1,7 @@
 //! Controllers for requests starting with `/api/v0/cms/courses`.
 
 use crate::prelude::*;
-use utoipa::OpenApi;
+use utoipa::{OpenApi, ToSchema};
 
 use headless_lms_models::chatbot_configurations::ChatbotConfiguration;
 use models::{
@@ -28,6 +28,7 @@ use models::research_forms::{NewResearchForm, ResearchForm};
     upsert_course_research_form,
     get_research_form_with_course_id,
     get_course_modules,
+    get_chapter_points_requirement,
     get_course_instances,
     post_partners_block,
     get_partners_block,
@@ -39,7 +40,7 @@ pub(crate) struct CmsCoursesApiDoc;
 /**
 GET /api/v0/cms/courses/:course_id - Get the course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     get,
     path = "/{course_id}",
@@ -95,7 +96,7 @@ BINARY_DATA
         (status = 200, description = "Uploaded media result", body = UploadResult)
     )
 )]
-#[instrument(skip(payload, request, pool, file_store, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn add_media(
     course_id: web::Path<Uuid>,
     payload: Multipart,
@@ -123,7 +124,7 @@ async fn add_media(
     token.authorized_ok(web::Json(UploadResult { url: download_url }))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/default-peer-review",
@@ -158,7 +159,7 @@ async fn get_course_default_peer_or_self_review_configuration(
     token.authorized_ok(web::Json(configuration))
 }
 
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     put,
     path = "/{course_id}/default-peer-review",
@@ -214,7 +215,7 @@ async fn put_course_default_peer_or_self_review_configuration(
 /**
 GET `/api/v0/cms/courses/:course_id/pages` - Gets all pages for a course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/pages",
@@ -249,7 +250,7 @@ async fn get_all_pages(
 PUT `/api/v0/cms/courses/:course_id/research-consent-form` - Saves the course's research form and syncs its questions from the question blocks.
 */
 
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     put,
     path = "/{course_id}/research-consent-form",
@@ -285,7 +286,7 @@ async fn upsert_course_research_form(
 /**
 GET `/api/v0/cms/courses/:course_id/research-consent-form` - Fetches courses research form with course id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/research-consent-form",
@@ -317,7 +318,7 @@ async fn get_research_form_with_course_id(
 GET `/api/v0/cms/courses/:course_id/modules`
 Returns modules in the course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/modules",
@@ -341,10 +342,49 @@ async fn get_course_modules(
     token.authorized_ok(web::Json(course_modules))
 }
 
+/// Whether students need points to open the course's chapters or to mark them done.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ChapterPointsRequirement {
+    /// When true, the course's exercises can't be reviewed by the teacher after locking.
+    pub chapters_need_points: bool,
+}
+
+/**
+GET `/api/v0/cms/courses/:course_id/chapter-points-requirement` - Whether the course's chapters need points.
+*/
+#[instrument(skip_all, fields(course_id = ?course_id))]
+#[utoipa::path(
+    get,
+    path = "/{course_id}/chapter-points-requirement",
+    operation_id = "getCmsCourseChapterPointsRequirement",
+    tag = "cms_courses",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    responses(
+        (status = 200, description = "Whether the course's chapters need points", body = ChapterPointsRequirement)
+    )
+)]
+async fn get_chapter_points_requirement(
+    course_id: web::Path<Uuid>,
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+) -> ControllerResult<web::Json<ChapterPointsRequirement>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
+    let chapters_need_points =
+        models::library::chapter_unlocking::UnlockValidationInput::load(&mut conn, *course_id)
+            .await?
+            .chapters_need_points();
+    token.authorized_ok(web::Json(ChapterPointsRequirement {
+        chapters_need_points,
+    }))
+}
+
 /**
 GET `/api/v0/cms/courses/:course_id/course-instances` - Returns all course instances for given course id.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/{course_id}/course-instances",
@@ -372,7 +412,7 @@ async fn get_course_instances(
 /**
  POST /api/v0/main-frontend/courses/:course_id/partners_block - Create or updates a partners block for a course
 */
-#[instrument(skip(payload, pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     post,
     path = "/{course_id}/partners-block",
@@ -406,7 +446,7 @@ async fn post_partners_block(
 /**
 GET /courses/:course_id/partners_blocks - Gets a partners block related to a course
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     get,
     path = "/{course_id}/partners-block",
@@ -448,7 +488,7 @@ async fn get_partners_block(
 /**
 DELETE `/api/v0/main-frontend/courses/:course_id` - Delete a partners block in a course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     delete,
     path = "/{course_id}/partners-block",
@@ -484,7 +524,7 @@ async fn delete_partners_block(
 /**
 GET /api/v0/cms/courses/:course_id/nondefault-chatbot-configurations - Get all nondefault, enabled-to-students chatbot configurations of this course.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 #[utoipa::path(
     get,
     path = "/{course_id}/nondefault-chatbot-configurations",
@@ -551,6 +591,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             web::delete().to(delete_partners_block),
         )
         .route("/{course_id}/modules", web::get().to(get_course_modules))
+        .route(
+            "/{course_id}/chapter-points-requirement",
+            web::get().to(get_chapter_points_requirement),
+        )
         .route(
             "/{course_id}/course-instances",
             web::get().to(get_course_instances),

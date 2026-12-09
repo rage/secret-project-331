@@ -11,7 +11,7 @@ import type { UserCertificate } from "@/generated/api/types.generated"
 import { certificateValidateRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Link, MIDDLE_DOT, QueryResult } from "@/shared-module/components"
+import { Link, QueryResult, SENTENCE_SEPARATOR } from "@/shared-module/components"
 
 import {
   studiesCardBodyCss,
@@ -64,7 +64,7 @@ export const CertificatesList: React.FC<{ certificates: UserCertificate[] }> = (
                   {certificate.course_module_name ? (
                     <>
                       {certificate.course_name}
-                      {MIDDLE_DOT}
+                      {SENTENCE_SEPARATOR}
                     </>
                   ) : null}
                   {/* The name is fixed at generation time, so a typo is only ever noticed here. */}

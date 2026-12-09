@@ -9,6 +9,7 @@ import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBrea
 import { headingCss, sectionCss, sectionsCss } from "@/components/credit-registration/styles"
 import { getUserCourseEnrollmentsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseEnrollmentInfo, UserDetail } from "@/generated/api/types.generated"
+import useStudentNumbers from "@/hooks/useStudentNumbers"
 import {
   extractUserDetail,
   formatUserName,
@@ -111,6 +112,7 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
 }) => {
   const { t } = useTranslation()
   const registrations = useUserCreditRegistrations(userId, enrollments)
+  const linkedStudentNumbers = useStudentNumbers([userId]).studentNumbers
 
   return (
     <div className={sectionsCss}>
@@ -118,7 +120,7 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
         userId={userId}
         userDetails={userDetails}
         userDetailsNotFound={userDetailsNotFound}
-        studentNumber={studentNumberFrom(registrations)}
+        studentNumber={studentNumberFrom(registrations, linkedStudentNumbers, userId)}
       />
       <CompletionReviewBanner enrollments={enrollments} targetId={COMPLETION_REVIEW_ID} />
       <UserStatBar enrollments={enrollments} registrations={registrations} />

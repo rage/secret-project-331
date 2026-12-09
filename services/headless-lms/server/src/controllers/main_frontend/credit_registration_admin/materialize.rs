@@ -36,7 +36,7 @@ Runs the `materialize` phase's body and the precondition recompute directly rath
 phase dispatcher, because the phase-state row describes the worker loops: an admin pressing a button
 must not make a dead worker look alive.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/materialize",

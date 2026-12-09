@@ -7,7 +7,8 @@ use headless_lms_mcp::{
     protocol::{dispatch, headers::RequestHeaders},
     state::{ExerciseServiceClients, McpState},
     test_support::{
-        CURRENT_SKILL_VERSION, StubValidator, call_body, request_headers, request_meta,
+        CURRENT_SKILL_VERSION, NoRepositoryRules, StubValidator, call_body, request_headers,
+        request_meta,
     },
 };
 use headless_lms_models::{
@@ -92,6 +93,7 @@ fn exercise_services() -> ExerciseServiceClients {
     ExerciseServiceClients {
         spec_fetcher: Arc::new(|| Box::new(no_spec)),
         fetch_service_info: Arc::new(no_service_info),
+        fetch_private_spec_schema: Arc::new(|_| Box::pin(async { Ok(None) })),
     }
 }
 
@@ -196,6 +198,8 @@ impl Fixture {
                 opens_at: None,
                 deadline: None,
                 course_module_id: Some(module.id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user_id,
             |_, _, _, _| unimplemented!(),
@@ -263,6 +267,7 @@ impl Fixture {
             }),
             Arc::new(StubValidator::default()),
             exercise_services(),
+            Arc::new(NoRepositoryRules),
         );
         let endpoint = McpEndpoint::new(state);
         Self {
@@ -473,6 +478,7 @@ impl Fixture {
         McpPrincipal {
             actor: self.actor(),
             scopes: scopes.to_vec(),
+            is_global_admin: false,
         }
     }
 
@@ -663,6 +669,15 @@ impl Fixture {
             client_name: TEST_CLIENT_NAME.into(),
         }
     }
+}
+
+/// The error message of a tool call's result, which must be an error.
+pub(crate) fn refusal(result: &Value) -> String {
+    assert_eq!(result["isError"], json!(true), "{result}");
+    result["structuredContent"]["error"]["message"]
+        .as_str()
+        .unwrap()
+        .to_string()
 }
 
 pub(crate) fn changeset_id(result: &Value) -> Uuid {

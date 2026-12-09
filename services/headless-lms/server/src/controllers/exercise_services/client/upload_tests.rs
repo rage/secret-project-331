@@ -49,7 +49,9 @@ pub(super) fn app_conf() -> ApplicationConfiguration {
         oauth_server_configuration: OAuthServerConfiguration {
             rsa_public_key: "unused".into(),
             rsa_private_key: SecretString::new("unused".into()),
-            oauth_token_hmac_key: SecretString::new("pippuri".into()),
+            oauth_token_hmac_key: SecretString::new(
+                headless_lms_base::config::DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY.into(),
+            ),
             dpop_nonce_key: std::sync::Arc::new(secrecy::SecretBox::new(Box::new("unused".into()))),
         },
     }

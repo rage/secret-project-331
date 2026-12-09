@@ -14,8 +14,9 @@ export type BuildBrowserTestScriptResult = { script: string } | { error: string 
  *
  * Contract:
  * - Input: template dir with test/ and tmc/ containing .py files.
- * - Output script expects __webeditor_user_code_b64 (base64-encoded user code) to be defined
- *   when run in Pyodide; it prints a single JSON line (RunResult) on the last line of stdout.
+ * - Output script expects __webeditor_user_code_b64 (base64-encoded user code), and optionally
+ *   __webeditor_user_code_path_b64 (its path), to be defined when run in Pyodide; it prints a
+ *   single JSON line (RunResult) on the last line of stdout.
  * - For other languages, add a separate builder and call it from the public-spec route.
  *
  * Returns { script } on success or { error } when the template is missing test/tmc or patching fails.
@@ -202,10 +203,10 @@ function patchTmcUtilsPy(source: string): string {
   let reloadModuleFound = false
 
   const defLoadModule = ` from types import ModuleType
- from tmc_webeditor import code
+ from tmc_webeditor import code, path
  mod = ModuleType("editorcontent")
  try:
-   exec(code, mod.__dict__)
+   exec(compile(code, path, "exec"), mod.__dict__)
  except Exception as e:
    return AssertionError(e)
  return mod
@@ -299,11 +300,7 @@ function stripMainGuard(lines: string[]): string[] {
   return out
 }
 
-function patchTestSource(
-  testFile: FileEntry,
-  testClassName: string,
-  testFiles: FileEntry[],
-): string {
+function patchTestSource(testFile: FileEntry, testFiles: FileEntry[]): string {
   const lines = testFile.content.split("\n")
   const patchedOne = lines
     .map((line) => {
@@ -318,7 +315,7 @@ function patchTestSource(
       if (importMatches2) {
         return `from tmc_${importMatches2[1]} import ${importMatches2[2]}`
       }
-      return line.replace(/\w+Test\(unittest\.TestCase\)/, `${testClassName}(unittest.TestCase)`)
+      return line
     })
     .join("\n")
   const patched = stripMainGuard(patchedOne.split("\n")).join("\n")
@@ -354,6 +351,12 @@ def __wrap_import(module_name, code):
 _tmc_webeditor_mod = ModuleType("tmc_webeditor")
 sys.modules["tmc_webeditor"] = _tmc_webeditor_mod
 _tmc_webeditor_mod.code = base64.b64decode(__webeditor_user_code_b64).decode("utf-8")
+# Names the student's frames in tracebacks; scripts run by an older client lack it.
+_tmc_webeditor_mod.path = (
+  base64.b64decode(globals()["__webeditor_user_code_path_b64"]).decode("utf-8")
+  if "__webeditor_user_code_path_b64" in globals()
+  else "<student>"
+)
 
 __wrap_import("tmc_hmac_writer", ${stringifyPythonCode(patchTmcFile(tmcHmacWriter, tmcFiles))})
 __wrap_import("tmc_points", ${stringifyPythonCode(patchTmcFile(tmcPoints, tmcFiles))})
@@ -361,7 +364,7 @@ __wrap_import("tmc_result", ${stringifyPythonCode(patchTmcFile(tmcResult, tmcFil
 __wrap_import("tmc_runner", ${stringifyPythonCode(patchTmcFile(tmcRunner, tmcFiles))})
 __wrap_import("tmc_utils", ${stringifyPythonCode(patchTmcFile(tmcUtils, tmcFiles))})
 
-${patchTestSource(test, "PythonEditorTest", testFiles)}
+${patchTestSource(test, testFiles)}
 
 from tmc_runner import TMCTestRunner
 from tmc_webeditor import code
@@ -371,12 +374,38 @@ def getsource(module):
   return code
 inspect.getsource = getsource
 
-test_suite = unittest.TestLoader().loadTestsFromTestCase(PythonEditorTest)
+# Every test class, as the server's discovery runs them, not only the first.
+_test_loader = unittest.TestLoader()
+test_suite = unittest.TestSuite(
+  _test_loader.loadTestsFromTestCase(value)
+  for value in list(globals().values())
+  if isinstance(value, type)
+  and issubclass(value, unittest.TestCase)
+  and not value.__module__.startswith("unittest")
+)
+
+# Named "Class: method" and with the assertion's own prefix stripped, as tmc-langs reports the
+# server's run (parse_test_name and parse_test_message).
+def _test_name(name):
+  parts = name.split(".")
+  return f"{parts[-2]}: {parts[-1]}" if len(parts) >= 2 else name
+
+# Only the student's own frames: the rest are this generated script and TMC's helpers.
+def _student_frames(backtrace):
+  prefix = f'File "{_tmc_webeditor_mod.path}"'
+  return [frame for frame in backtrace if frame.lstrip().startswith(prefix)]
+
+def _test_message(message):
+  for prefix in ("true is not false :", "false is not true :"):
+    if message.lower().startswith(prefix):
+      return message[len(prefix):].strip()
+  return message
+
 with io.StringIO() as buf:
   with contextlib.redirect_stdout(buf):
     TMCTestRunner(stream=buf).run(test_suite)
   from tmc_result import results
-  test_results = [{"name": r.get("name", "noTestName"), "successful": r.get("passed", False), "points": r.get("points", []), "message": r.get("message", ""), "exception": r.get("exception", [])} for r in results]
+  test_results = [{"name": _test_name(r.get("name", "noTestName")), "successful": r.get("passed", False), "points": r.get("points", []), "message": _test_message(r.get("message", "")), "exception": _student_frames(r.get("backtrace", []))} for r in results]
   status = "PASSED" if all(r.get("passed", False) for r in results) else "TESTS_FAILED"
   output = {"status": status, "testResults": test_results, "logs": {}}
   print(json.dumps(output, ensure_ascii=False))

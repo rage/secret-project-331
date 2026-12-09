@@ -18,7 +18,7 @@ use crate::{
     prelude::*,
     suspected_cheaters, user_course_settings,
     user_details::UserDetail,
-    user_exercise_states,
+    user_exercise_states::{self, UserChapterStanding},
     users::{self, User},
 };
 
@@ -147,7 +147,7 @@ pub async fn check_and_insert_suspected_cheaters(
 
 /// Creates completion for the user if eligible and previous one doesn't exist. Returns an Option containing
 /// the completion if one exists after calling this function.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 async fn create_automatic_course_module_completion_if_eligible(
     conn: &mut PgConnection,
     course_module: &CourseModule,
@@ -204,7 +204,7 @@ async fn create_automatic_course_module_completion_if_eligible(
     }
 }
 
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id))]
 async fn user_is_eligible_for_automatic_completion(
     conn: &mut PgConnection,
     course_module: &CourseModule,
@@ -212,13 +212,10 @@ async fn user_is_eligible_for_automatic_completion(
 ) -> ModelResult<bool> {
     match &course_module.completion_policy {
         CompletionPolicy::ByRequirements(requirements) | CompletionPolicy::ByExam(requirements) => {
-            let eligible = user_passes_automatic_completion_exercise_tresholds(
-                conn,
-                user_id,
-                requirements,
-                course_module.course_id,
-            )
-            .await?;
+            let eligible =
+                check_completion_requirements(conn, user_id, requirements, course_module.course_id)
+                    .await?
+                    .is_met;
             if eligible {
                 // Do not grant an automatic completion while the user still has answers in this
                 // module waiting for manual grading; a teacher must review them first.
@@ -254,6 +251,22 @@ async fn user_is_eligible_for_automatic_completion(
     }
 }
 
+/// Whether a student may enroll in an exam, and if not, which chapters keep them out.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExamEligibility {
+    pub can_take_exam: bool,
+    /// Chapters of the linked courses' per-chapter requirements the student hasn't met yet; empty
+    /// when they can take the exam or the requirements count over the whole module.
+    pub unmet_chapters: Vec<UnmetChapter>,
+}
+
+/// A chapter whose per-chapter completion requirements the student hasn't met yet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct UnmetChapter {
+    pub chapter_number: i32,
+    pub name: String,
+}
+
 /// Checks whether the student can partake in an exam.
 ///
 /// The result of this process depends on the configuration for the exam. If the exam is not linked
@@ -261,12 +274,24 @@ async fn user_is_eligible_for_automatic_completion(
 /// progress in their current selected instances is compared against any of the linked courses, and
 /// checked whether any pass the exercise completion tresholds. Finally, if none of the courses'
 /// default modules have thresholds, the exam is once again allowed to be taken by default.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(exam_id = ?exam_id, user_id = ?user_id))]
 pub async fn user_can_take_exam(
     conn: &mut PgConnection,
     exam_id: Uuid,
     user_id: Uuid,
 ) -> ModelResult<bool> {
+    Ok(get_exam_eligibility(conn, exam_id, user_id)
+        .await?
+        .can_take_exam)
+}
+
+/// Like [`user_can_take_exam`], with the chapters the student still falls short in.
+#[instrument(skip_all, fields(exam_id = ?exam_id, user_id = ?user_id))]
+pub async fn get_exam_eligibility(
+    conn: &mut PgConnection,
+    exam_id: Uuid,
+    user_id: Uuid,
+) -> ModelResult<ExamEligibility> {
     let course_ids = course_exams::get_course_ids_by_exam_id(conn, exam_id).await?;
     let settings = user_course_settings::get_all_by_user_and_multiple_current_courses(
         conn,
@@ -276,31 +301,46 @@ pub async fn user_can_take_exam(
     .await?;
     // User can take the exam by default if course_ids is an empty array.
     let mut can_take_exam = true;
+    let mut unmet_chapters = Vec::new();
+    let mut has_listed_unstarted_course = false;
     for course_id in course_ids {
         let default_module = course_modules::get_default_by_course_id(conn, course_id).await?;
         if let Some(requirements) = default_module.completion_policy.requirements()
             && requirements.has_any_threshold()
         {
-            if let Some(s) = settings.iter().find(|x| x.current_course_id == course_id) {
-                let eligible = user_passes_automatic_completion_exercise_tresholds(
-                    conn,
-                    s.user_id,
-                    requirements,
-                    s.current_course_id,
-                )
-                .await?;
-                if eligible {
+            let is_current_course = settings.iter().any(|x| x.current_course_id == course_id);
+            // A student who hasn't started any linked course still gets the chapters of one of
+            // them listed: other language versions would only repeat them.
+            let lists_unstarted_course = settings.is_empty()
+                && requirements.per_chapter.is_some()
+                && !has_listed_unstarted_course;
+            if is_current_course || lists_unstarted_course {
+                has_listed_unstarted_course |= lists_unstarted_course;
+                let standing =
+                    check_completion_requirements(conn, user_id, requirements, course_id).await?;
+                if standing.is_met && is_current_course {
                     // Only one current instance needs to pass the tresholds.
-                    can_take_exam = true;
-                    break;
+                    return Ok(ExamEligibility {
+                        can_take_exam: true,
+                        unmet_chapters: Vec::new(),
+                    });
                 }
+                unmet_chapters.extend(standing.unmet_chapters.into_iter().map(|chapter| {
+                    UnmetChapter {
+                        chapter_number: chapter.chapter_number,
+                        name: chapter.chapter_name,
+                    }
+                }));
             }
             // If there is at least one associated course with requirements, make sure that the user
             // passes one of them.
             can_take_exam = false;
         }
     }
-    Ok(can_take_exam)
+    Ok(ExamEligibility {
+        can_take_exam,
+        unmet_chapters,
+    })
 }
 
 /// Returns true if there is at least one exam associated with the course, that has ended and the
@@ -330,12 +370,41 @@ pub async fn user_has_passed_exam_for_the_course_based_on_points(
     Ok(false)
 }
 
-async fn user_passes_automatic_completion_exercise_tresholds(
+struct RequirementsCheck {
+    is_met: bool,
+    /// Only per-chapter modules list chapters.
+    unmet_chapters: Vec<UserChapterStanding>,
+}
+
+/// Whether the student meets a module's completion requirements, which also gate its exam.
+async fn check_completion_requirements(
     conn: &mut PgConnection,
     user_id: Uuid,
     requirements: &CompletionRequirements,
     course_id: Uuid,
-) -> ModelResult<bool> {
+) -> ModelResult<RequirementsCheck> {
+    if requirements.per_chapter.is_some() {
+        let counted_chapters: Vec<_> = user_exercise_states::get_user_chapter_standings(
+            conn,
+            &[course_id],
+            &[user_id],
+            Some(requirements.course_module_id),
+        )
+        .await?
+        .into_iter()
+        .filter(|chapter| chapter.has_completion_requirement())
+        .collect();
+        // A module with no counted chapter would otherwise complete with zero points.
+        let has_counted_chapters = !counted_chapters.is_empty();
+        let unmet_chapters: Vec<_> = counted_chapters
+            .into_iter()
+            .filter(|chapter| !chapter.meets_completion_requirements())
+            .collect();
+        return Ok(RequirementsCheck {
+            is_met: has_counted_chapters && unmet_chapters.is_empty(),
+            unmet_chapters,
+        });
+    }
     let user_metrics = user_exercise_states::get_single_module_metrics(
         conn,
         course_id,
@@ -344,14 +413,16 @@ async fn user_passes_automatic_completion_exercise_tresholds(
     )
     .await?;
     let attempted_exercises: i32 = user_metrics.attempted_exercises.unwrap_or(0) as i32;
-    let exercise_points = user_metrics.score_given.unwrap_or(0.0) as i32;
-    let eligible = requirements.passes_exercise_tresholds(attempted_exercises, exercise_points);
-    Ok(eligible)
+    let exercise_points = user_metrics.score_given.unwrap_or(0.0);
+    Ok(RequirementsCheck {
+        is_met: requirements.passes_exercise_tresholds(attempted_exercises, exercise_points),
+        unmet_chapters: Vec::new(),
+    })
 }
 
 /// Fetches all course module completions for the given user on the given course and updates the
 /// prerequisite module completion statuses for any completions that are missing them.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(user_id = ?user_id, course_id = ?course_id))]
 async fn update_module_completion_prerequisite_statuses_for_user(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -399,7 +470,7 @@ async fn update_module_completion_prerequisite_statuses_for_user(
 }
 
 /// Goes through all user on a course and grants completions where eligible.
-#[instrument(skip(conn))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 pub async fn process_all_course_completions(
     conn: &mut PgConnection,
     course_id: Uuid,
@@ -767,10 +838,15 @@ pub struct UserCompletionInformation {
     /// Whether the module has a course code, without which its completions are never registered.
     pub registers_credits: bool,
     /// Whether this completion goes through the push path, which decides the flow the page shows.
+    /// See [`CourseModuleCompletion::has_push_path_flow`].
     pub register_credits_via_suotar: bool,
     /// What the student is told while the completion has no credit registration: `sending` when
-    /// the push path will create one, `not_registering` when it never will.
+    /// the push path will create one, now or once `registration_starts_at` has passed,
+    /// `not_registering` when it never will.
     pub status_before_registration: StudentFacingCreditRegistrationStatus,
+    /// While a taken-over completion waits for the push path to start on it, when it will. See
+    /// [`CourseModuleCompletion::takeover_wait_ends_at`].
+    pub registration_starts_at: Option<DateTime<Utc>>,
     /// `Some` only when the student can generate a certificate for this module right now, which is
     /// also the id `/generate-certificate` wants.
     ///
@@ -849,18 +925,37 @@ pub async fn get_user_completion_information(
         )
         .await?
         .map(|row| row.justification);
-    let status_before_registration =
-        if course_module_completions::get_credit_registration_expected_ids(
+    let now = Utc::now();
+    let takeover_wait_ends_at = course_module_completion.takeover_wait_ends_at(now);
+    let has_push_path_flow = course_module_completion.has_push_path_flow(now);
+    let is_registration_coming = if takeover_wait_ends_at.is_some() {
+        // Not on the push path until the wait ends, so the eligible completions do not list it yet.
+        course_module_completion.passed
+            && course_module_completion.eligible_for_ects
+            && crate::course_module_completion_registered_to_study_registries::completion_ids_registered_by_a_registrar(
+                conn,
+                &[course_module_completion.id],
+            )
+            .await?
+            .is_empty()
+    } else {
+        !course_module_completions::get_credit_registration_expected_ids(
             conn,
             &[course_module_completion.id],
         )
         .await?
         .is_empty()
-        {
-            StudentFacingCreditRegistrationStatus::NotRegistering
-        } else {
-            StudentFacingCreditRegistrationStatus::Sending
-        };
+    };
+    // A completion still waiting on a prerequisite is not registered when the wait ends, so the date
+    // would promise too much. Review status is not checked: the page must not reveal it.
+    let registration_starts_at = takeover_wait_ends_at.filter(|_| {
+        is_registration_coming && course_module_completion.prerequisite_modules_completed
+    });
+    let status_before_registration = if is_registration_coming {
+        StudentFacingCreditRegistrationStatus::Sending
+    } else {
+        StudentFacingCreditRegistrationStatus::NotRegistering
+    };
     Ok(UserCompletionInformation {
         course_module_completion_id: course_module_completion.id,
         course_name: course.name.clone(),
@@ -878,8 +973,9 @@ pub async fn get_user_completion_information(
             course_module.uh_course_code.as_deref(),
             course_module.credit_registration_route,
         ),
-        register_credits_via_suotar: course_module_completion.register_credits_via_suotar,
+        register_credits_via_suotar: has_push_path_flow,
         status_before_registration,
+        registration_starts_at,
         certificate_configuration_id,
         credit_justification,
     })
@@ -935,11 +1031,12 @@ pub async fn get_user_module_completion_statuses_for_course(
             .map(|best| (*module_id, best.clone()))
         })
         .collect();
+    let now = Utc::now();
     let registers_via_suotar_module_ids: HashSet<Uuid> = completions_by_module
         .into_iter()
         .filter_map(|(module_id, completions)| {
             course_module_completions::select_registration_completion(completions)
-                .filter(|c| c.register_credits_via_suotar)
+                .filter(|c| c.has_push_path_flow(now))
                 .map(|_| module_id)
         })
         .collect();
@@ -1015,7 +1112,7 @@ pub async fn get_completion_registration_link_and_save_attempt(
         )
         .await?;
     // Same condition as the registration page's choice of flow.
-    if course_module_completion.register_credits_via_suotar {
+    if course_module_completion.has_push_path_flow(Utc::now()) {
         return Err(model_err!(
             InvalidRequest,
             "This completion is registered through the study registry.".to_string()
@@ -1299,6 +1396,265 @@ mod tests {
         }
     }
 
+    mod per_chapter_requirements {
+        use super::*;
+        use crate::{
+            chapters::NewChapter,
+            course_modules::{ChapterRequirements, ExamRequirement},
+            library::content_management,
+        };
+
+        #[tokio::test]
+        async fn every_counted_chapter_must_meet_the_requirements() {
+            insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise);
+            let requirements = CompletionRequirements {
+                course_module_id: course_module.id,
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: None,
+                per_chapter: Some(ChapterRequirements {
+                    points_percentage: Some(50),
+                    exercises_attempted_percentage: None,
+                }),
+            };
+            course_modules::update_completion_policy(
+                tx.as_mut(),
+                course_module.id,
+                &CompletionPolicy::ByRequirements(requirements.clone()),
+                ExamRequirement::None,
+            )
+            .await
+            .unwrap();
+            let (exempt_chapter, exempt_page) = content_management::create_new_chapter(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &NewChapter {
+                    name: "exempt chapter".to_string(),
+                    color: None,
+                    course_id: course,
+                    chapter_number: 2,
+                    front_page_id: None,
+                    opens_at: None,
+                    deadline: None,
+                    course_module_id: Some(course_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: Some(0),
+                },
+                user,
+                |_, _, _, _| unimplemented!(),
+                |_| unimplemented!(),
+            )
+            .await
+            .unwrap();
+            crate::exercises::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                course,
+                "",
+                exempt_page.id,
+                exempt_chapter.id,
+                0,
+            )
+            .await
+            .unwrap();
+
+            let check = check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                .await
+                .unwrap();
+            assert!(!check.is_met);
+            assert_eq!(
+                check
+                    .unmet_chapters
+                    .iter()
+                    .map(|c| c.chapter_id)
+                    .collect::<Vec<_>>(),
+                vec![chapter]
+            );
+            let score_maximum = check.unmet_chapters[0].score_maximum;
+
+            let state = user_exercise_states::get_or_create_user_exercise_state(
+                tx.as_mut(),
+                user,
+                exercise,
+                Some(course),
+                None,
+            )
+            .await
+            .unwrap();
+            user_exercise_states::update(
+                tx.as_mut(),
+                UserExerciseStateUpdate {
+                    id: state.id,
+                    score_given: Some(score_maximum as f32),
+                    activity_progress: crate::exercises::ActivityProgress::Completed,
+                    reviewing_stage: ReviewingStage::NotStarted,
+                    grading_progress: crate::exercises::GradingProgress::FullyGraded,
+                },
+            )
+            .await
+            .unwrap();
+            assert!(
+                check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                    .await
+                    .unwrap()
+                    .is_met
+            );
+        }
+
+        #[tokio::test]
+        async fn a_module_without_counted_chapters_is_not_met() {
+            insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+            let requirements = CompletionRequirements {
+                course_module_id: course_module.id,
+                number_of_exercises_attempted_treshold: None,
+                number_of_points_treshold: None,
+                per_chapter: Some(ChapterRequirements {
+                    points_percentage: Some(50),
+                    exercises_attempted_percentage: None,
+                }),
+            };
+            course_modules::update_completion_policy(
+                tx.as_mut(),
+                course_module.id,
+                &CompletionPolicy::ByRequirements(requirements.clone()),
+                ExamRequirement::None,
+            )
+            .await
+            .unwrap();
+            assert!(
+                !check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                    .await
+                    .unwrap()
+                    .is_met
+            );
+
+            let (exempt_chapter, exempt_page) = content_management::create_new_chapter(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &NewChapter {
+                    name: "exempt chapter".to_string(),
+                    color: None,
+                    course_id: course,
+                    chapter_number: 2,
+                    front_page_id: None,
+                    opens_at: None,
+                    deadline: None,
+                    course_module_id: Some(course_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: Some(0),
+                },
+                user,
+                |_, _, _, _| unimplemented!(),
+                |_| unimplemented!(),
+            )
+            .await
+            .unwrap();
+            crate::exercises::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                course,
+                "",
+                exempt_page.id,
+                exempt_chapter.id,
+                0,
+            )
+            .await
+            .unwrap();
+            assert!(
+                !check_completion_requirements(tx.as_mut(), user, &requirements, course)
+                    .await
+                    .unwrap()
+                    .is_met
+            );
+        }
+
+        #[tokio::test]
+        async fn exam_names_unmet_chapters_before_the_student_starts_the_course() {
+            insert_data!(:tx, :user, :org, :course);
+            let default_module = course_modules::get_default_by_course_id(tx.as_mut(), course)
+                .await
+                .unwrap();
+            course_modules::update_completion_policy(
+                tx.as_mut(),
+                default_module.id,
+                &CompletionPolicy::ByRequirements(CompletionRequirements {
+                    course_module_id: default_module.id,
+                    number_of_exercises_attempted_treshold: None,
+                    number_of_points_treshold: None,
+                    per_chapter: Some(ChapterRequirements {
+                        points_percentage: Some(50),
+                        exercises_attempted_percentage: None,
+                    }),
+                }),
+                ExamRequirement::None,
+            )
+            .await
+            .unwrap();
+            let (chapter, page) = content_management::create_new_chapter(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &NewChapter {
+                    name: "Loops".to_string(),
+                    color: None,
+                    course_id: course,
+                    chapter_number: 1,
+                    front_page_id: None,
+                    opens_at: None,
+                    deadline: None,
+                    course_module_id: Some(default_module.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
+                },
+                user,
+                |_, _, _, _| unimplemented!(),
+                |_| unimplemented!(),
+            )
+            .await
+            .unwrap();
+            crate::exercises::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                course,
+                "",
+                page.id,
+                chapter.id,
+                0,
+            )
+            .await
+            .unwrap();
+            let exam = crate::exams::insert(
+                tx.as_mut(),
+                PKeyPolicy::Generate,
+                &crate::exams::NewExam {
+                    name: "exam".to_string(),
+                    starts_at: None,
+                    ends_at: None,
+                    time_minutes: 60,
+                    organization_id: org,
+                    minimum_points_treshold: 0,
+                    grade_manually: false,
+                },
+            )
+            .await
+            .unwrap();
+            course_exams::upsert(tx.as_mut(), exam, course)
+                .await
+                .unwrap();
+
+            let eligibility = get_exam_eligibility(tx.as_mut(), exam, user).await.unwrap();
+
+            assert_eq!(
+                eligibility,
+                ExamEligibility {
+                    can_take_exam: false,
+                    unmet_chapters: vec![UnmetChapter {
+                        chapter_number: 1,
+                        name: "Loops".to_string(),
+                    }],
+                }
+            );
+        }
+    }
+
     mod grant_automatic_completion_if_eligible {
         use super::*;
         use crate::{
@@ -1419,6 +1775,7 @@ mod tests {
                     course_module_id: course_module.id,
                     number_of_exercises_attempted_treshold: Some(0),
                     number_of_points_treshold: Some(0),
+                    per_chapter: None,
                 });
             courses::update_course_base_module_completion_count_requirement(tx.as_mut(), course, 1)
                 .await
@@ -1442,6 +1799,8 @@ mod tests {
                     opens_at: None,
                     deadline: None,
                     course_module_id: Some(course_module_2.id),
+                    unlock_points_percentage_override: None,
+                    completion_points_percentage_override: None,
                 },
                 user,
                 |_, _, _, _| unimplemented!(),

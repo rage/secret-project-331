@@ -233,6 +233,28 @@
             "name": "reported_at"
           }
         }
+      },
+      {
+        "ordinal": 21,
+        "name": "external_credit_target_code_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "external_completions",
+            "name": "external_credit_target_code_id"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "taken_over_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "external_completions",
+            "name": "taken_over_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -261,6 +283,8 @@
       true,
       true,
       true,
+      true,
+      false,
       true
     ]
   },

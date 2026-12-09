@@ -1,11 +1,20 @@
 import { MessageChannel } from "node:worker_threads"
 
-import { act, renderHook } from "@testing-library/react"
-import { afterEach, describe, expect, it } from "vitest"
+import { Zstd } from "@hpcc-js/wasm-zstd"
+import { act, renderHook, waitFor } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import type { AnswerFileRef } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
+import { packAnswerArchive, tarStudentFiles } from "@/util/canonicalArchive"
 import type { RepositoryExercise } from "@/util/exerciseServiceApi"
+import { draftBasis, draftKey, loadDraft, saveDraft } from "@/util/localDraft"
+import { PasteError, type PasteLink } from "@/util/paste"
 import type { AnswerExerciseState, PrivateSpec, PublicSpec } from "@/util/stateInterfaces"
+
+vi.mock("@/util/canonicalArchive", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/util/canonicalArchive")>()
+  return { ...original, packAnswerArchive: vi.fn(original.packAnswerArchive) }
+})
 
 import { currentStateMessage, useIframeProtocol } from "./useIframeProtocol"
 
@@ -36,13 +45,33 @@ const answerState = (uploadedArchiveId: string | null): AnswerExerciseState => (
   view_type: "answer-exercise",
   public_spec: PUBLIC_SPEC,
   editor_files: [{ filepath: "src/main.py", contents: "print(1)" }],
+  starting_files: [{ filepath: "src/main.py", contents: "" }],
+  draft: null,
   uploaded_archive_id: uploadedArchiveId,
   previous_submission: null,
+  browser_test_run: null,
+  send_anyway_files: null,
+  activity: null,
+  can_create_paste: false,
+})
+
+/** Returns the key, so assertions name the message rather than its wording. */
+const t = (key: string) => key
+
+const TESTED_SPEC: PublicSpec = {
+  ...PUBLIC_SPEC,
+  browser_test: { runtime: "python", script: "print('tests')" },
+}
+
+const tested = (overrides: Partial<AnswerExerciseState>): AnswerExerciseState => ({
+  ...answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"),
+  public_spec: TESTED_SPEC,
+  ...overrides,
 })
 
 describe("currentStateMessage", () => {
   it("reports an answer as the single archive it consists of, with no data of its own", () => {
-    expect(currentStateMessage(answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"))).toEqual({
+    expect(currentStateMessage(answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"), t)).toEqual({
       message: "current-state",
       data: null,
       files: ["6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"],
@@ -52,21 +81,151 @@ describe("currentStateMessage", () => {
 
   // Nothing to submit until the edited files have been packed and stored.
   it("reports an answer with no uploaded archive as invalid", () => {
-    expect(currentStateMessage(answerState(null))).toEqual({
+    expect(currentStateMessage(answerState(null), t)).toEqual({
       message: "current-state",
       data: null,
       valid: false,
+      validityMessages: ["send-blocked-saving"],
+    })
+  })
+
+  describe("with browser tests", () => {
+    const files = tested({}).editor_files
+
+    it("blocks sending until the tests have run on the current code", () => {
+      expect(currentStateMessage(tested({}), t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-untested"],
+      })
+      expect(
+        currentStateMessage(
+          tested({
+            browser_test_run: {
+              files: [{ filepath: "src/main.py", contents: "print(0)" }],
+              outcome: "passed",
+            },
+          }),
+          t,
+        ),
+      ).toMatchObject({ valid: false, validityMessages: ["send-blocked-untested"] })
+    })
+
+    it("allows sending once the tests pass, or produced no results", () => {
+      for (const outcome of ["passed", "inconclusive"] as const) {
+        expect(
+          currentStateMessage(tested({ browser_test_run: { files, outcome } }), t),
+        ).toMatchObject({ valid: true })
+      }
+    })
+
+    it("blocks failed code unless the student chose to send it anyway", () => {
+      const failed = tested({ browser_test_run: { files, outcome: "failed" } })
+      expect(currentStateMessage(failed, t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-tests-failed"],
+      })
+      expect(currentStateMessage({ ...failed, send_anyway_files: files }, t)).toMatchObject({
+        valid: true,
+      })
+    })
+
+    it("blocks a timed-out run like failed tests, until the student sends it anyway", () => {
+      const timedOut = tested({ browser_test_run: { files, outcome: "timed-out" } })
+      expect(currentStateMessage(timedOut, t)).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-timed-out"],
+      })
+      expect(currentStateMessage({ ...timedOut, send_anyway_files: files }, t)).toMatchObject({
+        valid: true,
+      })
+    })
+
+    it("says what to wait for while the editor loads, a program runs or tests run", () => {
+      for (const [activity, reason] of [
+        ["editor-loading", "send-blocked-editor-loading"],
+        ["running", "send-blocked-running"],
+        ["testing", "send-blocked-testing"],
+      ] as const) {
+        expect(currentStateMessage(tested({ activity }), t)).toMatchObject({
+          valid: false,
+          validityMessages: [reason],
+        })
+      }
+      const failed = tested({ browser_test_run: { files, outcome: "failed" } })
+      expect(currentStateMessage({ ...failed, activity: "testing" }, t)).toMatchObject({
+        validityMessages: ["send-blocked-testing"],
+      })
+    })
+
+    it("does not block passed code while the student runs it", () => {
+      const passed = tested({ browser_test_run: { files, outcome: "passed" } })
+      expect(currentStateMessage({ ...passed, activity: "running" }, t)).toMatchObject({
+        valid: true,
+      })
+    })
+
+    it("asks for the answer to be saved again after a failed save", () => {
+      const passed = tested({ browser_test_run: { files, outcome: "passed" } })
+      expect(currentStateMessage(passed, t, "save")).toMatchObject({
+        valid: false,
+        validityMessages: ["send-blocked-save-failed"],
+      })
+    })
+
+    it("does not wait for tests that cannot run on a notebook", () => {
+      const notebook = [{ filepath: "src/main.ipynb", contents: "{}" }]
+      expect(
+        currentStateMessage(tested({ editor_files: notebook, starting_files: notebook }), t),
+      ).toMatchObject({ valid: true })
+    })
+  })
+
+  it("reports a failed load before there is an answer, so the parent does not ask for one", () => {
+    expect(currentStateMessage(null, t, "load")).toEqual({
+      message: "current-state",
+      data: null,
+      valid: false,
+      validityMessages: ["send-blocked-load-failed"],
+    })
+    expect(currentStateMessage(null, t)).toBeNull()
+  })
+
+  it("says an answer without files cannot be sent until the exercise is fixed", () => {
+    expect(currentStateMessage({ ...answerState(null), editor_files: [] }, t)).toMatchObject({
+      valid: false,
+      validityMessages: ["send-blocked-no-files"],
+    })
+  })
+
+  it("never sends a Visual Studio Code answer from the page, even with a previous archive", () => {
+    expect(
+      currentStateMessage(
+        {
+          ...answerState("6b1c1f5e-08a1-4d0e-9f2b-3b6dd2f1c001"),
+          public_spec: EDITOR_PUBLIC_SPEC,
+        },
+        t,
+      ),
+    ).toEqual({
+      message: "current-state",
+      data: null,
+      valid: false,
+      validityMessages: ["send-blocked-vscode"],
+      submittedElsewhere: true,
     })
   })
 
   it("reports the exercise editor's private spec and that it references no files", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: PRIVATE_SPEC,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: PRIVATE_SPEC,
+        },
+        t,
+      ),
     ).toEqual({
       message: "current-state",
       data: { private_spec: PRIVATE_SPEC },
@@ -77,39 +236,50 @@ describe("currentStateMessage", () => {
 
   it("reports the repository exercise only once the teacher has picked one", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: PRIVATE_SPEC,
-        picked_repository_exercise_id: REPOSITORY_EXERCISE.id,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: PRIVATE_SPEC,
+          picked_repository_exercise_id: REPOSITORY_EXERCISE.id,
+        },
+        t,
+      ),
     ).toMatchObject({ repository_exercise_id: REPOSITORY_EXERCISE.id })
   })
 
   it("reports nothing for an exercise editor without a private spec", () => {
     expect(
-      currentStateMessage({
-        view_type: "exercise-editor",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        repository_exercises: null,
-        private_spec: null,
-      }),
+      currentStateMessage(
+        {
+          view_type: "exercise-editor",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          repository_exercises: null,
+          private_spec: null,
+        },
+        t,
+      ),
     ).toBeNull()
   })
 
   it("reports nothing while viewing a submission, which is not an answer being written", () => {
     expect(
-      currentStateMessage({
-        view_type: "view-submission",
-        exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
-        grading: null,
-        submitted_files: [],
-        submitted_archive_url: null,
-        public_spec: PUBLIC_SPEC,
-        model_solution_spec: null,
-        model_solution_files: [],
-      }),
+      currentStateMessage(
+        {
+          view_type: "view-submission",
+          exercise_task_id: "8a0a5d4c-5f0f-4d0e-9f2b-3b6dd2f1c002",
+          grading: null,
+          submitted_files: { status: "unreadable" },
+          submitted_archive_url: null,
+          submitted_archive_id: null,
+          can_create_paste: false,
+          public_spec: PUBLIC_SPEC,
+          model_solution_spec: null,
+          model_solution_files: { status: "loading" },
+        },
+        t,
+      ),
     ).toBeNull()
   })
 })
@@ -154,13 +324,20 @@ function connectAsHost(): {
   }
 }
 
-const setStateMessage = (previousSubmissionFiles: AnswerFileRef[]) => ({
+const TASK_ID = "2c7d2b3a-6f2e-4f1e-9a5e-8f2f5c1a9b01"
+const USER_ID = "6a1c9f2e-4b8d-4a0c-8e1f-2d3c4b5a6f02"
+
+const setStateMessage = (
+  previousSubmissionFiles: AnswerFileRef[],
+  publicSpec: PublicSpec = EDITOR_PUBLIC_SPEC,
+) => ({
   message: "set-state",
   view_type: "answer-exercise",
-  exercise_task_id: "2c7d2b3a-6f2e-4f1e-9a5e-8f2f5c1a9b01",
-  user_information: { pseudonymous_id: "6a1c9f2e-4b8d-4a0c-8e1f-2d3c4b5a6f02", signed_in: true },
+  exercise_task_id: TASK_ID,
+  user_information: { pseudonymous_id: USER_ID, signed_in: true },
   data: {
-    public_spec: EDITOR_PUBLIC_SPEC,
+    public_spec: publicSpec,
+    // A tmc answer has no data of its own; the host passes the answer's data here.
     previous_submission: null,
     previous_submission_files: previousSubmissionFiles,
   },
@@ -173,27 +350,436 @@ const PREVIOUS_ARCHIVE: AnswerFileRef = {
   mime: "application/x-zstd-compressed-tar",
 }
 
-describe("useIframeProtocol", () => {
-  it("posts a valid answer naming the previous submission's archive when one is seeded", async () => {
-    renderHook(() => useIframeProtocol())
-    const host = connectAsHost()
+const sentRequest = (host: { received: unknown[] }, kind = "create-paste") =>
+  host.received.find((message) => (message as { message?: string }).message === kind) as
+    | { requestId: string; pasteId?: string }
+    | undefined
 
-    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
-
-    expect(host.received.at(-1)).toEqual({
-      message: "current-state",
-      data: null,
-      files: [PREVIOUS_ARCHIVE.id],
-      valid: true,
+const askForLink = async (result: {
+  current: ReturnType<typeof useIframeProtocol>
+}): Promise<{ link: Promise<PasteLink> }> => {
+  let link: Promise<PasteLink> | undefined
+  await act(async () => {
+    link = result.current.createPaste()
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0)
     })
   })
+  if (link === undefined) {
+    throw new Error("createPaste was not called")
+  }
+  // Wrapped, or awaiting the helper would wait for the parent's reply.
+  return { link }
+}
 
-  it("posts an invalid answer when there is no previous submission to seed from", async () => {
-    renderHook(() => useIframeProtocol())
+describe("useIframeProtocol", () => {
+  it("posts a Visual Studio Code answer as one sent from there, with or without a previous one", async () => {
+    for (const previous of [[PREVIOUS_ARCHIVE], []]) {
+      renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+
+      await act(() => host.postAndSettle(setStateMessage(previous)))
+
+      // i18next is not initialised here; the reason keys are checked in the currentStateMessage tests.
+      expect(host.received.at(-1)).toEqual({
+        message: "current-state",
+        data: null,
+        valid: false,
+        validityMessages: [undefined],
+        submittedElsewhere: true,
+      })
+    }
+  })
+
+  it("posts the reason when the answer's files cannot be loaded", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
+
+      await waitFor(() => expect(result.current.archiveError).toBe("load"))
+      // i18next is not initialised here; the reason keys are checked in the currentStateMessage tests.
+      expect(host.received.at(-1)).toEqual({
+        message: "current-state",
+        data: null,
+        valid: false,
+        validityMessages: [undefined],
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it("shows the load error instead of the graded answer when the answer to retry cannot be read", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(null, { status: 404 }))),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: null,
+          },
+        }),
+      )
+      expect(result.current.state?.view_type).toBe("view-submission")
+
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
+
+      await waitFor(() => expect(result.current.archiveError).toBe("load"))
+      expect(result.current.state).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+describe("useIframeProtocol model solution", () => {
+  it("reports a model solution that cannot be read, and shows it after a retry", async () => {
+    const solutionUrl = "http://files.example/solution.tar.zst"
+    await serveArchive()
+    const servedFetch = globalThis.fetch
+    let solutionAvailable = false
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === solutionUrl && !solutionAvailable
+          ? Promise.resolve(new Response(null, { status: 500 }))
+          : servedFetch(input, init),
+      ),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: { type: "browser", solution_download_url: solutionUrl },
+          },
+        }),
+      )
+      await waitFor(() => expect(result.current.archiveError).toBe("model-solution"))
+
+      solutionAvailable = true
+      act(() => result.current.retryArchiveOperation())
+
+      await waitFor(() => {
+        const state = result.current.state
+        expect(state?.view_type === "view-submission" && state.model_solution_files).toEqual({
+          status: "read",
+          files: [{ filepath: "src/main.py", contents: "print('submitted')\n" }],
+        })
+      })
+      expect(result.current.archiveError).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+  it("ignores a model solution read that fails after the student went back to answering", async () => {
+    const solutionUrl = "http://files.example/solution.tar.zst"
+    await serveArchive()
+    const servedFetch = globalThis.fetch
+    let failSolution: (() => void) | undefined
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input) === solutionUrl
+          ? new Promise<Response>((resolve) => {
+              failSolution = () => resolve(new Response(null, { status: 500 }))
+            })
+          : servedFetch(input, init),
+      ),
+    )
+    try {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() =>
+        host.postAndSettle({
+          message: "set-state",
+          view_type: "view-submission",
+          exercise_task_id: TASK_ID,
+          user_information: { pseudonymous_id: USER_ID, signed_in: true },
+          data: {
+            grading: null,
+            user_answer: null,
+            user_answer_files: [],
+            public_spec: PUBLIC_SPEC,
+            model_solution_spec: { type: "browser", solution_download_url: solutionUrl },
+          },
+        }),
+      )
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], PUBLIC_SPEC)))
+      await waitFor(() => expect(result.current.state?.view_type).toBe("answer-exercise"))
+
+      await act(async () => {
+        failSolution?.()
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+
+      expect(result.current.archiveError).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
+/**
+ * Serves an answer archive whose `src/main.py` is `submitted` for the previous submission, and
+ * `stub` (the same by default) for the stub.
+ */
+async function serveArchive(stub = "print('submitted')\n") {
+  const zstd = await Zstd.load()
+  const pack = (contents: string) =>
+    zstd.compress(
+      tarStudentFiles("ex01", [
+        { path: "src/main.py", contents: new TextEncoder().encode(contents) },
+      ]),
+    )
+  const previousArchive = pack("print('submitted')\n")
+  const stubArchive = pack(stub)
+  const realFetch = globalThis.fetch
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (!url.startsWith("http://files.example/")) {
+        return realFetch(input, init)
+      }
+      const archive = url === PUBLIC_SPEC.stub_download_url ? stubArchive : previousArchive
+      return Promise.resolve(new Response(new Uint8Array(archive), { status: 200 }))
+    }),
+  )
+}
+
+describe("useIframeProtocol drafts", () => {
+  const BROWSER_SPEC: PublicSpec = {
+    ...PUBLIC_SPEC,
+    student_file_paths: ["src/main.py"],
+    main_file: "src/main.py",
+    archive_prefix: "ex01",
+  }
+  const KEY = draftKey(USER_ID, TASK_ID)
+  const DRAFT = [{ filepath: "src/main.py", contents: "print('draft')\n" }]
+
+  afterEach(() => {
+    window.localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  it("restores a draft edited from the submission the editor opens, and uploads it", async () => {
+    await serveArchive()
+    saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, PREVIOUS_ARCHIVE.id))
+    const { result } = renderHook(() => useIframeProtocol())
     const host = connectAsHost()
 
-    await act(() => host.postAndSettle(setStateMessage([])))
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
 
-    expect(host.received.at(-1)).toEqual({ message: "current-state", data: null, valid: false })
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        editor_files: DRAFT,
+        uploaded_archive_id: null,
+      }),
+    )
+    await waitFor(
+      () =>
+        expect(
+          host.received.some((m) => (m as { message?: string }).message === "file-upload"),
+        ).toBe(true),
+      { timeout: 3000 },
+    )
+  })
+
+  it("posts only the valid state when an upload succeeds while a save error is showing", async () => {
+    await serveArchive()
+    saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, PREVIOUS_ARCHIVE.id))
+    const { result } = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+    const uploads = () =>
+      host.received.filter((m) => (m as { message?: string }).message === "file-upload") as {
+        requestId: string
+      }[]
+    await waitFor(() => expect(uploads()).toHaveLength(1), { timeout: 3000 })
+    vi.mocked(packAnswerArchive).mockRejectedValueOnce(new Error("pack failed"))
+    act(() => result.current.retryArchiveOperation())
+    await waitFor(() => expect(result.current.archiveError).toBe("save"))
+
+    const postedBefore = host.received.length
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: uploads()[0]?.requestId,
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: "5b1f8d3e-2c4a-4e6b-8a7d-9c0e1f2a3b04" }],
+      }),
+    )
+
+    const posted = host.received.slice(postedBefore) as { message: string; valid?: boolean }[]
+    expect(result.current.archiveError).toBeNull()
+    expect(posted.filter((m) => m.message === "current-state")).toEqual([
+      expect.objectContaining({ valid: true }),
+    ])
+  })
+
+  it("keeps a reset to the stub after a submission as a draft", async () => {
+    await serveArchive("# write your code here\n")
+    const { result } = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ uploaded_archive_id: PREVIOUS_ARCHIVE.id }),
+    )
+    const stub = [{ filepath: "src/main.py", contents: "# write your code here\n" }]
+
+    act(() => {
+      result.current.setAnswerFiles(stub)
+    })
+
+    await waitFor(() => expect(loadDraft(KEY)?.files).toEqual(stub), { timeout: 3000 })
+  })
+
+  it("saves an edit as a draft at once, without waiting for the upload debounce", async () => {
+    await serveArchive()
+    const { result } = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ uploaded_archive_id: PREVIOUS_ARCHIVE.id }),
+    )
+
+    act(() => {
+      result.current.setAnswerFiles(DRAFT)
+    })
+
+    expect(loadDraft(KEY)?.files).toEqual(DRAFT)
+    expect(host.received.some((m) => (m as { message?: string }).message === "file-upload")).toBe(
+      false,
+    )
+  })
+
+  it("keeps a newer submission and forgets a draft edited from an older starting point", async () => {
+    await serveArchive()
+    saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, null))
+    const { result } = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        editor_files: [{ filepath: "src/main.py", contents: "print('submitted')\n" }],
+        uploaded_archive_id: PREVIOUS_ARCHIVE.id,
+      }),
+    )
+    expect(loadDraft(KEY)).toBeNull()
+  })
+
+  describe("createPaste", () => {
+    it("asks the parent for a link, naming no answer, and resolves with it", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      const { link } = await askForLink(result)
+      const request = sentRequest(host)
+      expect(Object.keys(request ?? {}).toSorted()).toEqual(["message", "requestId"])
+
+      await act(() =>
+        host.postAndSettle({
+          message: "paste-result",
+          requestId: request?.requestId,
+          success: true,
+          url: "https://courses.example/shared-submissions/x",
+          pasteId: "x",
+        }),
+      )
+      await expect(link).resolves.toEqual({
+        url: "https://courses.example/shared-submissions/x",
+        pasteId: "x",
+      })
+    })
+
+    it("rejects with the parent's reason and wait when the paste fails", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      const { link } = await askForLink(result)
+      const rejection = expect(link).rejects.toMatchObject({
+        message: "Too many pastes",
+        retryAfterSeconds: 30,
+      })
+      await act(() =>
+        host.postAndSettle({
+          message: "paste-result",
+          requestId: sentRequest(host)?.requestId,
+          success: false,
+          error: "Too many pastes",
+          retryAfterSeconds: 30,
+        }),
+      )
+      await rejection
+    })
+
+    it("asks the parent to remove a link and resolves once it has", async () => {
+      const { result } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      let removal: Promise<void> | undefined
+      await act(async () => {
+        removal = result.current.removePaste("x")
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 0)
+        })
+      })
+      const request = sentRequest(host, "remove-paste")
+      expect(request?.pasteId).toBe("x")
+      await act(() =>
+        host.postAndSettle({
+          message: "remove-paste-result",
+          requestId: request?.requestId,
+          success: true,
+        }),
+      )
+      await expect(removal).resolves.toBeUndefined()
+    })
+
+    it("gives up on a request when the iframe goes away", async () => {
+      const { result, unmount } = renderHook(() => useIframeProtocol())
+      const host = connectAsHost()
+      await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+      const { link } = await askForLink(result)
+      const rejection = expect(link).rejects.toBeInstanceOf(PasteError)
+      unmount()
+      await rejection
+    })
   })
 })

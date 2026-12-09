@@ -111,10 +111,10 @@ pub struct AccountLinkingFailureDomain {
     pub count: i64,
 }
 
-/// A module or mooc.fi target on a course code, which shares the code's enrolment list.
+/// A module or mooc.fi code on a course code, which shares the code's enrolment list.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct AccountLinkingCodeModule {
-    /// The module's or target's id.
+    /// The module's or mooc.fi code's id.
     pub credit_unit_id: Uuid,
     /// The module's course; `None` for a mooc.fi target.
     pub course_id: Option<Uuid>,
@@ -589,7 +589,7 @@ GET `/api/v0/main-frontend/credit-registration-admin/account-linking` - The link
 course code's enrolment list, the send-status totals, the recent linking emails, who is waiting for
 a student number and the stale-address list.
 */
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/account-linking",
@@ -922,7 +922,7 @@ one course code's enrolment list due at its next grid point.
 
 The fetch still waits for the rate limiter and any failure backoff, like any other.
 */
-#[instrument(skip(pool, payload, app_conf))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/account-linking/fetch-enrolment-list",
@@ -994,7 +994,7 @@ Takes a student number clash off the list for good.
 
 The links stay as they are. A reason is required, so the request carries a body.
 */
-#[instrument(skip(pool, payload))]
+#[instrument(skip_all, fields(conflict_id = ?conflict_id))]
 #[utoipa::path(
     post,
     path = "/account-linking/study-registry-conflicts/{conflict_id}/dismiss",
@@ -1054,7 +1054,7 @@ The mail goes to the addresses the study registry holds, and the recipient still
 while signed in, so the ownership proof is intact. An override does not ask a cap for an exemption: it
 retires the ledger rows the cap is counting, as its own audited action, then runs the ordinary path.
 */
-#[instrument(skip(pool, payload, app_conf, suotar_client))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/account-linking/resend",
@@ -1137,7 +1137,7 @@ Lists the roster live and keeps the people no account is linked to who enrolled 
 linking began, whom no linking email went to. Ranked by resemblance to the student's account, which
 is only a hint. Stores nothing beyond the call log row every study registry call writes.
 */
-#[instrument(skip(pool, app_conf, suotar_client))]
+#[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
     get,
     path = "/registrations/{credit_registration_id}/linking-candidates",
@@ -1224,7 +1224,7 @@ pub async fn get_credit_registration_linking_candidates(
 GET `/api/v0/main-frontend/credit-registration-admin/account-linking/courses` - The courses support
 can send a linking email for by hand.
 */
-#[instrument(skip(pool))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/account-linking/courses",
@@ -1278,7 +1278,7 @@ linking email by hand.
 
 Lists the rosters live. Stores nothing beyond the call log row every study registry call writes.
 */
-#[instrument(skip(pool, app_conf, suotar_client))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
     get,
     path = "/account-linking/courses/{course_id}/unlinked-enrolees",
@@ -1331,7 +1331,7 @@ the linking emails they have had.
 
 Lists the rosters live. Stores nothing beyond the call log row every study registry call writes.
 */
-#[instrument(skip(pool, app_conf, suotar_client))]
+#[instrument(skip_all, fields(course_or_target_id = ?course_or_target_id))]
 #[utoipa::path(
     get,
     path = "/account-linking/courses/{course_or_target_id}/enrolees",
@@ -1340,7 +1340,7 @@ Lists the rosters live. Stores nothing beyond the call log row every study regis
     params(("course_or_target_id" = Uuid, Path, description = "Course or mooc.fi target id")),
     responses(
         (status = 200, description = "The people on the enrolment lists", body = AdminCourseEnrolees),
-        (status = 400, description = "No active module or mooc.fi target with a course code"),
+        (status = 400, description = "No active module or mooc.fi code with a course code"),
         (status = 404, description = "No such course or mooc.fi target")
     )
 )]
@@ -1502,7 +1502,7 @@ student number up in the study registry without changing anything.
 The preview a manual link is gated on. Writes nothing but the call log row every study registry call
 writes.
 */
-#[instrument(skip(pool, payload, suotar_client))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/account-linking/resolve-person",
@@ -1626,7 +1626,7 @@ The last resort, for a student whose mailbox host will not accept our mail at al
 stands in for proof of mailbox control, so the link is marked `admin_manual` forever, carries the
 reason and names the admin.
 */
-#[instrument(skip(pool, payload, suotar_client))]
+#[instrument(skip_all)]
 #[utoipa::path(
     post,
     path = "/account-linking/manual-link",
@@ -2074,7 +2074,7 @@ linking email, newest first.
 
 An `address` search covers every status, so a mail is found whatever became of it.
 */
-#[instrument(skip(pool, query))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/account-linking/emails",

@@ -30,6 +30,7 @@ pub struct StudentActivity {
     pub exercises_with_submissions: HashSet<Uuid>,
     pub pages_with_submissions: HashSet<Uuid>,
     pub modules_with_completions: HashSet<Uuid>,
+    pub has_enrolled_students: bool,
 }
 
 /// Which exercises have submissions and which modules have completions.
@@ -42,10 +43,13 @@ pub async fn load_student_activity(
             .await?;
     let modules =
         course_module_completions::get_completed_module_ids_by_course_id(conn, course_id).await?;
+    let has_enrolled_students =
+        crate::course_instance_enrollments::course_has_enrollments(conn, course_id).await?;
     Ok(StudentActivity {
         exercises_with_submissions: exercises.iter().map(|e| e.exercise_id).collect(),
         pages_with_submissions: exercises.iter().map(|e| e.page_id).collect(),
         modules_with_completions: modules.into_iter().collect(),
+        has_enrolled_students,
     })
 }
 
@@ -130,19 +134,34 @@ pub fn classify(
     if !live.is_live() {
         return HashMap::new();
     }
+    let exercise_pages = ExercisePages {
+        live: live.exercise_page_ids(),
+        staged: staged.exercise_page_ids().into_iter().collect(),
+    };
     let mut classifier = Classifier {
         live,
         staged,
         activity,
         now,
+        exercise_pages: &exercise_pages,
         reasons: HashMap::new(),
     };
     let pages_losing_submissions = classifier.classify_pages();
     classifier.classify_chapters(&pages_losing_submissions);
     classifier.classify_exercise_deadlines();
+    classifier.classify_exercise_tasks();
+    classifier.classify_teacher_reviews_answer_after_locking();
     classifier.classify_modules();
     classifier.classify_settings();
+    classifier.classify_chapter_requirements();
     classifier.reasons
+}
+
+/// The page holding each exercise, by exercise id; see [`CourseState::exercise_page_ids`].
+struct ExercisePages {
+    live: HashMap<Uuid, Uuid>,
+    /// Ordered, as the rules add reasons in this order.
+    staged: BTreeMap<Uuid, Uuid>,
 }
 
 /// The state of one [`classify`] call. The rule families run in a fixed order, since an entity's
@@ -152,6 +171,7 @@ struct Classifier<'a> {
     staged: &'a CourseState,
     activity: &'a StudentActivity,
     now: DateTime<Utc>,
+    exercise_pages: &'a ExercisePages,
     reasons: HashMap<EntityKey, Vec<RiskReason>>,
 }
 
@@ -300,35 +320,81 @@ impl Classifier<'_> {
         }
     }
 
+    /// Students can answer the live exercise now.
+    fn exercise_is_open(&self, exercise_id: Uuid) -> bool {
+        let Some(live_page) = self
+            .exercise_pages
+            .live
+            .get(&exercise_id)
+            .copied()
+            .or_else(|| {
+                self.live
+                    .exercise(exercise_id)
+                    .map(|exercise| exercise.page_id)
+            })
+            .and_then(|id| self.live.page(id))
+        else {
+            return false;
+        };
+        let chapter_id = self
+            .live
+            .exercise_deadlines
+            .get(&exercise_id)
+            .and_then(|deadline| deadline.chapter_id)
+            .or(live_page.chapter_id);
+        match chapter_id {
+            Some(chapter) => !live_page.hidden && self.chapter_is_open(chapter),
+            None => self.page_is_live(live_page.id),
+        }
+    }
+
+    /// Review after locking of exercises students have answered or can answer, in a course whose
+    /// chapters lock; without chapter locking the setting changes no grading.
+    fn classify_teacher_reviews_answer_after_locking(&mut self) {
+        if !self.live.settings.chapter_locking_enabled {
+            return;
+        }
+        let live = &self.live.exercise_teacher_reviews_answer_after_locking;
+        let changed: Vec<(Uuid, bool)> = self
+            .staged
+            .exercise_teacher_reviews_answer_after_locking
+            .iter()
+            .filter(|(id, staged)| live.get(id).is_some_and(|live| live != *staged))
+            .map(|(id, staged)| (*id, *staged))
+            .collect();
+        for (exercise_id, is_enabled) in changed {
+            let Some(page) = self.exercise_pages.staged.get(&exercise_id).copied() else {
+                continue;
+            };
+            let has_activity = self
+                .activity
+                .exercises_with_submissions
+                .contains(&exercise_id)
+                || (self.activity.has_enrolled_students && self.exercise_is_open(exercise_id));
+            if has_activity {
+                self.add(
+                    ContentEntityType::Page,
+                    page,
+                    RiskReason::TeacherReviewsAnswerAfterLockingChanged {
+                        exercise_id,
+                        is_enabled,
+                    },
+                );
+            }
+        }
+    }
+
     /// Own deadlines of exercises students can answer now.
     fn classify_exercise_deadlines(&mut self) {
-        let staged_exercises: BTreeMap<Uuid, Uuid> =
-            self.staged.exercise_page_ids().into_iter().collect();
-        let live_exercise_pages = self.live.exercise_page_ids();
-        for (exercise_id, page) in staged_exercises {
+        let exercise_pages = self.exercise_pages;
+        for (&exercise_id, &page) in &exercise_pages.staged {
             let (Some(live_deadline), Some(staged_deadline)) = (
                 self.live.exercise_deadlines.get(&exercise_id),
                 self.staged.exercise_deadlines.get(&exercise_id),
             ) else {
                 continue;
             };
-            let Some(live_page) = live_exercise_pages
-                .get(&exercise_id)
-                .copied()
-                .or_else(|| {
-                    self.live
-                        .exercise(exercise_id)
-                        .map(|exercise| exercise.page_id)
-                })
-                .and_then(|id| self.live.page(id))
-            else {
-                continue;
-            };
-            let is_open = match live_deadline.chapter_id.or(live_page.chapter_id) {
-                Some(chapter) => !live_page.hidden && self.chapter_is_open(chapter),
-                None => self.page_is_live(live_page.id),
-            };
-            if live_deadline.own == staged_deadline.own || !is_open {
+            if live_deadline.own == staged_deadline.own || !self.exercise_is_open(exercise_id) {
                 continue;
             }
             match (
@@ -353,6 +419,43 @@ impl Classifier<'_> {
                     },
                 ),
                 _ => {}
+            }
+        }
+    }
+
+    /// Task, slide, private spec and repository exercise changes of answered exercises on pages
+    /// students see.
+    fn classify_exercise_tasks(&mut self) {
+        let exercise_pages = self.exercise_pages;
+        for (&exercise_id, &page) in &exercise_pages.staged {
+            // Students saw the exercise where it is live, wherever the changeset moves it.
+            let is_seen = self.page_is_live(page)
+                || exercise_pages
+                    .live
+                    .get(&exercise_id)
+                    .is_some_and(|live_page| self.page_is_live(*live_page));
+            if !self
+                .activity
+                .exercises_with_submissions
+                .contains(&exercise_id)
+                || !is_seen
+            {
+                continue;
+            }
+            let Some(staged) = self.staged.exercise_task_layouts.get(&exercise_id) else {
+                continue;
+            };
+            let live = self
+                .live
+                .exercise_task_layouts
+                .get(&exercise_id)
+                .map_or(&[][..], Vec::as_slice);
+            if live != staged.as_slice() {
+                self.add(
+                    ContentEntityType::Page,
+                    page,
+                    RiskReason::ExerciseTasksChangedWithSubmissions { exercise_id },
+                );
             }
         }
     }
@@ -415,6 +518,75 @@ impl Classifier<'_> {
                     is_enabled: self.staged.settings.chapter_locking_enabled,
                 },
             );
+        }
+    }
+
+    /// What opens chapters, and per-chapter completion overrides.
+    fn classify_chapter_requirements(&mut self) {
+        // Turning locking on or off is ChapterLockingToggled.
+        let unlock_changes_matter = self.live.settings.chapter_locking_enabled
+            && self.staged.settings.chapter_locking_enabled
+            && self.activity.has_enrolled_students;
+        if unlock_changes_matter {
+            let course_id = self.live.course_id();
+            if self.staged.settings.chapter_unlock_rule != self.live.settings.chapter_unlock_rule {
+                self.add(
+                    ContentEntityType::CourseSettings,
+                    course_id,
+                    RiskReason::ChapterUnlockRequirementChanged,
+                );
+            }
+            for live_module in &self.live.modules {
+                if self
+                    .staged
+                    .modules
+                    .iter()
+                    .find(|m| m.id == live_module.id)
+                    .is_some_and(|staged| {
+                        staged.chapter_unlock_points_percentage
+                            != live_module.chapter_unlock_points_percentage
+                    })
+                {
+                    self.add(
+                        ContentEntityType::Module,
+                        live_module.id,
+                        RiskReason::ChapterUnlockRequirementChanged,
+                    );
+                }
+            }
+        }
+        for live_chapter in &self.live.chapters {
+            let Some(staged_chapter) = self
+                .staged
+                .chapters
+                .iter()
+                .find(|c| c.id == live_chapter.id)
+            else {
+                continue;
+            };
+            if unlock_changes_matter
+                && staged_chapter.unlock_points_percentage_override
+                    != live_chapter.unlock_points_percentage_override
+            {
+                self.add(
+                    ContentEntityType::Chapter,
+                    live_chapter.id,
+                    RiskReason::ChapterUnlockRequirementChanged,
+                );
+            }
+            if staged_chapter.completion_points_percentage_override
+                != live_chapter.completion_points_percentage_override
+                && self
+                    .activity
+                    .modules_with_completions
+                    .contains(&staged_chapter.course_module_id)
+            {
+                self.add(
+                    ContentEntityType::Chapter,
+                    live_chapter.id,
+                    RiskReason::ChapterCompletionOverrideChangedAfterCompletions,
+                );
+            }
         }
     }
 }

@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import type {
+  CourseDesignerCourseStatus,
   CourseDesignerPlanStageTask,
   PlanMemberWithDetails,
 } from "@/generated/api/types.generated"
@@ -16,14 +17,17 @@ import {
   Button,
   Checkbox,
   itemHeadingProps,
+  Link,
   Select,
   TextArea,
   TextField,
   TONE,
+  useDialog,
 } from "@/shared-module/components"
 
 import { formatPlanMemberName } from "../../../coursePlanMembers"
 import { useWorkspaceTaskCompletionField } from "../hooks/useWorkspaceTaskCompletionField"
+import { automaticTaskLink, automaticTaskReason } from "./automaticTasks"
 
 const taskRowStyles = css`
   display: flex;
@@ -51,35 +55,32 @@ const taskRowCheckboxWrapperStyles = css`
   }
 `
 
+/** Lighter icons at rest; gray-400 still meets the 3:1 non-text contrast minimum on white. */
 const taskRowActionsStyles = css`
   display: flex;
   gap: 0.25rem;
   flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 120ms ease;
+  --btn-icon-fg: ${baseTheme.colors.gray[400]};
 
   @media (hover: none) {
-    opacity: 1;
+    --btn-icon-fg: ${baseTheme.colors.gray[700]};
   }
 `
 
 const taskRowWithHoverStyles = css`
   :hover .task-row-actions,
   :focus-within .task-row-actions {
-    opacity: 1;
+    --btn-icon-fg: ${baseTheme.colors.gray[700]};
   }
 `
 
 const taskActionButtonStyles = css`
   padding: 0.35rem;
   min-width: 0;
-  color: ${baseTheme.colors.gray[500]};
 `
 
 const taskDeleteButtonStyles = css`
-  :hover {
-    color: ${baseTheme.colors.crimson[600]};
-  }
+  --btn-icon-fg-hover: ${baseTheme.colors.crimson[600]};
 `
 
 const taskContentStyles = css`
@@ -111,6 +112,42 @@ const taskDescriptionStyles = css`
   color: ${baseTheme.colors.gray[600]};
   white-space: pre-wrap;
   overflow-wrap: break-word;
+`
+
+const automaticReasonStyles = css`
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: ${baseTheme.colors.gray[600]};
+`
+
+const automaticReasonLabelStyles = css`
+  font-weight: 600;
+  color: ${baseTheme.colors.gray[800]};
+`
+
+const automaticStatusStyles = css`
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 999px;
+`
+
+const automaticStatusOpenStyles = css`
+  border: 2px dotted ${baseTheme.colors.gray[500]};
+`
+
+const automaticStatusDoneStyles = css`
+  background: ${baseTheme.colors.green[600]};
+  color: ${baseTheme.colors.clear[50]};
+`
+
+const automaticTaskLinkStyles = css`
+  flex-shrink: 0;
 `
 
 const taskMetaStyles = css`
@@ -157,20 +194,50 @@ export interface TaskChanges {
 interface WorkspaceTaskRowProps {
   task: CourseDesignerPlanStageTask
   members: PlanMemberWithDetails[]
-  onToggle: (is_completed: boolean) => void
+  /** The plan's course, for automatic tasks; `null` before it is created. */
+  courseStatus: CourseDesignerCourseStatus | null
+  /** Saves the task's completion; rejects when the save fails. */
+  onToggle: (isCompleted: boolean) => Promise<void>
   onDelete: () => void
   /** Saves an edit; rejects when the save fails so the editor stays open. */
   onSave: (changes: TaskChanges) => Promise<void>
+  /** The task's completion is being saved. */
   isUpdating: boolean
   isDeleting: boolean
   /** Hides editing and deleting, and disables the completion checkbox. */
   isReadOnly: boolean
 }
 
-/** One task: completion checkbox, details, and an inline editor for title, description and assignee. */
+/** Round done/not done marker for an automatic task, which cannot be ticked by hand. */
+function AutomaticTaskStatus({ isCompleted }: { isCompleted: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <span
+      role="img"
+      aria-label={t(
+        isCompleted
+          ? "course-plans-task-automatic-status-done"
+          : "course-plans-task-automatic-status-open",
+      )}
+      className={cx(
+        automaticStatusStyles,
+        isCompleted ? automaticStatusDoneStyles : automaticStatusOpenStyles,
+      )}
+    >
+      {isCompleted && (
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2 6.3l2.6 2.6L10 3.4" fill="none" stroke="currentColor" strokeWidth="2" />
+        </svg>
+      )}
+    </span>
+  )
+}
+
+/** One task with its completion control, details, and an inline editor. */
 export default function WorkspaceTaskRow({
   task,
   members,
+  courseStatus,
   onToggle,
   onDelete,
   onSave,
@@ -179,10 +246,12 @@ export default function WorkspaceTaskRow({
   isReadOnly,
 }: WorkspaceTaskRowProps) {
   const { t } = useTranslation()
+  const { confirm } = useDialog()
   const { control: completionControl } = useWorkspaceTaskCompletionField(
     task.is_completed,
     onToggle,
   )
+  const isAutomatic = Boolean(task.automatic_check)
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const editButtonRef = useRef<HTMLButtonElement>(null)
@@ -237,6 +306,23 @@ export default function WorkspaceTaskRow({
   const stopEditing = () => {
     shouldRestoreFocusRef.current = true
     setIsEditing(false)
+  }
+
+  const confirmDelete = async () => {
+    const isConfirmed = await confirm({
+      title: t("course-plans-task-delete-confirm-title"),
+      message: t(
+        task.is_auto_generated
+          ? "course-plans-task-delete-confirm-default"
+          : "course-plans-task-delete-confirm",
+        { task: task.title },
+      ),
+      confirmLabel: t("button-text-delete"),
+      isDestructive: true,
+    })
+    if (isConfirmed) {
+      onDelete()
+    }
   }
 
   const submitEdit = handleSubmit(async (values) => {
@@ -323,16 +409,25 @@ export default function WorkspaceTaskRow({
     )
   }
 
+  const automaticLink =
+    task.automatic_check && courseStatus && !task.is_completed
+      ? automaticTaskLink(task.automatic_check, courseStatus.course_id, t)
+      : null
+
   return (
     <li className={cx(taskRowStyles, taskRowWithHoverStyles)}>
-      <Checkbox
-        name="isCompleted"
-        control={completionControl}
-        label=""
-        aria-label={task.title}
-        isDisabled={isUpdating || isReadOnly}
-        className={taskRowCheckboxWrapperStyles}
-      />
+      {isAutomatic ? (
+        <AutomaticTaskStatus isCompleted={task.is_completed} />
+      ) : (
+        <Checkbox
+          name="isCompleted"
+          control={completionControl}
+          label=""
+          aria-label={task.title}
+          isDisabled={isUpdating || isReadOnly}
+          className={taskRowCheckboxWrapperStyles}
+        />
+      )}
       <div className={taskContentStyles}>
         <span
           id={taskHeadingId(task.id)}
@@ -342,6 +437,14 @@ export default function WorkspaceTaskRow({
           {task.title}
         </span>
         {task.description && <p className={taskDescriptionStyles}>{task.description}</p>}
+        {task.automatic_check && (
+          <p className={automaticReasonStyles}>
+            <span className={automaticReasonLabelStyles}>
+              {t("course-plans-task-automatic-reason-label")}
+            </span>{" "}
+            {automaticTaskReason(task.automatic_check, task.is_completed, courseStatus, t)}
+          </p>
+        )}
         {(assignee !== null || task.is_auto_generated) && (
           <div className={taskMetaStyles}>
             {assignee !== null && (
@@ -350,22 +453,29 @@ export default function WorkspaceTaskRow({
               </Badge>
             )}
             {task.is_auto_generated && (
-              <Badge
-                tone={TONE.NEUTRAL}
-                size="compact"
-                description={t("course-plans-task-default-description")}
-              >
+              <Badge tone={TONE.NEUTRAL} size="compact">
                 {t("course-plans-task-default")}
               </Badge>
             )}
           </div>
         )}
       </div>
+      {automaticLink && (
+        <Link
+          href={automaticLink.href}
+          styledAsButton
+          variant="secondary"
+          size="small"
+          className={automaticTaskLinkStyles}
+        >
+          {automaticLink.label}
+        </Link>
+      )}
       {isReadOnly ? null : (
         <div className={cx(taskRowActionsStyles, "task-row-actions")}>
           <Button
             ref={editButtonRef}
-            variant="secondary"
+            variant="icon"
             size="small"
             onClick={startEditing}
             aria-label={t("course-plans-task-edit", { task: task.title })}
@@ -374,9 +484,9 @@ export default function WorkspaceTaskRow({
             <Pencil size={16} />
           </Button>
           <Button
-            variant="secondary"
+            variant="icon"
             size="small"
-            onClick={onDelete}
+            onClick={() => void confirmDelete()}
             disabled={isDeleting}
             aria-label={t("course-plans-task-delete", { task: task.title })}
             className={cx(taskActionButtonStyles, taskDeleteButtonStyles)}

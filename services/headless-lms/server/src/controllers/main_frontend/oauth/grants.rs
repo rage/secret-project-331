@@ -11,7 +11,7 @@ use uuid::Uuid;
 GET `/api/v0/main-frontend/oauth/grants` - The signed-in user's OAuth grants, including AI agent
 clients, with their scopes and when they were last used.
 */
-#[instrument(skip(pool, auth_user))]
+#[instrument(skip_all)]
 #[utoipa::path(
     get,
     path = "/grants",
@@ -35,7 +35,7 @@ pub async fn get_grants(
 DELETE `/api/v0/main-frontend/oauth/grants/{grant_id}` - Revokes one of the signed-in user's grants
 and every token issued from it. The client has to ask for consent again.
 */
-#[instrument(skip(pool, auth_user, app_conf, cache))]
+#[instrument(skip_all, fields(grant_id = ?grant_id))]
 #[utoipa::path(
     delete,
     path = "/grants/{grant_id}",

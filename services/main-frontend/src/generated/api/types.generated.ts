@@ -28,7 +28,7 @@ export type AccountLinkingCodeCounters = {
 }
 
 /**
- * A module or mooc.fi target on a course code, which shares the code's enrolment list.
+ * A module or mooc.fi code on a course code, which shares the code's enrolment list.
  */
 export type AccountLinkingCodeModule = {
   /**
@@ -44,7 +44,7 @@ export type AccountLinkingCodeModule = {
    */
   course_name: string
   /**
-   * The module's or target's id.
+   * The module's or mooc.fi code's id.
    */
   credit_unit_id: string
   /**
@@ -546,7 +546,7 @@ export type AdminCreditRegistrationCourseSummary = {
    */
   course_name: string
   /**
-   * The course's modules that register credits, or the mooc.fi target alone.
+   * The course's modules that register credits, or the mooc.fi target's codes.
    */
   credit_units: Array<AdminCreditUnitCourseCode>
 }
@@ -684,7 +684,8 @@ export type AdminCreditRegistrationRow = {
   created_at: string
   credits?: number | null
   /**
-   * The module's or mooc.fi target's code now; differs from `uh_course_code` after a later edit.
+   * The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later
+   * edit.
    */
   current_uh_course_code?: string | null
   /**
@@ -788,11 +789,11 @@ export type AdminCreditRegistrationRow = {
 export type AdminCreditRegistrationStateMove = "ready_to_submit" | "cancelled"
 
 /**
- * One module that registers credits, or a mooc.fi target, with its course code.
+ * One module that registers credits, or a mooc.fi code, with its course code.
  */
 export type AdminCreditUnitCourseCode = {
   /**
-   * `None` for a mooc.fi target or a course's default module.
+   * The module's name, or the mooc.fi code's; `None` for a course's default module.
    */
   course_module_name?: string | null
   credit_unit_id: string
@@ -819,31 +820,75 @@ export type AdminDismissStudyRegistryConflictPayload = {
 }
 
 /**
- * A mooc.fi target's configuration as the admin form sends it, with the audit reason.
+ * One course code of a mooc.fi target as the admin form sends it.
+ */
+export type AdminExternalCreditTargetCodePayload = {
+  ects_credits: number
+  enrolment_link?: string | null
+  /**
+   * Older course codes an attainment of which counts as holding this one.
+   */
+  equivalent_course_codes?: Array<string>
+  grading: ExternalGrading
+  /**
+   * A live code's id updates that code. Any other id adds a code with it, so a new code can be
+   * another one's prerequisite in the same save; it must not be an id any code ever had.
+   */
+  id: string
+  /**
+   * The lowest completion tier that earns the code; higher tiers earn it too. `None` for a code
+   * every completion earns, tiered or not.
+   */
+  minimum_tier?: number | null
+  /**
+   * The name students see for these credits, such as "Building AI, intermediate".
+   */
+  name: string
+  /**
+   * The id of another code in the payload that must be in Sisu first. Its minimum tier must
+   * not be above this code's, and the prerequisites must not go round in a circle.
+   */
+  prerequisite_code_id?: string | null
+  /**
+   * Unique among the target's live codes.
+   */
+  uh_course_code: string
+}
+
+/**
+ * Every course code a mooc.fi target is to have, as the admin form sends them, with the audit
+ * reason.
+ */
+export type AdminExternalCreditTargetCodesPayload = {
+  /**
+   * A live code of the target left out is deleted.
+   */
+  codes: Array<AdminExternalCreditTargetCodePayload>
+  reason: string
+}
+
+/**
+ * A mooc.fi target's configuration as the admin form sends it, with the audit reason. Its course
+ * codes are configured apart; see [`AdminExternalCreditTargetCodesPayload`].
  */
 export type AdminExternalCreditTargetPayload = {
   /**
-   * Must equal mooc.fi's `credit_registration_delegated_at` and the other live targets' cutoff
-   * of the same mooc.fi course. Cannot change once the target has registrations.
+   * Must equal mooc.fi's `credit_registration_delegated_at`. Cannot change once the target has
+   * registrations.
    */
   delegated_at: string
-  ects_credits: number
   enabled: boolean
-  enrolment_link?: string | null
-  grading: ExternalGrading
   /**
    * BCP 47, e.g. `fi-FI`.
    */
   language_code: string
   /**
-   * The handler course on mooc.fi, which the completions are stored on.
+   * The handler course on mooc.fi, which the completions are stored on. One live target each.
    */
   moocfi_course_id: string
   moocfi_course_slug: string
   name: string
   reason: string
-  tiers?: TierRange | null
-  uh_course_code: string
 }
 
 /**
@@ -1127,7 +1172,7 @@ export type AdminRequestEnrolmentListFetchResult = {
 export type AdminRequeueRetryablePayload = {
   course_id?: string | null
   /**
-   * A course module, or a mooc.fi target.
+   * A course module, or a mooc.fi code.
    */
   course_module_id?: string | null
   external_credit_target_id?: string | null
@@ -1452,6 +1497,22 @@ export type AnswersRequiringAttention = {
   total_pages: number
 }
 
+export type ApiErrorIssue = {
+  code?: string | null
+  message: string
+  path?: string | null
+}
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export type ApiErrorResponse = {
+  errors?: Array<ApiErrorIssue>
+  message: string
+  message_key: MessageKey
+  type: string
+}
+
 /**
  * Which section of the Needs attention tab a picked row belongs to. Exactly one per row.
  */
@@ -1710,6 +1771,11 @@ export type Chapter = {
   chapter_image_url?: string | null
   chapter_number: number
   color?: string | null
+  /**
+   * Percentage of this chapter's points needed for a per-chapter module's completion, in place
+   * of the module's; 0 exempts the chapter from both per-chapter requirements.
+   */
+  completion_points_percentage_override?: number | null
   copied_from?: string | null
   course_id: string
   course_module_id: string
@@ -1720,6 +1786,11 @@ export type Chapter = {
   id: string
   name: string
   opens_at?: string | null
+  /**
+   * Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+   * in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+   */
+  unlock_points_percentage_override?: number | null
   updated_at: string
 }
 
@@ -1737,13 +1808,134 @@ export type ChapterLockStatusActionPayload = {
 
 export type ChapterLockingStatus = "unlocked" | "completed_and_locked" | "not_unlocked_yet"
 
+/**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export type ChapterProgress = {
+  /**
+   * Exercises the student has submitted or completed.
+   */
+  attempted_exercises: number
+  /**
+   * Exercises the per-chapter completion requirement asks the student to attempt; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  attempted_required?: number | null
+  /**
+   * The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+   */
+  attempted_required_percentage?: number | null
+  chapter_id: string
+  chapter_name: string
+  chapter_number: number
+  /**
+   * Whether the student meets this chapter's per-chapter completion requirement; true when it
+   * has none.
+   */
+  meets_requirement: boolean
+  /**
+   * Whether the student has the points `unlock_points_required` asks for; true when it is
+   * `None`.
+   */
+  meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
+   * when the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * When the chapter opens to students; `None` when it opens with the course.
+   */
+  opens_at?: string | null
+  /**
+   * Answers in this chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  score_given: number
+  score_maximum: number
+  /**
+   * Points the module's per-chapter completion requirement asks of this chapter; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  score_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+   */
+  score_required_percentage?: number | null
+  total_exercises: number
+  /**
+   * The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it.
+   */
+  unlock_points_percentage?: number | null
+  /**
+   * Points needed in this chapter to open the chapters after it, or to lock it; `None` when
+   * nothing is required. Unrelated to the completion requirement.
+   */
+  unlock_points_required?: number | null
+}
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export type ChapterRequirementCounts = {
+  /**
+   * Chapters with a requirement the student meets.
+   */
+  met: number
+  /**
+   * Chapters with a requirement.
+   */
+  total: number
+  /**
+   * Numbers of the chapters whose requirement the student does not meet yet, ascending.
+   */
+  unmet_chapter_numbers: Array<number>
+}
+
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export type ChapterRequirements = {
+  /**
+   * 1–100.
+   */
+  exercises_attempted_percentage?: number | null
+  /**
+   * 1–100; chapters can override it with their completion override.
+   */
+  points_percentage?: number | null
+}
+
 export type ChapterScore = DatabaseChapter & {
   score_given: number
   score_total: number
 }
 
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export type ChapterUnlockConflict = {
+  chapter_name: string
+  chapter_number: number
+  exercise_id: string
+  exercise_name: string
+}
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export type ChapterUnlockRule = "lock_previous" | "points_in_previous"
+
 export type ChapterUpdate = {
   color?: string | null
+  completion_points_percentage_override?: number | null
   /**
    * CHANGE TO NON NULL WHEN FRONTEND MODULE EDITING IMPLEMENTED
    */
@@ -1752,6 +1944,7 @@ export type ChapterUpdate = {
   front_page_id?: string | null
   name: string
   opens_at?: string | null
+  unlock_points_percentage_override?: number | null
 }
 
 export type ChatbotChatStreamEvent =
@@ -2069,7 +2262,6 @@ export type ClientToolName =
   | "propose_add_task"
   | "propose_update_task"
   | "propose_schedule_adjustment"
-  | "propose_section_status"
   | "propose_vision_edit"
 
 export type CmsPageExercise = {
@@ -2187,15 +2379,6 @@ export type CohortActivity = {
   offset?: number | null
 }
 
-export type CompleteCourseMetadata = {
-  course: Course
-  course_audiences: Array<CourseAudience>
-  course_instances: Array<CourseInstance>
-  course_organization: DatabaseOrganization
-  course_prerequisites: Array<CoursePrerequisite>
-  default_module: CourseModule
-}
-
 export type CompletedProgressStep = {
   /**
    * When the registration reached the step; `None` for a step it skipped.
@@ -2241,7 +2424,8 @@ export type CompletionRegistrationLink = {
 }
 
 /**
- * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact
+ * counts over the whole module, or percentages per chapter when `per_chapter` is set.
  */
 export type CompletionRequirements = {
   /**
@@ -2250,6 +2434,7 @@ export type CompletionRequirements = {
   course_module_id: string
   number_of_exercises_attempted_treshold?: number | null
   number_of_points_treshold?: number | null
+  per_chapter?: ChapterRequirements | null
 }
 
 export type ConsentData = {
@@ -2415,6 +2600,7 @@ export type Course = {
   base_module_completion_requires_n_submodule_completions: number
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
+  chapter_unlock_rule: ChapterUnlockRule
   cheater_detection_enabled: boolean
   closed_additional_message?: string | null
   closed_at?: string | null
@@ -2737,7 +2923,37 @@ export type CourseDesignerAssistantStatus = {
   has_guide_course: boolean
 }
 
+/**
+ * What an automatic task checks in the plan's course; see
+ * [`CourseDesignerCourseStatus::passes`].
+ */
+export type CourseDesignerAutomaticCheck = "ContentFilled" | "ExercisesExist" | "CoursePublished"
+
+export type CourseDesignerChapterWithoutExercises = {
+  chapter_id: string
+  chapter_number: number
+  name: string
+}
+
 export type CourseDesignerCourseSize = "small" | "medium" | "large"
+
+/**
+ * The state of a plan's course that the plan pages and automatic tasks show. Hidden pages are
+ * left out.
+ */
+export type CourseDesignerCourseStatus = {
+  chapter_count: number
+  chapters_without_exercises: Array<CourseDesignerChapterWithoutExercises>
+  course_id: string
+  is_draft: boolean
+  name: string
+  page_count: number
+  slug: string
+  /**
+   * In course order: top-level pages first, then chapter by chapter.
+   */
+  unfilled_pages: Array<CourseDesignerUnfilledPage>
+}
 
 export type CourseDesignerPlan = {
   active_stage?: CourseDesignerStage | null
@@ -2757,9 +2973,9 @@ export type CourseDesignerPlan = {
 }
 
 export type CourseDesignerPlanDetails = {
+  course_status?: CourseDesignerCourseStatus | null
   members: Array<CourseDesignerPlanMember>
   plan: CourseDesignerPlan
-  section_statuses: Array<CourseDesignerPlanSectionStatus>
   stages: Array<CourseDesignerPlanStageWithTasks>
 }
 
@@ -2769,21 +2985,6 @@ export type CourseDesignerPlanMember = {
   receives_weekly_digest: boolean
   updated_at: string
   user_id: string
-}
-
-export type CourseDesignerPlanSectionStatus = {
-  comment?: string | null
-  course_designer_plan_id: string
-  created_at: string
-  id: string
-  /**
-   * Defined by the frontend forms, e.g. `design.learning_goals`.
-   */
-  section_key: string
-  stage: CourseDesignerStage
-  status: CourseDesignerSectionStatus
-  updated_at: string
-  updated_by_user_id: string
 }
 
 export type CourseDesignerPlanStage = {
@@ -2810,6 +3011,7 @@ export type CourseDesignerPlanStageTask = {
    * Always a current plan member; cleared when that member leaves.
    */
   assignee_user_id?: string | null
+  automatic_check?: CourseDesignerAutomaticCheck | null
   completed_at?: string | null
   completed_by_user_id?: string | null
   course_designer_plan_stage_id: string
@@ -2863,8 +3065,6 @@ export type CourseDesignerScheduleSuggestionResponse = {
   stages: Array<CourseDesignerScheduleStageInput>
 }
 
-export type CourseDesignerSectionStatus = "Ready" | "Unfinished"
-
 export type CourseDesignerStage =
   | "Analysis"
   | "Design"
@@ -2893,11 +3093,13 @@ export type CourseDesignerStageWorkspace =
 export type CourseDesignerSupportPlan = {
   members: Array<PlanMemberWithDetails>
   plan: CourseDesignerPlan
-  section_statuses: Array<CourseDesignerPlanSectionStatus>
   stages: Array<CourseDesignerSupportStage>
 }
 
 export type CourseDesignerSupportStage = {
+  /**
+   * Automatic tasks count as completed when their check passes on the plan's course.
+   */
   completed_task_count: number
   planned_ends_on: string
   planned_starts_on: string
@@ -2905,6 +3107,23 @@ export type CourseDesignerSupportStage = {
   status: CourseDesignerPlanStageStatus
   task_count: number
 }
+
+export type CourseDesignerUnfilledPage = {
+  /**
+   * `None` for the front page and other top-level pages.
+   */
+  chapter_id?: string | null
+  page_id: string
+  reason: CourseDesignerUnfilledPageReason
+  title: string
+  url_path: string
+}
+
+/**
+ * Why a page of the course does not count as written yet. When several apply, the first in
+ * declaration order is reported.
+ */
+export type CourseDesignerUnfilledPageReason = "empty" | "placeholder_text" | "ai_outline"
 
 export type CourseEnrollmentInfo = {
   course: Course
@@ -3044,6 +3263,11 @@ export type CourseModelSolutionSettings = {
  */
 export type CourseModule = {
   certification_enabled: boolean
+  /**
+   * Percentage of a chapter's points a student needs before the chapters after it open (or
+   * before they may lock it); `None` means no points requirement. Chapters can override it.
+   */
+  chapter_unlock_points_percentage?: number | null
   completion_policy: CompletionPolicy
   /**
    * If set, use this link rather than the default one when registering course completions.
@@ -3084,9 +3308,14 @@ export type CourseModuleCompletion = {
   passed: boolean
   prerequisite_modules_completed: boolean
   /**
-   * Whether the push path owns this completion. See the column comment.
+   * Whether the push path owned this completion from the start. See the column comment, and
+   * [`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now.
    */
   register_credits_via_suotar: boolean
+  /**
+   * When the push path took over a completion from before it. See the column comment.
+   */
+  taken_over_at?: string | null
   updated_at: string
   user_id: string
 }
@@ -3096,6 +3325,15 @@ export type CourseModuleCompletion = {
  */
 export type CourseModuleCompletionOverview = {
   certification_enabled: boolean
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it, or to lock it;
+   * `None` means no requirement. A chapter's override replaces it.
+   */
+  chapter_unlock_points_percentage?: number | null
+  /**
+   * Chapters of the module with at least one exercise, which per-chapter requirements count.
+   */
+  chapters_with_exercises: number
   completion_method: CompletionMethod
   /**
    * `None` until Sisu has been asked about the course code.
@@ -3122,6 +3360,7 @@ export type CourseModuleCompletionOverview = {
    */
   not_yet_registered_count: number
   order_number: number
+  per_chapter?: ChapterRequirements | null
   /**
    * By requirements, the points needed to pass; by an exam, to take the exam.
    */
@@ -3295,15 +3534,32 @@ export type CourseStudentListRow = {
 export type CourseStudentsProgressStructure = {
   chapter_availability: Array<ChapterAvailability>
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on.
+   */
+  chapter_unlock_rule: ChapterUnlockRule
   chapters: Array<DatabaseChapter>
+  /**
+   * Whether each chapter opens by the student's points in the one before it.
+   */
+  chapters_open_by_points: boolean
 }
 
 /**
  * Per-user progress detail for the Progress tab, scoped to the requested `user_ids`.
  */
 export type CourseStudentsProgressUsers = {
+  /**
+   * Stored statuses only; a chapter without a row has not been opened for the user. Rows with
+   * `locked_by_teacher` set were closed by a teacher.
+   */
   user_chapter_locking_statuses: Array<UserChapterLockingStatus>
   user_chapter_progress: Array<UserChapterProgress>
+  /**
+   * One row per requested user and chapter with exercises, whether or not the user has answered
+   * anything in it.
+   */
+  user_chapter_requirements: Array<UserChapterRequirementStatus>
 }
 
 export type CourseUpdate = {
@@ -3311,6 +3567,10 @@ export type CourseUpdate = {
   ask_marketing_consent: boolean
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on.
+   */
+  chapter_unlock_rule: ChapterUnlockRule
   closed_additional_message?: string | null
   closed_at?: string | null
   closed_course_successor_id?: string | null
@@ -3385,6 +3645,10 @@ export type CreateCourseDesignerStageTaskRequest = {
 }
 
 export type CreateCourseFromPlanRequest = {
+  /**
+   * Gives every other plan member the Teacher role on the new course.
+   */
+  give_members_course_roles?: boolean
   /**
    * Defaults to the Analysis form's language when it reads as one, else English.
    */
@@ -3792,7 +4056,8 @@ export type CreditRegistrationCourseConfigCheck = {
 }
 
 /**
- * One row of the Courses tab: a course module or a mooc.fi target.
+ * One row of the Courses tab: a course module, a mooc.fi code, or a mooc.fi target with no live
+ * codes.
  */
 export type CreditRegistrationCourseStats = {
   /**
@@ -3810,30 +4075,34 @@ export type CreditRegistrationCourseStats = {
    */
   config_checked_at?: string | null
   /**
-   * `None` for a mooc.fi target, as is `course_module_id`.
+   * `None` for a mooc.fi code, as is `course_module_id`.
    */
   course_id?: string | null
   course_module_id?: string | null
+  /**
+   * The module's name, or the mooc.fi code's.
+   */
   course_module_name?: string | null
   /**
    * The course's name, or "mooc.fi: " and the target's name.
    */
   course_name: string
   /**
-   * The course, or the mooc.fi target, which is its own credit unit.
+   * The course, or the mooc.fi target.
    */
   course_or_target_id: string
   /**
-   * The module's or target's id, which the Registrations list's `course_module_id` filter takes.
+   * The module's or mooc.fi code's id, which the Registrations list's `course_module_id` filter
+   * takes; a codeless target's own id.
    */
   credit_unit_id: string
   ects_credits?: number | null
   /**
    * Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
-   * what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so
-   * a module keeps a permanent gap against `registration_count` for the completions that predate
-   * the push path. For a mooc.fi target, exactly the completions it is responsible for, withdrawn
-   * ones left out.
+   * what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a
+   * module keeps a gap against `registration_count` for the completions that predate the push
+   * path and are not taken over. For a mooc.fi code, exactly the completions it is responsible
+   * for, withdrawn ones left out.
    */
   eligible_completion_count: number
   /**
@@ -3841,6 +4110,7 @@ export type CreditRegistrationCourseStats = {
    */
   enrolment_link?: string | null
   external_credit_target?: ExternalCreditTarget | null
+  external_credit_target_code?: ExternalCreditTargetCode | null
   failed_count: number
   in_flight_count: number
   last_listed_at?: string | null
@@ -4308,11 +4578,11 @@ export type CreditRegistrationStateTotal = {
 
 export type CreditRegistrationStatsByCourse = {
   /**
-   * Modules first, then mooc.fi targets.
+   * Modules first, then mooc.fi codes.
    */
   credit_units: Array<CreditRegistrationCourseStats>
   /**
-   * Modules and targets whose current facts fail the check, which is the tab badge.
+   * Modules and mooc.fi codes whose current facts fail the check, which is the tab badge.
    */
   misconfigured_count: number
 }
@@ -4383,6 +4653,11 @@ export type DatabaseChapter = {
   chapter_image_path?: string | null
   chapter_number: number
   color?: string | null
+  /**
+   * Percentage of this chapter's points needed for a per-chapter module's completion, in place
+   * of the module's; 0 exempts the chapter from both per-chapter requirements.
+   */
+  completion_points_percentage_override?: number | null
   copied_from?: string | null
   course_id: string
   course_module_id: string
@@ -4393,18 +4668,11 @@ export type DatabaseChapter = {
   id: string
   name: string
   opens_at?: string | null
-  updated_at: string
-}
-
-export type DatabaseOrganization = {
-  created_at: string
-  deleted_at?: string | null
-  description?: string | null
-  hidden: boolean
-  id: string
-  name: string
-  organization_image_path?: string | null
-  slug: string
+  /**
+   * Percentage of this chapter's points needed to open the chapters after it (or to lock it),
+   * in place of the module's `chapter_unlock_points_percentage`; 0 lifts the requirement.
+   */
+  unlock_points_percentage_override?: number | null
   updated_at: string
 }
 
@@ -4914,6 +5182,8 @@ export type EntityField =
   | "opens_at"
   | "deadline"
   | "chapter_image_path"
+  | "unlock_points_percentage_override"
+  | "completion_points_percentage_override"
   | "completion_policy"
   | "exam_requirement"
   | "exam_location_description"
@@ -4922,6 +5192,7 @@ export type EntityField =
   | "ects_credits"
   | "completion_registration_link_override"
   | "credit_registration_route"
+  | "chapter_unlock_points_percentage"
   | "description"
   | "is_draft"
   | "is_test_mode"
@@ -4935,6 +5206,7 @@ export type EntityField =
   | "closed_additional_message"
   | "closed_course_successor_id"
   | "chapter_locking_enabled"
+  | "chapter_unlock_rule"
   | "ai_policy"
   | "course_material_ai_instructions"
   | "base_module_completion_requires_n_submodule_completions"
@@ -4946,8 +5218,13 @@ export type EntityField =
   | "review_instructions"
   | "exercise_name"
   | "exercise_deadline"
+  | "exercise_teacher_reviews_answer_after_locking"
   | "task_instructions"
   | "review_config"
+  | "exercise_tasks"
+  | "task_exercise_type"
+  | "task_private_spec"
+  | "task_repository_exercise"
 
 /**
  * A content entity and what people call it.
@@ -5110,7 +5387,7 @@ export type ExerciseFieldOwner = {
    */
   exercise_name: string
   /**
-   * The task, for [`EntityField::TaskInstructions`].
+   * The task, for the `Task*` fields.
    */
   task_id?: string | null
 }
@@ -5299,21 +5576,6 @@ export type ExerciseSlideSubmissionInfo = {
   user_exercise_state?: UserExerciseState | null
 }
 
-/**
- * A shareable link to an exercise-slide submission or to an ungraded answer snapshot; exactly one
- * of the two ids is set. The `id` is the unguessable token used in the shareable URL; a viewer
- * resolves the token back to what it points at.
- */
-export type ExerciseSlideSubmissionShare = {
-  created_at: string
-  created_by: string
-  deleted_at?: string | null
-  exercise_answer_snapshot_id?: string | null
-  exercise_slide_submission_id?: string | null
-  id: string
-  updated_at: string
-}
-
 export type ExerciseStatusSummaryForUser = {
   exercise: Exercise
   exercise_slide_submissions: Array<ExerciseSlideSubmission>
@@ -5413,40 +5675,22 @@ export type ExternalCourseOutput = {
 }
 
 /**
- * A mooc.fi course, or a tier range of one, whose completions courses registers under one course
- * code.
+ * A mooc.fi course whose completions courses registers, under the course codes of its
+ * [`ExternalCreditTargetCode`](crate::external_credit_target_codes::ExternalCreditTargetCode)s.
  */
 export type ExternalCreditTarget = {
-  /**
-   * The course code `course_code_allowed` is a verdict on.
-   */
-  checked_course_code?: string | null
-  config_check_message?: string | null
-  config_checked_at?: string | null
-  consecutive_listing_failures: number
-  /**
-   * `None` means never checked, which is not the same as a failed check.
-   */
-  course_code_allowed?: boolean | null
-  course_code_rejection?: string | null
   created_at: string
   /**
    * The cutoff: completions dated at or after it are ours, earlier ones mooc.fi's pull path's.
    */
   delegated_at: string
   deleted_at?: string | null
-  ects_credits: number
   /**
    * `None` keeps every phase away from the target.
    */
   enabled_at?: string | null
-  enrolment_link?: string | null
-  grading: ExternalGrading
   id: string
   language_code: string
-  last_listed_at?: string | null
-  last_listing_attempted_at?: string | null
-  last_listing_error?: CreditRegistrationErrorCode | null
   moocfi_course_checked_at?: string | null
   /**
    * The mooc.fi course the completions are stored on, never the slug.
@@ -5461,13 +5705,58 @@ export type ExternalCreditTarget = {
   pause_reason?: string | null
   paused_at?: string | null
   paused_by_user_id?: string | null
-  tiers?: TierRange | null
+  updated_at: string
+}
+
+/**
+ * One course code of a mooc.fi target, and the completion tiers that earn it.
+ */
+export type ExternalCreditTargetCode = {
+  /**
+   * The course code `course_code_allowed` is a verdict on.
+   */
+  checked_course_code?: string | null
+  config_check_message?: string | null
+  config_checked_at?: string | null
+  consecutive_listing_failures: number
+  /**
+   * `None` means never checked, which is not the same as a failed check.
+   */
+  course_code_allowed?: boolean | null
+  course_code_rejection?: string | null
+  created_at: string
+  deleted_at?: string | null
+  ects_credits: number
+  enrolment_link?: string | null
+  /**
+   * Older codes an attainment of which counts as holding this one.
+   */
+  equivalent_course_codes: Array<string>
+  external_credit_target_id: string
+  grading: ExternalGrading
+  id: string
+  last_listed_at?: string | null
+  last_listing_attempted_at?: string | null
+  last_listing_error?: CreditRegistrationErrorCode | null
+  /**
+   * The lowest tier that earns the code; every higher tier earns it too. `None` for a code every
+   * completion earns, tiered or not.
+   */
+  minimum_tier?: number | null
+  /**
+   * What students see the credits called, such as the course and its level.
+   */
+  name: string
+  /**
+   * A code of the same target that must be in Sisu before this one is sent there.
+   */
+  prerequisite_code_id?: string | null
   uh_course_code: string
   updated_at: string
 }
 
 /**
- * How a mooc.fi completion with no grade reads on a target.
+ * How a mooc.fi completion with no grade reads under a code.
  */
 export type ExternalGrading = "pass_fail" | "numeric"
 
@@ -5583,6 +5872,10 @@ export type FieldValue =
   | {
       type: "ai_policy"
       value: CourseAiPolicy
+    }
+  | {
+      type: "chapter_unlock_rule"
+      value: ChapterUnlockRule
     }
   | {
       type: "blocks"
@@ -6217,6 +6510,92 @@ export type Message =
   | ChatbotConversationMessageToolOutput
   | ChatbotConversationMessageReasoning
 
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export type MessageKey =
+  | "internal_error"
+  | "validation_error"
+  | "obsolete_client"
+  | "not_found"
+  | "rate_limited"
+  | "unauthorized"
+  | "forbidden"
+  | "oauth_error"
+  | "course_slug_already_taken"
+  | {
+      foreign_key_violation: {
+        constraint?: string | null
+        table?: string | null
+      }
+    }
+  | {
+      database_constraint: {
+        constraint: string
+      }
+    }
+  | {
+      validation_error_with_cms_anchor_block_id: {
+        block_id: string
+      }
+    }
+  | "not_enrolled"
+  | "deadline_passed"
+  | "out_of_tries"
+  | "upload_expired"
+  | "unknown_upload"
+  | "duplicate_upload"
+  | "paste_limit_reached"
+  | "paste_rate_limited"
+  | "share_rate_limited"
+  | "wrong_exercise_slide"
+  | "external_credit_target_moocfi_course_taken"
+  | "external_credit_target_course_code_taken"
+  | "external_credit_target_moocfi_course_fixed"
+  | "external_credit_target_code_prerequisite_tier_above"
+  | "external_credit_target_code_prerequisites_circular"
+  | "stale_version"
+  | "form_verification_failed"
+  | "course_drafting_failed"
+  | "authentication_required_for_exam_exercise"
+  | "response_validation_error"
+  | "invalid_course_code"
+  | "generic_sisu_error"
+  | "sisu_resource_not_found"
+  | "chapter_not_open_yet"
+  | "chapter_not_unlocked_yet"
+  | "chapter_completed_and_locked"
+  | "exercise_locked"
+  | "insufficient_scope"
+  | "no_access"
+  | "chapter_points_requirement_not_met"
+  | {
+      chapters_open_by_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      chapter_done_requires_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      teacher_reviewed_exercises_in_points_course: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      /**
+       * `None` names the default module.
+       */
+      modules_without_chapter_unlock_points_percentage: {
+        module_names: Array<string | null>
+      }
+    }
+
 export type MessageRole = "assistant" | "user" | "developer" | "system"
 
 /**
@@ -6230,6 +6609,12 @@ export type MissingChapterNumbers = {
 export type ModelType = "GPTThinking" | "GPTNonThinking" | "GPTHardThinking" | "Mistral"
 
 export type ModifiedModule = {
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it; `null` removes the
+   * requirement, so it must be sent back unchanged to keep it. Per-chapter completion
+   * percentages travel in `completion_policy`.
+   */
+  chapter_unlock_points_percentage: number | null
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
   credit_registration_route: CreditRegistrationRoute
@@ -6299,7 +6684,7 @@ export type MoocFiMaterialLink = {
 }
 
 /**
- * One mooc.fi completion and what is happening to its credits.
+ * One mooc.fi completion and what is happening to the credits its tier earns.
  */
 export type MoocfiCompletionRegistration = {
   completion_date: string
@@ -6308,27 +6693,28 @@ export type MoocfiCompletionRegistration = {
    */
   credit_justification?: string | null
   /**
-   * The live ledger row, once the pipeline has created one.
+   * One per course code the tier earns, lowest minimum tier first, each registered on its own.
+   * Empty when the tier earns none. A code the tier no longer earns, or one since deleted, is
+   * listed while it has a ledger row, so credits already registered do not vanish.
    */
-  credit_registration_id?: string | null
-  credit_unit?: MoocfiCreditUnit | null
-  /**
-   * Set for completions courses has taken up.
-   */
-  external_completion_id?: string | null
+  credit_units: Array<MoocfiCreditUnitRegistration>
   moocfi_completion_id: string
   /**
    * Whether the student may take mooc.fi's certificate instead of credits. True while mooc.fi's
    * answer is unknown: its certificate page copes with a course that has none.
    */
   offers_certificate: boolean
-  status: MoocfiCompletionStatus
+  /**
+   * While a completion from before the cutoff is taken over but courses has not started on it,
+   * when it will. See [`takeover_wait_ends_at`].
+   */
+  registration_starts_at?: string | null
   student_facing_status?: StudentFacingCreditRegistrationStatus | null
   tier?: number | null
 }
 
 /**
- * Why a completion is or is not registered through courses.
+ * Why a completion is or is not registered under a code through courses.
  */
 export type MoocfiCompletionStatus =
   | "registering_on_courses"
@@ -6337,7 +6723,6 @@ export type MoocfiCompletionStatus =
   | "not_eligible"
   | "registered_on_moocfi"
   | "equivalent_registered"
-  | "no_credit_unit"
   | "removed_from_moocfi"
 
 /**
@@ -6380,7 +6765,7 @@ export type MoocfiCreditRegistrations = {
 }
 
 /**
- * The study-registry course a completion registers as.
+ * A study-registry course a completion registers as.
  */
 export type MoocfiCreditUnit = {
   ects_credits: number
@@ -6388,9 +6773,33 @@ export type MoocfiCreditUnit = {
    * Where an Open University student enrols.
    */
   enrolment_link?: string | null
-  external_credit_target_id: string
+  external_credit_target_code_id: string
+  /**
+   * The name students see for these credits.
+   */
   name: string
   uh_course_code: string
+}
+
+/**
+ * One course code of a completion and what is happening to its credits.
+ */
+export type MoocfiCreditUnitRegistration = {
+  /**
+   * The live ledger row, once the pipeline has created one.
+   */
+  credit_registration_id?: string | null
+  credit_unit: MoocfiCreditUnit
+  /**
+   * Set once courses has taken the completion up under this code.
+   */
+  external_completion_id?: string | null
+  /**
+   * The name of the code that must be registered before this one is sent to Sisu.
+   */
+  prerequisite_name?: string | null
+  status: MoocfiCompletionStatus
+  student_facing_status?: StudentFacingCreditRegistrationStatus | null
 }
 
 export type MoocfiHandoff = {
@@ -6542,6 +6951,41 @@ export type MyEnrolmentRoute = {
   subject_id: string
 }
 
+/**
+ * One course code of the caller's mooc.fi completion.
+ */
+export type MyMoocfiCodeRegistration = {
+  /**
+   * The code's own copy of the answers; a write goes to every code whose answers can still
+   * change.
+   */
+  enrolment_route: MyEnrolmentRoute
+  external_completion_id: string
+  registration?: MyCreditRegistration | null
+}
+
+/**
+ * The caller's registration of one mooc.fi completion under every course code it registers
+ * under, which the registration page reads as one.
+ */
+export type MyMoocfiCompletionRegistration = {
+  /**
+   * One per code the completion registers under, lowest minimum tier first.
+   */
+  codes: Array<MyMoocfiCodeRegistration>
+  /**
+   * The replaced attempts under every code.
+   */
+  earlier_attempts: Array<MyCreditRegistration>
+  /**
+   * The answers the steps show: the first code's whose answers can still change, else the first
+   * code's.
+   */
+  enrolment_route: MyEnrolmentRoute
+  moocfi_completion_id: string
+  registration?: MyCreditRegistration | null
+}
+
 export type MyStudies = {
   /**
    * Drives whether the profile's credit-registration tab renders. Covers hidden courses too:
@@ -6568,6 +7012,10 @@ export type MyStudiesCompletion = {
 }
 
 export type MyStudiesCourse = {
+  /**
+   * Whether chapters can be closed to the student, which per-chapter progress needs to know.
+   */
+  chapter_locking_enabled: boolean
   course_id: string
   course_name: string
   course_slug: string
@@ -6609,6 +7057,7 @@ export type MyStudiesCourseModule = {
    * manually or sets no attempt threshold.
    */
   attempted_exercises_required?: number | null
+  chapter_requirement_counts: ChapterRequirementCounts
   completion?: MyStudiesCompletion | null
   /**
    * The thresholds say something only for `by_requirements`, and for `by_exam`, where they
@@ -6627,6 +7076,7 @@ export type MyStudiesCourseModule = {
    */
   name?: string | null
   order_number: number
+  per_chapter?: ChapterRequirements | null
   /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
@@ -6641,9 +7091,10 @@ export type MyStudiesCourseModule = {
    */
   score_required?: number | null
   /**
-   * Whether this student's credits for the module go through credit registration via Suotar: the
-   * flag of the completion [`models::course_module_completions::select_registration_completion`]
-   * picks, or, before a completion is shown, whether a new one would get it.
+   * Whether this student's credits for the module go through credit registration via Suotar:
+   * [`models::course_module_completions::CourseModuleCompletion::has_push_path_flow`] of the
+   * completion [`models::course_module_completions::select_registration_completion`] picks, or,
+   * before a completion is shown, whether a new one would get it.
    */
   supports_credit_registration: boolean
   /**
@@ -6735,6 +7186,7 @@ export type NeverEnteredCompletion = {
 export type NewChapter = {
   chapter_number: number
   color?: string | null
+  completion_points_percentage_override?: number | null
   course_id: string
   /**
    * If undefined when creating a chapter, will use the course default one.
@@ -6745,6 +7197,7 @@ export type NewChapter = {
   front_page_id?: string | null
   name: string
   opens_at?: string | null
+  unlock_points_percentage_override?: number | null
 }
 
 export type NewChatbotConf = {
@@ -6846,6 +7299,11 @@ export type NewMaterialReference = {
 }
 
 export type NewModule = {
+  /**
+   * Percentage of a chapter's points needed to open the chapters after it; `null` sets no
+   * requirement. Per-chapter completion percentages travel in `completion_policy`.
+   */
+  chapter_unlock_points_percentage: number | null
   chapters: Array<string>
   completion_policy: CompletionPolicy
   completion_registration_link_override?: string | null
@@ -7006,6 +7464,24 @@ export type OrganizationUpdatePayload = {
   hidden: boolean
   name: string
   slug: string
+}
+
+/**
+ * A live share the user has minted, as listed to them so they can withdraw it.
+ */
+export type OwnSubmissionShare = {
+  course_name?: string | null
+  created_at: string
+  exercise_id: string
+  exercise_name: string
+  /**
+   * `false` for a paste, which is never graded.
+   */
+  is_graded: boolean
+  /**
+   * The token the shared view takes.
+   */
+  share_id: string
 }
 
 export type Page = {
@@ -7269,7 +7745,8 @@ export type PageAdminCreditRegistrationRow = {
     created_at: string
     credits?: number | null
     /**
-     * The module's or mooc.fi target's code now; differs from `uh_course_code` after a later edit.
+     * The module's or mooc.fi code's course code now; differs from `uh_course_code` after a later
+     * edit.
      */
     current_uh_course_code?: string | null
     /**
@@ -8176,6 +8653,15 @@ export type RiskReason =
       exercise_id: string
     }
   | {
+      code: "exercise_tasks_changed_with_submissions"
+      exercise_id: string
+    }
+  | {
+      code: "teacher_reviews_answer_after_locking_changed"
+      exercise_id: string
+      is_enabled: boolean
+    }
+  | {
       code: "page_with_submissions_removed"
     }
   | {
@@ -8220,6 +8706,12 @@ export type RiskReason =
   | {
       code: "chapter_locking_toggled"
       is_enabled: boolean
+    }
+  | {
+      code: "chapter_unlock_requirement_changed"
+    }
+  | {
+      code: "chapter_completion_override_changed_after_completions"
     }
 
 export type Role = {
@@ -8295,19 +8787,6 @@ export type ServicePortInfo = {
 
 export type SetCourseDesignerAssistantRequest = {
   course_designer_assistant: boolean
-}
-
-export type SetCourseDesignerSectionStatusRequest = {
-  /**
-   * Blank or `null` stores no comment.
-   */
-  comment?: string | null
-  /**
-   * Stable key defined by the frontend form, e.g. `design.learning_goals`. At most 255 characters.
-   */
-  section_key: string
-  stage: CourseDesignerStage
-  status: CourseDesignerSectionStatus
 }
 
 export type SetCourseDesignerTaskAssigneeRequest = {
@@ -8525,6 +9004,7 @@ export type StudentFacingCreditRegistrationStatus =
   | "looking_for_enrolment"
   | "needs_enrolment"
   | "waiting_for_course_setup"
+  | "waiting_for_prerequisite"
   | "sending"
   | "waiting_for_sisu"
   | "registered"
@@ -8576,6 +9056,10 @@ export type StudentNumberVerificationTokenPreview = {
    * The signed-in account's name, `None` when it has none.
    */
   target_account_name?: string | null
+}
+
+export type StudentNumbersRequest = {
+  user_ids: Array<string>
 }
 
 export type StudentRegistrationProgress = {
@@ -8970,14 +9454,6 @@ export type ThresholdData = {
   duration_seconds: number
 }
 
-/**
- * The completion tiers a target registers, both ends inclusive. `None` for an end leaves it open.
- */
-export type TierRange = {
-  highest?: number | null
-  lowest?: number | null
-}
-
 export type TimeGranularity = "Year" | "Month" | "Day"
 
 /**
@@ -9112,6 +9588,10 @@ export type UserChapterLockingStatus = {
   created_at: string
   deleted_at?: string | null
   id: string
+  /**
+   * Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+   */
+  locked_by_teacher: boolean
   status: ChapterLockingStatus
   updated_at: string
   user_id: string
@@ -9123,6 +9603,54 @@ export type UserChapterProgress = {
   chapter_number: number
   exercises_attempted: number
   points_obtained: number
+  user_id: string
+}
+
+/**
+ * Whether a student meets what a chapter with exercises asks of them.
+ */
+export type UserChapterRequirementStatus = {
+  chapter_id: string
+  /**
+   * Exercises the completion requirement asks the student to attempt; the same for every
+   * student.
+   */
+  completion_exercises_attempted_required?: number | null
+  /**
+   * Points the completion requirement asks of the chapter; the same for every student.
+   */
+  completion_points_required?: number | null
+  /**
+   * Whether the module's per-chapter completion requirement applies to the chapter.
+   */
+  has_completion_requirement: boolean
+  /**
+   * Whether the chapter asks for points before the chapters after it open.
+   */
+  has_unlock_requirement: boolean
+  /**
+   * Whether the student meets the completion requirement; true when it does not apply.
+   */
+  meets_completion_requirement: boolean
+  /**
+   * Whether the student has the points the unlock requirement asks for; true when it does not
+   * apply.
+   */
+  meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this one closed until met. Set only when
+   * the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * Answers in the chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  /**
+   * Points that open the chapters after this one; the same for every student.
+   */
+  unlock_points_required?: number | null
   user_id: string
 }
 
@@ -9160,6 +9688,7 @@ export type UserCompletionInformation = {
   enrolment_link?: string | null
   /**
    * Whether this completion goes through the push path, which decides the flow the page shows.
+   * See [`CourseModuleCompletion::has_push_path_flow`].
    */
   register_credits_via_suotar: boolean
   /**
@@ -9167,8 +9696,14 @@ export type UserCompletionInformation = {
    */
   registers_credits: boolean
   /**
+   * While a taken-over completion waits for the push path to start on it, when it will. See
+   * [`CourseModuleCompletion::takeover_wait_ends_at`].
+   */
+  registration_starts_at?: string | null
+  /**
    * What the student is told while the completion has no credit registration: `sending` when
-   * the push path will create one, `not_registering` when it never will.
+   * the push path will create one, now or once `registration_starts_at` has passed,
+   * `not_registering` when it never will.
    */
   status_before_registration: StudentFacingCreditRegistrationStatus
   uh_course_code?: string | null
@@ -9177,6 +9712,13 @@ export type UserCompletionInformation = {
 export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
+  chapter_requirement_counts: ChapterRequirementCounts
+  /**
+   * The module's chapters with exercises, in chapter order, including those the student has not
+   * opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+   * asked for, though the counts above still include them.
+   */
+  chapters: Array<ChapterProgress>
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
@@ -9185,6 +9727,7 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
+  per_chapter?: ChapterRequirements | null
   score_given: number
   score_maximum?: number | null
   score_required?: number | null
@@ -9300,6 +9843,15 @@ export type UserRole =
   | "CreditRegistrationAdmin"
 
 /**
+ * An account's live verified student number.
+ */
+export type UserStudentNumber = {
+  student_number: string
+  user_id: string
+  verified_via: StudentNumberVerificationMethod
+}
+
+/**
  * A user's suspected-cheater record in one course, paired with that course's duration threshold.
  * Read-only, for the cross-course "Completion review" list on the user-details page.
  */
@@ -9358,9 +9910,36 @@ export type UploadFilesForExerciseAnswerData = {
      */
     exercise_task_id: string
   }
-  query?: never
+  query?: {
+    /**
+     * What uploaded answer files will be named in.
+     */
+    for?: "submission" | "snapshot"
+  }
   url: "/api/v0/files/answer-uploads/{exercise_task_id}"
 }
+
+export type UploadFilesForExerciseAnswerErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The exercise is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise task, or `?for=snapshot` for an exam exercise
+   */
+  404: ApiErrorResponse
+  /**
+   * The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)
+   */
+  422: ApiErrorResponse
+}
+
+export type UploadFilesForExerciseAnswerError =
+  UploadFilesForExerciseAnswerErrors[keyof UploadFilesForExerciseAnswerErrors]
 
 export type UploadFilesForExerciseAnswerResponses = {
   /**
@@ -10993,6 +11572,28 @@ export type GetCourseModuleUserCompletionResponses = {
 export type GetCourseModuleUserCompletionResponse =
   GetCourseModuleUserCompletionResponses[keyof GetCourseModuleUserCompletionResponses]
 
+export type CreateCourseFromCourseDesignerPlanData = {
+  body: CreateCourseFromPlanRequest
+  path: {
+    /**
+     * Plan id
+     */
+    plan_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/course-plan-courses/{plan_id}"
+}
+
+export type CreateCourseFromCourseDesignerPlanResponses = {
+  /**
+   * Created course
+   */
+  200: Course
+}
+
+export type CreateCourseFromCourseDesignerPlanResponse =
+  CreateCourseFromCourseDesignerPlanResponses[keyof CreateCourseFromCourseDesignerPlanResponses]
+
 export type GetCourseDesignerPlansData = {
   body?: never
   path?: never
@@ -11249,28 +11850,6 @@ export type SendCourseDesignerAssistantToolResponseResponses = {
 export type SendCourseDesignerAssistantToolResponseResponse =
   SendCourseDesignerAssistantToolResponseResponses[keyof SendCourseDesignerAssistantToolResponseResponses]
 
-export type CreateCourseFromCourseDesignerPlanData = {
-  body: CreateCourseFromPlanRequest
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/course"
-}
-
-export type CreateCourseFromCourseDesignerPlanResponses = {
-  /**
-   * Created course
-   */
-  200: Course
-}
-
-export type CreateCourseFromCourseDesignerPlanResponse =
-  CreateCourseFromCourseDesignerPlanResponses[keyof CreateCourseFromCourseDesignerPlanResponses]
-
 export type GetCoursePlanMembersData = {
   body?: never
   path: {
@@ -11428,50 +12007,6 @@ export type CreateCourseDesignerScheduleSuggestionResponses = {
 
 export type CreateCourseDesignerScheduleSuggestionResponse =
   CreateCourseDesignerScheduleSuggestionResponses[keyof CreateCourseDesignerScheduleSuggestionResponses]
-
-export type GetCourseDesignerSectionStatusesData = {
-  body?: never
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses"
-}
-
-export type GetCourseDesignerSectionStatusesResponses = {
-  /**
-   * Section statuses
-   */
-  200: Array<CourseDesignerPlanSectionStatus>
-}
-
-export type GetCourseDesignerSectionStatusesResponse =
-  GetCourseDesignerSectionStatusesResponses[keyof GetCourseDesignerSectionStatusesResponses]
-
-export type SetCourseDesignerSectionStatusData = {
-  body: SetCourseDesignerSectionStatusRequest
-  path: {
-    /**
-     * Plan id
-     */
-    plan_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/course-plans/{plan_id}/section-statuses"
-}
-
-export type SetCourseDesignerSectionStatusResponses = {
-  /**
-   * Saved section status
-   */
-  200: CourseDesignerPlanSectionStatus
-}
-
-export type SetCourseDesignerSectionStatusResponse =
-  SetCourseDesignerSectionStatusResponses[keyof SetCourseDesignerSectionStatusResponses]
 
 export type AdvanceCourseDesignerStageData = {
   body?: never
@@ -12435,27 +12970,6 @@ export type GetCourseAudiencesResponses = {
 
 export type GetCourseAudiencesResponse =
   GetCourseAudiencesResponses[keyof GetCourseAudiencesResponses]
-
-export type GetCourseMetadataData = {
-  body?: never
-  path: {
-    /**
-     * Course id
-     */
-    course_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/courses/{course_id}/get-course-metadata"
-}
-
-export type GetCourseMetadataResponses = {
-  /**
-   * Course metadata
-   */
-  200: CompleteCourseMetadata
-}
-
-export type GetCourseMetadataResponse = GetCourseMetadataResponses[keyof GetCourseMetadataResponses]
 
 export type GetCoursePrerequisitesData = {
   body?: never
@@ -14878,7 +15392,7 @@ export type GetAccountLinkingCourseEnroleesData = {
 
 export type GetAccountLinkingCourseEnroleesErrors = {
   /**
-   * No active module or mooc.fi target with a course code
+   * No active module or mooc.fi code with a course code
    */
   400: unknown
   /**
@@ -15205,7 +15719,7 @@ export type AdminCreateExternalCreditTargetData = {
 
 export type AdminCreateExternalCreditTargetErrors = {
   /**
-   * Invalid configuration, overlapping tiers or a course code the mooc.fi course already has
+   * Invalid configuration, or a mooc.fi course that already has a target
    */
   422: unknown
 }
@@ -15234,12 +15748,60 @@ export type AdminUpdateExternalCreditTargetData = {
 
 export type AdminUpdateExternalCreditTargetErrors = {
   /**
-   * Invalid configuration, overlapping tiers, a course code the mooc.fi course already has, a cutoff change on a target with registrations, or a mooc.fi course change on a target with completions
+   * Invalid configuration, a mooc.fi course that already has a target, a cutoff change on a target with registrations, or a mooc.fi course change on a target with completions
    */
   422: unknown
 }
 
 export type AdminUpdateExternalCreditTargetResponses = {
+  /**
+   * Saved
+   */
+  200: unknown
+}
+
+export type AdminGetExternalCreditTargetCodesData = {
+  body?: never
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes"
+}
+
+export type AdminGetExternalCreditTargetCodesResponses = {
+  /**
+   * The target's codes
+   */
+  200: Array<ExternalCreditTargetCode>
+}
+
+export type AdminGetExternalCreditTargetCodesResponse =
+  AdminGetExternalCreditTargetCodesResponses[keyof AdminGetExternalCreditTargetCodesResponses]
+
+export type AdminSaveExternalCreditTargetCodesData = {
+  body: AdminExternalCreditTargetCodesPayload
+  path: {
+    /**
+     * mooc.fi target id
+     */
+    external_credit_target_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/codes"
+}
+
+export type AdminSaveExternalCreditTargetCodesErrors = {
+  /**
+   * No reason given, an invalid configuration, a course code twice, or a prerequisite that is not another code sent, has a higher minimum tier, or leads round in a circle
+   */
+  422: unknown
+}
+
+export type AdminSaveExternalCreditTargetCodesResponses = {
   /**
    * Saved
    */
@@ -15641,7 +16203,7 @@ export type ListCreditRegistrationsForAdminData = {
      */
     course_id?: string
     /**
-     * Course module or mooc.fi target filter
+     * Course module or mooc.fi code filter
      */
     course_module_id?: string
     /**
@@ -16297,225 +16859,230 @@ export type ConfirmMyEnrolmentResponses = {
 export type ConfirmMyEnrolmentResponse =
   ConfirmMyEnrolmentResponses[keyof ConfirmMyEnrolmentResponses]
 
-export type GetMyCreditRegistrationForExternalCompletionData = {
+export type GetMyMoocfiCompletionRegistrationData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}"
 }
 
-export type GetMyCreditRegistrationForExternalCompletionResponses = {
+export type GetMyMoocfiCompletionRegistrationErrors = {
   /**
-   * The caller's registration for the mooc.fi completion
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyCreditRegistrationForSubject | null
+  404: unknown
 }
 
-export type GetMyCreditRegistrationForExternalCompletionResponse =
-  GetMyCreditRegistrationForExternalCompletionResponses[keyof GetMyCreditRegistrationForExternalCompletionResponses]
+export type GetMyMoocfiCompletionRegistrationResponses = {
+  /**
+   * The caller's registration of the mooc.fi completion
+   */
+  200: MyMoocfiCompletionRegistration
+}
 
-export type SetMyExternalCompletionCreditJustificationData = {
+export type GetMyMoocfiCompletionRegistrationResponse =
+  GetMyMoocfiCompletionRegistrationResponses[keyof GetMyMoocfiCompletionRegistrationResponses]
+
+export type SetMyMoocfiCompletionCreditJustificationData = {
   body: SetCreditJustificationPayload
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/credit-justification"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/credit-justification"
 }
 
-export type SetMyExternalCompletionCreditJustificationErrors = {
+export type SetMyMoocfiCompletionCreditJustificationErrors = {
   /**
    * No such mooc.fi completion of the caller's
    */
   404: unknown
 }
 
-export type SetMyExternalCompletionCreditJustificationResponses = {
+export type SetMyMoocfiCompletionCreditJustificationResponses = {
   /**
    * The stored answer
    */
   200: MyCreditJustification
 }
 
-export type SetMyExternalCompletionCreditJustificationResponse =
-  SetMyExternalCompletionCreditJustificationResponses[keyof SetMyExternalCompletionCreditJustificationResponses]
+export type SetMyMoocfiCompletionCreditJustificationResponse =
+  SetMyMoocfiCompletionCreditJustificationResponses[keyof SetMyMoocfiCompletionCreditJustificationResponses]
 
-export type RecordMyExternalCompletionEnrolmentPageVisitData = {
+export type RecordMyMoocfiCompletionEnrolmentPageVisitData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-page-visit"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-page-visit"
 }
 
-export type RecordMyExternalCompletionEnrolmentPageVisitErrors = {
+export type RecordMyMoocfiCompletionEnrolmentPageVisitErrors = {
   /**
-   * No such mooc.fi completion of the caller's
+   * No mooc.fi completion of the caller's that courses registers
    */
   404: unknown
 }
 
-export type RecordMyExternalCompletionEnrolmentPageVisitResponses = {
+export type RecordMyMoocfiCompletionEnrolmentPageVisitResponses = {
   /**
    * The visit is recorded
    */
   200: unknown
 }
 
-export type GetMyExternalCompletionEnrolmentRouteData = {
-  body?: never
-  path: {
-    /**
-     * External completion id
-     */
-    external_completion_id: string
-  }
-  query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route"
-}
-
-export type GetMyExternalCompletionEnrolmentRouteResponses = {
-  /**
-   * The caller's answer for the mooc.fi completion
-   */
-  200: MyEnrolmentRoute
-}
-
-export type GetMyExternalCompletionEnrolmentRouteResponse =
-  GetMyExternalCompletionEnrolmentRouteResponses[keyof GetMyExternalCompletionEnrolmentRouteResponses]
-
-export type SetMyExternalCompletionEnrolmentRouteData = {
+export type SetMyMoocfiCompletionEnrolmentRouteData = {
   body: SetEnrolmentRoutePayload
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route"
 }
 
-export type SetMyExternalCompletionEnrolmentRouteResponses = {
+export type SetMyMoocfiCompletionEnrolmentRouteErrors = {
   /**
-   * The stored answer
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyEnrolmentRoute
+  404: unknown
 }
 
-export type SetMyExternalCompletionEnrolmentRouteResponse =
-  SetMyExternalCompletionEnrolmentRouteResponses[keyof SetMyExternalCompletionEnrolmentRouteResponses]
+export type SetMyMoocfiCompletionEnrolmentRouteResponses = {
+  /**
+   * The answers are stored
+   */
+  200: unknown
+}
 
-export type WithdrawMyExternalCompletionCertificateChoiceData = {
+export type WithdrawMyMoocfiCompletionCertificateChoiceData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice"
 }
 
-export type WithdrawMyExternalCompletionCertificateChoiceResponses = {
+export type WithdrawMyMoocfiCompletionCertificateChoiceErrors = {
   /**
-   * The stored answer
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyEnrolmentRoute
+  404: unknown
 }
 
-export type WithdrawMyExternalCompletionCertificateChoiceResponse =
-  WithdrawMyExternalCompletionCertificateChoiceResponses[keyof WithdrawMyExternalCompletionCertificateChoiceResponses]
+export type WithdrawMyMoocfiCompletionCertificateChoiceResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
 
-export type ChooseMyExternalCompletionCertificateData = {
+export type ChooseMyMoocfiCompletionCertificateData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/certificate-choice"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/certificate-choice"
 }
 
-export type ChooseMyExternalCompletionCertificateResponses = {
+export type ChooseMyMoocfiCompletionCertificateErrors = {
   /**
-   * The stored answer
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyEnrolmentRoute
+  404: unknown
 }
 
-export type ChooseMyExternalCompletionCertificateResponse =
-  ChooseMyExternalCompletionCertificateResponses[keyof ChooseMyExternalCompletionCertificateResponses]
+export type ChooseMyMoocfiCompletionCertificateResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
 
-export type WithdrawMyExternalCompletionEnrolmentConfirmationData = {
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm"
 }
 
-export type WithdrawMyExternalCompletionEnrolmentConfirmationResponses = {
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationErrors = {
   /**
-   * The stored answer
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyEnrolmentRoute
+  404: unknown
 }
 
-export type WithdrawMyExternalCompletionEnrolmentConfirmationResponse =
-  WithdrawMyExternalCompletionEnrolmentConfirmationResponses[keyof WithdrawMyExternalCompletionEnrolmentConfirmationResponses]
+export type WithdrawMyMoocfiCompletionEnrolmentConfirmationResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
 
-export type ConfirmMyExternalCompletionEnrolmentData = {
+export type ConfirmMyMoocfiCompletionEnrolmentData = {
   body?: never
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/enrolment-route/confirm"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/enrolment-route/confirm"
 }
 
-export type ConfirmMyExternalCompletionEnrolmentResponses = {
+export type ConfirmMyMoocfiCompletionEnrolmentErrors = {
   /**
-   * The stored answer
+   * No mooc.fi completion of the caller's that courses registers
    */
-  200: MyEnrolmentRoute
+  404: unknown
 }
 
-export type ConfirmMyExternalCompletionEnrolmentResponse =
-  ConfirmMyExternalCompletionEnrolmentResponses[keyof ConfirmMyExternalCompletionEnrolmentResponses]
+export type ConfirmMyMoocfiCompletionEnrolmentResponses = {
+  /**
+   * The answer is stored
+   */
+  200: unknown
+}
 
 export type CreateMyMoocfiHandoffData = {
   body: CreateMoocfiHandoffPayload
   path: {
     /**
-     * External completion id
+     * mooc.fi completion id
      */
-    external_completion_id: string
+    moocfi_completion_id: string
   }
   query?: never
-  url: "/api/v0/main-frontend/credit-registrations/my/by-external-completion/{external_completion_id}/moocfi-handoff"
+  url: "/api/v0/main-frontend/credit-registrations/my/by-moocfi-completion/{moocfi_completion_id}/moocfi-handoff"
 }
 
 export type CreateMyMoocfiHandoffErrors = {
@@ -19499,7 +20066,7 @@ export type ListOwnSubmissionSharesResponses = {
   /**
    * The caller's live shares, newest first
    */
-  200: Array<ExerciseSlideSubmissionShare>
+  200: Array<OwnSubmissionShare>
 }
 
 export type ListOwnSubmissionSharesResponse =
@@ -19563,10 +20130,17 @@ export type GetSharedSubmissionInfoData = {
 
 export type GetSharedSubmissionInfoErrors = {
   /**
-   * The shared answer passed the exercise and the viewer has not passed it themselves
+   * The viewer may not see the course material or the exercise's chapter, or the shared answer passed the exercise and the viewer has not passed it themselves
    */
-  403: unknown
+  403: ApiErrorResponse
+  /**
+   * No live share has this token
+   */
+  404: ApiErrorResponse
 }
+
+export type GetSharedSubmissionInfoError =
+  GetSharedSubmissionInfoErrors[keyof GetSharedSubmissionInfoErrors]
 
 export type GetSharedSubmissionInfoResponses = {
   /**
@@ -19831,7 +20405,7 @@ export type SearchUserDetailsExactData = {
 
 export type SearchUserDetailsExactResponses = {
   /**
-   * Users whose id, email or TMC id equals the query
+   * Users whose id, email, TMC id or student number equals the query
    */
   200: Array<UserDetail>
 }
@@ -19855,6 +20429,30 @@ export type SearchUserDetailsFuzzyResponses = {
 
 export type SearchUserDetailsFuzzyResponse =
   SearchUserDetailsFuzzyResponses[keyof SearchUserDetailsFuzzyResponses]
+
+export type GetUserStudentNumbersData = {
+  body: StudentNumbersRequest
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/user-details/student-numbers"
+}
+
+export type GetUserStudentNumbersErrors = {
+  /**
+   * Too many user ids
+   */
+  400: unknown
+}
+
+export type GetUserStudentNumbersResponses = {
+  /**
+   * The accounts' live verified student numbers
+   */
+  200: Array<UserStudentNumber>
+}
+
+export type GetUserStudentNumbersResponse =
+  GetUserStudentNumbersResponses[keyof GetUserStudentNumbersResponses]
 
 export type UpdateUserInfoData = {
   body: UserInfoPayload

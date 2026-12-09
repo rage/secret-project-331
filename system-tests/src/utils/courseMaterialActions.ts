@@ -1,8 +1,9 @@
 import { test } from "@playwright/test"
-import type { Page } from "playwright"
+import type { Locator, Page } from "playwright"
 
 /* oxlint-disable playwright/no-wait-for-timeout */
 import { omitUndefined } from "../shared-module/common/utils/nullability"
+import { getLocatorForNthExerciseServiceIframe } from "./iframeLocators"
 
 // The course material Page component renders a hidden sentinel carrying the result of its dialog
 // decision. `data-dialogs-ready="true"` means the frontend has finished deciding which dialog (if
@@ -140,4 +141,31 @@ export async function navigateToNextPageInMaterial(page: Page) {
 
 export function getExerciseRegion(page: Page, exerciseName: string) {
   return page.getByRole("region", { name: exerciseName })
+}
+
+/**
+ * Clicks an exercise's Try again and waits for the answer view. The exercise is fetched again
+ * before the view changes, so an iframe control clicked straight after could still belong to the
+ * submission view.
+ */
+export async function clickTryAgain(tryAgainButton: Locator): Promise<void> {
+  await tryAgainButton.click()
+  await tryAgainButton.waitFor({ state: "hidden" })
+}
+
+/** Opens a course material page, choosing a course instance if asked. */
+export async function openCoursePage(page: Page, url: string) {
+  await page.goto(url)
+  await selectCourseInstanceIfPrompted(page)
+}
+
+/** Answers a seeded one-point quiz, correctly or not. */
+export async function answerQuiz(page: Page, url: string, isCorrect: boolean) {
+  await test.step(`Answer ${url} ${isCorrect ? "correctly" : "wrong"}`, async () => {
+    await openCoursePage(page, url)
+    const frame = await getLocatorForNthExerciseServiceIframe(page, "quizzes", 1)
+    await frame.getByRole("button", { name: isCorrect ? "Correct answer" : "Wrong answer" }).click()
+    await page.getByRole("button", { name: "Submit" }).click()
+    await page.getByText("Try again").waitFor()
+  })
 }

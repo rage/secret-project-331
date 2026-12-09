@@ -2,11 +2,12 @@
 
 import { css, cx } from "@emotion/css"
 import styled from "@emotion/styled"
+import { useQueryClient } from "@tanstack/react-query"
 import { CheckCircle, Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue } from "jotai"
 import { uniqBy } from "lodash"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useContext, useEffect, useId, useReducer, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useId, useReducer, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import UserOnWrongCourseNotification from "@/components/course-material/notifications/UserOnWrongCourseNotification"
@@ -19,17 +20,27 @@ import {
   ExerciseCardWrapper,
 } from "@/components/exercise-card"
 import { exerciseCardPillShell } from "@/components/exercise-card/exerciseCardPillShell"
+import { revokeSubmissionShare } from "@/generated/api/sdk.generated"
 import {
+  getCourseMaterialExercise as fetchCourseMaterialExercise,
+  postAnswerPaste,
   postStartPeerOrSelfReview,
   postSubmission,
+  postSubmissionShare,
 } from "@/generated/course-material-api/sdk.generated"
 import type {
   CourseMaterialExerciseTask,
   StudentExerciseSlideSubmission,
 } from "@/generated/course-material-api/types.generated"
-import useCourseMaterialExerciseQuery from "@/hooks/course-material/useCourseMaterialExerciseQuery"
-import { useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
+import useCourseMaterialExerciseQuery, {
+  courseMaterialExerciseQueryKey,
+  isGradingPending,
+} from "@/hooks/course-material/useCourseMaterialExerciseQuery"
+import { invalidateChapterStandings } from "@/hooks/course-material/useOwnCourseProgress"
+import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
+import { errorNotificationMessage } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { useDateStringAsDateNullable } from "@/shared-module/common/hooks/useDateStringAsDate"
@@ -44,8 +55,15 @@ import { storedAnswerToCapturedAnswerFields } from "@/shared-module/common/utils
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import withSuspenseBoundary from "@/shared-module/common/utils/withSuspenseBoundary"
 import { QueryResult, ErrorNotice } from "@/shared-module/components"
+import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
+import {
+  type PasteOutcome,
+  type PasteRequest,
+  pasteFailure,
+  pasteRequestFor,
+} from "@/utils/course-material/exercisePaste"
 import {
   type CapturedExerciseTaskAnswer,
   capturedAnswerToTaskSubmission,
@@ -72,6 +90,10 @@ interface DeadlineProps {
 
 const AWithNoDecoration = styled.a`
   text-decoration: none;
+`
+
+const buttonSpinnerStyles = css`
+  margin-left: var(--space-2);
 `
 
 export const exerciseButtonStyles = css`
@@ -199,14 +221,28 @@ const ExerciseBlock: React.FC<
   const returnTo = useCurrentPagePathForReturnTo(
     pathname + (searchParams.toString() ? `?${searchParams.toString()}` : ""),
   )
-  const [answers, setAnswers] = useState<CapturedAnswers>(new Map())
+  const queryClient = useQueryClient()
+  const [answers, setAnswersState] = useState<CapturedAnswers>(new Map())
+  /** `answers` without waiting for a render, so a paste sent right after a `current-state` has it. */
+  const latestAnswersRef = useRef<CapturedAnswers>(answers)
+  const setAnswers = useCallback(
+    (update: CapturedAnswers | ((prev: CapturedAnswers) => CapturedAnswers)) => {
+      const next = typeof update === "function" ? update(latestAnswersRef.current) : update
+      latestAnswersRef.current = next
+      setAnswersState(next)
+    },
+    [],
+  )
   const previousSubmissionIdsRef = useRef<Map<string, string>>(new Map())
   const [connectionStatuses, setConnectionStatuses] = useState<
     Map<string, IframeConnectionState["status"]>
   >(new Map())
   const taskHandlesRef = useRef<Map<string, ExerciseTaskHandle>>(new Map())
   const [points, setPoints] = useState<number | null>(null)
+  /** The slide submission on screen, which a share link shares. */
+  const [viewedSlideSubmissionId, setViewedSlideSubmissionId] = useState<string | null>(null)
   const { t } = useTranslation()
+  const { t: tErrors } = useTranslation("errors")
   const loginState = useContext(LoginStateContext)
   const courseMaterialState = useAtomValue(courseMaterialAtom)
   const showExercise =
@@ -220,16 +256,35 @@ const ExerciseBlock: React.FC<
   const userOnWrongLanguageVersion =
     courseMaterialState.settings &&
     courseMaterialState.settings.current_course_instance_id !== courseMaterialState.instance?.id
+  const isEnrolledHere =
+    Boolean(courseMaterialState.settings) &&
+    Boolean(courseMaterialState.instance?.id) &&
+    !userOnWrongLanguageVersion
 
   const id = props.data.attributes.id
-  const getCourseMaterialExercise = useCourseMaterialExerciseQuery(id, showExercise)
+  const getCourseMaterialExercise = useCourseMaterialExerciseQuery(
+    id,
+    showExercise,
+    postThisStateToIFrame?.every((state) => state.view_type === "view-submission") ?? false,
+  )
   const courseId =
     courseMaterialState.status === "ready" ? (courseMaterialState.course?.id ?? null) : null
   const getUserLocks = useUserChapterLocks(courseId)
 
   const chapterId = getCourseMaterialExercise.data?.exercise.chapter_id
+  const chapterLockMessage = useChapterLockMessage(chapterId ?? "")
   const course = courseMaterialState.course
   const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
+  // A grade that arrives after the submit (automatic grading later, peer review) changes points
+  // and may open chapters, but only this exercise's query sees it.
+  const exerciseScore = getCourseMaterialExercise.data?.exercise_status?.score_given
+  const previousScoreRef = useRef(exerciseScore)
+  useEffect(() => {
+    if (previousScoreRef.current !== undefined && exerciseScore !== previousScoreRef.current) {
+      void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
+    }
+    previousScoreRef.current = exerciseScore
+  }, [exerciseScore, queryClient, course?.chapters_open_by_points])
   useEffect(() => {
     if (!getCourseMaterialExercise.data) {
       return
@@ -249,9 +304,14 @@ const ExerciseBlock: React.FC<
       type: "exerciseDownloaded",
       payload: getCourseMaterialExercise.data,
       signedIn: Boolean(loginState.signedIn),
+      isEnrolled: isEnrolledHere,
       isChapterLocked: Boolean(isChapterLocked),
     })
     const tasks = getCourseMaterialExercise.data.current_exercise_slide.exercise_tasks
+    setViewedSlideSubmissionId(
+      tasks.find((task) => task.previous_submission)?.previous_submission
+        ?.exercise_slide_submission_id ?? null,
+    )
     const seenSubmissionIds = previousSubmissionIdsRef.current
     const changedSubmissionTaskIds = new Set(
       tasks
@@ -264,7 +324,13 @@ const ExerciseBlock: React.FC<
       ),
     )
     setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, changedSubmissionTaskIds))
-  }, [getCourseMaterialExercise.data, loginState.signedIn, getUserLocks.data])
+  }, [
+    getCourseMaterialExercise.data,
+    loginState.signedIn,
+    getUserLocks.data,
+    isEnrolledHere,
+    setAnswers,
+  ])
 
   const postSubmissionMutation = useToastMutation(
     (submission: StudentExerciseSlideSubmission) =>
@@ -287,6 +353,9 @@ const ExerciseBlock: React.FC<
           payload: data,
           signedIn: Boolean(loginState.signedIn),
         })
+        setViewedSlideSubmissionId(
+          data.exercise_task_submission_results[0]?.submission.exercise_slide_submission_id ?? null,
+        )
         // Announce grading to screen readers and move focus to the exercise heading.
         const scoreGiven = getSubmissionScore(data)
         const maxScore = getCourseMaterialExercise.data?.exercise.score_maximum
@@ -304,16 +373,22 @@ const ExerciseBlock: React.FC<
         )
         await getCourseMaterialExercise.refetch()
         makeSureComponentStaysVisibleAfterChangingView(sectionRef)
+        void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
       },
     },
   )
 
   const tryAgainMutation = useToastMutation(
     async () => {
-      const data = getCourseMaterialExercise.data
-      if (!data) {
+      if (!getCourseMaterialExercise.data) {
         throw new Error("No data for the try again view")
       }
+      // Try again is enabled during a pending-grading poll; a poll landing after it would put the
+      // previous submission's view back.
+      await queryClient.cancelQueries({ queryKey: courseMaterialExerciseQueryKey(id) })
+      // The cached exercise's answer file URLs expire within the hour. Fetched past the query
+      // cache, because a cache update dispatches exerciseDownloaded, which shows the submission.
+      const data = await fetchCourseMaterialExercise({ path: { exercise_id: id } })
       const exerciseChapterId = data.exercise.chapter_id
       const chapterStatus = exerciseChapterId
         ? getUserLocks.data?.find((status) => status.chapter_id === exerciseChapterId)
@@ -328,16 +403,17 @@ const ExerciseBlock: React.FC<
         type: "tryAgain",
         payload: data,
         signedIn: Boolean(loginState.signedIn),
+        isEnrolled: isEnrolledHere,
         isChapterLocked: Boolean(isChapterLocked),
       })
+      setViewedSlideSubmissionId(null)
       postSubmissionMutation.reset()
 
       setAnswers(answers)
 
       // if answers were empty, because page refresh
       if (answers.size === 0 && courseMaterialState.settings?.user_id) {
-        const refetched = await getCourseMaterialExercise.refetch()
-        const tasks = (refetched.data ?? data).current_exercise_slide.exercise_tasks
+        const tasks = data.current_exercise_slide.exercise_tasks
         setAnswers((prev) => mergePreviousSubmissionAnswers(prev, tasks, new Set()))
       }
       makeSureComponentStaysVisibleAfterChangingView(sectionRef)
@@ -382,6 +458,34 @@ const ExerciseBlock: React.FC<
     timeoutId = setTimeout(scheduleCheck, Math.min(msUntilDeadline, MAX_TIMEOUT_MS))
     return () => clearTimeout(timeoutId)
   }, [exerciseDeadline])
+
+  const pasteLinkMutation = useToastMutation(
+    (request: PasteRequest) =>
+      request.kind === "paste"
+        ? postAnswerPaste({ path: { exercise_id: id }, body: request.body })
+        : postSubmissionShare({
+            path: {
+              exercise_id: id,
+              exercise_slide_submission_id: request.exerciseSlideSubmissionId,
+            },
+          }),
+    // The iframe shows the outcome.
+    { notify: false },
+  )
+  const removePasteMutation = useToastMutation(
+    (pasteId: string) => revokeSubmissionShare({ path: { token: pasteId } }),
+    { notify: false },
+  )
+
+  const removePaste = async (pasteId: string): Promise<string | null> => {
+    try {
+      // A link that is already gone is as removed as the student wants it.
+      await removePasteMutation.mutateAsync(pasteId)
+      return null
+    } catch (error) {
+      return errorNotificationMessage(error, tErrors)
+    }
+  }
 
   const startPeerOrSelfReviewMutation = useToastMutation(
     () =>
@@ -429,6 +533,9 @@ const ExerciseBlock: React.FC<
         const isChapterNotAccessible =
           chapterId && chapterLockingEnabled && chapterStatus?.status === "not_unlocked_yet"
         const isChapterLocked = isChapterCompleted || isChapterNotAccessible
+        const isChapterClosedByTeacher = Boolean(
+          chapterLockingEnabled && isClosedByTeacher(chapterStatus ?? undefined),
+        )
 
         const isExam = !!courseMaterialState.examData
 
@@ -520,6 +627,29 @@ const ExerciseBlock: React.FC<
           submissionBlockers.push({ message: t("submission-blocked-cannot-submit") })
         }
         const uniqueSubmissionBlockers = uniqBy(submissionBlockers, (blocker) => blocker.message)
+
+        // Files uploaded for an answer that can no longer be submitted can only become a paste.
+        const uploadForSnapshot =
+          !courseMaterialExercise.can_post_submission ||
+          Boolean(exerciseDeadline && exerciseDeadline.getTime() < Date.now())
+        const createPaste = async (exerciseTaskId: string): Promise<PasteOutcome> => {
+          const request = pasteRequestFor(
+            postThisStateToIFrame?.find((state) => state.exercise_task_id === exerciseTaskId),
+            courseMaterialExercise.current_exercise_slide.id,
+            sortedTasks.map((task) => task.id),
+            latestAnswersRef.current,
+            viewedSlideSubmissionId,
+          )
+          if (request === null) {
+            return { success: false, error: t("paste-not-available") }
+          }
+          try {
+            const link = await pasteLinkMutation.mutateAsync(request)
+            return { success: true, url: link.paste_url, pasteId: link.share_id }
+          } catch (error) {
+            return pasteFailure(error, tErrors)
+          }
+        }
 
         return (
           <ExerciseCardWrapper
@@ -691,7 +821,7 @@ const ExerciseBlock: React.FC<
                   </DeadlineText>
                 ) : (
                   <DeadlineText closingSoon={true}>
-                    {t("Deadline-passed-n-days-ago", { days: dateDiffInDays(exerciseDeadline) })}
+                    {t("Deadline-passed-n-days-ago", { count: dateDiffInDays(exerciseDeadline) })}
                   </DeadlineText>
                 ))}
               <ExerciseStatusMessage
@@ -729,6 +859,9 @@ const ExerciseBlock: React.FC<
                       (x) => x.exercise_task_id === task.id,
                     )}
                     canPostSubmission={courseMaterialExercise.can_post_submission}
+                    uploadForSnapshot={uploadForSnapshot}
+                    onCreatePaste={() => createPaste(task.id)}
+                    onRemovePaste={removePaste}
                     exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
                     exerciseName={courseMaterialExercise.exercise.name}
                     isChapterLocked={Boolean(isChapterLocked)}
@@ -777,6 +910,7 @@ const ExerciseBlock: React.FC<
                 reviewingStage !== "Locked" &&
                 reviewingStage !== "NotAnsweredAndLocked" &&
                 (isChapterNotAccessible ||
+                  isChapterClosedByTeacher ||
                   courseMaterialExercise.exercise.teacher_reviews_answer_after_locking !==
                     false) && (
                   <YellowBox>
@@ -789,9 +923,14 @@ const ExerciseBlock: React.FC<
                     >
                       <Padlock size={24} />
                       <div>
-                        {isChapterNotAccessible
-                          ? t("chapter-locked-complete-previous")
-                          : t("chapter-locked-description")}
+                        {isChapterClosedByTeacher
+                          ? t("chapter-closed-by-teacher")
+                          : isChapterNotAccessible
+                            ? course?.chapters_open_by_points === true
+                              ? (chapterLockMessage?.text ??
+                                t("exercise-answerable-when-chapter-opens"))
+                              : t("chapter-locked-complete-previous")
+                            : t("chapter-locked-description")}
                       </div>
                     </div>
                   </YellowBox>
@@ -805,6 +944,10 @@ const ExerciseBlock: React.FC<
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
                     blockers={uniqueSubmissionBlockers}
+                    hideButton={
+                      sortedTasks.length > 0 &&
+                      sortedTasks.every((task) => answers.get(task.id)?.submittedElsewhere === true)
+                    }
                     buttonClassName={cx(exerciseButtonStyles)}
                     onSubmit={() => {
                       if (!courseInstanceId && !courseMaterialExercise.exercise.exam_id) {
@@ -889,12 +1032,18 @@ const ExerciseBlock: React.FC<
                               tryAgainMutation.mutate()
                             }}
                             disabled={
+                              // Trying again before the grading arrives would hide its result.
+                              isGradingPending(getCourseMaterialExercise.data) ||
                               getCourseMaterialExercise.isRefetching ||
                               !courseMaterialExercise.can_post_submission ||
                               tryAgainMutation.isPending
                             }
+                            aria-busy={tryAgainMutation.isPending}
                           >
                             {t("try-again")}
+                            {tryAgainMutation.isPending && (
+                              <Spinner size="sm" className={buttonSpinnerStyles} />
+                            )}
                           </button>
                         )}
                         {needsPeerReview && (

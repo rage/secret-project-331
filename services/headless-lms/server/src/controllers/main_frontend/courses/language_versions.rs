@@ -225,7 +225,7 @@ GET `/api/v0/main-frontend/courses/:id/language-versions` - Returns all language
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Course language versions", body = [Course]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_language_versions(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -253,7 +253,7 @@ Needs `Edit` on this course only; `can_edit` per course tells which fixes the us
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Problems found in the language versions", body = LanguageVersionReport))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_report(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -310,7 +310,7 @@ GET `/api/v0/main-frontend/courses/:id/language-versions/structure` - The langua
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Structure comparison", body = LanguageVersionStructure))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_structure(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -389,7 +389,7 @@ Candidate courses outside the language versions need `Edit` too. Heuristic only;
     params(("course_id" = Uuid, Path, description = "Course id"), SuggestionsQuery),
     responses((status = 200, description = "Suggested links", body = LinkSuggestions))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_suggestions(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -418,7 +418,7 @@ AI is unavailable, the heuristic suggestions come back with `ai_status` saying s
     params(("course_id" = Uuid, Path, description = "Course id"), SuggestionsQuery),
     responses((status = 200, description = "Suggested links", body = LinkSuggestions))
 )]
-#[instrument(skip(pool, app_conf))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_ai_suggestions(
     pool: web::Data<PgPool>,
     app_conf: web::Data<ApplicationConfiguration>,
@@ -482,7 +482,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/page-links` - Links or
     request_body = CounterpartLinksRequest,
     responses((status = 200, description = "Links changed", body = CounterpartLinksResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_page_links(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -504,7 +504,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/exercise-links` - Link
     request_body = CounterpartLinksRequest,
     responses((status = 200, description = "Links changed", body = CounterpartLinksResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_exercise_links(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -546,7 +546,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/remove-leftover-links`
     request_body = RemoveLeftoverLinksRequest,
     responses((status = 200, description = "Leftover links removed", body = RemoveLeftoverLinksResult))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_remove_leftover_links(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -577,7 +577,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/dismissals` - Marks a 
     request_body = NewProblemDismissal,
     responses((status = 200, description = "Problem marked as intended", body = ProblemDismissal))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_dismissal(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -605,7 +605,7 @@ DELETE `/api/v0/main-frontend/courses/:id/language-versions/dismissals?problem_k
     params(("course_id" = Uuid, Path, description = "Course id"), DismissalQuery),
     responses((status = 200, description = "Dismissal removed"))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn delete_dismissal(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -635,7 +635,7 @@ Only courses the user can edit are returned.
     params(("course_id" = Uuid, Path, description = "Course id"), JoinCandidatesQuery),
     responses((status = 200, description = "Join candidates", body = [JoinCandidate]))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_join_candidates(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,
@@ -668,7 +668,7 @@ GET `/api/v0/main-frontend/courses/:id/language-versions/join-preview/:joined_co
     ),
     responses((status = 200, description = "Join preview", body = JoinLanguageVersionPreview))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_join_preview(
     pool: web::Data<PgPool>,
     path: web::Path<(Uuid, Uuid)>,
@@ -706,7 +706,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/join` - Joins a course
     request_body = JoinLanguageVersionRequest,
     responses((status = 200, description = "Course joined", body = JoinLanguageVersionResult))
 )]
-#[instrument(skip(pool, cache))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_join(
     pool: web::Data<PgPool>,
     cache: web::Data<Cache>,
@@ -740,7 +740,7 @@ GET `/api/v0/main-frontend/courses/:id/language-versions/split-preview/:split_co
     ),
     responses((status = 200, description = "Split preview", body = SplitLanguageVersionPreview))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(path = ?path))]
 async fn get_split_preview(
     pool: web::Data<PgPool>,
     path: web::Path<(Uuid, Uuid)>,
@@ -776,7 +776,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/split` - Removes a cou
     request_body = SplitLanguageVersionRequest,
     responses((status = 200, description = "Course split off", body = SplitLanguageVersionResult))
 )]
-#[instrument(skip(pool, cache))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn post_split(
     pool: web::Data<PgPool>,
     cache: web::Data<Cache>,
@@ -808,7 +808,7 @@ POST `/api/v0/main-frontend/courses/:id/language-versions/counterparts` - Copies
     request_body = CreateCounterpartRequest,
     responses((status = 200, description = "Counterpart created and linked", body = CreateCounterpartResult))
 )]
-#[instrument(skip(pool, app_conf, jwt_key))]
+#[instrument(skip_all, fields(request_id = ?request_id, course_id = ?course_id))]
 async fn post_counterpart(
     request_id: RequestId,
     pool: web::Data<PgPool>,
@@ -851,7 +851,7 @@ GET `/api/v0/main-frontend/courses/:id/language-versions/exercise-counterparts` 
     params(("course_id" = Uuid, Path, description = "Course id")),
     responses((status = 200, description = "Missing exercise counterparts", body = ExerciseCounterparts))
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(course_id = ?course_id))]
 async fn get_exercise_counterparts(
     pool: web::Data<PgPool>,
     course_id: web::Path<Uuid>,

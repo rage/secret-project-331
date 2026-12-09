@@ -38,7 +38,7 @@ export const zAccountLinkingCodeCounters = z.object({
 })
 
 /**
- * A module or mooc.fi target on a course code, which shares the code's enrolment list.
+ * A module or mooc.fi code on a course code, which shares the code's enrolment list.
  */
 export const zAccountLinkingCodeModule = z.object({
   course_id: z.uuid().nullish(),
@@ -333,7 +333,7 @@ export const zAdminBulkTransitionPayload = z.object({
 })
 
 /**
- * One module that registers credits, or a mooc.fi target, with its course code.
+ * One module that registers credits, or a mooc.fi code, with its course code.
  */
 export const zAdminCreditUnitCourseCode = z.object({
   course_module_name: z.string().nullish(),
@@ -359,6 +359,20 @@ export const zAdminDismissAttentionPayload = z.object({
 })
 
 export const zAdminDismissStudyRegistryConflictPayload = z.object({
+  reason: z.string(),
+})
+
+/**
+ * A mooc.fi target's configuration as the admin form sends it, with the audit reason. Its course
+ * codes are configured apart; see [`AdminExternalCreditTargetCodesPayload`].
+ */
+export const zAdminExternalCreditTargetPayload = z.object({
+  delegated_at: z.iso.datetime(),
+  enabled: z.boolean(),
+  language_code: z.string(),
+  moocfi_course_id: z.uuid(),
+  moocfi_course_slug: z.string(),
+  name: z.string(),
   reason: z.string(),
 })
 
@@ -706,6 +720,12 @@ export const zAnswerFile = z.object({
  */
 export const zAnswerKind = z.enum(["json", "file"])
 
+export const zApiErrorIssue = z.object({
+  code: z.string().nullish(),
+  message: z.string(),
+  path: z.string().nullish(),
+})
+
 /**
  * Which section of the Needs attention tab a picked row belongs to. Exactly one per row.
  */
@@ -852,6 +872,11 @@ export const zChapter = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   color: z.string().nullish(),
+  completion_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   copied_from: z.uuid().nullish(),
   course_id: z.uuid(),
   course_module_id: z.uuid(),
@@ -862,6 +887,11 @@ export const zChapter = z.object({
   id: z.uuid(),
   name: z.string(),
   opens_at: z.iso.datetime().nullish(),
+  unlock_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   updated_at: z.iso.datetime(),
 })
 
@@ -900,13 +930,138 @@ export const zChapterLockStatusActionPayload = z.object({
   status: zChapterLockingStatus,
 })
 
+/**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export const zChapterProgress = z.object({
+  attempted_exercises: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  attempted_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  attempted_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  chapter_id: z.uuid(),
+  chapter_name: z.string(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  meets_requirement: z.boolean(),
+  meets_unlock_requirement: z.boolean(),
+  opens_after_chapter_id: z.uuid().nullish(),
+  opens_at: z.iso.datetime().nullish(),
+  pending_review_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  score_given: z.number(),
+  score_maximum: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  score_required: z.number().nullish(),
+  score_required_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  total_exercises: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  unlock_points_required: z.number().nullish(),
+})
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export const zChapterRequirementCounts = z.object({
+  met: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  total: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unmet_chapter_numbers: z.array(
+    z
+      .int()
+      .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+      .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  ),
+})
+
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export const zChapterRequirements = z.object({
+  exercises_attempted_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+})
+
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export const zChapterUnlockConflict = z.object({
+  chapter_name: z.string(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  exercise_name: z.string(),
+})
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export const zChapterUnlockRule = z.enum(["lock_previous", "points_in_previous"])
+
 export const zChapterUpdate = z.object({
   color: z.string().nullish(),
+  completion_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   course_module_id: z.uuid().nullish(),
   deadline: z.iso.datetime().nullish(),
   front_page_id: z.uuid().nullish(),
   name: z.string(),
   opens_at: z.iso.datetime().nullish(),
+  unlock_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
 })
 
 export const zChatbotConversation = z.object({
@@ -1032,7 +1187,6 @@ export const zClientToolName = z.enum([
   "propose_add_task",
   "propose_update_task",
   "propose_schedule_adjustment",
-  "propose_section_status",
   "propose_vision_edit",
 ])
 
@@ -1140,7 +1294,8 @@ export const zCompletionRegistrationLink = z.object({
 })
 
 /**
- * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`], as exact counts.
+ * Thresholds of [`CompletionPolicy::ByRequirements`] and [`CompletionPolicy::ByExam`]: exact
+ * counts over the whole module, or percentages per chapter when `per_chapter` is set.
  */
 export const zCompletionRequirements = z.object({
   course_module_id: z.uuid(),
@@ -1154,6 +1309,7 @@ export const zCompletionRequirements = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  per_chapter: zChapterRequirements.nullish(),
 })
 
 /**
@@ -1339,6 +1495,7 @@ export const zCourse = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   can_add_chatbot: z.boolean(),
   chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
   cheater_detection_enabled: z.boolean(),
   closed_additional_message: z.string().nullish(),
   closed_at: z.iso.datetime().nullish(),
@@ -1580,6 +1737,25 @@ export const zCourseDesignerAssistantStatus = z.object({
   has_guide_course: z.boolean(),
 })
 
+/**
+ * What an automatic task checks in the plan's course; see
+ * [`CourseDesignerCourseStatus::passes`].
+ */
+export const zCourseDesignerAutomaticCheck = z.enum([
+  "ContentFilled",
+  "ExercisesExist",
+  "CoursePublished",
+])
+
+export const zCourseDesignerChapterWithoutExercises = z.object({
+  chapter_id: z.uuid(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  name: z.string(),
+})
+
 export const zCourseDesignerCourseSize = z.enum(["small", "medium", "large"])
 
 export const zCourseDesignerPlanMember = z.object({
@@ -1594,6 +1770,7 @@ export const zCourseDesignerPlanStageStatus = z.enum(["NotStarted", "InProgress"
 
 export const zCourseDesignerPlanStageTask = z.object({
   assignee_user_id: z.uuid().nullish(),
+  automatic_check: zCourseDesignerAutomaticCheck.nullish(),
   completed_at: z.iso.datetime().nullish(),
   completed_by_user_id: z.uuid().nullish(),
   course_designer_plan_stage_id: z.uuid(),
@@ -1624,8 +1801,6 @@ export const zCourseDesignerScheduleSuggestionRequest = z.object({
   starts_on: z.iso.date(),
 })
 
-export const zCourseDesignerSectionStatus = z.enum(["Ready", "Unfinished"])
-
 export const zCourseDesignerStage = z.enum([
   "Analysis",
   "Design",
@@ -1646,18 +1821,6 @@ export const zCourseDesignerPlan = z.object({
   name: z.string().nullish(),
   status: zCourseDesignerPlanStatus,
   updated_at: z.iso.datetime(),
-})
-
-export const zCourseDesignerPlanSectionStatus = z.object({
-  comment: z.string().nullish(),
-  course_designer_plan_id: z.uuid(),
-  created_at: z.iso.datetime(),
-  id: z.uuid(),
-  section_key: z.string(),
-  stage: zCourseDesignerStage,
-  status: zCourseDesignerSectionStatus,
-  updated_at: z.iso.datetime(),
-  updated_by_user_id: z.uuid(),
 })
 
 export const zCourseDesignerPlanStage = z.object({
@@ -1682,13 +1845,6 @@ export const zCourseDesignerPlanStageWithTasks = zCourseDesignerPlanStage.and(
     tasks: z.array(zCourseDesignerPlanStageTask),
   }),
 )
-
-export const zCourseDesignerPlanDetails = z.object({
-  members: z.array(zCourseDesignerPlanMember),
-  plan: zCourseDesignerPlan,
-  section_statuses: z.array(zCourseDesignerPlanSectionStatus),
-  stages: z.array(zCourseDesignerPlanStageWithTasks),
-})
 
 export const zCourseDesignerPlanSummary = z.object({
   active_stage: zCourseDesignerStage.nullish(),
@@ -1756,6 +1912,56 @@ export const zCourseDesignerSupportStage = z.object({
     .max(BigInt("9223372036854775807"), {
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
+})
+
+/**
+ * Why a page of the course does not count as written yet. When several apply, the first in
+ * declaration order is reported.
+ */
+export const zCourseDesignerUnfilledPageReason = z.enum(["empty", "placeholder_text", "ai_outline"])
+
+export const zCourseDesignerUnfilledPage = z.object({
+  chapter_id: z.uuid().nullish(),
+  page_id: z.uuid(),
+  reason: zCourseDesignerUnfilledPageReason,
+  title: z.string(),
+  url_path: z.string(),
+})
+
+/**
+ * The state of a plan's course that the plan pages and automatic tasks show. Hidden pages are
+ * left out.
+ */
+export const zCourseDesignerCourseStatus = z.object({
+  chapter_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  chapters_without_exercises: z.array(zCourseDesignerChapterWithoutExercises),
+  course_id: z.uuid(),
+  is_draft: z.boolean(),
+  name: z.string(),
+  page_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  slug: z.string(),
+  unfilled_pages: z.array(zCourseDesignerUnfilledPage),
+})
+
+export const zCourseDesignerPlanDetails = z.object({
+  course_status: zCourseDesignerCourseStatus.nullish(),
+  members: z.array(zCourseDesignerPlanMember),
+  plan: zCourseDesignerPlan,
+  stages: z.array(zCourseDesignerPlanStageWithTasks),
 })
 
 export const zCourseExam = z.object({
@@ -1831,6 +2037,7 @@ export const zCourseModuleCompletion = z.object({
   passed: z.boolean(),
   prerequisite_modules_completed: z.boolean(),
   register_credits_via_suotar: z.boolean(),
+  taken_over_at: z.iso.datetime().nullish(),
   updated_at: z.iso.datetime(),
   user_id: z.uuid(),
 })
@@ -1908,6 +2115,7 @@ export const zCourseUpdate = z.object({
   ask_marketing_consent: z.boolean(),
   can_add_chatbot: z.boolean(),
   chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
   closed_additional_message: z.string().nullish(),
   closed_at: z.iso.datetime().nullish(),
   closed_course_successor_id: z.uuid().nullish(),
@@ -1975,6 +2183,7 @@ export const zCreateCourseDesignerStageTaskRequest = z.object({
 })
 
 export const zCreateCourseFromPlanRequest = z.object({
+  give_members_course_roles: z.boolean().optional(),
   language_code: z.string().nullish(),
   name: z.string().nullish(),
   organization_id: z.uuid(),
@@ -2840,6 +3049,11 @@ export const zDatabaseChapter = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   color: z.string().nullish(),
+  completion_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   copied_from: z.uuid().nullish(),
   course_id: z.uuid(),
   course_module_id: z.uuid(),
@@ -2850,6 +3064,11 @@ export const zDatabaseChapter = z.object({
   id: z.uuid(),
   name: z.string(),
   opens_at: z.iso.datetime().nullish(),
+  unlock_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   updated_at: z.iso.datetime(),
 })
 
@@ -2870,19 +3089,9 @@ export const zChapterScore = zDatabaseChapter.and(
 export const zCourseStudentsProgressStructure = z.object({
   chapter_availability: z.array(zChapterAvailability),
   chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
   chapters: z.array(zDatabaseChapter),
-})
-
-export const zDatabaseOrganization = z.object({
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  description: z.string().nullish(),
-  hidden: z.boolean(),
-  id: z.uuid(),
-  name: z.string(),
-  organization_image_path: z.string().nullish(),
-  slug: z.string(),
-  updated_at: z.iso.datetime(),
+  chapters_open_by_points: z.boolean(),
 })
 
 export const zDeploymentInfo = z.object({
@@ -3532,6 +3741,8 @@ export const zEntityField = z.enum([
   "opens_at",
   "deadline",
   "chapter_image_path",
+  "unlock_points_percentage_override",
+  "completion_points_percentage_override",
   "completion_policy",
   "exam_requirement",
   "exam_location_description",
@@ -3540,6 +3751,7 @@ export const zEntityField = z.enum([
   "ects_credits",
   "completion_registration_link_override",
   "credit_registration_route",
+  "chapter_unlock_points_percentage",
   "description",
   "is_draft",
   "is_test_mode",
@@ -3553,6 +3765,7 @@ export const zEntityField = z.enum([
   "closed_additional_message",
   "closed_course_successor_id",
   "chapter_locking_enabled",
+  "chapter_unlock_rule",
   "ai_policy",
   "course_material_ai_instructions",
   "base_module_completion_requires_n_submodule_completions",
@@ -3564,8 +3777,13 @@ export const zEntityField = z.enum([
   "review_instructions",
   "exercise_name",
   "exercise_deadline",
+  "exercise_teacher_reviews_answer_after_locking",
   "task_instructions",
   "review_config",
+  "exercise_tasks",
+  "task_exercise_type",
+  "task_private_spec",
+  "task_repository_exercise",
 ])
 
 /**
@@ -3640,6 +3858,11 @@ export const zExamRequirement = z.enum(["none", "platform", "examinarium", "else
  */
 export const zCourseModule = z.object({
   certification_enabled: z.boolean(),
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   completion_policy: zCompletionPolicy,
   completion_registration_link_override: z.string().nullish(),
   copied_from: z.uuid().nullish(),
@@ -3658,15 +3881,6 @@ export const zCourseModule = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   uh_course_code: z.string().nullish(),
   updated_at: z.iso.datetime(),
-})
-
-export const zCompleteCourseMetadata = z.object({
-  course: zCourse,
-  course_audiences: z.array(zCourseAudience),
-  course_instances: z.array(zCourseInstance),
-  course_organization: zDatabaseOrganization,
-  course_prerequisites: z.array(zCoursePrerequisite),
-  default_module: zCourseModule,
 })
 
 export const zCourseAuditingData = z.object({
@@ -3696,6 +3910,19 @@ export const zCourseAuditingData = z.object({
  */
 export const zCourseModuleCompletionOverview = z.object({
   certification_enabled: z.boolean(),
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  chapters_with_exercises: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
   completion_method: zCompletionMethod,
   course_code_allowed: z.boolean().nullish(),
   course_module_id: z.uuid(),
@@ -3724,6 +3951,7 @@ export const zCourseModuleCompletionOverview = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  per_chapter: zChapterRequirements.nullish(),
   points_threshold: z
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
@@ -3938,21 +4166,6 @@ export const zExerciseSlideSubmissionCountByWeekAndHour = z.object({
     .nullish(),
 })
 
-/**
- * A shareable link to an exercise-slide submission or to an ungraded answer snapshot; exactly one
- * of the two ids is set. The `id` is the unguessable token used in the shareable URL; a viewer
- * resolves the token back to what it points at.
- */
-export const zExerciseSlideSubmissionShare = z.object({
-  created_at: z.iso.datetime(),
-  created_by: z.uuid(),
-  deleted_at: z.iso.datetime().nullish(),
-  exercise_answer_snapshot_id: z.uuid().nullish(),
-  exercise_slide_submission_id: z.uuid().nullish(),
-  id: z.uuid(),
-  updated_at: z.iso.datetime(),
-})
-
 export const zExerciseTaskSubmission = z.object({
   answer_kind: zAnswerKind,
   created_at: z.iso.datetime(),
@@ -4028,9 +4241,94 @@ export const zExternalCourseOutput = z.object({
 })
 
 /**
- * How a mooc.fi completion with no grade reads on a target.
+ * A mooc.fi course whose completions courses registers, under the course codes of its
+ * [`ExternalCreditTargetCode`](crate::external_credit_target_codes::ExternalCreditTargetCode)s.
+ */
+export const zExternalCreditTarget = z.object({
+  created_at: z.iso.datetime(),
+  delegated_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  enabled_at: z.iso.datetime().nullish(),
+  id: z.uuid(),
+  language_code: z.string(),
+  moocfi_course_checked_at: z.iso.datetime().nullish(),
+  moocfi_course_id: z.uuid(),
+  moocfi_course_slug: z.string(),
+  moocfi_has_certificate: z.boolean().nullish(),
+  name: z.string(),
+  pause_reason: z.string().nullish(),
+  paused_at: z.iso.datetime().nullish(),
+  paused_by_user_id: z.uuid().nullish(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * How a mooc.fi completion with no grade reads under a code.
  */
 export const zExternalGrading = z.enum(["pass_fail", "numeric"])
+
+/**
+ * One course code of a mooc.fi target as the admin form sends it.
+ */
+export const zAdminExternalCreditTargetCodePayload = z.object({
+  ects_credits: z.number(),
+  enrolment_link: z.string().nullish(),
+  equivalent_course_codes: z.array(z.string()).optional(),
+  grading: zExternalGrading,
+  id: z.uuid(),
+  minimum_tier: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  name: z.string(),
+  prerequisite_code_id: z.uuid().nullish(),
+  uh_course_code: z.string(),
+})
+
+/**
+ * Every course code a mooc.fi target is to have, as the admin form sends them, with the audit
+ * reason.
+ */
+export const zAdminExternalCreditTargetCodesPayload = z.object({
+  codes: z.array(zAdminExternalCreditTargetCodePayload),
+  reason: z.string(),
+})
+
+/**
+ * One course code of a mooc.fi target, and the completion tiers that earn it.
+ */
+export const zExternalCreditTargetCode = z.object({
+  checked_course_code: z.string().nullish(),
+  config_check_message: z.string().nullish(),
+  config_checked_at: z.iso.datetime().nullish(),
+  consecutive_listing_failures: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  course_code_allowed: z.boolean().nullish(),
+  course_code_rejection: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  ects_credits: z.number(),
+  enrolment_link: z.string().nullish(),
+  equivalent_course_codes: z.array(z.string()),
+  external_credit_target_id: z.uuid(),
+  grading: zExternalGrading,
+  id: z.uuid(),
+  last_listed_at: z.iso.datetime().nullish(),
+  last_listing_attempted_at: z.iso.datetime().nullish(),
+  last_listing_error: zCreditRegistrationErrorCode.nullish(),
+  minimum_tier: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  name: z.string(),
+  prerequisite_code_id: z.uuid().nullish(),
+  uh_course_code: z.string(),
+  updated_at: z.iso.datetime(),
+})
 
 /**
  * How querying an external platform for the user's courses went.
@@ -4715,6 +5013,100 @@ export const zMaterialReference = z.object({
   updated_at: z.iso.datetime(),
 })
 
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export const zMessageKey = z.union([
+  z.enum(["internal_error"]),
+  z.enum(["validation_error"]),
+  z.enum(["obsolete_client"]),
+  z.enum(["not_found"]),
+  z.enum(["rate_limited"]),
+  z.enum(["unauthorized"]),
+  z.enum(["forbidden"]),
+  z.enum(["oauth_error"]),
+  z.enum(["course_slug_already_taken"]),
+  z.object({
+    foreign_key_violation: z.object({
+      constraint: z.string().nullish(),
+      table: z.string().nullish(),
+    }),
+  }),
+  z.object({
+    database_constraint: z.object({
+      constraint: z.string(),
+    }),
+  }),
+  z.object({
+    validation_error_with_cms_anchor_block_id: z.object({
+      block_id: z.uuid(),
+    }),
+  }),
+  z.enum(["not_enrolled"]),
+  z.enum(["deadline_passed"]),
+  z.enum(["out_of_tries"]),
+  z.enum(["upload_expired"]),
+  z.enum(["unknown_upload"]),
+  z.enum(["duplicate_upload"]),
+  z.enum(["paste_limit_reached"]),
+  z.enum(["paste_rate_limited"]),
+  z.enum(["share_rate_limited"]),
+  z.enum(["wrong_exercise_slide"]),
+  z.enum(["external_credit_target_moocfi_course_taken"]),
+  z.enum(["external_credit_target_course_code_taken"]),
+  z.enum(["external_credit_target_moocfi_course_fixed"]),
+  z.enum(["external_credit_target_code_prerequisite_tier_above"]),
+  z.enum(["external_credit_target_code_prerequisites_circular"]),
+  z.enum(["stale_version"]),
+  z.enum(["form_verification_failed"]),
+  z.enum(["course_drafting_failed"]),
+  z.enum(["authentication_required_for_exam_exercise"]),
+  z.enum(["response_validation_error"]),
+  z.enum(["invalid_course_code"]),
+  z.enum(["generic_sisu_error"]),
+  z.enum(["sisu_resource_not_found"]),
+  z.enum(["chapter_not_open_yet"]),
+  z.enum(["chapter_not_unlocked_yet"]),
+  z.enum(["chapter_completed_and_locked"]),
+  z.enum(["exercise_locked"]),
+  z.enum(["insufficient_scope"]),
+  z.enum(["no_access"]),
+  z.enum(["chapter_points_requirement_not_met"]),
+  z.object({
+    chapters_open_by_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    chapter_done_requires_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    teacher_reviewed_exercises_in_points_course: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    modules_without_chapter_unlock_points_percentage: z.object({
+      module_names: z.array(z.string().nullable()),
+    }),
+  }),
+])
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export const zApiErrorResponse = z.object({
+  errors: z.array(zApiErrorIssue).optional(),
+  message: z.string(),
+  message_key: zMessageKey,
+  type: z.string(),
+})
+
 export const zMessageRole = z.enum(["assistant", "user", "developer", "system"])
 
 export const zChatbotConversationMessageMessage = z.object({
@@ -4763,6 +5155,11 @@ export const zChatbotConfigurationModel = z.object({
 })
 
 export const zModifiedModule = z.object({
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullable(),
   completion_policy: zCompletionPolicy,
   completion_registration_link_override: z.string().nullish(),
   credit_registration_route: zCreditRegistrationRoute,
@@ -4808,7 +5205,7 @@ export const zMoocFiMaterialLink = z.object({
 })
 
 /**
- * Why a completion is or is not registered through courses.
+ * Why a completion is or is not registered under a code through courses.
  */
 export const zMoocfiCompletionStatus = z.enum([
   "registering_on_courses",
@@ -4817,7 +5214,6 @@ export const zMoocfiCompletionStatus = z.enum([
   "not_eligible",
   "registered_on_moocfi",
   "equivalent_registered",
-  "no_credit_unit",
   "removed_from_moocfi",
 ])
 
@@ -4830,12 +5226,12 @@ export const zMoocfiCourseLink = z.object({
 })
 
 /**
- * The study-registry course a completion registers as.
+ * A study-registry course a completion registers as.
  */
 export const zMoocfiCreditUnit = z.object({
   ects_credits: z.number(),
   enrolment_link: z.string().nullish(),
-  external_credit_target_id: z.uuid(),
+  external_credit_target_code_id: z.uuid(),
   name: z.string(),
   uh_course_code: z.string(),
 })
@@ -4916,6 +5312,7 @@ export const zMyStudiesCourseModule = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  chapter_requirement_counts: zChapterRequirementCounts,
   completion: zMyStudiesCompletion.nullish(),
   completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
@@ -4926,6 +5323,7 @@ export const zMyStudiesCourseModule = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  per_chapter: zChapterRequirements.nullish(),
   score_given: z.number(),
   score_maximum: z
     .int()
@@ -4947,6 +5345,7 @@ export const zMyStudiesCourseModule = z.object({
 })
 
 export const zMyStudiesCourse = z.object({
+  chapter_locking_enabled: z.boolean(),
   course_id: z.uuid(),
   course_name: z.string(),
   course_slug: z.string(),
@@ -5019,12 +5418,22 @@ export const zNewChapter = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   color: z.string().nullish(),
+  completion_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
   course_id: z.uuid(),
   course_module_id: z.uuid().nullish(),
   deadline: z.iso.datetime().nullish(),
   front_page_id: z.uuid().nullish(),
   name: z.string(),
   opens_at: z.iso.datetime().nullish(),
+  unlock_points_percentage_override: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
 })
 
 export const zNewCodeGiveaway = z.object({
@@ -5104,6 +5513,11 @@ export const zNewMaterialReference = z.object({
 })
 
 export const zNewModule = z.object({
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullable(),
   chapters: z.array(z.uuid()),
   completion_policy: zCompletionPolicy,
   completion_registration_link_override: z.string().nullish(),
@@ -5214,6 +5628,18 @@ export const zOrganizationUpdatePayload = z.object({
   hidden: z.boolean(),
   name: z.string(),
   slug: z.string(),
+})
+
+/**
+ * A live share the user has minted, as listed to them so they can withdraw it.
+ */
+export const zOwnSubmissionShare = z.object({
+  course_name: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  exercise_id: z.uuid(),
+  exercise_name: z.string(),
+  is_graded: z.boolean(),
+  share_id: z.uuid(),
 })
 
 export const zPage = z.object({
@@ -5747,7 +6173,6 @@ export const zPlanMemberWithDetails = z.object({
 export const zCourseDesignerSupportPlan = z.object({
   members: z.array(zPlanMemberWithDetails),
   plan: zCourseDesignerPlan,
-  section_statuses: z.array(zCourseDesignerPlanSectionStatus),
   stages: z.array(zCourseDesignerSupportStage),
 })
 
@@ -6583,6 +7008,10 @@ export const zFieldValue = z.union([
     value: zCourseAiPolicy,
   }),
   z.object({
+    type: z.enum(["chapter_unlock_rule"]),
+    value: zChapterUnlockRule,
+  }),
+  z.object({
     type: z.enum(["blocks"]),
     value: z.unknown(),
   }),
@@ -6637,6 +7066,15 @@ export const zRiskReason = z.union([
     exercise_id: z.uuid(),
   }),
   z.object({
+    code: z.enum(["exercise_tasks_changed_with_submissions"]),
+    exercise_id: z.uuid(),
+  }),
+  z.object({
+    code: z.enum(["teacher_reviews_answer_after_locking_changed"]),
+    exercise_id: z.uuid(),
+    is_enabled: z.boolean(),
+  }),
+  z.object({
     code: z.enum(["page_with_submissions_removed"]),
   }),
   z.object({
@@ -6681,6 +7119,12 @@ export const zRiskReason = z.union([
   z.object({
     code: z.enum(["chapter_locking_toggled"]),
     is_enabled: z.boolean(),
+  }),
+  z.object({
+    code: z.enum(["chapter_unlock_requirement_changed"]),
+  }),
+  z.object({
+    code: z.enum(["chapter_completion_override_changed_after_completions"]),
   }),
 ])
 
@@ -6878,13 +7322,6 @@ export const zServiceInfo = z.object({
 
 export const zSetCourseDesignerAssistantRequest = z.object({
   course_designer_assistant: z.boolean(),
-})
-
-export const zSetCourseDesignerSectionStatusRequest = z.object({
-  comment: z.string().nullish(),
-  section_key: z.string(),
-  stage: zCourseDesignerStage,
-  status: zCourseDesignerSectionStatus,
 })
 
 export const zSetCourseDesignerTaskAssigneeRequest = z.object({
@@ -7295,6 +7732,7 @@ export const zStudentFacingCreditRegistrationStatus = z.enum([
   "looking_for_enrolment",
   "needs_enrolment",
   "waiting_for_course_setup",
+  "waiting_for_prerequisite",
   "sending",
   "waiting_for_sisu",
   "registered",
@@ -7303,17 +7741,27 @@ export const zStudentFacingCreditRegistrationStatus = z.enum([
 ])
 
 /**
- * One mooc.fi completion and what is happening to its credits.
+ * One course code of a completion and what is happening to its credits.
+ */
+export const zMoocfiCreditUnitRegistration = z.object({
+  credit_registration_id: z.uuid().nullish(),
+  credit_unit: zMoocfiCreditUnit,
+  external_completion_id: z.uuid().nullish(),
+  prerequisite_name: z.string().nullish(),
+  status: zMoocfiCompletionStatus,
+  student_facing_status: zStudentFacingCreditRegistrationStatus.nullish(),
+})
+
+/**
+ * One mooc.fi completion and what is happening to the credits its tier earns.
  */
 export const zMoocfiCompletionRegistration = z.object({
   completion_date: z.iso.datetime(),
   credit_justification: z.string().nullish(),
-  credit_registration_id: z.uuid().nullish(),
-  credit_unit: zMoocfiCreditUnit.nullish(),
-  external_completion_id: z.uuid().nullish(),
+  credit_units: z.array(zMoocfiCreditUnitRegistration),
   moocfi_completion_id: z.uuid(),
   offers_certificate: z.boolean(),
-  status: zMoocfiCompletionStatus,
+  registration_starts_at: z.iso.datetime().nullish(),
   student_facing_status: zStudentFacingCreditRegistrationStatus.nullish(),
   tier: z
     .int()
@@ -7472,6 +7920,10 @@ export const zStudentNumberVerificationTokenPreview = z.object({
   target_account_name: z.string().nullish(),
 })
 
+export const zStudentNumbersRequest = z.object({
+  user_ids: z.array(z.uuid()),
+})
+
 /**
  * One row of the step list, in the order a registration passes them.
  */
@@ -7540,6 +7992,27 @@ export const zMyCreditRegistration = z.object({
 export const zMyCreditRegistrationForSubject = z.object({
   earlier_attempts: z.array(zMyCreditRegistration),
   registration: zMyCreditRegistration,
+})
+
+/**
+ * One course code of the caller's mooc.fi completion.
+ */
+export const zMyMoocfiCodeRegistration = z.object({
+  enrolment_route: zMyEnrolmentRoute,
+  external_completion_id: z.uuid(),
+  registration: zMyCreditRegistration.nullish(),
+})
+
+/**
+ * The caller's registration of one mooc.fi completion under every course code it registers
+ * under, which the registration page reads as one.
+ */
+export const zMyMoocfiCompletionRegistration = z.object({
+  codes: z.array(zMyMoocfiCodeRegistration),
+  earlier_attempts: z.array(zMyCreditRegistration),
+  enrolment_route: zMyEnrolmentRoute,
+  moocfi_completion_id: z.uuid(),
+  registration: zMyCreditRegistration.nullish(),
 })
 
 export const zStudentsByCountryTotalsResult = z.object({
@@ -8449,79 +8922,6 @@ export const zThresholdData = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
 })
 
-/**
- * The completion tiers a target registers, both ends inclusive. `None` for an end leaves it open.
- */
-export const zTierRange = z.object({
-  highest: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  lowest: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-})
-
-/**
- * A mooc.fi target's configuration as the admin form sends it, with the audit reason.
- */
-export const zAdminExternalCreditTargetPayload = z.object({
-  delegated_at: z.iso.datetime(),
-  ects_credits: z.number(),
-  enabled: z.boolean(),
-  enrolment_link: z.string().nullish(),
-  grading: zExternalGrading,
-  language_code: z.string(),
-  moocfi_course_id: z.uuid(),
-  moocfi_course_slug: z.string(),
-  name: z.string(),
-  reason: z.string(),
-  tiers: zTierRange.nullish(),
-  uh_course_code: z.string(),
-})
-
-/**
- * A mooc.fi course, or a tier range of one, whose completions courses registers under one course
- * code.
- */
-export const zExternalCreditTarget = z.object({
-  checked_course_code: z.string().nullish(),
-  config_check_message: z.string().nullish(),
-  config_checked_at: z.iso.datetime().nullish(),
-  consecutive_listing_failures: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  course_code_allowed: z.boolean().nullish(),
-  course_code_rejection: z.string().nullish(),
-  created_at: z.iso.datetime(),
-  delegated_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  ects_credits: z.number(),
-  enabled_at: z.iso.datetime().nullish(),
-  enrolment_link: z.string().nullish(),
-  grading: zExternalGrading,
-  id: z.uuid(),
-  language_code: z.string(),
-  last_listed_at: z.iso.datetime().nullish(),
-  last_listing_attempted_at: z.iso.datetime().nullish(),
-  last_listing_error: zCreditRegistrationErrorCode.nullish(),
-  moocfi_course_checked_at: z.iso.datetime().nullish(),
-  moocfi_course_id: z.uuid(),
-  moocfi_course_slug: z.string(),
-  moocfi_has_certificate: z.boolean().nullish(),
-  name: z.string(),
-  pause_reason: z.string().nullish(),
-  paused_at: z.iso.datetime().nullish(),
-  paused_by_user_id: z.uuid().nullish(),
-  tiers: zTierRange.nullish(),
-  uh_course_code: z.string(),
-  updated_at: z.iso.datetime(),
-})
-
 export const zTimeGranularity = z.enum(["Year", "Month", "Day"])
 
 /**
@@ -8609,7 +9009,8 @@ export const zCreditRegistrationStepCount = z.object({
 })
 
 /**
- * One row of the Courses tab: a course module or a mooc.fi target.
+ * One row of the Courses tab: a course module, a mooc.fi code, or a mooc.fi target with no live
+ * codes.
  */
 export const zCreditRegistrationCourseStats = z.object({
   already_in_sisu_count: z.coerce
@@ -8639,6 +9040,7 @@ export const zCreditRegistrationCourseStats = z.object({
     }),
   enrolment_link: z.string().nullish(),
   external_credit_target: zExternalCreditTarget.nullish(),
+  external_credit_target_code: zExternalCreditTargetCode.nullish(),
   failed_count: z.coerce
     .bigint()
     .min(BigInt("-9223372036854775808"), {
@@ -8937,6 +9339,7 @@ export const zUserChapterLockingStatus = z.object({
   created_at: z.iso.datetime(),
   deleted_at: z.iso.datetime().nullish(),
   id: z.uuid(),
+  locked_by_teacher: z.boolean(),
   status: zChapterLockingStatus,
   updated_at: z.iso.datetime(),
   user_id: z.uuid(),
@@ -8962,11 +9365,36 @@ export const zUserChapterProgress = z.object({
 })
 
 /**
+ * Whether a student meets what a chapter with exercises asks of them.
+ */
+export const zUserChapterRequirementStatus = z.object({
+  chapter_id: z.uuid(),
+  completion_exercises_attempted_required: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  completion_points_required: z.number().nullish(),
+  has_completion_requirement: z.boolean(),
+  has_unlock_requirement: z.boolean(),
+  meets_completion_requirement: z.boolean(),
+  meets_unlock_requirement: z.boolean(),
+  opens_after_chapter_id: z.uuid().nullish(),
+  pending_review_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  unlock_points_required: z.number().nullish(),
+  user_id: z.uuid(),
+})
+
+/**
  * Per-user progress detail for the Progress tab, scoped to the requested `user_ids`.
  */
 export const zCourseStudentsProgressUsers = z.object({
   user_chapter_locking_statuses: z.array(zUserChapterLockingStatus),
   user_chapter_progress: z.array(zUserChapterProgress),
+  user_chapter_requirements: z.array(zUserChapterRequirementStatus),
 })
 
 export const zUserCompletionInformation = z.object({
@@ -8980,6 +9408,7 @@ export const zUserCompletionInformation = z.object({
   enrolment_link: z.string().nullish(),
   register_credits_via_suotar: z.boolean(),
   registers_credits: z.boolean(),
+  registration_starts_at: z.iso.datetime().nullish(),
   status_before_registration: zStudentFacingCreditRegistrationStatus,
   uh_course_code: z.string().nullish(),
 })
@@ -8995,6 +9424,8 @@ export const zUserCourseProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
     .nullish(),
+  chapter_requirement_counts: zChapterRequirementCounts,
+  chapters: z.array(zChapterProgress),
   completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
   course_module_name: z.string(),
@@ -9002,6 +9433,7 @@ export const zUserCourseProgress = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  per_chapter: zChapterRequirements.nullish(),
   score_given: z.number(),
   score_maximum: z
     .int()
@@ -9278,6 +9710,15 @@ export const zRoleUser = z.object({
   last_name: z.string().nullish(),
   role: zUserRole,
   user_id: z.uuid(),
+})
+
+/**
+ * An account's live verified student number.
+ */
+export const zUserStudentNumber = z.object({
+  student_number: z.string(),
+  user_id: z.uuid(),
+  verified_via: zStudentNumberVerificationMethod,
 })
 
 /**
@@ -9752,6 +10193,10 @@ export const zUploadFilesForExerciseAnswerBody = z.record(z.string(), z.string()
 
 export const zUploadFilesForExerciseAnswerPath = z.object({
   exercise_task_id: z.uuid(),
+})
+
+export const zUploadFilesForExerciseAnswerQuery = z.object({
+  for: z.enum(["submission", "snapshot"]).optional(),
 })
 
 /**
@@ -10442,6 +10887,17 @@ export const zGetCourseModuleUserCompletionPath = z.object({
  */
 export const zGetCourseModuleUserCompletionResponse = zUserCompletionInformation
 
+export const zCreateCourseFromCourseDesignerPlanBody = zCreateCourseFromPlanRequest
+
+export const zCreateCourseFromCourseDesignerPlanPath = z.object({
+  plan_id: z.uuid(),
+})
+
+/**
+ * Created course
+ */
+export const zCreateCourseFromCourseDesignerPlanResponse = zCourse
+
 /**
  * Plans
  */
@@ -10544,17 +11000,6 @@ export const zSendCourseDesignerAssistantToolResponsePath = z.object({
  */
 export const zSendCourseDesignerAssistantToolResponseResponse = zChatbotChatStreamEvent
 
-export const zCreateCourseFromCourseDesignerPlanBody = zCreateCourseFromPlanRequest
-
-export const zCreateCourseFromCourseDesignerPlanPath = z.object({
-  plan_id: z.uuid(),
-})
-
-/**
- * Created course
- */
-export const zCreateCourseFromCourseDesignerPlanResponse = zCourse
-
 export const zGetCoursePlanMembersPath = z.object({
   plan_id: z.uuid(),
 })
@@ -10627,26 +11072,6 @@ export const zCreateCourseDesignerScheduleSuggestionPath = z.object({
  */
 export const zCreateCourseDesignerScheduleSuggestionResponse =
   zCourseDesignerScheduleSuggestionResponse
-
-export const zGetCourseDesignerSectionStatusesPath = z.object({
-  plan_id: z.uuid(),
-})
-
-/**
- * Section statuses
- */
-export const zGetCourseDesignerSectionStatusesResponse = z.array(zCourseDesignerPlanSectionStatus)
-
-export const zSetCourseDesignerSectionStatusBody = zSetCourseDesignerSectionStatusRequest
-
-export const zSetCourseDesignerSectionStatusPath = z.object({
-  plan_id: z.uuid(),
-})
-
-/**
- * Saved section status
- */
-export const zSetCourseDesignerSectionStatusResponse = zCourseDesignerPlanSectionStatus
 
 export const zAdvanceCourseDesignerStagePath = z.object({
   plan_id: z.uuid(),
@@ -11064,15 +11489,6 @@ export const zGetCourseAudiencesPath = z.object({
  * Course audiences
  */
 export const zGetCourseAudiencesResponse = z.array(zCourseAudience)
-
-export const zGetCourseMetadataPath = z.object({
-  course_id: z.uuid(),
-})
-
-/**
- * Course metadata
- */
-export const zGetCourseMetadataResponse = zCompleteCourseMetadata
 
 export const zGetCoursePrerequisitesPath = z.object({
   course_id: z.uuid(),
@@ -12230,6 +12646,21 @@ export const zAdminUpdateExternalCreditTargetPath = z.object({
   external_credit_target_id: z.uuid(),
 })
 
+export const zAdminGetExternalCreditTargetCodesPath = z.object({
+  external_credit_target_id: z.uuid(),
+})
+
+/**
+ * The target's codes
+ */
+export const zAdminGetExternalCreditTargetCodesResponse = z.array(zExternalCreditTargetCode)
+
+export const zAdminSaveExternalCreditTargetCodesBody = zAdminExternalCreditTargetCodesPayload
+
+export const zAdminSaveExternalCreditTargetCodesPath = z.object({
+  external_credit_target_id: z.uuid(),
+})
+
 export const zAdminDeleteExternalCreditTargetBody = zAdminDeleteExternalCreditTargetPayload
 
 export const zAdminDeleteExternalCreditTargetPath = z.object({
@@ -12629,91 +13060,56 @@ export const zConfirmMyEnrolmentPath = z.object({
  */
 export const zConfirmMyEnrolmentResponse = zMyEnrolmentRoute
 
-export const zGetMyCreditRegistrationForExternalCompletionPath = z.object({
-  external_completion_id: z.uuid(),
+export const zGetMyMoocfiCompletionRegistrationPath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
 /**
- * The caller's registration for the mooc.fi completion
+ * The caller's registration of the mooc.fi completion
  */
-export const zGetMyCreditRegistrationForExternalCompletionResponse =
-  zMyCreditRegistrationForSubject.nullable()
+export const zGetMyMoocfiCompletionRegistrationResponse = zMyMoocfiCompletionRegistration
 
-export const zSetMyExternalCompletionCreditJustificationBody = zSetCreditJustificationPayload
+export const zSetMyMoocfiCompletionCreditJustificationBody = zSetCreditJustificationPayload
 
-export const zSetMyExternalCompletionCreditJustificationPath = z.object({
-  external_completion_id: z.uuid(),
-})
-
-/**
- * The stored answer
- */
-export const zSetMyExternalCompletionCreditJustificationResponse = zMyCreditJustification
-
-export const zRecordMyExternalCompletionEnrolmentPageVisitPath = z.object({
-  external_completion_id: z.uuid(),
-})
-
-export const zGetMyExternalCompletionEnrolmentRoutePath = z.object({
-  external_completion_id: z.uuid(),
-})
-
-/**
- * The caller's answer for the mooc.fi completion
- */
-export const zGetMyExternalCompletionEnrolmentRouteResponse = zMyEnrolmentRoute
-
-export const zSetMyExternalCompletionEnrolmentRouteBody = zSetEnrolmentRoutePayload
-
-export const zSetMyExternalCompletionEnrolmentRoutePath = z.object({
-  external_completion_id: z.uuid(),
+export const zSetMyMoocfiCompletionCreditJustificationPath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
 /**
  * The stored answer
  */
-export const zSetMyExternalCompletionEnrolmentRouteResponse = zMyEnrolmentRoute
+export const zSetMyMoocfiCompletionCreditJustificationResponse = zMyCreditJustification
 
-export const zWithdrawMyExternalCompletionCertificateChoicePath = z.object({
-  external_completion_id: z.uuid(),
+export const zRecordMyMoocfiCompletionEnrolmentPageVisitPath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
-/**
- * The stored answer
- */
-export const zWithdrawMyExternalCompletionCertificateChoiceResponse = zMyEnrolmentRoute
+export const zSetMyMoocfiCompletionEnrolmentRouteBody = zSetEnrolmentRoutePayload
 
-export const zChooseMyExternalCompletionCertificatePath = z.object({
-  external_completion_id: z.uuid(),
+export const zSetMyMoocfiCompletionEnrolmentRoutePath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
-/**
- * The stored answer
- */
-export const zChooseMyExternalCompletionCertificateResponse = zMyEnrolmentRoute
-
-export const zWithdrawMyExternalCompletionEnrolmentConfirmationPath = z.object({
-  external_completion_id: z.uuid(),
+export const zWithdrawMyMoocfiCompletionCertificateChoicePath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
-/**
- * The stored answer
- */
-export const zWithdrawMyExternalCompletionEnrolmentConfirmationResponse = zMyEnrolmentRoute
-
-export const zConfirmMyExternalCompletionEnrolmentPath = z.object({
-  external_completion_id: z.uuid(),
+export const zChooseMyMoocfiCompletionCertificatePath = z.object({
+  moocfi_completion_id: z.uuid(),
 })
 
-/**
- * The stored answer
- */
-export const zConfirmMyExternalCompletionEnrolmentResponse = zMyEnrolmentRoute
+export const zWithdrawMyMoocfiCompletionEnrolmentConfirmationPath = z.object({
+  moocfi_completion_id: z.uuid(),
+})
+
+export const zConfirmMyMoocfiCompletionEnrolmentPath = z.object({
+  moocfi_completion_id: z.uuid(),
+})
 
 export const zCreateMyMoocfiHandoffBody = zCreateMoocfiHandoffPayload
 
 export const zCreateMyMoocfiHandoffPath = z.object({
-  external_completion_id: z.uuid(),
+  moocfi_completion_id: z.uuid(),
 })
 
 /**
@@ -13968,7 +14364,7 @@ export const zRemoveRoleBody = zRoleInfo
 /**
  * The caller's live shares, newest first
  */
-export const zListOwnSubmissionSharesResponse = z.array(zExerciseSlideSubmissionShare)
+export const zListOwnSubmissionSharesResponse = z.array(zOwnSubmissionShare)
 
 export const zRevokeSubmissionSharesOfSubmissionPath = z.object({
   submission_id: z.uuid(),
@@ -14096,7 +14492,7 @@ export const zGetBulkUserDetailsResponse = z.array(zUserDetail)
 export const zSearchUserDetailsExactBody = zSearchRequest
 
 /**
- * Users whose id, email or TMC id equals the query
+ * Users whose id, email, TMC id or student number equals the query
  */
 export const zSearchUserDetailsExactResponse = z.array(zUserDetail)
 
@@ -14106,6 +14502,13 @@ export const zSearchUserDetailsFuzzyBody = zSearchRequest
  * Users whose name or email resembles the query
  */
 export const zSearchUserDetailsFuzzyResponse = zFuzzyUserSearchResults
+
+export const zGetUserStudentNumbersBody = zStudentNumbersRequest
+
+/**
+ * The accounts' live verified student numbers
+ */
+export const zGetUserStudentNumbersResponse = z.array(zUserStudentNumber)
 
 export const zUpdateUserInfoBody = zUserInfoPayload
 

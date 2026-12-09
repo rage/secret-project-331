@@ -40,6 +40,12 @@ pub struct StructureChapter {
     pub color: Option<String>,
     pub opens_at: Option<DateTime<Utc>>,
     pub deadline: Option<DateTime<Utc>>,
+    /// 0–100 % of this chapter's points that opens the next chapter, replacing the module's
+    /// `chapter_unlock_points_percentage`; 0 lifts the requirement.
+    pub unlock_points_percentage_override: Option<i32>,
+    /// 0–100 % of this chapter's points a per-chapter module needs, replacing the module's
+    /// `chapter_points_percentage_threshold`; 0 exempts the chapter from both per-chapter rules.
+    pub completion_points_percentage_override: Option<i32>,
     /// The first page is the chapter's front page.
     pub pages: Vec<StructurePage>,
 }

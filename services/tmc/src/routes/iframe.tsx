@@ -19,5 +19,5 @@ export const Route = createFileRoute("/iframe")({
 
 function IframeRoute() {
   const { width } = Route.useSearch()
-  return <BoundedIframeView maxWidth={width ?? 500} />
+  return <BoundedIframeView maxWidth={width} />
 }

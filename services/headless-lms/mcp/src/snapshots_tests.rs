@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use headless_lms_models::{
     course_modules::{CreditRegistrationRoute, ExamRequirement},
-    courses::CourseAiPolicy,
+    courses::{ChapterUnlockRule, CourseAiPolicy},
     library::entity_snapshots::{ExerciseBundle, PageSnapshot},
 };
 use pretty_assertions::assert_eq;
@@ -138,6 +138,54 @@ fn settings_round_trip_and_policy_conversion() {
         CompletionPolicy::ByExam(r) if r.course_module_id == id("extra")
     ));
     assert_eq!(extra.exam_requirement, ExamRequirement::Platform);
+}
+
+#[test]
+fn chapter_rules_round_trip() {
+    let mut state = course();
+    let mut doc = settings_document(&state, &course_row());
+    doc.course.chapter_unlock_rule = ChapterUnlockRule::PointsInPrevious;
+    doc.modules[0].completion_method = CompletionMethod::ByRequirements;
+    doc.modules[0].requirement_scope = RequirementScope::PerChapter;
+    doc.modules[0].chapter_points_percentage_threshold = Some(40);
+    doc.modules[0].chapter_unlock_points_percentage = Some(60);
+    apply_settings(&mut state, &doc);
+    assert_eq!(
+        state.settings.chapter_unlock_rule,
+        ChapterUnlockRule::PointsInPrevious
+    );
+    let default = state
+        .modules
+        .iter()
+        .find(|m| m.id == id("default"))
+        .unwrap();
+    assert_eq!(default.chapter_unlock_points_percentage, Some(60));
+    assert_eq!(
+        default
+            .completion_policy
+            .requirements()
+            .and_then(|r| r.per_chapter.clone()),
+        Some(ChapterRequirements {
+            points_percentage: Some(40),
+            exercises_attempted_percentage: None,
+        })
+    );
+    assert_eq!(settings_document(&state, &course_row()), doc);
+
+    let before = structure(&state, &no_facts());
+    let mut after = before.clone();
+    let chapter = after.modules[0]
+        .chapters
+        .iter_mut()
+        .find(|c| c.id == id("ch1"))
+        .unwrap();
+    chapter.unlock_points_percentage_override = Some(0);
+    chapter.completion_points_percentage_override = Some(25);
+    let next = apply_structure(&state, &before, &after, &HashMap::new());
+    let ch1 = next.chapters.iter().find(|c| c.id == id("ch1")).unwrap();
+    assert_eq!(ch1.unlock_points_percentage_override, Some(0));
+    assert_eq!(ch1.completion_points_percentage_override, Some(25));
+    assert_eq!(structure(&next, &no_facts()), after);
 }
 
 #[test]

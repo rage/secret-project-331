@@ -3,6 +3,7 @@ use headless_lms_models::{CourseOrExamId, ModelError, ModelErrorType, exercises:
 use models::{
     exams::{self, ExamEnrollment},
     exercises,
+    library::progressing::UnmetChapter,
     pages::{self, Page},
     teacher_grading_decisions::{self, TeacherGradingDecision},
     user_exercise_states,
@@ -54,7 +55,7 @@ GET /api/v0/course-material/exams/:id/enrollment
         (status = 200, description = "Exam enrollment", body = Option<ExamEnrollment>)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn enrollment(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -87,7 +88,7 @@ POST /api/v0/course-material/exams/:id/enroll
         (status = 200, description = "Enrollment created", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn enroll(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -163,7 +164,11 @@ pub enum ExamEnrollmentData {
         enrollment: ExamEnrollment,
     },
     /// The student has not enrolled to the exam yet. However, the the exam is open.
-    NotEnrolled { can_enroll: bool },
+    NotEnrolled {
+        can_enroll: bool,
+        /// Chapters where the student hasn't met the per-chapter requirements for taking the exam.
+        unmet_chapters: Vec<UnmetChapter>,
+    },
     /// The exam's start time is in the future, no one can enroll yet.
     NotYetStarted,
     /// The exam is still open but the student has run out of time.
@@ -190,7 +195,7 @@ GET /api/v0/course-material/exams/:id
         (status = 200, description = "Exam data", body = ExamData)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn fetch_exam_for_user(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -245,7 +250,11 @@ pub async fn fetch_exam_for_user(
                     &mut conn, user.id, *exam_id,
                 )
                 .await?;
-                let teacher_grading_decisions = teachers_grading_decisions_list.clone();
+                let teacher_grading_decisions: Vec<_> = teachers_grading_decisions_list
+                    .iter()
+                    .filter(|decision| decision.hidden == Some(false))
+                    .cloned()
+                    .collect();
 
                 let exam_exercises =
                     exercises::get_exercises_by_exam_id(&mut conn, *exam_id).await?;
@@ -361,8 +370,8 @@ pub async fn fetch_exam_for_user(
         _ => {
             // user has not started the exam
             let token = authorize(&mut conn, Act::View, Some(user.id), Res::Exam(*exam_id)).await?;
-            let can_enroll =
-                models::library::progressing::user_can_take_exam(&mut conn, *exam_id, user.id)
+            let eligibility =
+                models::library::progressing::get_exam_eligibility(&mut conn, *exam_id, user.id)
                     .await?;
             return token.authorized_ok(web::Json(ExamData {
                 id: exam.id,
@@ -372,7 +381,10 @@ pub async fn fetch_exam_for_user(
                 ends_at,
                 ended,
                 time_minutes: exam.time_minutes,
-                enrollment_data: ExamEnrollmentData::NotEnrolled { can_enroll },
+                enrollment_data: ExamEnrollmentData::NotEnrolled {
+                    can_enroll: eligibility.can_take_exam,
+                    unmet_chapters: eligibility.unmet_chapters,
+                },
                 language: exam.language,
             }));
         }
@@ -415,7 +427,7 @@ Fetches an exam for testing.
         (status = 200, description = "Exam data for testing", body = ExamData)
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn fetch_exam_for_testing(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -441,8 +453,8 @@ pub async fn fetch_exam_for_testing(
         _ => {
             // user has not started the exam
             let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Exam(*exam_id)).await?;
-            let can_enroll =
-                models::library::progressing::user_can_take_exam(&mut conn, *exam_id, user.id)
+            let eligibility =
+                models::library::progressing::get_exam_eligibility(&mut conn, *exam_id, user.id)
                     .await?;
             return token.authorized_ok(web::Json(ExamData {
                 id: exam.id,
@@ -452,7 +464,10 @@ pub async fn fetch_exam_for_testing(
                 ends_at,
                 ended,
                 time_minutes: exam.time_minutes,
-                enrollment_data: ExamEnrollmentData::NotEnrolled { can_enroll },
+                enrollment_data: ExamEnrollmentData::NotEnrolled {
+                    can_enroll: eligibility.can_take_exam,
+                    unmet_chapters: eligibility.unmet_chapters,
+                },
                 language: exam.language,
             }));
         }
@@ -501,7 +516,7 @@ Used for testing an exam, updates wheter exercise answers are shown.
         (status = 200, description = "Show answers flag updated", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn update_show_exercise_answers(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -532,7 +547,7 @@ Used for testing an exam, resets exercise submissions and restarts the exam time
         (status = 200, description = "Exam progress reset", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn reset_exam_progress(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,
@@ -567,7 +582,7 @@ Used for marking the students exam as ended in the exam enrollment
         (status = 200, description = "Exam end time updated", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip_all, fields(exam_id = ?exam_id))]
 pub async fn end_exam_time(
     pool: web::Data<PgPool>,
     exam_id: web::Path<Uuid>,

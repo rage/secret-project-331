@@ -16,7 +16,7 @@ import {
   Link,
   METER_KIND,
   MeterInline,
-  MIDDLE_DOT,
+  LIST_SEPARATOR,
   RelativeTime,
 } from "@/shared-module/components"
 
@@ -125,7 +125,7 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
       )}
       <span className={noteCss}>
         {progressLabel}
-        {MIDDLE_DOT}
+        {LIST_SEPARATOR}
         {hasActivity ? (
           <>
             {t("label-last-active")}{" "}
@@ -144,7 +144,6 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
         <div className={subsectionCss}>
           <div className={rowCss}>
             <span className={noteCss}>{enrollment.course.slug}</span>
-            <span className={noteCss}>{MIDDLE_DOT}</span>
             <span className={noteCss}>
               {ietfLanguageTagToHumanReadableName(enrollment.course.language_code, i18n.language)}
             </span>

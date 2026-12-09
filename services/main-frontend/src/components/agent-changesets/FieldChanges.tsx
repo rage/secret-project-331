@@ -6,7 +6,12 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { aiPolicyLabel } from "@/app/(layout)/manage/courses/[id]/overview/EditCourseForm/AiPolicyFields"
+import {
+  describePerChapterRequirement,
+  perChapterRequirementPhrase,
+} from "@/components/course-progress/progressText"
 import type {
+  ChapterUnlockRule,
   CompletionPolicy,
   CreditRegistrationRoute,
   EntityField,
@@ -18,6 +23,7 @@ import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { ABSENT_LABEL, Table } from "@/shared-module/components"
 import type { Block } from "@/types/courseMaterialBlock"
+import { formatPercent } from "@/utils/percent"
 
 import BeforeAfterTabs from "./BeforeAfterTabs"
 import BlockChanges from "./BlockChanges"
@@ -40,6 +46,8 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     opens_at: t("agent-field-opens-at"),
     deadline: t("agent-field-deadline"),
     chapter_image_path: t("agent-field-chapter-image"),
+    unlock_points_percentage_override: t("label-chapter-unlock-points-percentage-override"),
+    completion_points_percentage_override: t("label-chapter-completion-points-percentage-override"),
     completion_policy: t("agent-field-completion-policy"),
     exam_requirement: t("agent-field-exam-requirement"),
     exam_location_description: t("agent-field-exam-location"),
@@ -48,6 +56,7 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     ects_credits: t("agent-field-ects-credits"),
     completion_registration_link_override: t("completion-registration-link"),
     credit_registration_route: t("agent-field-credit-registration-route"),
+    chapter_unlock_points_percentage: t("agent-field-chapter-unlock-points-percentage"),
     description: t("agent-field-description"),
     is_draft: t("agent-field-is-draft"),
     is_test_mode: t("agent-field-is-test-mode"),
@@ -63,6 +72,7 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     closed_additional_message: t("course-closing-note-label"),
     closed_course_successor_id: t("course-closing-successor-label"),
     chapter_locking_enabled: t("agent-field-chapter-locking"),
+    chapter_unlock_rule: t("label-chapter-opening"),
     ai_policy: t("ai-policy-label"),
     course_material_ai_instructions: t("course-material-ai-instructions-label"),
     base_module_completion_requires_n_submodule_completions: t(
@@ -76,12 +86,23 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     review_instructions: t("agent-field-review-instructions"),
     exercise_name: t("agent-field-exercise-name"),
     exercise_deadline: t("agent-field-exercise-deadline"),
+    exercise_teacher_reviews_answer_after_locking: t(
+      "agent-field-exercise-teacher-reviews-answer-after-locking",
+    ),
     task_instructions: t("agent-field-task-instructions"),
     review_config: t("agent-field-review-config"),
+    exercise_tasks: t("agent-field-exercise-tasks"),
+    task_exercise_type: t("agent-field-task-exercise-type"),
+    task_private_spec: t("agent-field-task-private-spec"),
+    task_repository_exercise: t("agent-field-task-repository-exercise"),
   }
 }
 
-function completionPolicyText(policy: CompletionPolicy, t: TFunction): string {
+function completionPolicyText(
+  policy: CompletionPolicy,
+  t: TFunction,
+  formatPercentage: (percentage: number) => string,
+): string {
   switch (policy.method) {
     case "not_decided":
       return t("pass-method-not-decided")
@@ -97,12 +118,30 @@ function completionPolicyText(policy: CompletionPolicy, t: TFunction): string {
   if (typeof exercises === "number") {
     requirements.push(t("agent-completion-exercises-attempted", { count: exercises }))
   }
+  const perChapter = describePerChapterRequirement(
+    policy.per_chapter?.points_percentage,
+    policy.per_chapter?.exercises_attempted_percentage,
+    formatPercentage,
+    perChapterRequirementPhrase(t),
+  )
+  if (perChapter !== null) {
+    requirements.push(perChapter)
+  }
   if (requirements.length === 0) {
     return policy.method === "by_exam" ? t("pass-method-by-exam") : t("pass-method-by-requirements")
   }
   return policy.method === "by_exam"
     ? t("agent-completion-by-exam-with", { requirements: requirements.join(", ") })
     : t("agent-completion-by-requirements-with", { requirements: requirements.join(", ") })
+}
+
+function chapterUnlockRuleText(rule: ChapterUnlockRule, t: TFunction): string {
+  switch (rule) {
+    case "lock_previous":
+      return t("chapter-opening-lock-previous")
+    case "points_in_previous":
+      return t("chapter-opening-points-in-previous")
+  }
 }
 
 function examRequirementText(requirement: ExamRequirement, t: TFunction): string {
@@ -196,7 +235,7 @@ interface FieldChangesProps {
 
 /** Field by field what a change does to an entity: chapters, modules, settings, glossary. */
 const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const entityName = useEntityName()
   if (changes.length === 0) {
     return null
@@ -246,13 +285,17 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
       case "text_list":
         return value.value.length > 0 ? value.value.join(", ") : ABSENT_LABEL
       case "completion_policy":
-        return completionPolicyText(value.value, t)
+        return completionPolicyText(value.value, t, (percentage) =>
+          formatPercent(percentage, i18n.language),
+        )
       case "exam_requirement":
         return examRequirementText(value.value, t)
       case "credit_registration_route":
         return creditRegistrationRouteText(value.value, t)
       case "ai_policy":
         return aiPolicyLabel(value.value, t)
+      case "chapter_unlock_rule":
+        return chapterUnlockRuleText(value.value, t)
       case "blocks":
         return ABSENT_LABEL
       case "review_config":

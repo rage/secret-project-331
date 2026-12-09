@@ -14,7 +14,6 @@ use headless_lms_models::{
     course_audiences::CourseAudience,
     course_module_ending_questions_answers::CourseModuleEndingQuestionWithAnswer,
     course_prerequisites::CoursePrerequisite,
-    courses::CompleteCourseMetadata,
     feedback::CategoryFeedbackCount,
     partner_block::PartnersBlock,
     proposed_page_edits,
@@ -143,7 +142,6 @@ use crate::domain::csv_export::users_export::UsersExportOperation;
         update_metadata,
         get_course_prerequisites,
         get_course_audiences,
-        get_course_metadata,
         get_all_courses
     ),
     nest(
@@ -3144,34 +3142,6 @@ async fn get_course_audiences(
 }
 
 /**
-get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.
-
-*/
-#[utoipa::path(
-    get,
-    path = "/{course_id}/get-course-metadata",
-    operation_id= "getCourseMetadata",
-    tag = "courses",
-    params(
-        ("course_id" = Uuid, Path, description = "Course id")
-    ),
-    responses(
-        (status = 200, description = "Course metadata", body = CompleteCourseMetadata)
-    )
-)]
-#[instrument(skip_all, fields(course_id = ?course_id))]
-async fn get_course_metadata(
-    course_id: web::Path<Uuid>,
-    pool: web::Data<PgPool>,
-    user: AuthUser,
-) -> ControllerResult<web::Json<CompleteCourseMetadata>> {
-    let mut conn: sqlx::pool::PoolConnection<Postgres> = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Edit, Some(user.id), Res::Course(*course_id)).await?;
-    let metadata = models::courses::get_metadata(&mut conn, *course_id).await?;
-
-    token.authorized_ok(web::Json(metadata))
-}
-/**
 GET `/api/v0/main-frontend/courses` - Get all courses
 
 Returns all courses.
@@ -3456,10 +3426,6 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/{course_id}/get-course-audiences",
             web::get().to(get_course_audiences),
-        )
-        .route(
-            "/{course_id}/get-course-metadata",
-            web::get().to(get_course_metadata),
         )
         .route("/", web::get().to(get_all_courses));
 }

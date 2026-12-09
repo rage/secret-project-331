@@ -210,11 +210,11 @@ impl From<headless_lms_models::ModelError> for ToolError {
             ModelErrorType::RecordNotFound | ModelErrorType::NotFound => ToolError::NotFound {
                 message: error.message().to_string(),
             },
-            ModelErrorType::PreconditionFailed | ModelErrorType::InvalidRequest => {
-                ToolError::InvalidArguments {
-                    message: error.message().to_string(),
-                }
-            }
+            ModelErrorType::PreconditionFailed
+            | ModelErrorType::InvalidRequest
+            | ModelErrorType::ChapterUnlockRefused(_) => ToolError::InvalidArguments {
+                message: error.message().to_string(),
+            },
             _ => ToolError::Internal(format!("{error:?}")),
         }
     }

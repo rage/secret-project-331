@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT COUNT(*) AS \"count!\"\nFROM exercise_answer_snapshots\nWHERE user_id = $1\n  AND exercise_id = $2\n  AND purpose = 'paste'\n  AND deleted_at IS NULL\n  AND EXISTS (\n    SELECT 1\n    FROM exercise_slide_submission_shares AS s\n    WHERE s.exercise_answer_snapshot_id = exercise_answer_snapshots.id\n      AND s.deleted_at IS NULL\n  )\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6a5a980a342f725958a452c10b20731ef59fa58850274466738b0aa448e09a2c"
+}

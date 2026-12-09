@@ -33,9 +33,13 @@ const SeparatorBlock: React.FC<
             font-size: 1.5rem;
             text-align: center;
             ::before {
-              content: '···';
-              padding-left: 2rem;
-              letter-spacing: 2rem;
+              content: "";
+              display: block;
+              width: 7.3125rem;
+              height: 1lh;
+              margin: 0 auto;
+              background: radial-gradient(circle, currentColor 0.09rem, transparent 0.11rem)
+                0 0 / 2.4375rem 100% repeat-x;
             }`
           }
         `}

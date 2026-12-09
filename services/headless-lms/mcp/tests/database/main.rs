@@ -16,5 +16,6 @@ mod pairing;
 mod public_course;
 mod reverts;
 mod review;
+mod review_after_locking;
 mod settings;
 mod specs;

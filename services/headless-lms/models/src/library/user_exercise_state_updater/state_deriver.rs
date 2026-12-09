@@ -446,7 +446,7 @@ fn calculate_peer_review_weighted_points(
 mod tests {
     use super::*;
     use crate::courses::Course;
-    use crate::courses::CourseAiPolicy;
+    use crate::courses::{ChapterUnlockRule, CourseAiPolicy};
 
     mod derive_new_user_exercise_state {
         use chrono::TimeZone;
@@ -1238,6 +1238,7 @@ mod tests {
                 cheater_detection_enabled: true,
                 ai_policy: CourseAiPolicy::NotSet,
                 course_material_ai_instructions: None,
+                chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
             }
         }
 

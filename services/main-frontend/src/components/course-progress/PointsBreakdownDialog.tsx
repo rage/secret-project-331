@@ -262,7 +262,6 @@ const ExerciseRow: React.FC<{
             <>
               <VisuallyHidden elementType={INLINE_ELEMENT}>, </VisuallyHidden>
               <span className={attemptsCss}>
-                <span aria-hidden="true">{MIDDLE_DOT} </span>
                 {(exercise.attempts_limit ?? null) === null
                   ? t("points-breakdown-attempts", { count: exercise.attempts })
                   : t("points-breakdown-attempts-of-limit", {
@@ -380,7 +379,6 @@ const STATUS_PRESENTATION: Record<ExercisePointsStatus, StatusPresentation> = {
 const EXERCISE_LINK_APPEARANCE: LinkAppearance = "inherit"
 
 const EN_DASH = "–"
-const MIDDLE_DOT = "·"
 
 /** Room for the spinner under the skeleton bars instead of on top of them. */
 const LOADING_MIN_HEIGHT_PX = 240

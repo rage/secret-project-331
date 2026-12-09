@@ -189,6 +189,24 @@ WHERE user_id = $1
     Ok(())
 }
 
+/// Whether anyone is enrolled on the course, in any instance.
+pub async fn course_has_enrollments(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<bool> {
+    let res = sqlx::query_scalar!(
+        r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM course_instance_enrollments
+    WHERE course_id = $1
+      AND deleted_at IS NULL
+  ) AS "has_enrollments!"
+        "#,
+        course_id
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
 pub async fn get_by_user_and_course_instance_id(
     conn: &mut PgConnection,
     user_id: Uuid,

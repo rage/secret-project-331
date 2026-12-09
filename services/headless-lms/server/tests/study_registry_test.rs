@@ -206,6 +206,7 @@ async fn insert_data(
             prerequisite_modules_completed: Some(true),
             needs_to_be_reviewed: Some(false),
             register_credits_via_suotar: false,
+            taken_over_at: None,
         },
     )
     .await
@@ -226,6 +227,7 @@ async fn insert_data(
                 prerequisite_modules_completed: Some(true),
                 needs_to_be_reviewed: Some(false),
                 register_credits_via_suotar: false,
+                taken_over_at: None,
             },
         )
         .await

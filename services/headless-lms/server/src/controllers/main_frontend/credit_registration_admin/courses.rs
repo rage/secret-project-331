@@ -16,6 +16,7 @@ use headless_lms_models::credit_registration_admin_actions::{
 use headless_lms_models::credit_registrations::{
     self, AttentionStanding, CreditRegistrationErrorCode, StepCount,
 };
+use headless_lms_models::errors::MessageKey;
 use headless_lms_models::external_credit_target_codes::{
     self, ExternalCreditTargetCode, ExternalCreditTargetCodeConfiguration, ExternalGrading,
 };
@@ -31,7 +32,6 @@ use utoipa::ToSchema;
 use crate::domain::credit_registration::linking_mail_resend::{
     CourseOrTarget, get_course_or_target,
 };
-use crate::domain::error::{BadRequestReason, bad_request_with_reason};
 use crate::prelude::*;
 
 use super::dashboard::{CreditRegistrationStepCount, sum_step_counts};
@@ -95,10 +95,10 @@ pub struct CreditRegistrationCourseStats {
     /// The verdict as the phase stored it, which may be older than `check`.
     pub stored_config_check_message: Option<String>,
     /// Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
-    /// what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so
-    /// a module keeps a permanent gap against `registration_count` for the completions that predate
-    /// the push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
-    /// ones left out.
+    /// what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a
+    /// module keeps a gap against `registration_count` for the completions that predate the push
+    /// path and are not taken over. For a mooc.fi code, exactly the completions it is responsible
+    /// for, withdrawn ones left out.
     pub eligible_completion_count: i64,
     pub registration_count: i64,
     /// Registered, already in Sisu and better grade in Sisu: the denominator the failure rate is
@@ -767,9 +767,12 @@ pub async fn admin_update_external_credit_target(
     if configuration.moocfi_course_id != before.moocfi_course_id
         && external_credit_targets::has_completions(&mut tx, id).await?
     {
-        return Err(bad_request_with_reason(
-            BadRequestReason::ExternalCreditTargetMoocfiCourseFixed,
-            "The mooc.fi course cannot change once the target has completions.".to_string(),
+        return Err(controller_err!(
+            BadRequest,
+            "The mooc.fi course cannot change once the target has completions.".to_string()
+        )
+        .with_message_key(
+            headless_lms_models::errors::MessageKey::ExternalCreditTargetMoocfiCourseFixed,
         ));
     }
     external_credit_targets::update(&mut tx, id, &configuration).await?;
@@ -1133,11 +1136,12 @@ fn require_valid_prerequisites(
             prerequisite.minimum_tier,
             configuration.minimum_tier,
         ) {
-            return Err(bad_request_with_reason(
-                BadRequestReason::ExternalCreditTargetCodePrerequisiteTierAbove,
+            return Err(controller_err!(
+                BadRequest,
                 "A prerequisite cannot need a higher tier than the code that waits for it."
-                    .to_string(),
-            ));
+                    .to_string()
+            )
+            .with_message_key(MessageKey::ExternalCreditTargetCodePrerequisiteTierAbove));
         }
         let mut next = Some(prerequisite_code_id);
         // Bounded: a cycle that misses this code is refused when one of its own codes is checked.
@@ -1146,10 +1150,11 @@ fn require_valid_prerequisites(
                 break;
             };
             if step == *id {
-                return Err(bad_request_with_reason(
-                    BadRequestReason::ExternalCreditTargetCodePrerequisitesCircular,
-                    "The prerequisites of this course go round in a circle.".to_string(),
-                ));
+                return Err(controller_err!(
+                    BadRequest,
+                    "The prerequisites of this course go round in a circle.".to_string()
+                )
+                .with_message_key(MessageKey::ExternalCreditTargetCodePrerequisitesCircular));
             }
             next = find(step).and_then(|(_, code)| code.prerequisite_code_id);
         }

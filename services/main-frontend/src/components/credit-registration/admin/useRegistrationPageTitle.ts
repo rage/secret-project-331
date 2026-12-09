@@ -16,8 +16,6 @@ import { joinTitleSegments } from "@/shared-module/common/utils/pageTitle"
 import { CREDIT_REGISTRATION_NS, TITLE_ORDER } from "../constants"
 import { adminLedgerStateLabel } from "./adminCreditRegistrationCopy"
 
-const PART_SEPARATOR = " · "
-
 /** "Matti M.": enough to tell a row of tabs apart without spelling out the whole name. */
 const shortStudentName = (row: AdminCreditRegistrationRow): string | null => {
   const firstName = row.first_name?.trim()
@@ -52,7 +50,7 @@ const changeFingerprint = (details: AdminCreditRegistrationDetails): string => {
 }
 
 /**
- * Titles the registration's tab "Matti M. · TKT21018 · Waiting for enrolment", and marks it while
+ * Titles the registration's tab "Matti M. - TKT21018 - Waiting for enrolment", and marks it while
  * the registration changes in a hidden tab.
  *
  * The marker compares against the registration as it was when the tab was last visible, so the
@@ -66,14 +64,11 @@ export function useRegistrationPageTitle(
   const row = details?.registration
 
   const title = row
-    ? joinTitleSegments(
-        [
-          shortStudentName(row) ?? t("credit-registration-admin-title-registration"),
-          row.current_uh_course_code ?? row.uh_course_code,
-          adminLedgerStateLabel(t, row.state, row.pending_reason),
-        ],
-        PART_SEPARATOR,
-      )
+    ? joinTitleSegments([
+        shortStudentName(row) ?? t("credit-registration-admin-title-registration"),
+        row.current_uh_course_code ?? row.uh_course_code,
+        adminLedgerStateLabel(t, row.state, row.pending_reason),
+      ])
     : isNotFound
       ? t("credit-registration-admin-title-registration-not-found")
       : null

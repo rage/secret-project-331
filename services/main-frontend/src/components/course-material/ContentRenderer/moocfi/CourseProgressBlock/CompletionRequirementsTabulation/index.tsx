@@ -5,9 +5,11 @@ import styled from "@emotion/styled"
 import { useTranslation } from "react-i18next"
 
 import { helpButtonCss, progressColors } from "@/components/course-progress/progressTheme"
+import type { ChapterRequirements } from "@/generated/course-material-api/types.generated"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { Tooltip } from "@/shared-module/components"
+import { formatPercent } from "@/utils/percent"
 
 import HighlightItem from "./HilightItem"
 
@@ -20,6 +22,8 @@ const HighlightContainer = styled.div`
 export interface CompletionRequirementsTabulationProps {
   attemptedExercisesRequiredForCompletion: number | null
   pointsRequiredForCompletion: number | null
+  /** Percentages every chapter must meet; when set, they replace the module-wide thresholds. */
+  perChapter?: ChapterRequirements | null
   /** The thresholds only grant exam eligibility, which the heading and intro then say. */
   requiresExam: boolean
 }
@@ -27,11 +31,29 @@ export interface CompletionRequirementsTabulationProps {
 /** The module's thresholds as big numbers under a heading; nothing when there are none. */
 const CompletionRequirementsTabulation: React.FC<
   React.PropsWithChildren<CompletionRequirementsTabulationProps>
-> = ({ attemptedExercisesRequiredForCompletion, pointsRequiredForCompletion, requiresExam }) => {
-  const { t } = useTranslation()
-  const requirementCount = [pointsRequiredForCompletion, attemptedExercisesRequiredForCompletion]
-    .map(Boolean)
-    .filter(Boolean).length
+> = ({
+  attemptedExercisesRequiredForCompletion,
+  pointsRequiredForCompletion,
+  perChapter,
+  requiresExam,
+}) => {
+  const { t, i18n } = useTranslation()
+  const items = perChapter
+    ? {
+        points: perChapter.points_percentage ?? null,
+        exercises: perChapter.exercises_attempted_percentage ?? null,
+        format: (percentage: number) => formatPercent(percentage, i18n.language),
+        pointsDescription: t("requirement-points-in-every-chapter"),
+        exercisesDescription: t("requirement-exercises-in-every-chapter"),
+      }
+    : {
+        points: pointsRequiredForCompletion,
+        exercises: attemptedExercisesRequiredForCompletion,
+        format: (required: number) => required,
+        pointsDescription: t("label-points"),
+        exercisesDescription: t("attempted-exercises"),
+      }
+  const requirementCount = [items.points, items.exercises].map(Boolean).filter(Boolean).length
   if (requirementCount === 0) {
     return null
   }
@@ -62,19 +84,19 @@ const CompletionRequirementsTabulation: React.FC<
         </Tooltip>
       </div>
       <HighlightContainer>
-        {!!pointsRequiredForCompletion && (
+        {!!items.points && (
           <HighlightItem
             highlightColor={baseTheme.colors.gradient["green"]}
-            highlightDescription={t("label-points")}
-            highlightText={pointsRequiredForCompletion}
+            highlightDescription={items.pointsDescription}
+            highlightText={items.format(items.points)}
           />
         )}
-        {!!attemptedExercisesRequiredForCompletion && (
+        {!!items.exercises && (
           <HighlightItem
             highlightColor={baseTheme.colors.gradient["blue"]}
-            highlightDescription={t("attempted-exercises")}
-            highlightText={attemptedExercisesRequiredForCompletion}
-            leftBorder={!!pointsRequiredForCompletion}
+            highlightDescription={items.exercisesDescription}
+            highlightText={items.format(items.exercises)}
+            leftBorder={!!items.points}
           />
         )}
       </HighlightContainer>

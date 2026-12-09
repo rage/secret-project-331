@@ -100,6 +100,18 @@ async fn insert_client_capable_task(
     slide: Uuid,
     internal_url: Option<String>,
 ) -> Uuid {
+    insert_task_of_new_service(conn, slide, internal_url, true, 1).await
+}
+
+/// A task of an exercise service registered under a slug of its own, with its service info
+/// already cached, so reading the task reaches no exercise service.
+async fn insert_task_of_new_service(
+    conn: &mut PgConnection,
+    slide: Uuid,
+    internal_url: Option<String>,
+    supports_native_client: bool,
+    order_number: i32,
+) -> Uuid {
     let slug = format!("client-route-test-{}", Uuid::new_v4());
     let service = models::exercise_services::insert_exercise_service(
         conn,
@@ -124,7 +136,7 @@ async fn insert_client_capable_task(
             public_spec_endpoint_path: "/public-spec".to_string(),
             model_solution_spec_endpoint_path: "/model-solution".to_string(),
             has_custom_view: false,
-            supports_native_client: true,
+            supports_native_client,
             produces_file_answers: false,
             declares_spec_files: false,
         },
@@ -141,7 +153,7 @@ async fn insert_client_capable_task(
             public_spec: Some(serde_json::Value::Null),
             private_spec: Some(serde_json::Value::Null),
             model_solution_spec: Some(serde_json::Value::Null),
-            order_number: 1,
+            order_number,
         },
     )
     .await
@@ -1444,6 +1456,8 @@ async fn both_exercise_views_serve_the_chapter_deadline_unless_the_exercise_has_
             deadline: Some(chapter_deadline),
             opens_at: chapter.opens_at,
             course_module_id: Some(chapter.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
     )
@@ -1579,6 +1593,8 @@ async fn insert_next_chapter(
             deadline: None,
             opens_at: None,
             course_module_id: Some(previous.course_module_id),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
         },
         fixture.user,
         |_, _, _, _| unimplemented!(),
@@ -1685,8 +1701,12 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
         format!("/exercises/{}", fixture.exercise),
     )
     .await;
-    let locked = Some(api::ChapterLockingStatus::CompletedAndLocked);
-    assert_eq!(single.chapter.and_then(|c| c.locking_status), locked);
+    let locked = (
+        Some(api::ChapterLockingStatus::CompletedAndLocked),
+        Some(api::ChapterLock::LockedByStudent),
+    );
+    let single = single.chapter.expect("chapter");
+    assert_eq!((single.locking_status, single.lock), locked);
     let listed: Vec<api::ExerciseSlide> = get_json(
         &app,
         &fixture.token,
@@ -1696,8 +1716,9 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
     let listed = listed
         .into_iter()
         .find(|slide| slide.exercise_id == fixture.exercise)
-        .expect("the fixture exercise is listed");
-    assert_eq!(listed.chapter.and_then(|c| c.locking_status), locked);
+        .and_then(|slide| slide.chapter)
+        .expect("the fixture exercise is listed with its chapter");
+    assert_eq!((listed.locking_status, listed.lock), locked);
 
     let request = upload_request(
         fixture.exercise,
@@ -1711,6 +1732,345 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
     assert_eq!(message_key(&body), "chapter_completed_and_locked");
 }
 
+/// A chapter a teacher closed says so in both exercise views and in the submit refusal, which
+/// keeps the `chapter_not_unlocked_yet` key released clients map.
+#[actix_web::test]
+async fn a_chapter_closed_by_a_teacher_says_so_and_refuses_answers() {
+    let (fixture, _, chapter) = servable_exercise_fixture().await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let course = models::courses::get_course(&mut conn, fixture.course)
+        .await
+        .expect("course");
+    models::courses::update_course(
+        &mut conn,
+        &upload_tests::app_conf(),
+        fixture.course,
+        models::courses::CourseUpdate {
+            chapter_locking_enabled: true,
+            ..models::courses::CourseUpdate::from(&course)
+        },
+        fixture.user,
+        true,
+    )
+    .await
+    .expect("chapter locking");
+    models::user_chapter_locking_statuses::set_status_by_teacher(
+        &mut conn,
+        fixture.user,
+        chapter.id,
+        fixture.course,
+        models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet,
+    )
+    .await
+    .expect("chapter status");
+    let app = client_api_app!();
+
+    let closed = (
+        Some(api::ChapterLockingStatus::NotUnlockedYet),
+        Some(api::ChapterLock::ClosedByTeacher),
+    );
+    let single: api::ExerciseSlide = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    let single = single.chapter.expect("chapter");
+    assert_eq!((single.locking_status, single.lock), closed);
+    let listed: Vec<api::ExerciseSlide> = get_json(
+        &app,
+        &fixture.token,
+        format!("/courses/{}/exercises", fixture.course),
+    )
+    .await;
+    let listed = listed
+        .into_iter()
+        .find(|slide| slide.exercise_id == fixture.exercise)
+        .and_then(|slide| slide.chapter)
+        .expect("the fixture exercise is listed with its chapter");
+    assert_eq!((listed.locking_status, listed.lock), closed);
+
+    let request = upload_request(
+        fixture.exercise,
+        &fixture.token,
+        &[(Uuid::new_v4(), "a.tar.zst", "first")],
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "chapter_not_unlocked_yet");
+    assert_eq!(
+        body["message"],
+        "Your teacher has closed this chapter for you."
+    );
+}
+
+/// A servable fixture in a course that locks chapters by `rule`, with a chapter "Basics" worth 10
+/// points at 50 % in front of the exercise's chapter: first in the base module when
+/// `front_in_base_module`, else first in the exercise's module. The exercise's task serves a
+/// download URL in its public spec. Returns the fixture, the front chapter and its exercise.
+async fn gated_chapter_fixture(
+    rule: models::courses::ChapterUnlockRule,
+    front_in_base_module: bool,
+) -> (Fixture, DatabaseChapter, Uuid) {
+    let (fixture, _, chapter) = servable_exercise_fixture().await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let module = if front_in_base_module {
+        models::course_modules::get_default_by_course_id(&mut conn, fixture.course)
+            .await
+            .expect("base module")
+            .id
+    } else {
+        chapter.course_module_id
+    };
+    sqlx::query("UPDATE chapters SET chapter_number = 2 WHERE id = $1")
+        .bind(chapter.id)
+        .execute(&mut conn)
+        .await
+        .expect("renumber");
+    let front = models::chapters::insert(
+        &mut conn,
+        models::PKeyPolicy::Generate,
+        &models::chapters::NewChapter {
+            name: "Basics".to_string(),
+            color: None,
+            course_id: fixture.course,
+            chapter_number: 1,
+            front_page_id: None,
+            opens_at: None,
+            deadline: None,
+            course_module_id: Some(module),
+            unlock_points_percentage_override: None,
+            completion_points_percentage_override: None,
+        },
+    )
+    .await
+    .expect("front chapter");
+    let exercise = models::exercises::get_by_id(&mut conn, fixture.exercise)
+        .await
+        .expect("exercise");
+    let front_exercise = models::exercises::insert(
+        &mut conn,
+        models::PKeyPolicy::Generate,
+        fixture.course,
+        "front exercise",
+        exercise.page_id,
+        front,
+        1,
+    )
+    .await
+    .expect("front exercise");
+    sqlx::query(
+        "UPDATE exercises SET score_maximum = 10, teacher_reviews_answer_after_locking = FALSE WHERE id = ANY($1)",
+    )
+    .bind(vec![front_exercise, fixture.exercise])
+    .execute(&mut conn)
+    .await
+    .expect("exercise points");
+    sqlx::query("UPDATE exercise_tasks SET public_spec = $1 WHERE id = $2")
+        .bind(serde_json::json!({ "download_url": "http://example.com/stub.tar.zst" }))
+        .bind(fixture.task)
+        .execute(&mut conn)
+        .await
+        .expect("public spec");
+    sqlx::query(
+        "UPDATE course_modules SET chapter_unlock_points_percentage = 50 WHERE course_id = $1",
+    )
+    .bind(fixture.course)
+    .execute(&mut conn)
+    .await
+    .expect("requirement");
+    sqlx::query(
+        "UPDATE courses SET chapter_locking_enabled = TRUE, chapter_unlock_rule = $1 WHERE id = $2",
+    )
+    .bind(rule)
+    .bind(fixture.course)
+    .execute(&mut conn)
+    .await
+    .expect("chapter locking");
+    let front = models::chapters::get_chapter(&mut conn, front)
+        .await
+        .expect("front chapter");
+    (fixture, front, front_exercise)
+}
+
+/// Gives the user `points` on `exercise` without opening anything, as a grading whose opening
+/// was missed would leave it.
+async fn give_points_without_opening(fixture: &Fixture, exercise: Uuid, points: f32) {
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    sqlx::query(
+        "
+INSERT INTO user_exercise_states (user_id, exercise_id, course_id, score_given, activity_progress)
+VALUES ($1, $2, $3, $4, 'completed')
+        ",
+    )
+    .bind(fixture.user)
+    .bind(exercise)
+    .bind(fixture.course)
+    .bind(points)
+    .execute(&mut conn)
+    .await
+    .expect("points");
+}
+
+/// The fixture exercise's `chapter.lock` as served, and asserts the exercise is still served with
+/// its download URL and refuses an answer with `message`.
+async fn served_lock_refusing_with(fixture: &Fixture, message: &str) -> serde_json::Value {
+    let app = client_api_app!();
+    let single: serde_json::Value = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    assert_eq!(single["chapter"]["locking_status"], "not_unlocked_yet");
+    assert_eq!(
+        single["tasks"][0]["public_spec"]["download_url"],
+        "http://example.com/stub.tar.zst"
+    );
+
+    let request = upload_request(
+        fixture.exercise,
+        &fixture.token,
+        &[(Uuid::new_v4(), "a.tar.zst", "first")],
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "chapter_not_unlocked_yet");
+    assert_eq!(body["message"], message);
+    single["chapter"]["lock"].clone()
+}
+
+#[actix_web::test]
+async fn a_chapter_waiting_for_points_names_them() {
+    let (fixture, front, front_exercise) =
+        gated_chapter_fixture(models::courses::ChapterUnlockRule::PointsInPrevious, false).await;
+    give_points_without_opening(&fixture, front_exercise, 2.0).await;
+
+    let lock = served_lock_refusing_with(
+        &fixture,
+        "This chapter is not open yet. Get 5 points in chapter 1: Basics to open it; you have 2.",
+    )
+    .await;
+    assert_eq!(
+        lock,
+        serde_json::json!({
+            "reason": "requires_points",
+            "chapter": { "id": front.id, "name": "Basics", "chapter_number": 1 },
+            "points_required": 5.0,
+            "points_given": 2.0,
+        })
+    );
+}
+
+#[actix_web::test]
+async fn a_chapter_waiting_for_the_previous_one_names_it() {
+    let (fixture, front, _) =
+        gated_chapter_fixture(models::courses::ChapterUnlockRule::LockPrevious, false).await;
+
+    let lock = served_lock_refusing_with(
+        &fixture,
+        "Complete and lock chapter 1: Basics to unlock exercises in this chapter.",
+    )
+    .await;
+    assert_eq!(
+        lock,
+        serde_json::json!({
+            "reason": "requires_previous_completed",
+            "chapter": { "id": front.id, "name": "Basics", "chapter_number": 1 },
+        })
+    );
+}
+
+#[actix_web::test]
+async fn a_module_start_waiting_for_the_base_module_names_no_chapter() {
+    let (fixture, _, _) =
+        gated_chapter_fixture(models::courses::ChapterUnlockRule::LockPrevious, true).await;
+
+    let lock = served_lock_refusing_with(
+        &fixture,
+        "Complete and lock the previous chapters to unlock exercises in this chapter.",
+    )
+    .await;
+    assert_eq!(
+        lock,
+        serde_json::json!({ "reason": "requires_previous_completed", "chapter": null })
+    );
+}
+
+async fn stored_status(
+    conn: &mut PgConnection,
+    user: Uuid,
+    chapter: Uuid,
+) -> models::user_chapter_locking_statuses::ChapterLockingStatus {
+    sqlx::query_scalar(
+        "SELECT status FROM user_chapter_locking_statuses WHERE user_id = $1 AND chapter_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(user)
+    .bind(chapter)
+    .fetch_one(conn)
+    .await
+    .expect("status")
+}
+
+/// Points that open the chapter count at submit time even when the grading that earned them
+/// stored no opening; the next settling read stores it.
+#[actix_web::test]
+async fn submitting_is_allowed_by_points_already_earned() {
+    let (fixture, _, front_exercise) =
+        gated_chapter_fixture(models::courses::ChapterUnlockRule::PointsInPrevious, false).await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    models::user_chapter_locking_statuses::init_for_users(
+        &mut conn,
+        fixture.course,
+        &[fixture.user],
+    )
+    .await
+    .expect("chapter locking started");
+    give_points_without_opening(&fixture, front_exercise, 10.0).await;
+    let exercise = models::exercises::get_by_id(&mut conn, fixture.exercise)
+        .await
+        .expect("exercise");
+    let chapter = exercise.chapter_id.expect("the exercise is in a chapter");
+    assert_eq!(
+        stored_status(&mut conn, fixture.user, chapter).await,
+        models::user_chapter_locking_statuses::ChapterLockingStatus::NotUnlockedYet
+    );
+
+    crate::domain::exercises::enforce_chapter_locking(&mut conn, fixture.user, &exercise)
+        .await
+        .expect("the submission is allowed");
+
+    let course = models::courses::get_course(&mut conn, fixture.course)
+        .await
+        .expect("course");
+    let settled = models::user_chapter_locking_statuses::get_or_init_all_for_course(
+        &mut conn,
+        fixture.user,
+        &course,
+    )
+    .await
+    .expect("statuses settled");
+    assert_eq!(
+        settled
+            .iter()
+            .find(|status| status.chapter_id == chapter)
+            .map(|status| status.status),
+        Some(models::user_chapter_locking_statuses::ChapterLockingStatus::Unlocked)
+    );
+}
+
 #[actix_web::test]
 async fn chapter_info_has_no_locking_status_when_the_course_does_not_lock_chapters() {
     let (fixture, _, _) = servable_exercise_fixture().await;
@@ -1721,7 +2081,8 @@ async fn chapter_info_has_no_locking_status_when_the_course_does_not_lock_chapte
         format!("/exercises/{}", fixture.exercise),
     )
     .await;
-    assert_eq!(single.chapter.and_then(|c| c.locking_status), None);
+    let chapter = single.chapter.expect("chapter");
+    assert_eq!((chapter.locking_status, chapter.lock), (None, None));
 }
 
 /// Removing the enrollment keeps the course settings, which the shared submit path checks; the
@@ -2204,13 +2565,24 @@ async fn a_locked_exercise_refuses_submissions_until_a_teacher_resets_it() {
     assert_eq!(response.status(), StatusCode::OK);
 }
 
-fn snapshot_request(
+fn paste_request(
     exercise: Uuid,
     token: &str,
-    body: &api::NewAnswerSnapshot,
+    body: &api::ExerciseSlideSubmission,
 ) -> test::TestRequest {
     test::TestRequest::post()
-        .uri(&format!("/exercises/{exercise}/snapshots"))
+        .uri(&format!("/exercises/{exercise}/pastes"))
+        .insert_header(("Authorization", format!("Bearer {token}")))
+        .set_json(body)
+}
+
+fn backup_request(
+    exercise: Uuid,
+    token: &str,
+    body: &api::ExerciseSlideSubmission,
+) -> test::TestRequest {
+    test::TestRequest::post()
+        .uri(&format!("/exercises/{exercise}/backups"))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(body)
 }
@@ -2238,10 +2610,33 @@ async fn list_submissions(
     test::read_body_json(response).await
 }
 
-/// A snapshot is the student's own data and is never graded, so neither the deadline nor the
-/// try limit stands in its way, and storing one must not use a try.
+fn paste_of(fixture: &Fixture, file: Uuid) -> api::ExerciseSlideSubmission {
+    file_submission(fixture.slide, fixture.task, vec![file])
+}
+
+/// The share token at the end of a paste URL.
+fn share_token(paste_url: &str) -> Uuid {
+    paste_url
+        .rsplit_once("/shared-submissions/")
+        .map(|(_, token)| Uuid::parse_str(token).expect("a uuid token"))
+        .expect("a shared submission url")
+}
+
+async fn share_by_token(
+    token: Uuid,
+) -> models::exercise_slide_submission_shares::ExerciseSlideSubmissionShare {
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    models::exercise_slide_submission_shares::get_by_id(&mut conn, token)
+        .await
+        .expect("the share")
+}
+
+/// A paste is the student's own data and is never graded, so neither the deadline nor the try
+/// limit stands in its way, and storing one must not use a try.
 #[actix_web::test]
-async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_without_using_a_try() {
+async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_linked_without_using_a_try() {
     let fixture = committed_fixture(true).await;
     expire_deadline(fixture.exercise).await;
     let app = client_api_app!();
@@ -2260,7 +2655,7 @@ async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_withou
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
     let file_id = uploaded.data_files[0].id;
 
-    let request = snapshot_request(
+    let request = paste_request(
         fixture.exercise,
         &fixture.token,
         &paste_of(&fixture, file_id),
@@ -2268,29 +2663,117 @@ async fn a_paste_past_the_deadline_is_stored_listed_downloaded_and_shared_withou
     .to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
+    let paste: api::PasteResult = test::read_body_json(response).await;
     assert_eq!(
         slide_submission_count(fixture.exercise, fixture.user).await,
         0
     );
+    let share = share_by_token(share_token(&paste.paste_url)).await;
+    let snapshot_id = share.exercise_answer_snapshot_id.expect("a paste share");
+    assert_eq!(share.created_by, fixture.user);
 
-    let downloaded = download(&app, &fixture.token, snapshot.snapshot_id).await;
+    let downloaded = download(&app, &fixture.token, snapshot_id).await;
     assert_eq!(downloaded["data_files"][0]["id"], file_id.to_string());
-
-    let request = share_request(snapshot.snapshot_id, &fixture.token).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::OK);
 
     let listed = list_submissions(&app, &fixture).await;
     assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0].id, snapshot.snapshot_id);
+    assert_eq!(listed[0].id, snapshot_id);
     assert_eq!(listed[0].kind, api::SubmissionKind::Paste);
     assert!(listed[0].is_shared);
     assert!(listed[0].score_given.is_none());
 }
 
+/// Paste does not depend on the answer's shape: a JSON answer is stored as one.
 #[actix_web::test]
-async fn another_users_snapshot_cannot_be_downloaded_or_shared() {
+async fn a_json_answer_can_be_pasted() {
+    let fixture = committed_fixture(true).await;
+    let app = client_api_app!();
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &api::ExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            exercise_task_id: fixture.task,
+            answer_kind: None,
+            data_json: Some(serde_json::json!({ "code": "print(1)" })),
+            data_files: None,
+        },
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let paste: api::PasteResult = test::read_body_json(response).await;
+    let share = share_by_token(share_token(&paste.paste_url)).await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let rows = models::exercise_answer_snapshots::get_task_rows(
+        &mut conn,
+        share.exercise_answer_snapshot_id.expect("a paste share"),
+    )
+    .await
+    .expect("the task answer");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        rows[0].answer_kind,
+        models::exercise_task_submissions::AnswerKind::Json
+    );
+    assert_eq!(
+        rows[0].data_json,
+        Some(serde_json::json!({ "code": "print(1)" }))
+    );
+}
+
+/// A paste uses no try, so a student who has used every try can still ask for help.
+#[actix_web::test]
+async fn a_student_out_of_tries_can_paste() {
+    let mut zero_points = stub_grading();
+    zero_points.score_given = 0.0;
+    let state = Arc::new(StubState::new(StubGrading::Graded(zero_points)));
+    let (fixture, ids) = fixture_with_stub(state).await;
+    {
+        let mut conn = Conn::init().await;
+        let mut tx = conn.begin().await;
+        models::exercises::set_try_limit(tx.as_mut(), fixture.exercise, true, Some(1))
+            .await
+            .expect("try limit");
+        tx.commit().await;
+    }
+    let app = client_api_app!();
+    let request = submit_request(
+        fixture.exercise,
+        &fixture.token,
+        &file_submission(fixture.slide, fixture.task, vec![ids[0]]),
+    )
+    .to_request();
+    assert_eq!(
+        test::call_service(&app, request).await.status(),
+        StatusCode::OK
+    );
+    let request = submit_request(
+        fixture.exercise,
+        &fixture.token,
+        &file_submission(fixture.slide, fixture.task, vec![ids[1]]),
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "out_of_tries");
+
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &paste_of(&fixture, ids[1]),
+    )
+    .to_request();
+    assert_eq!(
+        test::call_service(&app, request).await.status(),
+        StatusCode::OK
+    );
+}
+
+#[actix_web::test]
+async fn another_users_backup_cannot_be_downloaded_or_shared() {
     let owner = committed_fixture(true).await;
     let other = committed_fixture(true).await;
     let app = client_api_app!();
@@ -2302,32 +2785,34 @@ async fn another_users_snapshot_cannot_be_downloaded_or_shared() {
     .to_request();
     let response = test::call_service(&app, request).await;
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
-    let request = snapshot_request(
+    let request = backup_request(
         owner.exercise,
         &owner.token,
-        &api::NewAnswerSnapshot {
-            purpose: api::SnapshotPurpose::Backup,
-            ..paste_of(&owner, uploaded.data_files[0].id)
-        },
+        &paste_of(&owner, uploaded.data_files[0].id),
     )
     .to_request();
     let response = test::call_service(&app, request).await;
     assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
+    let backup: api::AnswerBackupResult = test::read_body_json(response).await;
 
-    for request in [
-        test::TestRequest::get()
-            .uri(&format!("/submissions/{}/download", snapshot.snapshot_id))
-            .insert_header(("Authorization", format!("Bearer {}", other.token))),
-        share_request(snapshot.snapshot_id, &other.token),
-    ] {
-        let response = test::call_service(&app, request.to_request()).await;
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let request = test::TestRequest::get()
+        .uri(&format!("/submissions/{}/download", backup.backup_id))
+        .insert_header(("Authorization", format!("Bearer {}", other.token)));
+    let response = test::call_service(&app, request.to_request()).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    for token in [&other.token, &owner.token] {
+        let response =
+            test::call_service(&app, share_request(backup.backup_id, token).to_request()).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::NOT_FOUND,
+            "only a graded submission is shared by id"
+        );
     }
 }
 
 #[actix_web::test]
-async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
+async fn a_paste_naming_another_users_upload_is_reported_as_unknown() {
     let owner = committed_fixture(true).await;
     let thief = committed_fixture(true).await;
     let app = client_api_app!();
@@ -2340,7 +2825,7 @@ async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
     let response = test::call_service(&app, request).await;
     let uploaded: api::UploadedFiles = test::read_body_json(response).await;
 
-    let request = snapshot_request(
+    let request = paste_request(
         thief.exercise,
         &thief.token,
         &paste_of(&thief, uploaded.data_files[0].id),
@@ -2352,14 +2837,50 @@ async fn a_snapshot_naming_another_users_upload_is_reported_as_unknown() {
     assert_eq!(message_key(&body), "unknown_upload");
 }
 
-fn paste_of(fixture: &Fixture, file: Uuid) -> api::NewAnswerSnapshot {
-    api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Paste,
-        exercise_slide_id: fixture.slide,
-        exercise_task_id: fixture.task,
-        data_json: None,
-        data_files: vec![file],
-    }
+#[actix_web::test]
+async fn a_user_who_never_enrolled_cannot_paste() {
+    let fixture = committed_fixture(false).await;
+    let app = client_api_app!();
+    let request = paste_request(
+        fixture.exercise,
+        &fixture.token,
+        &api::ExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            exercise_task_id: fixture.task,
+            answer_kind: None,
+            data_json: Some(serde_json::json!({})),
+            data_files: None,
+        },
+    )
+    .to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "not_enrolled");
+}
+
+#[actix_web::test]
+async fn an_exercise_in_a_closed_chapter_cannot_be_pasted() {
+    let fixture = committed_fixture(true).await;
+    let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let chapter = models::exercises::get_by_id(&mut conn, fixture.exercise)
+        .await
+        .expect("exercise")
+        .chapter_id
+        .expect("a chapter");
+    models::chapters::set_opens_at(&mut conn, chapter, Utc::now() + ChronoDuration::days(2))
+        .await
+        .expect("opens_at");
+    let app = client_api_app!();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "chapter_not_open_yet");
 }
 
 #[actix_web::test]
@@ -2369,8 +2890,8 @@ async fn pastes_beyond_the_per_minute_limit_are_refused() {
     let app = client_api_app!();
     let mut responses = vec![];
     for _ in 0..4 {
-        let request = snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file))
-            .to_request();
+        let request =
+            paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
         responses.push(test::call_service(&app, request).await);
     }
     assert_eq!(
@@ -2382,17 +2903,17 @@ async fn pastes_beyond_the_per_minute_limit_are_refused() {
             StatusCode::TOO_MANY_REQUESTS
         ]
     );
+    let refused = responses.pop().expect("the refused paste");
     assert!(
-        responses[3]
+        refused
             .headers()
             .contains_key(actix_web::http::header::RETRY_AFTER)
     );
+    let body: serde_json::Value = test::read_body_json(refused).await;
+    assert_eq!(message_key(&body), "paste_rate_limited");
 
-    let backup = api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Backup,
-        ..paste_of(&fixture, file)
-    };
-    let request = snapshot_request(fixture.exercise, &fixture.token, &backup).to_request();
+    let request =
+        backup_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     assert_eq!(
         test::call_service(&app, request).await.status(),
         StatusCode::OK,
@@ -2407,40 +2928,104 @@ async fn refused_pastes_do_not_use_up_the_limit() {
     let app = client_api_app!();
     let unknown_upload = paste_of(&fixture, Uuid::new_v4());
     for _ in 0..4 {
-        let request =
-            snapshot_request(fixture.exercise, &fixture.token, &unknown_upload).to_request();
+        let request = paste_request(fixture.exercise, &fixture.token, &unknown_upload).to_request();
         assert_eq!(
             test::call_service(&app, request).await.status(),
             StatusCode::UNPROCESSABLE_ENTITY
         );
     }
     let request =
-        snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     assert_eq!(
         test::call_service(&app, request).await.status(),
         StatusCode::OK
     );
 }
 
+/// A paste of the fixture's slide by the fixture's user, as the models crate records one.
+fn paste_owner(fixture: &Fixture) -> models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+    models::exercise_answer_snapshots::NewExerciseAnswerSnapshot {
+        user_id: fixture.user,
+        course_id: fixture.course,
+        exercise_id: fixture.exercise,
+        exercise_slide_id: fixture.slide,
+        purpose: models::exercise_answer_snapshots::SnapshotPurpose::Paste,
+    }
+}
+
+/// The cap is a standing condition, not a rate, so it has a key of its own and no `Retry-After`.
 #[actix_web::test]
-async fn a_backup_cannot_be_shared() {
+async fn a_paste_past_the_cap_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    insert_aged_pastes_with_links(
+        &mut conn,
+        &paste_owner(&fixture),
+        usize::try_from(
+            domain::exercise_services::answer_snapshots::MAX_PASTES_PER_USER_AND_EXERCISE,
+        )
+        .expect("cap"),
+        ChronoDuration::hours(2),
+    )
+    .await;
     let app = client_api_app!();
-    let backup = api::NewAnswerSnapshot {
-        purpose: api::SnapshotPurpose::Backup,
-        ..paste_of(&fixture, file)
-    };
-    let request = snapshot_request(fixture.exercise, &fixture.token, &backup).to_request();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
     let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::OK);
-    let snapshot: api::AnswerSnapshotResult = test::read_body_json(response).await;
-
-    let request = share_request(snapshot.snapshot_id, &fixture.token).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        !response
+            .headers()
+            .contains_key(actix_web::http::header::RETRY_AFTER)
+    );
     let body: serde_json::Value = test::read_body_json(response).await;
-    assert_eq!(message_key(&body), "backup_not_shareable");
+    assert_eq!(message_key(&body), "paste_limit_reached");
+}
+
+/// Minting links is limited per user over all exercises, pastes included.
+#[actix_web::test]
+async fn minting_too_many_links_is_refused_with_its_own_key() {
+    let fixture = committed_fixture(true).await;
+    let file = upload_two(&fixture).await[0];
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let snapshot = models::exercise_answer_snapshots::insert(&mut conn, paste_owner(&fixture), &[])
+        .await
+        .expect("a paste");
+    for _ in 0..10 {
+        let share = models::exercise_slide_submission_shares::insert_for_snapshot(
+            &mut conn,
+            snapshot.id,
+            fixture.user,
+            false,
+        )
+        .await
+        .expect("a link");
+        models::exercise_slide_submission_shares::revoke(&mut conn, share.id, fixture.user)
+            .await
+            .expect("revoked links, which still count");
+    }
+    let app = client_api_app!();
+    let request =
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
+    let response = test::call_service(&app, request).await;
+    assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert!(
+        response
+            .headers()
+            .contains_key(actix_web::http::header::RETRY_AFTER)
+    );
+    let body: serde_json::Value = test::read_body_json(response).await;
+    assert_eq!(message_key(&body), "share_rate_limited");
+    assert_eq!(
+        list_submissions(&app, &fixture).await.len(),
+        1,
+        "a refused share must leave no paste behind"
+    );
 }
 
 /// Moves the fixture's exercise into a running exam, which the user has started when
@@ -2555,13 +3140,205 @@ async fn an_exam_the_user_has_not_started_is_not_served() {
 }
 
 #[actix_web::test]
-async fn an_exam_exercise_cannot_be_snapshotted() {
+async fn an_exam_exercise_cannot_be_pasted_or_backed_up() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
     move_fixture_exercise_to_running_exam(&fixture, true).await;
     let app = client_api_app!();
-    let request =
-        snapshot_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)).to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    for request in [
+        paste_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)),
+        backup_request(fixture.exercise, &fixture.token, &paste_of(&fixture, file)),
+    ] {
+        let response = test::call_service(&app, request.to_request()).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+}
+
+/// An exercise in the fixture exercise's chapter and page, with a slide per entry of
+/// `slides_supporting_native_client`, each slide holding a task per flag: of a service that can
+/// serve this client or of one that cannot. Returns the exercise and its slides.
+async fn insert_exercise_with_slides(
+    conn: &mut PgConnection,
+    fixture: &Fixture,
+    slides_supporting_native_client: &[&[bool]],
+) -> (Uuid, Vec<Uuid>) {
+    let template = models::exercises::get_by_id(conn, fixture.exercise)
+        .await
+        .expect("fixture exercise");
+    let exercise = models::exercises::insert(
+        conn,
+        models::PKeyPolicy::Generate,
+        fixture.course,
+        "listed",
+        template.page_id,
+        template.chapter_id.expect("fixture chapter"),
+        2,
+    )
+    .await
+    .expect("exercise");
+    let mut slides = Vec::new();
+    for (order_number, tasks) in slides_supporting_native_client.iter().enumerate() {
+        let slide = models::exercise_slides::insert(
+            conn,
+            models::PKeyPolicy::Generate,
+            exercise,
+            i32::try_from(order_number).expect("slide order"),
+        )
+        .await
+        .expect("slide");
+        for (order_number, supports_native_client) in tasks.iter().enumerate() {
+            let order_number = i32::try_from(order_number).expect("task order");
+            insert_task_of_new_service(conn, slide, None, *supports_native_client, order_number)
+                .await;
+        }
+        slides.push(slide);
+    }
+    (exercise, slides)
+}
+
+async fn select_slide(conn: &mut PgConnection, fixture: &Fixture, exercise: Uuid, slide: Uuid) {
+    models::user_exercise_states::upsert_selected_exercise_slide_id(
+        conn,
+        fixture.user,
+        exercise,
+        Some(fixture.course),
+        None,
+        Some(slide),
+    )
+    .await
+    .expect("selecting a slide");
+}
+
+async fn selected_slide(
+    conn: &mut PgConnection,
+    fixture: &Fixture,
+    exercise: Uuid,
+) -> Option<Uuid> {
+    models::user_exercise_states::get_user_exercise_state_if_exists(
+        conn,
+        fixture.user,
+        exercise,
+        CourseOrExamId::Course(fixture.course),
+    )
+    .await
+    .expect("exercise state")
+    .and_then(|state| state.selected_exercise_slide_id)
+}
+
+/// The list serves each exercise the slide and tasks the single-exercise path
+/// (`get_or_select_exercise_slide`) serves, and stores the slide of every exercise it serves, which
+/// a submit requires.
+#[actix_web::test]
+async fn the_exercise_list_serves_the_slides_the_course_material_shows() {
+    let (fixture, _, _) = servable_exercise_fixture().await;
+    let mut conn = PgConnection::connect(&dev_database_url())
+        .await
+        .expect("connection");
+    let (single_slide, single_slide_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true]]).await;
+    let (unservable, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[false]]).await;
+    let (mixed, _) = insert_exercise_with_slides(&mut conn, &fixture, &[&[true, false]]).await;
+    let (unselected_choice, _) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[true]]).await;
+    let (selected_choice, selected_choice_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[true]]).await;
+    select_slide(
+        &mut conn,
+        &fixture,
+        selected_choice,
+        selected_choice_slides[1],
+    )
+    .await;
+    let (selected_unservable, selected_unservable_slides) =
+        insert_exercise_with_slides(&mut conn, &fixture, &[&[true], &[false]]).await;
+    select_slide(
+        &mut conn,
+        &fixture,
+        selected_unservable,
+        selected_unservable_slides[1],
+    )
+    .await;
+    let app = client_api_app!();
+    let uri = format!("/courses/{}/exercises", fixture.course);
+
+    let listed: Vec<api::ExerciseSlide> = get_json(&app, &fixture.token, uri.clone()).await;
+
+    assert_eq!(
+        selected_slide(&mut conn, &fixture, single_slide).await,
+        Some(single_slide_slides[0])
+    );
+    for exercise in [unservable, mixed] {
+        assert_eq!(selected_slide(&mut conn, &fixture, exercise).await, None);
+    }
+    let stored_choice = selected_slide(&mut conn, &fixture, unselected_choice)
+        .await
+        .expect("a slide is selected for an exercise with several");
+    let listed_slides: HashMap<Uuid, Uuid> = listed
+        .iter()
+        .map(|slide| (slide.exercise_id, slide.slide_id))
+        .collect();
+    assert_eq!(listed_slides.get(&unselected_choice), Some(&stored_choice));
+    assert_eq!(
+        listed_slides.get(&selected_choice),
+        Some(&selected_choice_slides[1])
+    );
+    let relisted: Vec<api::ExerciseSlide> = get_json(&app, &fixture.token, uri).await;
+    assert_eq!(
+        serde_json::to_value(&relisted).expect("JSON"),
+        serde_json::to_value(&listed).expect("JSON")
+    );
+
+    let capable_slugs = native_client_capable_slugs(&mut conn)
+        .await
+        .expect("capable slugs");
+    let mut expected = HashMap::new();
+    for exercise_id in [
+        fixture.exercise,
+        single_slide,
+        unservable,
+        mixed,
+        unselected_choice,
+        selected_choice,
+        selected_unservable,
+    ] {
+        let exercise = models::exercises::get_by_id(&mut conn, exercise_id)
+            .await
+            .expect("exercise");
+        let (slide, _) = models::exercises::get_or_select_exercise_slide(
+            &mut conn,
+            Some(fixture.user),
+            &exercise,
+            models_requests::fetch_service_info,
+            &temp_file_store(),
+            &upload_tests::app_conf(),
+        )
+        .await
+        .expect("slide");
+        let tasks = client_tasks_from_slide(slide.exercise_tasks, &capable_slugs, false);
+        if !tasks.is_empty() {
+            expected.insert(
+                exercise_id,
+                serde_json::json!({ "slide_id": slide.id, "tasks": tasks }),
+            );
+        }
+    }
+    let served: HashMap<Uuid, serde_json::Value> = listed
+        .iter()
+        .map(|slide| {
+            (
+                slide.exercise_id,
+                serde_json::json!({ "slide_id": slide.slide_id, "tasks": slide.tasks }),
+            )
+        })
+        .collect();
+    assert_eq!(served, expected);
+    assert_eq!(
+        served.keys().copied().collect::<HashSet<_>>(),
+        HashSet::from([
+            fixture.exercise,
+            single_slide,
+            unselected_choice,
+            selected_choice
+        ])
+    );
 }

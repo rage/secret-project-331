@@ -1,10 +1,12 @@
 //! Contains helper functions needed for student view
 use crate::chapters::{self, ChapterAvailability, DatabaseChapter, UserChapterProgress};
+use crate::courses::ChapterUnlockRule;
 use crate::credit_registrations::CreditRegistrationState;
 use crate::library::credit_registration::{StageMatch, StudentFacingCreditRegistrationStatus};
 use crate::prelude::*;
 use crate::user_chapter_locking_statuses::UserChapterLockingStatus;
 use chrono::{DateTime, Utc};
+use std::collections::HashMap;
 use utoipa::ToSchema;
 
 /// One row of the paginated student identity list (one row per distinct enrolled user).
@@ -484,6 +486,10 @@ LEFT JOIN user_certs uc ON uc.user_id = e.user_id
 
 pub struct CourseStudentsProgressStructure {
     pub chapter_locking_enabled: bool,
+    /// Only meaningful when `chapter_locking_enabled` is on.
+    pub chapter_unlock_rule: ChapterUnlockRule,
+    /// Whether each chapter opens by the student's points in the one before it.
+    pub chapters_open_by_points: bool,
     pub chapters: Vec<DatabaseChapter>,
     pub chapter_availability: Vec<ChapterAvailability>,
 }
@@ -493,7 +499,41 @@ pub struct CourseStudentsProgressStructure {
 
 pub struct CourseStudentsProgressUsers {
     pub user_chapter_progress: Vec<UserChapterProgress>,
+    /// Stored statuses only; a chapter without a row has not been opened for the user. Rows with
+    /// `locked_by_teacher` set were closed by a teacher.
     pub user_chapter_locking_statuses: Vec<UserChapterLockingStatus>,
+    /// One row per requested user and chapter with exercises, whether or not the user has answered
+    /// anything in it.
+    pub user_chapter_requirements: Vec<UserChapterRequirementStatus>,
+}
+
+/// Whether a student meets what a chapter with exercises asks of them.
+#[derive(Clone, PartialEq, Deserialize, Serialize, ToSchema)]
+pub struct UserChapterRequirementStatus {
+    pub user_id: Uuid,
+    pub chapter_id: Uuid,
+    /// Whether the module's per-chapter completion requirement applies to the chapter.
+    pub has_completion_requirement: bool,
+    /// Whether the student meets the completion requirement; true when it does not apply.
+    pub meets_completion_requirement: bool,
+    /// Whether the chapter asks for points before the chapters after it open.
+    pub has_unlock_requirement: bool,
+    /// Whether the student has the points the unlock requirement asks for; true when it does not
+    /// apply.
+    pub meets_unlock_requirement: bool,
+    /// Points the completion requirement asks of the chapter; the same for every student.
+    pub completion_points_required: Option<f32>,
+    /// Exercises the completion requirement asks the student to attempt; the same for every
+    /// student.
+    pub completion_exercises_attempted_required: Option<i32>,
+    /// Points that open the chapters after this one; the same for every student.
+    pub unlock_points_required: Option<f32>,
+    /// The chapter whose `unlock_points_required` keeps this one closed until met. Set only when
+    /// the course opens chapters by points.
+    pub opens_after_chapter_id: Option<Uuid>,
+    /// Answers in the chapter whose points wait for other students' peer reviews or a
+    /// teacher's grading.
+    pub pending_review_count: i32,
 }
 
 /// Returns the course-level chapter structure shared by every page of the Progress tab.
@@ -507,26 +547,73 @@ pub async fn get_progress_structure(
 
     Ok(CourseStudentsProgressStructure {
         chapter_locking_enabled: course.chapter_locking_enabled,
+        chapter_unlock_rule: course.chapter_unlock_rule,
+        chapters_open_by_points: crate::library::chapter_unlocking::opens_by_points(&course),
         chapters,
         chapter_availability,
     })
 }
 
-/// Returns per-user chapter progress and locking statuses for the given `user_ids`.
+/// Returns per-user chapter progress and locking statuses for the given `user_ids`, first opening
+/// the chapters their points open so the stored statuses are current.
 pub async fn get_progress_for_users(
     conn: &mut PgConnection,
     course_id: Uuid,
     user_ids: &[Uuid],
 ) -> ModelResult<CourseStudentsProgressUsers> {
+    use crate::library::chapter_unlocking::{self, ChapterOpeningOrder};
+
     let course = crate::courses::get_course(conn, course_id).await?;
+    let standings =
+        crate::user_exercise_states::get_user_chapter_standings(conn, &[course_id], user_ids, None)
+            .await?;
+    let gating_chapters = if chapter_unlocking::opens_by_points(&course) {
+        let order = ChapterOpeningOrder::load(conn, course_id).await?;
+        let mut tx = conn.begin().await?;
+        chapter_unlocking::open_chapters_by_points_for_users(
+            &mut tx, &course, &order, &standings, user_ids,
+        )
+        .await?;
+        tx.commit().await?;
+        order.gating_chapters(ChapterUnlockRule::PointsInPrevious)
+    } else {
+        HashMap::new()
+    };
     let user_chapter_progress =
         chapters::fetch_user_chapter_progress(conn, course_id, Some(user_ids)).await?;
     let user_chapter_locking_statuses =
         crate::user_chapter_locking_statuses::get_for_users_and_course(conn, user_ids, &course)
             .await?;
 
+    let pending_review_counts =
+        crate::user_exercise_states::count_pending_reviews_by_user_and_chapter(
+            conn, user_ids, course_id,
+        )
+        .await?;
+    let user_chapter_requirements = standings
+        .into_iter()
+        .map(|standing| UserChapterRequirementStatus {
+            user_id: standing.user_id,
+            chapter_id: standing.chapter_id,
+            has_completion_requirement: standing.has_completion_requirement(),
+            meets_completion_requirement: standing.meets_completion_requirements(),
+            has_unlock_requirement: standing.unlock_points_required().is_some(),
+            meets_unlock_requirement: standing.meets_unlock_requirement(),
+            completion_points_required: standing.completion_points_required(),
+            completion_exercises_attempted_required: standing
+                .completion_exercises_attempted_required(),
+            unlock_points_required: standing.unlock_points_required(),
+            opens_after_chapter_id: gating_chapters.get(&standing.chapter_id).copied(),
+            pending_review_count: pending_review_counts
+                .get(&(standing.user_id, standing.chapter_id))
+                .copied()
+                .unwrap_or(0),
+        })
+        .collect();
+
     Ok(CourseStudentsProgressUsers {
         user_chapter_progress,
         user_chapter_locking_statuses,
+        user_chapter_requirements,
     })
 }

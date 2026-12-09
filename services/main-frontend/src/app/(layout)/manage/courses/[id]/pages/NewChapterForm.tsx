@@ -9,12 +9,23 @@ import {
   createChapterMutation as createChapterMutationOptions,
   updateChapterMutation as updateChapterMutationOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
-import type { Chapter, NewChapter } from "@/generated/api/types.generated"
+import type {
+  Chapter,
+  ChapterUnlockRule,
+  CourseModule,
+  NewChapter,
+} from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { dateToDateTimeLocalString } from "@/shared-module/common/utils/time"
-import { Checkbox, DateTimeLocalField, TextField } from "@/shared-module/components"
+import { Checkbox, DateTimeLocalField, NumberField, TextField } from "@/shared-module/components"
+import { formatPercent, PERCENT_UNIT } from "@/utils/percent"
+import { CHAPTER_OVERRIDE_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
+
+import { settingsOfPolicy } from "./moduleCompletionSettings"
 
 const DEFAULT_COLOR = "#000000"
+/** Wide enough for the floating label, which the default 7rem input truncates. */
+const OVERRIDE_INPUT_WIDTH = "min(20rem, calc(100% - 2rem))"
 
 // Shared with ChapterFormDialog.tsx, whose footer submit button targets this form by id.
 export const NEW_CHAPTER_FORM_ID = "new-chapter-form"
@@ -25,6 +36,10 @@ interface NewChapterFormProps {
   chapterNumber: number
   initialData: Chapter | null
   newRecord: boolean
+  /** The module the chapter is in, whose percentages the overrides replace. */
+  courseModule: CourseModule | undefined
+  /** How the course opens chapters; `null` when it doesn't lock them. */
+  chapterUnlockRule: ChapterUnlockRule | null
   /** Reports whether the footer's submit action should be enabled, since that button now lives outside this form. */
   onCanSubmitChange: (canSubmit: boolean) => void
 }
@@ -38,6 +53,8 @@ interface Fields {
   deadline: string | null
   has_deadline: boolean
   chapter_number: number
+  unlock_points_percentage_override: number | null
+  completion_points_percentage_override: number | null
 }
 
 const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = ({
@@ -46,9 +63,27 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
   chapterNumber,
   initialData,
   newRecord,
+  courseModule,
+  chapterUnlockRule,
   onCanSubmitChange,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const moduleSettings = courseModule ? settingsOfPolicy(courseModule.completion_policy) : null
+  const isPerChapterModule = moduleSettings?.requirement_scope === "per_chapter"
+  const moduleUnlockPercentage = courseModule?.chapter_unlock_points_percentage ?? null
+  const moduleCompletionPercentage = moduleSettings?.chapter_points_percentage_threshold ?? null
+  const overrideHelp = (modulePercentage: number | null) =>
+    modulePercentage === null
+      ? t("chapter-override-help")
+      : t("chapter-override-help-with-module-value", {
+          percentage: formatPercent(modulePercentage, i18n.language),
+        })
+  const unlockOverrideHelp = (modulePercentage: number | null) =>
+    modulePercentage === null
+      ? t("chapter-unlock-override-help")
+      : t("chapter-unlock-override-help-with-module-value", {
+          percentage: formatPercent(modulePercentage, i18n.language),
+        })
   const {
     control,
     handleSubmit,
@@ -66,6 +101,9 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
       has_color: Boolean(initialData?.color),
       has_opens_at: Boolean(initialData?.opens_at),
       has_deadline: Boolean(initialData?.deadline),
+      unlock_points_percentage_override: initialData?.unlock_points_percentage_override ?? null,
+      completion_points_percentage_override:
+        initialData?.completion_points_percentage_override ?? null,
     },
   })
 
@@ -135,6 +173,8 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
           deadline:
             data.has_deadline && data.deadline ? new Date(data.deadline).toISOString() : null,
           course_module_id: null,
+          unlock_points_percentage_override: data.unlock_points_percentage_override,
+          completion_points_percentage_override: data.completion_points_percentage_override,
         })
       })}
       className={css`
@@ -224,6 +264,38 @@ const NewChapterForm: React.FC<React.PropsWithChildren<NewChapterFormProps>> = (
             label={t("label-deadline")}
           />
         )}
+        <NumberField
+          name="unlock_points_percentage_override"
+          control={control}
+          label={t("label-chapter-unlock-points-percentage-override")}
+          description={
+            chapterUnlockRule === null
+              ? t("chapter-unlock-override-disabled-no-locking")
+              : unlockOverrideHelp(moduleUnlockPercentage)
+          }
+          isDisabled={chapterUnlockRule === null}
+          unit={PERCENT_UNIT}
+          inputWidth={OVERRIDE_INPUT_WIDTH}
+          minValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.min}
+          maxValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.max}
+          step={1}
+        />
+        <NumberField
+          name="completion_points_percentage_override"
+          control={control}
+          label={t("label-chapter-completion-points-percentage-override")}
+          description={
+            isPerChapterModule
+              ? overrideHelp(moduleCompletionPercentage)
+              : t("chapter-completion-override-disabled-overall")
+          }
+          isDisabled={!isPerChapterModule}
+          unit={PERCENT_UNIT}
+          inputWidth={OVERRIDE_INPUT_WIDTH}
+          minValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.min}
+          maxValue={CHAPTER_OVERRIDE_PERCENTAGE_RANGE.max}
+          step={1}
+        />
       </div>
     </form>
   )

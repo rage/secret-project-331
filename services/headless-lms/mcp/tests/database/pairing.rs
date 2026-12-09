@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::fixture::{Fixture, changeset_id};
+use crate::fixture::{Fixture, changeset_id, refusal};
 
 impl Fixture {
     /// The course's pages as get_course_structure lists them in `state`, top-level ones first.
@@ -72,14 +72,6 @@ impl Fixture {
 fn staged_page(result: &Value) -> Value {
     assert_eq!(result["isError"], json!(false), "{result}");
     result["structuredContent"]["labels"]["$p"].clone()
-}
-
-fn refusal(result: &Value) -> String {
-    assert_eq!(result["isError"], json!(true), "{result}");
-    result["structuredContent"]["error"]["message"]
-        .as_str()
-        .unwrap()
-        .to_string()
 }
 
 #[tokio::test]

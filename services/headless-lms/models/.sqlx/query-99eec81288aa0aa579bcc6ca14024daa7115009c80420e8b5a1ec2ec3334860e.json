@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ues.user_id,\n  e.chapter_id AS \"chapter_id!\",\n  COUNT(*)::integer AS \"count!\"\nFROM user_exercise_states ues\n  JOIN exercises e ON e.id = ues.exercise_id\nWHERE ues.user_id = ANY($1)\n  AND ues.course_id = $2\n  AND e.chapter_id IS NOT NULL\n  AND ues.reviewing_stage IN (\n    'waiting_for_peer_reviews',\n    'waiting_for_manual_grading'\n  )\n  AND ues.deleted_at IS NULL\n  AND e.deleted_at IS NULL\nGROUP BY ues.user_id,\n  e.chapter_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "user_exercise_states",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "chapter_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "chapter_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "99eec81288aa0aa579bcc6ca14024daa7115009c80420e8b5a1ec2ec3334860e"
+}

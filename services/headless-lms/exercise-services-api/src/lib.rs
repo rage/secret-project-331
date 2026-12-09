@@ -160,6 +160,52 @@ pub struct ExerciseChapter {
     /// a host that predates the field.
     #[serde(default)]
     pub locking_status: Option<ChapterLockingStatus>,
+    /// Why the chapter's exercises take no submissions from the user, for telling them what opens
+    /// it. Null or absent when the chapter takes submissions, when the course does not lock
+    /// chapters, and from a host that predates the field. Exercises of a locked chapter can still
+    /// be downloaded.
+    #[serde(default)]
+    pub lock: Option<ChapterLock>,
+}
+
+/// Why a chapter takes no submissions from the user, tagged by `reason`.
+///
+/// Each reason's fields are part of the wire contract with released clients: never change an
+/// existing reason's shape; add a new reason instead, which older clients read as `Unrecognized`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(tag = "reason", rename_all = "snake_case")]
+pub enum ChapterLock {
+    /// A teacher closed the chapter for the user; only a teacher can open it again.
+    ClosedByTeacher,
+    /// The user completed the chapter and locked it.
+    LockedByStudent,
+    /// Opens once the user completes and locks `chapter`. Absent `chapter` means no single chapter
+    /// opens it, as for the start of an additional module, which waits for the whole base module.
+    RequiresPreviousCompleted {
+        #[serde(default)]
+        chapter: Option<PrecedingChapter>,
+    },
+    /// Opens once the user has `points_required` points in `chapter`.
+    RequiresPoints {
+        chapter: PrecedingChapter,
+        points_required: f32,
+        points_given: f32,
+    },
+    /// A reason newer than this crate. Deserialize-only: serializing it is an error, and the
+    /// OpenAPI schema omits it.
+    #[serde(other, skip_serializing)]
+    Unrecognized,
+}
+
+/// The earlier chapter a locked chapter waits on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct PrecedingChapter {
+    pub id: Uuid,
+    pub name: String,
+    /// The chapter's position in the course, from 1.
+    pub chapter_number: i32,
 }
 
 /// Where the user is in a course's chapter locking, which opens chapters one at a time as the
@@ -233,8 +279,10 @@ pub struct UploadedFiles {
     pub data_files: Vec<AnswerFile>,
 }
 
-/// Body of `POST exercises/{id}/submit`. Plain JSON — no file parts, no archive: the previously
-/// uploaded files named here are the answer.
+/// Body of `POST exercises/{id}/submit`, and of `pastes` and `backups`, which store the same answer
+/// ungraded. Plain JSON: the previously uploaded files it names are the answer. For a paste or
+/// backup they are uploaded with `?for=snapshot`, so a passed deadline or used-up tries do not
+/// refuse the upload.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ExerciseSlideSubmission {
@@ -254,42 +302,12 @@ pub struct ExerciseSlideSubmission {
     pub data_files: Option<Vec<Uuid>>,
 }
 
-/// Why a client stores an answer snapshot. Neither purpose is graded, uses a try or awards points,
-/// and both are accepted after the deadline and when out of tries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-#[serde(rename_all = "snake_case")]
-pub enum SnapshotPurpose {
-    /// To share through `submissions/{id}/share`. Never deleted to make room for others, so
-    /// rate limited per user and exercise.
-    Paste,
-    /// To keep the answer before discarding local changes. Only the newest few per user and
-    /// exercise are kept, a number the host sets; storing another deletes the oldest.
-    Backup,
-}
-
-/// Body of `POST exercises/{id}/snapshots`. Names files from this exercise's `files` endpoint
-/// like a `file` submit does, uploaded with `?for=snapshot` so that a passed deadline or used-up
-/// tries do not refuse the upload.
+/// Result of `POST exercises/{id}/backups`. `backup_id` is what `submissions/{id}/download` takes,
+/// and what the submissions list reports as the entry's `id`.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-pub struct NewAnswerSnapshot {
-    pub purpose: SnapshotPurpose,
-    pub exercise_slide_id: Uuid,
-    pub exercise_task_id: Uuid,
-    /// The exercise service's own JSON about the files, as in a `file` submit.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub data_json: Option<serde_json::Value>,
-    /// At least one id, each uploaded by this user for this exercise.
-    pub data_files: Vec<Uuid>,
-}
-
-/// Result of storing a snapshot. `snapshot_id` is what `submissions/{id}/download` (and, for a
-/// paste, `submissions/{id}/share`) takes, and what the submissions list reports as the entry's `id`.
-#[derive(Debug, Serialize, Deserialize)]
-#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
-pub struct AnswerSnapshotResult {
-    pub snapshot_id: Uuid,
+pub struct AnswerBackupResult {
+    pub backup_id: Uuid,
 }
 
 /// Result of a submit. Carries both ids so a client never re-derives one from the other:
@@ -437,7 +455,7 @@ pub enum SubmissionKind {
 }
 
 /// A past submission or snapshot of the current user to an exercise. `id` is what
-/// `submissions/{id}/download` takes, and `submissions/{id}/share` for anything but a backup.
+/// `submissions/{id}/download` takes, and for a graded submission `submissions/{id}/share`.
 #[derive(Debug, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
 pub struct ExerciseSlideSubmissionListItem {
@@ -1026,6 +1044,61 @@ mod test {
     }
 
     #[test]
+    fn chapter_lock_wire_values() {
+        let chapter = PrecedingChapter {
+            id: Uuid::nil(),
+            name: "Basics".to_string(),
+            chapter_number: 1,
+        };
+        assert_eq!(
+            serde_json::to_value(ChapterLock::ClosedByTeacher).unwrap(),
+            json!({ "reason": "closed_by_teacher" })
+        );
+        assert_eq!(
+            serde_json::to_value(ChapterLock::RequiresPoints {
+                chapter: chapter.clone(),
+                points_required: 5.0,
+                points_given: 2.5,
+            })
+            .unwrap(),
+            json!({
+                "reason": "requires_points",
+                "chapter": { "id": Uuid::nil(), "name": "Basics", "chapter_number": 1 },
+                "points_required": 5.0,
+                "points_given": 2.5,
+            })
+        );
+        assert_eq!(
+            serde_json::from_value::<ChapterLock>(
+                json!({ "reason": "requires_previous_completed" })
+            )
+            .unwrap(),
+            ChapterLock::RequiresPreviousCompleted { chapter: None }
+        );
+        assert_eq!(
+            serde_json::from_value::<ChapterLock>(
+                json!({ "reason": "some_future_reason", "x": 1 })
+            )
+            .unwrap(),
+            ChapterLock::Unrecognized
+        );
+        assert!(serde_json::to_value(ChapterLock::Unrecognized).is_err());
+    }
+
+    /// A newer client reads a host that predates `lock` as the chapter taking submissions.
+    #[test]
+    fn exercise_chapter_without_lock_still_parses() {
+        let chapter: ExerciseChapter = serde_json::from_value(json!({
+            "id": Uuid::nil(),
+            "name": "name",
+            "chapter_number": 1,
+            "locking_status": "unlocked",
+        }))
+        .unwrap();
+        assert_eq!(chapter.lock, None);
+    }
+
+    #[test]
     fn a_pending_teacher_review_and_a_locked_exercise_are_on_the_wire() {
         let value = serde_json::to_value(ExerciseProgress {
             exercise_id: Uuid::nil(),
@@ -1104,7 +1177,7 @@ mod test {
     }
 
     #[test]
-    fn snapshot_kinds_and_purposes_are_snake_case_on_the_wire() {
+    fn snapshot_kinds_are_snake_case_on_the_wire() {
         let value = json!({
             "id": Uuid::nil(),
             "exercise_id": Uuid::nil(),
@@ -1116,7 +1189,7 @@ mod test {
         let item: ExerciseSlideSubmissionListItem = serde_json::from_value(value).unwrap();
         assert_eq!(item.kind, SubmissionKind::Backup);
         assert_eq!(
-            serde_json::to_value(SnapshotPurpose::Paste).unwrap(),
+            serde_json::to_value(SubmissionKind::Paste).unwrap(),
             json!("paste")
         );
     }

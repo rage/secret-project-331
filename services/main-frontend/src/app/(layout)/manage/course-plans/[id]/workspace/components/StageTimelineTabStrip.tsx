@@ -262,11 +262,9 @@ export default function StageTimelineTabStrip({
               type="button"
               className={currentStageEditButtonStyles}
               onClick={onOpenOverview}
-              aria-label={t("course-plans-current-stage-edit-aria", {
-                stage: currentStageLabel ?? "",
-              })}
+              aria-label={t("course-plans-current-stage-overview-aria")}
             >
-              {t("course-plans-current-stage-edit-label")}
+              {t("course-plans-overview-title")}
             </button>
           </div>
         )}

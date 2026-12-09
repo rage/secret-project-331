@@ -1,16 +1,20 @@
 // ProgressTab.tsx
 "use client"
 
-import { css } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 import type { ColumnDef } from "@tanstack/react-table"
+import { BlockProhibited, CheckCircle, Clock, Padlock } from "@vectopus/atlas-icons-react"
+import type { TFunction } from "i18next"
 import React, { useDeferredValue, useMemo } from "react"
+import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import type { UserChapterRequirementStatus } from "@/generated/api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { LoadingRegion, ErrorNotice } from "@/shared-module/components"
-import type { TeacherChapterLockStatus } from "@/utils/chapterLockingStatus"
-import { getTeacherChapterLockLabel } from "@/utils/chapterLockingStatus"
+import { formatPoints, roundPoints } from "@/utils/completionThresholds"
 
+import { MAX_COLUMN_WIDTH } from "../columnWidths"
 import { useStudentsContext, useStudentsListParams, useStudentsSorting } from "../StudentsContext"
 import {
   formatStudentName,
@@ -21,12 +25,17 @@ import {
 } from "../studentsQueries"
 import { StudentsTable } from "../StudentsTable"
 import type { StudentsTableFeatures } from "../studentsTableFeatures"
+import {
+  type CellIcon,
+  type ChapterCellText,
+  type ChapterLock,
+  describeChapterCell,
+  isNotOpen,
+} from "./chapterCellText"
 import { StaleTableWrapper } from "./StaleTableWrapper"
 import { STUDENT_PILL_CHROME_PX, StudentPillCell, studentPillText } from "./StudentPillCell"
 
-type ChapterCellKey = `ch_${string}_${"points" | "attempts"}`
-
-type ProgressRow = {
+interface ProgressRow {
   user_id: string
   student: string
   first_name?: string | null | undefined
@@ -34,25 +43,166 @@ type ProgressRow = {
   email?: string | null | undefined
   total_points: number
   total_attempted: number
-} & Partial<Record<ChapterCellKey, number>>
+}
 
-const round2 = (n: number) => Math.round(n * 100) / 100
+const ICON_SIZE = 14
+/** An icon and the gap after it, which text measurement can't see. */
+const ICON_EXTRA_PX = ICON_SIZE + 4
+const SPAN_ELEMENT = "span"
 
-const lockStatusColor = (status: TeacherChapterLockStatus | undefined) => {
-  switch (status) {
-    case "unlocked":
-      return baseTheme.colors.green[700]
-    case "completed_and_locked":
-      return baseTheme.colors.blue[700]
-    case "not_unlocked_yet":
-      return baseTheme.colors.crimson[700]
-    default:
-      return baseTheme.colors.gray[600]
+const cellLinesCss = css`
+  display: grid;
+  gap: 1px;
+  line-height: 1.35;
+`
+
+const lineCss = css`
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`
+
+const secondaryLineCss = css`
+  color: ${baseTheme.colors.gray[600]};
+  font-size: 0.9em;
+`
+
+const markCss = css`
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+
+  svg {
+    flex: none;
   }
+`
+
+const CELL_ICON = {
+  MET: "met",
+  NOT_OPEN: "notOpen",
+  CLOSED: "closed",
+  IN_REVIEW: "inReview",
+} as const satisfies Record<string, CellIcon>
+
+const iconColors: Record<CellIcon, string> = {
+  met: baseTheme.colors.green[700],
+  inReview: baseTheme.colors.gray[600],
+  notOpen: baseTheme.colors.blue[700],
+  closed: baseTheme.colors.crimson[700],
+}
+
+const MarkIcon: React.FC<{ icon: CellIcon }> = ({ icon }) => {
+  const Icon = { met: CheckCircle, inReview: Clock, notOpen: Padlock, closed: BlockProhibited }[
+    icon
+  ]
+  return <Icon size={ICON_SIZE} color={iconColors[icon]} aria-hidden="true" />
+}
+
+/** A chapter cell: lines for the eye, one sentence for screen readers. */
+const ChapterCell: React.FC<{ cell: ChapterCellText }> = ({ cell }) => (
+  <>
+    <span className={cellLinesCss} aria-hidden="true">
+      {cell.lines.map((line, index) => (
+        <span
+          // oxlint-disable-next-line react/no-array-index-key -- lines have no identity but order
+          key={index}
+          className={cx(lineCss, index > 0 && secondaryLineCss)}
+        >
+          {line.text}
+          {line.mark && (
+            <span className={markCss}>
+              {line.mark.icon && <MarkIcon icon={line.mark.icon} />}
+              {line.mark.text}
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+    <VisuallyHidden elementType={SPAN_ELEMENT}>{cell.srText}</VisuallyHidden>
+  </>
+)
+
+const legendCss = css`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+  color: ${baseTheme.colors.gray[700]};
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+`
+
+/** Says once what the marks in the chapter cells mean; screen readers get it in each cell. */
+const ProgressLegend: React.FC = () => {
+  const { t, i18n } = useTranslation()
+  return (
+    <div aria-hidden="true">
+      <ul className={legendCss}>
+        <li>{t("students-legend-intro")}</li>
+        <li>
+          <MarkIcon icon={CELL_ICON.MET} />
+          {t("students-legend-met")}
+        </li>
+        <li>{t("students-legend-more", { example: formatPoints(0.9, i18n.language) })}</li>
+        <li>{t("students-legend-not-met")}</li>
+        <li>
+          <MarkIcon icon={CELL_ICON.NOT_OPEN} />
+          {t("students-cell-not-open")}
+        </li>
+        <li>
+          <MarkIcon icon={CELL_ICON.CLOSED} />
+          {t("students-cell-closed")}
+        </li>
+        <li>
+          <MarkIcon icon={CELL_ICON.IN_REVIEW} />
+          {t("students-legend-in-review")}
+        </li>
+      </ul>
+    </div>
+  )
+}
+
+const lineText = (line: { text: string | null; mark: { text: string } | null }): string =>
+  [line.text, line.mark?.text].filter((part) => part !== null && part !== undefined).join(" ")
+
+/** The chapter's points and thresholds, one per line, under its name. */
+const thresholdLines = (
+  t: TFunction,
+  locale: string,
+  pointsAvailable: number | undefined,
+  requirement: UserChapterRequirementStatus | undefined,
+  opensNextByPoints: boolean,
+): string[] => {
+  const lines = [
+    t("students-chapter-points", {
+      points: formatPoints(pointsAvailable ?? 0, locale),
+      count: pointsAvailable ?? 0,
+    }),
+  ]
+  const completion = requirement?.completion_points_required ?? null
+  if (completion !== null) {
+    lines.push(t("students-requirement-at", { points: formatPoints(completion, locale) }))
+  }
+  const unlock = requirement?.unlock_points_required ?? null
+  if (opensNextByPoints && unlock !== null) {
+    lines.push(t("students-opens-next-at", { points: formatPoints(unlock, locale) }))
+  }
+  return lines
 }
 
 export const ProgressTabContent: React.FC = () => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { courseId } = useStudentsContext()
   const params = useStudentsListParams(PROGRESS_SORT_COLUMNS)
   const { sorting, onSortingChange } = useStudentsSorting(PROGRESS_SORT_COLUMNS)
@@ -85,9 +235,25 @@ export const ProgressTabContent: React.FC = () => {
       }
     }
 
-    const { chapters, chapter_availability, chapter_locking_enabled } = structure
-    const { user_chapter_progress, user_chapter_locking_statuses } = detail
+    const { chapters, chapter_availability, chapter_locking_enabled, chapters_open_by_points } =
+      structure
+    const { user_chapter_progress, user_chapter_locking_statuses, user_chapter_requirements } =
+      detail
     const chapterLockStatuses = user_chapter_locking_statuses ?? []
+
+    const requirementByUserChapter: Record<
+      string,
+      Record<string, UserChapterRequirementStatus>
+    > = {}
+    for (const requirement of user_chapter_requirements ?? []) {
+      const byChapter = (requirementByUserChapter[requirement.user_id] ??= {})
+      byChapter[requirement.chapter_id] = requirement
+    }
+    // Thresholds are the same for every student, so any one row gives the chapter's.
+    const requirementByChapter: Record<string, UserChapterRequirementStatus> = {}
+    for (const requirement of user_chapter_requirements ?? []) {
+      requirementByChapter[requirement.chapter_id] ??= requirement
+    }
 
     // --- maxima lookups (per chapter, not per user)
     const maxPointsByChapter: Record<string, number | undefined> = {}
@@ -108,13 +274,16 @@ export const ProgressTabContent: React.FC = () => {
       (a, b) => (a.chapter_number ?? 0) - (b.chapter_number ?? 0),
     )
 
-    const lockStatusByUserChapter: Record<string, Record<string, TeacherChapterLockStatus>> = {}
+    const lockByUserChapter: Record<string, Record<string, ChapterLock>> = {}
     for (const lockStatus of chapterLockStatuses) {
       const uid = lockStatus.user_id
-      if (!lockStatusByUserChapter[uid]) {
-        lockStatusByUserChapter[uid] = {}
+      if (!lockByUserChapter[uid]) {
+        lockByUserChapter[uid] = {}
       }
-      lockStatusByUserChapter[uid][lockStatus.chapter_id] = lockStatus.status
+      lockByUserChapter[uid][lockStatus.chapter_id] = {
+        status: lockStatus.status,
+        lockedByTeacher: lockStatus.locked_by_teacher,
+      }
     }
 
     // --- columns: Student | Total | per-chapter with maxima in subheaders
@@ -147,58 +316,101 @@ export const ProgressTabContent: React.FC = () => {
         ],
       },
       ...sortedChapters.map((ch): ColumnDef<StudentsTableFeatures, ProgressRow, unknown> => {
-        const ptsMax = maxPointsByChapter[ch.id]
-        const attMax = maxAttemptsByChapter[ch.id]
-        // oxlint-disable-next-line i18next/no-literal-string
-        const attemptsKey: ChapterCellKey = `ch_${ch.id}_attempts`
+        const headerLines = thresholdLines(
+          t,
+          i18n.language,
+          maxPointsByChapter[ch.id],
+          requirementByChapter[ch.id],
+          chapters_open_by_points,
+        )
         return {
-          header: `${ch.name ?? "-"}`,
+          header: t("chapter-chapter-number-chapter-name", {
+            chapterNumber: ch.chapter_number,
+            chapterName: ch.name ?? "-",
+          }),
           columns: [
             {
-              header: `${t("points")} /${ptsMax ?? "0"}`,
               // oxlint-disable-next-line i18next/no-literal-string
-              accessorKey: `ch_${ch.id}_points`,
-              enableSorting: false,
-            },
-            {
-              header: `${t("attempts")} /${attMax ?? "0"}`,
-              accessorKey: attemptsKey,
+              id: `ch_${ch.id}`,
+              header: () => (
+                <span className={cellLinesCss}>
+                  {headerLines.map((line, index) => (
+                    <span key={line} className={cx(lineCss, index > 0 && secondaryLineCss)}>
+                      {line}
+                    </span>
+                  ))}
+                </span>
+              ),
               enableSorting: false,
               meta: {
-                measureValue: (row: ProgressRow) => {
-                  const attempts = row[attemptsKey] ?? 0
-                  if (chapter_locking_enabled !== true) {
-                    return String(attempts)
-                  }
-                  const status = lockStatusByUserChapter[row.user_id]?.[ch.id]
-                  return `${attempts} (${getTeacherChapterLockLabel(t, status)})`
-                },
+                // The header's lines are not measured, so the widest of them stands in here.
+                measureValue: (row: ProgressRow) =>
+                  [...cellOf(row.user_id, ch.id).lines.map(lineText), ...headerLines].reduce(
+                    (widest, line) => (line.length > widest.length ? line : widest),
+                    "",
+                  ),
+                measureExtraPx: ICON_EXTRA_PX,
+                measureMaxPx: MAX_COLUMN_WIDTH,
               },
-              cell: ({ row }) => {
-                const attempts = row.original[attemptsKey] ?? 0
-                if (chapter_locking_enabled !== true) {
-                  return attempts
-                }
-                const lockStatus = lockStatusByUserChapter[row.original.user_id]?.[ch.id]
-                return (
-                  <span>
-                    {attempts} (
-                    <span
-                      className={css`
-                        color: ${lockStatusColor(lockStatus)};
-                      `}
-                    >
-                      {getTeacherChapterLockLabel(t, lockStatus)}
-                    </span>
-                    )
-                  </span>
-                )
-              },
+              cell: ({ row }) => <ChapterCell cell={cellOf(row.original.user_id, ch.id)} />,
             },
           ],
         }
       }),
     ]
+
+    const chapterNumberById = new Map(sortedChapters.map((ch) => [ch.id, ch.chapter_number]))
+    const cellCache = new Map<string, ChapterCellText>()
+    function cellOf(userId: string, chapterId: string): ChapterCellText {
+      const cacheKey = `${userId}/${chapterId}`
+      const cached = cellCache.get(cacheKey)
+      if (cached) {
+        return cached
+      }
+      const requirement = requirementByUserChapter[userId]?.[chapterId]
+      const gatingId = requirement?.opens_after_chapter_id ?? null
+      const gatingRequired =
+        gatingId === null ? null : (requirementByChapter[gatingId]?.unlock_points_required ?? null)
+      const cell = describeChapterCell(
+        {
+          points: byUserChapter[userId]?.[chapterId]?.points ?? 0,
+          attempted: byUserChapter[userId]?.[chapterId]?.attempts ?? 0,
+          exercisesTotal: maxAttemptsByChapter[chapterId] ?? 0,
+          requirement,
+          lock: lockByUserChapter[userId]?.[chapterId],
+          gatingChapter:
+            gatingId === null || gatingRequired === null
+              ? null
+              : {
+                  number: chapterNumberById.get(gatingId) ?? 0,
+                  points: byUserChapter[userId]?.[gatingId]?.points ?? 0,
+                  required: gatingRequired,
+                },
+          isAfterFirstNotOpen: isAfterFirstNotOpen(userId, chapterId),
+        },
+        chapters_open_by_points,
+        chapter_locking_enabled === true,
+        t,
+        i18n.language,
+      )
+      cellCache.set(cacheKey, cell)
+      return cell
+    }
+    function isAfterFirstNotOpen(userId: string, chapterId: string): boolean {
+      if (chapter_locking_enabled !== true) {
+        return false
+      }
+      for (const ch of sortedChapters) {
+        if (ch.id === chapterId) {
+          return false
+        }
+        const lock = lockByUserChapter[userId]?.[ch.id]
+        if (!lock?.lockedByTeacher && isNotOpen(chapters_open_by_points, lock)) {
+          return true
+        }
+      }
+      return false
+    }
 
     // --- aggregate per-user, per-chapter
     const byUserChapter: Record<string, Record<string, { points: number; attempts: number }>> = {}
@@ -209,7 +421,7 @@ export const ProgressTabContent: React.FC = () => {
         byUserChapter[uid] = {}
       }
       byUserChapter[uid][chId] = {
-        points: round2(typeof p.points_obtained === "number" ? p.points_obtained : 0),
+        points: roundPoints(typeof p.points_obtained === "number" ? p.points_obtained : 0),
         attempts: typeof p.exercises_attempted === "number" ? p.exercises_attempted : 0,
       }
     }
@@ -223,13 +435,13 @@ export const ProgressTabContent: React.FC = () => {
         tp += v.points
         ta += v.attempts
       }
-      totalsByUser[uid] = { total_points: round2(tp), total_attempted: ta }
+      totalsByUser[uid] = { total_points: roundPoints(tp), total_attempted: ta }
     }
 
     // --- rows (identity provides the student list + order)
     const rows: ProgressRow[] = deferredIdentityRows.map((u) => {
       const totals = totalsByUser[u.user_id] ?? { total_points: 0, total_attempted: 0 }
-      const row: ProgressRow = {
+      return {
         user_id: u.user_id,
         student: formatStudentName(u, t),
         first_name: u.first_name,
@@ -238,21 +450,10 @@ export const ProgressTabContent: React.FC = () => {
         total_points: totals.total_points,
         total_attempted: totals.total_attempted,
       }
-
-      for (const ch of sortedChapters) {
-        // oxlint-disable-next-line i18next/no-literal-string
-        const pointsKey: ChapterCellKey = `ch_${ch.id}_points`
-        // oxlint-disable-next-line i18next/no-literal-string
-        const attemptsKey: ChapterCellKey = `ch_${ch.id}_attempts`
-        const cell = byUserChapter[u.user_id]?.[ch.id]
-        row[pointsKey] = cell ? cell.points : 0
-        row[attemptsKey] = cell ? cell.attempts : 0
-      }
-      return row
     })
 
     return { allRows: rows, dynamicColumns: cols }
-  }, [deferredStructureData, deferredDetailData, deferredIdentityRows, t])
+  }, [deferredStructureData, deferredDetailData, deferredIdentityRows, t, i18n.language])
 
   if (identityQuery.isError) {
     return <ErrorNotice error={identityQuery.error} />
@@ -273,6 +474,7 @@ export const ProgressTabContent: React.FC = () => {
 
   return (
     <StaleTableWrapper isStale={isStale}>
+      <ProgressLegend />
       <StudentsTable
         columns={dynamicColumns}
         data={allRows}
@@ -280,6 +482,7 @@ export const ProgressTabContent: React.FC = () => {
         colorColumns
         colorHeaderUnderline
         progressMode
+        leavesPerChapter={1}
         sorting={sorting}
         onSortingChange={onSortingChange}
       />

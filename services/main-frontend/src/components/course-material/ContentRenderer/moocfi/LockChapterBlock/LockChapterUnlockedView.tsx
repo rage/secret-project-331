@@ -9,6 +9,9 @@ import { baseTheme, primaryFont } from "@/shared-module/common/styles"
 import { Button, ErrorNotice } from "@/shared-module/components"
 
 interface LockChapterUnlockedViewProps {
+  /** `null` when marking the chapter as done asks for no points. An unmet one disables the button. */
+  requirement: { isMet: boolean; text: string } | null
+  pendingReviewCount: number
   onLock: () => void
   isLocking: boolean
   isLoadingPreview: boolean
@@ -17,6 +20,8 @@ interface LockChapterUnlockedViewProps {
 }
 
 const LockChapterUnlockedView: React.FC<LockChapterUnlockedViewProps> = ({
+  requirement,
+  pendingReviewCount,
   onLock,
   isLocking,
   isLoadingPreview,
@@ -24,6 +29,13 @@ const LockChapterUnlockedView: React.FC<LockChapterUnlockedViewProps> = ({
   previewError,
 }) => {
   const { t } = useTranslation()
+  const paragraphCss = css`
+    margin: 0;
+    font-family: ${primaryFont};
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: ${baseTheme.colors.gray[600]};
+  `
 
   return (
     <div
@@ -68,17 +80,13 @@ const LockChapterUnlockedView: React.FC<LockChapterUnlockedViewProps> = ({
         >
           {t("lock-chapter-title")}
         </h3>
-        <p
-          className={css`
-            margin: 0;
-            font-family: ${primaryFont};
-            font-size: 0.9375rem;
-            line-height: 1.6;
-            color: ${baseTheme.colors.gray[600]};
-          `}
-        >
-          {t("lock-chapter-description")}
-        </p>
+        <p className={paragraphCss}>{t("lock-chapter-description")}</p>
+        {requirement && <p className={paragraphCss}>{requirement.text}</p>}
+        {pendingReviewCount > 0 && (
+          <p className={paragraphCss}>
+            {t("chapter-pending-reviews", { count: pendingReviewCount })}
+          </p>
+        )}
       </div>
       <div
         className={css`
@@ -94,7 +102,7 @@ const LockChapterUnlockedView: React.FC<LockChapterUnlockedViewProps> = ({
           variant="primary"
           size="large"
           onClick={onLock}
-          disabled={isLocking || isLoadingPreview}
+          disabled={isLocking || isLoadingPreview || requirement?.isMet === false}
           className={css`
             width: 100%;
           `}

@@ -17,9 +17,29 @@
       "message": "Logg inn for å se eksamensoppgaver.",
       "title": "Innlogging kreves"
     },
+    "chapter_completed_and_locked": {
+      "message": "Dette kapittelet er stengt, så du kan ikke lenger svare på oppgavene i det.",
+      "title": "Kapittelet er stengt"
+    },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Å markere et kapittel som ferdig kan ikke kreve poeng så lenge læreren vurderer svarene på noen oppgaver etter låsing. Slike svar gir poeng først etter vurderingen, så studentene ville ikke kunne oppfylle kravet. Endre først disse oppgavene: {{exercises}}.",
+      "title": "Å markere et kapittel som ferdig kan ikke kreve poeng"
+    },
     "chapter_not_open_yet": {
       "message": "Dette kapittelet er ikke åpent ennå.",
       "title": "Kapittelet er stengt"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "Dette kapittelet er ikke åpnet ennå, så du kan ikke svare på oppgavene i det.",
+      "title": "Kapittelet er ikke åpnet ennå"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "Du trenger flere poeng i dette kapittelet før du kan markere det som ferdig.",
+      "title": "Ikke nok poeng ennå"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Kapitlene kan ikke åpnes med poeng så lenge læreren vurderer svarene på noen oppgaver etter låsing. Slike svar gir poeng først etter vurderingen, så studentene ville ikke kunne oppfylle kravet. Endre først disse oppgavene: {{exercises}}.",
+      "title": "Kapitlene kan ikke åpnes med poeng"
     },
     "course_drafting_failed": {
       "message": "KI-en rakk ikke å skrive utkast til tekstene i kurset, så ingen kurs ble opprettet. Prøv igjen.",
@@ -53,6 +73,10 @@
       "message": "Kontroller at emnekodene fra Universitetet i Helsinki i modulene er gyldige.",
       "title": "Kunne ikke opprette beskrivelsen"
     },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Kapitlene i dette kurset åpnes med poeng, så hver modul med oppgaver trenger andelen av et kapittels poeng som åpner neste kapittel. Angi den for disse modulene: {{modules}}.",
+      "title": "Poengene som åpner kapitler mangler"
+    },
     "not_found": {
       "message": "Fant ikke den forespurte ressursen.",
       "title": "Ikke funnet"
@@ -60,6 +84,14 @@
     "oauth_error": {
       "message": "Logg inn på nytt.",
       "title": "Autentiseringen feilet"
+    },
+    "paste_limit_reached": {
+      "message": "Du har lagret det største tillatte antallet delinger av denne oppgaven.",
+      "title": "Grensen for delinger er nådd"
+    },
+    "paste_rate_limited": {
+      "message": "Du har laget flere delinger av denne oppgaven på kort tid. Vent litt og prøv igjen.",
+      "title": "For mange delinger"
     },
     "rate_limited": {
       "message": "Vent litt og prøv igjen.",
@@ -69,9 +101,17 @@
       "message": "Serveren svarte, men dataene hadde ikke det forventede formatet.",
       "title": "Kunne ikke vise dataene"
     },
+    "share_rate_limited": {
+      "message": "Du har laget mange delingslenker på kort tid. Vent litt og prøv igjen.",
+      "title": "For mange delingslenker"
+    },
     "sisu_resource_not_found": {
       "message": "Fant ikke ressursene i Sisu.",
       "title": "Fant ikke ressursene"
+    },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "Kapitlene i dette kurset krever poeng for å åpnes, så læreren kan ikke vurdere svarene på oppgavene etter låsing. Slike svar ville gi poeng først etter vurderingen, så studentene ville ikke kunne oppfylle kravet. Slå av vurdering etter låsing i disse oppgavene: {{exercises}}.",
+      "title": "Oppgavene kan ikke vurderes etter låsing"
     },
     "unauthorized": {
       "message": "Logg inn og prøv igjen.",
@@ -81,12 +121,21 @@
       "message": "Kontroller det du skrev inn, og prøv igjen.",
       "title": "Ugyldig inndata"
     },
-    "validation_error_with_metadata": {
+    "validation_error_with_cms_anchor_block_id": {
       "message": "Kontroller det markerte innholdet, og prøv igjen.",
       "title": "Ugyldig inndata"
+    },
+    "wrong_exercise_slide": {
+      "message": "Svaret gjelder en annen versjon av oppgaven enn den du fikk. Last inn siden på nytt og prøv igjen.",
+      "title": "Feil versjon av oppgaven"
     }
   },
   "error-message-key-line": "Meldingsnøkkel: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "standardmodulen",
+    "exercise-in-chapter": "«{{name}}» i kapittel {{chapterNumber}} ({{chapterName}})",
+    "named-module": "«{{name}}»"
+  },
   "error-multiple-errors-occurred": "Flere feil oppstod",
   "error-original-message": "Original melding",
   "error-page-without-course": "Feil: Siden er ikke tilknyttet noe kurs",

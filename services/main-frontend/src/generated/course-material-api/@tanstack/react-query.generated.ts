@@ -34,6 +34,7 @@ import {
   getCourseMaterialCountryFromIp,
   getCourseMaterialCourse,
   getCourseMaterialCourseInstances,
+  getCourseMaterialCourseMetadata,
   getCourseMaterialCourseModuleCompletionsForUser,
   getCourseMaterialCourseModulePointsBreakdown,
   getCourseMaterialCoursePageByPath,
@@ -75,6 +76,7 @@ import {
   lockCourseMaterialChapter,
   newChatbotConversation,
   type Options,
+  postAnswerPaste,
   postCourseMaterialCourseEditProposal,
   postCourseMaterialProposedEdits,
   postCourseMaterialResearchConsentFormAnswer,
@@ -84,6 +86,7 @@ import {
   postPeerOrSelfReviewSubmission,
   postStartPeerOrSelfReview,
   postSubmission,
+  postSubmissionShare,
   resetExamProgress,
   saveCourseMaterialCourseSettings,
   saveCourseModuleEndQuestionnaireAnswers,
@@ -148,6 +151,8 @@ import type {
   GetCourseMaterialCourseData,
   GetCourseMaterialCourseInstancesData,
   GetCourseMaterialCourseInstancesResponse,
+  GetCourseMaterialCourseMetadataData,
+  GetCourseMaterialCourseMetadataResponse,
   GetCourseMaterialCourseModuleCompletionsForUserData,
   GetCourseMaterialCourseModuleCompletionsForUserResponse,
   GetCourseMaterialCourseModulePointsBreakdownData,
@@ -229,6 +234,9 @@ import type {
   LockCourseMaterialChapterResponse,
   NewChatbotConversationData,
   NewChatbotConversationResponse,
+  PostAnswerPasteData,
+  PostAnswerPasteError,
+  PostAnswerPasteResponse,
   PostCourseMaterialCourseEditProposalData,
   PostCourseMaterialCourseEditProposalResponse,
   PostCourseMaterialProposedEditsData,
@@ -246,6 +254,9 @@ import type {
   PostStartPeerOrSelfReviewResponse,
   PostSubmissionData,
   PostSubmissionResponse,
+  PostSubmissionShareData,
+  PostSubmissionShareError,
+  PostSubmissionShareResponse,
   ResetExamProgressData,
   SaveCourseMaterialCourseSettingsData,
   SaveCourseMaterialCourseSettingsResponse,
@@ -374,9 +385,11 @@ export const getCourseMaterialChapterPagesWithExercisesOptions = (
  * Completes a chapter for the authenticated user (marks it as done).
  *
  * Validates that:
- * - Course has chapter_locking_enabled
+ * - Course has chapter_locking_enabled and opens chapters by marking them done, not by points
  * - Chapter is currently unlocked (student can work on it)
  * - All previous chapters in the same module are completed (sequential completion)
+ * - The user has the share of the chapter's points the course requires, if any (403 with
+ * `chapter_points_requirement_not_met` otherwise)
  * - Moves all exercises to manual review
  * - Unlocks next chapters for the user
  * *
@@ -410,7 +423,8 @@ export const getCourseMaterialChapterLockPreviewQueryKey = (
 /**
  * GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
  *
- * Returns information about unreturned exercises in the chapter before locking.
+ * Returns information about unreturned exercises in the chapter before locking, and the user's
+ * points against the chapter's points requirement.
  * *
  */
 export const getCourseMaterialChapterLockPreviewOptions = (
@@ -1406,6 +1420,34 @@ export const getCourseMaterialLanguageVersionNavigationInfosOptions = (
     queryKey: getCourseMaterialLanguageVersionNavigationInfosQueryKey(options),
   })
 
+export const getCourseMaterialCourseMetadataQueryKey = (
+  options: Options<GetCourseMaterialCourseMetadataData>,
+) => createQueryKey("getCourseMaterialCourseMetadata", options)
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+ *
+ * Open to anyone who can view the course material, guests included.
+ */
+export const getCourseMaterialCourseMetadataOptions = (
+  options: Options<GetCourseMaterialCourseMetadataData>,
+) =>
+  queryOptions<
+    GetCourseMaterialCourseMetadataResponse,
+    DefaultError,
+    GetCourseMaterialCourseMetadataResponse,
+    ReturnType<typeof getCourseMaterialCourseMetadataQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseMaterialCourseMetadata({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseMaterialCourseMetadataQueryKey(options),
+  })
+
 export const getCourseMaterialCoursePagesQueryKey = (
   options: Options<GetCourseMaterialCoursePagesData>,
 ) => createQueryKey("getCourseMaterialCoursePages", options)
@@ -2139,6 +2181,36 @@ export const postFlagAnswerInPeerReviewMutation = (
 }
 
 /**
+ * POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a
+ * slide as an ungraded paste and returns a link to share it.
+ *
+ * Takes the same body as a submit, and checks its answers the same way, but uses no try, awards no
+ * points and is accepted after the deadline. The paste and its link are created together. Opening
+ * the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
+ */
+export const postAnswerPasteMutation = (
+  options?: Partial<Options<PostAnswerPasteData>>,
+): UseMutationOptions<
+  PostAnswerPasteResponse,
+  PostAnswerPasteError,
+  Options<PostAnswerPasteData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostAnswerPasteResponse,
+    PostAnswerPasteError,
+    Options<PostAnswerPasteData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postAnswerPaste({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * * POST `/api/v0/course-material/exercises/:exercise_id/peer-or-self-reviews - Post a peer review or a self review for an
  * * exercise submission.
  */
@@ -2254,6 +2326,35 @@ export const postSubmissionMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await postSubmission({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`
+ * - Creates a link to share one of the student's graded submissions of the exercise.
+ *
+ * The course-material counterpart of the exercise-services client's share endpoint: nothing is
+ * copied, and the link shows the submission with its grading.
+ */
+export const postSubmissionShareMutation = (
+  options?: Partial<Options<PostSubmissionShareData>>,
+): UseMutationOptions<
+  PostSubmissionShareResponse,
+  PostSubmissionShareError,
+  Options<PostSubmissionShareData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PostSubmissionShareResponse,
+    PostSubmissionShareError,
+    Options<PostSubmissionShareData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await postSubmissionShare({
         ...options,
         ...fnOptions,
         throwOnError: true,

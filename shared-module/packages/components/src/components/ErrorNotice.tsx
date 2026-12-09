@@ -402,6 +402,25 @@ function issueLine(issue: { path?: string | undefined; message: string }): strin
   return issue.path ? `${issue.path}: ${issue.message}` : issue.message
 }
 
+function stringifyMessageKey(value: string | object): string {
+  if (typeof value === "object" && value !== null) {
+    const entry = Object.entries(value)[0]
+
+    if (entry && entry.length === 2) {
+      const messageKey = entry[0]
+      const variables = entry[1]
+
+      if (typeof variables === "object" && variables !== null) {
+        return `${messageKey} (${Object.entries(variables)
+          .map(([key, variable]) => `${key}: ${variable}`)
+          .join(", ")})`
+      }
+    }
+    return entry ? entry[0] : ""
+  }
+  return value
+}
+
 /**
  * The clipboard payload of the copy-report button: everything the notice knows, including what is
  * collapsed behind the disclosure, so a reader can paste one block into a bug report instead of
@@ -480,8 +499,11 @@ export const ErrorNotice: React.FC<ErrorNoticeProps> = ({
     if (view.type) {
       rows.push({ label: t("errorNotice.type"), value: view.type })
     }
+    if (view.message && view.message !== copy.message) {
+      rows.push({ label: t("errorNotice.message"), value: view.message })
+    }
     if (view.messageKey) {
-      rows.push({ label: t("errorNotice.messageKey"), value: view.messageKey })
+      rows.push({ label: t("errorNotice.messageKey"), value: stringifyMessageKey(view.messageKey) })
     }
     if (view.code && view.code !== view.type) {
       rows.push({ label: t("errorNotice.code"), value: view.code })
@@ -493,7 +515,7 @@ export const ErrorNotice: React.FC<ErrorNoticeProps> = ({
       rows.push({ label: t("errorNotice.url"), value: technical.url })
     }
     return rows
-  }, [view, t])
+  }, [view, t, copy])
 
   const blocks = useMemo(() => {
     const technical = view.technicalDetails

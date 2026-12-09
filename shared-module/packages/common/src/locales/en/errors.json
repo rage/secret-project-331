@@ -1,5 +1,51 @@
 {
   "button-text-try-again": "Try again",
+  "database-constraint-error": {
+    "course_language_groups_slug_unique_non_deleted": {
+      "message": "A course with this slug already exists.",
+      "title": "Invalid input"
+    },
+    "courses_slug_key_when_not_deleted": {
+      "message": "A course with this slug already exists.",
+      "title": "Invalid input"
+    },
+    "email_templates_subject_check": {
+      "message": "Subject must not be null",
+      "title": "Invalid input"
+    },
+    "external_credit_targets_tier_overlap": {
+      "message": "These tiers overlap another mooc.fi target of the same course.",
+      "title": "Invalid input"
+    },
+    "unique_chatbot_names_within_course": {
+      "message": "The chatbot name is already taken by another chatbot on this course",
+      "title": "Invalid input"
+    },
+    "uq_credit_registrations_sisu_attainment": {
+      "message": "This Sisu attainment is already claimed by another credit registration.",
+      "title": "Invalid input"
+    },
+    "uq_external_credit_targets_course_code": {
+      "message": "The mooc.fi course already has a target with this course code.",
+      "title": "Invalid input"
+    },
+    "uq_oauth_device_codes_user_code_pending": {
+      "message": "A pending device authorization already uses this user_code.",
+      "title": "Invalid input"
+    },
+    "user_details_email_check": {
+      "message": "Email must contain an '@' symbol.",
+      "title": "Invalid input"
+    },
+    "users_email": {
+      "message": "Email is already in use.",
+      "title": "Invalid input"
+    },
+    "users_upstream_id_active_uniq_idx": {
+      "message": "A user with this upstream id already exists.",
+      "title": "Invalid input"
+    }
+  },
   "default-toast-error-message": "An error occurred",
   "default-toast-error-title": "Error",
   "dynamic-import-error-boundary-reload": "Reload page",
@@ -17,9 +63,29 @@
       "message": "Please sign in to view exam exercises.",
       "title": "Sign in required"
     },
+    "chapter_completed_and_locked": {
+      "message": "The current chapter is locked, and you can no longer submit exercises.",
+      "title": "Chapter completed"
+    },
+    "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+      "message": "Marking a chapter as done can't require points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {{exercises}}.",
+      "title": "Marking a chapter as done can't require points"
+    },
     "chapter_not_open_yet": {
       "message": "This chapter is not open yet.",
       "title": "Chapter is closed"
+    },
+    "chapter_not_unlocked_yet": {
+      "message": "This chapter is not open yet, so you can't answer its exercises.",
+      "title": "Chapter is not open yet"
+    },
+    "chapter_points_requirement_not_met": {
+      "message": "You need more points in this chapter before you can mark it as done.",
+      "title": "Not enough points yet"
+    },
+    "chapters_open_by_points_with_teacher_reviewed_exercises": {
+      "message": "Chapters can't open by points while some exercises are reviewed by the teacher after locking. Those answers get points only after the review, so students could not reach the requirement. Change these exercises first: {{exercises}}.",
+      "title": "Chapters can't open by points"
     },
     "course_drafting_failed": {
       "message": "The AI could not draft the course texts in time, so no course was created. Try again.",
@@ -28,6 +94,38 @@
     "course_slug_already_taken": {
       "message": "Another course is already using this slug. Please choose a different one.",
       "title": "Slug is already in use"
+    },
+    "deadline_passed": {
+      "message": "Deadline for this content has already passed.",
+      "title": "Deadline passed"
+    },
+    "duplicate_upload": {
+      "message": "Uploaded file was named more than once.",
+      "title": "Duplicate upload"
+    },
+    "exercise_locked": {
+      "message": "This exercise is locked for you and takes no more submissions.",
+      "title": "Exercise locked"
+    },
+    "external_credit_target_code_prerequisite_tier_above": {
+      "message": "A prerequisite cannot need a higher tier than the code that waits for it.",
+      "title": "Invalid input"
+    },
+    "external_credit_target_code_prerequisites_circular": {
+      "message": "The prerequisites of this course go round in a circle.",
+      "title": "Invalid input"
+    },
+    "external_credit_target_course_code_taken": {
+      "message": "The mooc.fi course already has a live target with this course code.",
+      "title": "Invalid input"
+    },
+    "external_credit_target_moocfi_course_fixed": {
+      "message": "The mooc.fi course cannot change once the target has completions.",
+      "title": "Invalid input"
+    },
+    "external_credit_target_moocfi_course_taken": {
+      "message": "The mooc.fi course already has a live target.",
+      "title": "Invalid input"
     },
     "forbidden": {
       "message": "You do not have permission for this action.",
@@ -45,6 +143,10 @@
       "message": "Something went wrong in generating description",
       "title": "Could not generate description"
     },
+    "insufficient_scope": {
+      "message": "The access token does not grant the required exercise-services scope.",
+      "title": "Insufficient scope"
+    },
     "internal_error": {
       "message": "Please try again in a moment.",
       "title": "Something went wrong"
@@ -52,6 +154,18 @@
     "invalid_course_code": {
       "message": "Make sure that the given University of Helsinki course codes in modules are valid.",
       "title": "Could not generate description"
+    },
+    "modules_without_chapter_unlock_points_percentage": {
+      "message": "Chapters open by points in this course, so each module with exercises needs the share of a chapter's points that opens the next chapter. Set it for these modules: {{modules}}.",
+      "title": "Points needed to open chapters are missing"
+    },
+    "no_access": {
+      "message": "You have no access to this resource.",
+      "title": "No access"
+    },
+    "not_enrolled": {
+      "message": "You are not enrolled to this exercise's course",
+      "title": "Not enrolled"
     },
     "not_found": {
       "message": "The requested resource could not be found.",
@@ -61,6 +175,22 @@
       "message": "Please sign in again.",
       "title": "Authentication failed"
     },
+    "obsolete_client": {
+      "message": "The client is obsolete and must be upgraded",
+      "title": "Obsolete client"
+    },
+    "out_of_tries": {
+      "message": "Out of tries",
+      "title": "You've run out of tries."
+    },
+    "paste_limit_reached": {
+      "message": "You have stored the maximum number of pastes of this exercise.",
+      "title": "Paste limit reached"
+    },
+    "paste_rate_limited": {
+      "message": "You have created several pastes of this exercise in a short time. Please wait and try again.",
+      "title": "Too many pastes"
+    },
     "rate_limited": {
       "message": "Please wait and try again.",
       "title": "Too many requests"
@@ -69,24 +199,53 @@
       "message": "The server responded successfully, but the data was not in the expected format.",
       "title": "Could not display data"
     },
+    "share_rate_limited": {
+      "message": "You have created many share links in a short time. Please wait and try again.",
+      "title": "Too many share links"
+    },
     "sisu_resource_not_found": {
       "message": "Unable to find resources from Sisu.",
       "title": "Resources not found"
+    },
+    "stale_version": {
+      "message": "This content was updated after it was opened.",
+      "title": "Outdated version"
+    },
+    "teacher_reviewed_exercises_in_points_course": {
+      "message": "This course needs points to open chapters, so its exercises can't be reviewed by the teacher after locking. Those answers would get points only after the review, so students could not reach the requirement. Turn off review after locking in these exercises: {{exercises}}.",
+      "title": "Exercises can't be reviewed after locking"
     },
     "unauthorized": {
       "message": "Please sign in and try again.",
       "title": "Unauthorized"
     },
+    "unknown_upload": {
+      "message": "Uploaded file was not uploaded for this exercise by you.",
+      "title": "Unknown upload"
+    },
+    "upload_expired": {
+      "message": "Uploaded file is no longer available; upload it again.",
+      "title": "Upload expired"
+    },
     "validation_error": {
       "message": "Please check your input and try again.",
       "title": "Invalid input"
     },
-    "validation_error_with_metadata": {
+    "validation_error_with_cms_anchor_block_id": {
       "message": "Please check the highlighted content and try again.",
       "title": "Invalid input"
+    },
+    "wrong_exercise_slide": {
+      "message": "This answer is for a different version of the exercise than the one you were given. Reload the page and try again.",
+      "title": "Wrong exercise version"
     }
   },
   "error-message-key-line": "Message key: {{messageKey}}",
+  "error-metadata": {
+    "default-module": "the default module",
+    "exercise-in-chapter": "\"{{name}}\" in chapter {{chapterNumber}} ({{chapterName}})",
+    "named-module": "\"{{name}}\""
+  },
   "error-multiple-errors-occurred": "Multiple errors occurred",
   "error-original-message": "Original message",
   "error-page-without-course": "Error: Page is not associated with any course",
@@ -115,6 +274,7 @@
   "errorNotice.code": "Code",
   "errorNotice.copyReport": "Copy error report",
   "errorNotice.detail": "Detail",
+  "errorNotice.message": "Message",
   "errorNotice.messageKey": "Message key",
   "errorNotice.method": "Method",
   "errorNotice.page": "Page",

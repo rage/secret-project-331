@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO exercise_answer_snapshot_files (\n    exercise_answer_snapshot_task_id,\n    file_upload_id,\n    order_number\n  )\nSELECT $1,\n  file_upload_id,\n  (ordinality - 1)::integer\nFROM UNNEST($2::uuid []) WITH ORDINALITY AS t(file_upload_id, ordinality)\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "de98d99d2ef68bdfc59a5fb52c52818810046145aec7d611bdd4edd10011282d"
+}

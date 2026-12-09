@@ -29,7 +29,7 @@ tokio-util = "0.7.20"
 # Utilities to work with `Stream` and `tokio`.
 tokio-stream.workspace = true
 # higher level HTTP client library
-reqwest = { version = "0.13.5", features = ["brotli", "gzip", "json", "http2", "rustls", "stream"] }
+reqwest.workspace = true
 # A generic serialization/deserialization framework
 serde = { version = "1.0.229", features = ["derive"] }
 # A JSON serialization file format
@@ -50,11 +50,13 @@ async-stream = "0.3.6"
 # Types and traits for working with bytes
 bytes = "1.12.1"
 # Azure Storage crate from the Azure SDK for Rust
-azure_storage = "0.21.0"
+azure_storage.workspace = true
 # Azure Blob Storage crate from the Azure SDK for Rust
-azure_storage_blobs = "0.21.0"
+azure_storage_blobs.workspace = true
 # Rust wrappers around Microsoft Azure REST APIs - Core crate
-azure_core = "0.21.0"
+azure_core.workspace = true
+# Async methods in traits, for the Azure SDK transport.
+async-trait.workspace = true
 # URL library for Rust, based on the WHATWG URL Standard
 url = "2.5.8"
 # A crate for safe and ergonomic pin-projection.

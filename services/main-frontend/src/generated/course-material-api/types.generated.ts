@@ -45,8 +45,59 @@ export type AnswerFile = {
  */
 export type AnswerKind = "json" | "file"
 
+/**
+ * A share link a student created, to a paste or to one of their submissions.
+ */
+export type AnswerShareLink = {
+  /**
+   * The URL to hand out.
+   */
+  paste_url: string
+  /**
+   * The token in the URL, which `DELETE /api/v0/main-frontend/shared-submissions/{token}` takes
+   * to remove the link.
+   */
+  share_id: string
+}
+
+export type ApiErrorIssue = {
+  code?: string | null
+  message: string
+  path?: string | null
+}
+
+/**
+ * Canonical API error envelope returned for controlled application errors.
+ */
+export type ApiErrorResponse = {
+  errors?: Array<ApiErrorIssue>
+  message: string
+  message_key: MessageKey
+  type: string
+}
+
 export type ChapterLockPreview = {
   has_unreturned_exercises: boolean
+  /**
+   * Whether the student has `points_required`; true when nothing is required.
+   */
+  meets_points_requirement: boolean
+  /**
+   * Answers in the chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  points_given: number
+  points_maximum: number
+  /**
+   * Points the student needs before they may mark the chapter done; `None` without a
+   * requirement.
+   */
+  points_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `points_required` is; `None` with it.
+   */
+  points_required_percentage?: number | null
   unreturned_exercises: Array<UnreturnedExercise>
   unreturned_exercises_count: number
 }
@@ -65,7 +116,127 @@ export type ChapterPointsBreakdown = {
   score_maximum: number
 }
 
+/**
+ * A student's progress in one chapter with exercises, with what the chapter asks of them.
+ */
+export type ChapterProgress = {
+  /**
+   * Exercises the student has submitted or completed.
+   */
+  attempted_exercises: number
+  /**
+   * Exercises the per-chapter completion requirement asks the student to attempt; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  attempted_required?: number | null
+  /**
+   * The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it.
+   */
+  attempted_required_percentage?: number | null
+  chapter_id: string
+  chapter_name: string
+  chapter_number: number
+  /**
+   * Whether the student meets this chapter's per-chapter completion requirement; true when it
+   * has none.
+   */
+  meets_requirement: boolean
+  /**
+   * Whether the student has the points `unlock_points_required` asks for; true when it is
+   * `None`.
+   */
+  meets_unlock_requirement: boolean
+  /**
+   * The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only
+   * when the course opens chapters by points.
+   */
+  opens_after_chapter_id?: string | null
+  /**
+   * When the chapter opens to students; `None` when it opens with the course.
+   */
+  opens_at?: string | null
+  /**
+   * Answers in this chapter whose points wait for other students' peer reviews or a
+   * teacher's grading.
+   */
+  pending_review_count: number
+  score_given: number
+  score_maximum: number
+  /**
+   * Points the module's per-chapter completion requirement asks of this chapter; `None` when
+   * the module counts overall or the chapter is exempt.
+   */
+  score_required?: number | null
+  /**
+   * The share of the chapter's points, 1–100, that `score_required` is; `None` with it.
+   */
+  score_required_percentage?: number | null
+  total_exercises: number
+  /**
+   * The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it.
+   */
+  unlock_points_percentage?: number | null
+  /**
+   * Points needed in this chapter to open the chapters after it, or to lock it; `None` when
+   * nothing is required. Unrelated to the completion requirement.
+   */
+  unlock_points_required?: number | null
+}
+
+/**
+ * How a student stands in a module's per-chapter completion requirements, counting chapters the
+ * student has not opened. All zero or empty unless the module counts requirements per chapter.
+ */
+export type ChapterRequirementCounts = {
+  /**
+   * Chapters with a requirement the student meets.
+   */
+  met: number
+  /**
+   * Chapters with a requirement.
+   */
+  total: number
+  /**
+   * Numbers of the chapters whose requirement the student does not meet yet, ascending.
+   */
+  unmet_chapter_numbers: Array<number>
+}
+
+/**
+ * Requirements every chapter with exercises must meet, as percentages of that chapter.
+ *
+ * Module-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or
+ * exercises are added; a per-chapter percentage stays contained to its chapter, so it is easier
+ * for the teacher to reason about.
+ */
+export type ChapterRequirements = {
+  /**
+   * 1–100.
+   */
+  exercises_attempted_percentage?: number | null
+  /**
+   * 1–100; chapters can override it with their completion override.
+   */
+  points_percentage?: number | null
+}
+
 export type ChapterStatus = "open" | "closed"
+
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export type ChapterUnlockConflict = {
+  chapter_name: string
+  chapter_number: number
+  exercise_id: string
+  exercise_name: string
+}
+
+/**
+ * How chapters open for students when `chapter_locking_enabled` is on.
+ */
+export type ChapterUnlockRule = "lock_previous" | "points_in_previous"
 
 export type ChapterWithStatus = {
   chapter_image_url?: string | null
@@ -446,6 +617,14 @@ export type CourseMaterialCourse = {
   ask_marketing_consent: boolean
   base_module_completion_requires_n_submodule_completions: number
   chapter_locking_enabled: boolean
+  /**
+   * Only meaningful when `chapter_locking_enabled` is on.
+   */
+  chapter_unlock_rule: ChapterUnlockRule
+  /**
+   * Whether each chapter opens by the student's points in the one before it.
+   */
+  chapters_open_by_points: boolean
   closed_additional_message?: string | null
   closed_at?: string | null
   closed_course_successor_id?: string | null
@@ -601,9 +780,14 @@ export type CourseModuleCompletion = {
   passed: boolean
   prerequisite_modules_completed: boolean
   /**
-   * Whether the push path owns this completion. See the column comment.
+   * Whether the push path owned this completion from the start. See the column comment, and
+   * [`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now.
    */
   register_credits_via_suotar: boolean
+  /**
+   * When the push path took over a completion from before it. See the column comment.
+   */
+  taken_over_at?: string | null
   updated_at: string
   user_id: string
 }
@@ -725,6 +909,10 @@ export type ExamEnrollmentData =
   | {
       can_enroll: boolean
       tag: "NotEnrolled"
+      /**
+       * Chapters where the student hasn't met the per-chapter requirements for taking the exam.
+       */
+      unmet_chapters: Array<UnmetChapter>
     }
   | {
       tag: "NotYetStarted"
@@ -952,6 +1140,92 @@ export type Message =
   | ChatbotConversationMessageToolOutput
   | ChatbotConversationMessageReasoning
 
+/**
+ * Stable reason for an API error. The server includes it as `message_key` in the canonical error response.
+ * Controllers use default keys from `error_type_and_default_message_key` for broad error types and can
+ * attach a more specific key with `with_message_key`. Clients can use the key for a localized error notice
+ * and error-specific behavior, independent of the human-readable message.
+ */
+export type MessageKey =
+  | "internal_error"
+  | "validation_error"
+  | "obsolete_client"
+  | "not_found"
+  | "rate_limited"
+  | "unauthorized"
+  | "forbidden"
+  | "oauth_error"
+  | "course_slug_already_taken"
+  | {
+      foreign_key_violation: {
+        constraint?: string | null
+        table?: string | null
+      }
+    }
+  | {
+      database_constraint: {
+        constraint: string
+      }
+    }
+  | {
+      validation_error_with_cms_anchor_block_id: {
+        block_id: string
+      }
+    }
+  | "not_enrolled"
+  | "deadline_passed"
+  | "out_of_tries"
+  | "upload_expired"
+  | "unknown_upload"
+  | "duplicate_upload"
+  | "paste_limit_reached"
+  | "paste_rate_limited"
+  | "share_rate_limited"
+  | "wrong_exercise_slide"
+  | "external_credit_target_moocfi_course_taken"
+  | "external_credit_target_course_code_taken"
+  | "external_credit_target_moocfi_course_fixed"
+  | "external_credit_target_code_prerequisite_tier_above"
+  | "external_credit_target_code_prerequisites_circular"
+  | "stale_version"
+  | "form_verification_failed"
+  | "course_drafting_failed"
+  | "authentication_required_for_exam_exercise"
+  | "response_validation_error"
+  | "invalid_course_code"
+  | "generic_sisu_error"
+  | "sisu_resource_not_found"
+  | "chapter_not_open_yet"
+  | "chapter_not_unlocked_yet"
+  | "chapter_completed_and_locked"
+  | "exercise_locked"
+  | "insufficient_scope"
+  | "no_access"
+  | "chapter_points_requirement_not_met"
+  | {
+      chapters_open_by_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      chapter_done_requires_points_with_teacher_reviewed_exercises: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      teacher_reviewed_exercises_in_points_course: {
+        exercises: Array<ChapterUnlockConflict>
+      }
+    }
+  | {
+      /**
+       * `None` names the default module.
+       */
+      modules_without_chapter_unlock_points_percentage: {
+        module_names: Array<string | null>
+      }
+    }
+
 export type MessageRole = "assistant" | "user" | "developer" | "system"
 
 export type NewCourseBackgroundQuestionAnswer = {
@@ -1176,6 +1450,28 @@ export type PrivacyLink = {
   url: string
 }
 
+export type PublicCourseInstanceMetadata = {
+  ends_at?: string | null
+  name?: string | null
+  starts_at?: string | null
+}
+
+/**
+ * The course fields behind the course page's search-engine metadata. Visible to anyone who can
+ * view the material, so it carries only what the page publishes and no internal fields.
+ */
+export type PublicCourseMetadata = {
+  audiences: Array<string>
+  course_code?: string | null
+  description?: string | null
+  ects_credits?: number | null
+  instances: Array<PublicCourseInstanceMetadata>
+  language_code: string
+  name: string
+  organization_name: string
+  prerequisites: Array<string>
+}
+
 /**
  * A review as its receiver sees it: without the reviewer's identity, which peer review keeps
  * anonymous.
@@ -1333,6 +1629,14 @@ export type TermUpdate = {
  */
 export type ToolKind = "function" | "azure_ai_search" | "client_tool"
 
+/**
+ * A chapter whose per-chapter completion requirements the student hasn't met yet.
+ */
+export type UnmetChapter = {
+  chapter_number: number
+  name: string
+}
+
 export type UnreturnedExercise = {
   id: string
   name: string
@@ -1344,6 +1648,10 @@ export type UserChapterLockingStatus = {
   created_at: string
   deleted_at?: string | null
   id: string
+  /**
+   * Set when a teacher closed the chapter; automatic unlocking by points skips such rows.
+   */
+  locked_by_teacher: boolean
   status: ChapterLockingStatus
   updated_at: string
   user_id: string
@@ -1377,6 +1685,13 @@ export type UserCourseInstanceChapterProgress = {
 export type UserCourseProgress = {
   attempted_exercises?: number | null
   attempted_exercises_required?: number | null
+  chapter_requirement_counts: ChapterRequirementCounts
+  /**
+   * The module's chapters with exercises, in chapter order, including those the student has not
+   * opened. Without the chapters whose `opens_at` is in the future when only open chapters were
+   * asked for, though the counts above still include them.
+   */
+  chapters: Array<ChapterProgress>
   completion_attained: boolean
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
@@ -1391,6 +1706,7 @@ export type UserCourseProgress = {
    * When true, the thresholds only qualify the user to sit an exam that completion also needs.
    */
   exam_passed: boolean
+  per_chapter?: ChapterRequirements | null
   /**
    * Helper field to indicate if the user meets all the requirements for passing
    * and is now ready to answer the ending questionnaire, if not answered yet.
@@ -2484,6 +2800,28 @@ export type GetCourseMaterialLanguageVersionNavigationInfosResponses = {
 export type GetCourseMaterialLanguageVersionNavigationInfosResponse =
   GetCourseMaterialLanguageVersionNavigationInfosResponses[keyof GetCourseMaterialLanguageVersionNavigationInfosResponses]
 
+export type GetCourseMaterialCourseMetadataData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/courses/{course_id}/metadata"
+}
+
+export type GetCourseMaterialCourseMetadataResponses = {
+  /**
+   * Public course metadata
+   */
+  200: PublicCourseMetadata
+}
+
+export type GetCourseMaterialCourseMetadataResponse =
+  GetCourseMaterialCourseMetadataResponses[keyof GetCourseMaterialCourseMetadataResponses]
+
 export type GetCourseMaterialCoursePagesData = {
   body?: never
   path: {
@@ -3099,6 +3437,52 @@ export type PostFlagAnswerInPeerReviewResponses = {
 export type PostFlagAnswerInPeerReviewResponse =
   PostFlagAnswerInPeerReviewResponses[keyof PostFlagAnswerInPeerReviewResponses]
 
+export type PostAnswerPasteData = {
+  body: StudentExerciseSlideSubmission
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/exercises/{exercise_id}/pastes"
+}
+
+export type PostAnswerPasteErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The course material or the exercise's chapter is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise, or it belongs to an exam
+   */
+  404: ApiErrorResponse
+  /**
+   * The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)
+   */
+  422: ApiErrorResponse
+  /**
+   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`
+   */
+  429: ApiErrorResponse
+}
+
+export type PostAnswerPasteError = PostAnswerPasteErrors[keyof PostAnswerPasteErrors]
+
+export type PostAnswerPasteResponses = {
+  /**
+   * Link to the paste
+   */
+  200: AnswerShareLink
+}
+
+export type PostAnswerPasteResponse = PostAnswerPasteResponses[keyof PostAnswerPasteResponses]
+
 export type PostPeerOrSelfReviewSubmissionData = {
   body: CourseMaterialPeerOrSelfReviewSubmission
   path: {
@@ -3185,6 +3569,57 @@ export type PostSubmissionResponses = {
 }
 
 export type PostSubmissionResponse = PostSubmissionResponses[keyof PostSubmissionResponses]
+
+export type PostSubmissionShareData = {
+  body?: never
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+    /**
+     * The student's slide submission
+     */
+    exercise_slide_submission_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/exercises/{exercise_id}/submissions/{exercise_slide_submission_id}/share"
+}
+
+export type PostSubmissionShareErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The course material or the exercise's chapter is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * No such exercise, it belongs to an exam, or the submission is not the user's submission of it
+   */
+  404: ApiErrorResponse
+  /**
+   * The user never enrolled on the course (message_key `not_enrolled`)
+   */
+  422: ApiErrorResponse
+  /**
+   * The user has created too many share links recently (`share_rate_limited`), with `Retry-After`
+   */
+  429: ApiErrorResponse
+}
+
+export type PostSubmissionShareError = PostSubmissionShareErrors[keyof PostSubmissionShareErrors]
+
+export type PostSubmissionShareResponses = {
+  /**
+   * Link to the submission
+   */
+  200: AnswerShareLink
+}
+
+export type PostSubmissionShareResponse =
+  PostSubmissionShareResponses[keyof PostSubmissionShareResponses]
 
 export type GetCourseMaterialMentimeterOembedData = {
   body?: never

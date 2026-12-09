@@ -13,6 +13,7 @@ import type {
 } from "@/generated/api/types.generated"
 import type { TableColumn } from "@/shared-module/components"
 import { Badge, Disclosure, Link, RelativeTime, Table } from "@/shared-module/components"
+import { formatPercent } from "@/utils/percent"
 
 import {
   ALIGN_END,
@@ -36,7 +37,6 @@ import {
 } from "../styles"
 import { listingErrorLabel, suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { courseCodeHref } from "./adminLinks"
-import { formatPercent } from "./percent"
 
 /** Suotar calls per endpoint per day: the pacing's own cost. */
 const DailyCostsTable: React.FC<{ rows: SuotarEndpointDailyCost[] }> = ({ rows }) => {

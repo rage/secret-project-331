@@ -26,6 +26,7 @@ import type {
   PostLanguageVersionProblemDismissalData,
 } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
 
 const POST = "POST" as const
@@ -34,22 +35,16 @@ const DELETE = "DELETE" as const
 /** Which cached queries a language version mutation makes stale. */
 type InvalidationScope = "all" | "report" | "none"
 
-/** `_id` of a generated query key, e.g. "getLanguageVersionReport". */
-function queryId(query: Query): unknown {
-  const [key] = query.queryKey
-  return typeof key === "object" && key !== null && "_id" in key ? key._id : undefined
-}
-
 const SCOPE_PREDICATE: Record<Exclude<InvalidationScope, "none">, (query: Query) => boolean> = {
   // Links, joins and splits change every course of the group, so no course id narrows this down.
   all: (query) => {
-    const id = queryId(query)
+    const id = generatedQueryId(query)
     return (
       typeof id === "string" &&
       (id.startsWith("getLanguageVersion") || id === "getCourseLanguageVersions")
     )
   },
-  report: (query) => queryId(query) === "getLanguageVersionReport",
+  report: (query) => generatedQueryId(query) === "getLanguageVersionReport",
 }
 
 /** Refetches everything that a link, join or split can change, in every course. */

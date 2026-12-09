@@ -29,7 +29,6 @@ import ExternalCreditTargetActions from "@/components/credit-registration/admin/
 import ExternalCreditTargetDialog from "@/components/credit-registration/admin/ExternalCreditTargetDialog"
 import FacetChip from "@/components/credit-registration/admin/FacetChip"
 import { moduleSubtitleParts } from "@/components/credit-registration/admin/moduleSubtitle"
-import { formatPercent } from "@/components/credit-registration/admin/percent"
 import { registrationsListHref } from "@/components/credit-registration/admin/registrationsListUrl"
 import {
   FAILED_STEPS,
@@ -83,6 +82,7 @@ import {
   StatTileList,
   Table,
 } from "@/shared-module/components"
+import { formatPercent } from "@/utils/percent"
 
 /** Steps still on their way: neither finished nor counted under Failed. */
 const IN_PROGRESS_STEPS: readonly TimelineStep[] = TIMELINE_STEPS.filter(

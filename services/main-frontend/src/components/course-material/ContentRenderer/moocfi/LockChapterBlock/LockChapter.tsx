@@ -1,16 +1,16 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue, useSetAtom } from "jotai"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  getCourseMaterialChapterLockPreview,
-  lockCourseMaterialChapter,
-} from "@/generated/course-material-api/sdk.generated"
+import { describeLockRequirement } from "@/components/course-progress/chapterOpeningText"
+import { getCourseMaterialChapterLockPreviewOptions } from "@/generated/course-material-api/@tanstack/react-query.generated"
+import { lockCourseMaterialChapter } from "@/generated/course-material-api/sdk.generated"
+import { useChapterLockMessage } from "@/hooks/course-material/useChapterLockMessage"
 import {
   refetchUserChapterLocks,
   useUserChapterLocks,
@@ -21,6 +21,7 @@ import { courseMaterialAtom } from "@/state/course-material"
 import { refetchViewAtom } from "@/state/course-material/selectors"
 
 import type { BlockRendererProps } from "../.."
+import ChapterOpeningStatus from "./ChapterOpeningStatus"
 import LockAnimation from "./LockAnimation"
 import LockChapterLoadingView from "./LockChapterLoadingView"
 import LockChapterLockedView from "./LockChapterLockedView"
@@ -38,7 +39,7 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
   const queryClient = useQueryClient()
   const triggerRefetch = useSetAtom(refetchViewAtom)
   const { confirm } = useDialog()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   // oxlint-disable-next-line i18next/no-literal-string
   const [lockState, setLockState] = useState<LockState>("idle")
   const [showAnimation, setShowAnimation] = useState(false)
@@ -50,6 +51,15 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
   const getUserLocks = useUserChapterLocks(courseId)
 
   const course = courseMaterialState.course
+  const opensByPoints = course?.chapters_open_by_points === true
+  const lockMessage = useChapterLockMessage(chapterId)
+  const getLockPreview = useQuery({
+    ...getCourseMaterialChapterLockPreviewOptions({ path: { chapter_id: chapterId } }),
+    enabled:
+      course?.chapter_locking_enabled === true &&
+      !opensByPoints &&
+      getUserLocks.data?.find((status) => status.chapter_id === chapterId)?.status === "unlocked",
+  })
 
   const lockMutation = useMutation({
     mutationFn: () =>
@@ -69,16 +79,17 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
   if (!course?.chapter_locking_enabled) {
     return null
   }
+  if (opensByPoints) {
+    return <ChapterOpeningStatus chapterId={chapterId} />
+  }
 
   const handleLock = async () => {
     setPreviewError(null)
     setIsLoadingPreview(true)
     try {
-      const preview = await getCourseMaterialChapterLockPreview({
-        path: {
-          chapter_id: chapterId,
-        },
-      })
+      const preview = await queryClient.fetchQuery(
+        getCourseMaterialChapterLockPreviewOptions({ path: { chapter_id: chapterId } }),
+      )
       setIsLoadingPreview(false)
 
       let message: React.ReactNode = (
@@ -156,6 +167,22 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
               </ul>
             </div>
           </div>
+        )
+      }
+
+      if (preview.pending_review_count > 0) {
+        message = (
+          <>
+            {message}
+            <p
+              className={css`
+                margin: 1rem 0 0 0;
+                color: ${baseTheme.colors.gray[700]};
+              `}
+            >
+              {t("chapter-pending-reviews", { count: preview.pending_review_count })}
+            </p>
+          </>
         )
       }
 
@@ -262,7 +289,7 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
                 color: ${baseTheme.colors.gray[600]};
               `}
             >
-              {t("chapter-locked-complete-previous")}
+              {lockMessage?.text ?? t("chapter-locked-complete-previous")}
             </p>
           </div>
         </div>
@@ -270,6 +297,12 @@ const LockChapter: React.FC<LockChapterProps> = ({ chapterId, blockProps }) => {
         <LockChapterLoadingView />
       ) : (
         <LockChapterUnlockedView
+          requirement={
+            getLockPreview.data
+              ? describeLockRequirement(getLockPreview.data, t, i18n.language)
+              : null
+          }
+          pendingReviewCount={getLockPreview.data?.pending_review_count ?? 0}
           onLock={handleLock}
           isLocking={lockMutation.isPending}
           isLoadingPreview={isLoadingPreview}

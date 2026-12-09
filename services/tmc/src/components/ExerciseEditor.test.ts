@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { RepositoryExercise } from "@/util/exerciseServiceApi"
 
-import { exercisePlugin, groupByPart } from "./ExerciseEditor"
+import { defaultAnswerType, exercisePlugin, groupByPart } from "./ExerciseEditor"
 
 const exercise = (part: string, name: string): RepositoryExercise => ({
   id: `${part}/${name}`,
@@ -44,5 +44,20 @@ describe("exercisePlugin", () => {
     )
     expect(exercisePlugin({ ...exercise("p", "e"), details: null })).toBeNull()
     expect(exercisePlugin(exercise("p", "e"))).toBeNull()
+  })
+})
+
+describe("defaultAnswerType", () => {
+  it("solves a Python exercise in the browser", () => {
+    expect(defaultAnswerType({ ...exercise("p", "e"), details: { plugin: "python3" } })).toBe(
+      "browser",
+    )
+  })
+
+  it("solves other exercises, and ones whose plugin is unknown, in Visual Studio Code", () => {
+    expect(defaultAnswerType({ ...exercise("p", "e"), details: { plugin: "java-maven" } })).toBe(
+      "editor",
+    )
+    expect(defaultAnswerType(exercise("p", "e"))).toBe("editor")
   })
 })

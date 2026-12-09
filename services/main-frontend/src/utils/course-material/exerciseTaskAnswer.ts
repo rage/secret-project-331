@@ -10,6 +10,7 @@ export interface CapturedExerciseTaskAnswer {
   /** Host file ids; present makes the answer file-typed. */
   files?: string[]
   validityMessages?: string[]
+  submittedElsewhere?: boolean
 }
 
 /** The submit body for one exercise task. An uncaptured task submits an empty JSON answer. */

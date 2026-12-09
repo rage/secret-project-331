@@ -182,6 +182,7 @@ const renderPerChapter = (
 ) =>
   render(
     <CourseProgress
+      courseId={courseId}
       userCourseProgress={[moduleProgress(perChapterModule())]}
       courseInstanceLocation={location}
       lockAvailabilityOf={(chapterId) =>
@@ -289,6 +290,7 @@ describe("CourseProgress in a per-chapter module", () => {
     }))
     render(
       <CourseProgress
+        courseId={courseId}
         userCourseProgress={[moduleProgress({ ...perChapterModule(), chapters })]}
         courseInstanceLocation={location}
       />,
@@ -318,6 +320,7 @@ describe("CourseProgress in a per-chapter module", () => {
     )
     render(
       <CourseProgress
+        courseId={courseId}
         userCourseProgress={[moduleProgress({ ...base, chapters })]}
         courseInstanceLocation={location}
         lockAvailabilityOf={() => "open"}

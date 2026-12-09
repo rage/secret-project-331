@@ -409,7 +409,6 @@ mod tests {
             meets_unlock_requirement: true,
             opens_after_chapter_id: None,
             pending_review_count: 0,
-            ..Default::default()
         };
         let progress = UserCourseProgress {
             course_module_id: Uuid::nil(),
@@ -794,8 +793,6 @@ Instructions for describing the output: [instructions]Describe this information 
 Instructions for describing the output: [instructions]Describe this information in a short, clear way with no or minimal bullet points. Only give information that is relevant to the user's question. Encourage the user to ask further questions if needed.[/instructions]".to_string();
 
         assert_eq!(output, expected_output);
-
-        //assert_eq!(output, expected_output);
     }
 
     #[test]
@@ -827,8 +824,6 @@ Instructions for describing the output: [instructions]Describe this information 
 Instructions for describing the output: [instructions]Describe this information in a short, clear way with no or minimal bullet points. Only give information that is relevant to the user's question. Encourage the user to ask further questions if needed.[/instructions]".to_string();
 
         assert_eq!(output, expected_output);
-
-        //assert_eq!(output, expected_output);
     }
 
     #[test]
@@ -860,7 +855,5 @@ Instructions for describing the output: [instructions]Describe this information 
 Instructions for describing the output: [instructions]Describe this information in a short, clear way with no or minimal bullet points. Only give information that is relevant to the user's question. Encourage the user to ask further questions if needed.[/instructions]".to_string();
 
         assert_eq!(output, expected_output);
-
-        //assert_eq!(output, expected_output);
     }
 }

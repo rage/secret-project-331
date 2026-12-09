@@ -190,7 +190,7 @@ pub struct UserCourseProgress {
     /// The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
     /// the user to take the exam that completion also needs.
     pub completion_method: CompletionMethod,
-    /// When true, the thresholds only qualify the user to sit an exam that completion also needs.
+    /// Only applies when the completion method requires an exam.
     pub exam_passed: bool,
     pub requires_ending_questionnaire: bool,
     pub ending_questionnaire_answered: bool,

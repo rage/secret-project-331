@@ -6,15 +6,15 @@ CREATE TABLE teacher_newsletter_items (
   course_id UUID NOT NULL REFERENCES courses(id),
   period_start TIMESTAMP WITH TIME ZONE NOT NULL,
   period_end TIMESTAMP WITH TIME ZONE NOT NULL,
-  returned_exercises_count BIGINT NOT NULL,
-  completed_course_count BIGINT NOT NULL,
-  started_course_count BIGINT NOT NULL,
-  flagged_cheaters_count_period BIGINT NOT NULL,
-  flagged_cheaters_count_total BIGINT NOT NULL,
-  unread_feedback_count_period BIGINT NOT NULL,
-  unread_feedback_count_total BIGINT NOT NULL,
-  proposal_count_period BIGINT NOT NULL,
-  proposal_count_total BIGINT NOT NULL
+  exercise_submitters_count_period INTEGER NOT NULL,
+  completed_course_count_period INTEGER NOT NULL,
+  started_course_count_period INTEGER NOT NULL,
+  flagged_cheaters_count_period INTEGER NOT NULL,
+  flagged_cheaters_count_total INTEGER NOT NULL,
+  unread_feedback_count_period INTEGER NOT NULL,
+  unread_feedback_count_total INTEGER NOT NULL,
+  proposal_count_period INTEGER NOT NULL,
+  proposal_count_total INTEGER NOT NULL
 );
 
 CREATE UNIQUE INDEX teacher_newsletter_items_course_period_uniqueness ON teacher_newsletter_items (course_id, period_start, period_end, deleted_at) NULLS NOT DISTINCT;
@@ -22,7 +22,7 @@ CREATE UNIQUE INDEX teacher_newsletter_items_course_period_uniqueness ON teacher
 CREATE TRIGGER set_timestamp BEFORE
 UPDATE ON teacher_newsletter_items FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
 
-COMMENT ON TABLE teacher_newsletter_items IS 'A teacher newsletter item contains stats calculated for a course for a defined period alongside total counts for some stats. A complete teacher newsletter is made up of individual teacher newsletter items.';
+COMMENT ON TABLE teacher_newsletter_items IS 'A teacher newsletter item contains course statistics for a set time period, alongside all-time totals for certain stats. A complete teacher newsletter is made up of individual teacher newsletter items.';
 COMMENT ON COLUMN teacher_newsletter_items.id IS 'A unique, stable identifier for the record.';
 COMMENT ON COLUMN teacher_newsletter_items.created_at IS 'Timestamp when the record was created.';
 COMMENT ON COLUMN teacher_newsletter_items.updated_at IS 'Timestamp when the record was last updated. The field is updated automatically by the set_timestamp trigger.';
@@ -30,15 +30,15 @@ COMMENT ON COLUMN teacher_newsletter_items.deleted_at IS 'Timestamp when the rec
 COMMENT ON COLUMN teacher_newsletter_items.course_id IS 'The course whose information the newsletter item holds.';
 COMMENT ON COLUMN teacher_newsletter_items.period_start IS 'Start date of the period covered by the newsletter item.';
 COMMENT ON COLUMN teacher_newsletter_items.period_end IS 'End date of the period covered by the newsletter item.';
-COMMENT ON COLUMN teacher_newsletter_items.returned_exercises_count IS 'Count of unique users who returned at least one exercise in the defined period.';
-COMMENT ON COLUMN teacher_newsletter_items.completed_course_count IS 'Count of unique users who completed the course in the defined period.';
-COMMENT ON COLUMN teacher_newsletter_items.started_course_count IS 'Count of unique users who started the course in the defined period.';
-COMMENT ON COLUMN teacher_newsletter_items.flagged_cheaters_count_period IS 'Count of suspected cheaters in a flagged review state in the defined period.';
-COMMENT ON COLUMN teacher_newsletter_items.flagged_cheaters_count_total IS 'Total count of the suspected cheaters in a flagged review state.';
-COMMENT ON COLUMN teacher_newsletter_items.unread_feedback_count_period IS 'Count of unread feedback in the defined period';
-COMMENT ON COLUMN teacher_newsletter_items.unread_feedback_count_total IS 'Total count of unread feedback.';
-COMMENT ON COLUMN teacher_newsletter_items.proposal_count_period IS 'Count of proposed changes to course material in the defined period.';
-COMMENT ON COLUMN teacher_newsletter_items.proposal_count_total IS 'Total count of proposed changes to course material.';
+COMMENT ON COLUMN teacher_newsletter_items.exercise_submitters_count_period IS 'Count of unique users who returned at least one exercise in the defined period. A student with contributions to the stat across different modules is counted only once.';
+COMMENT ON COLUMN teacher_newsletter_items.completed_course_count_period IS 'Count of unique users who completed the course in the defined period. A student with contributions to the stat across different modules is counted only once.';
+COMMENT ON COLUMN teacher_newsletter_items.started_course_count_period IS 'Count of unique users who started the course in the defined period. A student with contributions to the stat across different modules is counted only once.';
+COMMENT ON COLUMN teacher_newsletter_items.flagged_cheaters_count_period IS 'Count of suspected cheaters in a flagged review state in the defined period. A student with contributions to the stat across different modules has all of them counted.';
+COMMENT ON COLUMN teacher_newsletter_items.flagged_cheaters_count_total IS 'Total count of the suspected cheaters in a flagged review state. A student with contributions to the stat across different modules has all of them counted.';
+COMMENT ON COLUMN teacher_newsletter_items.unread_feedback_count_period IS 'Count of unread feedback in the defined period.A student with contributions to the stat across different modules has all of them counted.';
+COMMENT ON COLUMN teacher_newsletter_items.unread_feedback_count_total IS 'Total count of unread feedback. A student with contributions to the stat across different modules has all of them counted.';
+COMMENT ON COLUMN teacher_newsletter_items.proposal_count_period IS 'Count of proposed changes to course material in the defined period. A student with contributions to the stat across different modules has all of them counted.';
+COMMENT ON COLUMN teacher_newsletter_items.proposal_count_total IS 'Total count of proposed changes to course material. A student with contributions to the stat across different modules has all of them counted.';
 
 CREATE TABLE teacher_newsletter_subscriptions (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,

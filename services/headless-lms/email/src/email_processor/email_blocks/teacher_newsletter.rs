@@ -22,8 +22,8 @@ impl TeacherNewsletterEmailBlock {
     fn section_block(
         &self,
         format: &EmailBlockFormat,
-        count_total: i64,
-        count_period: i64,
+        count_total: i32,
+        count_period: i32,
         title: &str,
         label: &str,
         link: String,
@@ -64,7 +64,7 @@ impl TeacherNewsletterEmailBlock {
         }
     }
 
-    fn stats_block(&self, format: &EmailBlockFormat, count: i64, label: &str) -> String {
+    fn stats_block(&self, format: &EmailBlockFormat, count: i32, label: &str) -> String {
         match format {
             EmailBlockFormat::Html => {
                 format!(
@@ -123,19 +123,19 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
 
             let returned = self.stats_block(
                 &EmailBlockFormat::Html,
-                item.returned_exercises_count,
+                item.exercise_submitters_count_period,
                 "Students returned exercises",
             );
 
             let completed = self.stats_block(
                 &EmailBlockFormat::Html,
-                item.completed_course_count,
+                item.completed_course_count_period,
                 "Students completed course",
             );
 
             let started = self.stats_block(
                 &EmailBlockFormat::Html,
-                item.started_course_count,
+                item.started_course_count_period,
                 "Students started course",
             );
 
@@ -197,19 +197,19 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
 
             let returned = self.stats_block(
                 &EmailBlockFormat::Text,
-                item.returned_exercises_count,
+                item.exercise_submitters_count_period,
                 "Students returned exercises",
             );
 
             let completed = self.stats_block(
                 &EmailBlockFormat::Text,
-                item.completed_course_count,
+                item.completed_course_count_period,
                 "Students completed course",
             );
 
             let started = self.stats_block(
                 &EmailBlockFormat::Text,
-                item.started_course_count,
+                item.started_course_count_period,
                 "Students started course",
             );
 

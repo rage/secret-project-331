@@ -116,32 +116,37 @@ async fn create_newsletter_items(
     let period_start_str = period_start.format("%Y-%m-%d").to_string();
     let period_end_str = period_end.format("%Y-%m-%d").to_string();
     for course in courses {
-        let returned_exercises_count = get_total_users_returned_exercises_custom_time_period(
+        let exercise_submitters_count_period: i32 =
+            get_total_users_returned_exercises_custom_time_period(
+                conn,
+                course.id,
+                &period_start_str,
+                &period_end_str,
+            )
+            .await?
+            .count
+            .try_into()?;
+        let completed_course_count_period: i32 =
+            get_total_users_completed_course_custom_time_period(
+                conn,
+                course.id,
+                &period_start_str,
+                &period_end_str,
+            )
+            .await?
+            .count
+            .try_into()?;
+        let started_course_count_period: i32 = get_total_users_started_course_custom_time_period(
             conn,
             course.id,
             &period_start_str,
             &period_end_str,
         )
         .await?
-        .count;
-        let completed_course_count = get_total_users_completed_course_custom_time_period(
-            conn,
-            course.id,
-            &period_start_str,
-            &period_end_str,
-        )
-        .await?
-        .count;
-        let started_course_count = get_total_users_started_course_custom_time_period(
-            conn,
-            course.id,
-            &period_start_str,
-            &period_end_str,
-        )
-        .await?
-        .count;
+        .count
+        .try_into()?;
 
-        let flagged_cheaters_count_period =
+        let flagged_cheaters_count_period: i32 =
             models::suspected_cheaters::get_count_in_course_by_status_custom_time_period(
                 conn,
                 course.id,
@@ -149,16 +154,18 @@ async fn create_newsletter_items(
                 &period_start_str,
                 &period_end_str,
             )
-            .await?;
-        let flagged_cheaters_count_total =
+            .await?
+            .try_into()?;
+        let flagged_cheaters_count_total: i32 =
             models::suspected_cheaters::get_count_in_course_by_status(
                 conn,
                 course.id,
                 models::suspected_cheaters::SuspectedCheaterStatus::Flagged,
             )
-            .await?;
+            .await?
+            .try_into()?;
 
-        let unread_feedback_count_period =
+        let unread_feedback_count_period: i32 =
             models::feedback::get_feedback_count_for_course_custom_time_period(
                 conn,
                 course.id,
@@ -166,13 +173,15 @@ async fn create_newsletter_items(
                 &period_end_str,
             )
             .await?
-            .unread;
-        let unread_feedback_count_total =
+            .unread
+            .try_into()?;
+        let unread_feedback_count_total: i32 =
             models::feedback::get_feedback_count_for_course(conn, course.id)
                 .await?
-                .unread;
+                .unread
+                .try_into()?;
 
-        let proposal_count_period =
+        let proposal_count_period: i32 =
             models::proposed_page_edits::get_proposal_count_for_course_custom_time_period(
                 conn,
                 course.id,
@@ -180,22 +189,24 @@ async fn create_newsletter_items(
                 &period_end_str,
             )
             .await?
-            .pending;
-        let proposal_count_total =
+            .pending
+            .try_into()?;
+        let proposal_count_total: i32 =
             models::proposed_page_edits::get_proposal_count_for_course(conn, course.id)
                 .await?
-                .pending;
+                .pending
+                .try_into()?;
 
         let course_stats = CourseStats {
-            returned_exercises_count,
-            completed_course_count,
-            started_course_count,
+            exercise_submitters_count_period,
+            completed_course_count_period,
+            started_course_count_period,
             flagged_cheaters_count_period,
             flagged_cheaters_count_total,
-            unread_feedback_count_period: i64::from(unread_feedback_count_period),
-            unread_feedback_count_total: i64::from(unread_feedback_count_total),
-            proposal_count_period: i64::from(proposal_count_period),
-            proposal_count_total: i64::from(proposal_count_total),
+            unread_feedback_count_period,
+            unread_feedback_count_total,
+            proposal_count_period,
+            proposal_count_total,
         };
 
         create_newsletter_item(conn, course.id, period_start, period_end, course_stats).await?;

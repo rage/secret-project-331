@@ -82,41 +82,41 @@
       },
       {
         "ordinal": 7,
-        "name": "returned_exercises_count",
-        "type_info": "Int8",
+        "name": "exercise_submitters_count_period",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
-            "name": "returned_exercises_count"
+            "name": "exercise_submitters_count_period"
           }
         }
       },
       {
         "ordinal": 8,
-        "name": "completed_course_count",
-        "type_info": "Int8",
+        "name": "completed_course_count_period",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
-            "name": "completed_course_count"
+            "name": "completed_course_count_period"
           }
         }
       },
       {
         "ordinal": 9,
-        "name": "started_course_count",
-        "type_info": "Int8",
+        "name": "started_course_count_period",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
-            "name": "started_course_count"
+            "name": "started_course_count_period"
           }
         }
       },
       {
         "ordinal": 10,
         "name": "flagged_cheaters_count_period",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
@@ -127,7 +127,7 @@
       {
         "ordinal": 11,
         "name": "flagged_cheaters_count_total",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
@@ -138,7 +138,7 @@
       {
         "ordinal": 12,
         "name": "unread_feedback_count_period",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
@@ -149,7 +149,7 @@
       {
         "ordinal": 13,
         "name": "unread_feedback_count_total",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
@@ -160,7 +160,7 @@
       {
         "ordinal": 14,
         "name": "proposal_count_period",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",
@@ -171,7 +171,7 @@
       {
         "ordinal": 15,
         "name": "proposal_count_total",
-        "type_info": "Int8",
+        "type_info": "Int4",
         "origin": {
           "Table": {
             "table": "teacher_newsletter_items",

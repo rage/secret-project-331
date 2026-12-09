@@ -112,16 +112,13 @@ async fn create_newsletter_items(
     period_start: DateTime<Utc>,
     period_end: DateTime<Utc>,
 ) -> anyhow::Result<()> {
-    // DECIDE WHAT TO DO WITH THESE
-    let period_start_str = period_start.format("%Y-%m-%d").to_string();
-    let period_end_str = period_end.format("%Y-%m-%d").to_string();
     for course in courses {
         let exercise_submitters_count_period: i32 =
             get_total_users_returned_exercises_custom_time_period(
                 conn,
                 course.id,
-                &period_start_str,
-                &period_end_str,
+                period_start,
+                period_end,
             )
             .await?
             .count
@@ -130,8 +127,8 @@ async fn create_newsletter_items(
             get_total_users_completed_course_custom_time_period(
                 conn,
                 course.id,
-                &period_start_str,
-                &period_end_str,
+                period_start,
+                period_end,
             )
             .await?
             .count
@@ -139,8 +136,8 @@ async fn create_newsletter_items(
         let started_course_count_period: i32 = get_total_users_started_course_custom_time_period(
             conn,
             course.id,
-            &period_start_str,
-            &period_end_str,
+            period_start,
+            period_end,
         )
         .await?
         .count
@@ -151,8 +148,8 @@ async fn create_newsletter_items(
                 conn,
                 course.id,
                 models::suspected_cheaters::SuspectedCheaterStatus::Flagged,
-                &period_start_str,
-                &period_end_str,
+                period_start,
+                period_end,
             )
             .await?
             .try_into()?;
@@ -169,8 +166,8 @@ async fn create_newsletter_items(
             models::feedback::get_feedback_count_for_course_custom_time_period(
                 conn,
                 course.id,
-                &period_start_str,
-                &period_end_str,
+                period_start,
+                period_end,
             )
             .await?
             .unread
@@ -185,8 +182,8 @@ async fn create_newsletter_items(
             models::proposed_page_edits::get_proposal_count_for_course_custom_time_period(
                 conn,
                 course.id,
-                &period_start_str,
-                &period_end_str,
+                period_start,
+                period_end,
             )
             .await?
             .pending

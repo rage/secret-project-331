@@ -338,17 +338,9 @@ GROUP BY category_id
 pub async fn get_feedback_count_for_course_custom_time_period(
     conn: &mut PgConnection,
     course_id: Uuid,
-    start_date: &str,
-    end_date: &str,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
 ) -> ModelResult<FeedbackCount> {
-    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
-        .map_err(|e| model_err!(InvalidRequest, format!("Invalid start date: {}", e)))?
-        .with_timezone(&Utc);
-
-    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
-        .map_err(|e| model_err!(InvalidRequest, format!("Invalid end date: {}", e)))?
-        .with_timezone(&Utc);
-
     let res_categories = sqlx::query!(
         r#"
 SELECT COUNT(*) filter (
@@ -366,8 +358,8 @@ WHERE course_id = $1
 GROUP BY category_id
         "#,
         course_id,
-        start_dt,
-        end_dt,
+        start_date,
+        end_date,
     )
     .fetch_all(&mut *conn)
     .await?;

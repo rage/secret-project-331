@@ -138,6 +138,7 @@ test.describe("Peer review followed by self review works", () => {
       await student2Page.getByRole("heading", { name: "Peer review instructions" }).waitFor()
       await student2Page.getByText("Here's what you will do: x.").waitFor()
       await student2Page.getByRole("heading", { name: "Answer submitted by another" }).waitFor()
+      await waitForExerciseServiceIframeToBeStable(student2Page, "quizzes", 1)
       await student2Page
         .getByRole("textbox", { name: "The answer was hard to read" })
         .fill("Best answer of our generation!")
@@ -200,6 +201,7 @@ test.describe("Peer review followed by self review works", () => {
     await test.step(`Student 1 reviews student 3's answer`, async () => {
       await refreshUntilPeerReviewCandidate(student1Page, "0 / 2")
       await student1Page.getByRole("heading", { name: "Answer submitted by another" }).waitFor()
+      await waitForExerciseServiceIframeToBeStable(student1Page, "quizzes", 1)
       await student1Page
         .getByRole("textbox", { name: "The answer was hard to read" })
         .fill("Good point. I agree with you.")

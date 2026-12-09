@@ -37,14 +37,15 @@ const NO_CONVERSATION_QUERY_KEY = "courseDesignerAssistantNoConversation"
 /**
  * The course design assistant API for one plan, for `ChatbotChat`. The main-frontend API
  * declares the same conversation types as the course material API; this is where one is used as
- * the other.
+ * the other. Until `isEnabled`, the conversation queries do not run.
  */
-const coursePlanAssistantEndpoints = (planId: string): ChatbotEndpoints => ({
+const coursePlanAssistantEndpoints = (planId: string, isEnabled: boolean): ChatbotEndpoints => ({
   clientToolRegistry: { ...BASE_CLIENT_TOOL_REGISTRY, ...COURSE_PLAN_TOOL_REGISTRY },
   useCurrentConversationId: () =>
     useQuery({
       ...getCurrentCourseDesignerAssistantConversationOptions({ path: { plan_id: planId } }),
       select: (info) => info?.current_conversation?.id ?? null,
+      enabled: isEnabled,
     }),
   useConversationInfo: (conversationId) => {
     const { t } = useTranslation()
@@ -66,6 +67,7 @@ const coursePlanAssistantEndpoints = (planId: string): ChatbotEndpoints => ({
           throwOnError: true,
         })
       },
+      enabled: isEnabled,
     })
   },
   useNewConversationMutation: ({ resetComposerMessage, setError, setConvId }) => {

@@ -62,7 +62,7 @@ export default function WorkspaceFormToolbar(props: {
     onLoadLatest,
     isReadOnly,
   } = props
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   let statusText: string | null = null
   switch (saveStatus.state) {
@@ -70,7 +70,14 @@ export default function WorkspaceFormToolbar(props: {
       statusText = t("course-plans-save-status-saving")
       break
     case "saved":
-      statusText = t("course-plans-save-status-saved")
+      statusText = saveStatus.savedAt
+        ? t("course-plans-save-status-saved-at", {
+            time: saveStatus.savedAt.toLocaleTimeString(i18n.language, {
+              hour: "numeric",
+              minute: "2-digit",
+            }),
+          })
+        : t("course-plans-save-status-saved")
       break
     case "unsaved":
       statusText = t("course-plans-save-status-unsaved")
@@ -86,6 +93,7 @@ export default function WorkspaceFormToolbar(props: {
       break
   }
   const isError = saveStatus.state === "error" || saveStatus.state === "conflict"
+  const hasChangesToSave = saveStatus.state === "unsaved" || saveStatus.state === "error"
 
   return (
     <div className={stickyToolbarStyles}>
@@ -123,8 +131,7 @@ export default function WorkspaceFormToolbar(props: {
                 variant="primary"
                 size="medium"
                 onClick={onSaveNow}
-                disabled={saveStatus.state === "saving"}
-                aria-label={t("course-plans-analysis-sticky-save-aria")}
+                disabled={!hasChangesToSave}
               >
                 {saveStatus.state === "saving"
                   ? t("course-plans-analysis-saving")

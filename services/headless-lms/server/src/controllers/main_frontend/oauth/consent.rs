@@ -2,14 +2,13 @@ use crate::domain::oauth::authorize_query::AuthorizeParams;
 use crate::domain::oauth::consent_deny_query::ConsentDenyQuery;
 use crate::domain::oauth::consent_query::ConsentQuery;
 use crate::domain::oauth::consent_response::ConsentResponse;
-use crate::domain::oauth::errors::{OAuthError, OAuthResult};
+use crate::domain::oauth::errors::{OAuthError, OAuthErrorCode, OAuthResult};
 use crate::domain::oauth::helpers::{oauth_invalid_request, split_and_validate_scopes};
 use crate::domain::oauth::redirects::{
     build_authorize_qs, error_redirect_url, is_loopback_host, redirect_uri_matches,
 };
 use crate::prelude::*;
 use actix_web::{HttpResponse, web};
-use domain::error::OAuthErrorCode;
 use models::{
     library::oauth::mcp::McpScope, oauth_client::OAuthClient,
     oauth_user_client_scopes::OAuthUserClientScopes,

@@ -5,14 +5,12 @@ Contains error and result types for all the controllers.
 use std::panic::Location;
 
 use crate::domain::authorization::AuthorizedResponse;
-use crate::domain::oauth::redirects::error_redirect_url;
 use actix_web::{
     HttpResponse, HttpResponseBuilder, error,
     http::{StatusCode, header::ContentType},
 };
 use backtrace::Backtrace;
 use derive_more::Display;
-use dpop_verifier::error::DpopError;
 use headless_lms_authorization::error::{AuthorizationError, AuthorizationErrorType};
 use headless_lms_base::error::{backend_error::BackendError, clean_format::ColorChoice};
 use headless_lms_chatbot::prelude::{ChatbotError, ChatbotErrorType};
@@ -21,7 +19,6 @@ use headless_lms_credit_registration::error::{
 };
 use headless_lms_models::{ModelError, ModelErrorType, errors::MessageKey, prelude::UtilErrorType};
 use headless_lms_utils::error::util_error::{SisuErrorVariant, UtilError};
-use headless_lms_utils::http::escape_auth_param;
 use serde::{Deserialize, Serialize};
 use tracing_error::SpanTrace;
 
@@ -65,10 +62,6 @@ pub enum ControllerErrorType {
     /// HTTP status code 403. Is logged in but is not allowed to access the resource.
     #[display("Forbidden")]
     Forbidden,
-
-    /// Varied response based on error
-    #[display("OAuthError")]
-    OAuthError(Box<OAuthErrorData>),
 
     /// SISUERROR
     #[display("SisuError")]
@@ -308,75 +301,6 @@ impl error::ResponseError for ControllerError {
                 });
             }
         }
-        if let ControllerErrorType::OAuthError(data) = &self.error_type {
-            if let Some(location) = data.redirect_uri.as_deref().and_then(|redirect_uri| {
-                error_redirect_url(
-                    redirect_uri,
-                    &data.error,
-                    Some(&data.error_description),
-                    data.state.as_deref(),
-                    data.issuer.as_deref(),
-                )
-            }) {
-                return HttpResponse::Found()
-                    .append_header(("Location", location))
-                    .finish();
-            }
-
-            let status = match data.error.as_str() {
-                "invalid_client" => StatusCode::UNAUTHORIZED,     // 401
-                "invalid_token" => StatusCode::UNAUTHORIZED,      // 401 (bearer)
-                "invalid_dpop_proof" => StatusCode::UNAUTHORIZED, // 401 (dpop)
-                "use_dpop_nonce" => StatusCode::UNAUTHORIZED,     // 401 (dpop)
-                "insufficient_scope" => StatusCode::FORBIDDEN,    // 403
-                _ => StatusCode::BAD_REQUEST,
-            };
-
-            let mut res = HttpResponse::build(status);
-
-            match data.error.as_str() {
-                // OAuth2 Bearer challenges (RFC 6750 §3)
-                "invalid_client" | "invalid_token" | "insufficient_scope" | "invalid_request" => {
-                    let err = escape_auth_param(&data.error);
-                    let desc = escape_auth_param(&data.error_description);
-                    let hdr = format!(r#"Bearer error="{}", error_description="{}""#, err, desc);
-                    res.append_header(("WWW-Authenticate", hdr));
-                }
-
-                // DPoP auth challenges (RFC 9449 §12.2)
-                "invalid_dpop_proof" => {
-                    let err = escape_auth_param(&data.error);
-                    let desc = escape_auth_param(&data.error_description);
-                    let hdr = format!(r#"DPoP error="{}", error_description="{}""#, err, desc);
-                    res.append_header(("WWW-Authenticate", hdr));
-                }
-
-                "use_dpop_nonce" => {
-                    let err = escape_auth_param(&data.error);
-                    let desc = escape_auth_param(&data.error_description);
-                    let hdr = format!(r#"DPoP error="{}", error_description="{}""#, err, desc);
-                    res.append_header(("WWW-Authenticate", hdr));
-
-                    // Provide the server-generated nonce (clients must echo it in the next proof)
-                    if let Some(nonce) = &data.nonce {
-                        res.append_header(("DPoP-Nonce", nonce.clone()));
-                    }
-                }
-
-                _ => {}
-            }
-
-            // Prevent caching per RFC 6749 §5.1 (common practice for error responses too)
-            res.append_header(("Cache-Control", "no-store"))
-                .append_header(("Pragma", "no-cache"));
-
-            // OAuth token/introspection semantics are standardized around `error` and
-            // `error_description`; keep compatibility for protocol clients.
-            return res.json(serde_json::json!({
-                "error": data.error,
-                "error_description": data.error_description
-            }));
-        }
 
         let status = self.status_code();
 
@@ -416,7 +340,6 @@ impl error::ResponseError for ControllerError {
             ControllerErrorType::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             ControllerErrorType::Unauthorized => StatusCode::UNAUTHORIZED,
             ControllerErrorType::Forbidden => StatusCode::FORBIDDEN,
-            ControllerErrorType::OAuthError(_) => StatusCode::OK,
             ControllerErrorType::SisuError(SisuErrorType::InvalidCourseCode) => {
                 StatusCode::BAD_REQUEST
             }
@@ -439,16 +362,6 @@ impl ControllerError {
         self
     }
 
-    /// Adds the authorization server's issuer to an OAuth error that redirects to the client.
-    pub fn with_oauth_issuer(mut self, issuer: String) -> Self {
-        if let ControllerErrorType::OAuthError(data) = &mut self.error_type
-            && data.redirect_uri.is_some()
-        {
-            data.issuer = Some(issuer);
-        }
-        self
-    }
-
     fn error_type_and_default_message_key(&self) -> (&'static str, MessageKey) {
         match self.error_type {
             ControllerErrorType::InternalServerError => {
@@ -461,7 +374,6 @@ impl ControllerError {
             ControllerErrorType::TooManyRequests(_) => ("rate_limit", MessageKey::RateLimited),
             ControllerErrorType::Unauthorized => ("unauthorized", MessageKey::Unauthorized),
             ControllerErrorType::Forbidden => ("forbidden", MessageKey::Forbidden),
-            ControllerErrorType::OAuthError(_) => ("oauth_error", MessageKey::OauthError),
             ControllerErrorType::SisuError(_) => ("sisu_error", MessageKey::GenericSisuError),
         }
     }
@@ -486,86 +398,6 @@ impl ControllerError {
         Self {
             message_key: Some(key),
             ..self
-        }
-    }
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone, Default)]
-#[serde(rename_all = "snake_case")]
-pub struct OAuthErrorData {
-    pub error: String,
-    pub error_description: String,
-    pub redirect_uri: Option<String>,
-    pub state: Option<String>,
-    pub nonce: Option<String>,
-    /// Sent with errors redirected to the client (RFC 9207); see
-    /// [`ControllerError::with_oauth_issuer`].
-    pub issuer: Option<String>,
-}
-
-impl OAuthErrorData {
-    /// An error answered as JSON; set `redirect_uri` to send it to the client instead.
-    pub fn new(code: OAuthErrorCode, description: impl Into<String>) -> Self {
-        Self {
-            error: code.as_str().to_string(),
-            error_description: description.into(),
-            ..Default::default()
-        }
-    }
-}
-
-pub enum OAuthErrorCode {
-    InvalidGrant,
-    InvalidRequest,
-    InvalidClient,
-    InvalidToken,
-    InsufficientScope,
-    InvalidScope,
-    UnauthorizedClient,
-    UnsupportedGrantType,
-    UnsupportedResponseType,
-    /// RFC 8707: the requested resource is unknown or not allowed.
-    InvalidTarget,
-    ServerError,
-    TemporarilyUnavailable,
-    // OpenID Connect Core §3.1.2.6 authorization errors.
-    LoginRequired,
-    ConsentRequired,
-    RequestNotSupported,
-    InvalidDpopProof,
-    UseDpopNonce,
-    // RFC 8628 Device Authorization Grant token-endpoint errors. All map to
-    // HTTP 400 (the default in `error_response`), which is RFC-compliant.
-    AuthorizationPending,
-    SlowDown,
-    ExpiredToken,
-    AccessDenied,
-}
-
-impl OAuthErrorCode {
-    pub fn as_str(&self) -> &'static str {
-        match self {
-            Self::InvalidGrant => "invalid_grant",
-            Self::InvalidRequest => "invalid_request",
-            Self::InvalidClient => "invalid_client",
-            Self::InvalidToken => "invalid_token",
-            Self::InsufficientScope => "insufficient_scope",
-            Self::InvalidScope => "invalid_scope",
-            Self::UnauthorizedClient => "unauthorized_client",
-            Self::UnsupportedGrantType => "unsupported_grant_type",
-            Self::UnsupportedResponseType => "unsupported_response_type",
-            Self::InvalidTarget => "invalid_target",
-            Self::ServerError => "server_error",
-            Self::TemporarilyUnavailable => "temporarily_unavailable",
-            Self::LoginRequired => "login_required",
-            Self::ConsentRequired => "consent_required",
-            Self::RequestNotSupported => "request_not_supported",
-            Self::InvalidDpopProof => "invalid_dpop_proof",
-            Self::UseDpopNonce => "use_dpop_nonce",
-            Self::AuthorizationPending => "authorization_pending",
-            Self::SlowDown => "slow_down",
-            Self::ExpiredToken => "expired_token",
-            Self::AccessDenied => "access_denied",
         }
     }
 }
@@ -882,104 +714,6 @@ impl From<pkcs8::spki::Error> for ControllerError {
             err.to_string(),
             Some(err.into()),
         )
-    }
-}
-
-impl From<dpop_verifier::error::DpopError> for ControllerError {
-    fn from(err: DpopError) -> Self {
-        let oauth_error = match &err {
-            DpopError::MultipleDpopHeaders
-            | DpopError::InvalidDpopHeader
-            | DpopError::MissingDpopHeader
-            | DpopError::MalformedJws
-            | DpopError::InvalidAlg(_)
-            | DpopError::UnsupportedAlg(_)
-            | DpopError::InvalidSignature
-            | DpopError::BadJwk(_)
-            | DpopError::MissingClaim(_)
-            | DpopError::InvalidMethod
-            | DpopError::HtmMismatch
-            | DpopError::MalformedHtu
-            | DpopError::HtuMismatch
-            | DpopError::AthMalformed
-            | DpopError::MissingAth
-            | DpopError::AthMismatch
-            | DpopError::FutureSkew
-            | DpopError::Stale
-            | DpopError::Replay
-            | DpopError::JtiTooLong
-            | DpopError::NonceMismatch
-            | DpopError::NonceStale
-            | DpopError::InvalidHmacConfig
-            | DpopError::MissingNonce => {
-                OAuthErrorData::new(OAuthErrorCode::InvalidDpopProof, err.to_string())
-            }
-            DpopError::Store(e) => OAuthErrorData::new(
-                OAuthErrorCode::ServerError,
-                format!("DPoP storage error: {e}"),
-            ),
-            // RFC 9449 §12.2
-            DpopError::UseDpopNonce { nonce } => OAuthErrorData {
-                nonce: Some(nonce.clone()),
-                ..OAuthErrorData::new(OAuthErrorCode::UseDpopNonce, "Server requires DPoP nonce")
-            },
-        };
-
-        ControllerError::new(
-            ControllerErrorType::OAuthError(Box::new(oauth_error)),
-            err.to_string(),
-            Some(err.into()),
-        )
-    }
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum PkceFlowError {
-    /// Request is malformed or missing a required PKCE parameter
-    #[error("{0}")]
-    InvalidRequest(&'static str),
-
-    /// PKCE check failed (e.g., code_verifier doesn't match stored challenge)
-    #[error("{0}")]
-    InvalidGrant(&'static str),
-
-    /// Server-side (DB/state) problem
-    #[error("{0}")]
-    ServerError(&'static str),
-}
-
-impl From<PkceFlowError> for ControllerError {
-    fn from(err: PkceFlowError) -> Self {
-        let data = match &err {
-            PkceFlowError::InvalidRequest(msg) => {
-                OAuthErrorData::new(OAuthErrorCode::InvalidRequest, *msg)
-            }
-            PkceFlowError::InvalidGrant(msg) => {
-                OAuthErrorData::new(OAuthErrorCode::InvalidGrant, *msg)
-            }
-            PkceFlowError::ServerError(msg) => {
-                OAuthErrorData::new(OAuthErrorCode::ServerError, *msg)
-            }
-        };
-
-        ControllerError::new(
-            ControllerErrorType::OAuthError(Box::new(data)),
-            err.to_string(),
-            Some(anyhow::anyhow!(err)),
-        )
-    }
-}
-
-impl From<crate::domain::oauth::pkce::PkceError> for PkceFlowError {
-    fn from(_err: crate::domain::oauth::pkce::PkceError) -> Self {
-        // Both BadLength and BadCharset are "invalid_request" per OAuth spec
-        PkceFlowError::InvalidRequest("invalid code_verifier")
-    }
-}
-
-impl From<crate::domain::oauth::pkce::PkceError> for ControllerError {
-    fn from(err: crate::domain::oauth::pkce::PkceError) -> Self {
-        PkceFlowError::from(err).into()
     }
 }
 

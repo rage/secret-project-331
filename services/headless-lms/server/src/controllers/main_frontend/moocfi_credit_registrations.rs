@@ -16,7 +16,10 @@ use headless_lms_models::{
     },
     external_credit_target_codes::{self, ExternalCreditTargetCode},
     external_credit_targets::{self, ExternalCreditTarget},
-    library::credit_registration::{PendingPreconditions, StudentFacingCreditRegistrationStatus},
+    library::credit_registration::{
+        PendingPreconditions, StudentFacingCreditRegistrationStatus,
+        takeover::{is_taken_over, takeover_wait_ends_at},
+    },
 };
 use headless_lms_utils::services::moocfi::{DelegatedCompletion, MoocfiClient};
 use utoipa::{IntoParams, OpenApi, ToSchema};
@@ -67,6 +70,9 @@ pub struct MoocfiCompletionRegistration {
     pub offers_certificate: bool,
     /// The student's saved reason for needing the credits rather than the certificate.
     pub credit_justification: Option<String>,
+    /// While a completion from before the cutoff is taken over but courses has not started on it,
+    /// when it will. See [`takeover_wait_ends_at`].
+    pub registration_starts_at: Option<DateTime<Utc>>,
 }
 
 /// One course code of a completion and what is happening to its credits.
@@ -91,10 +97,12 @@ pub enum MoocfiCompletionStatus {
     RegisteringOnCourses,
     /// Courses would register it, but the target is paused or not switched on, so nothing moves.
     RegistrationPaused,
-    /// Dated before the cutoff, so mooc.fi's own registration process handles it.
+    /// Dated before the cutoff and not taken over, so mooc.fi's own registration process handles
+    /// it.
     BeforeCutoff,
     NotEligible,
-    /// Another organization has registered it under the code on mooc.fi.
+    /// Another organization, or a registrar of ours before we took it over, has registered it under
+    /// the code on mooc.fi.
     RegisteredOnMoocfi,
     /// An earlier completion with the same grade is registered under the code, so this one is not
     /// registered under it again.
@@ -282,11 +290,10 @@ pub async fn get_my_moocfi_credit_registrations(
         .iter()
         .map(|code| (code.id, code.name.as_str()))
         .collect();
-    let registered_equivalents = external_completions::get_registered_equivalents(
-        &mut conn,
-        &stored.iter().map(|row| row.id).collect::<Vec<_>>(),
-    )
-    .await?;
+    let stored_ids: Vec<Uuid> = stored.iter().map(|row| row.id).collect();
+    let registered_equivalents =
+        external_completions::get_registered_equivalents(&mut conn, &stored_ids).await?;
+    let submitted_ids = external_completions::get_submitted_ids(&mut conn, &stored_ids).await?;
     let moocfi_completion_ids: Vec<Uuid> =
         stored.iter().map(|row| row.moocfi_completion_id).collect();
     let mut justifications: HashMap<Uuid, String> =
@@ -338,14 +345,20 @@ pub async fn get_my_moocfi_credit_registrations(
         }
     }
 
+    let now = Utc::now();
     let mut completions = Vec::new();
     for moocfi_completion_id in moocfi_completion_ids {
         let upstream = upstream_completions.get(&moocfi_completion_id).copied();
-        let (completion_date, tier) = match (upstream, first_rows.get(&moocfi_completion_id)) {
-            (Some(completion), _) => (completion.effective_date(), completion.tier),
-            (None, Some(row)) => (row.completion_date, row.tier),
-            (None, None) => continue,
-        };
+        let (completion_date, tier, taken_over_at) =
+            match (upstream, first_rows.get(&moocfi_completion_id)) {
+                (Some(completion), _) => (
+                    completion.effective_date(),
+                    completion.tier,
+                    completion.taken_over_at,
+                ),
+                (None, Some(row)) => (row.completion_date, row.tier, row.taken_over_at),
+                (None, None) => continue,
+            };
         let mut credit_units = Vec::new();
         for code in &codes {
             let row = rows_by_code.get(&(moocfi_completion_id, code.id)).copied();
@@ -366,9 +379,12 @@ pub async fn get_my_moocfi_credit_registrations(
                 .held_for_prerequisite(state.state, state.prerequisite_met)
             });
             let status = match (row, upstream, &target) {
-                (Some(row), _, Some(target)) => {
-                    stored_status(row, target, registered_equivalents.contains_key(&row.id))
-                }
+                (Some(row), _, Some(target)) => stored_status(
+                    row,
+                    target,
+                    registered_equivalents.contains_key(&row.id),
+                    submitted_ids.contains(&row.id),
+                ),
                 (None, Some(completion), Some(target)) => unstored_status(
                     completion,
                     code,
@@ -390,6 +406,15 @@ pub async fn get_my_moocfi_credit_registrations(
                     .map(|name| name.to_string()),
             });
         }
+        let registration_starts_at = target
+            .as_ref()
+            .filter(|target| completion_date < target.delegated_at)
+            .filter(|_| {
+                credit_units
+                    .iter()
+                    .any(|unit| unit.status == MoocfiCompletionStatus::RegisteringOnCourses)
+            })
+            .and_then(|_| takeover_wait_ends_at(taken_over_at, now));
         completions.push(MoocfiCompletionRegistration {
             moocfi_completion_id,
             completion_date,
@@ -398,6 +423,7 @@ pub async fn get_my_moocfi_credit_registrations(
             credit_units,
             offers_certificate,
             credit_justification: justifications.remove(&moocfi_completion_id),
+            registration_starts_at,
         });
     }
     completions.sort_by_key(|completion| std::cmp::Reverse(completion.completion_date));
@@ -568,14 +594,23 @@ pub(crate) async fn my_registering_moocfi_rows(
         &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
     )
     .await?;
+    let submitted_ids = external_completions::get_submitted_ids(
+        conn,
+        &rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+    )
+    .await?;
     let registering: Vec<ExternalCompletion> = rows
         .into_iter()
         .filter(|row| {
             targets
                 .get(&row.external_credit_target_id)
                 .is_some_and(|target| {
-                    stored_status(row, target, registered_equivalents.contains_key(&row.id))
-                        == MoocfiCompletionStatus::RegisteringOnCourses
+                    stored_status(
+                        row,
+                        target,
+                        registered_equivalents.contains_key(&row.id),
+                        submitted_ids.contains(&row.id),
+                    ) == MoocfiCompletionStatus::RegisteringOnCourses
                 })
         })
         .collect();
@@ -585,11 +620,14 @@ pub(crate) async fn my_registering_moocfi_rows(
     Ok(registering)
 }
 
-/// Mirrors the order in which the subjects view withdraws a stored row.
+/// Mirrors the order in which the subjects view withdraws a stored row. `is_submitted` is whether
+/// a live ledger row of it was sent to the study registry; see
+/// [`external_completions::get_submitted_ids`].
 fn stored_status(
     row: &ExternalCompletion,
     target: &ExternalCreditTarget,
     has_registered_equivalent: bool,
+    is_submitted: bool,
 ) -> MoocfiCompletionStatus {
     if row.upstream_missing_at.is_some() {
         return MoocfiCompletionStatus::RemovedFromMoocfi;
@@ -601,7 +639,13 @@ fn stored_status(
         return MoocfiCompletionStatus::NotEligible;
     }
     if row.completion_date < target.delegated_at {
-        return MoocfiCompletionStatus::BeforeCutoff;
+        if !is_taken_over(row.taken_over_at, Utc::now()) {
+            return MoocfiCompletionStatus::BeforeCutoff;
+        }
+        // A registrar sharing our organization on mooc.fi registered it before we started on it.
+        if row.reported_at.is_some() && !is_submitted {
+            return MoocfiCompletionStatus::RegisteredOnMoocfi;
+        }
     }
     if has_registered_equivalent {
         return MoocfiCompletionStatus::EquivalentRegistered;
@@ -656,7 +700,7 @@ fn unstored_status(
     if completion.eligible_for_ects != Some(true) {
         return MoocfiCompletionStatus::NotEligible;
     }
-    if completion.effective_date() < target.delegated_at {
+    if completion.effective_date() < target.delegated_at && !completion.is_taken_over(Utc::now()) {
         return MoocfiCompletionStatus::BeforeCutoff;
     }
     MoocfiCompletionStatus::RegisteringOnCourses

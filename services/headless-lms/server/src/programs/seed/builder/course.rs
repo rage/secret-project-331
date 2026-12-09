@@ -11,7 +11,7 @@ use headless_lms_models::{
     course_instances::{self, CourseInstance, NewCourseInstance},
     course_language_groups,
     course_modules::CourseModule,
-    courses::{self, Course, NewCourse},
+    courses::{self, ChapterUnlockRule, Course, NewCourse},
     file_uploads, glossary,
     library::content_management,
     pages::{self, NewCoursePage, NewPage},
@@ -80,6 +80,7 @@ pub struct CourseBuilder {
     pub certificate_config: Option<CertificateConfig>,
     pub front_page_content: Option<Vec<GutenbergBlock>>,
     pub chapter_locking_enabled: bool,
+    pub chapter_unlock_rule: ChapterUnlockRule,
     pub flagged_answers_skip_manual_review_and_allow_retry: bool,
     pub flagged_answers_threshold: Option<i32>,
 }
@@ -103,6 +104,7 @@ impl CourseBuilder {
             certificate_config: None,
             front_page_content: None,
             chapter_locking_enabled: false,
+            chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
             flagged_answers_skip_manual_review_and_allow_retry: false,
             flagged_answers_threshold: None,
         }
@@ -126,6 +128,11 @@ impl CourseBuilder {
     }
     pub fn chapter_locking_enabled(mut self, v: bool) -> Self {
         self.chapter_locking_enabled = v;
+        self
+    }
+    /// How chapters open when chapter locking is enabled.
+    pub fn chapter_unlock_rule(mut self, rule: ChapterUnlockRule) -> Self {
+        self.chapter_unlock_rule = rule;
         self
     }
     pub fn desc(mut self, d: impl Into<String>) -> Self {
@@ -463,6 +470,14 @@ impl CourseBuilder {
         courses::set_cheater_detection_enabled(conn, course.id, false)
             .await
             .context("disabling cheater detection")?;
+
+        let course = if self.chapter_unlock_rule == course.chapter_unlock_rule {
+            course
+        } else {
+            courses::set_chapter_unlock_rule(conn, course.id, self.chapter_unlock_rule)
+                .await
+                .context("setting the chapter unlock rule")?
+        };
 
         if self.chapter_locking_enabled || self.flagged_answers_skip_manual_review_and_allow_retry {
             use headless_lms_models::courses::CourseUpdate;

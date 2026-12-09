@@ -3,13 +3,17 @@
 import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { useBlockProps } from "@wordpress/block-editor"
-import React, { useContext } from "react"
+import React, { useContext, useEffect } from "react"
 import { useWatch } from "react-hook-form"
 
 import type { ExerciseAttributes } from "@/blocks/Exercise"
-import { getCmsCourseOptions } from "@/generated/api/@tanstack/react-query.generated"
+import {
+  getCmsCourseChapterPointsRequirementOptions,
+  getCmsCourseOptions,
+} from "@/generated/api/@tanstack/react-query.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import { Checkbox, Disclosure, TextField } from "@/shared-module/components"
 import RegisteredInnerBlocks from "@/utils/Gutenberg/RegisteredInnerBlocks"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
@@ -38,12 +42,15 @@ interface SettingsFieldsProps {
   attributes: ExerciseAttributes
   setAttributes: (attributes: Partial<ExerciseAttributes>) => void
   showTeacherReview: boolean
+  /** Why the teacher review setting can't be turned on, when it can't. */
+  teacherReviewDisabledReason: string | null
 }
 
 const SettingsFields: React.FC<SettingsFieldsProps> = ({
   attributes,
   setAttributes,
   showTeacherReview,
+  teacherReviewDisabledReason,
 }) => {
   const { t } = useTranslation()
   const { control } = useAttributeForm<SettingsValues>(
@@ -134,6 +141,10 @@ const SettingsFields: React.FC<SettingsFieldsProps> = ({
           name="teacherReviewsAnswerAfterLocking"
           control={control}
           label={t("teacher-reviews-answer-after-locking")}
+          isDisabled={teacherReviewDisabledReason !== null}
+          {...includeIf(teacherReviewDisabledReason !== null, {
+            description: teacherReviewDisabledReason,
+          })}
           className={css`
             margin-bottom: 1rem;
           `}
@@ -160,7 +171,24 @@ const ExerciseSettingsEditor = () => {
         }),
     }),
   )
-  const chapterLockingEnabled = courseQuery.data?.chapter_locking_enabled ?? false
+  const course = courseQuery.data
+  const chapterLockingEnabled = course?.chapter_locking_enabled ?? false
+  const pointsRequirementQuery = useQuery(
+    optionalGeneratedQueryOptions({
+      value: courseId,
+      enabled: chapterLockingEnabled,
+      isReady: (value): value is string => Boolean(value),
+      build: (value) => getCmsCourseChapterPointsRequirementOptions({ path: { course_id: value } }),
+    }),
+  )
+  const hasPointsRequirement = pointsRequirementQuery.data?.chapters_need_points === true
+  const teacherReviewsAnswerAfterLocking = attributes?.teacher_reviews_answer_after_locking
+  useEffect(() => {
+    // The setting defaults to on, which the server refuses in a course that needs points.
+    if (hasPointsRequirement && teacherReviewsAnswerAfterLocking !== false) {
+      setAttributes({ teacher_reviews_answer_after_locking: false })
+    }
+  }, [hasPointsRequirement, teacherReviewsAnswerAfterLocking, setAttributes])
   const blockProps = useBlockProps({
     className: css`
       background-color: white;
@@ -182,6 +210,9 @@ const ExerciseSettingsEditor = () => {
         attributes={attributes}
         setAttributes={setAttributes}
         showTeacherReview={Boolean(courseId && chapterLockingEnabled)}
+        teacherReviewDisabledReason={
+          hasPointsRequirement ? t("teacher-reviews-answer-after-locking-points-requirement") : null
+        }
       />
       {courseId && (
         <Disclosure title={t("peer-and-self-review-configuration")}>

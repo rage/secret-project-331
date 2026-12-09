@@ -65,9 +65,7 @@ fn submission_list_items_interleave_ungraded_snapshots_newest_first() {
         course_id: Uuid::nil(),
         exercise_id: Uuid::nil(),
         exercise_slide_id: Uuid::nil(),
-        exercise_task_id: Uuid::nil(),
         purpose,
-        data_json: None,
     };
     let paste = snapshot(SnapshotPurpose::Paste, now);
     let backup = snapshot(SnapshotPurpose::Backup, now - chrono::Duration::minutes(2));

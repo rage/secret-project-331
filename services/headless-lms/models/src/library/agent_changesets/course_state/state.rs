@@ -36,6 +36,9 @@ pub struct CourseState {
     /// By exercise id: its tasks in slide and task order. Loaded and kept like
     /// `exercise_deadlines`.
     pub exercise_task_layouts: BTreeMap<Uuid, Vec<TaskLayout>>,
+    /// By exercise id: its `teacher_reviews_answer_after_locking`. Loaded and kept like
+    /// `exercise_deadlines`.
+    pub exercise_teacher_reviews_answer_after_locking: BTreeMap<Uuid, bool>,
 }
 
 /// The state one entity has after an agent write call.
@@ -240,6 +243,13 @@ impl CourseState {
                         self.exercise_task_layouts
                             .insert(exercise_id, layout.clone());
                     }
+                    if let Some(teacher_reviews_answer_after_locking) = source
+                        .exercise_teacher_reviews_answer_after_locking
+                        .get(&exercise_id)
+                    {
+                        self.exercise_teacher_reviews_answer_after_locking
+                            .insert(exercise_id, *teacher_reviews_answer_after_locking);
+                    }
                 }
                 put_by_id(&mut self.pages, page.clone(), |p| p.id)
             }
@@ -280,6 +290,14 @@ impl CourseState {
                     chapter_id: page.chapter_id,
                 },
             );
+        }
+    }
+
+    /// Sets the `teacher_reviews_answer_after_locking` of the page's exercises from its snapshot.
+    pub fn set_page_exercise_teacher_reviews_answer_after_locking(&mut self, page: &PageSnapshot) {
+        for exercise in &page.exercises {
+            self.exercise_teacher_reviews_answer_after_locking
+                .insert(exercise.id, exercise.teacher_reviews_answer_after_locking);
         }
     }
 
@@ -555,6 +573,7 @@ impl InCourseState for PageSnapshot {
         state.set_page_exercises(self.id, Some(self));
         state.set_page_exercise_deadlines(self);
         state.set_page_exercise_task_layouts(self);
+        state.set_page_exercise_teacher_reviews_answer_after_locking(self);
     }
 
     fn remove_from(state: &mut CourseState, id: Uuid) {
@@ -639,6 +658,7 @@ pub async fn load_live_course(
         exercises: None,
         exercise_deadlines: BTreeMap::new(),
         exercise_task_layouts: BTreeMap::new(),
+        exercise_teacher_reviews_answer_after_locking: BTreeMap::new(),
     };
     if parts.includes(ContentEntityType::CourseDefaultReviewConfig) {
         state.course_default_review_config =
@@ -679,17 +699,18 @@ pub async fn load_live_course(
             })
         })
         .collect::<ModelResult<_>>()?;
-        state.exercise_deadlines = crate::exercises::get_exercises_by_course_id(conn, course.id)
-            .await?
-            .into_iter()
-            .map(|exercise| {
-                let deadline = ExerciseDeadline {
+        for exercise in crate::exercises::get_exercises_by_course_id(conn, course.id).await? {
+            state.exercise_deadlines.insert(
+                exercise.id,
+                ExerciseDeadline {
                     own: exercise.deadline,
                     chapter_id: exercise.chapter_id,
-                };
-                (exercise.id, deadline)
-            })
-            .collect();
+                },
+            );
+            state
+                .exercise_teacher_reviews_answer_after_locking
+                .insert(exercise.id, exercise.teacher_reviews_answer_after_locking);
+        }
         for task in crate::exercise_tasks::get_layout_rows_by_course_id(conn, course.id).await? {
             state
                 .exercise_task_layouts

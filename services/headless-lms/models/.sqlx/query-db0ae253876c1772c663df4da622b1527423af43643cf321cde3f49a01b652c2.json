@@ -200,6 +200,17 @@
             "name": "register_credits_via_suotar"
           }
         }
+      },
+      {
+        "ordinal": 18,
+        "name": "taken_over_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_completions",
+            "name": "taken_over_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -236,7 +247,8 @@
       false,
       true,
       false,
-      false
+      false,
+      true
     ]
   },
   "hash": "db0ae253876c1772c663df4da622b1527423af43643cf321cde3f49a01b652c2"

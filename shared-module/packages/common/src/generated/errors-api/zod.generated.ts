@@ -5,6 +5,20 @@
 
 import * as z from "zod"
 
+/**
+ * An exercise the teacher reviews after locking, in a course whose chapters need points to open.
+ * Such answers get points only after the review, so students could not reach the requirement.
+ */
+export const zChapterUnlockConflict = z.object({
+  chapter_name: z.string(),
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  exercise_name: z.string(),
+})
+
 export const zErrorSource = z.enum(["backend", "frontend"])
 
 /**
@@ -45,7 +59,10 @@ export const zMessageKey = z.union([
   z.enum(["upload_expired"]),
   z.enum(["unknown_upload"]),
   z.enum(["duplicate_upload"]),
-  z.enum(["backup_not_shareable"]),
+  z.enum(["paste_limit_reached"]),
+  z.enum(["paste_rate_limited"]),
+  z.enum(["share_rate_limited"]),
+  z.enum(["wrong_exercise_slide"]),
   z.enum(["external_credit_target_moocfi_course_taken"]),
   z.enum(["external_credit_target_course_code_taken"]),
   z.enum(["external_credit_target_moocfi_course_fixed"]),
@@ -65,6 +82,27 @@ export const zMessageKey = z.union([
   z.enum(["exercise_locked"]),
   z.enum(["insufficient_scope"]),
   z.enum(["no_access"]),
+  z.enum(["chapter_points_requirement_not_met"]),
+  z.object({
+    chapters_open_by_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    chapter_done_requires_points_with_teacher_reviewed_exercises: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    teacher_reviewed_exercises_in_points_course: z.object({
+      exercises: z.array(zChapterUnlockConflict),
+    }),
+  }),
+  z.object({
+    modules_without_chapter_unlock_points_percentage: z.object({
+      module_names: z.array(z.string().nullable()),
+    }),
+  }),
 ])
 
 export const zNewErrorReport = z.object({

@@ -211,6 +211,9 @@ pub enum ModelErrorType {
         constraint: Option<String>,
         table: Option<String>,
     },
+    /// The save would leave a points requirement for opening chapters that students could not
+    /// reach.
+    ChapterUnlockRefused(crate::library::chapter_unlocking::ChapterUnlockRefusal),
 }
 
 /// Types of HTTP errors that can occur

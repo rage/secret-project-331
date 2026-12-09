@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT created_at\nFROM exercise_answer_snapshots\nWHERE user_id = $1\n  AND exercise_id = $2\n  AND purpose = 'paste'\n  AND created_at >= $3\nORDER BY created_at\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exercise_answer_snapshots",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3700f127a79f9c6fe69ea96fda81be889de9c90a51f42a41a2e593e031e12ee1"
+}

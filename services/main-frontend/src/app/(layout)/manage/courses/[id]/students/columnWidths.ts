@@ -15,6 +15,8 @@ export interface LeafWidthInput {
   /** Widest rendered text in this column, already converted to pixels. */
   contentWidth: number
   minWidth: number
+  /** Replaces `MAX_MEASURED_COLUMN_WIDTH` for content whose length is bounded by design. */
+  maxWidth?: number
 }
 
 /** A grouped header, whose own label can be wider than the columns it spans. */
@@ -35,15 +37,19 @@ export function pickWidestCandidates(
   return distinct.toSorted((a, b) => b.length - a.length).slice(0, limit)
 }
 
-function clampWidth(width: number, minWidth: number): number {
-  return Math.min(Math.max(width, minWidth, MIN_COLUMN_WIDTH), MAX_MEASURED_COLUMN_WIDTH)
+function clampWidth(width: number, minWidth: number, maxWidth: number): number {
+  return Math.min(Math.max(width, minWidth, MIN_COLUMN_WIDTH), maxWidth)
 }
 
 /** Clamped natural width per column, before any group or viewport adjustment. */
 export function buildNaturalWidths(leaves: readonly LeafWidthInput[]): Record<string, number> {
   const widths: Record<string, number> = {}
   for (const leaf of leaves) {
-    widths[leaf.columnId] = clampWidth(Math.ceil(leaf.contentWidth), leaf.minWidth)
+    widths[leaf.columnId] = clampWidth(
+      Math.ceil(leaf.contentWidth),
+      leaf.minWidth,
+      leaf.maxWidth ?? MAX_MEASURED_COLUMN_WIDTH,
+    )
   }
   return widths
 }

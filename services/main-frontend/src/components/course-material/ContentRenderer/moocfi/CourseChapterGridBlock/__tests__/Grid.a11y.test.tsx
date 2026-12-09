@@ -39,11 +39,18 @@ describe("Chapter grid list semantics (issue #72)", () => {
         now={new Date("2024-06-01T00:00:00Z")}
         organizationSlug="org"
         previewable={false}
-        lockedChapterIds={new Set()}
+        standings={{
+          byChapterId: new Map(),
+          availability: {
+            isPending: false,
+            lockAvailabilityOf: () => "open",
+          },
+        }}
       />,
     )
 
     expect(screen.getAllByRole("list")).toHaveLength(1)
+    expect(screen.getByRole("list")).toHaveAttribute("role", "list")
     const items = screen.getAllByRole("listitem")
     expect(items).toHaveLength(3)
     items.forEach((item) => {

@@ -29,6 +29,7 @@ import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
 import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
+import { useIsBefore } from "../useIsBefore"
 import { CertificateChosenPage } from "./CertificateChosenPage"
 import { CoursesStatusPage } from "./CoursesStatusPage"
 import { EnrolmentPage } from "./EnrolmentPage"
@@ -85,6 +86,8 @@ export interface RegistrationStepperProps {
    */
   registration: MyCreditRegistration | null
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
+  /** While a taken-over completion waits for the pipeline to start on it, when it will. */
+  registrationStartsAt?: string | null | undefined
   /** The answers the steps show, from the same course as `registration`. */
   enrolmentRoute: MyEnrolmentRoute | null
   verifiedNumber: MyVerifiedStudentNumber | null
@@ -111,6 +114,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   courses,
   registration,
   statusBeforeRegistration,
+  registrationStartsAt,
   enrolmentRoute,
   verifiedNumber,
   certificate,
@@ -123,12 +127,14 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   const [hasSavedJustificationHere, setHasSavedJustificationHere] = useState(false)
   const actions = useEnrolmentAnswers(subject, registration?.course_id ?? null)
   const { requestedPage, goTo } = useStepParam()
+  const isBeforeRegistrationStart = useIsBefore(registrationStartsAt)
 
   const [firstCourse] = courses
   const hasSeveralCourses = courses.length > 1
   const courseName = hasSeveralCourses ? completionCourseName : firstCourse.name
   const ectsCredits = ectsCreditsOf(courses)
   const laterCourses = hasSeveralCourses ? laterCoursesOf(courses) : []
+  const courseCodes = courses.flatMap((course) => courseCodeOf(course) ?? [])
 
   const hasLinkedStudentNumber = verifiedNumber !== null
   const input: StepperInput = {
@@ -283,7 +289,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
             }
             isSisu={isSisu}
             courseName={courseName}
-            courseCodes={courses.flatMap((course) => courseCodeOf(course) ?? [])}
+            courseCodes={courseCodes}
           >
             {confirmedSentence}
             {acceptanceTakesDays}
@@ -369,6 +375,16 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
               {t("credit-registration-enrolment-answer-save-failed")}
             </Infobox>
           ) : null}
+          {registration === null &&
+          isBeforeRegistrationStart &&
+          registrationStartsAt &&
+          statusBeforeRegistration !== "not_registering" ? (
+            <Infobox tone={TONE.INFO}>
+              {t("credit-registration-registration-starts-on", {
+                date: dateToString(registrationStartsAt),
+              })}
+            </Infobox>
+          ) : null}
           {content}
         </section>
       </article>
@@ -377,6 +393,11 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
         page={faqPageOf(page, courseStages)}
         isSisu={isSisu}
         courseName={courseName}
+        courseCodes={courseCodes}
+        isAccountLinkingEnabled={isAccountLinkingEnabled}
+        hasLinkingEmail={courses.some(
+          (course) => (course.registration?.linking_email ?? null) !== null,
+        )}
         laterCourses={laterCourses}
       />
     </>

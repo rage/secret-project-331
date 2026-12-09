@@ -13,7 +13,7 @@ import {
   getCourseLinkedExamsQueryKey,
   unsetExamCourseMutation,
 } from "@/generated/api/@tanstack/react-query.generated"
-import type { LinkedExam } from "@/generated/api/types.generated"
+import type { ChapterUnlockRule, LinkedExam } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { manageExamRoute } from "@/shared-module/common/utils/routes"
@@ -39,6 +39,8 @@ import {
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
+import { PERCENT_UNIT } from "@/utils/percent"
+import { isWithinPercentageRange, MODULE_CHAPTER_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
 
 import ExamLinkPicker, { useExamDetails } from "./ExamLinkPicker"
 import type { CourseModuleFormState } from "./moduleCompletionForm"
@@ -48,6 +50,7 @@ import { examRequirementOf } from "./moduleCompletionForm"
 export interface ModuleTotals {
   exercises: number
   points: number
+  chaptersWithExercises: number
 }
 
 /** Pages the module editor sends the teacher to. */
@@ -61,6 +64,11 @@ export interface ModuleCompletionLinks {
 
 interface Props {
   courseId: string
+  /** How the course opens chapters; `null` when it doesn't lock them. */
+  chapterUnlockRule: ChapterUnlockRule | null
+  isCourseDraft: boolean
+  /** The unlock percentage students already have chapters opened by; `null` for a new module. */
+  savedUnlockPercentage: number | null
   linkedExams: LinkedExam[]
   /** See `lacksRequirement`. */
   hasNoRequirement: boolean
@@ -101,6 +109,8 @@ const CROSS_CHECKED_FIELDS: Path<CourseModuleFormState>[] = [
   "exam_location_description",
   "number_of_points_treshold",
   "number_of_exercises_attempted_treshold",
+  "chapter_points_percentage_threshold",
+  "chapter_exercises_attempted_percentage_threshold",
   "completion_registration_link_override",
 ]
 
@@ -228,6 +238,8 @@ const REQUIREMENT_FIELDS = {
     unitPlural: "unit-plural-points",
     calculatorTitle: "calculator-title-points",
     totalOf: (totals: ModuleTotals) => totals.points,
+    percentageValue: "chapter_points_percentage_threshold",
+    percentageLabel: "requirement-points-in-each-chapter",
   },
   exercises: {
     enabled: "requires_exercises",
@@ -238,6 +250,8 @@ const REQUIREMENT_FIELDS = {
     unitPlural: "unit-plural-exercises",
     calculatorTitle: "calculator-title-exercises",
     totalOf: (totals: ModuleTotals) => totals.exercises,
+    percentageValue: "chapter_exercises_attempted_percentage_threshold",
+    percentageLabel: "requirement-exercises-attempted-in-each-chapter",
   },
 } as const satisfies Record<
   Requirement,
@@ -250,6 +264,8 @@ const REQUIREMENT_FIELDS = {
     unitPlural: string
     calculatorTitle: string
     totalOf: (totals: ModuleTotals) => number
+    percentageValue: Path<CourseModuleFormState>
+    percentageLabel: string
   }
 >
 
@@ -265,6 +281,9 @@ const SWITCH_EXPLANATION_KEYS = {
  */
 const ModuleCompletionFields: React.FC<Props> = ({
   courseId,
+  chapterUnlockRule,
+  isCourseDraft,
+  savedUnlockPercentage,
   linkedExams,
   hasNoRequirement,
   moduleTotals,
@@ -282,6 +301,14 @@ const ModuleCompletionFields: React.FC<Props> = ({
   const requiresPoints = watch("requires_points")
   const requiresExercises = watch("requires_exercises")
   const certificationEnabled = watch("certification_enabled")
+  const requirementScope = watch("requirement_scope")
+  const isPerChapter = requirementScope === "per_chapter"
+  const unlockPercentage = watch("chapter_unlock_points_percentage")
+  const isLoweringUnlockPercentage =
+    !isCourseDraft &&
+    savedUnlockPercentage !== null &&
+    unlockPercentage !== null &&
+    unlockPercentage < savedUnlockPercentage
 
   const exam = examRequirementOf({ exam_required: examRequired, exam_location: examLocation })
   const isOutside = isOutsidePlatform(exam)
@@ -366,7 +393,7 @@ const ModuleCompletionFields: React.FC<Props> = ({
       return
     }
     trigger(CROSS_CHECKED_FIELDS)
-  }, [examRequired, route, requiresPoints, requiresExercises, trigger])
+  }, [examRequired, route, requiresPoints, requiresExercises, requirementScope, trigger])
 
   const [calculatorFor, setCalculatorFor] = useState<Requirement | null>(null)
 
@@ -406,7 +433,7 @@ const ModuleCompletionFields: React.FC<Props> = ({
                 <span>
                   <Link href={manageExamRoute(linkedExam.id)}>{linkedExam.name}</Link>
                   {/* oxlint-disable-next-line i18next/no-literal-string */}
-                  {` · ${examDetails(linkedExam)}`}
+                  {` (${examDetails(linkedExam)})`}
                 </span>
                 <LinkButton onPress={() => setExamToUnlink(linkedExam)}>
                   {t("button-unlink-exam")}
@@ -543,6 +570,33 @@ const ModuleCompletionFields: React.FC<Props> = ({
 
   const requirementRow = (requirement: Requirement) => {
     const fields = REQUIREMENT_FIELDS[requirement]
+    if (isPerChapter) {
+      const label = t(fields.percentageLabel)
+      return (
+        <div className={requirementRowCss}>
+          <Checkbox name={fields.enabled} control={control} label={label} />
+          <div className={requirementValueCss}>
+            <NumberField
+              name={fields.percentageValue}
+              control={control}
+              label={<VisuallyHidden elementType={HIDDEN_TEXT_ELEMENT}>{label}</VisuallyHidden>}
+              unit={PERCENT_UNIT}
+              minValue={MODULE_CHAPTER_PERCENTAGE_RANGE.min}
+              maxValue={MODULE_CHAPTER_PERCENTAGE_RANGE.max}
+              step={1}
+              rules={{
+                validate: (current, values) =>
+                  values.pass_method !== "automatic" ||
+                  values.requirement_scope !== "per_chapter" ||
+                  !values[fields.enabled] ||
+                  isWithinPercentageRange(MODULE_CHAPTER_PERCENTAGE_RANGE, current) ||
+                  t("error-enter-a-percentage"),
+              }}
+            />
+          </div>
+        </div>
+      )
+    }
     const label = t(fields.label)
     const value = watch(fields.value)
     return (
@@ -566,6 +620,7 @@ const ModuleCompletionFields: React.FC<Props> = ({
             rules={{
               validate: (current, values) =>
                 values.pass_method !== "automatic" ||
+                values.requirement_scope !== "overall" ||
                 !values[fields.enabled] ||
                 (current !== null && current !== undefined) ||
                 t("error-enter-a-number"),
@@ -594,7 +649,32 @@ const ModuleCompletionFields: React.FC<Props> = ({
           </p>
         )}
       </div>
-      {moduleTotals && (
+      <RadioGroup
+        name="requirement_scope"
+        control={control}
+        label={
+          <span className={questionLegendCss}>{t("question-how-requirements-are-counted")}</span>
+        }
+      >
+        <Radio
+          value="overall"
+          label={t("requirement-scope-overall")}
+          description={t("requirement-scope-overall-description")}
+        />
+        <Radio
+          value="per_chapter"
+          label={t("requirement-scope-per-chapter")}
+          description={t("requirement-scope-per-chapter-description")}
+        />
+      </RadioGroup>
+      {isPerChapter && (
+        <p className={noteCss}>
+          {t("requirement-scope-per-chapter-help")}
+          {moduleTotals &&
+            ` ${t("module-chapters-with-exercises", { count: moduleTotals.chaptersWithExercises })}`}
+        </p>
+      )}
+      {moduleTotals && !isPerChapter && (
         <p className={noteCss}>
           {t("module-totals", {
             exercises: t("count-exercises", { count: moduleTotals.exercises }),
@@ -615,6 +695,7 @@ const ModuleCompletionFields: React.FC<Props> = ({
   )
 
   const switchExplanation = switchReason ? t(SWITCH_EXPLANATION_KEYS[switchReason]) : null
+  const opensByPoints = chapterUnlockRule === "points_in_previous"
 
   return (
     <>
@@ -857,6 +938,52 @@ const ModuleCompletionFields: React.FC<Props> = ({
           </div>
         </div>
       </FormSection>
+
+      {chapterUnlockRule !== null && (
+        <FormSection title={t("heading-opening-chapters")}>
+          <div className={sectionBodyCss}>
+            <NumberField
+              name="chapter_unlock_points_percentage"
+              control={control}
+              label={
+                opensByPoints
+                  ? t("label-unlock-points-percentage-to-open-next")
+                  : t("label-unlock-points-percentage-to-mark-done")
+              }
+              description={
+                opensByPoints
+                  ? t("unlock-points-percentage-help-points")
+                  : t("unlock-points-percentage-help-lock")
+              }
+              isRequired={opensByPoints}
+              minValue={MODULE_CHAPTER_PERCENTAGE_RANGE.min}
+              maxValue={MODULE_CHAPTER_PERCENTAGE_RANGE.max}
+              step={1}
+              rules={{
+                validate: (value) => {
+                  if (value === null || value === undefined) {
+                    // Only modules with points need one: there is nothing to count in the others.
+                    return (
+                      !opensByPoints ||
+                      moduleTotals?.points === 0 ||
+                      t("error-unlock-points-percentage-required")
+                    )
+                  }
+                  return (
+                    isWithinPercentageRange(MODULE_CHAPTER_PERCENTAGE_RANGE, value) ||
+                    t("error-enter-a-percentage")
+                  )
+                },
+              }}
+            />
+            {opensByPoints && isLoweringUnlockPercentage && (
+              <Infobox tone={TONE.WARNING}>
+                {t("warning-lowering-unlock-points-percentage")}
+              </Infobox>
+            )}
+          </div>
+        </FormSection>
+      )}
 
       <PercentageCalculatorDialog
         open={calculatorFor !== null}

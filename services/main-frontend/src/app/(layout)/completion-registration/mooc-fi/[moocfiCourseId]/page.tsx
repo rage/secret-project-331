@@ -34,6 +34,7 @@ import {
   sectionsCss,
   subheadingCss,
 } from "@/components/credit-registration/styles"
+import { useIsBefore } from "@/components/credit-registration/useIsBefore"
 import { getMyMoocfiCreditRegistrationsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   MoocfiCompletionRegistration,
@@ -45,6 +46,7 @@ import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import useQueryParameter from "@/shared-module/common/hooks/useQueryParameter"
 import { moocfiCompletionRegistrationRoute } from "@/shared-module/common/utils/routes"
+import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Infobox, Link, QueryResult, RelativeTime } from "@/shared-module/components"
 
@@ -256,6 +258,7 @@ const CompletionRow: React.FC<{
   const unitNames = units.map((unit) => unit.credit_unit.name).filter((name) => name !== courseName)
   const ectsCredits = ectsCreditsOf(units)
   const copy = href ? null : moocfiCompletionStatusCopy(t, notRegisteringStatusOf(completion))
+  const isBeforeRegistrationStart = useIsBefore(completion.registration_starts_at)
   return (
     <li className={completionRowCss}>
       <h2 className={subheadingCss}>
@@ -279,6 +282,15 @@ const CompletionRow: React.FC<{
         <p className={noteCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
       ) : null}
       {copy ? <p>{copy.body}</p> : null}
+      {isBeforeRegistrationStart &&
+      completion.registration_starts_at &&
+      !completion.student_facing_status ? (
+        <p>
+          {t("credit-registration-registration-starts-on", {
+            date: dateToString(completion.registration_starts_at),
+          })}
+        </p>
+      ) : null}
       {href ? (
         <div>
           <Link href={href}>{t("credit-registration-moocfi-show-registration")}</Link>
@@ -304,6 +316,7 @@ const MoocfiCompletion: React.FC<{
         moduleName={null}
         courses={[creditCourseOf(firstUnit), ...laterUnits.map((unit) => creditCourseOf(unit))]}
         statusBeforeRegistration={STATUS_BEFORE_REGISTRATION}
+        registrationStartsAt={completion.registration_starts_at}
         certificate={moocfiCertificateOffer(
           completion.moocfi_completion_id,
           completion.offers_certificate,

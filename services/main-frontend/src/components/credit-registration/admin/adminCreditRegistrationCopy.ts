@@ -20,6 +20,7 @@ import type {
   SuotarEndpoint,
 } from "@/generated/api/types.generated"
 import type { BadgeTone, RegistrationStatusState } from "@/shared-module/components"
+import { formatSharePercent } from "@/utils/percent"
 
 import { TONE } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
@@ -29,7 +30,6 @@ import {
   registrationLedgerStateLabel,
 } from "../creditRegistrationCopy"
 import { labelFrom, translateKey, widenedLookup } from "../labelFrom"
-import { formatSharePercent } from "./percent"
 
 export {
   notificationEmailLabel as notificationKindLabel,

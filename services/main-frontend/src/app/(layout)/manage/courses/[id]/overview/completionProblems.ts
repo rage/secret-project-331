@@ -14,6 +14,7 @@ export type ModuleProblem =
   | { kind: "no-exam-has-pass-mark" }
   | { kind: "examinarium-access" }
   | { kind: "certificate-only" }
+  | { kind: "per-chapter-without-exercises" }
 
 type ModuleProblemKind = ModuleProblem["kind"]
 
@@ -22,6 +23,7 @@ const NEEDS_ACTION: ReadonlySet<ModuleProblemKind> = new Set([
   "not-decided",
   "registered-outside",
   "registration-link-missing",
+  "per-chapter-without-exercises",
 ])
 
 /** Whether a problem is counted in "N things need action" and shown as a tinted line. */
@@ -115,6 +117,14 @@ const problemsOf = (
   }
   if (module.credit_registration_route === "certificate_only") {
     problems.push({ kind: "certificate-only" })
+  }
+  // With no chapter to count, a per-chapter requirement is met by everyone.
+  if (
+    (module.completion_method === "by_requirements" || module.completion_method === "by_exam") &&
+    module.per_chapter &&
+    Number(module.chapters_with_exercises) === 0
+  ) {
+    problems.push({ kind: "per-chapter-without-exercises" })
   }
   return problems
 }

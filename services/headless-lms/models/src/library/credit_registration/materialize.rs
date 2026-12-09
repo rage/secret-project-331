@@ -1,8 +1,8 @@
 //! Creating ledger rows for completions that are allowed to be registered. It catches up as well as
-//! keeps up: any completion carrying the push-path flag and still missing a row gets one, stopping
-//! at `pending`, because historical completions belong to students nobody ever asked. Completions
-//! from before the push path never carry the flag, so they are never caught up. A mooc.fi completion
-//! gets its row once its target is enabled.
+//! keeps up: any completion on the pipeline and still missing a row gets one, stopping at
+//! `pending`, because historical completions belong to students nobody ever asked. Completions from
+//! before the push path are caught up only once taken over, in bulk when the takeover wait ends. A
+//! mooc.fi completion gets its row once its target is enabled.
 
 use crate::credit_registrations::{
     BatchMove, CreditRegistrationState, NewCreditRegistration, NewRegistrationSubject,

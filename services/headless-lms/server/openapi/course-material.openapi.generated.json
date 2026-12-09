@@ -107,7 +107,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock": {
       "post": {
         "tags": ["course-material-chapters"],
-        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
+        "summary": "POST `/api/v0/course-material/chapters/:chapter_id/lock` - Complete chapter (mark as done)\n\nCompletes a chapter for the authenticated user (marks it as done).\n\nValidates that:\n- Course has chapter_locking_enabled and opens chapters by marking them done, not by points\n- Chapter is currently unlocked (student can work on it)\n- All previous chapters in the same module are completed (sequential completion)\n- The user has the share of the chapter's points the course requires, if any (403 with\n  `chapter_points_requirement_not_met` otherwise)\n- Moves all exercises to manual review\n- Unlocks next chapters for the user\n*",
         "operationId": "lockCourseMaterialChapter",
         "parameters": [
           {
@@ -138,7 +138,7 @@
     "/api/v0/course-material/chapters/{chapter_id}/lock-preview": {
       "get": {
         "tags": ["course-material-chapters"],
-        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking.\n*",
+        "summary": "GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter\n\nReturns information about unreturned exercises in the chapter before locking, and the user's\npoints against the chapter's points requirement.\n*",
         "operationId": "getCourseMaterialChapterLockPreview",
         "parameters": [
           {
@@ -1517,6 +1517,37 @@
         }
       }
     },
+    "/api/v0/course-material/courses/{course_id}/metadata": {
+      "get": {
+        "tags": ["course-material-courses"],
+        "summary": "GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.\n\nOpen to anyone who can view the course material, guests included.",
+        "operationId": "getCourseMaterialCourseMetadata",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public course metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCourseMetadata"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/course-material/courses/{course_id}/pages": {
       "get": {
         "tags": ["course-material-courses"],
@@ -2549,6 +2580,97 @@
         }
       }
     },
+    "/api/v0/course-material/exercises/{exercise_id}/pastes": {
+      "post": {
+        "tags": ["course-material-exercises"],
+        "summary": "POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a\nslide as an ungraded paste and returns a link to share it.\n\nTakes the same body as a submit, and checks its answers the same way, but uses no try, awards no\npoints and is accepted after the deadline. The paste and its link are created together. Opening\nthe link follows `GET /api/v0/main-frontend/shared-submissions/:token`.",
+        "operationId": "postAnswerPaste",
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudentExerciseSlideSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Link to the paste",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerShareLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No user is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The course material or the exercise's chapter is not open to the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such exercise, or it belongs to an exam",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/course-material/exercises/{exercise_id}/peer-or-self-reviews": {
       "post": {
         "tags": ["course-material-exercises"],
@@ -2686,6 +2808,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StudentExerciseSlideSubmissionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/course-material/exercises/{exercise_id}/submissions/{exercise_slide_submission_id}/share": {
+      "post": {
+        "tags": ["course-material-exercises"],
+        "summary": "POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`\n- Creates a link to share one of the student's graded submissions of the exercise.\n\nThe course-material counterpart of the exercise-services client's share endpoint: nothing is\ncopied, and the link shows the submission with its grading.",
+        "operationId": "postSubmissionShare",
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "exercise_slide_submission_id",
+            "in": "path",
+            "description": "The student's slide submission",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link to the submission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerShareLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No user is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The course material or the exercise's chapter is not open to the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such exercise, it belongs to an exam, or the submission is not the user's submission of it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The user never enrolled on the course (message_key `not_enrolled`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has created too many share links recently (`share_rate_limited`), with `Retry-After`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3124,16 +3337,100 @@
         "description": "Which of a submission's two answer representations is the answer: the opaque blob in\n`data_json`, or the rows in `exercise_task_submission_files`.",
         "enum": ["json", "file"]
       },
+      "AnswerShareLink": {
+        "type": "object",
+        "description": "A share link a student created, to a paste or to one of their submissions.",
+        "required": ["paste_url", "share_id"],
+        "properties": {
+          "paste_url": {
+            "type": "string",
+            "description": "The URL to hand out."
+          },
+          "share_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The token in the URL, which `DELETE /api/v0/main-frontend/shared-submissions/{token}` takes\nto remove the link."
+          }
+        }
+      },
+      "ApiErrorIssue": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "code": {
+            "type": ["string", "null"]
+          },
+          "message": {
+            "type": "string"
+          },
+          "path": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "ApiErrorResponse": {
+        "type": "object",
+        "description": "Canonical API error envelope returned for controlled application errors.",
+        "required": ["type", "message_key", "message"],
+        "properties": {
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiErrorIssue"
+            }
+          },
+          "message": {
+            "type": "string"
+          },
+          "message_key": {
+            "$ref": "#/components/schemas/MessageKey"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
       "ChapterLockPreview": {
         "type": "object",
         "required": [
           "has_unreturned_exercises",
           "unreturned_exercises_count",
-          "unreturned_exercises"
+          "unreturned_exercises",
+          "points_given",
+          "points_maximum",
+          "meets_points_requirement",
+          "pending_review_count"
         ],
         "properties": {
           "has_unreturned_exercises": {
             "type": "boolean"
+          },
+          "meets_points_requirement": {
+            "type": "boolean",
+            "description": "Whether the student has `points_required`; true when nothing is required."
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in the chapter whose points wait for other students' peer reviews or a\nteacher's grading."
+          },
+          "points_given": {
+            "type": "number",
+            "format": "float"
+          },
+          "points_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the student needs before they may mark the chapter done; `None` without a\nrequirement."
+          },
+          "points_required_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's points, 1–100, that `points_required` is; `None` with it."
           },
           "unreturned_exercises": {
             "type": "array",
@@ -3190,9 +3487,175 @@
           }
         }
       },
+      "ChapterProgress": {
+        "type": "object",
+        "description": "A student's progress in one chapter with exercises, with what the chapter asks of them.",
+        "required": [
+          "chapter_id",
+          "chapter_number",
+          "chapter_name",
+          "score_given",
+          "score_maximum",
+          "attempted_exercises",
+          "total_exercises",
+          "meets_requirement",
+          "meets_unlock_requirement",
+          "pending_review_count"
+        ],
+        "properties": {
+          "attempted_exercises": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Exercises the student has submitted or completed."
+          },
+          "attempted_required": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "Exercises the per-chapter completion requirement asks the student to attempt; `None` when\nthe module counts overall or the chapter is exempt."
+          },
+          "attempted_required_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's exercises, 1–100, that `attempted_required` is; `None` with it."
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "meets_requirement": {
+            "type": "boolean",
+            "description": "Whether the student meets this chapter's per-chapter completion requirement; true when it\nhas none."
+          },
+          "meets_unlock_requirement": {
+            "type": "boolean",
+            "description": "Whether the student has the points `unlock_points_required` asks for; true when it is\n`None`."
+          },
+          "opens_after_chapter_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "The chapter whose `unlock_points_required` keeps this chapter closed until met. Set only\nwhen the course opens chapters by points."
+          },
+          "opens_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the chapter opens to students; `None` when it opens with the course."
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Answers in this chapter whose points wait for other students' peer reviews or a\nteacher's grading."
+          },
+          "score_given": {
+            "type": "number",
+            "format": "float"
+          },
+          "score_maximum": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "score_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points the module's per-chapter completion requirement asks of this chapter; `None` when\nthe module counts overall or the chapter is exempt."
+          },
+          "score_required_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's points, 1–100, that `score_required` is; `None` with it."
+          },
+          "total_exercises": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlock_points_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The share of the chapter's points, 1–100, that `unlock_points_required` is; `None` with it."
+          },
+          "unlock_points_required": {
+            "type": ["number", "null"],
+            "format": "float",
+            "description": "Points needed in this chapter to open the chapters after it, or to lock it; `None` when\nnothing is required. Unrelated to the completion requirement."
+          }
+        }
+      },
+      "ChapterRequirementCounts": {
+        "type": "object",
+        "description": "How a student stands in a module's per-chapter completion requirements, counting chapters the\nstudent has not opened. All zero or empty unless the module counts requirements per chapter.",
+        "required": ["met", "total", "unmet_chapter_numbers"],
+        "properties": {
+          "met": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a requirement the student meets."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Chapters with a requirement."
+          },
+          "unmet_chapter_numbers": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Numbers of the chapters whose requirement the student does not meet yet, ascending."
+          }
+        }
+      },
+      "ChapterRequirements": {
+        "type": "object",
+        "description": "Requirements every chapter with exercises must meet, as percentages of that chapter.\n\nModule-wide thresholds stay absolute because a module-wide percentage shifts whenever chapters or\nexercises are added; a per-chapter percentage stays contained to its chapter, so it is easier\nfor the teacher to reason about.",
+        "properties": {
+          "exercises_attempted_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1–100."
+          },
+          "points_percentage": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "1–100; chapters can override it with their completion override."
+          }
+        }
+      },
       "ChapterStatus": {
         "type": "string",
         "enum": ["open", "closed"]
+      },
+      "ChapterUnlockConflict": {
+        "type": "object",
+        "description": "An exercise the teacher reviews after locking, in a course whose chapters need points to open.\nSuch answers get points only after the review, so students could not reach the requirement.",
+        "required": ["exercise_id", "exercise_name", "chapter_number", "chapter_name"],
+        "properties": {
+          "chapter_name": {
+            "type": "string"
+          },
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "exercise_name": {
+            "type": "string"
+          }
+        }
+      },
+      "ChapterUnlockRule": {
+        "type": "string",
+        "description": "How chapters open for students when `chapter_locking_enabled` is on.",
+        "enum": ["lock_previous", "points_in_previous"]
       },
       "ChapterWithStatus": {
         "type": "object",
@@ -4238,7 +4701,9 @@
           "is_joinable_by_code_only",
           "ask_marketing_consent",
           "chapter_locking_enabled",
-          "ai_policy"
+          "ai_policy",
+          "chapter_unlock_rule",
+          "chapters_open_by_points"
         ],
         "properties": {
           "ai_policy": {
@@ -4253,6 +4718,14 @@
           },
           "chapter_locking_enabled": {
             "type": "boolean"
+          },
+          "chapter_unlock_rule": {
+            "$ref": "#/components/schemas/ChapterUnlockRule",
+            "description": "Only meaningful when `chapter_locking_enabled` is on."
+          },
+          "chapters_open_by_points": {
+            "type": "boolean",
+            "description": "Whether each chapter opens by the student's points in the one before it."
           },
           "closed_additional_message": {
             "type": ["string", "null"]
@@ -4760,7 +5233,12 @@
           },
           "register_credits_via_suotar": {
             "type": "boolean",
-            "description": "Whether the push path owns this completion. See the column comment."
+            "description": "Whether the push path owned this completion from the start. See the column comment, and\n[`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now."
+          },
+          "taken_over_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the push path took over a completion from before it. See the column comment."
           },
           "updated_at": {
             "type": "string",
@@ -5097,7 +5575,7 @@
           {
             "type": "object",
             "description": "The student has not enrolled to the exam yet. However, the the exam is open.",
-            "required": ["can_enroll", "tag"],
+            "required": ["can_enroll", "unmet_chapters", "tag"],
             "properties": {
               "can_enroll": {
                 "type": "boolean"
@@ -5105,6 +5583,13 @@
               "tag": {
                 "type": "string",
                 "enum": ["NotEnrolled"]
+              },
+              "unmet_chapters": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UnmetChapter"
+                },
+                "description": "Chapters where the student hasn't met the per-chapter requirements for taking the exam."
               }
             }
           },
@@ -5798,6 +6283,314 @@
             "$ref": "#/components/schemas/ChatbotConversationMessageReasoning"
           }
         ]
+      },
+      "MessageKey": {
+        "oneOf": [
+          {
+            "type": "string",
+            "enum": ["internal_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["validation_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["obsolete_client"]
+          },
+          {
+            "type": "string",
+            "enum": ["not_found"]
+          },
+          {
+            "type": "string",
+            "enum": ["rate_limited"]
+          },
+          {
+            "type": "string",
+            "enum": ["unauthorized"]
+          },
+          {
+            "type": "string",
+            "enum": ["forbidden"]
+          },
+          {
+            "type": "string",
+            "enum": ["oauth_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["course_slug_already_taken"]
+          },
+          {
+            "type": "object",
+            "required": ["foreign_key_violation"],
+            "properties": {
+              "foreign_key_violation": {
+                "type": "object",
+                "properties": {
+                  "constraint": {
+                    "type": ["string", "null"]
+                  },
+                  "table": {
+                    "type": ["string", "null"]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["database_constraint"],
+            "properties": {
+              "database_constraint": {
+                "type": "object",
+                "required": ["constraint"],
+                "properties": {
+                  "constraint": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["validation_error_with_cms_anchor_block_id"],
+            "properties": {
+              "validation_error_with_cms_anchor_block_id": {
+                "type": "object",
+                "required": ["block_id"],
+                "properties": {
+                  "block_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "string",
+            "description": "The user is not enrolled on the course the requested exercise belongs to.",
+            "enum": ["not_enrolled"]
+          },
+          {
+            "type": "string",
+            "description": "The exercise's deadline, or its chapter's, has passed.",
+            "enum": ["deadline_passed"]
+          },
+          {
+            "type": "string",
+            "description": "The user has used every try the exercise allows.",
+            "enum": ["out_of_tries"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named a file that was uploaded but has since been reaped.",
+            "enum": ["upload_expired"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named a file the host has no upload record of for this exercise and user.",
+            "enum": ["unknown_upload"]
+          },
+          {
+            "type": "string",
+            "description": "A submission named the same uploaded file more than once.",
+            "enum": ["duplicate_upload"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored as many pastes of the exercise as anyone may keep.",
+            "enum": ["paste_limit_reached"]
+          },
+          {
+            "type": "string",
+            "description": "The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.",
+            "enum": ["paste_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The user has created too many share links recently; `Retry-After` says when to retry.",
+            "enum": ["share_rate_limited"]
+          },
+          {
+            "type": "string",
+            "description": "The answer is for a slide other than the one the user was given to answer.",
+            "enum": ["wrong_exercise_slide"]
+          },
+          {
+            "type": "string",
+            "description": "The mooc.fi course already has a live target.",
+            "enum": ["external_credit_target_moocfi_course_taken"]
+          },
+          {
+            "type": "string",
+            "description": "The mooc.fi target already has a live code with this course code.",
+            "enum": ["external_credit_target_course_code_taken"]
+          },
+          {
+            "type": "string",
+            "description": "A mooc.fi target with completions cannot be moved to another mooc.fi course.",
+            "enum": ["external_credit_target_moocfi_course_fixed"]
+          },
+          {
+            "type": "string",
+            "description": "A code's prerequisite needs a higher completion tier than the code itself.",
+            "enum": ["external_credit_target_code_prerequisite_tier_above"]
+          },
+          {
+            "type": "string",
+            "description": "The prerequisites of a mooc.fi target's codes lead round in a circle.",
+            "enum": ["external_credit_target_code_prerequisites_circular"]
+          },
+          {
+            "type": "string",
+            "description": "A save named a version of the record that is no longer the latest.",
+            "enum": ["stale_version"]
+          },
+          {
+            "type": "string",
+            "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
+            "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "The AI could not draft the texts of a course created from a course design plan, so no\ncourse was created.",
+            "enum": ["course_drafting_failed"]
+          },
+          {
+            "type": "string",
+            "enum": ["authentication_required_for_exam_exercise"]
+          },
+          {
+            "type": "string",
+            "enum": ["response_validation_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["invalid_course_code"]
+          },
+          {
+            "type": "string",
+            "enum": ["generic_sisu_error"]
+          },
+          {
+            "type": "string",
+            "enum": ["sisu_resource_not_found"]
+          },
+          {
+            "type": "string",
+            "description": "The exercise's chapter has not opened yet.",
+            "enum": ["chapter_not_open_yet"]
+          },
+          {
+            "type": "string",
+            "description": "Chapter locking keeps the chapter closed until the previous ones are completed.",
+            "enum": ["chapter_not_unlocked_yet"]
+          },
+          {
+            "type": "string",
+            "description": "The user has completed and locked the chapter.",
+            "enum": ["chapter_completed_and_locked"]
+          },
+          {
+            "type": "string",
+            "description": "The user's exercise state takes no more answers, though the chapter may be open again.",
+            "enum": ["exercise_locked"]
+          },
+          {
+            "type": "string",
+            "description": "The access token does not grant the scope the route needs.",
+            "enum": ["insufficient_scope"]
+          },
+          {
+            "type": "string",
+            "description": "The user may not view the course, exercise or submission.",
+            "enum": ["no_access"]
+          },
+          {
+            "type": "string",
+            "description": "The user does not yet have the share of the chapter's points needed to mark it done.",
+            "enum": ["chapter_points_requirement_not_met"]
+          },
+          {
+            "type": "object",
+            "required": ["chapters_open_by_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapters_open_by_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["chapter_done_requires_points_with_teacher_reviewed_exercises"],
+            "properties": {
+              "chapter_done_requires_points_with_teacher_reviewed_exercises": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["teacher_reviewed_exercises_in_points_course"],
+            "properties": {
+              "teacher_reviewed_exercises_in_points_course": {
+                "type": "object",
+                "required": ["exercises"],
+                "properties": {
+                  "exercises": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ChapterUnlockConflict"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "`None` names the default module.",
+            "required": ["modules_without_chapter_unlock_points_percentage"],
+            "properties": {
+              "modules_without_chapter_unlock_points_percentage": {
+                "type": "object",
+                "description": "`None` names the default module.",
+                "required": ["module_names"],
+                "properties": {
+                  "module_names": {
+                    "type": "array",
+                    "items": {
+                      "type": ["string", "null"]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ],
+        "description": "Stable reason for an API error. The server includes it as `message_key` in the canonical error response.\nControllers use default keys from `error_type_and_default_message_key` for broad error types and can\nattach a more specific key with `with_message_key`. Clients can use the key for a localized error notice\nand error-specific behavior, independent of the human-readable message."
       },
       "MessageRole": {
         "type": "string",
@@ -6506,6 +7299,73 @@
           }
         }
       },
+      "PublicCourseInstanceMetadata": {
+        "type": "object",
+        "properties": {
+          "ends_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "starts_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "PublicCourseMetadata": {
+        "type": "object",
+        "description": "The course fields behind the course page's search-engine metadata. Visible to anyone who can\nview the material, so it carries only what the page publishes and no internal fields.",
+        "required": [
+          "name",
+          "language_code",
+          "prerequisites",
+          "audiences",
+          "organization_name",
+          "instances"
+        ],
+        "properties": {
+          "audiences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "course_code": {
+            "type": ["string", "null"]
+          },
+          "description": {
+            "type": ["string", "null"]
+          },
+          "ects_credits": {
+            "type": ["number", "null"],
+            "format": "float"
+          },
+          "instances": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicCourseInstanceMetadata"
+            }
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "organization_name": {
+            "type": "string"
+          },
+          "prerequisites": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "ReceivedPeerOrSelfReviewSubmission": {
         "type": "object",
         "description": "A review as its receiver sees it: without the reviewer's identity, which peer review keeps\nanonymous.",
@@ -6926,6 +7786,20 @@
         "description": "Who answers a tool call, which decides what happens to a call that has no output yet.",
         "enum": ["function", "azure_ai_search", "client_tool"]
       },
+      "UnmetChapter": {
+        "type": "object",
+        "description": "A chapter whose per-chapter completion requirements the student hasn't met yet.",
+        "required": ["chapter_number", "name"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "UnreturnedExercise": {
         "type": "object",
         "required": ["id", "name"],
@@ -6948,7 +7822,8 @@
           "user_id",
           "chapter_id",
           "course_id",
-          "status"
+          "status",
+          "locked_by_teacher"
         ],
         "properties": {
           "chapter_id": {
@@ -6970,6 +7845,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "locked_by_teacher": {
+            "type": "boolean",
+            "description": "Set when a teacher closed the chapter; automatic unlocking by points skips such rows."
           },
           "status": {
             "$ref": "#/components/schemas/ChapterLockingStatus"
@@ -7078,7 +7957,9 @@
           "course_module_name",
           "course_module_order_number",
           "score_given",
-          "completion_method"
+          "completion_method",
+          "chapter_requirement_counts",
+          "chapters"
         ],
         "properties": {
           "attempted_exercises": {
@@ -7088,6 +7969,16 @@
           "attempted_exercises_required": {
             "type": ["integer", "null"],
             "format": "int32"
+          },
+          "chapter_requirement_counts": {
+            "$ref": "#/components/schemas/ChapterRequirementCounts"
+          },
+          "chapters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterProgress"
+            },
+            "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened. Without the chapters whose `opens_at` is in the future when only open chapters were\nasked for, though the counts above still include them."
           },
           "completion_method": {
             "$ref": "#/components/schemas/CompletionMethod",
@@ -7103,6 +7994,17 @@
           "course_module_order_number": {
             "type": "integer",
             "format": "int32"
+          },
+          "per_chapter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChapterRequirements",
+                "description": "Set when the requirements count in every chapter with exercises instead of over the whole\nmodule, which leaves the thresholds above unset. A chapter's override replaces the points\npercentage in that chapter's `score_required`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "score_given": {
             "type": "number",

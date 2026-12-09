@@ -37,7 +37,9 @@ use report::{
     BriefDryRunSummary, DryRunEntity, DryRunSummary, NothingStaged, StagedSummary, StagingSummary,
     page_hints, write_hints,
 };
-use validation::{ValidatedBlocks, changeset_block_names, validate_changed_blocks};
+use validation::{
+    ValidatedBlocks, changeset_block_names, validate_changed_blocks, validate_unlock_settings,
+};
 
 /// Where a write call's entity writes come from.
 pub enum WriteSource {
@@ -142,11 +144,15 @@ pub async fn commit(
         WriteSource::Revert { .. } => ValidatedBlocks::default(),
     };
     let mut conn = connection(state).await?;
+    let is_revert = matches!(source, WriteSource::Revert { .. });
     let DerivedWrites {
         writes,
         live_snapshots,
         revert_of_call_id,
     } = derive_writes(&mut conn, view, &after, source).await?;
+    if !is_revert {
+        validate_unlock_settings(&mut conn, view, &after, &writes).await?;
+    }
     let unchanged_block_warnings = validated.unchanged_block_warnings;
     if writes.is_empty() {
         return Ok(WriteReport {

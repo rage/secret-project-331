@@ -44,27 +44,58 @@ pub(super) fn client_tasks_from_slide(
     capable_slugs: &[String],
     reveal_model_solution: bool,
 ) -> Vec<api::ExerciseTask> {
+    client_tasks(
+        tasks.into_iter().map(|et| api::ExerciseTask {
+            task_id: et.id,
+            order_number: et.order_number,
+            assignment: et.assignment,
+            public_spec: et.public_spec,
+            model_solution_spec: et.model_solution_spec,
+            exercise_service_slug: et.exercise_service_slug,
+        }),
+        capable_slugs,
+        reveal_model_solution,
+    )
+}
+
+/// [`client_tasks_from_slide`] for a slide's stored task rows.
+pub(super) fn client_tasks_from_stored_slide(
+    tasks: Vec<models::exercise_tasks::ExerciseTask>,
+    capable_slugs: &[String],
+    reveal_model_solution: bool,
+) -> Vec<api::ExerciseTask> {
+    client_tasks(
+        tasks.into_iter().map(|et| api::ExerciseTask {
+            task_id: et.id,
+            order_number: et.order_number,
+            assignment: et.assignment,
+            public_spec: et.public_spec,
+            model_solution_spec: et.model_solution_spec,
+            exercise_service_slug: et.exercise_type,
+        }),
+        capable_slugs,
+        reveal_model_solution,
+    )
+}
+
+fn client_tasks(
+    tasks: impl IntoIterator<Item = api::ExerciseTask>,
+    capable_slugs: &[String],
+    reveal_model_solution: bool,
+) -> Vec<api::ExerciseTask> {
+    let mut tasks: Vec<api::ExerciseTask> = tasks.into_iter().collect();
     if !is_slide_client_answerable(
         tasks.iter().map(|et| et.exercise_service_slug.as_str()),
         capable_slugs,
     ) {
         return Vec::new();
     }
+    if !reveal_model_solution {
+        for task in &mut tasks {
+            task.model_solution_spec = None;
+        }
+    }
     tasks
-        .into_iter()
-        .map(|et| api::ExerciseTask {
-            task_id: et.id,
-            order_number: et.order_number,
-            assignment: et.assignment,
-            public_spec: et.public_spec,
-            model_solution_spec: if reveal_model_solution {
-                et.model_solution_spec
-            } else {
-                None
-            },
-            exercise_service_slug: et.exercise_service_slug,
-        })
-        .collect()
 }
 
 /// The given exercises with a slide all of whose tasks are client-capable, the slides
@@ -75,29 +106,16 @@ pub(super) async fn client_capable_exercise_ids(
     exercise_ids: &[Uuid],
     capable_slugs: &[String],
 ) -> ModelResult<HashSet<Uuid>> {
-    let exercise_by_slide: HashMap<Uuid, Uuid> =
-        models::exercise_slides::get_exercise_slides_by_exercise_ids(conn, exercise_ids)
-            .await?
-            .into_iter()
-            .map(|slide| (slide.id, slide.exercise_id))
-            .collect();
-    let slide_ids: Vec<Uuid> = exercise_by_slide.keys().copied().collect();
-    let mut task_types_by_slide: HashMap<Uuid, Vec<String>> = HashMap::new();
-    for task in
-        models::exercise_tasks::get_exercise_tasks_by_exercise_slide_ids(conn, &slide_ids).await?
-    {
-        task_types_by_slide
-            .entry(task.exercise_slide_id)
-            .or_default()
-            .push(task.exercise_type);
-    }
-    Ok(task_types_by_slide
+    Ok(
+        models::exercise_slides::get_exercise_ids_with_slide_of_only_task_types(
+            conn,
+            exercise_ids,
+            capable_slugs,
+        )
+        .await?
         .into_iter()
-        .filter(|(_, types)| {
-            is_slide_client_answerable(types.iter().map(String::as_str), capable_slugs)
-        })
-        .filter_map(|(slide_id, _)| exercise_by_slide.get(&slide_id).copied())
-        .collect())
+        .collect(),
+    )
 }
 
 /// A course's chapters, split by whether they are open to the user. Shared by the exercise list and
@@ -179,26 +197,42 @@ pub(super) async fn authorize_course_access(
         .map_err(keyed_no_access)
 }
 
-/// The user's chapter locking status by chapter id; empty when the course does not lock chapters.
-/// A newcomer's first chapters read as unlocked, as in the course material, without storing
-/// anything.
-pub(super) async fn chapter_locking_statuses(
+/// The user's chapter locking status, and why a chapter takes no submissions, by chapter id; empty
+/// when the course does not lock chapters. A newcomer's first chapters read as unlocked, as in the
+/// course material, without storing anything. `chapters`, when given, must be every chapter of the
+/// course; otherwise they are loaded.
+pub(super) async fn chapter_locking(
     conn: &mut PgConnection,
     user_id: Uuid,
     course: &models::courses::Course,
-) -> ModelResult<HashMap<Uuid, api::ChapterLockingStatus>> {
-    if !course.chapter_locking_enabled {
-        return Ok(HashMap::new());
-    }
-    Ok(
-        models::user_chapter_locking_statuses::get_or_derive_all_for_course(
-            conn, user_id, course.id,
-        )
-        .await?
+    chapters: Option<&[&DatabaseChapter]>,
+) -> ModelResult<HashMap<Uuid, ChapterLocking>> {
+    use models::user_chapter_locking_statuses as statuses;
+    let derived = match chapters {
+        Some(chapters) => {
+            statuses::get_or_derive_all_with_locks_for_chapters(conn, user_id, course, chapters)
+                .await?
+        }
+        None => statuses::get_or_derive_all_with_locks_for_course(conn, user_id, course).await?,
+    };
+    Ok(derived
         .into_iter()
-        .map(|(chapter_id, status)| (chapter_id, to_api_chapter_locking_status(status)))
-        .collect(),
-    )
+        .map(|(chapter_id, derived)| {
+            (
+                chapter_id,
+                ChapterLocking {
+                    status: to_api_chapter_locking_status(derived.status),
+                    lock: derived.lock.map(to_api_chapter_lock),
+                },
+            )
+        })
+        .collect())
+}
+
+/// One chapter's [`chapter_locking`], in the client API's form.
+pub(super) struct ChapterLocking {
+    status: api::ChapterLockingStatus,
+    lock: Option<api::ChapterLock>,
 }
 
 /// The client API's form of a stored chapter locking status.
@@ -213,16 +247,46 @@ fn to_api_chapter_locking_status(
     }
 }
 
+fn to_api_chapter_lock(
+    lock: models::user_chapter_locking_statuses::ChapterLock,
+) -> api::ChapterLock {
+    use models::user_chapter_locking_statuses::ChapterLock as Db;
+    let preceding =
+        |chapter: models::user_chapter_locking_statuses::PrecedingChapter| api::PrecedingChapter {
+            id: chapter.id,
+            name: chapter.name,
+            chapter_number: chapter.chapter_number,
+        };
+    match lock {
+        Db::ClosedByTeacher => api::ChapterLock::ClosedByTeacher,
+        Db::LockedByStudent => api::ChapterLock::LockedByStudent,
+        Db::RequiresPreviousCompleted { chapter } => api::ChapterLock::RequiresPreviousCompleted {
+            chapter: chapter.map(preceding),
+        },
+        Db::RequiresPoints {
+            chapter,
+            points_required,
+            points_given,
+        } => api::ChapterLock::RequiresPoints {
+            chapter: preceding(chapter),
+            points_required,
+            points_given,
+        },
+    }
+}
+
 /// The chapter an exercise is in, with the user's locking status in it, as the client is told it.
 pub(super) fn exercise_chapter(
     chapter: &DatabaseChapter,
-    locking_statuses: &HashMap<Uuid, api::ChapterLockingStatus>,
+    locking: &HashMap<Uuid, ChapterLocking>,
 ) -> api::ExerciseChapter {
+    let locking = locking.get(&chapter.id);
     api::ExerciseChapter {
         id: chapter.id,
         name: chapter.name.clone(),
         chapter_number: chapter.chapter_number,
-        locking_status: locking_statuses.get(&chapter.id).copied(),
+        locking_status: locking.map(|l| l.status),
+        lock: locking.and_then(|l| l.lock.clone()),
     }
 }
 
@@ -278,30 +342,9 @@ pub(super) async fn verify_enrolled(
     Ok(())
 }
 
-/// Rejects a user who never enrolled on the exercise's course. Unlike [verify_enrolled], passes a
-/// user whose enrollment was removed, who may still keep ungraded snapshots of their own work.
-pub(super) async fn verify_was_enrolled(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    course_id: Uuid,
-) -> Result<(), ControllerError> {
-    if models::user_course_settings::get_user_course_settings_by_course_id(conn, user_id, course_id)
-        .await?
-        .is_some()
-    {
-        return Ok(());
-    }
-    Err(not_enrolled_error())
-}
-
-/// The refusal both enrollment checks report, with the `not_enrolled` key clients branch on.
-pub(super) fn not_enrolled_error() -> ControllerError {
-    controller_err!(
-        BadRequest,
-        "User is not enrolled to this exercise's course".to_string()
-    )
-    .with_message_key(MessageKey::NotEnrolled)
-}
+pub(super) use crate::domain::exercise_services::answer_snapshots::{
+    not_enrolled_error, verify_was_enrolled,
+};
 
 /// Rejects a user who may not answer the exercise here: a course exercise needs an enrollment (one
 /// that once existed, for a snapshot) and an open chapter, an exam exercise an exam the user can
@@ -383,19 +426,6 @@ pub(super) async fn exam_hides_gradings(
         return Ok(true);
     }
     Ok(answerable_exam(conn, exam_id, user_id).await?.is_some())
-}
-
-/// Answers an exam submission as not found where this API offers nothing for exams.
-pub(super) fn verify_not_exam_submission(
-    slide_submission: &models::exercise_slide_submissions::ExerciseSlideSubmission,
-) -> Result<(), ControllerError> {
-    if slide_submission.exam_id.is_some() {
-        return Err(controller_err!(
-            NotFound,
-            "This submission belongs to an exam, which the client API does not serve".to_string()
-        ));
-    }
-    Ok(())
 }
 
 /// Rejects a submission to a task whose exercise service cannot serve a native client.

@@ -129,6 +129,8 @@ export { MultiSelect } from "./components/MultiSelect"
 export type { MultiSelectKey, MultiSelectProps } from "./components/MultiSelect"
 export { Pagination } from "./components/Pagination"
 export type { PaginationProps } from "./components/Pagination"
+export { Toggletip } from "./components/Toggletip"
+export type { ToggletipProps } from "./components/Toggletip"
 export { Tooltip } from "./components/Tooltip"
 export type { TooltipProps } from "./components/Tooltip"
 export { RegistrationStatusBadge } from "./components/registrationStatus/RegistrationStatusBadge"
@@ -142,7 +144,13 @@ export {
 } from "./components/registrationStatus/registrationStatusState"
 export { RelativeTime } from "./components/RelativeTime"
 export type { RelativeTimeProps } from "./components/RelativeTime"
-export { ABSENT_LABEL, METER_KIND, MIDDLE_DOT, TONE } from "./lib/displayConstants"
+export {
+  ABSENT_LABEL,
+  LIST_SEPARATOR,
+  METER_KIND,
+  SENTENCE_SEPARATOR,
+  TONE,
+} from "./lib/displayConstants"
 export { StatTile } from "./components/StatTile"
 export type { StatTileDeltaTone, StatTileProps, StatTileTone } from "./components/StatTile"
 export { StatTileList } from "./components/StatTileList"

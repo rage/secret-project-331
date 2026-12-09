@@ -5,7 +5,10 @@ use futures::Stream;
 use utoipa::ToSchema;
 
 use crate::{
-    error::missing_model_error, prelude::*, study_registry_registrars::StudyRegistryRegistrar,
+    error::missing_model_error,
+    library::credit_registration::takeover::{is_taken_over, takeover_wait_ends_at},
+    prelude::*,
+    study_registry_registrars::StudyRegistryRegistrar,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, ToSchema)]
@@ -28,8 +31,27 @@ pub struct CourseModuleCompletion {
     pub prerequisite_modules_completed: bool,
     pub completion_granter_user_id: Option<Uuid>,
     pub needs_to_be_reviewed: bool,
-    /// Whether the push path owns this completion. See the column comment.
+    /// Whether the push path owned this completion from the start. See the column comment, and
+    /// [`CourseModuleCompletion::has_push_path_flow`] for whether it owns it now.
     pub register_credits_via_suotar: bool,
+    /// When the push path took over a completion from before it. See the column comment.
+    pub taken_over_at: Option<DateTime<Utc>>,
+}
+
+impl CourseModuleCompletion {
+    /// Whether the student is shown the push path's flow for this completion: it carries
+    /// `register_credits_via_suotar`, or it has been taken over, even while the takeover wait runs.
+    pub fn has_push_path_flow(&self, now: DateTime<Utc>) -> bool {
+        self.register_credits_via_suotar || is_taken_over(self.taken_over_at, now)
+    }
+
+    /// See [`takeover_wait_ends_at`]; `None` for a completion carrying `register_credits_via_suotar`.
+    pub fn takeover_wait_ends_at(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        if self.register_credits_via_suotar {
+            return None;
+        }
+        takeover_wait_ends_at(self.taken_over_at, now)
+    }
 }
 
 #[derive(Clone, PartialEq, Deserialize, Serialize)]
@@ -134,6 +156,7 @@ pub struct NewCourseModuleCompletionSeed {
     pub needs_to_be_reviewed: Option<bool>,
     /// False seeds a completion from before the push path, which the pull path registers.
     pub register_credits_via_suotar: bool,
+    pub taken_over_at: Option<DateTime<Utc>>,
 }
 
 pub async fn insert_seed_row(
@@ -154,9 +177,10 @@ pub async fn insert_seed_row(
             passed,
             prerequisite_modules_completed,
             needs_to_be_reviewed,
-            register_credits_via_suotar
+            register_credits_via_suotar,
+            taken_over_at
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
         RETURNING id
         "#,
         seed.course_id,
@@ -171,6 +195,7 @@ pub async fn insert_seed_row(
         seed.prerequisite_modules_completed,
         seed.needs_to_be_reviewed,
         seed.register_credits_via_suotar,
+        seed.taken_over_at,
     )
     .fetch_one(conn)
     .await?;
@@ -445,8 +470,9 @@ pub fn select_best_completion<C: Borrow<CourseModuleCompletion>>(
     })
 }
 
-/// Which of `ids` the push path will create a credit registration for, now or on its next
-/// materialise tick: those in `credit_registration_eligible_completions`.
+/// Which of `ids` the push path will create a credit registration for on its next materialize tick:
+/// those in `credit_registration_registrable_completions`, so neither one that has a registration
+/// already nor one a registrar has registered.
 pub async fn get_credit_registration_expected_ids(
     conn: &mut PgConnection,
     ids: &[Uuid],
@@ -454,7 +480,7 @@ pub async fn get_credit_registration_expected_ids(
     let res = sqlx::query_scalar!(
         r#"
 SELECT course_module_completion_id AS "course_module_completion_id!"
-FROM credit_registration_eligible_completions
+FROM credit_registration_registrable_completions
 WHERE course_module_completion_id = ANY($1)
         "#,
         ids,
@@ -465,18 +491,19 @@ WHERE course_module_completion_id = ANY($1)
 }
 
 /// The completion that decides which credit registration flow a student gets for one module: one
-/// carrying `register_credits_via_suotar` outranks the rest, then the newest wins. While the push
-/// path owns a completion, the student must not be sent to the old flow for another.
+/// with [`CourseModuleCompletion::has_push_path_flow`] outranks the rest, then the newest wins.
+/// While the push path owns a completion, the student must not be sent to the old flow for another.
 ///
 /// Pass completions awaiting review too: leaving them out could switch the flow and so reveal the
 /// flag. Not [`select_best_completion`], which picks the result shown to the student.
 pub fn select_registration_completion<C: Borrow<CourseModuleCompletion>>(
     completions: impl IntoIterator<Item = C>,
 ) -> Option<C> {
+    let now = Utc::now();
     completions.into_iter().max_by_key(|completion| {
         let completion = completion.borrow();
         (
-            completion.register_credits_via_suotar,
+            completion.has_push_path_flow(now),
             completion.created_at,
             completion.id,
         )
@@ -864,14 +891,17 @@ WHERE course_module_id IN (
   AND deleted_at IS NULL
   -- Completions on the push path are registered by us; letting the registry pull them too would put
   -- a second attainment on the student's transcript. Per student and module: a completion from
-  -- before the push path stays the pull path's until the student gets a flagged one, which takes
-  -- its siblings along, since any of them registers the same credit.
+  -- before the push path stays the pull path's until the student gets a flagged one or one of them
+  -- is taken over, which takes its siblings along, since any of them registers the same credit.
   AND NOT EXISTS (
     SELECT 1
     FROM course_module_completions sibling
     WHERE sibling.user_id = course_module_completions.user_id
       AND sibling.course_module_id = course_module_completions.course_module_id
-      AND sibling.register_credits_via_suotar
+      AND (
+        sibling.register_credits_via_suotar
+        OR sibling.taken_over_at <= now()
+      )
       AND sibling.deleted_at IS NULL
   )
   -- Belt and braces behind the flag above: once the push path has sent anything for the student and

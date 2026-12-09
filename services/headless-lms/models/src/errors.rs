@@ -86,8 +86,14 @@ pub enum MessageKey {
     UnknownUpload,
     /// A submission named the same uploaded file more than once.
     DuplicateUpload,
-    /// Only a paste snapshot can be shared, not a backup.
-    BackupNotShareable,
+    /// The user has stored as many pastes of the exercise as anyone may keep.
+    PasteLimitReached,
+    /// The user has stored too many pastes of the exercise recently; `Retry-After` says when to retry.
+    PasteRateLimited,
+    /// The user has created too many share links recently; `Retry-After` says when to retry.
+    ShareRateLimited,
+    /// The answer is for a slide other than the one the user was given to answer.
+    WrongExerciseSlide,
     /// The mooc.fi course already has a live target.
     ExternalCreditTargetMoocfiCourseTaken,
     /// The mooc.fi target already has a live code with this course code.
@@ -125,6 +131,22 @@ pub enum MessageKey {
     InsufficientScope,
     /// The user may not view the course, exercise or submission.
     NoAccess,
+    /// The user does not yet have the share of the chapter's points needed to mark it done.
+    ChapterPointsRequirementNotMet,
+    // Chapter unlock refusals, listing what the teacher has to change
+    ChaptersOpenByPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    ChapterDoneRequiresPointsWithTeacherReviewedExercises {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    TeacherReviewedExercisesInPointsCourse {
+        exercises: Vec<crate::courses::ChapterUnlockConflict>,
+    },
+    /// `None` names the default module.
+    ModulesWithoutChapterUnlockPointsPercentage {
+        module_names: Vec<Option<String>>,
+    },
 }
 
 /// Inserts one error occurrence and upserts its variant in a single transaction.

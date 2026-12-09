@@ -17,6 +17,7 @@ import {
 } from "@/components/credit-registration/styles"
 import { useCanViewCreditRegistrations } from "@/components/credit-registration/teacherCreditRegistrations"
 import {
+  getCourseCompletionOverviewOptions,
   getCourseCreditRegistrationModuleConfigsOptions,
   getCourseCreditRegistrationSummaryOptions,
   getCourseInstancesOptions,
@@ -24,11 +25,13 @@ import {
   getCourseStructureOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import {
+  reprocessCourseCompletions,
   setCourseModuleCertificateGeneration,
   updateCourseModules,
 } from "@/generated/api/sdk.generated"
 import type { CourseStructure, ModifiedModule, NewModule } from "@/generated/api/types.generated"
 import useCourseBreadcrumbInfoQuery from "@/hooks/useCourseBreadcrumbInfoQuery"
+import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRenderIfPermissions"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { includeIf, omitUndefined } from "@/shared-module/common/utils/nullability"
 import {
@@ -40,7 +43,10 @@ import {
   Button,
   ErrorNotice,
   focusProgrammatically,
+  Infobox,
   QueryResults,
+  TONE,
+  useDialog,
   useToggleFocus,
 } from "@/shared-module/components"
 import { viewCourseInstanceCertificatesPageRoute } from "@/utils/routing"
@@ -111,8 +117,11 @@ const firstAndLastChaptersOfModule = (
   return [first, last]
 }
 
-/** The empty module a create card fills in; its id is the one the module is saved under. */
-const blankModule = (chapters: number[]): ModuleView => ({
+/**
+ * The empty module a create card fills in; its id is the one the module is saved under. It starts
+ * with the base module's unlock percentage.
+ */
+const blankModule = (chapters: number[], baseModule: ModuleView | undefined): ModuleView => ({
   id: v4(),
   name: "",
   order_number: 0,
@@ -120,6 +129,7 @@ const blankModule = (chapters: number[]): ModuleView => ({
   lastChapter: chapters.at(-1) ?? 1,
   isNew: true,
   ...NEW_MODULE_COMPLETION_SETTINGS,
+  chapter_unlock_points_percentage: baseModule?.chapter_unlock_points_percentage ?? null,
 })
 
 /** The completions roster, filtered to one module and, when `failed`, to its failed registrations. */
@@ -143,7 +153,13 @@ const updatedFieldsOf = (module: ModuleView) => ({
   exam_requirement: module.exam_requirement,
   exam_location_description: module.exam_location_description,
   credit_registration_route: module.credit_registration_route,
+  chapter_unlock_points_percentage: module.chapter_unlock_points_percentage,
 })
+
+/** Whether saving `module` changes how students complete it. */
+const changesCompletionPolicy = (module: ModuleView, initial: ModuleView | undefined): boolean =>
+  initial !== undefined &&
+  !isEqual(completionPolicyOf(module.id, module), completionPolicyOf(initial.id, initial))
 
 /** Copies rather than mutates: the staged list shares its modules with the initial one. */
 const sortAndUpdateOrderNumbers = (modules: ModuleView[]): ModuleView[] =>
@@ -165,6 +181,8 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
   const [edited, setEdited] = useState(false)
   const [moduleList, setModuleList] = useState<ModuleList | null>(null)
   const [newModule, setNewModule] = useState<ModuleView | null>(null)
+  const [hasSavedNewRequirements, setHasSavedNewRequirements] = useState(false)
+  const { confirm } = useDialog()
   // Closing the create card unmounts the focused control, so focus returns to the trigger.
   const addButtonRef = useToggleFocus(newModule !== null)
 
@@ -267,9 +285,11 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
           ects_credits: m.ects_credits ?? null,
           completion_registration_link_override: m.completion_registration_link_override ?? null,
           certification_enabled: m.certification_enabled,
+          chapter_unlock_points_percentage: m.chapter_unlock_points_percentage ?? null,
         }
       })
       return {
+        course: courseStructure.course,
         initialModuleList: { modules, chapters, error: validateModuleList(modules, chapters) },
         chapterNumbers: chapters.map((c) => c.chapter_number),
         chapterNumberById: new Map(chapters.map((c) => [c.id, c.chapter_number] as const)),
@@ -281,6 +301,9 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
     ...getCourseStructureOptions({ path: { course_id: courseId } }),
     select: selectCourseStructure,
   })
+  const completionOverviewQuery = useQuery(
+    getCourseCompletionOverviewOptions({ path: { course_id: courseId } }),
+  )
   const linkedExams =
     useQuery(getCourseLinkedExamsOptions({ path: { course_id: courseId } })).data ?? []
   const organizationSlug = useCourseBreadcrumbInfoQuery(courseId).data?.organization_slug
@@ -479,7 +502,36 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
       }
     })
   }
-  const handleSubmit = () => moduleUpdatesMutation.mutate()
+  const recheckCompletionsMutation = useToastMutation(
+    () => reprocessCourseCompletions({ path: { course_id: courseId } }),
+    { notify: true, method: "POST" },
+    { onSuccess: () => setHasSavedNewRequirements(false) },
+  )
+  const handleSubmit = async () => {
+    const initialById = new Map(initialModuleList?.modules.map((m) => [m.id, m] as const))
+    const changedModules = (moduleList?.modules ?? []).filter((m) =>
+      changesCompletionPolicy(m, initialById.get(m.id)),
+    )
+    const completedModuleIds = new Set(
+      completionOverviewQuery.data?.modules
+        .filter((m) => m.has_completions)
+        .map((m) => m.course_module_id),
+    )
+    if (
+      changedModules.some((m) => completedModuleIds.has(m.id)) &&
+      !(await confirm({
+        title: t("title-requirements-change-after-completions"),
+        message: t("message-requirements-change-after-completions"),
+        confirmLabel: t("save-changes"),
+      }))
+    ) {
+      return
+    }
+    setHasSavedNewRequirements(false)
+    moduleUpdatesMutation.mutate(undefined, {
+      onSuccess: () => setHasSavedNewRequirements(changedModules.length > 0),
+    })
+  }
   const handleReset = () => {
     if (!initialModuleList) {
       throw new Error("initialModuleList is undefined")
@@ -499,6 +551,25 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
               {t("modules")}
             </h1>
             {moduleUpdatesMutation.isError && <ErrorNotice error={moduleUpdatesMutation.error} />}
+            {hasSavedNewRequirements && (
+              <Infobox tone={TONE.INFO}>
+                <p>{t("requirements-saved-completions-not-rechecked")}</p>
+                <OnlyRenderIfPermissions
+                  action={{ type: "edit" }}
+                  resource={{ type: "global_permissions" }}
+                >
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    type="button"
+                    disabled={recheckCompletionsMutation.isPending}
+                    onClick={() => recheckCompletionsMutation.mutate()}
+                  >
+                    {t("button-check-completions-now")}
+                  </Button>
+                </OnlyRenderIfPermissions>
+              </Infobox>
+            )}
             {moduleList?.modules
               .toSorted((l, r) => {
                 return l.order_number - r.order_number
@@ -520,6 +591,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                     )}
                     linkedExams={linkedExams}
                     courseId={courseId}
+                    course={data.course}
                     chapterNumberById={data.chapterNumberById}
                     links={links}
                     canToggleCertificates={initialModule?.certification_enabled ?? false}
@@ -560,6 +632,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                 creditRegistrationConfig={undefined}
                 linkedExams={linkedExams}
                 courseId={courseId}
+                course={data.course}
                 chapterNumberById={data.chapterNumberById}
                 links={links}
                 canToggleCertificates={false}
@@ -573,7 +646,14 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                   variant="secondary"
                   size="medium"
                   type="button"
-                  onClick={() => setNewModule(blankModule(data.chapterNumbers))}
+                  onClick={() =>
+                    setNewModule(
+                      blankModule(
+                        data.chapterNumbers,
+                        moduleList?.modules.find((m) => m.name === null),
+                      ),
+                    )
+                  }
                 >
                   {t("button-text-add-module")}
                 </Button>
@@ -589,7 +669,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
               (moduleList?.error !== null && moduleList?.error !== undefined) ||
               moduleUpdatesMutation.isPending
             }
-            onClickLeft={handleSubmit}
+            onClickLeft={() => void handleSubmit()}
             rightButtonText={t("button-reset")}
             onClickRight={handleReset}
             rightButtonDisabled={moduleUpdatesMutation.isPending}

@@ -34,6 +34,7 @@ pub mod student_number_change;
 pub mod student_progress;
 pub mod study_registry;
 pub mod submission_context;
+pub mod takeover;
 pub mod timeline;
 
 // Only symbols reached from outside this module in more than one place are hoisted here; everything

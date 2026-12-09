@@ -434,8 +434,6 @@ import type {
   GetCourseLinkableExamsResponses,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponses,
-  GetCourseMetadataData,
-  GetCourseMetadataResponses,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponses,
   GetCourseModuleCompletionData,
@@ -796,6 +794,9 @@ import type {
   GetUsersReturningExercisesHistoryByInstanceResponses,
   GetUsersReturningExercisesHistoryData,
   GetUsersReturningExercisesHistoryResponses,
+  GetUserStudentNumbersData,
+  GetUserStudentNumbersErrors,
+  GetUserStudentNumbersResponses,
   GetUserSuspectedCheatersData,
   GetUserSuspectedCheatersResponses,
   HideCourseFromMyCoursesData,
@@ -1011,6 +1012,7 @@ import type {
   UploadCourseMediaData,
   UploadCourseMediaResponses,
   UploadFilesForExerciseAnswerData,
+  UploadFilesForExerciseAnswerErrors,
   UploadFilesForExerciseAnswerResponses,
   UploadFilesFromExerciseServiceData,
   UploadFilesFromExerciseServiceResponses,
@@ -1181,7 +1183,6 @@ import {
   zGetCourseLanguageVersionsResponse,
   zGetCourseLinkableExamsResponse,
   zGetCourseLinkedExamsResponse,
-  zGetCourseMetadataResponse,
   zGetCourseModelSolutionSettingsResponse,
   zGetCourseModuleCompletionRegistrationLinkResponse,
   zGetCourseModuleCompletionResponse,
@@ -1352,6 +1353,7 @@ import {
   zGetUsersIpCountryResponse,
   zGetUsersReturningExercisesHistoryByInstanceResponse,
   zGetUsersReturningExercisesHistoryResponse,
+  zGetUserStudentNumbersResponse,
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
   zListAccountLinkingEmailsResponse,
@@ -1461,15 +1463,24 @@ export type Options<
  * the task's exercise, which is what lets a later submission verify that the answer only names files
  * the submitter uploaded for that exercise.
  *
+ * Refused once the student could no longer submit, past the deadline or out of tries, unless
+ * `?for=snapshot`: files only a paste will name, which needs the course material open and an
+ * enrollment that once existed, but no deadline or try left.
+ *
  * # Returns
  * An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
  */
 export const uploadFilesForExerciseAnswer = <ThrowOnError extends boolean = true>(
   options: Options<UploadFilesForExerciseAnswerData, ThrowOnError>,
-): RequestResult<UploadFilesForExerciseAnswerResponses, unknown, ThrowOnError, "data"> =>
+): RequestResult<
+  UploadFilesForExerciseAnswerResponses,
+  UploadFilesForExerciseAnswerErrors,
+  ThrowOnError,
+  "data"
+> =>
   (options.client ?? client).post<
     UploadFilesForExerciseAnswerResponses,
-    unknown,
+    UploadFilesForExerciseAnswerErrors,
     ThrowOnError,
     "data"
   >({
@@ -4056,19 +4067,6 @@ export const getCourseAudiences = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zGetCourseAudiencesResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/courses/{course_id}/get-course-audiences",
-    ...options,
-  })
-
-/**
- * get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.
- */
-export const getCourseMetadata = <ThrowOnError extends boolean = true>(
-  options: Options<GetCourseMetadataData, ThrowOnError>,
-): RequestResult<GetCourseMetadataResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<GetCourseMetadataResponses, unknown, ThrowOnError, "data">({
-    responseValidator: async (data) => await zGetCourseMetadataResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/courses/{course_id}/get-course-metadata",
     ...options,
   })
 
@@ -10380,10 +10378,10 @@ export const revokeSubmissionShare = <ThrowOnError extends boolean = true>(
  * GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to
  * render a shared submission or ungraded snapshot.
  *
- * The `token` is the unguessable share id minted by the client share endpoint. Who may open it
- * follows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff
- * always; any logged-in user while the student has not passed the exercise; once they have, only
- * users who have passed it themselves.
+ * The `token` is the unguessable share id a share or paste endpoint minted. The student who shared
+ * it and the course's staff may always open it. Anyone else needs the course material and the
+ * exercise's chapter open to them, and, when the student had passed the exercise at the time the link
+ * was created, to have passed it themselves.
  */
 export const getSharedSubmissionInfo = <ThrowOnError extends boolean = true>(
   options: Options<GetSharedSubmissionInfoData, ThrowOnError>,
@@ -10638,7 +10636,7 @@ export const getBulkUserDetails = <ThrowOnError extends boolean = true>(
   })
 
 /**
- * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
+ * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query
  */
 export const searchUserDetailsExact = <ThrowOnError extends boolean = true>(
   options: Options<SearchUserDetailsExactData, ThrowOnError>,
@@ -10664,6 +10662,33 @@ export const searchUserDetailsFuzzy = <ThrowOnError extends boolean = true>(
     responseValidator: async (data) => await zSearchUserDetailsFuzzyResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/user-details/search-fuzzy",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out
+ */
+export const getUserStudentNumbers = <ThrowOnError extends boolean = true>(
+  options: Options<GetUserStudentNumbersData, ThrowOnError>,
+): RequestResult<
+  GetUserStudentNumbersResponses,
+  GetUserStudentNumbersErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    GetUserStudentNumbersResponses,
+    GetUserStudentNumbersErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetUserStudentNumbersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/user-details/student-numbers",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -2,6 +2,8 @@
 
 import React from "react"
 
+import type { ChapterCardText } from "@/components/course-progress/chapterCardText"
+
 import IllustrationCard from "./IllustrationCard"
 import SimpleCard from "./SimpleCard"
 
@@ -18,12 +20,11 @@ export interface CardExtraProps {
   description?: string
   languages?: string
   backgroundImage?: string | null
-  points?: { awarded: number; max: number }
-  showLock?: boolean
-  isLocked?: boolean
   deadline?: string | null
   exerciseDeadline?: string | null
   exerciseDeadlinesMultiple?: boolean
+  /** The student's standing in the chapter, shown as badges; none when `null`. */
+  badges?: ChapterCardText | null
 }
 
 export type CardProps = React.ButtonHTMLAttributes<HTMLDivElement> & CardExtraProps

@@ -18,6 +18,8 @@ export interface ExerciseDownloadedAction {
   type: "exerciseDownloaded"
   payload: CourseMaterialExercise
   signedIn: boolean
+  /** Enrolled on this language version of the course, which a paste needs. */
+  isEnrolled: boolean
   isChapterLocked: boolean
 }
 
@@ -31,6 +33,8 @@ export interface TryAgain {
   type: "tryAgain"
   payload: CourseMaterialExercise
   signedIn: boolean
+  /** See `ExerciseDownloadedAction`. */
+  isEnrolled: boolean
   isChapterLocked: boolean
 }
 
@@ -45,6 +49,20 @@ function userVariableListToMap(list: UserCourseExerciseServiceVariable[]): UserV
   return res
 }
 
+/** Pastes are the student's own, so they need an account, an enrollment and a course exercise
+ * (not an exam's). */
+function canCreatePaste(
+  action: ExerciseDownloadedAction | TryAgain,
+  exercise: { course_id?: string | null },
+): boolean {
+  return (
+    action.signedIn &&
+    action.isEnrolled &&
+    exercise.course_id !== null &&
+    exercise.course_id !== undefined
+  )
+}
+
 export default function exerciseBlockPostThisStateToIFrameReducer(
   prev: ExerciseIframeState[] | null,
   action: PostThisStateToIFrameAction,
@@ -52,6 +70,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
   switch (action.type) {
     case "exerciseDownloaded": {
       const exerciseTasks = action.payload.current_exercise_slide.exercise_tasks
+      const can_create_paste = canCreatePaste(action, action.payload.exercise)
       return exerciseTasks
         .toSorted((a, b) => a.order_number - b.order_number)
         .map<ExerciseIframeState>((exerciseTask) => {
@@ -69,6 +88,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
                 signed_in: action.signedIn,
               },
               user_variables: userVariables,
+              can_create_paste,
               data: {
                 public_spec: exerciseTask.public_spec,
                 model_solution_spec: exerciseTask.model_solution_spec,
@@ -87,6 +107,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
                 signed_in: action.signedIn,
               },
               user_variables: userVariables,
+              can_create_paste,
               data: {
                 public_spec: exerciseTask.public_spec,
                 model_solution_spec: exerciseTask.model_solution_spec,
@@ -105,6 +126,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
               signed_in: action.signedIn,
             },
             user_variables: userVariables,
+            can_create_paste,
             data: {
               public_spec: exerciseTask.public_spec,
               // Checked that this does not exist in the else if above.
@@ -136,6 +158,10 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
             signed_in: action.signedIn,
           },
           user_variables: userVariables,
+          can_create_paste:
+            prevTask?.view_type === "exercise-editor"
+              ? false
+              : (prevTask?.can_create_paste ?? false),
           data: {
             grading: exerciseTaskGradingToExerciseTaskGradingResult(submissionResult.grading),
             model_solution_spec: submissionResult.model_solution_spec,
@@ -147,6 +173,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
     }
     case "tryAgain": {
       const exerciseTasks = action.payload.current_exercise_slide.exercise_tasks
+      const can_create_paste = canCreatePaste(action, action.payload.exercise)
 
       return exerciseTasks.map((exerciseTask) => {
         const userVariables = userVariableListToMap(
@@ -162,6 +189,7 @@ export default function exerciseBlockPostThisStateToIFrameReducer(
             signed_in: action.signedIn,
           },
           user_variables: userVariables,
+          can_create_paste,
           data: {
             public_spec: exerciseTask.public_spec,
             ...storedAnswerToAnswerExerciseFields(exerciseTask.previous_submission),

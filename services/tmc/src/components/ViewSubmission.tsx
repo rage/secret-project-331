@@ -1,37 +1,157 @@
 import { css } from "@emotion/css"
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { ViewSubmissionState } from "@/util/stateInterfaces"
+import { usePasteLink } from "@/hooks/usePasteLink"
+import { Infobox } from "@/shared-module/components/components/Infobox"
+import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
+import { linesByFilepath } from "@/util/citedLines"
+import { parseFeedback } from "@/util/gradingFeedback"
+import type { PasteLink } from "@/util/paste"
+import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
+import { filesShownFor } from "@/util/studentFiles"
+import { styleErrorLines } from "@/util/styleErrors"
 
 import GradingFeedback from "./GradingFeedback"
+import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
+import ModelSolution from "./ModelSolution"
+import PasteHelp from "./PasteHelp"
+import { linkCss } from "./sectionStyles"
 import SourceFiles from "./SourceFiles"
+import SubmissionTabs from "./SubmissionTabs"
+
+const downloadCss = css`
+  margin: 0 0 var(--space-4);
+`
+
+const unreadableCss = css`
+  margin-bottom: var(--space-3);
+`
+
+const vscodeNoteCss = css`
+  margin-top: var(--space-5);
+`
+
+const NO_FILES: ExerciseFile[] = []
 
 interface Props {
   state: ViewSubmissionState
+  /** The model solution archive could not be read; `onRetryModelSolution` reads it again. */
+  modelSolutionLoadFailed: boolean
+  onRetryModelSolution: () => void
+  createPaste: () => Promise<PasteLink>
+  removePaste: (pasteId: string) => Promise<void>
 }
 
-const linkCss = css`
-  color: var(--link-fg);
-  text-underline-offset: 0.15em;
-
-  &:hover {
-    color: var(--link-fg-hover);
-  }
-`
-
-const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({ state }) => {
+/**
+ * A sent answer: its files, then the result and the grading's details, beside the model
+ * solution once that is revealed.
+ */
+const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
+  state,
+  modelSolutionLoadFailed,
+  onRetryModelSolution,
+  createPaste,
+  removePaste,
+}) => {
   const { t } = useTranslation()
+  const pasteLink = usePasteLink(createPaste, removePaste, state.submitted_archive_id)
+  // oxlint-disable-next-line i18next/no-literal-string -- answer source names
+  const source: AnswerSource = state.public_spec.type === "editor" ? "vscode" : "browser"
+  const feedbackJson = state.grading?.feedback_json
+  const submitted = state.submitted_files
+  const submittedFiles = submitted.status === "read" ? submitted.files : NO_FILES
+  const citedLines = useMemo(() => {
+    return linesByFilepath(
+      styleErrorLines(parseFeedback(feedbackJson)),
+      submittedFiles.map((file) => file.filepath),
+    )
+  }, [feedbackJson, submittedFiles])
+
+  const downloadLink = state.submitted_archive_url !== null && (
+    <p className={downloadCss}>
+      <a className={linkCss} href={state.submitted_archive_url}>
+        {t("download-answer-files")}
+      </a>
+    </p>
+  )
+
+  const hasShownFiles = filesShownFor(submittedFiles, state.public_spec).length > 0
+  let notice: string | null = null
+  if (submitted.status === "read" && !hasShownFiles) {
+    notice = t("submission-no-files")
+  } else if (submitted.status === "unreadable") {
+    notice =
+      state.submitted_archive_url === null
+        ? t("submission-unreadable")
+        : `${t("submission-unreadable")} ${t("submission-download-instead")}`
+  }
+
+  const grading = state.grading
+  const offersHelp =
+    state.can_create_paste &&
+    grading !== null &&
+    grading.grading_progress !== "Pending" &&
+    grading.grading_progress !== "Failed" &&
+    !hasFullPoints(grading)
+  const answer = (
+    <>
+      {submitted.status === "loading" && (
+        <LoadingRegion label={t("submission-loading")} showLabel minHeight={120} />
+      )}
+      {notice !== null && (
+        <>
+          {/* oxlint-disable-next-line i18next/no-literal-string -- tone name */}
+          <Infobox className={unreadableCss} tone="info">
+            {notice}
+          </Infobox>
+          {downloadLink}
+        </>
+      )}
+      {hasShownFiles && (
+        <>
+          <SourceFiles
+            files={submittedFiles}
+            publicSpec={state.public_spec}
+            label={t("answer-files")}
+            citedLines={citedLines}
+          />
+          {source === "vscode" && downloadLink}
+        </>
+      )}
+      <GradingSummary grading={state.grading} source={source} />
+      <GradingFeedback grading={state.grading} />
+      {offersHelp && (
+        // oxlint-disable-next-line i18next/no-literal-string -- status name
+        <PasteHelp answerSaveStatus="saved" pasteLink={pasteLink} />
+      )}
+    </>
+  )
+
+  const isGraded = state.grading !== null && state.grading.grading_progress !== "Pending"
   return (
     <>
-      <SourceFiles files={state.submitted_files} publicSpec={state.public_spec} />
-      {state.submitted_archive_url !== null && (
-        <p>
-          <a className={linkCss} href={state.submitted_archive_url}>
-            {t("download-answer-files")}
-          </a>
-        </p>
+      {state.model_solution_spec === null ? (
+        answer
+      ) : (
+        <SubmissionTabs
+          answer={answer}
+          modelSolution={
+            <ModelSolution
+              state={state}
+              loadFailed={modelSolutionLoadFailed}
+              onRetry={onRetryModelSolution}
+            />
+          }
+        />
       )}
-      <GradingFeedback grading={state.grading} showMessage />
+      {/* The host's Try again cannot send an answer from Visual Studio Code; this says what it does. */}
+      {source === "vscode" && isGraded && (
+        // oxlint-disable-next-line i18next/no-literal-string -- tone name
+        <Infobox className={vscodeNoteCss} tone="info">
+          {t("vscode-try-again-note")}
+        </Infobox>
+      )}
     </>
   )
 }

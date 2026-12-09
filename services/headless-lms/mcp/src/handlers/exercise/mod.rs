@@ -1,6 +1,7 @@
 //! The exercise tools: `get_exercise` and `patch_exercise` read and edit an exercise's name, own
-//! deadline, task instructions and review instructions, and `list_exercises` lists a course's
-//! exercises. Everything else of an exercise is read-only for agents.
+//! deadline, task instructions, review instructions and review after locking, and
+//! `list_exercises` lists a course's exercises. Everything else of an exercise is read-only for
+//! agents.
 
 mod get;
 mod list;

@@ -20,6 +20,8 @@ export type MessageFromIframe =
   | RequestRepositoryExercisesMessage
   | RequestIframeReloadMessage
   | OpenDialogMessage
+  | CreatePasteMessage
+  | RemovePasteMessage
 
 export interface CurrentStateMessage {
   message: "current-state"
@@ -67,6 +69,11 @@ export interface CurrentStateMessage {
    * or the service supplies no reasons.
    */
   validityMessages?: string[]
+  /**
+   * The service sends the answer by other means, so the parent hides its submit button and still
+   * shows `validityMessages`. Absent means the parent submits.
+   */
+  submittedElsewhere?: boolean
 }
 
 export interface HeightChangedMessage {
@@ -170,6 +177,35 @@ export interface OpenDialogMessage {
 }
 
 /**
+ * Asks the parent for a link the student can share with course staff or other students, for help.
+ * The parent answers with a `PasteResultMessage` carrying the same `requestId`.
+ *
+ * From `answer-exercise` the parent stores the answer this exercise and the slide's other tasks last
+ * reported in `current-state`, whatever its shape and whether or not it is `valid`, as a paste: an
+ * ungraded copy that uses no try and awards no points. From `view-submission` it shares the
+ * submission on screen instead. Files the answer names must already be uploaded.
+ *
+ * Only an exercise whose state said `can_create_paste` may send it; the parent refuses it otherwise.
+ */
+export interface CreatePasteMessage {
+  message: "create-paste"
+  /** Correlation id the parent echoes back in the matching `PasteResultMessage`. */
+  requestId: string
+}
+
+/**
+ * Asks the parent to remove a link from `PasteResultMessage`, after which it no longer opens. The
+ * parent answers with a `RemovePasteResultMessage` carrying the same `requestId`.
+ */
+export interface RemovePasteMessage {
+  message: "remove-paste"
+  /** Correlation id the parent echoes back in the matching `RemovePasteResultMessage`. */
+  requestId: string
+  /** `PasteResultMessage.pasteId` of the link to remove. */
+  pasteId: string
+}
+
+/**
  * from: Parent
  *
  * to: IFrame
@@ -181,6 +217,8 @@ export type MessageToIframe =
   | RepositoryExercisesMessage
   | TestResultsMessage
   | DialogResponseMessage
+  | PasteResultMessage
+  | RemovePasteResultMessage
   | FocusFirstInvalidMessage
 
 export interface SetLanguageMessage {
@@ -230,6 +268,44 @@ export interface DialogResponseMessage {
   /** For "confirm": whether the user confirmed. For "warning": always `true` (acknowledged). */
   confirmed: boolean
 }
+
+/** The parent's response to a `CreatePasteMessage`, correlated by `requestId`. */
+export type PasteResultMessage = {
+  message: "paste-result"
+  /** Matches the `requestId` of the `CreatePasteMessage` this responds to. */
+  requestId: string
+} & (
+  | {
+      success: true
+      /** Link to share. Opens for its creator, course staff and, depending on the course, others. */
+      url: string
+      /** Names the link in a `RemovePasteMessage`. */
+      pasteId: string
+    }
+  | {
+      success: false
+      /** Why, already localized by the parent; shown to the student as is. */
+      error: string
+      /** Present when trying again later can succeed: how many seconds to wait. */
+      retryAfterSeconds?: number
+    }
+)
+
+/** The parent's response to a `RemovePasteMessage`, correlated by `requestId`. */
+export type RemovePasteResultMessage = {
+  message: "remove-paste-result"
+  /** Matches the `requestId` of the `RemovePasteMessage` this responds to. */
+  requestId: string
+} & (
+  | {
+      success: true
+    }
+  | {
+      success: false
+      /** Why, already localized by the parent; shown to the student as is. */
+      error: string
+    }
+)
 
 /**
  * Asks the exercise to scroll to and focus its first required item that is still unanswered, sent
@@ -289,6 +365,11 @@ export interface AnswerExerciseIframeState {
   view_type: "answer-exercise"
   exercise_task_id: string
   user_information: UserInformation
+  /**
+   * The parent answers `create-paste` with a paste of the slide's answer, and `remove-paste`.
+   * Absent means it does neither.
+   */
+  can_create_paste?: boolean
   /** Variables set from this exercise service's grade endpoint, visible only to this user on this course instance. */
   user_variables?: UserVariablesMap | null
   data: {
@@ -308,9 +389,18 @@ export interface ViewSubmissionIframeState {
   view_type: "view-submission"
   exercise_task_id: string
   user_information: UserInformation
+  /**
+   * The parent answers `create-paste` with a link to this submission, and `remove-paste`. Absent
+   * means it does neither.
+   */
+  can_create_paste?: boolean
   /** Variables set from this exercise service's grade endpoint, visible only to this user on this course instance. */
   user_variables?: UserVariablesMap | null
   data: {
+    /**
+     * `null` when the submission has no grading yet, or when the parent does not show it, as in an
+     * exam whose results are not out.
+     */
     grading: ExerciseTaskGradingResult | null
     user_answer: unknown
     user_answer_files?: AnswerFileRef[]

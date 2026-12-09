@@ -206,7 +206,6 @@ import {
   getCourseLanguageVersions,
   getCourseLinkableExams,
   getCourseLinkedExams,
-  getCourseMetadata,
   getCourseModelSolutionSettings,
   getCourseModule,
   getCourseModuleCompletion,
@@ -381,6 +380,7 @@ import {
   getUsersIpCountry,
   getUsersReturningExercisesHistory,
   getUsersReturningExercisesHistoryByInstance,
+  getUserStudentNumbers,
   getUserSuspectedCheaters,
   hideCourseFromMyCourses,
   introspectOauthToken,
@@ -835,8 +835,6 @@ import type {
   GetCourseLinkableExamsResponse,
   GetCourseLinkedExamsData,
   GetCourseLinkedExamsResponse,
-  GetCourseMetadataData,
-  GetCourseMetadataResponse,
   GetCourseModelSolutionSettingsData,
   GetCourseModelSolutionSettingsResponse,
   GetCourseModuleCompletionData,
@@ -1090,6 +1088,7 @@ import type {
   GetRolesData,
   GetRolesResponse,
   GetSharedSubmissionInfoData,
+  GetSharedSubmissionInfoError,
   GetSharedSubmissionInfoResponse,
   GetSisuCourseLlmDescriptionsData,
   GetSisuCourseLlmDescriptionsResponse,
@@ -1181,6 +1180,8 @@ import type {
   GetUsersReturningExercisesHistoryByInstanceResponse,
   GetUsersReturningExercisesHistoryData,
   GetUsersReturningExercisesHistoryResponse,
+  GetUserStudentNumbersData,
+  GetUserStudentNumbersResponse,
   GetUserSuspectedCheatersData,
   GetUserSuspectedCheatersResponse,
   HideCourseFromMyCoursesData,
@@ -1358,6 +1359,7 @@ import type {
   UploadCourseMediaData,
   UploadCourseMediaResponse,
   UploadFilesForExerciseAnswerData,
+  UploadFilesForExerciseAnswerError,
   UploadFilesForExerciseAnswerResponse,
   UploadFilesFromExerciseServiceData,
   UploadFilesFromExerciseServiceResponse,
@@ -1380,6 +1382,10 @@ import type {
  * the task's exercise, which is what lets a later submission verify that the answer only names files
  * the submitter uploaded for that exercise.
  *
+ * Refused once the student could no longer submit, past the deadline or out of tries, unless
+ * `?for=snapshot`: files only a paste will name, which needs the course material open and an
+ * enrollment that once existed, but no deadline or try left.
+ *
  * # Returns
  * An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
  */
@@ -1387,12 +1393,12 @@ export const uploadFilesForExerciseAnswerMutation = (
   options?: Partial<Options<UploadFilesForExerciseAnswerData>>,
 ): UseMutationOptions<
   UploadFilesForExerciseAnswerResponse,
-  DefaultError,
+  UploadFilesForExerciseAnswerError,
   Options<UploadFilesForExerciseAnswerData>
 > => {
   const mutationOptions: UseMutationOptions<
     UploadFilesForExerciseAnswerResponse,
-    DefaultError,
+    UploadFilesForExerciseAnswerError,
     Options<UploadFilesForExerciseAnswerData>
   > = {
     mutationFn: async (fnOptions) =>
@@ -5050,29 +5056,6 @@ export const getCourseAudiencesOptions = (options: Options<GetCourseAudiencesDat
         throwOnError: true,
       }),
     queryKey: getCourseAudiencesQueryKey(options),
-  })
-
-export const getCourseMetadataQueryKey = (options: Options<GetCourseMetadataData>) =>
-  createQueryKey("getCourseMetadata", options)
-
-/**
- * get `/api/v0/main-frontend/courses/:course_id/get-course-metadata` - Get course metadata.
- */
-export const getCourseMetadataOptions = (options: Options<GetCourseMetadataData>) =>
-  queryOptions<
-    GetCourseMetadataResponse,
-    DefaultError,
-    GetCourseMetadataResponse,
-    ReturnType<typeof getCourseMetadataQueryKey>
-  >({
-    queryFn: async ({ queryKey, signal }) =>
-      await getCourseMetadata({
-        ...options,
-        ...queryKey[0],
-        signal,
-        throwOnError: true,
-      }),
-    queryKey: getCourseMetadataQueryKey(options),
   })
 
 export const getCoursePrerequisitesQueryKey = (options: Options<GetCoursePrerequisitesData>) =>
@@ -13714,15 +13697,15 @@ export const getSharedSubmissionInfoQueryKey = (options: Options<GetSharedSubmis
  * GET `/api/v0/main-frontend/shared-submissions/{token}` - Returns the data needed to
  * render a shared submission or ungraded snapshot.
  *
- * The `token` is the unguessable share id minted by the client share endpoint. Who may open it
- * follows tmc.mooc.fi's default paste visibility: the student who shared it and the course's staff
- * always; any logged-in user while the student has not passed the exercise; once they have, only
- * users who have passed it themselves.
+ * The `token` is the unguessable share id a share or paste endpoint minted. The student who shared
+ * it and the course's staff may always open it. Anyone else needs the course material and the
+ * exercise's chapter open to them, and, when the student had passed the exercise at the time the link
+ * was created, to have passed it themselves.
  */
 export const getSharedSubmissionInfoOptions = (options: Options<GetSharedSubmissionInfoData>) =>
   queryOptions<
     GetSharedSubmissionInfoResponse,
-    DefaultError,
+    GetSharedSubmissionInfoError,
     GetSharedSubmissionInfoResponse,
     ReturnType<typeof getSharedSubmissionInfoQueryKey>
   >({
@@ -14097,7 +14080,7 @@ export const getBulkUserDetailsMutation = (
 }
 
 /**
- * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email or TMC id equals the query
+ * POST `/api/v0/main-frontend/user-details/search-exact` - Finds the users whose id, email, TMC id or, for a viewer allowed to see student numbers, student number equals the query
  */
 export const searchUserDetailsExactMutation = (
   options?: Partial<Options<SearchUserDetailsExactData>>,
@@ -14138,6 +14121,31 @@ export const searchUserDetailsFuzzyMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await searchUserDetailsFuzzy({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/user-details/student-numbers` - The live verified student numbers of the given accounts; accounts without one are left out
+ */
+export const getUserStudentNumbersMutation = (
+  options?: Partial<Options<GetUserStudentNumbersData>>,
+): UseMutationOptions<
+  GetUserStudentNumbersResponse,
+  DefaultError,
+  Options<GetUserStudentNumbersData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    GetUserStudentNumbersResponse,
+    DefaultError,
+    Options<GetUserStudentNumbersData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await getUserStudentNumbers({
         ...options,
         ...fnOptions,
         throwOnError: true,

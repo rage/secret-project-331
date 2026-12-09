@@ -1,6 +1,6 @@
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import type { MyStudiesCourseModule } from "@/generated/api/types.generated"
-import { hasThreshold, meetsThreshold } from "@/utils/completionThresholds"
+import { hasThreshold, meetsThreshold, roundPoints } from "@/utils/completionThresholds"
 
 /** Whether the student has passed every module there is, which is what completes a course. */
 export const everyModulePassed = (modules: MyStudiesCourseModule[]): boolean =>
@@ -17,7 +17,7 @@ const shortfall = (required: number | null, current: number): number | null => {
   if (!hasThreshold(required) || meetsThreshold(required, current)) {
     return null
   }
-  return Math.round((required - current) * 100) / 100
+  return roundPoints(required - current)
 }
 
 export const remainingRequirements = (

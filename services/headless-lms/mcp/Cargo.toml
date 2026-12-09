@@ -35,9 +35,9 @@ regex = "1.13.1"
 # This library provides a convenient derive macro for the standard library's std::error::Error trait.
 thiserror = "2.0.21"
 # Type erasure for async trait methods
-async-trait = "0.1.92"
+async-trait.workspace = true
 # higher level HTTP client library
-reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+reqwest.workspace = true
 # Secret value wrapper to avoid leaking secrets in logs and memory.
 secrecy.workspace = true
 # An event-driven, non-blocking I/O platform for writing asynchronous I/O backed applications.

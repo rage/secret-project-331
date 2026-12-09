@@ -26,6 +26,7 @@ use crate::{
     exercise_slides::ExerciseSlide,
     exercise_tasks::ExerciseTask,
     exercises::Exercise,
+    library::chapter_unlocking::refuse_reviewed_exercises_in_points_chapters,
     organizations::Organization,
     page_history::{self, HistoryChangeReason, PageHistoryContent},
     peer_or_self_review_configs::CmsPeerOrSelfReviewConfig,
@@ -1825,7 +1826,59 @@ pub async fn update_page(
     spec_fetcher: impl SpecFetcher,
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
 ) -> ModelResult<ContentManagementPage> {
-    let mut cms_page_update = page_update.cms_page_update;
+    let course_id = get_page(&mut *conn, page_update.page_id).await?.course_id;
+    crate::library::chapter_unlocking::with_unlock_settings_change_in_tx(
+        conn,
+        course_id,
+        async move |conn: &mut PgConnection| {
+            let saved =
+                update_page_unchecked(conn, page_update, spec_fetcher, fetch_service_info).await?;
+            refuse_reviewed_exercises_in_saved_page(conn, &saved).await?;
+            Ok(saved)
+        },
+    )
+    .await
+}
+
+/// Refuses the save of `page` when one of its exercises is reviewed after locking in a chapter
+/// that asks for points.
+async fn refuse_reviewed_exercises_in_saved_page(
+    conn: &mut PgConnection,
+    page: &ContentManagementPage,
+) -> ModelResult<()> {
+    match page.page.course_id {
+        Some(course_id) => {
+            refuse_reviewed_exercises_in_points_chapters(
+                conn,
+                course_id,
+                &reviewed_exercise_ids(&page.exercises),
+            )
+            .await
+        }
+        None => Ok(()),
+    }
+}
+
+/// The exercises of `exercises` the teacher reviews after locking.
+pub(crate) fn reviewed_exercise_ids(exercises: &[CmsPageExercise]) -> Vec<Uuid> {
+    exercises
+        .iter()
+        .filter(|exercise| exercise.teacher_reviews_answer_after_locking)
+        .map(|exercise| exercise.id)
+        .collect()
+}
+
+/// [`update_page`] without validating or opening chapters, nor refusing exercises reviewed after
+/// locking, for a save that runs
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes and
+/// checks the exercises with [`refuse_reviewed_exercises_in_points_chapters`] once they are done.
+pub(crate) async fn update_page_unchecked(
+    conn: &mut PgConnection,
+    mut page_update: PageUpdateArgs,
+    spec_fetcher: impl SpecFetcher,
+    fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
+) -> ModelResult<ContentManagementPage> {
+    let cms_page_update = &mut page_update.cms_page_update;
     // Give a fresh id to any exercise duplicated within this page so duplicates don't collapse into
     // a single backend exercise (#148). Must run before validation and the upsert below.
     let original_exercise_id_by_new_id = cms_page_update.regenerate_duplicate_exercise_ids();
@@ -1849,9 +1902,8 @@ pub async fn update_page(
         return Err(model_err!(Generic, "Top level non-exam pages cannot contain exercises, exercise tasks or list of exercises in the chapter".to_string()));
     }
 
-    let mut tx = conn.begin().await?;
-
-    set_paths(&mut tx, &[(page_update.page_id, &cms_page_update.url_path)]).await?;
+    let cms_page_update = page_update.cms_page_update;
+    set_paths(conn, &[(page_update.page_id, &cms_page_update.url_path)]).await?;
     let page = sqlx::query_as!(
         Page,
         r"
@@ -1882,7 +1934,7 @@ RETURNING id,
         cms_page_update.chapter_id,
         cms_page_update.hidden
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *conn)
     .await?;
 
     // Fetch the existing custom peer-review configs/questions before deleting exercises below. Both
@@ -1891,22 +1943,22 @@ RETURNING id,
     // preserve custom peer-review settings for exercises whose payload does not explicitly include
     // them (e.g. an inconsistent editor state) (#129).
     let existing_peer_or_self_review_configs_by_exercise_id =
-        crate::peer_or_self_review_configs::get_peer_reviews_by_page_ids(&mut tx, &[page.id])
+        crate::peer_or_self_review_configs::get_peer_reviews_by_page_ids(conn, &[page.id])
             .await?
             .into_iter()
             .filter_map(|pr| pr.exercise_id.map(|id| (id, pr)))
             .collect::<HashMap<Uuid, CmsPeerOrSelfReviewConfig>>();
     let existing_peer_or_self_review_questions_by_config_id =
-        crate::peer_or_self_review_questions::get_by_page_ids(&mut tx, &[page.id])
+        crate::peer_or_self_review_questions::get_by_page_ids(conn, &[page.id])
             .await?
             .into_iter()
             .into_group_map_by(|prq| prq.peer_or_self_review_config_id);
 
     // Exercises
     let existing_exercise_ids =
-        crate::exercises::delete_exercises_by_page_id(&mut tx, page.id).await?;
+        crate::exercises::delete_exercises_by_page_id(conn, page.id).await?;
     let remapped_exercises = upsert_exercises(
-        &mut tx,
+        conn,
         &page,
         &existing_exercise_ids,
         &cms_page_update.exercises,
@@ -1917,12 +1969,12 @@ RETURNING id,
     // Exercise slides
     let existing_exercise_slide_ids =
         crate::exercise_slides::delete_exercise_slides_by_exercise_ids(
-            &mut tx,
+            conn,
             &existing_exercise_ids,
         )
         .await?;
     let remapped_exercise_slides = upsert_exercise_slides(
-        &mut tx,
+        conn,
         &remapped_exercises,
         &existing_exercise_slide_ids,
         &cms_page_update.exercise_slides,
@@ -1933,7 +1985,7 @@ RETURNING id,
     // Peer reviews
     let existing_peer_or_self_review_config_ids =
         crate::peer_or_self_review_configs::delete_peer_reviews_by_exrcise_ids(
-            &mut tx,
+            conn,
             &existing_exercise_ids,
         )
         .await?;
@@ -2052,7 +2104,7 @@ RETURNING id,
         });
 
     let remapped_peer_or_self_review_configs = upsert_peer_or_self_review_configs(
-        &mut tx,
+        conn,
         &existing_peer_or_self_review_config_ids,
         &peer_or_self_review_configs,
         &remapped_exercises,
@@ -2063,13 +2115,13 @@ RETURNING id,
     // Peer review questions
     let existing_peer_or_self_review_questions =
         crate::peer_or_self_review_questions::delete_peer_or_self_review_questions_by_peer_or_self_review_config_ids(
-            &mut tx,
+            conn,
             &existing_peer_or_self_review_config_ids,
         )
         .await?;
 
     let remapped_peer_or_self_review_questions = upsert_peer_or_self_review_questions(
-        &mut tx,
+        conn,
         &existing_peer_or_self_review_questions,
         &peer_or_self_review_questions,
         &remapped_peer_or_self_review_configs,
@@ -2095,10 +2147,10 @@ RETURNING id,
         ",
         &existing_exercise_slide_ids,
     )
-    .fetch_all(&mut *tx)
+    .fetch_all(&mut *conn)
     .await?;
     let final_tasks = upsert_exercise_tasks(
-        &mut tx,
+        conn,
         &remapped_exercise_slides,
         &existing_exercise_task_specs,
         &cms_page_update.exercise_tasks,
@@ -2142,7 +2194,7 @@ RETURNING id,
         new_content,
         page.id
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *conn)
     .await?;
 
     let x = remapped_exercises.into_values().collect::<Vec<_>>();
@@ -2183,7 +2235,7 @@ RETURNING id,
         peer_or_self_review_questions: final_peer_or_self_review_questions,
     };
     crate::page_history::insert(
-        &mut tx,
+        conn,
         PKeyPolicy::Generate,
         page_update.page_id,
         &cms_page_update.title,
@@ -2193,9 +2245,7 @@ RETURNING id,
         None,
     )
     .await?;
-    let organization_id = get_organization_id(&mut tx, page.id).await?;
-
-    tx.commit().await?;
+    let organization_id = get_organization_id(conn, page.id).await?;
 
     Ok(ContentManagementPage {
         page,
@@ -3199,6 +3249,25 @@ pub async fn insert_page(
     spec_fetcher: impl SpecFetcher,
     fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
 ) -> ModelResult<Page> {
+    crate::library::chapter_unlocking::with_unlock_settings_change_in_tx(
+        conn,
+        new_page.course_id,
+        async move |conn: &mut PgConnection| {
+            insert_page_unchecked(conn, new_page, author, spec_fetcher, fetch_service_info).await
+        },
+    )
+    .await
+}
+
+/// [`insert_page`] without validating or opening chapters, for a save that runs
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes.
+pub(crate) async fn insert_page_unchecked(
+    conn: &mut PgConnection,
+    new_page: NewPage,
+    author: Uuid,
+    spec_fetcher: impl SpecFetcher,
+    fetch_service_info: impl Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
+) -> ModelResult<Page> {
     let next_order_number = match (new_page.chapter_id, new_page.course_id) {
         (Some(id), _) => get_next_page_order_number_in_chapter(conn, id).await?,
         (None, Some(course_id)) => {
@@ -3237,7 +3306,7 @@ pub async fn insert_page(
 
     let parsed_content: Vec<GutenbergBlock> = serde_json::from_value(page.content)?;
 
-    let cms_page = update_page(
+    let cms_page = update_page_unchecked(
         &mut tx,
         PageUpdateArgs {
             page_id: page.id,
@@ -3278,6 +3347,7 @@ RETURNING *;
         .await?;
     }
 
+    refuse_reviewed_exercises_in_saved_page(&mut tx, &cms_page).await?;
     tx.commit().await?;
     Ok(Page {
         content: cms_page.page.content,
@@ -3515,7 +3585,10 @@ RETURNING id,
 
 /// Writes every field of the snapshot to the page through the CMS page save, creating the page
 /// with the snapshot's id first when `is_create`. The save records page history as `author`.
-/// Returns the redirect from the page's old path when its path changed.
+/// Returns the redirect from the page's old path when its path changed. Neither validates nor opens
+/// chapters, nor refuses exercises reviewed after locking; run it inside
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] and check the exercises with
+/// [`refuse_reviewed_exercises_in_points_chapters`] once every write is done.
 pub async fn upsert_from_snapshot(
     conn: &mut PgConnection,
     course: &Course,
@@ -3538,7 +3611,7 @@ pub async fn upsert_from_snapshot(
         .await?;
         redirect = set_paths(conn, &[(page.id, &page.url_path)]).await?.pop();
     }
-    update_page(
+    update_page_unchecked(
         conn,
         PageUpdateArgs {
             page_id: page.id,
@@ -3626,7 +3699,27 @@ pub async fn exists(conn: &mut PgConnection, page_id: Uuid) -> ModelResult<bool>
     Ok(exists)
 }
 
+/// Deletes the page with its exercises and records the deletion in the page's history. Opens the
+/// chapters the removed points held back for students who now have enough.
 pub async fn delete_page_and_exercises(
+    conn: &mut PgConnection,
+    page_id: Uuid,
+    author: HistoryAuthor,
+) -> ModelResult<Page> {
+    let course_id = get_page(&mut *conn, page_id).await?.course_id;
+    crate::library::chapter_unlocking::with_unlock_settings_change_in_tx(
+        conn,
+        course_id,
+        async |conn: &mut PgConnection| {
+            delete_page_and_exercises_unchecked(conn, page_id, author).await
+        },
+    )
+    .await
+}
+
+/// [`delete_page_and_exercises`] without validating or opening chapters, for a save that runs
+/// [`crate::library::chapter_unlocking::with_unlock_settings_change`] around all of its writes.
+pub(crate) async fn delete_page_and_exercises_unchecked(
     conn: &mut PgConnection,
     page_id: Uuid,
     author: HistoryAuthor,
@@ -4839,91 +4932,92 @@ pub async fn reorder_pages(
     let mut tx = conn.begin().await?;
     // Pages swap order numbers and, when moved between chapters, paths.
     crate::courses::defer_structure_constraints(&mut tx).await?;
-
-    // Now update each page to its corrected order_number, using the normalized pages
-    for page in normalized_pages {
-        if let Some(matching_db_page) = db_pages.iter().find(|p| p.id == page.id) {
-            if matching_db_page.chapter_id == page.chapter_id {
-                // Chapter not changing - just set the corrected order number
-                sqlx::query!(
-                    "UPDATE pages SET order_number = $2 WHERE id = $1",
-                    page.id,
-                    page.order_number
-                )
-                .execute(&mut *tx)
-                .await?;
-            } else {
-                // Chapter changes - handle URL paths and redirections
-                if let Some(old_chapter_id) = matching_db_page.chapter_id {
-                    if let Some(new_chapter_id) = page.chapter_id {
-                        // Moving page to another chapter
-                        if let Some(old_chapter) = chapters.iter().find(|o| o.id == old_chapter_id)
-                        {
-                            if let Some(new_chapter) =
-                                chapters.iter().find(|o| o.id == new_chapter_id)
-                            {
-                                sqlx::query!(
-                                    "UPDATE pages SET chapter_id = $2, order_number = $3 WHERE pages.id = $1",
-                                    page.id,
-                                    new_chapter.id,
-                                    page.order_number
-                                )
-                                .execute(&mut *tx)
-                                .await?;
-                                sqlx::query!(
-                                    "UPDATE exercises SET chapter_id = $2 WHERE page_id = $1 AND deleted_at IS NULL",
-                                    page.id,
-                                    new_chapter.id
-                                )
-                                .execute(&mut *tx)
-                                .await?;
-                                if let Some(segment) = chapters::page_path_segment(
-                                    &matching_db_page.url_path,
-                                    old_chapter.chapter_number,
-                                ) {
-                                    let new_path =
-                                        chapters::page_path(new_chapter.chapter_number, segment);
-                                    set_paths(&mut tx, &[(page.id, &new_path)]).await?;
+    crate::library::chapter_unlocking::with_unlock_settings_change(
+        &mut tx,
+        course_id,
+        async |tx: &mut PgConnection| -> ModelResult<()> {
+            for page in normalized_pages {
+                if let Some(matching_db_page) = db_pages.iter().find(|p| p.id == page.id) {
+                    if matching_db_page.chapter_id == page.chapter_id {
+                        sqlx::query!(
+                            "UPDATE pages SET order_number = $2 WHERE id = $1",
+                            page.id,
+                            page.order_number
+                        )
+                        .execute(&mut *tx)
+                        .await?;
+                    } else {
+                        if let Some(old_chapter_id) = matching_db_page.chapter_id {
+                            if let Some(new_chapter_id) = page.chapter_id {
+                                if let Some(old_chapter) = chapters.iter().find(|o| o.id == old_chapter_id)
+                                {
+                                    if let Some(new_chapter) =
+                                        chapters.iter().find(|o| o.id == new_chapter_id)
+                                    {
+                                        sqlx::query!(
+                                            "UPDATE pages SET chapter_id = $2, order_number = $3 WHERE pages.id = $1",
+                                            page.id,
+                                            new_chapter.id,
+                                            page.order_number
+                                        )
+                                        .execute(&mut *tx)
+                                        .await?;
+                                        sqlx::query!(
+                                            "UPDATE exercises SET chapter_id = $2 WHERE page_id = $1 AND deleted_at IS NULL",
+                                            page.id,
+                                            new_chapter.id
+                                        )
+                                        .execute(&mut *tx)
+                                        .await?;
+                                        if let Some(segment) = chapters::page_path_segment(
+                                            &matching_db_page.url_path,
+                                            old_chapter.chapter_number,
+                                        ) {
+                                            let new_path =
+                                                chapters::page_path(new_chapter.chapter_number, segment);
+                                            set_paths(&mut *tx, &[(page.id, &new_path)]).await?;
+                                        }
+                                    } else {
+                                        return Err(model_err!(
+                                            InvalidRequest,
+                                            "New chapter not found".to_string()
+                                        ));
+                                    }
+                                } else {
+                                    return Err(model_err!(
+                                        InvalidRequest,
+                                        "Old chapter not found".to_string()
+                                    ));
                                 }
                             } else {
                                 return Err(model_err!(
                                     InvalidRequest,
-                                    "New chapter not found".to_string()
+                                    "Making a chapter page a top level page is not supported yet"
+                                        .to_string()
                                 ));
                             }
                         } else {
+                            error!(
+                                "Cannot move a top level page to a chapter. matching_db_page.chapter_id: {:?} page.chapter_id: {:?}",
+                                matching_db_page.chapter_id, page.chapter_id
+                            );
                             return Err(model_err!(
                                 InvalidRequest,
-                                "Old chapter not found".to_string()
+                                "Moving a top level page to a chapter is not supported yet".to_string()
                             ));
                         }
-                    } else {
-                        // Moving page from a chapter to a top level page
-                        return Err(model_err!(
-                            InvalidRequest,
-                            "Making a chapter page a top level page is not supported yet"
-                                .to_string()
-                        ));
                     }
                 } else {
-                    error!(
-                        "Cannot move a top level page to a chapter. matching_db_page.chapter_id: {:?} page.chapter_id: {:?}",
-                        matching_db_page.chapter_id, page.chapter_id
-                    );
-                    // Moving page from the top level to a chapter
                     return Err(model_err!(
                         InvalidRequest,
-                        "Moving a top level page to a chapter is not supported yet".to_string()
+                        format!("Page {} does exist in course {}", page.id, course_id)
                     ));
                 }
             }
-        } else {
-            return Err(model_err!(
-                InvalidRequest,
-                format!("Page {} does exist in course {}", page.id, course_id)
-            ));
-        }
-    }
+            Ok(())
+        },
+    )
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -4939,57 +5033,64 @@ pub async fn reorder_chapters(
     let db_chapters = get_course_chapters(conn, course_id).await?;
     let mut tx = conn.begin().await?;
     crate::courses::defer_structure_constraints(&mut tx).await?;
-    let mut new_paths = Vec::new();
-    for chapter in chapters {
-        let Some(db_chapter) = db_chapters.iter().find(|c| c.id == chapter.id) else {
-            return Err(model_err!(
-                InvalidRequest,
-                "Matching DB chapters not found".to_string()
-            ));
-        };
-        if db_chapter.chapter_number == chapter.chapter_number {
-            continue;
-        }
-        sqlx::query!(
-            "UPDATE chapters SET chapter_number = $2 WHERE id = $1",
-            chapter.id,
-            chapter.chapter_number
-        )
-        .execute(&mut *tx)
-        .await?;
-        for page in get_chapter_page_paths(&mut tx, chapter.id).await? {
-            if let Some(segment) =
-                chapters::page_path_segment(&page.url_path, db_chapter.chapter_number)
-            {
-                new_paths.push((
-                    page.id,
-                    chapters::page_path(chapter.chapter_number, segment),
-                ));
-            }
-        }
-    }
-    let new_paths: Vec<(Uuid, &str)> = new_paths
-        .iter()
-        .map(|(id, path)| (*id, path.as_str()))
-        .collect();
-    set_paths(&mut tx, &new_paths).await?;
-
-    let changed_chapters: Vec<_> = chapters
-        .iter()
-        .map(|chapter| {
-            crate::library::entity_snapshots::EntityKey::new(
-                crate::library::entity_snapshots::ContentEntityType::Chapter,
-                chapter.id,
-            )
-        })
-        .collect();
-    crate::entity_history::record_current_many(
+    crate::library::chapter_unlocking::with_unlock_settings_change(
         &mut tx,
-        &changed_chapters,
-        HistoryAuthor::user(author_user_id),
+        course_id,
+        async |tx: &mut PgConnection| -> ModelResult<()> {
+            let mut new_paths = Vec::new();
+            for chapter in chapters {
+                let Some(db_chapter) = db_chapters.iter().find(|c| c.id == chapter.id) else {
+                    return Err(model_err!(
+                        InvalidRequest,
+                        "Matching DB chapters not found".to_string()
+                    ));
+                };
+                if db_chapter.chapter_number == chapter.chapter_number {
+                    continue;
+                }
+                sqlx::query!(
+                    "UPDATE chapters SET chapter_number = $2 WHERE id = $1",
+                    chapter.id,
+                    chapter.chapter_number
+                )
+                .execute(&mut *tx)
+                .await?;
+                for page in get_chapter_page_paths(&mut *tx, chapter.id).await? {
+                    if let Some(segment) =
+                        chapters::page_path_segment(&page.url_path, db_chapter.chapter_number)
+                    {
+                        new_paths.push((
+                            page.id,
+                            chapters::page_path(chapter.chapter_number, segment),
+                        ));
+                    }
+                }
+            }
+            let new_paths: Vec<(Uuid, &str)> = new_paths
+                .iter()
+                .map(|(id, path)| (*id, path.as_str()))
+                .collect();
+            set_paths(&mut *tx, &new_paths).await?;
+
+            let changed_chapters: Vec<_> = chapters
+                .iter()
+                .map(|chapter| {
+                    crate::library::entity_snapshots::EntityKey::new(
+                        crate::library::entity_snapshots::ContentEntityType::Chapter,
+                        chapter.id,
+                    )
+                })
+                .collect();
+            crate::entity_history::record_current_many(
+                &mut *tx,
+                &changed_chapters,
+                HistoryAuthor::user(author_user_id),
+            )
+            .await?;
+            Ok(())
+        },
     )
     .await?;
-
     tx.commit().await?;
     Ok(())
 }

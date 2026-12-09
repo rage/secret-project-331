@@ -110,12 +110,13 @@ const manageMembersLinkStyles = css`
 const workspaceGridStyles = css`
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* Chat before the workspace, as in the DOM: the rail that keeps it mounted puts it there. */
   grid-template-areas:
     "header"
     "instructions"
     "tasks"
-    "workspace"
-    "chatbot";
+    "chatbot"
+    "workspace";
   grid-auto-rows: minmax(0, auto);
   gap: 1.25rem;
 

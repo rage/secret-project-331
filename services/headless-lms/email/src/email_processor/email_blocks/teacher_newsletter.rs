@@ -2,14 +2,18 @@ use crate::email_processor::EmailGutenbergBlock;
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_result::EmailResult;
 
+use std::collections::HashMap;
+
 use crate::prelude::*;
 
+use headless_lms_utils::strings::escape_html;
 use models::courses::all_courses_with_role_teacher_for_user;
 use models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_by_email_delivery_id;
 use models::teacher_newsletter_items::{TeacherNewsletterItem, get_newsletter_items};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TeacherNewsletterEmailBlock {
+    pub course_names: HashMap<Uuid, String>,
     pub newsletter_items: Vec<TeacherNewsletterItem>,
 }
 
@@ -79,147 +83,92 @@ impl TeacherNewsletterEmailBlock {
             EmailBlockFormat::Text => format!("* {label}: {count}\n"),
         }
     }
+    fn render(&self, format: EmailBlockFormat) -> String {
+        self.newsletter_items
+            .iter()
+            .map(|item| {
+                let course_name = self
+                    .course_names
+                    .get(&item.course_id)
+                    .map(|s| s.as_str())
+                    .unwrap_or("Unknown course");
+
+                let cheaters = self.section_block(
+                    &format,
+                    item.flagged_cheaters_count_total,
+                    item.flagged_cheaters_count_period,
+                    "Suspected cheaters",
+                    "Students flagged by automatic detection as possible cheaters.",
+                    format!(
+                        "base_url/manage/courses/{}/other/cheaters/suspected",
+                        item.course_id
+                    ),
+                );
+
+                let feedback = self.section_block(
+                    &format,
+                    item.unread_feedback_count_total,
+                    item.unread_feedback_count_period,
+                    "Feedback",
+                    "Unread feedback from students.",
+                    format!(
+                        "base_url/manage/courses/{}/feedback/feedback/unread",
+                        item.course_id
+                    ),
+                );
+
+                let proposals = self.section_block(
+                    &format,
+                    item.proposal_count_total,
+                    item.proposal_count_period,
+                    "Proposals",
+                    "Proposals suggested by students regarding course material.",
+                    format!(
+                        "base_url/manage/courses/{}/feedback/change-requests/pending",
+                        item.course_id
+                    ),
+                );
+
+                let returned = self.stats_block(
+                    &format,
+                    item.exercise_submitters_count_period,
+                    "Students returned exercises",
+                );
+
+                let completed = self.stats_block(
+                    &format,
+                    item.completed_course_count_period,
+                    "Students completed course",
+                );
+
+                let started = self.stats_block(
+                    &format,
+                    item.started_course_count_period,
+                    "Students started course",
+                );
+
+                match format {
+                    EmailBlockFormat::Html => format!(
+                        r#"<h2 style="font-family: sans-serif; font-size: 24px; margin: 24px 0 12px; color: #1a2333;">{}</h2> {cheaters} {feedback} {proposals} <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; padding-bottom: 24px;"> <tbody> <tr>{returned}{completed}{started}</tr> </tbody> </table>"#,
+                        escape_html(course_name)
+                    ),
+                    EmailBlockFormat::Text => format!(
+                        "{course_name}\n\n{cheaters}{feedback}{proposals}{started}{returned}{completed}\n\n"
+                    ),
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 }
 
 impl EmailBlock for TeacherNewsletterEmailBlock {
     fn as_html(&self, _inner_html: &str) -> String {
-        let mut result: Vec<String> = Vec::new();
-        for item in &self.newsletter_items {
-            let cheaters = self.section_block(
-                &EmailBlockFormat::Html,
-                item.flagged_cheaters_count_total,
-                item.flagged_cheaters_count_period,
-                "Suspected cheaters",
-                "Students flagged by automatic detection as possible cheaters.",
-                format!(
-                    "base_url/manage/courses/{}/other/cheaters/suspected",
-                    item.course_id
-                ),
-            );
-
-            let feedback = self.section_block(
-                &EmailBlockFormat::Html,
-                item.unread_feedback_count_total,
-                item.unread_feedback_count_period,
-                "Feedback",
-                "Unread feedback from students.",
-                format!(
-                    "base_url/manage/courses/{}/feedback/feedback/unread",
-                    item.course_id
-                ),
-            );
-
-            let proposals = self.section_block(
-                &EmailBlockFormat::Html,
-                item.proposal_count_total,
-                item.proposal_count_period,
-                "Proposals",
-                "Proposals suggested by students regarding course material.",
-                format!(
-                    "base_url/manage/courses/{}/feedback/change-requests/pending",
-                    item.course_id
-                ),
-            );
-
-            let returned = self.stats_block(
-                &EmailBlockFormat::Html,
-                item.exercise_submitters_count_period,
-                "Students returned exercises",
-            );
-
-            let completed = self.stats_block(
-                &EmailBlockFormat::Html,
-                item.completed_course_count_period,
-                "Students completed course",
-            );
-
-            let started = self.stats_block(
-                &EmailBlockFormat::Html,
-                item.started_course_count_period,
-                "Students started course",
-            );
-
-            let aa = format!(
-                r#"<h2 style="font-family: sans-serif; font-size: 24px; margin: 24px 0 12px; color: #1a2333;">{}</h2>
-                {cheaters}
-                {feedback}
-                {proposals}
-                <table style="width: 100%; border-collapse: separate; border-spacing: 5px; table-layout: fixed; padding-bottom: 24px;">
-                    <tbody>
-                        <tr>{returned}{completed}{started}</tr>
-                    </tbody>
-                </table>"#,
-                "escape_html(course_name)"
-            );
-            result.push(aa);
-        }
-        result.join(" ")
+        self.render(EmailBlockFormat::Html)
     }
 
     fn as_plaintext(&self, _inner_plaintext: &str) -> String {
-        let mut result: Vec<String> = Vec::new();
-        for item in &self.newsletter_items {
-            let cheaters = self.section_block(
-                &EmailBlockFormat::Text,
-                item.flagged_cheaters_count_total,
-                item.flagged_cheaters_count_period,
-                "Suspected cheaters",
-                "Students flagged by automatic detection as possible cheaters.",
-                format!(
-                    "base_url/manage/courses/{}/other/cheaters/suspected",
-                    item.course_id
-                ),
-            );
-
-            let feedback = self.section_block(
-                &EmailBlockFormat::Text,
-                item.unread_feedback_count_total,
-                item.unread_feedback_count_period,
-                "Feedback",
-                "Unread feedback from students.",
-                format!(
-                    "base_url/manage/courses/{}/feedback/feedback/unread",
-                    item.course_id
-                ),
-            );
-
-            let proposals = self.section_block(
-                &EmailBlockFormat::Text,
-                item.proposal_count_total,
-                item.proposal_count_period,
-                "Proposals",
-                "Proposals suggested by students regarding course material.",
-                format!(
-                    "base_url/manage/courses/{}/feedback/change-requests/pending",
-                    item.course_id
-                ),
-            );
-
-            let returned = self.stats_block(
-                &EmailBlockFormat::Text,
-                item.exercise_submitters_count_period,
-                "Students returned exercises",
-            );
-
-            let completed = self.stats_block(
-                &EmailBlockFormat::Text,
-                item.completed_course_count_period,
-                "Students completed course",
-            );
-
-            let started = self.stats_block(
-                &EmailBlockFormat::Text,
-                item.started_course_count_period,
-                "Students started course",
-            );
-
-            let aa = format!(
-                "course_name\n\n{cheaters}{feedback}{proposals}{started}{returned}{completed}\n\n"
-            );
-
-            result.push(aa);
-        }
-        result.join(" ")
+        self.render(EmailBlockFormat::Text)
     }
 
     async fn load_data(
@@ -235,15 +184,18 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
 
         let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
 
+        let course_names: HashMap<Uuid, String> =
+            courses.into_iter().map(|c| (c.id, c.name)).collect();
+
         let period =
             get_teacher_newsletter_period_by_email_delivery_id(conn, *email_delivery_id).await?;
 
-        let period_start = period.period_start;
-        let period_end = period.period_end;
-
         let newsletter_items =
-            get_newsletter_items(conn, &course_ids, period_start, period_end).await?;
+            get_newsletter_items(conn, &course_ids, period.period_start, period.period_end).await?;
 
-        Ok(Self { newsletter_items })
+        Ok(Self {
+            course_names,
+            newsletter_items,
+        })
     }
 }

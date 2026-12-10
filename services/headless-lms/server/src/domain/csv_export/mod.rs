@@ -274,8 +274,15 @@ pub async fn general_export(
     // spawn handle that writes the csv row by row into the sender
     let mut handle_conn = pool.acquire().await?;
     let _handle = tokio::spawn(async move {
-        let fut = data_loader.load_data(sender, &mut handle_conn, token);
-        let res = fut.await;
+        let res = async move {
+            let mut tx = handle_conn.begin().await?;
+            // A statement runs until its last row is streamed, which takes as long as the client.
+            models::statement_timeout::set_for_transaction(&mut tx, None).await?;
+            data_loader.load_data(sender, &mut tx, token).await?;
+            tx.commit().await?;
+            anyhow::Ok(())
+        }
+        .await;
         if let Err(err) = res {
             tracing::error!("Failed to export: {}", err);
         }

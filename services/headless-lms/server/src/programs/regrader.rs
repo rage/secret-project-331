@@ -1,6 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use crate::config::FileStoreRuntimeConfig;
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::domain::models_requests;
 use headless_lms_base::config::ApplicationConfiguration;
@@ -11,7 +12,6 @@ use headless_lms_utils::periodic_worker::{
     PeriodicWorkerConfig, StillRunningLog, run_periodic_worker,
 };
 use models::library::regrading;
-use sqlx::PgPool;
 
 /// How long a grading may wait for its exercise service before it is taken for lost. A tmc grading
 /// can take about 25 minutes once it runs, after waiting its turn behind other gradings. The tmc
@@ -32,7 +32,7 @@ pub async fn main() -> anyhow::Result<()> {
         crate::setup_file_store(&FileStoreRuntimeConfig::try_from_env()?, &app_conf.base_url).await;
 
     // Since this is repeating every 10 seconds we can keep the connection open.
-    let db_pool = PgPool::connect(&db_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&db_url).await?;
     let mut conn = db_pool.acquire().await?;
 
     run_periodic_worker(

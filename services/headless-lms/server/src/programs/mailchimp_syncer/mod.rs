@@ -1,4 +1,4 @@
-use crate::config::program_config::ProgramConfig;
+use crate::config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig};
 use crate::prelude::*;
 use crate::setup_tracing;
 use dotenvy::dotenv;
@@ -220,13 +220,10 @@ async fn initialize_configuration() -> anyhow::Result<SyncerConfig> {
 
 /// Initializes the PostgreSQL connection pool from the provided database URL.
 async fn initialize_database_pool(database_url: &str) -> anyhow::Result<PgPool> {
-    PgPool::connect(database_url).await.map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to connect to the database at {}: {:?}",
-            database_url,
-            e
-        )
-    })
+    DatabasePoolConfig::WORKER
+        .connect(database_url)
+        .await
+        .context("Failed to connect to the database")
 }
 
 /// Ensures the Mailchimp schema is up to date, adding required fields and removing any extra ones.

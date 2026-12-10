@@ -3,6 +3,8 @@ use std::{
     time::Duration,
 };
 
+use crate::config::database_pool::DatabasePoolConfig;
+use anyhow::Context;
 use chrono::Utc;
 use dotenvy::dotenv;
 use sqlx::{PgConnection, PgPool};
@@ -139,13 +141,10 @@ async fn initialize_configuration() -> anyhow::Result<SyncerConfig> {
 
 /// Initializes the PostgreSQL connection pool.
 async fn initialize_database_pool(database_url: &str) -> anyhow::Result<PgPool> {
-    PgPool::connect(database_url).await.map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to connect to the database at {}: {:?}",
-            database_url,
-            e
-        )
-    })
+    DatabasePoolConfig::WORKER
+        .connect(database_url)
+        .await
+        .context("Failed to connect to the database")
 }
 
 /// Initializes the Azure Blob Storage client.

@@ -8,6 +8,7 @@
 
 use std::path::Path;
 
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::{FileStoreRuntimeConfig, program_config::ProgramConfig};
 use crate::{setup_file_store, setup_tracing};
 use dotenvy::dotenv;
@@ -27,7 +28,7 @@ pub async fn main() -> anyhow::Result<()> {
     let database_url = ProgramConfig::database_url_with_default();
     let base_url = ProgramConfig::required("BASE_URL")?;
     let file_store = setup_file_store(&FileStoreRuntimeConfig::try_from_env()?, &base_url).await;
-    let db_pool = PgPool::connect(&database_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
     reap(&db_pool, file_store.as_ref()).await
 }
 

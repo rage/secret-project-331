@@ -16,6 +16,7 @@ pub mod content_cleaner;
 pub mod conversation_context;
 pub mod course_description_summary;
 pub mod course_plan_drafting;
+pub mod end_question_follow_up_questions;
 pub mod feedback_categorization;
 pub mod language_version_matching;
 pub mod llm_utils;

@@ -2,22 +2,23 @@
 
 use std::time::Duration;
 
-use sqlx::Transaction;
+use sqlx::{Connection, Transaction};
 
 use crate::prelude::*;
 
-/// Replaces the connection's statement timeout until `tx` ends, for a known-slow report or export
-/// that would otherwise hit the pool's limit. `None` lets its statements run without limit.
-pub async fn set_for_transaction(
-    tx: &mut Transaction<'_, Postgres>,
+/// Begins a transaction whose statements run under `timeout` instead of the pool's statement
+/// timeout, for a known-slow report or export. `None` lets them run without limit.
+pub async fn begin_with_statement_timeout(
+    conn: &mut PgConnection,
     timeout: Option<Duration>,
-) -> ModelResult<()> {
+) -> ModelResult<Transaction<'_, Postgres>> {
+    let mut tx = conn.begin().await?;
     let timeout_ms = timeout.map_or(0, |timeout| timeout.as_millis()).to_string();
     sqlx::query!(
         "SELECT set_config('statement_timeout', $1, true)",
         timeout_ms
     )
-    .fetch_one(&mut **tx)
+    .fetch_one(&mut *tx)
     .await?;
-    Ok(())
+    Ok(tx)
 }

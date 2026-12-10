@@ -6,7 +6,6 @@ use models::library::TimeGranularity;
 use models::library::global_stats::{
     CourseCompletionStats, DomainCompletionStats, GlobalCourseModuleStatEntry, GlobalStatEntry,
 };
-use sqlx::{Postgres, Transaction};
 use std::{collections::HashMap, time::Duration};
 use utoipa::OpenApi;
 
@@ -27,14 +26,6 @@ pub(crate) struct MainFrontendGlobalStatsApiDoc;
 
 /// The stats aggregate whole tables, which can outlast the web server's statement timeout.
 const STATS_STATEMENT_TIMEOUT: Duration = Duration::from_secs(600);
-
-async fn begin_stats_transaction(
-    conn: &mut PgConnection,
-) -> ModelResult<Transaction<'_, Postgres>> {
-    let mut tx = conn.begin().await?;
-    models::statement_timeout::set_for_transaction(&mut tx, Some(STATS_STATEMENT_TIMEOUT)).await?;
-    Ok(tx)
-}
 
 /**
 GET `/api/v0/main-frontend/global-stats/number-of-people-completed-a-course`
@@ -74,7 +65,11 @@ async fn get_number_of_people_completed_a_course(
         .map(|s| s.parse().unwrap_or(TimeGranularity::Year))
         .unwrap_or(TimeGranularity::Year);
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res = models::library::global_stats::get_number_of_people_completed_a_course(
         &mut tx,
         granularity,
@@ -123,7 +118,11 @@ async fn get_number_of_people_registered_completion_to_study_registry(
         .map(|s| s.parse().unwrap_or(TimeGranularity::Year))
         .unwrap_or(TimeGranularity::Year);
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res = models::library::global_stats::get_number_of_people_registered_completion_to_study_registry(&mut tx, granularity).await?;
 
     tx.commit().await?;
@@ -168,7 +167,11 @@ async fn get_number_of_people_done_at_least_one_exercise(
         .map(|s| s.parse().unwrap_or(TimeGranularity::Year))
         .unwrap_or(TimeGranularity::Year);
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res = models::library::global_stats::get_number_of_people_done_at_least_one_exercise(
         &mut tx,
         granularity,
@@ -217,7 +220,11 @@ async fn get_number_of_people_started_course(
         .map(|s| s.parse().unwrap_or(TimeGranularity::Year))
         .unwrap_or(TimeGranularity::Year);
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res =
         models::library::global_stats::get_number_of_people_started_course(&mut tx, granularity)
             .await?;
@@ -268,7 +275,11 @@ async fn get_course_module_stats_by_completions_registered_to_study_registry(
         .map(|s| s.parse().unwrap_or(TimeGranularity::Year))
         .unwrap_or(TimeGranularity::Year);
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res = models::library::global_stats::get_course_module_stats_by_completions_registered_to_study_registry(&mut tx, granularity).await?;
 
     tx.commit().await?;
@@ -314,7 +325,11 @@ async fn get_completion_stats_by_email_domain(
 
     let year = query.get("year").and_then(|y| y.parse::<i32>().ok());
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res =
         models::library::global_stats::get_completion_stats_by_email_domain(&mut tx, year).await?;
 
@@ -374,7 +389,11 @@ async fn get_course_completion_stats_for_email_domain(
 
     let year = query.get("year").and_then(|y| y.parse::<i32>().ok());
 
-    let mut tx = begin_stats_transaction(&mut conn).await?;
+    let mut tx = models::statement_timeout::begin_with_statement_timeout(
+        &mut conn,
+        Some(STATS_STATEMENT_TIMEOUT),
+    )
+    .await?;
     let res = models::library::global_stats::get_course_completion_stats_for_email_domain(
         &mut tx,
         email_domain,

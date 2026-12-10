@@ -275,9 +275,10 @@ pub async fn general_export(
     let mut handle_conn = pool.acquire().await?;
     let _handle = tokio::spawn(async move {
         let res = async move {
-            let mut tx = handle_conn.begin().await?;
             // A statement runs until its last row is streamed, which takes as long as the client.
-            models::statement_timeout::set_for_transaction(&mut tx, None).await?;
+            let mut tx =
+                models::statement_timeout::begin_with_statement_timeout(&mut handle_conn, None)
+                    .await?;
             data_loader.load_data(sender, &mut tx, token).await?;
             tx.commit().await?;
             anyhow::Ok(())

@@ -188,7 +188,14 @@ FROM credit_registrations cr
   LEFT JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
   LEFT JOIN external_completions ec ON ec.id = cr.external_completion_id
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- Joined plainly, the view's relations push this past from_collapse_limit and Postgres computes
+  -- it for every registration; OFFSET 0 keeps it a per-row lookup by id.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
 WHERE cr.user_id = $1
   AND cr.deleted_at IS NULL
   AND c.deleted_at IS NULL

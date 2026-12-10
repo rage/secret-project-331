@@ -17,8 +17,7 @@ export function useBlockIntersectionObserver() {
       const previousNode = targetRef.current
 
       if (previousNode) {
-        tracker?.unregister(previousNode.id)
-        tracker?.observer.unobserve(previousNode)
+        tracker?.unobserveBlock(previousNode)
       }
 
       targetRef.current = node
@@ -39,8 +38,7 @@ export function useBlockIntersectionObserver() {
     }
 
     return () => {
-      tracker.unregister(node.id)
-      tracker.observer.unobserve(node)
+      tracker.unobserveBlock(node)
     }
   }, [tracker])
 

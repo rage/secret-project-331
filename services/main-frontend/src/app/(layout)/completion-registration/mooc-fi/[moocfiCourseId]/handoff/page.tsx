@@ -2,6 +2,7 @@
 
 import { css } from "@emotion/css"
 import { useMutation, useQuery } from "@tanstack/react-query"
+import { useAtomValue } from "jotai"
 import { useParams } from "next/navigation"
 import React, { useContext, useEffect } from "react"
 import { useTranslation } from "react-i18next"
@@ -33,6 +34,7 @@ import useQueryParameter from "@/shared-module/common/hooks/useQueryParameter"
 import { loginRoute, moocfiCompletionRegistrationRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Button, DescriptionList, Infobox, Link, Spinner } from "@/shared-module/components"
+import { blockIntersectionObserverAtom } from "@/state/blockIntersectionObserver"
 
 /** The account the student must recognise before a sign-in happens on their behalf. */
 const accountBoxCss = css`
@@ -58,6 +60,7 @@ const MoocfiHandoffPage: React.FC = () => {
   const loginState = useContext(LoginStateContext)
   const { logout } = useLogout()
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
+  const blockTracker = useAtomValue(blockIntersectionObserverAtom)
 
   const isSignedIn = loginState.signedIn === true
   const pendingQuery = useQuery({
@@ -103,6 +106,7 @@ const MoocfiHandoffPage: React.FC = () => {
     setIsLoggingOut(true)
     try {
       await logout()
+      blockTracker?.clearAllBatches()
       window.location.assign(loginRoute(moocfiCompletionRegistrationRoute(moocfiCourseId)))
     } finally {
       setIsLoggingOut(false)

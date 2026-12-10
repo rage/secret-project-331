@@ -2,6 +2,7 @@
 
 import { css, cx } from "@emotion/css"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useAtomValue } from "jotai"
 import { useParams } from "next/navigation"
 import React, { useContext, useEffect, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
@@ -44,6 +45,7 @@ import {
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import type { InfoboxTone } from "@/shared-module/components"
 import { Button, Infobox, Link, QueryResult, Radio, RadioGroup } from "@/shared-module/components"
+import { blockIntersectionObserverAtom } from "@/state/blockIntersectionObserver"
 
 const wrongAccountActionCss = css`
   color: var(--color-green-700);
@@ -313,6 +315,7 @@ const Confirmation: React.FC<{
   const { control, getValues, reset } = useForm<NameForm>({
     defaultValues: { firstName: nameChange?.suggested_first_name ?? "" },
   })
+  const blockTracker = useAtomValue(blockIntersectionObserverAtom)
   // A refetched preview may offer other names: the claim rejects any the server no longer offers.
   useEffect(() => {
     reset({ firstName: nameChange?.suggested_first_name ?? "" })
@@ -350,7 +353,14 @@ const Confirmation: React.FC<{
   // Opening the mail while logged in to the wrong account is the common mistake.
   const logoutLink = (
     // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- link content provided by <Trans> translation string
-    <button type="button" className={wrongAccountActionCss} onClick={() => void logout()} />
+    <button
+      type="button"
+      className={wrongAccountActionCss}
+      onClick={() => {
+        void logout()
+        blockTracker?.clearAllBatches()
+      }}
+    />
   )
   const mismatchNote = namesDiffer ? (
     <VisuallyHidden> {t("link-student-number-names-differ-note")}</VisuallyHidden>

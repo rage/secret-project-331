@@ -57,6 +57,10 @@ class PendingBatchSender {
     }
   }
 
+  public clearBatches = (): void => {
+    this.pageIdToInFlightBatches.clear()
+  }
+
   private removePendingBatch = (pageId: string, batchId: string): void => {
     const batches = this.pageIdToInFlightBatches.get(pageId) ?? []
     const remaining = batches.filter((batch) => batch.idempotency_key !== batchId)
@@ -164,7 +168,8 @@ class BlockTimeTracker {
 
 interface BlockTracker {
   observer: IntersectionObserver
-  unregister: (clientId: string) => void
+  unobserveBlock: (element: Element) => void
+  clearAllBatches: () => void
 }
 
 export const blockIntersectionObserverAtom = atom<BlockTracker | null>(null)
@@ -208,9 +213,14 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     batchSender.sendPendingBatchesBeacon()
   }
 
-  const unregister = (clientId: string) => {
-    visibleBlocks.delete(clientId)
-    timeTracker.stopTime(clientId)
+  const unobserveBlock = (element: Element) => {
+    observer.unobserve(element)
+    visibleBlocks.delete(element.id)
+    timeTracker.stopTime(element.id)
+  }
+
+  const clearAllBatches = () => {
+    batchSender.clearBatches()
   }
 
   const handleVisibilityChange = () => {
@@ -237,14 +247,15 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
       const element = entry.target
       const clientId = element.id
 
-      if (entry.isIntersecting && !document.hidden) {
-        const pageId = element.getAttribute("data-page-id")
-        if (!pageId) {
-          return
-        }
-
+      if (entry.isIntersecting) {
         visibleBlocks.add(clientId)
-        timeTracker.startTime(clientId, pageId)
+        if (!document.hidden) {
+          const pageId = element.getAttribute("data-page-id")
+          if (!pageId) {
+            return
+          }
+          timeTracker.startTime(clientId, pageId)
+        }
       } else {
         visibleBlocks.delete(clientId)
         timeTracker.stopTime(clientId)
@@ -265,7 +276,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
   document.addEventListener("visibilitychange", handleVisibilityChange)
   window.addEventListener("pagehide", flushOnPageExit)
 
-  setAtom({ observer, unregister })
+  setAtom({ observer, unobserveBlock, clearAllBatches })
 
   return () => {
     flushOnPageExit()

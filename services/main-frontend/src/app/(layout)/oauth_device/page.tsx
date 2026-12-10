@@ -2,6 +2,7 @@
 
 import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
+import { useAtomValue } from "jotai"
 import { useEffect, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useForm } from "react-hook-form"
@@ -31,6 +32,7 @@ import {
   TextField,
   TONE,
 } from "@/shared-module/components"
+import { blockIntersectionObserverAtom } from "@/state/blockIntersectionObserver"
 import { getOauthScopeDescriptions } from "@/utils/oauthScopeDescriptions"
 
 interface DeviceCodeFields {
@@ -303,6 +305,7 @@ const SignedInAccount: React.FC = () => {
   const userDetails = useUserDetails()
   const { logout } = useLogout()
   const details = userDetails.data
+  const blockTracker = useAtomValue(blockIntersectionObserverAtom)
   if (!details) {
     return null
   }
@@ -313,7 +316,10 @@ const SignedInAccount: React.FC = () => {
         prompt={t("oauth-device-signed-in-as", {
           account: name ? `${name} (${details.email})` : details.email,
         })}
-        onPress={() => void logout()}
+        onPress={() => {
+          void logout()
+          blockTracker?.clearAllBatches()
+        }}
       >
         {t("oauth-device-use-another-account")}
       </AuthCardFooterLink>

@@ -5,6 +5,8 @@ describe("color", () => {
     expect(parseRgb("#fff")).toEqual([255, 255, 255])
     expect(parseRgb("#1a2333")).toEqual([26, 35, 51])
     expect(parseRgb("rgb(250, 250, 250)")).toEqual([250, 250, 250])
+    expect(parseRgb("rgba(250 250 250 / 50%)")).toEqual([250, 250, 250])
+    expect(parseRgb("rgb(0,0,0); position: fixed")).toBeUndefined()
     expect(parseRgb("papayawhip")).toBeUndefined()
   })
 

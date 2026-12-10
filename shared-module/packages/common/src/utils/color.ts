@@ -8,7 +8,7 @@ export const parseRgb = (color: string): Rgb | undefined => {
     const full = hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex
     return [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16)) as Rgb
   }
-  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(value)
+  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)\s*(?:[,/]\s*[\d.]+%?\s*)?\)$/.exec(value)
   if (rgb) {
     return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
   }

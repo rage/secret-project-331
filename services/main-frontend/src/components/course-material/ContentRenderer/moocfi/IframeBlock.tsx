@@ -38,7 +38,7 @@ export const IframeBlock: React.FC<BlockRendererProps<IframeAttributes>> = (prop
             overflow: hidden;
           `}
           src={props.data.attributes.url}
-          allow="fullscreen"
+          allow="fullscreen; autoplay 'none'"
           title={IFRAME}
           // Embeds arbitrary third-party course content; both flags are required and the frame runs under the embedded origin.
           // oxlint-disable-next-line react/iframe-missing-sandbox

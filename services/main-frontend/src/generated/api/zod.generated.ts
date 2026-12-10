@@ -2110,29 +2110,6 @@ export const zCourseStudentListRow = z.object({
   user_id: z.uuid(),
 })
 
-export const zCourseUpdate = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  can_add_chatbot: z.boolean(),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  description: z.string().nullish(),
-  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
-  flagged_answers_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  name: z.string(),
-})
-
 /**
  * A course the user is enrolled on in courses.mooc.fi.
  */
@@ -3380,6 +3357,31 @@ export const zCourseMetadataUpdate = z.object({
   course_audiences: z.array(zEditCourseAudience),
   course_description: z.string().nullish(),
   course_prerequisites: z.array(zEditCoursePrerequisite),
+})
+
+export const zCourseUpdate = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  audiences: z.array(zEditCourseAudience).nullish(),
+  can_add_chatbot: z.boolean(),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  description: z.string().nullish(),
+  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
+  flagged_answers_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  name: z.string(),
+  prerequisites: z.array(zEditCoursePrerequisite).nullish(),
 })
 
 export const zEditProposalInfo = z.object({

@@ -25694,6 +25694,13 @@
           "ask_marketing_consent": {
             "type": "boolean"
           },
+          "audiences": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/EditCourseAudience"
+            },
+            "description": "The full list to save; `None` keeps the current audiences."
+          },
           "can_add_chatbot": {
             "type": "boolean"
           },
@@ -25742,6 +25749,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "prerequisites": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/EditCoursePrerequisite"
+            },
+            "description": "The full list to save; `None` keeps the current prerequisites."
           }
         }
       },

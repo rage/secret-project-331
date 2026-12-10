@@ -1,6 +1,7 @@
 "use client"
 
 import styled from "@emotion/styled"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { parseISO } from "date-fns"
 import React, { useEffect } from "react"
 import { FormProvider, useForm } from "react-hook-form"
@@ -8,8 +9,23 @@ import { useTranslation } from "react-i18next"
 
 import CourseClosingFields from "@/components/course-closing/CourseClosingFields"
 import { useOrganizationClosingSuccessorCandidates } from "@/components/course-closing/useClosingSuccessorCandidates"
+import AudienceAndPrerequisiteFields, {
+  type AudienceAndPrerequisiteValues,
+} from "@/components/forms/AudienceAndPrerequisiteFields"
+import {
+  getCourseAudiencesOptions,
+  getCourseAudiencesQueryKey,
+  getCoursePrerequisitesOptions,
+  getCoursePrerequisitesQueryKey,
+} from "@/generated/api/@tanstack/react-query.generated"
 import { updateCourse } from "@/generated/api/sdk.generated"
-import type { ChapterUnlockRule, Course, UpdateCourseData } from "@/generated/api/types.generated"
+import type {
+  ChapterUnlockRule,
+  Course,
+  CourseAudience,
+  CoursePrerequisite,
+  UpdateCourseData,
+} from "@/generated/api/types.generated"
 import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRenderIfPermissions"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
@@ -44,12 +60,17 @@ export type ChapterOpening = "all_open" | ChapterUnlockRule
 
 const ALL_OPEN: ChapterOpening = "all_open"
 
-export type EditCourseFormValues = CourseUpdateBody & {
-  set_course_closed_at: boolean
-  chapter_opening: ChapterOpening
-}
+export type EditCourseFormValues = Omit<CourseUpdateBody, "audiences" | "prerequisites"> &
+  AudienceAndPrerequisiteValues & {
+    set_course_closed_at: boolean
+    chapter_opening: ChapterOpening
+  }
 
-const buildFormValues = (course: Course): EditCourseFormValues => ({
+const buildFormValues = (
+  course: Course,
+  audiences: CourseAudience[],
+  prerequisites: CoursePrerequisite[],
+): EditCourseFormValues => ({
   name: course.name,
   description: course.description ?? null,
   is_draft: course.is_draft,
@@ -70,6 +91,12 @@ const buildFormValues = (course: Course): EditCourseFormValues => ({
   set_course_closed_at: Boolean(course.closed_at),
   ai_policy: course.ai_policy,
   course_material_ai_instructions: course.course_material_ai_instructions ?? null,
+  audiences: audiences.map(({ id, course_id, audience }) => ({ id, course_id, audience })),
+  prerequisites: prerequisites.map(({ id, course_id, prerequisite }) => ({
+    id,
+    course_id,
+    prerequisite,
+  })),
 })
 
 const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = ({
@@ -79,16 +106,34 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
   onClose,
 }) => {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+
+  const audiencesQuery = useQuery({
+    ...getCourseAudiencesOptions({ path: { course_id: course.id } }),
+    enabled: open,
+  })
+  const prerequisitesQuery = useQuery({
+    ...getCoursePrerequisitesOptions({ path: { course_id: course.id } }),
+    enabled: open,
+  })
+  const audiences = audiencesQuery.data
+  const prerequisites = prerequisitesQuery.data
+  // Cached lists can be stale, and saving them would overwrite newer ones.
+  const areAudiencesAndPrerequisitesLoaded =
+    audiences !== undefined &&
+    prerequisites !== undefined &&
+    !audiencesQuery.isFetching &&
+    !prerequisitesQuery.isFetching
 
   const methods = useForm<EditCourseFormValues>({
-    defaultValues: buildFormValues(course),
+    defaultValues: buildFormValues(course, audiences ?? [], prerequisites ?? []),
   })
 
   const { control, handleSubmit, watch, reset } = methods
 
   useEffect(() => {
-    reset(buildFormValues(course))
-  }, [course, reset])
+    reset(buildFormValues(course, audiences ?? [], prerequisites ?? []))
+  }, [course, audiences, prerequisites, reset])
 
   const draftStatus = watch("is_draft")
   const closingCandidates = useOrganizationClosingSuccessorCandidates(course.organization_id, open)
@@ -127,11 +172,21 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
           ...omitUndefined({
             course_material_ai_instructions: data.course_material_ai_instructions,
           }),
+          audiences: data.audiences,
+          prerequisites: data.prerequisites,
         },
         path: {
           course_id: course.id,
         },
       })
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: getCourseAudiencesQueryKey({ path: { course_id: course.id } }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: getCoursePrerequisitesQueryKey({ path: { course_id: course.id } }),
+        }),
+      ])
       onSubmitForm()
       onClose()
     },
@@ -154,7 +209,7 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
             onClick: () => void onSubmit(),
             label: t("button-text-update"),
             variant: "primary",
-            disabled: updateCourseMutation.isPending,
+            disabled: updateCourseMutation.isPending || !areAudiencesAndPrerequisitesLoaded,
           },
         ]}
       >
@@ -180,6 +235,13 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
               label={t("text-field-label-description")}
             />
           </FieldContainer>
+          {audiencesQuery.isError && <ErrorNotice error={audiencesQuery.error} headingLevel={3} />}
+          {prerequisitesQuery.isError && (
+            <ErrorNotice error={prerequisitesQuery.error} headingLevel={3} />
+          )}
+          {areAudiencesAndPrerequisitesLoaded && (
+            <AudienceAndPrerequisiteFields courseId={course.id} />
+          )}
           <FieldContainer>
             <Checkbox name="is_draft" control={control} label={t("draft")} />
           </FieldContainer>

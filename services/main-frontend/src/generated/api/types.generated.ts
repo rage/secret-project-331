@@ -3565,6 +3565,10 @@ export type CourseStudentsProgressUsers = {
 export type CourseUpdate = {
   ai_policy: CourseAiPolicy
   ask_marketing_consent: boolean
+  /**
+   * The full list to save; `None` keeps the current audiences.
+   */
+  audiences?: Array<EditCourseAudience> | null
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
   /**
@@ -3583,6 +3587,10 @@ export type CourseUpdate = {
   is_test_mode: boolean
   is_unlisted: boolean
   name: string
+  /**
+   * The full list to save; `None` keeps the current prerequisites.
+   */
+  prerequisites?: Array<EditCoursePrerequisite> | null
 }
 
 /**

@@ -253,7 +253,7 @@ GROUP BY cm.id
     Ok(res)
 }
 
-pub async fn get_all_for_user_by_course_id(
+pub async fn get_all_questions_with_answers_for_user_by_course_id(
     conn: &mut PgConnection,
     course_id: &Uuid,
     user_id: &Uuid,
@@ -293,7 +293,46 @@ WHERE q.course_id = $1
     Ok(res)
 }
 
-pub async fn get_all_for_suspected_cheaters_by_course_id(
+pub async fn get_all_questions_with_answers_for_user_by_course_module_id(
+    conn: &mut PgConnection,
+    course_module_id: &Uuid,
+    user_id: &Uuid,
+) -> ModelResult<Vec<CourseModuleEndingQuestionWithAnswer>> {
+    let res = sqlx::query_as!(
+        CourseModuleEndingQuestionWithAnswer,
+        r#"
+SELECT q.id AS question_id,
+  a.id AS answer_id,
+  a.created_at AS answer_created_at,
+  a.updated_at AS answer_updated_at,
+  a.deleted_at AS answer_deleted_at,
+  a.user_id,
+  a.course_module_id,
+  q.question_serial_number,
+  q.question_text,
+  q.question_free_text_instruction,
+  q.select_labels,
+  q.multi_select_labels,
+  a.answer_text_value,
+  a.answer_select_value,
+  a.answer_multi_select_value
+FROM course_module_ending_questions_answers AS a
+  JOIN course_module_ending_questions AS q ON a.question_id = q.id
+WHERE a.course_module_id = $1
+  AND a.user_id = $2
+  AND q.deleted_at IS NULL
+  AND a.deleted_at IS NULL
+        "#,
+        course_module_id,
+        user_id
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+
+    Ok(res)
+}
+
+pub async fn get_all_questions_with_answers_for_suspected_cheaters_by_course_id(
     conn: &mut PgConnection,
     course_id: &Uuid,
 ) -> ModelResult<Vec<CourseModuleEndingQuestionWithAnswer>> {

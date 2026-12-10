@@ -317,7 +317,7 @@ async fn get_all_course_module_end_question_answers_for_user_by_course_id(
     )
     .await?;
 
-    let res = models::course_module_ending_questions_answers::get_all_for_user_by_course_id(
+    let res = models::course_module_ending_questions_answers::get_all_questions_with_answers_for_user_by_course_id(
         &mut conn, &course_id, &user_id,
     )
     .await?;
@@ -356,7 +356,7 @@ async fn get_all_course_module_end_question_answers_for_suspected_cheaters(
     )
     .await?;
 
-    let res = models::course_module_ending_questions_answers::get_all_for_suspected_cheaters_by_course_id(
+    let res = models::course_module_ending_questions_answers::get_all_questions_with_answers_for_suspected_cheaters_by_course_id(
         &mut conn, &course_id,
     )
     .await?;

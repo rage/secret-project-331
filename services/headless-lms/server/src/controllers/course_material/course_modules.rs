@@ -1,5 +1,6 @@
 use headless_lms_models::{
-    course_instances, course_module_ending_questions::CourseModuleEndingQuestion,
+    application_task_default_language_models::ApplicationTask, course_instances,
+    course_module_ending_questions::CourseModuleEndingQuestion,
     course_module_ending_questions_answers::NewCourseModuleEndingQuestionsAnswer,
     user_course_exercise_service_variables,
 };
@@ -201,9 +202,10 @@ path = "/course/{course_id}/{course_module_id}/end_questions",    operation_id =
         (status = 200, description = "Course module end questionnaire", body = ())
     )
 )]
-#[instrument(skip(pool))]
+#[instrument(skip(pool, app_conf))]
 async fn save_course_module_end_questionnaire_answers(
     pool: web::Data<PgPool>,
+    app_conf: web::Data<ApplicationConfiguration>,
     user: AuthUser,
     path: web::Path<(Uuid, Uuid)>,
     payload: web::Json<Vec<NewCourseModuleEndingQuestionsAnswer>>,
@@ -226,6 +228,23 @@ async fn save_course_module_end_questionnaire_answers(
     }
 
     tx.commit().await?;
+
+    // generate
+    let mut tx = conn.begin().await?;
+
+    let task_llm = models::application_task_default_language_models::get_for_task(
+        &mut tx,
+        ApplicationTask::PromptCreation,
+    )
+    .await?;
+    let end_questions = models::course_module_ending_questions_answers::get_all_questions_with_answers_for_user_by_course_module_id(&mut tx, &course_module_id, &user.id).await?;
+    let follow_up =
+        headless_lms_chatbot::end_question_follow_up_questions::generate_follow_up_end_questions(
+            &app_conf,
+            task_llm,
+            end_questions,
+        )
+        .await?;
 
     token.authorized_ok(web::Json(()))
 }

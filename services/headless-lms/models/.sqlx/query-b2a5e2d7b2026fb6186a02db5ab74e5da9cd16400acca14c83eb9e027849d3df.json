@@ -83,7 +83,7 @@
       {
         "ordinal": 7,
         "name": "answer_text_value",
-        "type_info": "Text",
+        "type_info": "Varchar",
         "origin": {
           "Table": {
             "table": "course_module_ending_questions_answers",
@@ -119,7 +119,7 @@
         "Uuid",
         "Uuid",
         "Uuid",
-        "Text",
+        "Varchar",
         "Varchar",
         "TextArray"
       ]

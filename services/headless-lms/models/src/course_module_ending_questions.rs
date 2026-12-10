@@ -1,13 +1,6 @@
 use crate::prelude::*;
 use utoipa::ToSchema;
 
-#[derive(Clone, PartialEq, Deserialize, Serialize, Type, ToSchema)]
-#[sqlx(type_name = "end_question_type", rename_all = "kebab-case")]
-pub enum EndQuestionType {
-    FreeText,
-    NumericRating,
-}
-
 #[derive(Clone, PartialEq, Deserialize, Serialize, ToSchema)]
 pub struct CourseModuleEndingQuestion {
     pub id: Uuid,

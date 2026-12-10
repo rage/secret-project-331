@@ -443,7 +443,13 @@ SELECT DISTINCT ON (cr.external_completion_id) cr.external_completion_id AS "ext
   p.prerequisite_met AS "prerequisite_met!"
 FROM credit_registrations cr
   JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
 WHERE cr.user_id = $1
   AND t.moocfi_course_id = $2
   AND cr.deleted_at IS NULL
@@ -571,7 +577,13 @@ FROM external_completions ec
     ORDER BY latest.attempt_number DESC
     LIMIT 1
   ) cr ON TRUE
-  LEFT JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  LEFT JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p ON TRUE
 WHERE ec.moocfi_completion_id = ANY($1::uuid [])
   AND ec.deleted_at IS NULL
 ORDER BY ec.moocfi_completion_id,

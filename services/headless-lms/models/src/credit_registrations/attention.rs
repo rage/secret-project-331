@@ -383,7 +383,13 @@ FROM credit_registrations cr
   LEFT JOIN courses c ON c.id = cr.course_id
   LEFT JOIN course_modules cm ON cm.id = cr.course_module_id
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
   LEFT JOIN user_details ud ON ud.user_id = cr.user_id
   LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(
     route.course_module_completion_id,

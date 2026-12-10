@@ -420,7 +420,13 @@ waiting AS (
     JOIN credit_registration_active_units au ON TRIM(au.uh_course_code) = codes.course_code
     JOIN credit_registrations cr ON cr.credit_unit_id = au.credit_unit_id
     JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id
-    JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+    -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+    CROSS JOIN LATERAL (
+      SELECT *
+      FROM credit_registration_preconditions p0
+      WHERE p0.credit_registration_id = cr.id
+      OFFSET 0
+    ) p
     LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(
       sig.course_module_completion_id,
       sig.external_completion_id

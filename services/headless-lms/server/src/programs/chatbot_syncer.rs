@@ -3,6 +3,8 @@ use std::{
     time::Duration,
 };
 
+use crate::config::database_pool::DatabasePoolConfig;
+use anyhow::Context;
 use chrono::Utc;
 use dotenvy::dotenv;
 use sqlx::{PgConnection, PgPool};
@@ -38,8 +40,8 @@ use headless_lms_utils::{
     url_encoding::url_encode,
 };
 
-const SYNC_INTERVAL_SECS: u64 = 10;
-const PRINT_STILL_RUNNING_MESSAGE_TICKS_THRESHOLD: u32 = 60;
+const SYNC_INTERVAL_SECS: u64 = 60;
+const PRINT_STILL_RUNNING_MESSAGE_TICKS_THRESHOLD: u32 = 10;
 const FAILURE_COOLDOWN_SECS: i64 = 300;
 const MAX_CONSECUTIVE_FAILURES: i32 = 5;
 
@@ -139,13 +141,10 @@ async fn initialize_configuration() -> anyhow::Result<SyncerConfig> {
 
 /// Initializes the PostgreSQL connection pool.
 async fn initialize_database_pool(database_url: &str) -> anyhow::Result<PgPool> {
-    PgPool::connect(database_url).await.map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to connect to the database at {}: {:?}",
-            database_url,
-            e
-        )
-    })
+    DatabasePoolConfig::WORKER
+        .connect(database_url)
+        .await
+        .context("Failed to connect to the database")
 }
 
 /// Initializes the Azure Blob Storage client.
@@ -209,15 +208,10 @@ async fn sync_pages(
     for (course_id, statuses) in sync_statuses.iter() {
         let page_ids: Vec<Uuid> = statuses.iter().map(|s| s.page_id).collect();
         let public_pages_set: HashSet<Uuid> =
-            headless_lms_models::pages::get_by_ids_and_visibility(
-                conn,
-                &page_ids,
-                PageVisibility::Public,
-            )
-            .await?
-            .into_iter()
-            .map(|p| p.id)
-            .collect();
+            headless_lms_models::pages::get_public_ids_by_ids(conn, &page_ids)
+                .await?
+                .into_iter()
+                .collect();
 
         let outdated_statuses: Vec<_> = statuses
             .iter()

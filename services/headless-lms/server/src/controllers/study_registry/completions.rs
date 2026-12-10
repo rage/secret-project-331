@@ -15,7 +15,8 @@ use actix_web::http::header::ContentType;
 use bytes::Bytes;
 
 use futures::{StreamExt, future};
-use models::course_modules::CourseModule;
+use models::{course_modules::CourseModule, study_registry_registrars::StudyRegistryRegistrar};
+use sqlx::pool::PoolConnection;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::{
@@ -136,44 +137,15 @@ async fn get_completions(
         modules
     };
 
-    // Duplicated below but `spawn` requires static lifetime.
-    // TODO: Create a macro instead.
-    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel::<ControllerResult<Bytes>>();
-    let mut handle_conn = pool.acquire().await?;
-    let _handle = tokio::spawn(async move {
-        let stream = models::course_module_completions::stream_by_course_module_id(
-            &mut handle_conn,
-            &course_modules,
-            &dont_include_completions_from_this_registrar,
-        )
-        .map(|result| {
-            result.map(|mut completion| {
-                completion.normalize_language_code();
-                completion
-            })
-        });
-        let fut = serializable_sqlx_result_stream_to_json_stream(stream).for_each(|message| {
-            let token = skip_authorize();
-            let message = match message {
-                Ok(message) => message,
-                Err(err) => {
-                    error!("Error received from sqlx result stream: {}", err);
-                    Bytes::from(format!("Streaming error. Details: {:?}", err))
-                }
-            };
-            if let Err(err) = sender.send(token.authorized_ok(message)) {
-                error!("Failed to send data to UnboundedReceiver: {}", err);
-            }
-            future::ready(())
-        });
-        fut.await;
-    });
+    let receiver = spawn_completion_stream(
+        pool.acquire().await?,
+        course_modules,
+        dont_include_completions_from_this_registrar,
+    );
     token.authorized_ok(
         HttpResponse::Ok()
             .content_type(ContentType::json())
-            .streaming(make_authorized_streamable(UnboundedReceiverStream::new(
-                receiver,
-            ))),
+            .streaming(make_authorized_streamable(receiver)),
     )
 }
 
@@ -262,43 +234,15 @@ async fn get_module_completions(
         None
     };
 
-    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel::<ControllerResult<Bytes>>();
-    let mut handle_conn = pool.acquire().await?;
-    let _handle = tokio::spawn(async move {
-        let modules = vec![module.id];
-        let stream = models::course_module_completions::stream_by_course_module_id(
-            &mut handle_conn,
-            &modules,
-            &dont_include_completions_from_this_registrar,
-        )
-        .map(|result| {
-            result.map(|mut completion| {
-                completion.normalize_language_code();
-                completion
-            })
-        });
-        let fut = serializable_sqlx_result_stream_to_json_stream(stream).for_each(|message| {
-            let token = skip_authorize();
-            let message = match message {
-                Ok(message) => message,
-                Err(err) => {
-                    error!("Error received from sqlx result stream: {}", err);
-                    Bytes::from(format!("Streaming error. Details: {:?}", err))
-                }
-            };
-            if let Err(err) = sender.send(token.authorized_ok(message)) {
-                error!("Failed to send data to UnboundedReceiver: {}", err);
-            }
-            future::ready(())
-        });
-        fut.await;
-    });
+    let receiver = spawn_completion_stream(
+        pool.acquire().await?,
+        vec![module.id],
+        dont_include_completions_from_this_registrar,
+    );
     token.authorized_ok(
         HttpResponse::Ok()
             .content_type(ContentType::json())
-            .streaming(make_authorized_streamable(UnboundedReceiverStream::new(
-                receiver,
-            ))),
+            .streaming(make_authorized_streamable(receiver)),
     )
 }
 
@@ -332,4 +276,59 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             "/{course_id_slug_or_code}/{module_id}",
             web::get().to(get_module_completions),
         );
+}
+
+/// Streams the completions of `course_modules` as a JSON array from a task of its own. An error
+/// after the first rows can only be appended to the 200 body, so the query runs without the web
+/// pool's statement timeout.
+fn spawn_completion_stream(
+    mut conn: PoolConnection<Postgres>,
+    course_modules: Vec<Uuid>,
+    dont_include_completions_from_this_registrar: Option<StudyRegistryRegistrar>,
+) -> UnboundedReceiverStream<ControllerResult<Bytes>> {
+    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel::<ControllerResult<Bytes>>();
+    tokio::spawn(async move {
+        let send = |message: Bytes| {
+            if let Err(err) = sender.send(skip_authorize().authorized_ok(message)) {
+                error!("Failed to send data to UnboundedReceiver: {}", err);
+            }
+        };
+        let mut tx =
+            match models::statement_timeout::begin_with_statement_timeout(&mut conn, None).await {
+                Ok(tx) => tx,
+                Err(err) => {
+                    error!("Could not start the completion stream: {}", err);
+                    send(streaming_error(&err));
+                    return;
+                }
+            };
+        let stream = models::course_module_completions::stream_by_course_module_id(
+            &mut tx,
+            &course_modules,
+            &dont_include_completions_from_this_registrar,
+        )
+        .map(|result| {
+            result.map(|mut completion| {
+                completion.normalize_language_code();
+                completion
+            })
+        });
+        serializable_sqlx_result_stream_to_json_stream(stream)
+            .for_each(|message| {
+                send(match message {
+                    Ok(message) => message,
+                    Err(err) => {
+                        error!("Error received from sqlx result stream: {}", err);
+                        streaming_error(&err)
+                    }
+                });
+                future::ready(())
+            })
+            .await;
+    });
+    UnboundedReceiverStream::new(receiver)
+}
+
+fn streaming_error(err: &impl std::fmt::Debug) -> Bytes {
+    Bytes::from(format!("Streaming error. Details: {:?}", err))
 }

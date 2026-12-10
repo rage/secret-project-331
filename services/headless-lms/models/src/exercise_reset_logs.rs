@@ -82,6 +82,7 @@ FROM exercise_reset_logs erl
   JOIN exercises e ON erl.exercise_id = e.id
   LEFT JOIN user_details ud ON erl.reset_by = ud.user_id
 WHERE erl.reset_for = $1
+  AND erl.deleted_at IS NULL
 ORDER BY erl.reset_at DESC"#,
         user_id
     )
@@ -107,6 +108,7 @@ LEFT JOIN exercise_slide_submissions es
   AND es.created_at > erl.reset_at
 WHERE erl.reset_for = $1
   AND erl.exercise_id = $2
+  AND erl.deleted_at IS NULL
   AND es.id IS NULL
 ORDER BY erl.reset_at DESC
 LIMIT 1

@@ -109,7 +109,13 @@ SELECT cr.course_module_id AS "course_module_id!",
     WHERE cr.needs_admin_attention
   ) AS "needs_admin_attention_count!"
 FROM credit_registrations cr
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
 WHERE cr.course_id = $1
   AND (
     $2::uuid IS NULL
@@ -274,7 +280,13 @@ SELECT cr.id,
 FROM credit_registrations cr
   JOIN course_modules cm ON cm.id = cr.course_module_id AND cm.deleted_at IS NULL
   JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id AND cmc.deleted_at IS NULL
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
   LEFT JOIN user_details ud ON ud.user_id = cr.user_id
   LEFT JOIN verified_student_numbers vsn ON vsn.user_id = cr.user_id
   AND vsn.deleted_at IS NULL

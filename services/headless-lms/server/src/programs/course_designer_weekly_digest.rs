@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use crate::config::database_pool::DatabasePoolConfig;
 use chrono::{DateTime, Utc};
 use dotenvy::dotenv;
 use headless_lms_base::error::backend_error::BackendError;
@@ -12,7 +13,7 @@ use headless_lms_models::{
     library::course_designer::WeeklyDigest,
 };
 use serde_json::json;
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection};
 use uuid::Uuid;
 
 use crate::config::program_config::ProgramConfig;
@@ -23,7 +24,9 @@ pub async fn main() -> anyhow::Result<()> {
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let base_url = ProgramConfig::required("BASE_URL")?;
-    let db_pool = PgPool::connect(&ProgramConfig::database_url_with_default()).await?;
+    let db_pool = DatabasePoolConfig::WORKER
+        .connect(&ProgramConfig::database_url_with_default())
+        .await?;
     let mut conn = db_pool.acquire().await?;
     send_weekly_digests(&mut conn, base_url.trim_end_matches('/'), Utc::now()).await
 }

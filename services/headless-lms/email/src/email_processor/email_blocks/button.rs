@@ -28,9 +28,9 @@ impl EmailBlock for ButtonEmailBlock {
                 ""
             },
             background = "green",
-            text = "red",
-            //background = escape_html(theme.button_background_color),
-            //text = escape_html(theme.button_text_color),
+            text = "white",
+            // background = escape_html(theme.button_background_color),
+            // text = escape_html(theme.button_text_color),
         )
     }
 

@@ -774,11 +774,13 @@ pub async fn render_email(
     input: EmailRenderInput<'_>,
     email_delivery_id: Uuid,
     user_id: Option<Uuid>,
+    base_url: String,
     conn: &mut PgConnection,
-) -> anyhow::Result<RenderedEmail> {
+) -> EmailResult<RenderedEmail> {
     let email_block_load_data_input = EmailBlockLoadDataInput {
         email_delivery_id,
         user_id: user_id.unwrap(),
+        base_url,
     };
 
     let EmailRenderInput {

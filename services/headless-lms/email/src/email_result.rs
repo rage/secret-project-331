@@ -104,9 +104,38 @@ impl BackendError for EmailError {
     }
 }
 
+impl EmailError {
+    /// Unwraps an [EmailModelErrorType::EmailModelError] error into the [ModelError] the check failed
+    /// on, so that the caller can apply its own `ModelError` mapping instead of collapsing
+    /// every data-loading failure into a single status code. Any other error is handed back
+    /// unchanged.
+    pub fn into_model_error(mut self) -> Result<ModelError, Self> {
+        if !matches!(self.error_type, EmailErrorType::EmailModelError) {
+            return Err(self);
+        }
+        match self.source.take().map(|source| source.downcast()) {
+            Some(Ok(model_error)) => Ok(model_error),
+            Some(Err(source)) => {
+                self.source = Some(source);
+                Err(self)
+            }
+            None => Err(self),
+        }
+    }
+}
+
 impl From<ModelError> for EmailError {
     fn from(err: ModelError) -> Self {
         let message = err.message().to_string();
         Self::new(EmailErrorType::EmailModelError, message, Some(err.into()))
     }
 }
+
+// Generate error creation macros for EmailError
+headless_lms_utils::define_err_macro!(
+    email_err,
+    EmailError,
+    EmailErrorType,
+    EmailErrorType,
+    "Create a EmailError with less boilerplate."
+);

@@ -37,6 +37,7 @@ use crate::prelude::*;
 pub(crate) struct EmailBlockLoadDataInput {
     pub email_delivery_id: Uuid,
     pub user_id: Uuid,
+    pub base_url: String,
 }
 
 pub enum EmailBlockType {

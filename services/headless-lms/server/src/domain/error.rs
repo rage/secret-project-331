@@ -19,6 +19,7 @@ use headless_lms_chatbot::prelude::{ChatbotError, ChatbotErrorType};
 use headless_lms_credit_registration::error::{
     CreditRegistrationError, CreditRegistrationErrorType,
 };
+use headless_lms_email::email_result::{EmailError, EmailErrorType};
 use headless_lms_models::{ModelError, ModelErrorType, errors::MessageKey, prelude::UtilErrorType};
 use headless_lms_utils::error::util_error::{SisuErrorVariant, UtilError};
 use headless_lms_utils::http::escape_auth_param;
@@ -785,6 +786,35 @@ impl From<AuthorizationError> for ControllerError {
             AuthorizationErrorType::InternalServerError | AuthorizationErrorType::Model => {
                 ControllerErrorType::InternalServerError
             }
+        };
+        // `message()`, not `to_string()`: the message reaches the user verbatim, while the
+        // nested role and action detail stays reachable through the source chain.
+        let message = err.message().to_string();
+
+        Self::new_with_traces(error_type, message, Some(err.into()), backtrace, span_trace)
+    }
+}
+
+impl From<EmailError> for ControllerError {
+    fn from(err: EmailError) -> Self {
+        // A check that failed because the models layer did is mapped like any other
+        // ModelError, so that e.g. authorizing against a nonexistent page still answers 404.
+        let err = match err.into_model_error() {
+            Ok(model_error) => return model_error.into(),
+            Err(err) => err,
+        };
+
+        let backtrace: Backtrace = match BackendError::backtrace(&err) {
+            Some(backtrace) => backtrace.clone(),
+            _ => Backtrace::new(),
+        };
+        let span_trace = err.span_trace().clone();
+        let error_type = match err.error_type() {
+            // CHANGE THESE TO CORRECT ONES
+            EmailErrorType::EmailModelError => ControllerErrorType::InternalServerError,
+            EmailErrorType::LoadingDataError => ControllerErrorType::BadRequest,
+            EmailErrorType::ProcessContentToHtmlError
+            | EmailErrorType::ProcessContentToTextError => ControllerErrorType::BadRequest,
         };
         // `message()`, not `to_string()`: the message reaches the user verbatim, while the
         // nested role and action detail stays reachable through the source chain.

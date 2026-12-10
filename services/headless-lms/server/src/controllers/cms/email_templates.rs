@@ -205,6 +205,7 @@ async fn preview_email_template(
         },
         Uuid::nil(),
         Some(user.id),
+        app_conf.base_url.to_owned(),
         &mut conn,
     )
     .await?;

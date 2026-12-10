@@ -12,7 +12,7 @@ use headless_lms_utils::{
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use std::{env, sync::Arc};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OnceCell};
 
 pub fn init_app_conf() -> anyhow::Result<ApplicationConfiguration> {
     let app_config = ApplicationConfiguration::mock_conf()?;
@@ -51,12 +51,19 @@ pub fn test_redis_url() -> Option<String> {
     env::var("REDIS_URL").ok()
 }
 
-/// Database URL for tests that need a pool of their own rather than a single connection, resolved
-/// the same way `Conn::init` resolves it so both see the same fixtures.
-pub fn dev_database_url() -> String {
-    dotenvy::dotenv().ok();
-    env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://headless-lms@localhost:54328/headless_lms_dev".to_string())
+static ISOLATED_DATABASE_URL: OnceCell<String> = OnceCell::const_new();
+
+/// The server tests' own database, for tests whose subject reads their fixtures over another
+/// connection (an app's pool, a second session) and so must commit them. Pass it to such pools and
+/// connections; [`IsolatedConn`] inserts the fixtures.
+///
+/// Recreated from the migrations once per run and shared by every committing test in it, so a test
+/// must scope its assertions to its own rows.
+pub async fn isolated_database_url() -> String {
+    ISOLATED_DATABASE_URL
+        .get_or_init(|| headless_lms_models::test_helper::recreate_isolated_database("server"))
+        .await
+        .clone()
 }
 
 // tried storing PgPool here but that caused strange errors
@@ -110,18 +117,6 @@ impl Tx<'_> {
     pub async fn rollback(self) {
         self.0.rollback().await.unwrap()
     }
-
-    /// Commits, which this wrapper otherwise deliberately prevents.
-    ///
-    /// Only for tests whose subject *is* cross-connection behaviour — row locks and blocking — since
-    /// a second connection cannot see uncommitted fixtures. Such a test owns whatever it leaves
-    /// behind. `DATABASE_URL` is recreated from scratch per CI run, and fixtures use random
-    /// identifiers so repeats do not collide — but committed rows are visible to every other test
-    /// in the run, so a committing test must not leave behind anything an unfiltered query could
-    /// pick up (a reapable client upload, for one).
-    pub async fn commit(self) {
-        self.0.commit().await.unwrap()
-    }
 }
 
 impl<'a> AsRef<Transaction<'a, Postgres>> for Tx<'a> {
@@ -131,6 +126,51 @@ impl<'a> AsRef<Transaction<'a, Postgres>> for Tx<'a> {
 }
 
 impl<'a> AsMut<Transaction<'a, Postgres>> for Tx<'a> {
+    fn as_mut(&mut self) -> &mut Transaction<'a, Postgres> {
+        &mut self.0
+    }
+}
+
+/// A connection to [`isolated_database_url`], the one database a test may commit to; [`Conn`] is
+/// for everything else.
+pub struct IsolatedConn(PgConnection);
+
+impl IsolatedConn {
+    pub async fn init() -> IsolatedConn {
+        let conn = PgConnection::connect(&isolated_database_url().await)
+            .await
+            .expect("failed to connect to the isolated db");
+        IsolatedConn(conn)
+    }
+
+    pub async fn begin(&mut self) -> IsolatedTx<'_> {
+        IsolatedTx(self.0.begin().await.expect("failed to begin test tx"))
+    }
+}
+
+/// A transaction in [`isolated_database_url`], which unlike [`Tx`] may be committed.
+pub struct IsolatedTx<'a>(Transaction<'a, Postgres>);
+
+impl IsolatedTx<'_> {
+    pub async fn commit(self) {
+        self.0.commit().await.expect("failed to commit test tx")
+    }
+
+    pub async fn rollback(self) {
+        self.0
+            .rollback()
+            .await
+            .expect("failed to roll back test tx")
+    }
+}
+
+impl<'a> AsRef<Transaction<'a, Postgres>> for IsolatedTx<'a> {
+    fn as_ref(&self) -> &Transaction<'a, Postgres> {
+        &self.0
+    }
+}
+
+impl<'a> AsMut<Transaction<'a, Postgres>> for IsolatedTx<'a> {
     fn as_mut(&mut self) -> &mut Transaction<'a, Postgres> {
         &mut self.0
     }

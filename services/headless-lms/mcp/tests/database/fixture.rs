@@ -34,16 +34,14 @@ use headless_lms_models::{
     peer_or_self_review_configs,
     repository_exercises::RepositoryExercise,
     roles::{self, RoleDomain, UserRole},
-    test_helper::{init_file_store, test_database_url},
+    test_helper::{init_file_store, recreate_isolated_database},
     users,
 };
 use headless_lms_utils::{
     document_schema_processor::GutenbergBlock, file_store::local_file_store::LocalFileStore,
 };
 use serde_json::{Value, json};
-use sqlx::{
-    Connection, PgConnection, PgPool, Postgres, migrate::MigrateDatabase, postgres::PgPoolOptions,
-};
+use sqlx::{PgConnection, PgPool, postgres::PgPoolOptions};
 use tokio::sync::OnceCell;
 use url::Url;
 use uuid::Uuid;
@@ -56,22 +54,7 @@ static DATABASE_URL: OnceCell<String> = OnceCell::const_new();
 /// the rows can't be rolled back and would otherwise pile up in the database bin/test serves.
 async fn database_url() -> String {
     DATABASE_URL
-        .get_or_init(|| async {
-            let mut url = Url::parse(&test_database_url()).expect("a valid test database url");
-            let name = format!("{}_mcp", url.path().trim_start_matches('/'));
-            url.set_path(&name);
-            let url = url.to_string();
-            if Postgres::database_exists(&url).await.unwrap() {
-                Postgres::drop_database(&url).await.unwrap();
-            }
-            Postgres::create_database(&url).await.unwrap();
-            let mut conn = PgConnection::connect(&url).await.unwrap();
-            sqlx::migrate!("../migrations")
-                .run(&mut conn)
-                .await
-                .unwrap();
-            url
-        })
+        .get_or_init(|| recreate_isolated_database("mcp"))
         .await
         .clone()
 }

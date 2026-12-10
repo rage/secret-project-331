@@ -1157,7 +1157,9 @@ mod tests {
 
         // Committed so the reaper's connection can see them. An IFrame upload's retention window is
         // seven days, so nothing this leaves behind is visible to `get_reapable`.
-        insert_data!(:tx, user: user, :org, course: course, instance: instance, :course_module, chapter: chapter, page: page, exercise: exercise, slide: slide, task: _unservable);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, course: course, instance: instance, :course_module, chapter: chapter, page: page, exercise: exercise, slide: slide, task: _unservable);
         let task = insert_graded_task(tx.as_mut(), slide, url, 1).await;
         enroll_and_open(tx.as_mut(), user, course, instance.id, exercise, slide).await;
         let file = bind_upload(tx.as_mut(), exercise, user, "raced.txt").await;
@@ -1174,7 +1176,7 @@ mod tests {
             task,
         };
         let submitting = actix_web::rt::spawn(async move {
-            let mut conn = PgConnection::connect(&dev_database_url())
+            let mut conn = PgConnection::connect(&isolated_database_url().await)
                 .await
                 .expect("submit connection");
             let store = temp_file_store();
@@ -1209,7 +1211,7 @@ mod tests {
             "the submit must reach the grading hop, which is what holds its transaction open"
         );
 
-        let mut reaper_conn = PgConnection::connect(&dev_database_url())
+        let mut reaper_conn = PgConnection::connect(&isolated_database_url().await)
             .await
             .expect("reaper connection");
         // Scoped so the pinned future releases its borrow before the connection is dropped.
@@ -1243,7 +1245,7 @@ mod tests {
             "the reaper must decline an upload the submit referenced while it waited"
         );
 
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert_eq!(
             recorded_files(check_tx.as_mut(), submission).await,

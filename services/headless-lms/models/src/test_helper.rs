@@ -49,6 +49,51 @@ pub fn test_database_url() -> String {
     })
 }
 
+/// Creates `<test database>_<suffix>` afresh from the migrations and returns its URL: a suite's own
+/// database for tests that must commit fixtures, kept apart from the dev cluster and other suites.
+///
+/// Drops any existing database of that name first, so call it once per process and cache the URL,
+/// and give each suite its own `suffix`. A concurrent run of the same suite, say from another
+/// worktree, waits here until this process exits instead of dropping the database under it.
+pub async fn recreate_isolated_database(suffix: &str) -> String {
+    use sqlx::migrate::MigrateDatabase;
+
+    let mut url = url::Url::parse(&test_database_url()).expect("a valid test database url");
+    let name = format!("{}_{suffix}", url.path().trim_start_matches('/'));
+    // Advisory locks are per database; this is the one `create_database` connects to as well.
+    let mut maintenance_url = url.clone();
+    maintenance_url.set_path("postgres");
+    let mut lock_conn = PgConnection::connect(maintenance_url.as_str())
+        .await
+        .expect("connecting to the maintenance database");
+    crate::advisory_locks::lock_for_session(&mut lock_conn, &name)
+        .await
+        .expect("locking the isolated database");
+    // The lock lasts as long as the session, so keep the connection open until the process exits.
+    std::mem::forget(lock_conn);
+    url.set_path(&name);
+    let url = url.to_string();
+    if Postgres::database_exists(&url)
+        .await
+        .expect("checking for the isolated database")
+    {
+        Postgres::drop_database(&url)
+            .await
+            .expect("dropping the previous isolated database");
+    }
+    Postgres::create_database(&url)
+        .await
+        .expect("creating the isolated database");
+    let mut conn = PgConnection::connect(&url)
+        .await
+        .expect("connecting to the isolated database");
+    sqlx::migrate!("../migrations")
+        .run(&mut conn)
+        .await
+        .expect("migrating the isolated database");
+    url
+}
+
 pub fn init_app_conf() -> ModelResult<ApplicationConfiguration> {
     let app_config = ApplicationConfiguration::mock_conf()?;
     Ok(app_config)

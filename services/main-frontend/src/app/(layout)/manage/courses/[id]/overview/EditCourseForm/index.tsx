@@ -14,7 +14,14 @@ import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRende
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { formatDateForDateTimeLocalInputs } from "@/shared-module/common/utils/time"
-import { Checkbox, Dialog, ErrorNotice, TextArea, TextField } from "@/shared-module/components"
+import {
+  Checkbox,
+  Dialog,
+  ErrorNotice,
+  NumberField,
+  TextArea,
+  TextField,
+} from "@/shared-module/components"
 
 import AiPolicyFields from "./AiPolicyFields"
 import ChapterOpeningFields from "./ChapterOpeningFields"
@@ -209,15 +216,15 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
           </FieldContainer>
           <ChapterOpeningFields />
           <FieldContainer>
-            <TextField
-              type={"number"}
-              min={0}
-              // oxlint-disable-next-line i18next/no-literal-string
-              step="1"
+            <NumberField
+              minValue={0}
+              step={1}
               name="flagged_answers_threshold"
               control={control}
               label={t("label-threshold-to-move-flagged-answer-to-manual-review")}
+              isRequired
               rules={{
+                required: t("required-field"),
                 min: { value: 0, message: t("threshold-must-be-non-negative") },
               }}
             />

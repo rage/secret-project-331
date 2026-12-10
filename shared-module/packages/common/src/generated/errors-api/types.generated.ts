@@ -62,6 +62,7 @@ export type MessageKey =
   | "paste_rate_limited"
   | "share_rate_limited"
   | "wrong_exercise_slide"
+  | "email_already_used_by_another_account"
   | "external_credit_target_moocfi_course_taken"
   | "external_credit_target_course_code_taken"
   | "external_credit_target_moocfi_course_fixed"

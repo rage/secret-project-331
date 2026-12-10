@@ -1683,6 +1683,7 @@
   "eidas-explanation": "eIDAS lets you identify yourself with an electronic ID issued by another EU or EEA country. <eidasLink>Check which countries you can use it from</eidasLink>.",
   "email-already-taken": "You already have an account with this email address. Please log in instead.",
   "email-already-taken-field-error": "You already have an account with this email address.",
+  "email-already-used-by-another-account": "This email address is already used by another account.",
   "email-communication-consent-checkbox-text": "I consent to receiving email communication related to MOOC.fi courses and the development of the learning environment. Such communication may include, for example, notifications about new courses and services, newsletters, or invitations to user surveys.",
   "email-domain": "Email Domain",
   "email-not-verified": "not verified",

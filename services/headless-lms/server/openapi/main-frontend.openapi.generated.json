@@ -32589,6 +32589,11 @@
           },
           {
             "type": "string",
+            "description": "Another account already uses the email address.",
+            "enum": ["email_already_used_by_another_account"]
+          },
+          {
+            "type": "string",
             "description": "The mooc.fi course already has a live target.",
             "enum": ["external_credit_target_moocfi_course_taken"]
           },

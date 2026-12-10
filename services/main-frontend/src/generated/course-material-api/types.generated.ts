@@ -76,6 +76,18 @@ export type ApiErrorResponse = {
   type: string
 }
 
+export type BlockStatusUpdate = {
+  block_statuses: {
+    [key: string]: BlockViewStatus
+  }
+  idempotency_key: string
+}
+
+export type BlockViewStatus = {
+  last_seen: string
+  read_units: number
+}
+
 export type ChapterLockPreview = {
   has_unreturned_exercises: boolean
   /**
@@ -1310,6 +1322,7 @@ export type PageChapterAndCourseInformation = {
 
 export type PageNavigationInformation = {
   chapter_front_page?: PageRoutingData | null
+  current_page_read: boolean
   next_page?: PageRoutingData | null
   previous_page?: PageRoutingData | null
 }
@@ -1327,6 +1340,10 @@ export type PagePointsBreakdown = {
    * Path within the course; the exercise's block is anchored on the page by its exercise id.
    */
   url_path: string
+}
+
+export type PageReadStatusUpdate = {
+  page_read: boolean
 }
 
 export type PageRoutingData = {
@@ -3741,6 +3758,49 @@ export type GetCourseMaterialPageUrlPathResponses = {
 
 export type GetCourseMaterialPageUrlPathResponse =
   GetCourseMaterialPageUrlPathResponses[keyof GetCourseMaterialPageUrlPathResponses]
+
+export type UpdatePageReadStatusData = {
+  body: PageReadStatusUpdate
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/pages/{page_id}/page-read-status"
+}
+
+export type UpdatePageReadStatusResponses = {
+  /**
+   * Updated page read status
+   */
+  200: boolean
+}
+
+export type UpdatePageReadStatusResponse =
+  UpdatePageReadStatusResponses[keyof UpdatePageReadStatusResponses]
+
+export type UpdateBlockStatusData = {
+  body: BlockStatusUpdate
+  path: {
+    /**
+     * Page id
+     */
+    page_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/pages/{page_id}/update-block-status"
+}
+
+export type UpdateBlockStatusResponses = {
+  /**
+   * Updated block viewing status
+   */
+  200: boolean
+}
+
+export type UpdateBlockStatusResponse = UpdateBlockStatusResponses[keyof UpdateBlockStatusResponses]
 
 export type PostCourseMaterialProposedEditsData = {
   body: NewProposedPageEdits

@@ -61,6 +61,16 @@ export const zApiErrorIssue = z.object({
   path: z.string().nullish(),
 })
 
+export const zBlockViewStatus = z.object({
+  last_seen: z.iso.datetime(),
+  read_units: z.number(),
+})
+
+export const zBlockStatusUpdate = z.object({
+  block_statuses: z.record(z.string(), zBlockViewStatus),
+  idempotency_key: z.uuid(),
+})
+
 export const zChapterLockingStatus = z.enum([
   "unlocked",
   "completed_and_locked",
@@ -1042,6 +1052,10 @@ export const zChapterPointsBreakdown = z.object({
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
 })
 
+export const zPageReadStatusUpdate = z.object({
+  page_read: z.boolean(),
+})
+
 export const zPageRoutingData = z.object({
   chapter_front_page_id: z.uuid().nullish(),
   chapter_id: z.uuid(),
@@ -1057,6 +1071,7 @@ export const zPageRoutingData = z.object({
 
 export const zPageNavigationInformation = z.object({
   chapter_front_page: zPageRoutingData.nullish(),
+  current_page_read: z.boolean(),
   next_page: zPageRoutingData.nullish(),
   previous_page: zPageRoutingData.nullish(),
 })
@@ -2649,6 +2664,28 @@ export const zGetCourseMaterialPageUrlPathPath = z.object({
  * Page URL path
  */
 export const zGetCourseMaterialPageUrlPathResponse = z.string()
+
+export const zUpdatePageReadStatusBody = zPageReadStatusUpdate
+
+export const zUpdatePageReadStatusPath = z.object({
+  page_id: z.uuid(),
+})
+
+/**
+ * Updated page read status
+ */
+export const zUpdatePageReadStatusResponse = z.boolean()
+
+export const zUpdateBlockStatusBody = zBlockStatusUpdate
+
+export const zUpdateBlockStatusPath = z.object({
+  page_id: z.uuid(),
+})
+
+/**
+ * Updated block viewing status
+ */
+export const zUpdateBlockStatusResponse = z.boolean()
 
 export const zPostCourseMaterialProposedEditsBody = zNewProposedPageEdits
 

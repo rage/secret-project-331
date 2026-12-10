@@ -1,5 +1,6 @@
 "use client"
 
+import { useAtomValue } from "jotai"
 import type { ReactElement } from "react"
 import { useContext, useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -8,8 +9,9 @@ import { useUserDetails } from "@/hooks/course-material/useUserDetails"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import useLogout from "@/shared-module/common/hooks/useLogout"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import "@/shared-module/common/init/registerAuthApiClients"
 import { profileStudiesRoute, userSettingsRoute } from "@/shared-module/common/utils/routes"
+import "@/shared-module/common/init/registerAuthApiClients"
+import { blockIntersectionObserverAtom } from "@/state/blockIntersectionObserver"
 
 export interface UserMenuItem {
   id: string
@@ -52,6 +54,7 @@ export function useUserMenuItems({
   const loginStateContext = useContext(LoginStateContext)
   const { logout } = useLogout()
   const userDetails = useUserDetails()
+  const blockTracker = useAtomValue(blockIntersectionObserverAtom)
 
   const displayName = useMemo(() => {
     const data = userDetails.data
@@ -100,7 +103,10 @@ export function useUserMenuItems({
   const displayEmail = userDetails.data?.email || ""
 
   const submitLogout = async () => {
-    await logout()
+    let logoutSuccessful = await logout()
+    if (logoutSuccessful) {
+      blockTracker?.clearAllBatches()
+    }
     onMenuClose?.()
   }
 

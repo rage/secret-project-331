@@ -92,9 +92,11 @@ import {
   searchPagesWithWords,
   sendChatbotMessage,
   sendChatbotToolResponse,
+  updateBlockStatus,
   updateCourseMaterialGlossaryTerm,
   updateCourseMaterialUserInfo,
   updateMarketingConsent,
+  updatePageReadStatus,
   updateShowExerciseAnswers,
   updateTitle,
 } from "../sdk.generated"
@@ -264,11 +266,15 @@ import type {
   SendChatbotMessageResponse,
   SendChatbotToolResponseData,
   SendChatbotToolResponseResponse,
+  UpdateBlockStatusData,
+  UpdateBlockStatusResponse,
   UpdateCourseMaterialGlossaryTermData,
   UpdateCourseMaterialUserInfoData,
   UpdateCourseMaterialUserInfoResponse,
   UpdateMarketingConsentData,
   UpdateMarketingConsentResponse,
+  UpdatePageReadStatusData,
+  UpdatePageReadStatusResponse,
   UpdateShowExerciseAnswersData,
   UpdateTitleData,
 } from "../types.generated"
@@ -2534,6 +2540,52 @@ export const getCourseMaterialPageUrlPathOptions = (
       }),
     queryKey: getCourseMaterialPageUrlPathQueryKey(options),
   })
+
+/**
+ * POST `/api/v0/main-frontend/pages/:page_id/page-read-status` - Update if the page is read.
+ */
+export const updatePageReadStatusMutation = (
+  options?: Partial<Options<UpdatePageReadStatusData>>,
+): UseMutationOptions<
+  UpdatePageReadStatusResponse,
+  DefaultError,
+  Options<UpdatePageReadStatusData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    UpdatePageReadStatusResponse,
+    DefaultError,
+    Options<UpdatePageReadStatusData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updatePageReadStatus({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/pages/:page_id/update-block-status` - Update the block viewing status.
+ */
+export const updateBlockStatusMutation = (
+  options?: Partial<Options<UpdateBlockStatusData>>,
+): UseMutationOptions<UpdateBlockStatusResponse, DefaultError, Options<UpdateBlockStatusData>> => {
+  const mutationOptions: UseMutationOptions<
+    UpdateBlockStatusResponse,
+    DefaultError,
+    Options<UpdateBlockStatusData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await updateBlockStatus({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 /**
  * POST `/api/v0/course-material/proposed-edits/:course-id`

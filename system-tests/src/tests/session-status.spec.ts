@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 test.use({
-  storageState: "src/states/teacher@example.com.json",
+  storageState: "src/states/session-verification@example.com.json",
 })
 
 const ORIGIN = "http://project-331.local"

@@ -2,6 +2,8 @@ use headless_lms_models::{PKeyPolicy, user_details};
 use sqlx::{Pool, Postgres};
 use uuid::Uuid;
 
+use crate::domain::session_verification::DEVELOPMENT_VERIFIED_USER_ID;
+
 #[derive(Clone, Copy)]
 pub struct SeedUsersResult {
     pub admin_user_id: Uuid,
@@ -49,6 +51,16 @@ pub async fn seed_users(db_pool: Pool<Postgres>) -> anyhow::Result<SeedUsersResu
     )
     .await?;
     user_details::update_user_country(&mut conn, teacher_user_id, "fi").await?;
+
+    super::seed_helpers::insert_user_with_verified_email(
+        &mut conn,
+        PKeyPolicy::Fixed(DEVELOPMENT_VERIFIED_USER_ID),
+        "session-verification@example.com",
+        Some("Session"),
+        Some("Verification"),
+    )
+    .await?;
+    user_details::update_user_country(&mut conn, DEVELOPMENT_VERIFIED_USER_ID, "fi").await?;
 
     let language_teacher_user_id = super::seed_helpers::insert_user_with_verified_email(
         &mut conn,

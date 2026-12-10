@@ -1,6 +1,8 @@
 use headless_lms_models::roles::{self, RoleDomain, UserRole};
 use sqlx::{Pool, Postgres};
 
+use crate::domain::session_verification::DEVELOPMENT_VERIFIED_USER_ID;
+
 use super::{seed_organizations::uh_cs::SeedOrganizationUhCsResult, seed_users::SeedUsersResult};
 
 pub async fn seed_roles(
@@ -28,6 +30,13 @@ pub async fn seed_roles(
     roles::insert(
         &mut conn,
         seed_users_result.teacher_user_id,
+        UserRole::Teacher,
+        RoleDomain::Organization(uh_cs_organization_result.uh_cs_organization_id),
+    )
+    .await?;
+    roles::insert(
+        &mut conn,
+        DEVELOPMENT_VERIFIED_USER_ID,
         UserRole::Teacher,
         RoleDomain::Organization(uh_cs_organization_result.uh_cs_organization_id),
     )

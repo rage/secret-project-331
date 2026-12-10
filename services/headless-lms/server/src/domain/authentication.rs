@@ -550,6 +550,8 @@ pub async fn authenticate_test_user(
         models::users::get_by_email(conn, "admin@example.com").await?
     } else if email == "teacher@example.com" && password == "teacher" {
         models::users::get_by_email(conn, "teacher@example.com").await?
+    } else if email == "session-verification@example.com" && password == "session-verification" {
+        models::users::get_by_email(conn, "session-verification@example.com").await?
     } else if email == "language.teacher@example.com" && password == "language.teacher" {
         models::users::get_by_email(conn, "language.teacher@example.com").await?
     } else if email == "material.viewer@example.com" && password == "material.viewer" {

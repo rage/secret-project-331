@@ -726,7 +726,7 @@ async fn handle_production_login(
     let token = skip_authorize();
     if is_authenticated {
         if let Some(user) = authenticated_user {
-            if session_verification::applies_to(conn, user.id).await? {
+            if session_verification::applies_to(conn, app_conf, user.id).await? {
                 return handle_email_verification(conn, &user).await;
             }
 

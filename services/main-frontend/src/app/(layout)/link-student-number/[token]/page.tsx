@@ -356,9 +356,11 @@ const Confirmation: React.FC<{
     <button
       type="button"
       className={wrongAccountActionCss}
-      onClick={() => {
-        void logout()
-        blockTracker?.clearAllBatches()
+      onClick={async () => {
+        let logoutSuccessful = await logout()
+        if (logoutSuccessful) {
+          blockTracker?.clearAllBatches()
+        }
       }}
     />
   )

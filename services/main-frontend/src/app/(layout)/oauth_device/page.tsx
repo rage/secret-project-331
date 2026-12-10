@@ -316,9 +316,11 @@ const SignedInAccount: React.FC = () => {
         prompt={t("oauth-device-signed-in-as", {
           account: name ? `${name} (${details.email})` : details.email,
         })}
-        onPress={() => {
-          void logout()
-          blockTracker?.clearAllBatches()
+        onPress={async () => {
+          let logoutSuccessful = await logout()
+          if (logoutSuccessful) {
+            blockTracker?.clearAllBatches()
+          }
         }}
       >
         {t("oauth-device-use-another-account")}

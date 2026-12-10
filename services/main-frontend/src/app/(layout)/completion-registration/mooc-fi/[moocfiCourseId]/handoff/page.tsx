@@ -105,8 +105,10 @@ const MoocfiHandoffPage: React.FC = () => {
   const logOutAndSignIn = async () => {
     setIsLoggingOut(true)
     try {
-      await logout()
-      blockTracker?.clearAllBatches()
+      let logoutSuccessful = await logout()
+      if (logoutSuccessful) {
+        blockTracker?.clearAllBatches()
+      }
       window.location.assign(loginRoute(moocfiCompletionRegistrationRoute(moocfiCourseId)))
     } finally {
       setIsLoggingOut(false)

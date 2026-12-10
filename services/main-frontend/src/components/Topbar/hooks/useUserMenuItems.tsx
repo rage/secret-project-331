@@ -103,8 +103,10 @@ export function useUserMenuItems({
   const displayEmail = userDetails.data?.email || ""
 
   const submitLogout = async () => {
-    await logout()
-    blockTracker?.clearAllBatches()
+    let logoutSuccessful = await logout()
+    if (logoutSuccessful) {
+      blockTracker?.clearAllBatches()
+    }
     onMenuClose?.()
   }
 

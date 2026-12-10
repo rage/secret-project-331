@@ -9700,6 +9700,16 @@ export const zRole = z.object({
   user_id: z.uuid(),
 })
 
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export const zRoleChange = z.object({
+  domain: zRoleDomain,
+  email: z.string(),
+  new_role: zUserRole,
+  old_role: zUserRole,
+})
+
 export const zRoleInfo = z.object({
   domain: zRoleDomain,
   email: z.string(),
@@ -14335,6 +14345,8 @@ export const zGetRolesQuery = z.object({
 export const zGetRolesResponse = z.array(zRoleUser)
 
 export const zAddRoleBody = zRoleInfo
+
+export const zChangeRoleBody = zRoleChange
 
 export const zGetPendingRolesQuery = z.object({
   global: z.boolean().optional(),

@@ -19,10 +19,7 @@ import {
   getRolesOptions,
   removeRoleMutation as removeRoleMutationOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
-import {
-  addRole as addRoleFromApi,
-  removeRole as removeRoleFromApi,
-} from "@/generated/api/sdk.generated"
+import { changeRole as changeRoleFromApi } from "@/generated/api/sdk.generated"
 import type { GetRolesData, RoleDomain, RoleUser, UserRole } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
@@ -204,13 +201,9 @@ const PermissionPageComponent: React.FC<React.PropsWithChildren<Props>> = ({ dom
       oldRole: UserRole
       newRole: UserRole
     }) =>
-      removeRoleFromApi({
-        body: { email, role: oldRole, domain },
-      }).then(() =>
-        addRoleFromApi({
-          body: { email, role: nextRole, domain },
-        }),
-      ),
+      changeRoleFromApi({
+        body: { email, old_role: oldRole, new_role: nextRole, domain },
+      }),
     { notify: true, method: "POST" },
     {
       onSuccess: () => {
@@ -278,11 +271,10 @@ const PermissionPageComponent: React.FC<React.PropsWithChildren<Props>> = ({ dom
               aria-label={t("save-edited-role")}
               className={iconButtonCss}
               onClick={() => {
-                editMutation.mutate({
-                  email: ur.email,
-                  oldRole: ur.role,
-                  newRole: getEditRoleValues().role,
-                })
+                const newRole = getEditRoleValues().role
+                if (newRole !== ur.role) {
+                  editMutation.mutate({ email: ur.email, oldRole: ur.role, newRole })
+                }
                 setEditingRole(null)
               }}
             >

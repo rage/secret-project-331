@@ -8732,6 +8732,16 @@ export type Role = {
   user_id: string
 }
 
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export type RoleChange = {
+  domain: RoleDomain
+  email: string
+  new_role: UserRole
+  old_role: UserRole
+}
+
 export type RoleDomain =
   | {
       tag: "Global"
@@ -19991,6 +20001,20 @@ export type AddRoleData = {
 export type AddRoleResponses = {
   /**
    * Role added
+   */
+  200: unknown
+}
+
+export type ChangeRoleData = {
+  body: RoleChange
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/roles/change"
+}
+
+export type ChangeRoleResponses = {
+  /**
+   * Role changed
    */
   200: unknown
 }

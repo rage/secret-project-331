@@ -10,7 +10,7 @@ use utoipa::{OpenApi, ToSchema};
 use crate::domain::authorization::skip_authorize;
 
 #[derive(OpenApi)]
-#[openapi(paths(set, unset, fetch, fetch_pending, fetch_waiting_for_me))]
+#[openapi(paths(set, unset, change, fetch, fetch_pending, fetch_waiting_for_me))]
 pub(crate) struct MainFrontendRolesApiDoc;
 
 async fn authorize_role_management(
@@ -34,6 +34,56 @@ async fn authorize_role_management(
     };
 
     token.authorized_ok(())
+}
+
+async fn grant_role(
+    conn: &mut PgConnection,
+    role_info: &RoleInfo,
+    app_conf: &ApplicationConfiguration,
+) -> Result<(), ControllerError> {
+    let email = role_info.email.trim();
+    let target_user = users::get_by_email(conn, email).await.optional()?;
+    let email_verified = match &target_user {
+        Some(target_user) => user_details::has_mailbox_proof(conn, target_user.id).await?,
+        None => false,
+    };
+    match target_user {
+        Some(target_user) if email_verified || !app_conf.enable_email_ownership_verification => {
+            roles::insert(conn, target_user.id, role_info.role, role_info.domain).await?;
+            Ok(())
+        }
+        // Anyone can type any unclaimed address into their profile, so a role granted by email
+        // waits until the address is proven to be theirs.
+        _ if app_conf.enable_email_ownership_verification => {
+            pending_roles::insert(conn, email, role_info.role, role_info.domain).await?;
+            Ok(())
+        }
+        _ => Err(ControllerError::new(
+            ControllerErrorType::NotFound,
+            "The user either does not exist or has not logged in to this website previously."
+                .to_string(),
+            None,
+        )),
+    }
+}
+
+async fn revoke_role(conn: &mut PgConnection, role_info: &RoleInfo) -> Result<(), ControllerError> {
+    let email = role_info.email.trim();
+    let withdrawn_pending =
+        pending_roles::delete(conn, email, role_info.role, role_info.domain).await?;
+    let target_user = users::get_by_email(conn, email).await.optional()?;
+    match target_user {
+        Some(target_user) => {
+            roles::remove(conn, target_user.id, role_info.role, role_info.domain).await?;
+            Ok(())
+        }
+        None if withdrawn_pending > 0 => Ok(()),
+        None => Err(ControllerError::new(
+            ControllerErrorType::NotFound,
+            "No user or pending role with this email was found.".to_string(),
+            None,
+        )),
+    }
 }
 
 /**
@@ -65,31 +115,9 @@ pub async fn set(
     )
     .await?;
 
-    let email = role_info.email.trim();
-    let target_user = users::get_by_email(&mut conn, email).await.optional()?;
-    let email_verified = match &target_user {
-        Some(target_user) => user_details::has_mailbox_proof(&mut conn, target_user.id).await?,
-        None => false,
-    };
+    grant_role(&mut conn, &role_info, &app_conf).await?;
     let token = skip_authorize();
-    match target_user {
-        Some(target_user) if email_verified || !app_conf.enable_email_ownership_verification => {
-            roles::insert(&mut conn, target_user.id, role_info.role, role_info.domain).await?;
-            token.authorized_ok(HttpResponse::Ok().finish())
-        }
-        // Anyone can type any unclaimed address into their profile, so a role granted by email
-        // waits until the address is proven to be theirs.
-        _ if app_conf.enable_email_ownership_verification => {
-            pending_roles::insert(&mut conn, email, role_info.role, role_info.domain).await?;
-            token.authorized_ok(HttpResponse::Ok().finish())
-        }
-        _ => Err(ControllerError::new(
-            ControllerErrorType::NotFound,
-            "The user either does not exist or has not logged in to this website previously."
-                .to_string(),
-            None,
-        )),
-    }
+    token.authorized_ok(HttpResponse::Ok().finish())
 }
 
 /**
@@ -119,23 +147,59 @@ pub async fn unset(
         user.id,
     )
     .await?;
-    let email = role_info.email.trim();
-    let withdrawn_pending =
-        pending_roles::delete(&mut conn, email, role_info.role, role_info.domain).await?;
-    let target_user = users::get_by_email(&mut conn, email).await.optional()?;
-    match target_user {
-        Some(target_user) => {
-            roles::remove(&mut conn, target_user.id, role_info.role, role_info.domain).await?;
-        }
-        None if withdrawn_pending > 0 => {}
-        None => {
-            return Err(ControllerError::new(
-                ControllerErrorType::NotFound,
-                "No user or pending role with this email was found.".to_string(),
-                None,
-            ));
-        }
+
+    revoke_role(&mut conn, &role_info).await?;
+    let token = skip_authorize();
+    token.authorized_ok(HttpResponse::Ok().finish())
+}
+
+/// Replaces a user's role with another in the same domain.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RoleChange {
+    pub email: String,
+    pub old_role: roles::UserRole,
+    pub new_role: roles::UserRole,
+    pub domain: RoleDomain,
+}
+
+/**
+ * POST /api/v0/main-frontend/roles/change - Replace a user's role with another in one transaction.
+ *
+ * Both roles are authorized before anything changes, so editing one's own role cannot lock the
+ * caller out halfway.
+ */
+#[utoipa::path(
+    post,
+    path = "/change",
+    operation_id = "changeRole",
+    tag = "roles",
+    request_body = RoleChange,
+    responses(
+        (status = 200, description = "Role changed")
+    )
+)]
+#[instrument(skip_all)]
+pub async fn change(
+    pool: web::Data<PgPool>,
+    role_change: web::Json<RoleChange>,
+    user: AuthUser,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<HttpResponse> {
+    let mut conn = pool.acquire().await?;
+    for role in [role_change.old_role, role_change.new_role] {
+        authorize_role_management(&mut conn, role_change.domain, Act::EditRole(role), user.id)
+            .await?;
     }
+
+    let role_info = |role| RoleInfo {
+        email: role_change.email.clone(),
+        role,
+        domain: role_change.domain,
+    };
+    let mut tx = conn.begin().await?;
+    revoke_role(&mut tx, &role_info(role_change.old_role)).await?;
+    grant_role(&mut tx, &role_info(role_change.new_role), &app_conf).await?;
+    tx.commit().await?;
 
     let token = skip_authorize();
     token.authorized_ok(HttpResponse::Ok().finish())
@@ -293,6 +357,7 @@ We add the routes by calling the route method instead of using the route annotat
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/add", web::post().to(set))
         .route("/remove", web::post().to(unset))
+        .route("/change", web::post().to(change))
         .route("", web::get().to(fetch))
         .route("/pending", web::get().to(fetch_pending))
         .route(

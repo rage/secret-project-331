@@ -106,6 +106,8 @@
   "fileField.empty": "Tiedostoa ei valittu",
   "fileField.moreFiles": "+{{count}} lisää",
   "fileField.unnamed": "Nimetön tiedosto",
+  "find": "Etsi",
+  "find-and-replace": "Etsi ja korvaa",
   "go-to-next-page": "Mene seuraavalle sivulle",
   "go-to-page-x": "Mene sivulle {{number}}",
   "go-to-previous-page": "Mene edelliselle sivulle",

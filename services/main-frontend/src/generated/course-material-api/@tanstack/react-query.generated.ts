@@ -69,6 +69,7 @@ import {
   getCourseMaterialUserCourseSettings,
   getCourseMaterialUserMarketingConsent,
   getCourseMaterialUserModuleCompletions,
+  getCourseModuleEndQuestionnaire,
   getCurrentConversationId,
   getCurrentCourseMaterialCourseInstance,
   getDefaultChatbotConfigurationForCourse,
@@ -88,6 +89,7 @@ import {
   postSubmissionShare,
   resetExamProgress,
   saveCourseMaterialCourseSettings,
+  saveCourseModuleEndQuestionnaireAnswers,
   searchPagesWithPhrase,
   searchPagesWithWords,
   sendChatbotMessage,
@@ -220,6 +222,8 @@ import type {
   GetCourseMaterialUserMarketingConsentResponse,
   GetCourseMaterialUserModuleCompletionsData,
   GetCourseMaterialUserModuleCompletionsResponse,
+  GetCourseModuleEndQuestionnaireData,
+  GetCourseModuleEndQuestionnaireResponse,
   GetCurrentConversationIdData,
   GetCurrentConversationIdResponse,
   GetCurrentCourseMaterialCourseInstanceData,
@@ -256,6 +260,8 @@ import type {
   ResetExamProgressData,
   SaveCourseMaterialCourseSettingsData,
   SaveCourseMaterialCourseSettingsResponse,
+  SaveCourseModuleEndQuestionnaireAnswersData,
+  SaveCourseModuleEndQuestionnaireAnswersResponse,
   SearchPagesWithPhraseData,
   SearchPagesWithPhraseResponse,
   SearchPagesWithWordsData,
@@ -1008,6 +1014,61 @@ export const getCourseMaterialDefaultModuleIdByCourseIdOptions = (
       }),
     queryKey: getCourseMaterialDefaultModuleIdByCourseIdQueryKey(options),
   })
+
+export const getCourseModuleEndQuestionnaireQueryKey = (
+  options: Options<GetCourseModuleEndQuestionnaireData>,
+) => createQueryKey("getCourseModuleEndQuestionnaire", options)
+
+/**
+ * GET `/api/v0/course-material/course-modules/course/:course_id/end_questions`
+ *
+ * Returns course module end questions.
+ */
+export const getCourseModuleEndQuestionnaireOptions = (
+  options: Options<GetCourseModuleEndQuestionnaireData>,
+) =>
+  queryOptions<
+    GetCourseModuleEndQuestionnaireResponse,
+    DefaultError,
+    GetCourseModuleEndQuestionnaireResponse,
+    ReturnType<typeof getCourseModuleEndQuestionnaireQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseModuleEndQuestionnaire({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseModuleEndQuestionnaireQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/course-material/course-modules/course/:course_id/:course_module_id/end_questions`
+ *
+ * Saves course module end question answers.
+ */
+export const saveCourseModuleEndQuestionnaireAnswersMutation = (
+  options?: Partial<Options<SaveCourseModuleEndQuestionnaireAnswersData>>,
+): UseMutationOptions<
+  SaveCourseModuleEndQuestionnaireAnswersResponse,
+  DefaultError,
+  Options<SaveCourseModuleEndQuestionnaireAnswersData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    SaveCourseModuleEndQuestionnaireAnswersResponse,
+    DefaultError,
+    Options<SaveCourseModuleEndQuestionnaireAnswersData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await saveCourseModuleEndQuestionnaireAnswers({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 export const getCourseMaterialExerciseTasksByModuleAndTypeQueryKey = (
   options: Options<GetCourseMaterialExerciseTasksByModuleAndTypeData>,

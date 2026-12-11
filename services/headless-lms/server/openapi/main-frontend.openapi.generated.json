@@ -4253,6 +4253,84 @@
         }
       }
     },
+    "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers-suspected-cheaters": {
+      "get": {
+        "tags": ["courses"],
+        "summary": "GET `/api/v0/main-frontend/courses/:course_id/course-module-end-questions-suspected-cheaters` - Returns all course module completions for a given user for this course.",
+        "operationId": "getCourseModuleEndQuestionAnswersForSuspectedCheaters",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Course module end questions and answers for suspected cheaters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourseModuleEndingQuestionWithAnswer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers/{user_id}": {
+      "get": {
+        "tags": ["courses"],
+        "summary": "GET `/api/v0/main-frontend/courses/:course_id/course-module-end-question-answers/:user_id` - Returns all course module end question answers for a given user for this course.",
+        "operationId": "getCourseModuleEndQuestionAnswersForUser",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Course module end questions and answers for course user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourseModuleEndingQuestionWithAnswer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/courses/{course_id}/course-modules": {
       "post": {
         "tags": ["courses"],
@@ -25075,7 +25153,8 @@
           "completion_policy",
           "exam_requirement",
           "certification_enabled",
-          "credit_registration_route"
+          "credit_registration_route",
+          "ending_questions_required"
         ],
         "properties": {
           "certification_enabled": {
@@ -25115,6 +25194,9 @@
           "ects_credits": {
             "type": ["number", "null"],
             "format": "float"
+          },
+          "ending_questions_required": {
+            "type": "boolean"
           },
           "exam_location_description": {
             "type": ["string", "null"],
@@ -25450,6 +25532,83 @@
           },
           "uh_course_code": {
             "type": ["string", "null"]
+          }
+        }
+      },
+      "CourseModuleEndingQuestionWithAnswer": {
+        "type": "object",
+        "required": [
+          "question_id",
+          "answer_id",
+          "answer_created_at",
+          "answer_updated_at",
+          "user_id",
+          "course_module_id",
+          "question_serial_number",
+          "question_text"
+        ],
+        "properties": {
+          "answer_created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "answer_deleted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "answer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "answer_multi_select_value": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "answer_select_value": {
+            "type": ["string", "null"]
+          },
+          "answer_text_value": {
+            "type": ["string", "null"]
+          },
+          "answer_updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "course_module_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "multi_select_labels": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "question_free_text_instruction": {
+            "type": ["string", "null"]
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question_serial_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "question_text": {
+            "type": "string"
+          },
+          "select_labels": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            }
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -40242,6 +40401,11 @@
           "course_module_order_number",
           "score_given",
           "completion_method",
+          "exam_passed",
+          "requires_ending_questionnaire",
+          "ending_questionnaire_answered",
+          "ready_to_answer_ending_questionnaire",
+          "completion_attained",
           "chapter_requirement_counts",
           "chapters"
         ],
@@ -40264,6 +40428,9 @@
             },
             "description": "The module's chapters with exercises, in chapter order, including those the student has not\nopened. Without the chapters whose `opens_at` is in the future when only open chapters were\nasked for, though the counts above still include them."
           },
+          "completion_attained": {
+            "type": "boolean"
+          },
           "completion_method": {
             "$ref": "#/components/schemas/CompletionMethod",
             "description": "The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify\nthe user to take the exam that completion also needs."
@@ -40279,6 +40446,13 @@
             "type": "integer",
             "format": "int32"
           },
+          "ending_questionnaire_answered": {
+            "type": "boolean"
+          },
+          "exam_passed": {
+            "type": "boolean",
+            "description": "Only applies when the completion method requires an exam."
+          },
           "per_chapter": {
             "oneOf": [
               {
@@ -40289,6 +40463,13 @@
                 "type": "null"
               }
             ]
+          },
+          "ready_to_answer_ending_questionnaire": {
+            "type": "boolean",
+            "description": "Helper field to indicate if the user meets all the requirements for passing\nand is now ready to answer the ending questionnaire, if not answered yet."
+          },
+          "requires_ending_questionnaire": {
+            "type": "boolean"
           },
           "score_given": {
             "type": "number",

@@ -13,7 +13,6 @@ import Footer from "@/shared-module/common/components/Footer"
 import SessionVerificationDialog from "@/shared-module/common/components/SessionVerificationDialog"
 import withNoSsr from "@/shared-module/common/utils/withNoSsr"
 import { currentCourseIdAtom } from "@/state/course-material/selectors"
-import { organizationSlugAtom } from "@/state/layoutAtoms"
 
 import PendingRolesNotice from "./PendingRolesNotice"
 import Topbar from "./Topbar"
@@ -29,7 +28,6 @@ const Layout: React.FC<React.PropsWithChildren<LayoutProps>> = ({
 }) => {
   const pathname = usePathname()
   const courseId = useAtomValue(currentCourseIdAtom)
-  const organizationSlug = useAtomValue(organizationSlugAtom)
 
   const getPrivacyLink = useQuery({
     queryKey: ["privacy-link", courseId],
@@ -63,11 +61,7 @@ const Layout: React.FC<React.PropsWithChildren<LayoutProps>> = ({
           min-height: 100vh;
         `}
       >
-        <Topbar
-          courseId={courseId}
-          organizationSlug={organizationSlug}
-          currentPagePath={pathname}
-        />
+        <Topbar courseId={courseId} currentPagePath={pathname} />
 
         <main
           id="maincontent"

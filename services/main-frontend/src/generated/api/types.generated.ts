@@ -3279,6 +3279,7 @@ export type CourseModule = {
   credit_registration_route: CreditRegistrationRoute
   deleted_at?: string | null
   ects_credits?: number | null
+  ending_questions_required: boolean
   /**
    * Where the exam is held, when `exam_requirement` is [`ExamRequirement::Elsewhere`].
    */
@@ -3433,6 +3434,24 @@ export type CourseModuleCreditRegistrationConfig = {
   credit_registration_route: CreditRegistrationRoute
   ects_credits?: number | null
   uh_course_code?: string | null
+}
+
+export type CourseModuleEndingQuestionWithAnswer = {
+  answer_created_at: string
+  answer_deleted_at?: string | null
+  answer_id: string
+  answer_multi_select_value?: Array<string> | null
+  answer_select_value?: string | null
+  answer_text_value?: string | null
+  answer_updated_at: string
+  course_module_id: string
+  multi_select_labels?: Array<string> | null
+  question_free_text_instruction?: string | null
+  question_id: string
+  question_serial_number: number
+  question_text: string
+  select_labels?: Array<string> | null
+  user_id: string
 }
 
 /**
@@ -9737,6 +9756,7 @@ export type UserCourseProgress = {
    * asked for, though the counts above still include them.
    */
   chapters: Array<ChapterProgress>
+  completion_attained: boolean
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
@@ -9745,7 +9765,18 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
+  ending_questionnaire_answered: boolean
+  /**
+   * Only applies when the completion method requires an exam.
+   */
+  exam_passed: boolean
   per_chapter?: ChapterRequirements | null
+  /**
+   * Helper field to indicate if the user meets all the requirements for passing
+   * and is now ready to answer the ending questionnaire, if not answered yet.
+   */
+  ready_to_answer_ending_questionnaire: boolean
+  requires_ending_questionnaire: boolean
   score_given: number
   score_maximum?: number | null
   score_required?: number | null
@@ -12549,6 +12580,54 @@ export type GetCourseModuleCompletionsForUserResponses = {
 
 export type GetCourseModuleCompletionsForUserResponse =
   GetCourseModuleCompletionsForUserResponses[keyof GetCourseModuleCompletionsForUserResponses]
+
+export type GetCourseModuleEndQuestionAnswersForSuspectedCheatersData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers-suspected-cheaters"
+}
+
+export type GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses = {
+  /**
+   * Course module end questions and answers for suspected cheaters
+   */
+  200: Array<CourseModuleEndingQuestionWithAnswer>
+}
+
+export type GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse =
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses[keyof GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses]
+
+export type GetCourseModuleEndQuestionAnswersForUserData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * User id
+     */
+    user_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers/{user_id}"
+}
+
+export type GetCourseModuleEndQuestionAnswersForUserResponses = {
+  /**
+   * Course module end questions and answers for course user
+   */
+  200: Array<CourseModuleEndingQuestionWithAnswer>
+}
+
+export type GetCourseModuleEndQuestionAnswersForUserResponse =
+  GetCourseModuleEndQuestionAnswersForUserResponses[keyof GetCourseModuleEndQuestionAnswersForUserResponses]
 
 export type UpdateCourseModulesData = {
   body: ModuleUpdates

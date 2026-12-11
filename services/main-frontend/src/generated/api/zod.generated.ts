@@ -2059,6 +2059,27 @@ export const zCourseModuleCompletionWithRegistrationInfo = z.object({
   user_id: z.uuid(),
 })
 
+export const zCourseModuleEndingQuestionWithAnswer = z.object({
+  answer_created_at: z.iso.datetime(),
+  answer_deleted_at: z.iso.datetime().nullish(),
+  answer_id: z.uuid(),
+  answer_multi_select_value: z.array(z.string()).nullish(),
+  answer_select_value: z.string().nullish(),
+  answer_text_value: z.string().nullish(),
+  answer_updated_at: z.iso.datetime(),
+  course_module_id: z.uuid(),
+  multi_select_labels: z.array(z.string()).nullish(),
+  question_free_text_instruction: z.string().nullish(),
+  question_id: z.uuid(),
+  question_serial_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  question_text: z.string(),
+  select_labels: z.array(z.string()).nullish(),
+  user_id: z.uuid(),
+})
+
 /**
  * Per-module threshold configuration plus the policy-derived limits the configuration UI needs to
  * render and validate the threshold form. Computed server-side so the exemption rule and the
@@ -3872,6 +3893,7 @@ export const zCourseModule = z.object({
   credit_registration_route: zCreditRegistrationRoute,
   deleted_at: z.iso.datetime().nullish(),
   ects_credits: z.number().nullish(),
+  ending_questions_required: z.boolean(),
   exam_location_description: z.string().nullish(),
   exam_requirement: zExamRequirement,
   id: z.uuid(),
@@ -9428,6 +9450,7 @@ export const zUserCourseProgress = z.object({
     .nullish(),
   chapter_requirement_counts: zChapterRequirementCounts,
   chapters: z.array(zChapterProgress),
+  completion_attained: z.boolean(),
   completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
   course_module_name: z.string(),
@@ -9435,7 +9458,11 @@ export const zUserCourseProgress = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  ending_questionnaire_answered: z.boolean(),
+  exam_passed: z.boolean(),
   per_chapter: zChapterRequirements.nullish(),
+  ready_to_answer_ending_questionnaire: z.boolean(),
+  requires_ending_questionnaire: z.boolean(),
   score_given: z.number(),
   score_maximum: z
     .int()
@@ -11305,6 +11332,29 @@ export const zGetCourseModuleCompletionsForUserPath = z.object({
  * Course module completions for course user
  */
 export const zGetCourseModuleCompletionsForUserResponse = z.array(zCourseModuleCompletion)
+
+export const zGetCourseModuleEndQuestionAnswersForSuspectedCheatersPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Course module end questions and answers for suspected cheaters
+ */
+export const zGetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse = z.array(
+  zCourseModuleEndingQuestionWithAnswer,
+)
+
+export const zGetCourseModuleEndQuestionAnswersForUserPath = z.object({
+  course_id: z.uuid(),
+  user_id: z.uuid(),
+})
+
+/**
+ * Course module end questions and answers for course user
+ */
+export const zGetCourseModuleEndQuestionAnswersForUserResponse = z.array(
+  zCourseModuleEndingQuestionWithAnswer,
+)
 
 export const zUpdateCourseModulesBody = zModuleUpdates
 

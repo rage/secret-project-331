@@ -2,13 +2,19 @@
 
 import { css } from "@emotion/css"
 import styled from "@emotion/styled"
+import { ExclamationTriangle } from "@vectopus/atlas-icons-react"
 import { useTranslation } from "react-i18next"
 
+import { useCourseEndQuestionsWithAnswers } from "@/hooks/useCourseEndQuestionsWithAnswers"
 import { useCourseInstanceProgress } from "@/hooks/useCourseInstanceProgress"
+import { useCourseModuleCompletions } from "@/hooks/useCourseModuleCompletions"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
+import BooleanAsYesOrNoText from "@/shared-module/common/components/BooleanAsYesOrNoText"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import { baseTheme } from "@/shared-module/common/styles"
 import { QueryResults, ErrorNotice } from "@/shared-module/components"
+
+import EndQuestionAnswersAccordion from "./EndQuestionAnswersAccordion"
 
 const Section = styled.section`
   margin: 2rem 0;
@@ -55,6 +61,18 @@ const InfoItem = styled.div`
   border: 1px solid ${baseTheme.colors.clear[200]};
 `
 
+const suspectedCheatingStyle = (sus: boolean) => css`
+  ${
+    sus &&
+    `background-color: ${baseTheme.colors.red[100]};
+    border: 1px solid ${baseTheme.colors.red[500]};
+    > span:first-of-type {
+      color: ${baseTheme.colors.gray[600]};
+    }
+    `
+  }
+`
+
 const Label = styled.span`
   color: ${baseTheme.colors.gray[500]};
   font-size: 0.875rem;
@@ -67,7 +85,12 @@ const Value = styled.span`
   font-weight: 600;
 `
 
-const ProgressBar = styled.div<{ progress: number }>`
+const numbersStyle = css`
+  display: flex;
+  justify-content: space-between;
+`
+
+const ProgressBar = styled.div<{ progress: number; required: number }>`
   width: 100%;
   height: 0.5rem;
   background: ${baseTheme.colors.clear[300]};
@@ -75,10 +98,22 @@ const ProgressBar = styled.div<{ progress: number }>`
   overflow: hidden;
   margin-top: 0.5rem;
 
-  &::after {
+  ::before {
     content: "";
     display: block;
-    height: 100%;
+    height: 0.5rem;
+    position: relative;
+    width: ${(props) => props.required}%;
+    background: ${baseTheme.colors.yellow[200]};
+    transition: width 0.3s ease;
+  }
+
+  ::after {
+    content: "";
+    display: block;
+    height: 0.5rem;
+    position: relative;
+    top: -0.5rem;
     width: ${(props) => props.progress}%;
     background: ${(props) =>
       props.progress >= 100
@@ -96,6 +131,13 @@ const ProgressValue = styled.span`
   font-weight: 500;
 `
 
+const iconStyle = css`
+  position: absolute;
+  color: ${baseTheme.colors.red[800]};
+  margin: 0.25rem;
+  margin-left: 0.5rem;
+`
+
 interface CourseInstanceProgressSectionProps {
   userId: string
   courseId: string
@@ -108,6 +150,8 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
   const { t } = useTranslation()
   const courseStructure = useCourseStructure(courseId)
   const courseInstanceProgresses = useCourseInstanceProgress(courseId, userId)
+  const courseModuleCompletions = useCourseModuleCompletions(courseId, userId)
+  const endQuestionsWithAnswers = useCourseEndQuestionsWithAnswers(courseId, userId)
 
   const heading = (
     <h2
@@ -157,55 +201,110 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
               const courseModule = courseStructureData.modules.find(
                 (cm) => cm.id === courseInstanceProgress.course_module_id,
               )
+              const moduleName = courseModule?.name ?? t("default-module")
               const pointsProgress = courseInstanceProgress.score_maximum
                 ? (courseInstanceProgress.score_given / courseInstanceProgress.score_maximum) * 100
+                : 0
+              const pointsRequired = courseInstanceProgress.score_required
+                ? (courseInstanceProgress.score_required /
+                    (courseInstanceProgress.score_maximum ??
+                      courseInstanceProgress.score_required)) *
+                  100
                 : 0
               const exercisesProgress = courseInstanceProgress.total_exercises
                 ? ((courseInstanceProgress.attempted_exercises ?? 0) /
                     courseInstanceProgress.total_exercises) *
                   100
                 : 0
-
+              const exercisesRequired = courseInstanceProgress.attempted_exercises_required
+                ? (courseInstanceProgress.attempted_exercises_required /
+                    (courseInstanceProgress.total_exercises ??
+                      courseInstanceProgress.attempted_exercises_required)) *
+                  100
+                : 0
+              const completionData = courseModuleCompletions.data?.find((x) => {
+                return x.course_module_id === courseModule?.id
+              })
+              const suspectedCheating = completionData?.needs_to_be_reviewed ?? false
+              const endAnswers = endQuestionsWithAnswers.data
+                ?.filter((x) => (x.course_module_id = courseInstanceProgress.course_module_id))
+                .toSorted((y, z) => y.question_serial_number - z.question_serial_number)
               return (
                 <ModuleCard key={courseInstanceProgress.course_module_id}>
                   <ModuleHeader>
-                    {!isSingleModule && (
-                      <ModuleTitle>{courseModule?.name ?? t("default-module")}</ModuleTitle>
-                    )}
+                    {!isSingleModule && <ModuleTitle>{moduleName}</ModuleTitle>}
                     <DebugModal data={courseInstanceProgress} variant="minimal" />
                   </ModuleHeader>
                   <InfoGrid>
-                    {courseInstanceProgress.attempted_exercises_required !== null && (
-                      <InfoItem>
-                        <Label>{t("label-attempted-exercises-required")}</Label>
-                        <Value>{courseInstanceProgress.attempted_exercises_required}</Value>
-                      </InfoItem>
-                    )}
-                    {courseInstanceProgress.score_required !== null && (
-                      <InfoItem>
-                        <Label>{t("label-points-required")}</Label>
-                        <Value>{courseInstanceProgress.score_required}</Value>
-                      </InfoItem>
-                    )}
                     <InfoItem>
-                      <Label>{t("label-points")}</Label>
+                      <Label>{t("module-has-been-completed")}</Label>
                       <Value>
-                        {courseInstanceProgress.score_given} /{" "}
-                        {courseInstanceProgress.score_maximum ?? 0}
+                        <BooleanAsYesOrNoText value={courseInstanceProgress.completion_attained} />
                       </Value>
-                      <ProgressBar progress={pointsProgress} />
+                    </InfoItem>
+                    <InfoItem>
+                      <Label className={numbersStyle}>
+                        <span>{t("label-points")}</span> <span>{t("required")}</span>
+                      </Label>
+                      <Value className={numbersStyle}>
+                        <span>
+                          {courseInstanceProgress.score_given} /{" "}
+                          {courseInstanceProgress.score_maximum ?? 0}{" "}
+                        </span>
+                        <span>{courseInstanceProgress.score_required ?? 0}</span>
+                      </Value>
+                      <ProgressBar progress={pointsProgress} required={pointsRequired} />
                       <ProgressValue>{Math.round(pointsProgress)}%</ProgressValue>
                     </InfoItem>
                     <InfoItem>
-                      <Label>{t("label-attempted-exercises")}</Label>
-                      <Value>
-                        {courseInstanceProgress.attempted_exercises ?? 0} /{" "}
-                        {courseInstanceProgress.total_exercises ?? 0}
+                      <Label className={numbersStyle}>
+                        <span>{t("label-attempted-exercises")}</span> <span>{t("required")}</span>
+                      </Label>
+                      <Value className={numbersStyle}>
+                        <span>
+                          {courseInstanceProgress.attempted_exercises ?? 0} /{" "}
+                          {courseInstanceProgress.total_exercises ?? 0}
+                        </span>
+                        <span>{courseInstanceProgress.attempted_exercises_required ?? 0}</span>
                       </Value>
-                      <ProgressBar progress={exercisesProgress} />
+                      <ProgressBar progress={exercisesProgress} required={exercisesRequired} />
                       <ProgressValue>{Math.round(exercisesProgress)}%</ProgressValue>
                     </InfoItem>
+                    <InfoItem className={suspectedCheatingStyle(suspectedCheating)}>
+                      <Label>{t("suspected-cheating")}</Label>
+                      <Value>
+                        <BooleanAsYesOrNoText value={suspectedCheating} />
+                        {suspectedCheating && (
+                          <ExclamationTriangle
+                            className={iconStyle}
+                            size={18}
+                            weight="bold"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Value>
+                    </InfoItem>
+                    <InfoItem>
+                      <Label>{t("end-questions-answered")}</Label>
+                      <Value>
+                        {courseInstanceProgress.requires_ending_questionnaire ? (
+                          <BooleanAsYesOrNoText
+                            value={courseInstanceProgress.ending_questionnaire_answered}
+                          />
+                        ) : (
+                          t("not-required")
+                        )}
+                      </Value>
+                    </InfoItem>
                   </InfoGrid>
+                  {courseInstanceProgress.requires_ending_questionnaire &&
+                    courseInstanceProgress.ending_questionnaire_answered &&
+                    endAnswers && (
+                      <EndQuestionAnswersAccordion
+                        endAnswers={endAnswers}
+                        moduleName={moduleName}
+                      />
+                    )}
                 </ModuleCard>
               )
             })}

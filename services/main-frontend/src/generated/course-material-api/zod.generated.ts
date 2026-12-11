@@ -554,6 +554,22 @@ export const zCourseModuleCompletion = z.object({
   user_id: z.uuid(),
 })
 
+export const zCourseModuleEndingQuestion = z.object({
+  course_id: z.uuid().nullish(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  id: z.uuid(),
+  multi_select_labels: z.array(z.string()).nullish(),
+  question_free_text_instruction: z.string().nullish(),
+  question_serial_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  question_text: z.string(),
+  select_labels: z.array(z.string()).nullish(),
+  updated_at: z.iso.datetime(),
+})
+
 export const zCustomViewExerciseTaskGrading = z.object({
   created_at: z.iso.datetime(),
   exercise_id: z.uuid(),
@@ -923,6 +939,13 @@ export const zChatbotConversationMessageMessage = z.object({
 export const zNewCourseBackgroundQuestionAnswer = z.object({
   answer_value: z.string().nullish(),
   course_background_question_id: z.uuid(),
+})
+
+export const zNewCourseModuleEndingQuestionsAnswer = z.object({
+  answer_multi_select_value: z.array(z.string()).nullish(),
+  answer_select_value: z.string().nullish(),
+  answer_text_value: z.string().nullish(),
+  question_id: z.uuid(),
 })
 
 export const zNewFeedbackCategory = z.object({
@@ -1694,6 +1717,7 @@ export const zUserCourseProgress = z.object({
     .nullish(),
   chapter_requirement_counts: zChapterRequirementCounts,
   chapters: z.array(zChapterProgress),
+  completion_attained: z.boolean(),
   completion_method: zCompletionMethod,
   course_module_id: z.uuid(),
   course_module_name: z.string(),
@@ -1701,7 +1725,11 @@ export const zUserCourseProgress = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  ending_questionnaire_answered: z.boolean(),
+  exam_passed: z.boolean(),
   per_chapter: zChapterRequirements.nullish(),
+  ready_to_answer_ending_questionnaire: z.boolean(),
+  requires_ending_questionnaire: z.boolean(),
   score_given: z.number(),
   score_maximum: z
     .int()
@@ -2103,6 +2131,29 @@ export const zGetCourseMaterialDefaultModuleIdByCourseIdPath = z.object({
  * Default course module id
  */
 export const zGetCourseMaterialDefaultModuleIdByCourseIdResponse = z.uuid()
+
+export const zGetCourseModuleEndQuestionnairePath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Course module end questionnaire
+ */
+export const zGetCourseModuleEndQuestionnaireResponse = z.array(zCourseModuleEndingQuestion)
+
+export const zSaveCourseModuleEndQuestionnaireAnswersBody = z.array(
+  zNewCourseModuleEndingQuestionsAnswer,
+)
+
+export const zSaveCourseModuleEndQuestionnaireAnswersPath = z.object({
+  course_id: z.uuid(),
+  course_module_id: z.uuid(),
+})
+
+/**
+ * Course module end questionnaire
+ */
+export const zSaveCourseModuleEndQuestionnaireAnswersResponse = z.array(z.string())
 
 export const zGetCourseMaterialExerciseTasksByModuleAndTypePath = z.object({
   course_module_id: z.uuid(),

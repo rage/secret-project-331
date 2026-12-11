@@ -445,6 +445,10 @@ import type {
   GetCourseModuleCompletionsForUserData,
   GetCourseModuleCompletionsForUserResponses,
   GetCourseModuleData,
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersData,
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses,
+  GetCourseModuleEndQuestionAnswersForUserData,
+  GetCourseModuleEndQuestionAnswersForUserResponses,
   GetCourseModuleResponses,
   GetCourseModuleStatsByCompletionsRegisteredToStudyRegistryData,
   GetCourseModuleStatsByCompletionsRegisteredToStudyRegistryResponses,
@@ -1189,6 +1193,8 @@ import {
   zGetCourseModuleCompletionRegistrationLinkResponse,
   zGetCourseModuleCompletionResponse,
   zGetCourseModuleCompletionsForUserResponse,
+  zGetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse,
+  zGetCourseModuleEndQuestionAnswersForUserResponse,
   zGetCourseModuleResponse,
   zGetCourseModuleStatsByCompletionsRegisteredToStudyRegistryResponse,
   zGetCourseModuleUserCompletionResponse,
@@ -3693,6 +3699,56 @@ export const getCourseModuleCompletionsForUser = <ThrowOnError extends boolean =
       await zGetCourseModuleCompletionsForUserResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/courses/{course_id}/course-module-completions/{user_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/course-module-end-questions-suspected-cheaters` - Returns all course module completions for a given user for this course.
+ */
+export const getCourseModuleEndQuestionAnswersForSuspectedCheaters = <
+  ThrowOnError extends boolean = true,
+>(
+  options: Options<GetCourseModuleEndQuestionAnswersForSuspectedCheatersData, ThrowOnError>,
+): RequestResult<
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses,
+  unknown,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers-suspected-cheaters",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/course-module-end-question-answers/:user_id` - Returns all course module end question answers for a given user for this course.
+ */
+export const getCourseModuleEndQuestionAnswersForUser = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseModuleEndQuestionAnswersForUserData, ThrowOnError>,
+): RequestResult<
+  GetCourseModuleEndQuestionAnswersForUserResponses,
+  unknown,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    GetCourseModuleEndQuestionAnswersForUserResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseModuleEndQuestionAnswersForUserResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/courses/{course_id}/course-module-end-question-answers/{user_id}",
     ...options,
   })
 

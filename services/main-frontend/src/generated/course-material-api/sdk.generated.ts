@@ -130,6 +130,8 @@ import type {
   GetCourseMaterialUserMarketingConsentResponses,
   GetCourseMaterialUserModuleCompletionsData,
   GetCourseMaterialUserModuleCompletionsResponses,
+  GetCourseModuleEndQuestionnaireData,
+  GetCourseModuleEndQuestionnaireResponses,
   GetCurrentConversationIdData,
   GetCurrentConversationIdResponses,
   GetCurrentCourseMaterialCourseInstanceData,
@@ -168,6 +170,8 @@ import type {
   ResetExamProgressResponses,
   SaveCourseMaterialCourseSettingsData,
   SaveCourseMaterialCourseSettingsResponses,
+  SaveCourseModuleEndQuestionnaireAnswersData,
+  SaveCourseModuleEndQuestionnaireAnswersResponses,
   SearchPagesWithPhraseData,
   SearchPagesWithPhraseResponses,
   SearchPagesWithWordsData,
@@ -247,6 +251,7 @@ import {
   zGetCourseMaterialUserCourseSettingsResponse,
   zGetCourseMaterialUserMarketingConsentResponse,
   zGetCourseMaterialUserModuleCompletionsResponse,
+  zGetCourseModuleEndQuestionnaireResponse,
   zGetCurrentConversationIdResponse,
   zGetCurrentCourseMaterialCourseInstanceResponse,
   zGetDefaultChatbotConfigurationForCourseResponse,
@@ -263,6 +268,7 @@ import {
   zPostSubmissionResponse,
   zPostSubmissionShareResponse,
   zSaveCourseMaterialCourseSettingsResponse,
+  zSaveCourseModuleEndQuestionnaireAnswersResponse,
   zSearchPagesWithPhraseResponse,
   zSearchPagesWithWordsResponse,
   zSendChatbotMessageResponse,
@@ -836,6 +842,52 @@ export const getCourseMaterialDefaultModuleIdByCourseId = <ThrowOnError extends 
     responseStyle: "data",
     url: "/api/v0/course-material/course-modules/course/{course_id}",
     ...options,
+  })
+
+/**
+ * GET `/api/v0/course-material/course-modules/course/:course_id/end_questions`
+ *
+ * Returns course module end questions.
+ */
+export const getCourseModuleEndQuestionnaire = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseModuleEndQuestionnaireData, ThrowOnError>,
+): RequestResult<GetCourseModuleEndQuestionnaireResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseModuleEndQuestionnaireResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseModuleEndQuestionnaireResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/course-modules/course/{course_id}/end_questions",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/course-material/course-modules/course/:course_id/:course_module_id/end_questions`
+ *
+ * Saves course module end question answers.
+ */
+export const saveCourseModuleEndQuestionnaireAnswers = <ThrowOnError extends boolean = true>(
+  options: Options<SaveCourseModuleEndQuestionnaireAnswersData, ThrowOnError>,
+): RequestResult<SaveCourseModuleEndQuestionnaireAnswersResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    SaveCourseModuleEndQuestionnaireAnswersResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zSaveCourseModuleEndQuestionnaireAnswersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/end_questions",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   })
 
 /**

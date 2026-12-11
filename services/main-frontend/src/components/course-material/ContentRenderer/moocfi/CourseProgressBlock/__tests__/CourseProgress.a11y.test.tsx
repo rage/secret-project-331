@@ -24,6 +24,11 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
   attempted_exercises: 3,
   attempted_exercises_required: 5,
   completion_method: "by_requirements",
+  ending_questionnaire_answered: false,
+  ready_to_answer_ending_questionnaire: false,
+  requires_ending_questionnaire: false,
+  exam_passed: false,
+  completion_attained: false,
   per_chapter: null,
   chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
   chapters: [],
@@ -31,10 +36,12 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
 })
 
 const location = { courseInstanceId: "instance-1", organizationSlug: "uh-cs", courseSlug: "basics" }
+const courseId = "mock"
 
 const renderProgress = (overrides: Partial<UserCourseProgress> = {}) =>
   render(
     <CourseProgress
+      courseId={courseId}
       userCourseProgress={[moduleProgress(overrides)]}
       courseInstanceLocation={location}
     />,
@@ -83,7 +90,11 @@ describe("CourseProgress", () => {
       screen.getByRole("button", { name: "button-show-all-exercises-in-course" }),
     ).toBeInTheDocument()
     rerender(
-      <CourseProgress userCourseProgress={[moduleProgress()]} courseInstanceLocation={null} />,
+      <CourseProgress
+        courseId={courseId}
+        userCourseProgress={[moduleProgress()]}
+        courseInstanceLocation={null}
+      />,
     )
     expect(screen.queryByRole("button", { name: "button-show-all-exercises-in-course" })).toBeNull()
   })
@@ -171,6 +182,7 @@ const renderPerChapter = (
 ) =>
   render(
     <CourseProgress
+      courseId={courseId}
       userCourseProgress={[moduleProgress(perChapterModule())]}
       courseInstanceLocation={location}
       lockAvailabilityOf={(chapterId) =>
@@ -278,6 +290,7 @@ describe("CourseProgress in a per-chapter module", () => {
     }))
     render(
       <CourseProgress
+        courseId={courseId}
         userCourseProgress={[moduleProgress({ ...perChapterModule(), chapters })]}
         courseInstanceLocation={location}
       />,
@@ -307,6 +320,7 @@ describe("CourseProgress in a per-chapter module", () => {
     )
     render(
       <CourseProgress
+        courseId={courseId}
         userCourseProgress={[moduleProgress({ ...base, chapters })]}
         courseInstanceLocation={location}
         lockAvailabilityOf={() => "open"}

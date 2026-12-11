@@ -399,6 +399,7 @@ export const zCourseModule = z.object({
   credit_registration_route: zCreditRegistrationRoute,
   deleted_at: z.iso.datetime().nullish(),
   ects_credits: z.number().nullish(),
+  ending_questions_required: z.boolean(),
   exam_location_description: z.string().nullish(),
   exam_requirement: zExamRequirement,
   id: z.uuid(),

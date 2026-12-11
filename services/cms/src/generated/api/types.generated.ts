@@ -444,6 +444,7 @@ export type CourseModule = {
   credit_registration_route: CreditRegistrationRoute
   deleted_at?: string | null
   ects_credits?: number | null
+  ending_questions_required: boolean
   /**
    * Where the exam is held, when `exam_requirement` is [`ExamRequirement::Elsewhere`].
    */

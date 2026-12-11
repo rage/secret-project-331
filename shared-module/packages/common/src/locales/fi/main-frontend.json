@@ -2847,6 +2847,7 @@
   "module": "Moduuli",
   "module-chapters-with-exercises_one": "Tässä moduulissa on {{count}} luku, jossa on tehtäviä.",
   "module-chapters-with-exercises_other": "Tässä moduulissa on {{count}} lukua, joissa on tehtäviä.",
+  "module-has-been-completed": "Moduuli on suoritettu",
   "module-is-completed-but-requires-completion-of-prerequisite-modules": "Moduuli on suoritettu, mutta edellyttää vielä muiden moduulien suorittamista.",
   "module-not-completed-yet": "Ei vielä suoritettu",
   "module-summary-credits_one": "{{count}} opintopiste",

@@ -21,6 +21,7 @@ import {
 } from "@/components/exercise-card"
 import { exerciseCardPillShell } from "@/components/exercise-card/exerciseCardPillShell"
 import { revokeSubmissionShare } from "@/generated/api/sdk.generated"
+import { getCourseMaterialUserCourseProgressQueryKey } from "@/generated/course-material-api/@tanstack/react-query.generated"
 import {
   getCourseMaterialExercise as fetchCourseMaterialExercise,
   postAnswerPaste,
@@ -373,6 +374,15 @@ const ExerciseBlock: React.FC<
         )
         await getCourseMaterialExercise.refetch()
         makeSureComponentStaysVisibleAfterChangingView(sectionRef)
+        if (courseMaterialState.instance?.id) {
+          queryClient.invalidateQueries({
+            queryKey: getCourseMaterialUserCourseProgressQueryKey({
+              path: {
+                course_instance_id: courseMaterialState.instance?.id,
+              },
+            }),
+          })
+        }
         void invalidateChapterStandings(queryClient, course?.chapters_open_by_points === true)
       },
     },

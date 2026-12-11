@@ -212,6 +212,8 @@ import {
   getCourseModuleCompletion,
   getCourseModuleCompletionRegistrationLink,
   getCourseModuleCompletionsForUser,
+  getCourseModuleEndQuestionAnswersForSuspectedCheaters,
+  getCourseModuleEndQuestionAnswersForUser,
   getCourseModuleStatsByCompletionsRegisteredToStudyRegistry,
   getCourseModuleUserCompletion,
   getCoursePages,
@@ -846,6 +848,10 @@ import type {
   GetCourseModuleCompletionsForUserData,
   GetCourseModuleCompletionsForUserResponse,
   GetCourseModuleData,
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersData,
+  GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse,
+  GetCourseModuleEndQuestionAnswersForUserData,
+  GetCourseModuleEndQuestionAnswersForUserResponse,
   GetCourseModuleResponse,
   GetCourseModuleStatsByCompletionsRegisteredToStudyRegistryData,
   GetCourseModuleStatsByCompletionsRegisteredToStudyRegistryResponse,
@@ -4501,6 +4507,58 @@ export const getCourseModuleCompletionsForUserOptions = (
         throwOnError: true,
       }),
     queryKey: getCourseModuleCompletionsForUserQueryKey(options),
+  })
+
+export const getCourseModuleEndQuestionAnswersForSuspectedCheatersQueryKey = (
+  options: Options<GetCourseModuleEndQuestionAnswersForSuspectedCheatersData>,
+) => createQueryKey("getCourseModuleEndQuestionAnswersForSuspectedCheaters", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/course-module-end-questions-suspected-cheaters` - Returns all course module completions for a given user for this course.
+ */
+export const getCourseModuleEndQuestionAnswersForSuspectedCheatersOptions = (
+  options: Options<GetCourseModuleEndQuestionAnswersForSuspectedCheatersData>,
+) =>
+  queryOptions<
+    GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse,
+    DefaultError,
+    GetCourseModuleEndQuestionAnswersForSuspectedCheatersResponse,
+    ReturnType<typeof getCourseModuleEndQuestionAnswersForSuspectedCheatersQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseModuleEndQuestionAnswersForSuspectedCheaters({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseModuleEndQuestionAnswersForSuspectedCheatersQueryKey(options),
+  })
+
+export const getCourseModuleEndQuestionAnswersForUserQueryKey = (
+  options: Options<GetCourseModuleEndQuestionAnswersForUserData>,
+) => createQueryKey("getCourseModuleEndQuestionAnswersForUser", options)
+
+/**
+ * GET `/api/v0/main-frontend/courses/:course_id/course-module-end-question-answers/:user_id` - Returns all course module end question answers for a given user for this course.
+ */
+export const getCourseModuleEndQuestionAnswersForUserOptions = (
+  options: Options<GetCourseModuleEndQuestionAnswersForUserData>,
+) =>
+  queryOptions<
+    GetCourseModuleEndQuestionAnswersForUserResponse,
+    DefaultError,
+    GetCourseModuleEndQuestionAnswersForUserResponse,
+    ReturnType<typeof getCourseModuleEndQuestionAnswersForUserQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseModuleEndQuestionAnswersForUser({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseModuleEndQuestionAnswersForUserQueryKey(options),
   })
 
 export const updateCourseModulesMutation = (

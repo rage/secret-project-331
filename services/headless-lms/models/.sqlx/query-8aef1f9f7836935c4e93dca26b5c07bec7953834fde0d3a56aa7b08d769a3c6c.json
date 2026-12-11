@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\nFROM course_modules\nWHERE id = ANY($1)\n  AND deleted_at IS NULL\n        ",
+  "query": "\nINSERT INTO course_modules (\n    id,\n    course_id,\n    name,\n    order_number,\n    completion_method,\n    automatic_completion_number_of_exercises_attempted_treshold,\n    automatic_completion_number_of_points_treshold,\n    exam_requirement,\n    exam_location_description,\n    ects_credits,\n    uh_course_code,\n    completion_registration_link_override,\n    credit_registration_route,\n    ending_questions_required,\n    chapter_unlock_points_percentage,\n    requirement_scope,\n    chapter_points_percentage_threshold,\n    chapter_exercises_attempted_percentage_threshold\n  )\nVALUES (\n    $1,\n    $2,\n    $3,\n    $4,\n    $5,\n    $6,\n    $7,\n    $8,\n    $9,\n    $10,\n    $11,\n    $12,\n    $13,\n    $14,\n    $15,\n    $16,\n    $17,\n    $18\n  )\nRETURNING id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  ending_questions_required,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\n        ",
   "describe": {
     "columns": [
       {
@@ -238,6 +238,17 @@
       },
       {
         "ordinal": 18,
+        "name": "ending_questions_required",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "ending_questions_required"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
         "name": "chapter_unlock_points_percentage",
         "type_info": "Int4",
         "origin": {
@@ -248,7 +259,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "requirement_scope",
         "type_info": {
           "Custom": {
@@ -269,7 +280,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "chapter_points_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -280,7 +291,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "chapter_exercises_attempted_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -293,7 +304,69 @@
     ],
     "parameters": {
       "Left": [
-        "UuidArray"
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Int4",
+        {
+          "Custom": {
+            "name": "course_module_completion_method",
+            "kind": {
+              "Enum": [
+                "not_decided",
+                "by_requirements",
+                "by_exam",
+                "teacher_adds"
+              ]
+            }
+          }
+        },
+        "Int4",
+        "Int4",
+        {
+          "Custom": {
+            "name": "course_module_exam_requirement",
+            "kind": {
+              "Enum": [
+                "none",
+                "platform",
+                "examinarium",
+                "elsewhere"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Float4",
+        "Varchar",
+        "Varchar",
+        {
+          "Custom": {
+            "name": "course_module_credit_registration_route",
+            "kind": {
+              "Enum": [
+                "platform",
+                "external",
+                "certificate_only"
+              ]
+            }
+          }
+        },
+        "Bool",
+        "Int4",
+        {
+          "Custom": {
+            "name": "course_module_requirement_scope",
+            "kind": {
+              "Enum": [
+                "overall",
+                "per_chapter"
+              ]
+            }
+          }
+        },
+        "Int4",
+        "Int4"
       ]
     },
     "nullable": [
@@ -315,11 +388,12 @@
       true,
       false,
       false,
+      false,
       true,
       false,
       true,
       true
     ]
   },
-  "hash": "9c8876da9796a97f2ae873340a449d1d69f84c55a6e181ed46d73fb4027a94b7"
+  "hash": "8aef1f9f7836935c4e93dca26b5c07bec7953834fde0d3a56aa7b08d769a3c6c"
 }

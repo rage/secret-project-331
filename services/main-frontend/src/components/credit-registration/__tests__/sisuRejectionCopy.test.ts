@@ -49,4 +49,15 @@ describe("sisuRejectionSentences", () => {
       ]),
     ).toBe("No approver. Ask Suotar. Unknown person.")
   })
+
+  test("quotes each of Sisu's own messages whole, even when they share a sentence", () => {
+    const translate = ((_key: string, params?: { text: string }) =>
+      `In Sisu's words: “${params?.text}”`) as unknown as CreditRegistrationTFunction
+    expect(
+      sisuRejectionSentences(translate, {} as SisuRejectionReasonKeys, "unrecognized", [
+        { kind: "unrecognized", text: "First failure. Retry." },
+        { kind: "unrecognized", text: "Second failure. Retry." },
+      ]),
+    ).toBe("In Sisu's words: “First failure. Retry.” In Sisu's words: “Second failure. Retry.”")
+  })
 })

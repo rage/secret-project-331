@@ -13,8 +13,8 @@ const SENTENCES = new Intl.Segmenter(undefined, { granularity: "sentence" })
 
 /**
  * What Sisu objected to, one sentence per reason, worded by `keys`. A reason without wording is
- * quoted in Sisu's own words through `unrecognizedKey`, which takes `text`. A sentence several
- * reasons share, such as who to contact, is said once.
+ * quoted whole in Sisu's own words through `unrecognizedKey`, which takes `text`. A sentence several
+ * worded reasons share, such as who to contact, is said once.
  */
 export const sisuRejectionSentences = (
   t: CreditRegistrationTFunction,
@@ -22,13 +22,19 @@ export const sisuRejectionSentences = (
   unrecognizedKey: string,
   reasons: readonly SisuRejectionReason[],
 ): string => {
-  const texts = reasons.map((reason) =>
-    reason.kind === "unrecognized"
-      ? translateKey(t, unrecognizedKey, { text: reason.text })
-      : translateKey(t, keys[reason.kind]),
-  )
-  const sentences = texts.flatMap((text) =>
-    Array.from(SENTENCES.segment(text), ({ segment }) => segment.trim()),
-  )
-  return [...new Set(sentences)].join(" ")
+  const said = new Set<string>()
+  return reasons
+    .flatMap((reason) => {
+      if (reason.kind === "unrecognized") {
+        return [translateKey(t, unrecognizedKey, { text: reason.text })]
+      }
+      const sentences = Array.from(
+        SENTENCES.segment(translateKey(t, keys[reason.kind])),
+        ({ segment }) => segment.trim(),
+      )
+      const unsaid = sentences.filter((sentence) => !said.has(sentence))
+      unsaid.forEach((sentence) => said.add(sentence))
+      return unsaid
+    })
+    .join(" ")
 }

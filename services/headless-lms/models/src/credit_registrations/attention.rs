@@ -18,6 +18,9 @@ use crate::library::credit_registration::backoff::{
 };
 use crate::library::credit_registration::classification::{Retryability, retryability};
 use crate::library::credit_registration::moocfi_report::MOOCFI_REPORT_OVERDUE_AFTER;
+use crate::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
 use crate::library::credit_registration::timeline::{Engagement, TimelinePosition};
 use crate::prelude::*;
 
@@ -177,6 +180,8 @@ pub struct AttentionRegistration {
     pub state_changed_at: DateTime<Utc>,
     pub phase_started_at: DateTime<Utc>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// See [`AdminCreditRegistration::error_message`](crate::credit_registrations::AdminCreditRegistration::error_message).
+    pub error_message: Option<String>,
     pub attempt_count: i32,
     /// The pipeline's own flag. On its own it is only [`AttentionReason::FlaggedByPipeline`].
     pub needs_admin_attention: bool,
@@ -207,6 +212,11 @@ pub struct AttentionRegistration {
 }
 
 impl AttentionRegistration {
+    /// What Sisu objected to; see [`rejection_reasons_of`].
+    pub fn sisu_rejection_reasons(&self) -> Vec<SisuRejectionReason> {
+        rejection_reasons_of(self.error_code, self.error_message.as_deref())
+    }
+
     /// What decides whether a human may move this row; see [`ResubmissionFacts`].
     pub fn resubmission_facts(&self) -> ResubmissionFacts {
         ResubmissionFacts {
@@ -339,6 +349,7 @@ SELECT cr.id,
   cr.state_changed_at,
   cr.phase_started_at,
   cr.error_code AS "error_code?",
+  cr.error_message,
   cr.submit_retry_count + cr.verify_attempt_count AS "attempt_count!",
   cr.needs_admin_attention,
   cr.next_attempt_at,

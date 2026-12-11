@@ -18607,7 +18607,13 @@
       },
       "AdminCreditRegistrationEvent": {
         "type": "object",
-        "required": ["id", "credit_registration_id", "created_at", "kind"],
+        "required": [
+          "id",
+          "credit_registration_id",
+          "created_at",
+          "kind",
+          "sisu_rejection_reasons"
+        ],
         "properties": {
           "actor_user_id": {
             "type": ["string", "null"],
@@ -18659,6 +18665,13 @@
           "request_item_id": {
             "type": ["string", "null"],
             "description": "The requestItemId the row went out under in the call behind this event."
+          },
+          "sisu_rejection_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuRejectionReason"
+            },
+            "description": "What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise."
           },
           "suotar_answer": {
             "oneOf": [
@@ -18781,6 +18794,7 @@
           "state_changed_at",
           "state_entered_at",
           "attention_reasons",
+          "sisu_rejection_reasons",
           "needs_admin_attention",
           "next_attempt_at",
           "not_registered_reimport_count",
@@ -19008,6 +19022,13 @@
           },
           "sisu_person_id": {
             "type": ["string", "null"]
+          },
+          "sisu_rejection_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuRejectionReason"
+            },
+            "description": "What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise."
           },
           "state": {
             "$ref": "#/components/schemas/CreditRegistrationState"
@@ -23710,6 +23731,7 @@
           "state",
           "state_entered_at",
           "student_facing_status",
+          "sisu_rejection_reasons",
           "needs_admin_attention",
           "next_attempt_at",
           "attempt_number",
@@ -23827,6 +23849,13 @@
           },
           "sisu_attainment_id": {
             "type": ["string", "null"]
+          },
+          "sisu_rejection_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuRejectionReason"
+            },
+            "description": "What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise."
           },
           "state": {
             "$ref": "#/components/schemas/CreditRegistrationState"
@@ -26315,6 +26344,7 @@
           "timeline_step",
           "phase",
           "waits_on",
+          "sisu_rejection_reasons",
           "attempt_count",
           "next_attempt_at",
           "reasons",
@@ -26458,6 +26488,13 @@
               "$ref": "#/components/schemas/CreditRegistrationAttentionReason"
             },
             "description": "Every reason that picked this row."
+          },
+          "sisu_rejection_reasons": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuRejectionReason"
+            },
+            "description": "What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise."
           },
           "standing": {
             "$ref": "#/components/schemas/AttentionStanding"
@@ -35410,6 +35447,7 @@
                 "state_changed_at",
                 "state_entered_at",
                 "attention_reasons",
+                "sisu_rejection_reasons",
                 "needs_admin_attention",
                 "next_attempt_at",
                 "not_registered_reimport_count",
@@ -35637,6 +35675,13 @@
                 },
                 "sisu_person_id": {
                   "type": ["string", "null"]
+                },
+                "sisu_rejection_reasons": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisuRejectionReason"
+                  },
+                  "description": "What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise."
                 },
                 "state": {
                   "$ref": "#/components/schemas/CreditRegistrationState"
@@ -38466,6 +38511,193 @@
             }
           }
         }
+      },
+      "SisuRejectionReason": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "The study right requires the attainment to name an enrolment right, and it names none.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enrolment_right_required"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The named enrolment right is not valid on the attainment date, or belongs to someone else.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enrolment_right_invalid"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["enrolment_right_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No active study right on the attainment date.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["study_right_required"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No active study right on the attainment date, or a non-attending term registration then.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["study_right_or_term_registration_invalid"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The named study right does not exist or is not the student's.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["study_right_reference_invalid"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The attainment date is in the future.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["attainment_date_in_future"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The attainment names no approver.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["approver_required"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A person the attainment names, usually the approver, is not in Sisu.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["person_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["organisation_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["grade_scale_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["assessment_item_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["assessment_item_not_active"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["course_unit_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["course_unit_not_active"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["course_unit_realisation_not_found"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sisu's own words, for a violation we have no wording for. Scrubbed of personal data like the\nrest of the message, but not translated.",
+            "required": ["text", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["unrecognized"]
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator\ndescriptions in its Ori API documentation."
       },
       "SplitLanguageVersionPreview": {
         "type": "object",

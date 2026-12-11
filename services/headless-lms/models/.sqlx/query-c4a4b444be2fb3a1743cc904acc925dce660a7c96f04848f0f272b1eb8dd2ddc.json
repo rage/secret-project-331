@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cr.id,\n  cr.user_id,\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  ud.email AS \"email?\",\n  cr.course_id AS \"course_id!\",\n  cr.course_module_id AS \"course_module_id!\",\n  cm.name AS course_module_name,\n  cr.course_instance_id AS \"course_instance_id!\",\n  cr.course_module_completion_id AS \"course_module_completion_id!\",\n  cmc.completion_date,\n  cr.state,\n  cr.state_entered_at,\n  cr.error_code AS \"error_code?\",\n  cr.needs_admin_attention,\n  cr.next_attempt_at,\n  cr.registered_at,\n  cr.sisu_attainment_id,\n  cr.grade_id,\n  cr.credits,\n  cr.attempt_number,\n  cr.superseded_by_id,\n  cr.submitted_at,\n  cr.resubmit_not_before,\n  vsn.student_number AS \"student_number?\",\n  vsn.verified_at AS \"student_number_verified_at?\",\n  vsn.verified_via AS \"student_number_verified_via?\",\n  vsn.sisu_person_id AS \"sisu_person_id?\",\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  COALESCE(\n    cr.selected_enrolment_realisation_name->>'fi',\n    cr.selected_enrolment_realisation_name->>'en',\n    cr.selected_enrolment_realisation_name->>'sv'\n  ) AS \"enrolment_realisation_name?\",\n  cr.enrolment_checked_at,\n  cr.enrolment_check_requested_at,\n  p.completion_eligible AS \"completion_eligible!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  COUNT(*) OVER () AS \"total_count!\"\nFROM credit_registrations cr\n  JOIN course_modules cm ON cm.id = cr.course_module_id AND cm.deleted_at IS NULL\n  JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id AND cmc.deleted_at IS NULL\n  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.\n  CROSS JOIN LATERAL (\n    SELECT *\n    FROM credit_registration_preconditions p0\n    WHERE p0.credit_registration_id = cr.id\n    OFFSET 0\n  ) p\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\n  LEFT JOIN verified_student_numbers vsn ON vsn.user_id = cr.user_id\n  AND vsn.deleted_at IS NULL\nWHERE cr.deleted_at IS NULL\n  AND ($1::uuid IS NULL OR cr.course_id = $1)\n  AND ($2::uuid IS NULL OR cr.id = $2)\n  AND ($3::uuid [] IS NULL OR cr.user_id = ANY($3))\n  AND (\n    $4::credit_registration_state IS NULL\n    OR cr.state = $4\n  )\n  AND (\n    $5::text IS NULL\n    OR (ud.name_search_helper || ' ' || ud.email_search_helper) LIKE ALL ($15::text [])\n    OR word_similarity($16::text, ud.name_search_helper || ' ' || ud.email_search_helper) >= 0.5\n    OR LOWER(vsn.student_number) LIKE '%' || $5 || '%' ESCAPE '\\'\n  )\n  AND ($6::uuid IS NULL OR cr.course_instance_id = $6)\n  AND ($7::uuid IS NULL OR cr.course_module_completion_id = $7)\n  AND (\n    CARDINALITY($10::credit_registration_state []) = 0\n    OR EXISTS (\n      SELECT 1\n      FROM UNNEST(\n          $10::credit_registration_state [],\n          $11::boolean [],\n          $12::boolean [],\n          $13::boolean [],\n          $14::boolean []\n        ) AS stage(\n          state,\n          completion_eligible,\n          has_verified_student_number,\n          course_code_allowed,\n          enrolment_resolved\n        )\n      WHERE stage.state = cr.state\n        AND stage.completion_eligible = p.completion_eligible\n        AND stage.has_verified_student_number = (vsn.student_number IS NOT NULL)\n        AND stage.course_code_allowed = p.course_code_allowed\n        AND stage.enrolment_resolved = (cr.selected_enrolment_id IS NOT NULL)\n    )\n  )\nORDER BY cmc.completion_date DESC,\n  cr.attempt_number DESC,\n  cr.id\nLIMIT $8 OFFSET $9\n        ",
+  "query": "\nSELECT cr.id,\n  cr.user_id,\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  ud.email AS \"email?\",\n  cr.course_id AS \"course_id!\",\n  cr.course_module_id AS \"course_module_id!\",\n  cm.name AS course_module_name,\n  cr.course_instance_id AS \"course_instance_id!\",\n  cr.course_module_completion_id AS \"course_module_completion_id!\",\n  cmc.completion_date,\n  cr.state,\n  cr.state_entered_at,\n  cr.error_code AS \"error_code?\",\n  cr.error_message,\n  cr.needs_admin_attention,\n  cr.next_attempt_at,\n  cr.registered_at,\n  cr.sisu_attainment_id,\n  cr.grade_id,\n  cr.credits,\n  cr.attempt_number,\n  cr.superseded_by_id,\n  cr.submitted_at,\n  cr.resubmit_not_before,\n  vsn.student_number AS \"student_number?\",\n  vsn.verified_at AS \"student_number_verified_at?\",\n  vsn.verified_via AS \"student_number_verified_via?\",\n  vsn.sisu_person_id AS \"sisu_person_id?\",\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  COALESCE(\n    cr.selected_enrolment_realisation_name->>'fi',\n    cr.selected_enrolment_realisation_name->>'en',\n    cr.selected_enrolment_realisation_name->>'sv'\n  ) AS \"enrolment_realisation_name?\",\n  cr.enrolment_checked_at,\n  cr.enrolment_check_requested_at,\n  p.completion_eligible AS \"completion_eligible!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  COUNT(*) OVER () AS \"total_count!\"\nFROM credit_registrations cr\n  JOIN course_modules cm ON cm.id = cr.course_module_id AND cm.deleted_at IS NULL\n  JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id AND cmc.deleted_at IS NULL\n  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.\n  CROSS JOIN LATERAL (\n    SELECT *\n    FROM credit_registration_preconditions p0\n    WHERE p0.credit_registration_id = cr.id\n    OFFSET 0\n  ) p\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\n  LEFT JOIN verified_student_numbers vsn ON vsn.user_id = cr.user_id\n  AND vsn.deleted_at IS NULL\nWHERE cr.deleted_at IS NULL\n  AND ($1::uuid IS NULL OR cr.course_id = $1)\n  AND ($2::uuid IS NULL OR cr.id = $2)\n  AND ($3::uuid [] IS NULL OR cr.user_id = ANY($3))\n  AND (\n    $4::credit_registration_state IS NULL\n    OR cr.state = $4\n  )\n  AND (\n    $5::text IS NULL\n    OR (ud.name_search_helper || ' ' || ud.email_search_helper) LIKE ALL ($15::text [])\n    OR word_similarity($16::text, ud.name_search_helper || ' ' || ud.email_search_helper) >= 0.5\n    OR LOWER(vsn.student_number) LIKE '%' || $5 || '%' ESCAPE '\\'\n  )\n  AND ($6::uuid IS NULL OR cr.course_instance_id = $6)\n  AND ($7::uuid IS NULL OR cr.course_module_completion_id = $7)\n  AND (\n    CARDINALITY($10::credit_registration_state []) = 0\n    OR EXISTS (\n      SELECT 1\n      FROM UNNEST(\n          $10::credit_registration_state [],\n          $11::boolean [],\n          $12::boolean [],\n          $13::boolean [],\n          $14::boolean []\n        ) AS stage(\n          state,\n          completion_eligible,\n          has_verified_student_number,\n          course_code_allowed,\n          enrolment_resolved\n        )\n      WHERE stage.state = cr.state\n        AND stage.completion_eligible = p.completion_eligible\n        AND stage.has_verified_student_number = (vsn.student_number IS NOT NULL)\n        AND stage.course_code_allowed = p.course_code_allowed\n        AND stage.enrolment_resolved = (cr.selected_enrolment_id IS NOT NULL)\n    )\n  )\nORDER BY cmc.completion_date DESC,\n  cr.attempt_number DESC,\n  cr.id\nLIMIT $8 OFFSET $9\n        ",
   "describe": {
     "columns": [
       {
@@ -215,6 +215,17 @@
       },
       {
         "ordinal": 14,
+        "name": "error_message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "error_message"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
         "name": "needs_admin_attention",
         "type_info": "Bool",
         "origin": {
@@ -225,7 +236,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "next_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -236,7 +247,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "registered_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -247,7 +258,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "sisu_attainment_id",
         "type_info": "Varchar",
         "origin": {
@@ -258,7 +269,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "grade_id",
         "type_info": "Varchar",
         "origin": {
@@ -269,7 +280,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "credits",
         "type_info": "Float4",
         "origin": {
@@ -280,7 +291,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "attempt_number",
         "type_info": "Int4",
         "origin": {
@@ -291,7 +302,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "superseded_by_id",
         "type_info": "Uuid",
         "origin": {
@@ -302,7 +313,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "submitted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -313,7 +324,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "resubmit_not_before",
         "type_info": "Timestamptz",
         "origin": {
@@ -324,7 +335,7 @@
         }
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "student_number?",
         "type_info": "Varchar",
         "origin": {
@@ -335,7 +346,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "student_number_verified_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -346,7 +357,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "student_number_verified_via?",
         "type_info": {
           "Custom": {
@@ -368,7 +379,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "sisu_person_id?",
         "type_info": "Varchar",
         "origin": {
@@ -379,19 +390,19 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "enrolment_resolved!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "enrolment_realisation_name?",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 30,
+        "ordinal": 31,
         "name": "enrolment_checked_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -402,7 +413,7 @@
         }
       },
       {
-        "ordinal": 31,
+        "ordinal": 32,
         "name": "enrolment_check_requested_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -413,7 +424,7 @@
         }
       },
       {
-        "ordinal": 32,
+        "ordinal": 33,
         "name": "completion_eligible!",
         "type_info": "Bool",
         "origin": {
@@ -424,7 +435,7 @@
         }
       },
       {
-        "ordinal": 33,
+        "ordinal": 34,
         "name": "course_code_allowed!",
         "type_info": "Bool",
         "origin": {
@@ -435,7 +446,7 @@
         }
       },
       {
-        "ordinal": 34,
+        "ordinal": 35,
         "name": "total_count!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -533,6 +544,7 @@
       false,
       false,
       true,
+      true,
       false,
       false,
       true,
@@ -556,5 +568,5 @@
       null
     ]
   },
-  "hash": "ac3f5d624186b1f311a0be9bba8ad53e1b04102a258af9243f9fab221a7894c8"
+  "hash": "c4a4b444be2fb3a1743cc904acc925dce660a7c96f04848f0f272b1eb8dd2ddc"
 }

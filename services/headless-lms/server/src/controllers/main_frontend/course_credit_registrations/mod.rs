@@ -34,6 +34,7 @@ use headless_lms_models::credit_registrations::{
 };
 use headless_lms_models::email_deliveries::{EmailSendStatus, EmailSendStatusReport};
 use headless_lms_models::library::credit_registration::account_linking::MAX_LINKING_MAILS_PER_PERSON_AND_COURSE;
+use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
 use headless_lms_models::library::credit_registration::student_notifications;
 use headless_lms_models::library::credit_registration::{
     PendingPreconditions, StudentFacingCreditRegistrationStatus,
@@ -138,6 +139,8 @@ pub struct CourseCreditRegistration {
     /// The same collapsed stage the student is shown, so both audiences read one classification.
     pub student_facing_status: StudentFacingCreditRegistrationStatus,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+    pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub needs_admin_attention: bool,
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
@@ -998,6 +1001,7 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             row.enrolment_check_requested_at,
             row.enrolment_checked_at,
         );
+        let sisu_rejection_reasons = row.sisu_rejection_reasons();
         Self {
             can_request_enrolment_recheck,
             student_facing_status: StudentFacingCreditRegistrationStatus::of(
@@ -1022,6 +1026,7 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             completion_date: row.completion_date,
             state: row.state,
             state_entered_at: row.state_entered_at,
+            sisu_rejection_reasons,
             error_code: row.error_code,
             needs_admin_attention: row.needs_admin_attention,
             next_attempt_at: row.next_attempt_at,

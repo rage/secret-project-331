@@ -47,7 +47,6 @@ pub async fn init_db() -> String {
     if let Some(db) = DB_URL.lock().await.as_ref() {
         return db.clone();
     }
-    dotenvy::dotenv().ok();
     let db = test_database_url();
     if Postgres::database_exists(&db)
         .await

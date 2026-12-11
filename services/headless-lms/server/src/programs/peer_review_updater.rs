@@ -1,6 +1,5 @@
 use crate::config::program_config::ProgramConfig;
 use crate::setup_tracing;
-use dotenvy::dotenv;
 use headless_lms_models::error::TryToOptional;
 use headless_lms_models::peer_review_queue_entries;
 use sqlx::{Connection, PgConnection};
@@ -98,7 +97,6 @@ async fn process_course_instance(
 }
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let db_url = ProgramConfig::database_url_with_default();

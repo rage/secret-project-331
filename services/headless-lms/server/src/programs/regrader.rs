@@ -22,7 +22,6 @@ const STALE_GRADING_AFTER: chrono::Duration = chrono::Duration::hours(1);
 Starts a thread that will periodically send regrading submissions to the corresponding exercise services for regrading.
 */
 pub async fn main() -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     crate::setup_tracing()?;
     let db_url = ProgramConfig::database_url_with_default();

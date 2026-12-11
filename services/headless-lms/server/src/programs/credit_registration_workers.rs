@@ -35,7 +35,6 @@ async fn run(
     start_message: &str,
     still_running_message: &str,
 ) -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
 

@@ -13,14 +13,12 @@ use actix_web::{
     dev::ServiceRequest,
     middleware::{DefaultHeaders, Logger},
 };
-use dotenvy::dotenv;
 use listenfd::ListenFd;
 use secrecy::ExposeSecret;
 use std::time::Duration;
 
 /// The entrypoint to the server.
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     setup_tracing()?;
 
     let runtime_config = ServerRuntimeConfig::try_from_env()?;

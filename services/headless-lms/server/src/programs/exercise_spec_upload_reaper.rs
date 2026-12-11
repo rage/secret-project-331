@@ -14,7 +14,6 @@ use std::path::Path;
 
 use crate::config::{FileStoreRuntimeConfig, program_config::ProgramConfig};
 use crate::{setup_file_store, setup_tracing};
-use dotenvy::dotenv;
 use futures::{StreamExt, stream};
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{self as models, error::TryToOptional};
@@ -25,7 +24,6 @@ use sqlx::{PgConnection, PgPool};
 const MAX_CONCURRENT_REAPS: usize = 8;
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let database_url = ProgramConfig::database_url_with_default();

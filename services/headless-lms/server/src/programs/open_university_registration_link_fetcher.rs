@@ -6,7 +6,6 @@ use crate::config::open_university_config::{
 use crate::setup_tracing;
 use anyhow::Context;
 use chrono::{NaiveDateTime, Utc};
-use dotenvy::dotenv;
 use headless_lms_models as models;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
@@ -15,7 +14,6 @@ use sqlx::{PgConnection, PgPool};
 const OPEN_UNIVERSITY_REGISTRATION_BASE_URL: &str =
     "https://www.avoin.helsinki.fi/palvelut/esittely.aspx?s=";
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     let config = OpenUniversityConfig::try_from_env();
     // TODO: Audit that the environment access only happens in single-threaded code.
     if config.rust_log.is_none() {

@@ -4,7 +4,6 @@ use std::{
 };
 
 use chrono::Utc;
-use dotenvy::dotenv;
 use sqlx::{PgConnection, PgPool};
 use url::Url;
 use uuid::Uuid;
@@ -105,7 +104,6 @@ pub async fn main() -> anyhow::Result<()> {
 }
 
 fn initialize_environment() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     Ok(())

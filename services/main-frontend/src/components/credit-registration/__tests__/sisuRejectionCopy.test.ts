@@ -1,5 +1,7 @@
 import type { CreditRegistrationTFunction } from "../constants"
 import { registrationErrorTeacherHelp } from "../creditRegistrationCopy"
+import type { SisuRejectionReasonKeys } from "../sisuRejectionCopy"
+import { sisuRejectionSentences } from "../sisuRejectionCopy"
 
 // Renders each key with its interpolations appended, so the values that reach the text are visible.
 const t = ((key: string, params?: Record<string, unknown>) =>
@@ -25,5 +27,26 @@ describe("registrationErrorTeacherHelp", () => {
     expect(registrationErrorTeacherHelp(t, "sisu_validation_failed", false, [])).toBe(
       "credit-registration-teacher-error-sisu-validation-failed",
     )
+  })
+})
+
+describe("sisuRejectionSentences", () => {
+  test("says a sentence several reasons share only once", () => {
+    const wordings: Record<string, string> = {
+      "approver-key": "No approver. Ask Suotar.",
+      "person-key": "Unknown person. Ask Suotar.",
+    }
+    const translate = ((key: string) =>
+      wordings[key] ?? key) as unknown as CreditRegistrationTFunction
+    const keys = {
+      approver_required: "approver-key",
+      person_not_found: "person-key",
+    } as Partial<SisuRejectionReasonKeys> as SisuRejectionReasonKeys
+    expect(
+      sisuRejectionSentences(translate, keys, "unrecognized", [
+        { kind: "approver_required" },
+        { kind: "person_not_found" },
+      ]),
+    ).toBe("No approver. Ask Suotar. Unknown person.")
   })
 })

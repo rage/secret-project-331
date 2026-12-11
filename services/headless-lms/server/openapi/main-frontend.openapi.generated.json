@@ -12893,6 +12893,50 @@
         }
       }
     },
+    "/api/v0/main-frontend/exercises/{course_id}/reset-exercises-for-selected-users/preview-completion-deletions": {
+      "post": {
+        "tags": ["exercises"],
+        "summary": "POST `/api/v0/main-frontend/exercises/:course_id/reset-exercises-for-selected-users/preview-completion-deletions` - Tells which completions the reset would delete if it was run with `delete_completions`, without changing anything.",
+        "operationId": "previewCompletionDeletionsForExerciseReset",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetExercisesPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Completions the reset would delete",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CompletionDeletedInReset"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/exercises/{exercise_id}": {
       "get": {
         "tags": ["exercises"],
@@ -22775,6 +22819,38 @@
           },
           "step": {
             "$ref": "#/components/schemas/StudentRegistrationProgressStep"
+          }
+        }
+      },
+      "CompletionDeletedInReset": {
+        "type": "object",
+        "description": "A completion deleted alongside an exercise reset, with what the teacher should know about it.",
+        "required": [
+          "user_id",
+          "course_module_id",
+          "still_eligible_for_automatic_completion",
+          "possibly_registered_to_study_registry"
+        ],
+        "properties": {
+          "course_module_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "course_module_name": {
+            "type": ["string", "null"],
+            "description": "None for the default module."
+          },
+          "possibly_registered_to_study_registry": {
+            "type": "boolean",
+            "description": "The completion has reached a study registry, or may have because the student has started\nregistering it. Deleting it here does not remove it from the registry."
+          },
+          "still_eligible_for_automatic_completion": {
+            "type": "boolean",
+            "description": "The user meets the module's automatic completion requirements even after the reset, so the\ncompletion will be granted again."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },
@@ -37608,6 +37684,10 @@
           "reset_only_locked_peer_reviews"
         ],
         "properties": {
+          "delete_completions": {
+            "type": "boolean",
+            "description": "Also deletes the users' automatic completions for the course modules of the reset exercises."
+          },
           "exercise_ids": {
             "type": "array",
             "items": {

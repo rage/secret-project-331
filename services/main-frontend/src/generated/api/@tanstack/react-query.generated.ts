@@ -404,6 +404,7 @@ import {
   postLanguageVersionRemoveLeftoverLinks,
   postLanguageVersionSplit,
   postOauthUserInfo,
+  previewCompletionDeletionsForExerciseReset,
   previewCourseInstanceCompletions,
   previewStudentNumberVerificationToken,
   processEditProposal,
@@ -1222,6 +1223,8 @@ import type {
   PostLanguageVersionSplitData,
   PostLanguageVersionSplitResponse,
   PostOauthUserInfoData,
+  PreviewCompletionDeletionsForExerciseResetData,
+  PreviewCompletionDeletionsForExerciseResetResponse,
   PreviewCourseInstanceCompletionsData,
   PreviewCourseInstanceCompletionsResponse,
   PreviewStudentNumberVerificationTokenData,
@@ -10727,6 +10730,31 @@ export const resetExercisesForSelectedUsersMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await resetExercisesForSelectedUsers({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/exercises/:course_id/reset-exercises-for-selected-users/preview-completion-deletions` - Tells which completions the reset would delete if it was run with `delete_completions`, without changing anything.
+ */
+export const previewCompletionDeletionsForExerciseResetMutation = (
+  options?: Partial<Options<PreviewCompletionDeletionsForExerciseResetData>>,
+): UseMutationOptions<
+  PreviewCompletionDeletionsForExerciseResetResponse,
+  DefaultError,
+  Options<PreviewCompletionDeletionsForExerciseResetData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PreviewCompletionDeletionsForExerciseResetResponse,
+    DefaultError,
+    Options<PreviewCompletionDeletionsForExerciseResetData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await previewCompletionDeletionsForExerciseReset({
         ...options,
         ...fnOptions,
         throwOnError: true,

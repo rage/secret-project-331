@@ -6,7 +6,7 @@ use futures::future;
 use serde_json::Value;
 use url::Url;
 
-use headless_lms_models::exercises::Exercise;
+use headless_lms_models::exercises::{CompletionDeletedInReset, Exercise};
 use models::{
     exercise_service_info::ExerciseServiceInfoApi, exercise_services::ExerciseService,
     exercise_slide_submissions::ExerciseSlideSubmission,
@@ -35,7 +35,8 @@ const EXERCISE_SERVICE_CSV_EXPORT_BATCH_SIZE: usize = 1000;
     exercise_has_answer_files,
     get_exercise_answers_requiring_attention,
     get_exercises_by_course_id,
-    reset_exercises_for_selected_users
+    reset_exercises_for_selected_users,
+    preview_completion_deletions_for_exercise_reset
 ))]
 pub(crate) struct MainFrontendExercisesApiDoc;
 
@@ -1135,6 +1136,68 @@ pub struct ResetExercisesPayload {
     pub threshold: Option<f64>,
     pub reset_all_below_max_points: bool,
     pub reset_only_locked_peer_reviews: bool,
+    /// Also deletes the users' automatic completions for the course modules of the reset exercises.
+    #[serde(default)]
+    pub delete_completions: bool,
+}
+
+/// Runs the reset described by the payload. Returns the number of users whose exercises were reset
+/// and the completions deleted with them.
+async fn reset_exercises_by_payload(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    reset_by: Uuid,
+    payload: &ResetExercisesPayload,
+) -> Result<(usize, Vec<CompletionDeletedInReset>), ControllerError> {
+    let requested_exercises =
+        models::exercises::get_non_deleted_by_ids(conn, &payload.exercise_ids).await?;
+    if requested_exercises.len() != payload.exercise_ids.len()
+        || requested_exercises
+            .iter()
+            .any(|exercise| exercise.course_id != Some(course_id))
+    {
+        return Err(controller_err!(
+            Forbidden,
+            "All exercises must belong to the requested course".to_string()
+        ));
+    }
+
+    // Gets all valid users and their related exercises using the given filters.
+    // This selects reset candidates, but course ownership is enforced above and in the scoped reset.
+    let users_and_exercises = models::exercises::collect_user_ids_and_exercise_ids_for_reset(
+        conn,
+        &payload.user_ids,
+        &payload.exercise_ids,
+        payload.threshold,
+        payload.reset_all_below_max_points,
+        payload.reset_only_locked_peer_reviews,
+    )
+    .await?;
+
+    let reason = Some("reset-by-staff".to_string());
+    // Resets grouped user-exercise pairs to avoid cross-user cross-product resets.
+    if payload.delete_completions {
+        let (reset_results, deleted_completions) =
+            models::exercises::reset_exercises_and_delete_completions_for_selected_users(
+                conn,
+                &users_and_exercises,
+                reset_by,
+                course_id,
+                reason,
+            )
+            .await?;
+        Ok((reset_results.len(), deleted_completions))
+    } else {
+        let reset_results = models::exercises::reset_exercises_for_selected_users(
+            conn,
+            &users_and_exercises,
+            Some(reset_by),
+            course_id,
+            reason,
+        )
+        .await?;
+        Ok((reset_results.len(), Vec::new()))
+    }
 }
 
 /**
@@ -1169,44 +1232,56 @@ pub async fn reset_exercises_for_selected_users(
     )
     .await?;
 
-    let requested_exercises =
-        models::exercises::get_non_deleted_by_ids(&mut conn, &payload.exercise_ids).await?;
-    if requested_exercises.len() != payload.exercise_ids.len()
-        || requested_exercises
-            .iter()
-            .any(|exercise| exercise.course_id != Some(*course_id))
-    {
-        return Err(controller_err!(
-            Forbidden,
-            "All exercises must belong to the requested course".to_string()
-        ));
-    }
-
-    // Gets all valid users and their related exercises using the given filters.
-    // This selects reset candidates, but course ownership is enforced above and in the scoped reset.
-    let users_and_exercises = models::exercises::collect_user_ids_and_exercise_ids_for_reset(
-        &mut conn,
-        &payload.user_ids,
-        &payload.exercise_ids,
-        payload.threshold,
-        payload.reset_all_below_max_points,
-        payload.reset_only_locked_peer_reviews,
-    )
-    .await?;
-
-    // Resets grouped user-exercise pairs to avoid cross-user cross-product resets.
-    let reset_results = models::exercises::reset_exercises_for_selected_users(
-        &mut conn,
-        &users_and_exercises,
-        Some(user.id),
-        *course_id,
-        Some("reset-by-staff".to_string()),
-    )
-    .await?;
-
-    let successful_resets_count = reset_results.len();
+    let (successful_resets_count, _deleted_completions) =
+        reset_exercises_by_payload(&mut conn, *course_id, user.id, &payload).await?;
 
     token.authorized_ok(web::Json(successful_resets_count as i32))
+}
+
+/**
+POST `/api/v0/main-frontend/exercises/:course_id/reset-exercises-for-selected-users/preview-completion-deletions` - Tells which completions the reset would delete if it was run with `delete_completions`, without changing anything.
+ */
+#[utoipa::path(
+    post,
+    path = "/{course_id}/reset-exercises-for-selected-users/preview-completion-deletions",
+    operation_id = "previewCompletionDeletionsForExerciseReset",
+    tag = "exercises",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id")
+    ),
+    request_body = ResetExercisesPayload,
+    responses(
+        (status = 200, description = "Completions the reset would delete", body = Vec<CompletionDeletedInReset>)
+    )
+)]
+pub async fn preview_completion_deletions_for_exercise_reset(
+    course_id: web::Path<Uuid>,
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+    payload: web::Json<ResetExercisesPayload>,
+) -> ControllerResult<web::Json<Vec<CompletionDeletedInReset>>> {
+    let mut conn = pool.acquire().await?;
+
+    let token = authorize(
+        &mut conn,
+        Act::Teach,
+        Some(user.id),
+        Res::Course(*course_id),
+    )
+    .await?;
+
+    let payload = ResetExercisesPayload {
+        delete_completions: true,
+        ..payload.into_inner()
+    };
+    // The reset is run for real and then rolled back, so that whether a user would still be
+    // eligible for a completion is judged by the same code that will judge it after the reset.
+    let mut tx = conn.begin().await?;
+    let (_successful_resets_count, deleted_completions) =
+        reset_exercises_by_payload(&mut tx, *course_id, user.id, &payload).await?;
+    tx.rollback().await?;
+
+    token.authorized_ok(web::Json(deleted_completions))
 }
 
 /**
@@ -1256,6 +1331,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     .route(
         "/{course_id}/reset-exercises-for-selected-users",
         web::post().to(reset_exercises_for_selected_users),
+    )
+    .route(
+        "/{course_id}/reset-exercises-for-selected-users/preview-completion-deletions",
+        web::post().to(preview_completion_deletions_for_exercise_reset),
     )
     .route("/{exercise_id}", web::get().to(get_exercise))
     .route(

@@ -1265,6 +1265,17 @@ export const zCohortActivity = z.object({
     .nullish(),
 })
 
+/**
+ * A completion deleted alongside an exercise reset, with what the teacher should know about it.
+ */
+export const zCompletionDeletedInReset = z.object({
+  course_module_id: z.uuid(),
+  course_module_name: z.string().nullish(),
+  possibly_registered_to_study_registry: z.boolean(),
+  still_eligible_for_automatic_completion: z.boolean(),
+  user_id: z.uuid(),
+})
+
 export const zCompletionGridRow = z.object({
   grade: z
     .int()
@@ -6760,6 +6771,7 @@ export const zAdminResendAccountLinkingEmailResult = z.object({
 })
 
 export const zResetExercisesPayload = z.object({
+  delete_completions: z.boolean().optional(),
   exercise_ids: z.array(z.uuid()),
   reset_all_below_max_points: z.boolean(),
   reset_only_locked_peer_reviews: z.boolean(),
@@ -13566,6 +13578,18 @@ export const zResetExercisesForSelectedUsersResponse = z
   .int()
   .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
   .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+
+export const zPreviewCompletionDeletionsForExerciseResetBody = zResetExercisesPayload
+
+export const zPreviewCompletionDeletionsForExerciseResetPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Completions the reset would delete
+ */
+export const zPreviewCompletionDeletionsForExerciseResetResponse =
+  z.array(zCompletionDeletedInReset)
 
 export const zGetExercisePath = z.object({
   exercise_id: z.uuid(),

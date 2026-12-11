@@ -2395,6 +2395,28 @@ export type CompletedProgressStep = {
   step: StudentRegistrationProgressStep
 }
 
+/**
+ * A completion deleted alongside an exercise reset, with what the teacher should know about it.
+ */
+export type CompletionDeletedInReset = {
+  course_module_id: string
+  /**
+   * None for the default module.
+   */
+  course_module_name?: string | null
+  /**
+   * The completion has reached a study registry, or may have because the student has started
+   * registering it. Deleting it here does not remove it from the registry.
+   */
+  possibly_registered_to_study_registry: boolean
+  /**
+   * The user meets the module's automatic completion requirements even after the reset, so the
+   * completion will be granted again.
+   */
+  still_eligible_for_automatic_completion: boolean
+  user_id: string
+}
+
 export type CompletionGridRow = {
   grade?: number | null
   module?: string | null
@@ -8520,6 +8542,10 @@ export type ResendOutcome =
   | "no_student_number_known"
 
 export type ResetExercisesPayload = {
+  /**
+   * Also deletes the users' automatic completions for the course modules of the reset exercises.
+   */
+  delete_completions?: boolean
   exercise_ids: Array<string>
   reset_all_below_max_points: boolean
   reset_only_locked_peer_reviews: boolean
@@ -18130,6 +18156,28 @@ export type ResetExercisesForSelectedUsersResponses = {
 
 export type ResetExercisesForSelectedUsersResponse =
   ResetExercisesForSelectedUsersResponses[keyof ResetExercisesForSelectedUsersResponses]
+
+export type PreviewCompletionDeletionsForExerciseResetData = {
+  body: ResetExercisesPayload
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/exercises/{course_id}/reset-exercises-for-selected-users/preview-completion-deletions"
+}
+
+export type PreviewCompletionDeletionsForExerciseResetResponses = {
+  /**
+   * Completions the reset would delete
+   */
+  200: Array<CompletionDeletedInReset>
+}
+
+export type PreviewCompletionDeletionsForExerciseResetResponse =
+  PreviewCompletionDeletionsForExerciseResetResponses[keyof PreviewCompletionDeletionsForExerciseResetResponses]
 
 export type GetExerciseData = {
   body?: never

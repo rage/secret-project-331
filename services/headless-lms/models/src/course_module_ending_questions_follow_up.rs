@@ -62,7 +62,7 @@ RETURNING *
     Ok(res)
 }
 
-pub async fn insert_answers(
+pub async fn update_answers(
     conn: &mut PgConnection,
     user_id: &Uuid,
     input: Vec<(Uuid, String)>,
@@ -82,6 +82,52 @@ RETURNING t.*
         user_id,
         &question_ids,
         &answers
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(res)
+}
+
+pub async fn insert_questions(
+    conn: &mut PgConnection,
+    user_id: &Uuid,
+    course_module_id: &Uuid,
+    input: Vec<String>,
+) -> ModelResult<Vec<CourseModuleEndingQuestionsFollowUp>> {
+    let res = sqlx::query_as!(
+        CourseModuleEndingQuestionsFollowUp,
+        r#"
+INSERT INTO course_module_ending_questions_follow_up (user_id, course_module_id, question)
+SELECT $1,
+  $2,
+  q
+FROM UNNEST($3::text []) AS q
+RETURNING *
+        "#,
+        user_id,
+        course_module_id,
+        &input,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    Ok(res)
+}
+
+pub async fn get(
+    conn: &mut PgConnection,
+    user_id: &Uuid,
+    course_module_id: &Uuid,
+) -> ModelResult<Vec<CourseModuleEndingQuestionsFollowUp>> {
+    let res = sqlx::query_as!(
+        CourseModuleEndingQuestionsFollowUp,
+        r#"
+SELECT *
+FROM course_module_ending_questions_follow_up
+WHERE user_id = $1
+  AND course_module_id = $2
+        "#,
+        user_id,
+        course_module_id,
     )
     .fetch_all(&mut *conn)
     .await?;

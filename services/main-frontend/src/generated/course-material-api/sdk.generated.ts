@@ -268,6 +268,7 @@ import {
   zPostSubmissionResponse,
   zPostSubmissionShareResponse,
   zSaveCourseMaterialCourseSettingsResponse,
+  zSaveCourseModuleEndQuestionnaireAnswersResponse,
   zSearchPagesWithPhraseResponse,
   zSearchPagesWithWordsResponse,
   zSendChatbotMessageResponse,
@@ -878,6 +879,8 @@ export const saveCourseModuleEndQuestionnaireAnswers = <ThrowOnError extends boo
     ThrowOnError,
     "data"
   >({
+    responseValidator: async (data) =>
+      await zSaveCourseModuleEndQuestionnaireAnswersResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/end_questions",
     ...options,

@@ -1,7 +1,11 @@
 use headless_lms_models::{
-    application_task_default_language_models::ApplicationTask, course_instances,
+    application_task_default_language_models::ApplicationTask,
+    course_instances,
     course_module_ending_questions::CourseModuleEndingQuestion,
     course_module_ending_questions_answers::NewCourseModuleEndingQuestionsAnswer,
+    course_module_ending_questions_follow_up::{
+        CourseModuleEndingQuestionsFollowUp, NewCourseModuleEndingQuestionsFollowUp,
+    },
     user_course_exercise_service_variables,
 };
 use models::{course_modules, library::custom_view_exercises::CustomViewExerciseSubmissions};
@@ -15,7 +19,9 @@ use crate::{domain::authorization::authorize_access_to_course_material, prelude:
     get_default_course_module_id_by_course_id,
     get_user_course_module_exercises_by_exercise_type,
     get_course_module_end_questionnaire,
-    save_course_module_end_questionnaire_answers
+    save_course_module_end_questionnaire_answers,
+    get_course_module_end_questionnaire_follow_up,
+    save_course_module_end_questionnaire_follow_up
 ))]
 pub(crate) struct CourseMaterialCourseModulesApiDoc;
 
@@ -199,7 +205,7 @@ path = "/course/{course_id}/{course_module_id}/end_questions",    operation_id =
     ),
     request_body = Vec<NewCourseModuleEndingQuestionsAnswer>,
     responses(
-        (status = 200, description = "Course module end questionnaire", body = ())
+        (status = 200, description = "Course module end questionnaire", body = Vec<CourseModuleEndingQuestionsFollowUp>)
     )
 )]
 #[instrument(skip(pool, app_conf))]
@@ -209,7 +215,7 @@ async fn save_course_module_end_questionnaire_answers(
     user: AuthUser,
     path: web::Path<(Uuid, Uuid)>,
     payload: web::Json<Vec<NewCourseModuleEndingQuestionsAnswer>>,
-) -> ControllerResult<web::Json<()>> {
+) -> ControllerResult<web::Json<Vec<CourseModuleEndingQuestionsFollowUp>>> {
     let (course_id, course_module_id) = path.into_inner();
     let mut conn = pool.acquire().await?;
     let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
@@ -238,15 +244,97 @@ async fn save_course_module_end_questionnaire_answers(
     )
     .await?;
     let end_questions = models::course_module_ending_questions_answers::get_all_questions_with_answers_for_user_by_course_module_id(&mut tx, &course_module_id, &user.id).await?;
-    let follow_up =
+    let questions =
         headless_lms_chatbot::end_question_follow_up_questions::generate_follow_up_end_questions(
             &app_conf,
             task_llm,
             end_questions,
         )
         .await?;
+    let follow_up = models::course_module_ending_questions_follow_up::insert_questions(
+        &mut tx,
+        &user.id,
+        &course_module_id,
+        follow_up,
+    )
+    .await?;
 
-    token.authorized_ok(web::Json(()))
+    tx.commit();
+
+    token.authorized_ok(web::Json(follow_up))
+}
+
+/**
+GET `/api/v0/course-material/course-modules/course/:course_id/:course_module_id/follow_questions`
+
+Gets more course module end questions.
+*/
+#[utoipa::path(
+    post,
+path = "/course/{course_id}/{course_module_id}/follow_questions",    operation_id = "getCourseModuleEndQuestionnaireAnswersFollowUp",
+    tag = "course-material-course-modules",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id"),
+        ("course_module_id" = Uuid, Path, description = "Course module id")
+    ),
+    request_body = (),
+    responses(
+        (status = 200, description = "Course module end questionnaire", body = Vec<CourseModuleEndingQuestionsFollowUp>)
+    )
+)]
+#[instrument(skip(pool))]
+async fn get_course_module_end_questionnaire_follow_up(
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+    path: web::Path<(Uuid, Uuid)>,
+) -> ControllerResult<web::Json<Vec<CourseModuleEndingQuestionsFollowUp>>> {
+    let (course_id, course_module_id) = path.into_inner();
+    let mut conn = pool.acquire().await?;
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
+
+    let follow_up = models::course_module_ending_questions_follow_up::get(
+        &mut conn,
+        &user.id,
+        &course_module_id,
+    )
+    .await?;
+
+    token.authorized_ok(web::Json(follow_up))
+}
+
+/**
+POST `/api/v0/course-material/course-modules/course/:course_id/:course_module_id/follow_questions`
+
+Saves more course module end questions.
+*/
+#[utoipa::path(
+    post,
+path = "/course/{course_id}/{course_module_id}/follow_questions",    operation_id = "saveCourseModuleEndQuestionnaireAnswersFollowUp",
+    tag = "course-material-course-modules",
+    params(
+        ("course_id" = Uuid, Path, description = "Course id"),
+        ("course_module_id" = Uuid, Path, description = "Course module id")
+    ),
+    request_body = Vec<NewCourseModuleEndingQuestionsFollowUp>,
+    responses(
+        (status = 200, description = "Course module end questionnaire", body = ())
+    )
+)]
+#[instrument(skip(pool))]
+async fn save_course_module_end_questionnaire_follow_up(
+    pool: web::Data<PgPool>,
+    user: AuthUser,
+    path: web::Path<(Uuid, Uuid)>,
+    payload: web::Json<Vec<(Uuid, String)>>,
+) -> ControllerResult<web::Json<Vec<CourseModuleEndingQuestionsFollowUp>>> {
+    let (course_id, course_module_id) = path.into_inner();
+    let mut conn = pool.acquire().await?;
+    let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
+
+    models::course_module_ending_questions_follow_up::update_answers(&mut conn, &user.id, *payload)
+        .await?;
+
+    token.authorized_ok(web::Json(follow_up))
 }
 
 /**
@@ -276,5 +364,13 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     .route(
         "/course/{course_id}/{course_module_id}/end_questions",
         web::post().to(save_course_module_end_questionnaire_answers),
+    )
+    .route(
+        "/course/{course_id}/{course_module_id}/follow_questions",
+        web::get().to(get_course_module_end_questionnaire_follow_up),
+    )
+    .route(
+        "/course/{course_id}/{course_module_id}/follow_questions",
+        web::post().to(save_course_module_end_questionnaire_follow_up),
     );
 }

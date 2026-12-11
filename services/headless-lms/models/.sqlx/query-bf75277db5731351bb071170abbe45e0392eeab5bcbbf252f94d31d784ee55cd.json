@@ -1,0 +1,114 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO course_module_ending_questions_follow_up (user_id, course_module_id, question)\nSELECT $1,\n  $2,\n  q\nFROM UNNEST($3::text []) AS q\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "question",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "question"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "student_answer",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "student_answer"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "course_module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_follow_up",
+            "name": "course_module_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "bf75277db5731351bb071170abbe45e0392eeab5bcbbf252f94d31d784ee55cd"
+}

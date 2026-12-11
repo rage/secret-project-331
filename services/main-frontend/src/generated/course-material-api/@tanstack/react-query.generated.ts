@@ -261,6 +261,7 @@ import type {
   SaveCourseMaterialCourseSettingsData,
   SaveCourseMaterialCourseSettingsResponse,
   SaveCourseModuleEndQuestionnaireAnswersData,
+  SaveCourseModuleEndQuestionnaireAnswersResponse,
   SearchPagesWithPhraseData,
   SearchPagesWithPhraseResponse,
   SearchPagesWithWordsData,
@@ -1050,12 +1051,12 @@ export const getCourseModuleEndQuestionnaireOptions = (
 export const saveCourseModuleEndQuestionnaireAnswersMutation = (
   options?: Partial<Options<SaveCourseModuleEndQuestionnaireAnswersData>>,
 ): UseMutationOptions<
-  unknown,
+  SaveCourseModuleEndQuestionnaireAnswersResponse,
   DefaultError,
   Options<SaveCourseModuleEndQuestionnaireAnswersData>
 > => {
   const mutationOptions: UseMutationOptions<
-    unknown,
+    SaveCourseModuleEndQuestionnaireAnswersResponse,
     DefaultError,
     Options<SaveCourseModuleEndQuestionnaireAnswersData>
   > = {

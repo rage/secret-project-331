@@ -9748,7 +9748,7 @@ export type UserCourseProgress = {
   course_module_order_number: number
   ending_questionnaire_answered: boolean
   /**
-   * When true, the thresholds only qualify the user to sit an exam that completion also needs.
+   * Only applies when the completion method requires an exam.
    */
   exam_passed: boolean
   per_chapter?: ChapterRequirements | null

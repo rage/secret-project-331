@@ -40391,7 +40391,7 @@
           },
           "exam_passed": {
             "type": "boolean",
-            "description": "When true, the thresholds only qualify the user to sit an exam that completion also needs."
+            "description": "Only applies when the completion method requires an exam."
           },
           "per_chapter": {
             "oneOf": [

@@ -2149,6 +2149,11 @@ export const zSaveCourseModuleEndQuestionnaireAnswersPath = z.object({
   course_module_id: z.uuid(),
 })
 
+/**
+ * Course module end questionnaire
+ */
+export const zSaveCourseModuleEndQuestionnaireAnswersResponse = z.array(z.string())
+
 export const zGetCourseMaterialExerciseTasksByModuleAndTypePath = z.object({
   course_module_id: z.uuid(),
   exercise_type: z.string(),

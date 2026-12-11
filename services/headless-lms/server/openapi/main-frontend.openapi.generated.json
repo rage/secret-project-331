@@ -38581,7 +38581,6 @@
           },
           {
             "type": "object",
-            "description": "The attainment date is in the future.",
             "required": ["kind"],
             "properties": {
               "kind": {
@@ -38592,7 +38591,6 @@
           },
           {
             "type": "object",
-            "description": "The attainment names no approver.",
             "required": ["kind"],
             "properties": {
               "kind": {
@@ -38684,7 +38682,7 @@
           },
           {
             "type": "object",
-            "description": "Sisu's own words, for a violation we have no wording for. Scrubbed of personal data like the\nrest of the message, but not translated.",
+            "description": "Sisu's own words, scrubbed of personal data but not translated, for a violation we have no\nwording for.",
             "required": ["text", "kind"],
             "properties": {
               "kind": {

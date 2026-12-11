@@ -352,7 +352,10 @@ const ChatbotConfigurationForm: React.FC<Props> = ({ oldChatbotConf, chatbotQuer
                 isRequired
                 label={t("label-name")}
                 name={"chatbot_name"}
-                rules={{ required: t("required-field") }}
+                rules={{
+                  required: t("required-field"),
+                  validate: (name) => name.trim() !== "" || t("required-field"),
+                }}
               />
               <TextArea
                 control={control}

@@ -463,6 +463,7 @@ fn is_duplicate_email_error_message(message: &str) -> bool {
     normalized.contains("email already exists")
         || normalized.contains("email is already registered")
         || normalized.contains("email already in use")
+        || normalized.contains("email: has already been taken")
         || normalized.contains("duplicate email")
         || normalized.contains("unique constraint")
         || normalized.contains("duplicate key")

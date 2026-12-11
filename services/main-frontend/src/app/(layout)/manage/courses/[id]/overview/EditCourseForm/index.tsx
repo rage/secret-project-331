@@ -35,6 +35,7 @@ import {
   Dialog,
   ErrorNotice,
   NumberField,
+  Spinner,
   TextArea,
   TextField,
 } from "@/shared-module/components"
@@ -66,10 +67,15 @@ export type EditCourseFormValues = Omit<CourseUpdateBody, "audiences" | "prerequ
     chapter_opening: ChapterOpening
   }
 
+const toAudienceValues = (audiences: CourseAudience[]) =>
+  audiences.map(({ id, course_id, audience }) => ({ id, course_id, audience }))
+
+const toPrerequisiteValues = (prerequisites: CoursePrerequisite[]) =>
+  prerequisites.map(({ id, course_id, prerequisite }) => ({ id, course_id, prerequisite }))
+
 const buildFormValues = (
   course: Course,
-  audiences: CourseAudience[],
-  prerequisites: CoursePrerequisite[],
+  lists: AudienceAndPrerequisiteValues,
 ): EditCourseFormValues => ({
   name: course.name,
   description: course.description ?? null,
@@ -91,12 +97,7 @@ const buildFormValues = (
   set_course_closed_at: Boolean(course.closed_at),
   ai_policy: course.ai_policy,
   course_material_ai_instructions: course.course_material_ai_instructions ?? null,
-  audiences: audiences.map(({ id, course_id, audience }) => ({ id, course_id, audience })),
-  prerequisites: prerequisites.map(({ id, course_id, prerequisite }) => ({
-    id,
-    course_id,
-    prerequisite,
-  })),
+  ...lists,
 })
 
 const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = ({
@@ -120,20 +121,41 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
   const prerequisites = prerequisitesQuery.data
   // Cached lists can be stale, and saving them would overwrite newer ones.
   const areAudiencesAndPrerequisitesLoaded =
-    audiences !== undefined &&
-    prerequisites !== undefined &&
+    audiencesQuery.isSuccess &&
+    prerequisitesQuery.isSuccess &&
     !audiencesQuery.isFetching &&
     !prerequisitesQuery.isFetching
 
   const methods = useForm<EditCourseFormValues>({
-    defaultValues: buildFormValues(course, audiences ?? [], prerequisites ?? []),
+    defaultValues: buildFormValues(course, {
+      audiences: toAudienceValues(audiences ?? []),
+      prerequisites: toPrerequisiteValues(prerequisites ?? []),
+    }),
   })
 
-  const { control, handleSubmit, watch, reset } = methods
+  const { control, handleSubmit, watch, reset, resetField, getValues } = methods
 
   useEffect(() => {
-    reset(buildFormValues(course, audiences ?? [], prerequisites ?? []))
-  }, [course, audiences, prerequisites, reset])
+    reset(
+      buildFormValues(course, {
+        audiences: getValues("audiences"),
+        prerequisites: getValues("prerequisites"),
+      }),
+    )
+  }, [course, reset, getValues])
+
+  // Only the lists: the user may already be editing the other fields when these arrive.
+  useEffect(() => {
+    if (audiences) {
+      resetField("audiences", { defaultValue: toAudienceValues(audiences) })
+    }
+  }, [audiences, resetField])
+
+  useEffect(() => {
+    if (prerequisites) {
+      resetField("prerequisites", { defaultValue: toPrerequisiteValues(prerequisites) })
+    }
+  }, [prerequisites, resetField])
 
   const draftStatus = watch("is_draft")
   const closingCandidates = useOrganizationClosingSuccessorCandidates(course.organization_id, open)
@@ -239,8 +261,11 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
           {prerequisitesQuery.isError && (
             <ErrorNotice error={prerequisitesQuery.error} headingLevel={3} />
           )}
-          {areAudiencesAndPrerequisitesLoaded && (
+          {areAudiencesAndPrerequisitesLoaded ? (
             <AudienceAndPrerequisiteFields courseId={course.id} />
+          ) : (
+            !audiencesQuery.isError &&
+            !prerequisitesQuery.isError && <Spinner label={t("loading")} />
           )}
           <FieldContainer>
             <Checkbox name="is_draft" control={control} label={t("draft")} />

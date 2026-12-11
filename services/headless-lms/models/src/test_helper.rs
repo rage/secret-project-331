@@ -68,8 +68,6 @@ pub async fn recreate_isolated_database(suffix: &str) -> String {
     crate::advisory_locks::lock_for_session(&mut lock_conn, &name)
         .await
         .expect("locking the isolated database");
-    // The lock lasts as long as the session, so keep the connection open until the process exits.
-    std::mem::forget(lock_conn);
     url.set_path(&name);
     let url = url.to_string();
     if Postgres::database_exists(&url)
@@ -90,6 +88,9 @@ pub async fn recreate_isolated_database(suffix: &str) -> String {
         .run(&mut conn)
         .await
         .expect("migrating the isolated database");
+    // The lock lasts as long as the session, so keep the connection open until the process exits;
+    // a failed setup drops it so a retry isn't left waiting.
+    std::mem::forget(lock_conn);
     url
 }
 

@@ -1875,6 +1875,7 @@
   "exercise-repositories-used-by-tasks_one": "Used by {{count}} exercise task",
   "exercise-repositories-used-by-tasks_other": "Used by {{count}} exercise tasks",
   "exercise-task-content": "Exercise {{ exercise-number }}, task {{ task-number }} content",
+  "exercise-with-number": "Exercise {{number}}",
   "exercises-attempted": "Exercises attempted",
   "exercises-done-through-locking-explanation": "You will not receive points for this exercise until you lock the chapter and a teacher reviews your answer. Lock the chapter when you have completed all exercises you want to submit.",
   "exercises-done-through-locking-notification": "Note: You will not receive points for exercises in this chapter until you lock the chapter and a teacher reviews your answers.",

@@ -1849,6 +1849,7 @@
   "exercise-repositories-processing": "Prosesserer",
   "exercise-repositories-processing-failed": "Behandling mislyktes",
   "exercise-task-content": "Innhold i oppgave {{ exercise-number }}, deloppgave {{ task-number }}",
+  "exercise-with-number": "Oppgave {{number}}",
   "exercises-attempted": "Forsøkte oppgaver",
   "exercises-done-through-locking-explanation": "Du vil ikke motta poeng for denne oppgaven før du låser kapittelet og en lærer vurderer svaret ditt. Lås kapittelet når du har fullført alle oppgavene du vil sende inn.",
   "exercises-done-through-locking-notification": "Merk: Du vil ikke motta poeng for oppgaver  i dette kapittelet før du låser kapittelet og en lærer har vurdert svarene dine.",

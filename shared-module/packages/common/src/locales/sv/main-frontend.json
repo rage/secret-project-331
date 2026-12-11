@@ -1851,6 +1851,7 @@
   "exercise-repositories-processing": "Bearbetning",
   "exercise-repositories-processing-failed": "Bearbetning misslyckades",
   "exercise-task-content": "Innehåll i övning {{ exercise-number }}, uppgift {{ task-number }}",
+  "exercise-with-number": "Övning {{number}}",
   "exercises-attempted": "Försökta övningar",
   "exercises-done-through-locking-explanation": "Du kommer inte att få poäng för denna övning förrän du låser kapitlet och en lärare granskar ditt svar. Lås kapitlet när du har svarat på alla övningar du vill svara på.",
   "exercises-done-through-locking-notification": "Observera: Du kommer inte att få poäng för övningar i detta kapitel förrän du låser kapitlet och en lärare granskar dina svar.",

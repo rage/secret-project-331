@@ -2143,6 +2143,7 @@
   "exercise-repositories-processing": "جاري المعالجة",
   "exercise-repositories-processing-failed": "فشلت المعالجة",
   "exercise-task-content": "محتوى التمرين {{ exercise-number }}، المهمة {{ task-number }}",
+  "exercise-with-number": "تمرين {{number}}",
   "exercises-attempted": "التمارين المحاولة",
   "exercises-done-through-locking-explanation": "لن تحصل على نقاط لهذا التمرين حتى تقفل الفصل ويقوم المعلم بمراجعة إجابتك. اقفل الفصل عند الانتهاء من جميع التمارين التي تريد إرسالها.",
   "exercises-done-through-locking-notification": "ملاحظة: لن تحصل على نقاط للتمارين في هذا الفصل حتى تقفل الفصل ويقوم المعلم بمراجعة إجاباتك.",

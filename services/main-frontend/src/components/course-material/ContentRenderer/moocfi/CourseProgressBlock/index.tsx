@@ -35,9 +35,15 @@ const CourseProgressBlock: React.FC<React.PropsWithChildren<BlockRendererProps<u
   }
   const organizationSlug = courseMaterialState.organization?.slug
   const courseSlug = courseMaterialState.course?.slug
+  const courseId = courseMaterialState.course?.id
   const courseInstanceLocation =
-    organizationSlug && courseSlug
-      ? { courseInstanceId: courseMaterialState.instance.id, organizationSlug, courseSlug }
+    organizationSlug && courseSlug && courseId
+      ? {
+          courseId,
+          courseInstanceId: courseMaterialState.instance.id,
+          organizationSlug,
+          courseSlug,
+        }
       : null
 
   const renderProgress = () => (

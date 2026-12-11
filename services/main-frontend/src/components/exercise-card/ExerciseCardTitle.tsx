@@ -84,18 +84,22 @@ function titleStyles(isNameLong: boolean) {
 
 interface ExerciseCardTitleProps {
   name: string
+  /** The exercise's number, such as `3.2`; without one the label reads "Exercise:". */
+  number?: string | null
   id?: string
   ref?: React.Ref<HTMLHeadingElement>
   tabIndex?: number
 }
 
-/** An exercise card's heading as students see it: an "Exercise:" label over the name. */
-const ExerciseCardTitle: React.FC<ExerciseCardTitleProps> = ({ name, ...headingProps }) => {
+/** An exercise card's heading as students see it: "Exercise 3.2" (or "Exercise:") over the name. */
+const ExerciseCardTitle: React.FC<ExerciseCardTitleProps> = ({ name, number, ...headingProps }) => {
   const { t } = useTranslation()
   const styles = titleStyles(name.length > LONG_NAME_LENGTH)
   return (
     <h2 {...headingProps} className={styles.heading}>
-      <div className={styles.label}>{t("label-exercise")}:</div>
+      <div className={styles.label}>
+        {number ? t("exercise-with-number", { number }) : `${t("label-exercise")}:`}
+      </div>
       <div className={styles.nameLine}>{name}</div>
     </h2>
   )

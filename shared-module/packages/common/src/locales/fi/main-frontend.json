@@ -1875,6 +1875,7 @@
   "exercise-repositories-used-by-tasks_one": "Käytössä {{count}} tehtävässä",
   "exercise-repositories-used-by-tasks_other": "Käytössä {{count}} tehtävässä",
   "exercise-task-content": "Tehtävän {{ exercise-number }} osion {{ task-number }} sisältö",
+  "exercise-with-number": "Tehtävä {{number}}",
   "exercises-attempted": "Tehtäviä yritetty",
   "exercises-done-through-locking-explanation": "Et saa pisteitä tästä tehtävästä ennen kuin lukitset luvun ja opettaja tarkistaa vastauksesi. Lukitse luku, kun olet vastannut kaikkiin tehtäviin, joihin haluat vastata.",
   "exercises-done-through-locking-notification": "Huomio: Et saa pisteitä tämän luvun tehtävistä ennen kuin lukitset luvun ja opettaja tarkistaa vastauksesi.",

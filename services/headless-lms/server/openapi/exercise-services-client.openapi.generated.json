@@ -1695,6 +1695,10 @@
           "description": {
             "type": ["string", "null"]
           },
+          "exercise_numbering": {
+            "$ref": "#/components/schemas/ExerciseNumbering",
+            "description": "How `exercise_number` reads: `3.2` (chapter number, then the number) for `per_chapter`,\n`17` for `course_wide`. Absent from a host that predates the field, which reads as `off`."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -1855,8 +1859,18 @@
           },
           "name": {
             "type": "string"
+          },
+          "unserved_exercise_count": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "How many of the chapter's exercises on pages students can see the list leaves out because\nthis client cannot answer them. Sent by `courses/{id}/exercises` only; absent elsewhere and\nfrom a host that predates the field."
           }
         }
+      },
+      "ExerciseNumbering": {
+        "type": "string",
+        "description": "How a course numbers its exercises. The course material shows the same numbers.",
+        "enum": ["per_chapter", "course_wide", "off"]
       },
       "ExerciseProgress": {
         "type": "object",
@@ -1878,6 +1892,11 @@
           "exercise_locked": {
             "type": "boolean",
             "description": "`true` once the exercise takes no more submissions from the user, whatever the chapter's\n`locking_status` says: their answer was locked for review, graded by a teacher, or locked\nunanswered with its chapter. Only a teacher resetting the exercise lifts it. Submits are\nrefused with 403 `chapter_completed_and_locked` while the chapter is locked for the user,\nand with `exercise_locked` otherwise. Absent from a host that predates the field."
+          },
+          "exercise_number": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The exercise's current number, as on `ExerciseSlide`; also given for exercises of chapters\nthat are no longer open. Absent when the course does not number exercises, and from a host\nthat predates the field."
           },
           "max_tries": {
             "type": ["integer", "null"],
@@ -1989,6 +2008,11 @@
           },
           "exercise_name": {
             "type": "string"
+          },
+          "exercise_number": {
+            "type": ["integer", "null"],
+            "format": "int32",
+            "description": "The exercise's number, formatted as the course's `exercise_numbering` says. Numbers count\nevery exercise of the material, including those this API does not serve, so they can have\ngaps. Absent when the course does not number exercises, for exam exercises, and from a host\nthat predates the field."
           },
           "exercise_order_number": {
             "type": "integer",

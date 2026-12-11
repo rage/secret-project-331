@@ -42,6 +42,7 @@ import {
   getCourseMaterialCustomPrivacyPolicyCheckboxTexts,
   getCourseMaterialDefaultModuleIdByCourseId,
   getCourseMaterialExercise,
+  getCourseMaterialExerciseNumbers,
   getCourseMaterialExerciseTasksByModuleAndType,
   getCourseMaterialGlossary,
   getCourseMaterialIsPageChapterFrontPage,
@@ -165,6 +166,8 @@ import type {
   GetCourseMaterialDefaultModuleIdByCourseIdData,
   GetCourseMaterialDefaultModuleIdByCourseIdResponse,
   GetCourseMaterialExerciseData,
+  GetCourseMaterialExerciseNumbersData,
+  GetCourseMaterialExerciseNumbersResponse,
   GetCourseMaterialExerciseResponse,
   GetCourseMaterialExerciseTasksByModuleAndTypeData,
   GetCourseMaterialExerciseTasksByModuleAndTypeResponse,
@@ -1264,6 +1267,33 @@ export const getCourseMaterialCustomPrivacyPolicyCheckboxTextsOptions = (
         throwOnError: true,
       }),
     queryKey: getCourseMaterialCustomPrivacyPolicyCheckboxTextsQueryKey(options),
+  })
+
+export const getCourseMaterialExerciseNumbersQueryKey = (
+  options: Options<GetCourseMaterialExerciseNumbersData>,
+) => createQueryKey("getCourseMaterialExerciseNumbers", options)
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/exercise-numbers` - The course's exercise numbers,
+ * the same for every user. Empty when the course does not number exercises.
+ */
+export const getCourseMaterialExerciseNumbersOptions = (
+  options: Options<GetCourseMaterialExerciseNumbersData>,
+) =>
+  queryOptions<
+    GetCourseMaterialExerciseNumbersResponse,
+    DefaultError,
+    GetCourseMaterialExerciseNumbersResponse,
+    ReturnType<typeof getCourseMaterialExerciseNumbersQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseMaterialExerciseNumbers({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseMaterialExerciseNumbersQueryKey(options),
   })
 
 /**

@@ -14,6 +14,7 @@ import {
   getCmsCourse,
   getCmsCourseChapterPointsRequirement,
   getCmsCourseDefaultPeerReview,
+  getCmsCourseExerciseNumbers,
   getCmsCourseInstance,
   getCmsCourseInstanceOrganizationId,
   getCmsCourseInstances,
@@ -63,6 +64,8 @@ import type {
   GetCmsCourseData,
   GetCmsCourseDefaultPeerReviewData,
   GetCmsCourseDefaultPeerReviewResponse,
+  GetCmsCourseExerciseNumbersData,
+  GetCmsCourseExerciseNumbersResponse,
   GetCmsCourseInstanceData,
   GetCmsCourseInstanceOrganizationIdData,
   GetCmsCourseInstanceOrganizationIdResponse,
@@ -445,6 +448,32 @@ export const updateCmsCourseDefaultPeerReviewMutation = (
   }
   return mutationOptions
 }
+
+export const getCmsCourseExerciseNumbersQueryKey = (
+  options: Options<GetCmsCourseExerciseNumbersData>,
+) => createQueryKey("getCmsCourseExerciseNumbers", options)
+
+/**
+ * GET `/api/v0/cms/courses/:course_id/exercise-numbers` - The course's exercise numbers as last saved.
+ */
+export const getCmsCourseExerciseNumbersOptions = (
+  options: Options<GetCmsCourseExerciseNumbersData>,
+) =>
+  queryOptions<
+    GetCmsCourseExerciseNumbersResponse,
+    DefaultError,
+    GetCmsCourseExerciseNumbersResponse,
+    ReturnType<typeof getCmsCourseExerciseNumbersQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCmsCourseExerciseNumbers({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCmsCourseExerciseNumbersQueryKey(options),
+  })
 
 export const getCmsCourseModulesQueryKey = (options: Options<GetCmsCourseModulesData>) =>
   createQueryKey("getCmsCourseModules", options)

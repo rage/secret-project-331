@@ -280,6 +280,7 @@ fn to_api_course(course: models::courses::ClientCourse, base_url: &str) -> api::
         successor_course_id: course.closed_course_successor_id,
         is_enrolled: Some(course.is_enrolled),
         is_staff: course.is_staff,
+        exercise_numbering: to_api_exercise_numbering(course.exercise_numbering),
     }
 }
 
@@ -339,6 +340,7 @@ async fn get_course(
             name: course.name,
             description: course.description,
             ai_policy: course.ai_policy,
+            exercise_numbering: course.exercise_numbering,
             language_code: course.language_code,
             course_language_group_id: course.course_language_group_id,
             closed_at: course.closed_at,
@@ -364,6 +366,17 @@ fn to_api_ai_policy(policy: models::courses::CourseAiPolicy) -> api::CourseAiPol
         Db::Limited => api::CourseAiPolicy::Limited,
         Db::FullUse => api::CourseAiPolicy::FullUse,
         Db::Required => api::CourseAiPolicy::Required,
+    }
+}
+
+fn to_api_exercise_numbering(
+    numbering: models::courses::ExerciseNumbering,
+) -> api::ExerciseNumbering {
+    use models::courses::ExerciseNumbering as Db;
+    match numbering {
+        Db::PerChapter => api::ExerciseNumbering::PerChapter,
+        Db::CourseWide => api::ExerciseNumbering::CourseWide,
+        Db::Off => api::ExerciseNumbering::Off,
     }
 }
 
@@ -425,6 +438,11 @@ async fn get_course_exercises(
         .iter()
         .map(|page| (page.id, page.order_number))
         .collect();
+    let hidden_page_ids: HashSet<Uuid> = pages
+        .iter()
+        .filter(|page| page.hidden)
+        .map(|page| page.id)
+        .collect();
     let page_url_paths: HashMap<Uuid, String> = pages
         .into_iter()
         .map(|page| (page.id, page.url_path))
@@ -440,6 +458,15 @@ async fn get_course_exercises(
             })
             .collect();
     let open_exercise_ids: Vec<Uuid> = open_chapter_exercises.iter().map(|e| e.id).collect();
+    // Counted down as exercises are served; what is left is what the list leaves out.
+    let mut unserved_counts: HashMap<Uuid, i32> = HashMap::new();
+    for exercise in &open_chapter_exercises {
+        if let Some(chapter_id) = exercise.chapter_id
+            && !hidden_page_ids.contains(&exercise.page_id)
+        {
+            *unserved_counts.entry(chapter_id).or_default() += 1;
+        }
+    }
     let capable_exercise_ids =
         client_capable_exercise_ids(&mut conn, &open_exercise_ids, &capable_slugs).await?;
     let mut exercises: Vec<_> = open_chapter_exercises
@@ -448,6 +475,12 @@ async fn get_course_exercises(
         .collect();
     sort_in_material_order(&mut exercises, &open_chapters, &page_order_numbers);
     let model_solution_gate = ModelSolutionGate::load(&mut conn, user.id, course.id).await?;
+    let numbers = models::exercise_numbers::get_exercise_numbers(
+        &mut conn,
+        course.id,
+        course.exercise_numbering,
+    )
+    .await?;
     let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
     let scores: HashMap<Uuid, f32> =
         models::user_exercise_states::get_all_for_user_and_course_or_exam(
@@ -477,6 +510,7 @@ async fn get_course_exercises(
         app_conf.as_ref(),
     )
     .await?;
+    let mut served = Vec::new();
     for exercise in exercises {
         let Some(slide) = user_slides.remove(&exercise.id) else {
             continue;
@@ -484,6 +518,15 @@ async fn get_course_exercises(
         if slide.tasks.is_empty() {
             continue;
         }
+        if let Some(chapter_id) = exercise.chapter_id
+            && !hidden_page_ids.contains(&exercise.page_id)
+            && let Some(count) = unserved_counts.get_mut(&chapter_id)
+        {
+            *count -= 1;
+        }
+        served.push((exercise, slide));
+    }
+    for (exercise, slide) in served {
         let chapter = exercise.chapter_id.and_then(|id| open_chapters.get(&id));
         let deadline = exercise.effective_deadline(chapter.and_then(|c| c.deadline));
         let slide_submission_count = slide_submission_counts
@@ -514,8 +557,12 @@ async fn get_course_exercises(
                     url_path,
                 )
             }),
-            chapter: chapter.map(|c| exercise_chapter(c, &locking)),
+            chapter: chapter.map(|c| api::ExerciseChapter {
+                unserved_exercise_count: unserved_counts.get(&c.id).copied(),
+                ..exercise_chapter(c, &locking)
+            }),
             model_solution_revealed,
+            exercise_number: numbers.get(exercise.id).map(|n| n.number),
         });
     }
 
@@ -842,6 +889,14 @@ async fn get_exercise(
         ),
         chapter: chapter.as_ref().map(|c| exercise_chapter(c, &locking)),
         model_solution_revealed,
+        exercise_number: models::exercise_numbers::get_exercise_numbers(
+            &mut conn,
+            course.id,
+            course.exercise_numbering,
+        )
+        .await?
+        .get(exercise.id)
+        .map(|n| n.number),
     }))
 }
 

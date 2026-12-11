@@ -367,6 +367,7 @@ export type Course = {
   created_at: string
   deleted_at?: string | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold?: number | null
   id: string
@@ -405,6 +406,15 @@ export type CourseBlockFeatures = {
    * Gates `moocfi/lock-chapter`.
    */
   chapter_locking_enabled: boolean
+}
+
+/**
+ * A course's numbering mode and the numbers of its numbered exercises, in material order. Empty
+ * when the mode is `off`.
+ */
+export type CourseExerciseNumbers = {
+  exercise_numbering: ExerciseNumbering
+  numbers: Array<ExerciseNumber>
 }
 
 export type CourseInstance = {
@@ -560,6 +570,24 @@ export type ExamRequirement = "none" | "platform" | "examinarium" | "elsewhere"
  * The exercise block a list of blocks is validated as the children of.
  */
 export type ExerciseContext = "task_instructions" | "review_instructions"
+
+/**
+ * One exercise's number in its course.
+ */
+export type ExerciseNumber = {
+  chapter_number: number
+  exercise_id: string
+  /**
+   * From 1: the position in the chapter for `per_chapter`, in the course for `course_wide`.
+   */
+  number: number
+}
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export type ExerciseNumbering = "per_chapter" | "course_wide" | "off"
 
 /**
  * Exercise service definition that the CMS can use to render the editor view.
@@ -1171,6 +1199,28 @@ export type UpdateCmsCourseDefaultPeerReviewResponses = {
 
 export type UpdateCmsCourseDefaultPeerReviewResponse =
   UpdateCmsCourseDefaultPeerReviewResponses[keyof UpdateCmsCourseDefaultPeerReviewResponses]
+
+export type GetCmsCourseExerciseNumbersData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/cms/courses/{course_id}/exercise-numbers"
+}
+
+export type GetCmsCourseExerciseNumbersResponses = {
+  /**
+   * The course's numbering mode and its exercises' numbers
+   */
+  200: CourseExerciseNumbers
+}
+
+export type GetCmsCourseExerciseNumbersResponse =
+  GetCmsCourseExerciseNumbersResponses[keyof GetCmsCourseExerciseNumbersResponses]
 
 export type GetCmsCourseModulesData = {
   body?: never

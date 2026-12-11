@@ -333,6 +333,7 @@ pub(super) fn exercise_chapter(
         chapter_number: chapter.chapter_number,
         locking_status: locking.map(|l| l.status),
         lock: locking.and_then(|l| l.lock.clone()),
+        unserved_exercise_count: None,
     }
 }
 

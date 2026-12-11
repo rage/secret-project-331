@@ -578,6 +578,15 @@ export type CourseCustomPrivacyPolicyCheckboxText = {
   updated_at: string
 }
 
+/**
+ * A course's numbering mode and the numbers of its numbered exercises, in material order. Empty
+ * when the mode is `off`.
+ */
+export type CourseExerciseNumbers = {
+  exercise_numbering: ExerciseNumbering
+  numbers: Array<ExerciseNumber>
+}
+
 export type CourseInstance = {
   course_id: string
   created_at: string
@@ -639,6 +648,7 @@ export type CourseMaterialCourse = {
   course_language_group_id: string
   course_material_ai_instructions?: boolean | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   id: string
   is_draft: boolean
   is_joinable_by_code_only: boolean
@@ -978,6 +988,24 @@ export type Exercise = {
   updated_at: string
   use_course_default_peer_or_self_review_config: boolean
 }
+
+/**
+ * One exercise's number in its course.
+ */
+export type ExerciseNumber = {
+  chapter_number: number
+  exercise_id: string
+  /**
+   * From 1: the position in the chapter for `per_chapter`, in the course for `course_wide`.
+   */
+  number: number
+}
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export type ExerciseNumbering = "per_chapter" | "course_wide" | "off"
 
 /**
  * One exercise's row in a points breakdown.
@@ -2638,6 +2666,28 @@ export type GetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponses = {
 
 export type GetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponse =
   GetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponses[keyof GetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponses]
+
+export type GetCourseMaterialExerciseNumbersData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/courses/{course_id}/exercise-numbers"
+}
+
+export type GetCourseMaterialExerciseNumbersResponses = {
+  /**
+   * The course's numbering mode and its exercises' numbers
+   */
+  200: CourseExerciseNumbers
+}
+
+export type GetCourseMaterialExerciseNumbersResponse =
+  GetCourseMaterialExerciseNumbersResponses[keyof GetCourseMaterialExerciseNumbersResponses]
 
 export type PostFeedbackData = {
   body: Array<NewFeedback>

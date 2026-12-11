@@ -1,3 +1,4 @@
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::{domain::models_requests, setup_tracing};
 use anyhow::Result;
@@ -17,7 +18,7 @@ pub async fn main() -> anyhow::Result<()> {
     setup_tracing()?;
 
     let database_url = ProgramConfig::database_url_with_default();
-    let db_pool = PgPool::connect(&database_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
 
     let mut conn = db_pool.acquire().await?;
 

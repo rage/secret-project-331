@@ -1,10 +1,11 @@
 //! Functionality for configuring the server
+pub mod database_pool;
 pub mod open_university_config;
 pub mod program_config;
 
 use crate::{
     OAuthClient,
-    config::program_config::ProgramConfig,
+    config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig},
     domain::{
         models_requests::JwtKey, rate_limit_middleware_builder::RateLimit,
         request_span_middleware::RequestSpan,
@@ -27,7 +28,7 @@ use headless_lms_utils::{
 };
 use oauth2::{AuthUrl, ClientId, ClientSecret, TokenUrl, basic::BasicClient};
 use secrecy::{ExposeSecret, SecretString};
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::PgPool;
 use std::{
     env,
     sync::{Arc, OnceLock},
@@ -275,9 +276,7 @@ impl ServerConfigBuilder {
         let payload_config = PayloadConfig::default().limit(2_097_152);
         let payload_config = Data::new(payload_config);
 
-        let db_pool = PgPoolOptions::new()
-            .max_connections(15)
-            .min_connections(5)
+        let db_pool = DatabasePoolConfig::WEB_SERVER
             .connect(self.database_url.expose_secret())
             .await?;
         crate::domain::internal_error_reporting::init_error_reporting(db_pool.clone());

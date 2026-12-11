@@ -1,18 +1,19 @@
 use std::collections::{HashMap, HashSet};
 
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::setup_tracing;
 use chrono::{Duration, Utc};
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{self as models, ModelError, ModelErrorType};
-use sqlx::{Connection, PgConnection, PgPool};
+use sqlx::{Connection, PgConnection};
 use uuid::Uuid;
 
 pub async fn main() -> anyhow::Result<()> {
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let database_url = ProgramConfig::database_url_with_default();
-    let db_pool = PgPool::connect(&database_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
     let mut conn = db_pool.acquire().await?;
     process_ended_exams(&mut conn).await?;
     process_ended_exam_enrollments(&mut conn).await

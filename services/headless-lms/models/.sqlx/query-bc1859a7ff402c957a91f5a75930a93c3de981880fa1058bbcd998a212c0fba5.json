@@ -1,33 +1,22 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT DISTINCT ON (cr.external_completion_id) cr.external_completion_id AS \"external_completion_id!\",\n  cr.id AS credit_registration_id,\n  cr.state AS \"state: CreditRegistrationState\",\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  p.completion_eligible AS \"completion_eligible!\",\n  p.has_verified_student_number AS \"has_verified_student_number!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  p.prerequisite_met AS \"prerequisite_met!\"\nFROM credit_registrations cr\n  JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id\nWHERE cr.user_id = $1\n  AND t.moocfi_course_id = $2\n  AND cr.deleted_at IS NULL\n  AND cr.superseded_by_id IS NULL\nORDER BY cr.external_completion_id,\n  cr.attempt_number DESC\n        ",
+  "query": "\nSELECT cr.course_module_id AS \"course_module_id!\",\n  cr.state,\n  p.completion_eligible AS \"completion_eligible!\",\n  p.has_verified_student_number AS \"has_verified_student_number!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  COUNT(*) AS \"count!\",\n  COUNT(*) FILTER (\n    WHERE cr.needs_admin_attention\n  ) AS \"needs_admin_attention_count!\"\nFROM credit_registrations cr\n  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.\n  CROSS JOIN LATERAL (\n    SELECT *\n    FROM credit_registration_preconditions p0\n    WHERE p0.credit_registration_id = cr.id\n    OFFSET 0\n  ) p\nWHERE cr.course_id = $1\n  AND (\n    $2::uuid IS NULL\n    OR cr.course_instance_id = $2\n  )\n  AND cr.superseded_by_id IS NULL\n  AND cr.deleted_at IS NULL\nGROUP BY cr.course_module_id,\n  cr.state,\n  p.completion_eligible,\n  p.has_verified_student_number,\n  p.course_code_allowed,\n  (cr.selected_enrolment_id IS NOT NULL)\n        ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "external_completion_id!",
+        "name": "course_module_id!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
             "table": "credit_registrations",
-            "name": "external_completion_id"
+            "name": "course_module_id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "credit_registration_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registrations",
-            "name": "id"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
-        "name": "state: CreditRegistrationState",
+        "name": "state",
         "type_info": {
           "Custom": {
             "name": "credit_registration_state",
@@ -62,13 +51,7 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "enrolment_resolved!",
-        "type_info": "Bool",
-        "origin": "Expression"
-      },
-      {
-        "ordinal": 4,
+        "ordinal": 2,
         "name": "completion_eligible!",
         "type_info": "Bool",
         "origin": {
@@ -79,7 +62,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 3,
         "name": "has_verified_student_number!",
         "type_info": "Bool",
         "origin": {
@@ -90,7 +73,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 4,
         "name": "course_code_allowed!",
         "type_info": "Bool",
         "origin": {
@@ -101,15 +84,22 @@
         }
       },
       {
-        "ordinal": 7,
-        "name": "prerequisite_met!",
+        "ordinal": 5,
+        "name": "enrolment_resolved!",
         "type_info": "Bool",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_preconditions",
-            "name": "prerequisite_met"
-          }
-        }
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "needs_admin_attention_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -121,13 +111,13 @@
     "nullable": [
       true,
       false,
-      false,
+      true,
+      true,
+      true,
       null,
-      true,
-      true,
-      true,
-      true
+      null,
+      null
     ]
   },
-  "hash": "a5261d5449678285facca4ac61a7a818247f2c455a9026ce9d7f2d79e1fdb2bc"
+  "hash": "bc1859a7ff402c957a91f5a75930a93c3de981880fa1058bbcd998a212c0fba5"
 }

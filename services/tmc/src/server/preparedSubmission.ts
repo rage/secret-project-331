@@ -12,42 +12,20 @@ import {
 } from "@/tmc/langs"
 import { ZIP_ARCHIVE_EXTENSION } from "@/util/archiveTypes"
 import { createLogger } from "@/util/logger"
+import { createSlotLimiter } from "@/util/slotLimiter"
 
 import type { GradingRequestFile } from "./requestSchemas"
 
 const { log, debug } = createLogger("grade")
 
 /**
- * Gradings prepared at once in this process. Each holds its archives on disk and a sandbox pod or
- * dispatch in memory, and the service's own memory limit is small; the rest wait their turn.
+ * Limits the gradings prepared at once in this process. Each holds its archives on disk and a
+ * sandbox pod or dispatch in memory, and the service's own memory limit is small.
  */
-const MAX_CONCURRENT_GRADINGS = 4
-let runningGradings = 0
-const waitingGradings: (() => void)[] = []
+export const withGradingSlot = createSlotLimiter(4)
 
 /** tmc-langs' naive submission extraction, which a project archive never needs. */
 const EXTRACT_SUBMISSION_NAIVELY = false
-
-/** Runs `grade` once fewer than `MAX_CONCURRENT_GRADINGS` others run. */
-export async function withGradingSlot<T>(grade: () => Promise<T>): Promise<T> {
-  if (runningGradings >= MAX_CONCURRENT_GRADINGS) {
-    await new Promise<void>((resolve) => {
-      waitingGradings.push(resolve)
-    })
-  } else {
-    runningGradings++
-  }
-  try {
-    return await grade()
-  } finally {
-    const next = waitingGradings.shift()
-    if (next) {
-      next()
-    } else {
-      runningGradings--
-    }
-  }
-}
 
 /** Where the host serves an answer and its exercise template. The URLs are claimed and expire. */
 export interface SubmissionSource {

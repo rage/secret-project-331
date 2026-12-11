@@ -20,8 +20,7 @@ const fieldsCss = css`
 `
 
 /** Archive formats the host can serve an answer in. */
-const FORMATS = ["tar.zst", "zip"] as const
-type DownloadFormat = (typeof FORMATS)[number]
+type DownloadFormat = "tar.zst" | "zip"
 
 interface DownloadChoice {
   format: DownloadFormat
@@ -105,7 +104,8 @@ const DownloadAnswer: React.FC<Props> = ({ downloadUrl, className }) => {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [dialogTop, setDialogTop] = useState<number | null>(null)
   const { control, handleSubmit } = useForm<DownloadChoice>({
-    defaultValues: { format: FORMATS[0], includeTemplate: false },
+    // oxlint-disable-next-line i18next/no-literal-string -- format value
+    defaultValues: { format: "tar.zst", includeTemplate: false },
   })
   const [isDownloading, setIsDownloading] = useState(false)
   const [hasFailed, setHasFailed] = useState(false)

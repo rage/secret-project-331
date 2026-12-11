@@ -13,6 +13,7 @@ import type { Compression } from "@/tmc/cli"
 import { compressProject, extractProject, LangsError, prepareSubmission } from "@/tmc/langs"
 import { badRequest, errorResponse, internalServerError } from "@/util/apiResponse"
 import { createLogger } from "@/util/logger"
+import { createSlotLimiter } from "@/util/slotLimiter"
 
 import { answerCompression } from "./preparedSubmission"
 
@@ -21,28 +22,26 @@ const { log, error } = createLogger("answer-archive")
 /** How long one repack may take, waiting for a slot included. The host waits a little longer. */
 export const ANSWER_ARCHIVE_TIMEOUT_MS = 30_000
 
-/** Repacks at once in this process, apart from grading's slots so downloads never hold up grading. */
-const MAX_CONCURRENT_REPACKS = 2
-let runningRepacks = 0
-const waitingRepacks: (() => void)[] = []
+/** Limits repacks apart from gradings, so downloads never hold up grading. */
+const withRepackSlot = createSlotLimiter(2)
 
-const answerArchiveRequestSchema = z.looseObject({
-  answer: z.looseObject({ name: z.string(), mime: z.string(), download_url: z.string() }),
-  public_spec: z.looseObject({ stub_download_url: z.string() }),
-  format: z.enum(["zip", "tar.zst"]),
-  include_template: z.boolean(),
-})
+const answerArchiveRequestSchema = z
+  .looseObject({
+    answer: z.looseObject({ name: z.string(), mime: z.string(), download_url: z.string() }),
+    public_spec: z.looseObject({ stub_download_url: z.string() }).nullable(),
+    format: z.enum(["zip", "tar.zst"]),
+    include_template: z.boolean(),
+  })
+  .refine((req) => !req.include_template || req.public_spec !== null)
 
 export type AnswerArchiveRequest = z.infer<typeof answerArchiveRequestSchema>
 
-const OUTPUT_COMPRESSION: Record<AnswerArchiveRequest["format"], Compression> = {
-  zip: "zip",
-  "tar.zst": "zstd",
-}
-
-const CONTENT_TYPE: Record<AnswerArchiveRequest["format"], string> = {
-  zip: "application/zip",
-  "tar.zst": "application/zstd",
+const OUTPUT_FORMATS: Record<
+  AnswerArchiveRequest["format"],
+  { compression: Compression; contentType: string }
+> = {
+  zip: { compression: "zip", contentType: "application/zip" },
+  "tar.zst": { compression: "zstd", contentType: "application/zstd" },
 }
 
 /** The answer archive holds an entry tmc-langs must not be handed, such as one outside its root. */
@@ -86,36 +85,6 @@ export async function assertSafeTarZstdEntries(
   }
 }
 
-/** Runs `repack` once fewer than `MAX_CONCURRENT_REPACKS` others run, unless `signal` aborts first. */
-async function withRepackSlot<T>(signal: AbortSignal, repack: () => Promise<T>): Promise<T> {
-  if (runningRepacks >= MAX_CONCURRENT_REPACKS) {
-    await new Promise<void>((resolve, reject) => {
-      const onAbort = () => {
-        waitingRepacks.splice(waitingRepacks.indexOf(start), 1)
-        reject(signal.reason)
-      }
-      const start = () => {
-        signal.removeEventListener("abort", onAbort)
-        resolve()
-      }
-      waitingRepacks.push(start)
-      signal.addEventListener("abort", onAbort, { once: true })
-    })
-  } else {
-    runningRepacks++
-  }
-  try {
-    return await repack()
-  } finally {
-    const next = waitingRepacks.shift()
-    if (next) {
-      next()
-    } else {
-      runningRepacks--
-    }
-  }
-}
-
 /**
  * The answer repacked as the request asks: merged with the exercise template through tmc-langs'
  * prepare-submission, or as the same files in another format.
@@ -132,11 +101,12 @@ export async function repackAnswer(
     const answerPath = temporaryFile()
     const stubPath = temporaryFile()
     tempPaths.push(answerPath, stubPath)
+    const stubUrl = req.include_template ? req.public_spec?.stub_download_url : undefined
     const downloads = await Promise.allSettled([
       downloadStream(req.answer.download_url, answerPath, ANSWER_ARCHIVE_TIMEOUT_MS),
-      req.include_template
-        ? downloadStream(req.public_spec.stub_download_url, stubPath, ANSWER_ARCHIVE_TIMEOUT_MS)
-        : Promise.resolve(),
+      stubUrl === undefined
+        ? Promise.resolve()
+        : downloadStream(stubUrl, stubPath, ANSWER_ARCHIVE_TIMEOUT_MS),
     ])
     for (const download of downloads) {
       if (download.status === "rejected") {
@@ -151,8 +121,8 @@ export async function repackAnswer(
     }
     const outputPath = temporaryFile()
     tempPaths.push(outputPath)
-    const outputFormat = OUTPUT_COMPRESSION[req.format]
-    if (req.include_template) {
+    const outputFormat = OUTPUT_FORMATS[req.format].compression
+    if (stubUrl !== undefined) {
       const stubDir = temporaryDirectory()
       tempPaths.push(stubDir)
       await extractProject(stubPath, stubDir, log, "zstd", false, signal)
@@ -189,10 +159,10 @@ async function postImpl(request: Request): Promise<Response> {
   const req = parsed.data
   const signal = AbortSignal.timeout(ANSWER_ARCHIVE_TIMEOUT_MS)
   try {
-    const archive = await withRepackSlot(signal, () => repackAnswer(req, signal))
+    const archive = await withRepackSlot(() => repackAnswer(req, signal), signal)
     return new Response(new Uint8Array(archive), {
       status: 200,
-      headers: { "content-type": CONTENT_TYPE[req.format] },
+      headers: { "content-type": OUTPUT_FORMATS[req.format].contentType },
     })
   } catch (e) {
     if (e instanceof UnsafeArchiveError || e instanceof LangsError) {

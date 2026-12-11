@@ -493,6 +493,14 @@ impl AnswerArchiveFormat {
         }
     }
 
+    /// `name` with its archive extension, if it has one, swapped for this format's.
+    pub fn rename(self, name: &str) -> String {
+        let stem = Self::of_file_name(name)
+            .and_then(|stored| name.get(..name.len() - stored.extension().len()))
+            .unwrap_or(name);
+        format!("{stem}{}", self.extension())
+    }
+
     /// The format a stored file's name says it has; `None` for any other kind of file.
     pub fn of_file_name(name: &str) -> Option<Self> {
         let name = name.to_ascii_lowercase();

@@ -159,6 +159,19 @@ describe("POST /api/answer-archive", () => {
     expect(prepareSubmission).not.toHaveBeenCalled()
   })
 
+  it("converts the answer of a task without a public spec", async () => {
+    const res = await handleAnswerArchive(request({ public_spec: null, include_template: false }))
+
+    expect(res.status).toBe(200)
+  })
+
+  it("refuses the template for a task without a public spec", async () => {
+    const res = await handleAnswerArchive(request({ public_spec: null }))
+
+    expect(res.status).toBe(400)
+    expect(downloadStream).not.toHaveBeenCalled()
+  })
+
   it("rejects a public spec without a stub", async () => {
     const res = await handleAnswerArchive(request({ public_spec: {} as never }))
 

@@ -607,7 +607,7 @@ async fn redirect_answer_file(
                 None,
             ));
         }
-        let response = repack_answer_file(
+        let (url, request) = answer_archive_request(
             &mut conn,
             &file,
             holder.exercise_task_id,
@@ -617,7 +617,32 @@ async fn redirect_answer_file(
             &jwt_key,
         )
         .await?;
-        return token.authorized_ok(response);
+        // Repacking can take half a minute; the pool needs the connection back meanwhile.
+        drop(conn);
+        let repacked = crate::domain::models_requests::fetch_answer_archive(url, &request)
+            .await
+            .map_err(|err| match err.error_type() {
+                models::ModelErrorType::HttpRequest { status_code, .. }
+                    if (400..500).contains(status_code) =>
+                {
+                    controller_err!(
+                        BadRequest,
+                        "The answer could not be repacked.".to_string(),
+                        err
+                    )
+                }
+                _ => err.into(),
+            })?;
+        return token.authorized_ok(
+            HttpResponse::Ok()
+                .content_type(format.mime())
+                .append_header((
+                    "content-disposition",
+                    attachment_content_disposition(&format.rename(&file.name)),
+                ))
+                .append_header(("cache-control", "no-store"))
+                .body(repacked),
+        );
     }
     let path = Path::new(&file.path);
     let url = file_store
@@ -632,9 +657,9 @@ async fn redirect_answer_file(
     )
 }
 
-/// Has the answer's exercise service repack an answer file and serves the result as an
-/// attachment named after the stored file.
-async fn repack_answer_file(
+/// The repacking service's URL and the request asking it to repack `file`. 404s when the
+/// answer's service offers no repacking.
+async fn answer_archive_request(
     conn: &mut PgConnection,
     file: &models::file_uploads::FileUploadRef,
     exercise_task_id: Uuid,
@@ -642,7 +667,7 @@ async fn repack_answer_file(
     include_template: bool,
     base_url: &str,
     jwt_key: &JwtKey,
-) -> Result<HttpResponse, ControllerError> {
+) -> Result<(Url, AnswerArchiveRequest), ControllerError> {
     let task = models::exercise_tasks::get_exercise_task_by_id(conn, exercise_task_id).await?;
     let service =
         models::exercise_services::get_exercise_service_by_exercise_type(conn, &task.exercise_type)
@@ -683,30 +708,7 @@ async fn repack_answer_file(
         format,
         include_template,
     };
-    let repacked = match crate::domain::models_requests::fetch_answer_archive(url, &request).await {
-        Ok(repacked) => repacked,
-        Err(err) => {
-            if let models::ModelErrorType::HttpRequest { status_code, .. } = err.error_type()
-                && (400..500).contains(status_code)
-            {
-                return Err(controller_err!(
-                    BadRequest,
-                    "The answer could not be repacked.".to_string(),
-                    err
-                ));
-            }
-            return Err(err.into());
-        }
-    };
-    let stem = AnswerArchiveFormat::of_file_name(&file.name)
-        .and_then(|stored| file.name.get(..file.name.len() - stored.extension().len()))
-        .unwrap_or(&file.name);
-    let name = format!("{stem}{}", format.extension());
-    Ok(HttpResponse::Ok()
-        .content_type(format.mime())
-        .append_header(("content-disposition", attachment_content_disposition(&name)))
-        .append_header(("cache-control", "no-store"))
-        .body(repacked))
+    Ok((url, request))
 }
 
 /// Lets the viewer download an answer file if they may see an answer it belongs to: as its

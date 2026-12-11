@@ -22,7 +22,7 @@ import {
   Button,
   ConfirmDialog,
   EmptyState,
-  MIDDLE_DOT,
+  SENTENCE_SEPARATOR,
   QueryResult,
 } from "@/shared-module/components"
 import { settingsCardCss } from "@/styles/sharedStyles"
@@ -176,7 +176,7 @@ const OAuthGrantsSection: React.FC = () => {
                     <div data-testid={`app-usage-${grant.id}`} className={metaCss}>
                       <MaskOverThisInSystemTests useDisplayBlockAndHideOverflow>
                         {t("oauth-grant-granted-at", { time: dateToString(grant.granted_at) })}
-                        {MIDDLE_DOT}
+                        {SENTENCE_SEPARATOR}
                         {grant.last_used_at
                           ? t("oauth-grant-last-used-at", {
                               time: dateToString(grant.last_used_at),

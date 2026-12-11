@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO exercise_answer_snapshot_tasks (\n    exercise_answer_snapshot_id,\n    exercise_task_id,\n    answer_kind,\n    data_json\n  )\nVALUES ($1, $2, $3, $4)\nRETURNING id\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_answer_snapshot_tasks",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "answer_kind",
+            "kind": {
+              "Enum": [
+                "json",
+                "file"
+              ]
+            }
+          }
+        },
+        "Jsonb"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "154d06fe225bdca2e5bedf1aa0f6ef4def2279ade3d9b02bdb17a8911a4a8fd1"
+}

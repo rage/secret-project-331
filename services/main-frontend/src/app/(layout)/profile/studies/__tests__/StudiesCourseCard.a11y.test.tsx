@@ -17,6 +17,7 @@ const course: MyStudiesCourse = {
   first_enrolled_at: "2025-09-03T10:00:00Z",
   is_current: true,
   hidden: false,
+  chapter_locking_enabled: false,
   supports_credit_registration: false,
   exam_passed: null,
   modules: [
@@ -34,6 +35,8 @@ const course: MyStudiesCourse = {
       attempted_exercises: 10,
       attempted_exercises_required: 8,
       completion_method: "by_requirements",
+      per_chapter: null,
+      chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
       completion: {
         course_module_completion_id: "completion-1",
         completion_date: "2026-01-12T09:00:00Z",
@@ -56,6 +59,8 @@ const course: MyStudiesCourse = {
       attempted_exercises: 7,
       attempted_exercises_required: 9,
       completion_method: "by_requirements",
+      per_chapter: null,
+      chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
       completion: null,
     },
   ],

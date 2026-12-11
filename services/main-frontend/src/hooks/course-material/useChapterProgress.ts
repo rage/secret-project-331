@@ -12,15 +12,20 @@ import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOpt
  * Returns progress information including score given, score maximum, and exercise completion status.
  * @param courseInstanceId - The course instance ID. Query is disabled if undefined.
  * @param chapterId - The chapter ID to fetch progress for.
+ * @param isNeeded - `false` skips the request.
  * @returns React Query result containing the user's chapter progress data.
  */
-export const useChapterProgress = (courseInstanceId: string | undefined, chapterId: string) => {
+export const useChapterProgress = (
+  courseInstanceId: string | undefined,
+  chapterId: string,
+  isNeeded = true,
+) => {
   const loginStateContext = useContext(LoginStateContext)
 
   return useQuery(
     optionalGeneratedQueryOptions({
       value: courseInstanceId,
-      enabled: loginStateContext.signedIn === true,
+      enabled: isNeeded && loginStateContext.signedIn === true,
       isReady: (resolvedCourseInstanceId): resolvedCourseInstanceId is string =>
         Boolean(resolvedCourseInstanceId),
       build: (resolvedCourseInstanceId) =>

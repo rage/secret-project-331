@@ -95,10 +95,10 @@ pub struct CreditRegistrationCourseStats {
     /// The verdict as the phase stored it, which may be older than `check`.
     pub stored_config_check_message: Option<String>,
     /// Every passed, ECTS-eligible completion on the module, whichever path owns it. Wider than
-    /// what `materialize` takes, which is only the ones carrying `register_credits_via_suotar`, so
-    /// a module keeps a permanent gap against `registration_count` for the completions that predate
-    /// the push path. For a mooc.fi code, exactly the completions it is responsible for, withdrawn
-    /// ones left out.
+    /// what `materialize` takes, which is only the ones on the pipeline (`is_on_pipeline`), so a
+    /// module keeps a gap against `registration_count` for the completions that predate the push
+    /// path and are not taken over. For a mooc.fi code, exactly the completions it is responsible
+    /// for, withdrawn ones left out.
     pub eligible_completion_count: i64,
     pub registration_count: i64,
     /// Registered, already in Sisu and better grade in Sisu: the denominator the failure rate is

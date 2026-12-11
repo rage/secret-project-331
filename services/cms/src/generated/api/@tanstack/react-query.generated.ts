@@ -12,6 +12,7 @@ import {
   getAllChaptersByCourseId,
   getCmsCodeGiveawaysByCourse,
   getCmsCourse,
+  getCmsCourseChapterPointsRequirement,
   getCmsCourseDefaultPeerReview,
   getCmsCourseInstance,
   getCmsCourseInstanceOrganizationId,
@@ -57,6 +58,8 @@ import type {
   GetAllChaptersByCourseIdResponse,
   GetCmsCodeGiveawaysByCourseData,
   GetCmsCodeGiveawaysByCourseResponse,
+  GetCmsCourseChapterPointsRequirementData,
+  GetCmsCourseChapterPointsRequirementResponse,
   GetCmsCourseData,
   GetCmsCourseDefaultPeerReviewData,
   GetCmsCourseDefaultPeerReviewResponse,
@@ -347,6 +350,32 @@ export const getCmsCourseOptions = (options: Options<GetCmsCourseData>) =>
         throwOnError: true,
       }),
     queryKey: getCmsCourseQueryKey(options),
+  })
+
+export const getCmsCourseChapterPointsRequirementQueryKey = (
+  options: Options<GetCmsCourseChapterPointsRequirementData>,
+) => createQueryKey("getCmsCourseChapterPointsRequirement", options)
+
+/**
+ * GET `/api/v0/cms/courses/:course_id/chapter-points-requirement` - Whether the course's chapters need points.
+ */
+export const getCmsCourseChapterPointsRequirementOptions = (
+  options: Options<GetCmsCourseChapterPointsRequirementData>,
+) =>
+  queryOptions<
+    GetCmsCourseChapterPointsRequirementResponse,
+    DefaultError,
+    GetCmsCourseChapterPointsRequirementResponse,
+    ReturnType<typeof getCmsCourseChapterPointsRequirementQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCmsCourseChapterPointsRequirement({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCmsCourseChapterPointsRequirementQueryKey(options),
   })
 
 export const getCmsCourseInstancesQueryKey = (options: Options<GetCmsCourseInstancesData>) =>

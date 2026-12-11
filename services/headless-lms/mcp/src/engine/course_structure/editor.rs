@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 use super::fields::{
     COUNT_FIELDS, DERIVED_FIELDS, check_field, field_error, not_nullable, optional_color,
-    optional_date, required_text, unknown_field,
+    optional_date, optional_override, required_text, unknown_field,
 };
 use super::model::{
     CourseStructure, Entity, EntityRef, Kind, ListRef, Loc, RENDERED_KEYS, StructureChapter,
@@ -367,6 +367,14 @@ impl<'c> StructureEditor<'c> {
                     color: optional_color(object.get("color"))?,
                     opens_at: optional_date(object.get("opens_at"), "opens_at")?,
                     deadline: optional_date(object.get("deadline"), "deadline")?,
+                    unlock_points_percentage_override: optional_override(
+                        object.get("unlock_points_percentage_override"),
+                        "unlock_points_percentage_override",
+                    )?,
+                    completion_points_percentage_override: optional_override(
+                        object.get("completion_points_percentage_override"),
+                        "completion_points_percentage_override",
+                    )?,
                     pages: Vec::new(),
                 };
                 match object.get("pages") {
@@ -664,6 +672,14 @@ impl<'c> StructureEditor<'c> {
                     "color" => chapter.color = optional_color(Some(&value))?,
                     "opens_at" => chapter.opens_at = optional_date(Some(&value), "opens_at")?,
                     "deadline" => chapter.deadline = optional_date(Some(&value), "deadline")?,
+                    "unlock_points_percentage_override" => {
+                        chapter.unlock_points_percentage_override =
+                            optional_override(Some(&value), field)?
+                    }
+                    "completion_points_percentage_override" => {
+                        chapter.completion_points_percentage_override =
+                            optional_override(Some(&value), field)?
+                    }
                     _ => return Err(unknown_field(Kind::Chapter, field)),
                 }
             }

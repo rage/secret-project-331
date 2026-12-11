@@ -27,10 +27,16 @@ export const agentEntityChange = (page: Page, heading: string): Locator =>
     .getByTestId("agent-entity-change")
     .filter({ has: page.getByRole("heading", { name: heading }) })
 
-/** Opens the signed-in user's only changeset in the seeded course on the review page. */
-export async function openSeededAgentChangeset(page: Page): Promise<void> {
+/**
+ * Opens the signed-in user's only changeset in a course on the review page; by default in the
+ * course `seed_agent_changesets.rs` seeds.
+ */
+export async function openSeededAgentChangeset(
+  page: Page,
+  courseId = AGENT_CHANGESETS_COURSE_ID,
+): Promise<void> {
   await test.step("Open the AI agent changeset", async () => {
-    await page.goto(agentChangesetsCourseUrl("/other/agent-changesets"))
+    await page.goto(`http://project-331.local/manage/courses/${courseId}/other/agent-changesets`)
     await page.getByTestId("agent-changeset-link").first().click()
     await page.getByTestId("agent-changeset-review").waitFor()
   })

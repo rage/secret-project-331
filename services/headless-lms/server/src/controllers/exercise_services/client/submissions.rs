@@ -11,8 +11,8 @@ use super::*;
  * Gated on the caller being able to answer the exercise at all, so stored objects cannot be
  * accumulated past a deadline or a closed exam. The per-slide try limit is only checked across the
  * whole exercise here, because this route is bound to an exercise rather than a slide. Files for a
- * snapshot (`?for=snapshot`) skip the deadline, try-limit and chapter-lock checks, as the
- * snapshot route does.
+ * paste or backup (`?for=snapshot`) skip the deadline, try-limit and chapter-lock checks, as
+ * those routes do.
  */
 #[utoipa::path(
     post,
@@ -121,7 +121,7 @@ enum UploadFor {
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub(super) struct UploadQuery {
-    /// `snapshot` for files a `snapshots` request will name; absent means a submission's.
+    /// `snapshot` for files a `pastes` or `backups` request will name; absent means a submission's.
     #[param(inline)]
     r#for: Option<UploadFor>,
 }
@@ -281,43 +281,106 @@ pub(super) async fn submit_exercise(
     }))
 }
 
+/// Checks what both snapshot routes need: a course exercise the user once enrolled on, with its
+/// material and chapter open, and an answer for one of its client-capable tasks. No deadline, try
+/// limit or chapter lock, since a snapshot is never graded.
+async fn verify_client_snapshot(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+    answer: api::ExerciseSlideSubmission,
+) -> Result<
+    (
+        domain::exercise_services::answer_snapshots::SnapshotOwner,
+        domain::exercise_services::answer_snapshots::VerifiedSlideAnswer,
+    ),
+    ControllerError,
+> {
+    let exercise = models::exercises::get_by_id(conn, exercise_id).await?;
+    let Some(course_id) = exercise.course_id else {
+        return Err(controller_err!(
+            NotFound,
+            "This exercise belongs to an exam, which the client API does not serve".to_string()
+        ));
+    };
+    verify_was_enrolled(conn, user_id, course_id).await?;
+    authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id).await?;
+    let exercise_slide =
+        models::exercise_slides::get_exercise_slide(conn, answer.exercise_slide_id).await?;
+    let exercise_task =
+        models::exercise_tasks::get_exercise_task_by_id(conn, answer.exercise_task_id).await?;
+    verify_slide_and_task_belong(
+        exercise.id,
+        exercise_slide.id,
+        exercise_slide.exercise_id,
+        exercise_task.id,
+        exercise_task.exercise_slide_id,
+    )?;
+    let capable_slugs = native_client_capable_slugs(conn).await?;
+    verify_task_is_client_capable(
+        exercise_task.id,
+        &exercise_task.exercise_type,
+        &capable_slugs,
+    )?;
+    let verified = domain::exercise_services::answer_snapshots::verify_slide_answer(
+        conn,
+        exercise.id,
+        exercise_slide.id,
+        &[StudentExerciseTaskSubmission {
+            exercise_task_id: answer.exercise_task_id,
+            answer_kind: answer.answer_kind.map(model_answer_kind),
+            data_json: answer.data_json,
+            data_files: answer.data_files,
+        }],
+    )
+    .await?;
+    Ok((
+        domain::exercise_services::answer_snapshots::SnapshotOwner {
+            user_id,
+            course_id,
+            exercise_id: exercise.id,
+        },
+        verified,
+    ))
+}
+
 /**
- * POST /api/v0/exercise-services/client/exercises/:id/snapshots
+ * POST /api/v0/exercise-services/client/exercises/:id/pastes
  *
- * Stores an ungraded copy of an answer: a paste to share, or a backup kept before local changes are
- * discarded. A snapshot uses no try, awards no points and is never graded, so it is accepted after
- * the deadline and when out of tries. Its files come from this exercise's `files` endpoint,
- * uploaded with `?for=snapshot`.
+ * Stores an ungraded copy of an answer to share and returns the link to it, both in one
+ * transaction. Uses no try, so it is accepted after the deadline and when out of tries. Takes the
+ * submit body; its files are uploaded with `?for=snapshot`.
  */
 #[utoipa::path(
     post,
-    path = "/exercises/{id}/snapshots",
-    operation_id = "createClientAnswerSnapshot",
+    path = "/exercises/{id}/pastes",
+    operation_id = "createClientAnswerPaste",
     tag = "exercise-services-client",
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
         ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
     ),
-    request_body(content = api::NewAnswerSnapshot, description = "Why the snapshot is stored, the slide and task it is for, and the files it consists of"),
+    request_body(content = api::ExerciseSlideSubmission, description = "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both"),
     responses(
-        (status = 200, description = "The stored snapshot's id", body = api::AnswerSnapshotResult),
+        (status = 200, description = "The link to the paste", body = api::PasteResult),
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No exercise with the given id exists, the exercise belongs to an exam, or the referenced slide/task does not exist", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, no files are named, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "Too many pastes of this exercise by this user recently", body = crate::domain::error::ApiErrorResponse)
+        (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
-pub(super) async fn create_answer_snapshot(
+pub(super) async fn create_answer_paste(
     pool: web::Data<PgPool>,
     exercise_id: web::Path<Uuid>,
-    snapshot: web::Json<api::NewAnswerSnapshot>,
+    answer: web::Json<api::ExerciseSlideSubmission>,
     user: UserFromOAuthToken,
+    app_conf: web::Data<ApplicationConfiguration>,
     _client: SupportedClient,
-) -> ControllerResult<web::Json<api::AnswerSnapshotResult>> {
+) -> ControllerResult<web::Json<api::PasteResult>> {
     let mut conn = pool.acquire().await?;
     let token = authorize(
         &mut conn,
@@ -327,63 +390,70 @@ pub(super) async fn create_answer_snapshot(
     )
     .await
     .map_err(keyed_no_access)?;
-
-    let snapshot = snapshot.into_inner();
-    let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
-    let Some(course_id) = exercise.course_id else {
-        return Err(controller_err!(
-            NotFound,
-            "This exercise belongs to an exam, which the client API does not serve".to_string()
-        ));
-    };
-    verify_was_enrolled(&mut conn, user.id, course_id).await?;
-    authorize_access_to_exercise_chapter(&mut conn, user.id, course_id, exercise.chapter_id)
-        .await?;
-    let exercise_slide =
-        models::exercise_slides::get_exercise_slide(&mut conn, snapshot.exercise_slide_id).await?;
-    let exercise_task =
-        models::exercise_tasks::get_exercise_task_by_id(&mut conn, snapshot.exercise_task_id)
+    let (owner, verified) =
+        verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
+    let share =
+        domain::exercise_services::answer_snapshots::create_paste(&mut conn, owner, verified)
             .await?;
-    verify_slide_and_task_belong(
-        exercise.id,
-        exercise_slide.id,
-        exercise_slide.exercise_id,
-        exercise_task.id,
-        exercise_task.exercise_slide_id,
-    )?;
-    let capable_slugs = native_client_capable_slugs(&mut conn).await?;
-    verify_task_is_client_capable(
-        exercise_task.id,
-        &exercise_task.exercise_type,
-        &capable_slugs,
-    )?;
-
-    let stored = domain::exercise_services::answer_snapshots::store_snapshot(
-        &mut conn,
-        domain::exercise_services::answer_snapshots::SnapshotAnswer {
-            user_id: user.id,
-            course_id,
-            exercise_id: exercise.id,
-            exercise_slide_id: exercise_slide.id,
-            exercise_task_id: exercise_task.id,
-            purpose: model_snapshot_purpose(snapshot.purpose),
-            data_json: snapshot.data_json,
-            file_upload_ids: snapshot.data_files,
-        },
-    )
-    .await?;
-
-    token.authorized_ok(web::Json(api::AnswerSnapshotResult {
-        snapshot_id: stored.id,
+    token.authorized_ok(web::Json(api::PasteResult {
+        paste_url: domain::exercise_services::submission_sharing::shared_submission_url(
+            &app_conf, share.id,
+        ),
     }))
 }
 
-/// The client API's snapshot purpose as the models crate stores it.
-fn model_snapshot_purpose(purpose: api::SnapshotPurpose) -> SnapshotPurpose {
-    match purpose {
-        api::SnapshotPurpose::Paste => SnapshotPurpose::Paste,
-        api::SnapshotPurpose::Backup => SnapshotPurpose::Backup,
-    }
+/**
+ * POST /api/v0/exercise-services/client/exercises/:id/backups
+ *
+ * Stores an ungraded copy of an answer before the client discards local changes. Only the newest
+ * few backups per user and exercise are kept, a number the host sets; storing another deletes the
+ * oldest. Accepted after the deadline and when out of tries, like a paste.
+ */
+#[utoipa::path(
+    post,
+    path = "/exercises/{id}/backups",
+    operation_id = "createClientAnswerBackup",
+    tag = "exercise-services-client",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = Uuid, Path, description = "Exercise id"),
+        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+    ),
+    request_body(content = api::ExerciseSlideSubmission, description = "The slide and task the answer is for, and the answer: its JSON, the ids of the files it consists of, or both"),
+    responses(
+        (status = 200, description = "The stored backup's id", body = api::AnswerBackupResult),
+        (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No exercise with the given id exists, the exercise belongs to an exam, or the referenced slide/task does not exist", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = "The user never enrolled on this exercise's course (message_key `not_enrolled`), the referenced slide/task belongs to another exercise, the task's exercise service cannot be served to this client, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
+    )
+)]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
+pub(super) async fn create_answer_backup(
+    pool: web::Data<PgPool>,
+    exercise_id: web::Path<Uuid>,
+    answer: web::Json<api::ExerciseSlideSubmission>,
+    user: UserFromOAuthToken,
+    _client: SupportedClient,
+) -> ControllerResult<web::Json<api::AnswerBackupResult>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize(
+        &mut conn,
+        Act::View,
+        Some(user.id),
+        Res::Exercise(*exercise_id),
+    )
+    .await
+    .map_err(keyed_no_access)?;
+    let (owner, verified) =
+        verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
+    let stored =
+        domain::exercise_services::answer_snapshots::store_backup(&mut conn, owner, verified)
+            .await?;
+    token.authorized_ok(web::Json(api::AnswerBackupResult {
+        backup_id: stored.id,
+    }))
 }
 
 /**
@@ -778,8 +848,8 @@ pub(super) fn submission_files_response(
 /**
  * POST /api/v0/exercise-services/client/submissions/:id/share
  *
- * Mints a shareable link to an existing submission or paste of the current user and returns
- * its URL. A paste is a share of a `paste` snapshot.
+ * Mints a shareable link to an existing graded submission of the current user and returns its URL.
+ * A paste gets its link when it is made, from `exercises/{id}/pastes`.
  */
 #[utoipa::path(
     post,
@@ -788,16 +858,15 @@ pub(super) fn submission_files_response(
     tag = "exercise-services-client",
     security(("bearer_auth" = [])),
     params(
-        ("id" = Uuid, Path, description = "Exercise-slide-submission or paste snapshot id"),
+        ("id" = Uuid, Path, description = "Exercise-slide-submission id"),
         ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
     ),
     responses(
-        (status = 200, description = "The shareable URL for the submission or paste", body = api::PasteResult),
+        (status = 200, description = "The shareable URL for the submission", body = api::PasteResult),
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
-        (status = 403, description = "Cannot share another user's submission (message_key `no_access`)", body = crate::domain::error::ApiErrorResponse),
-        (status = 404, description = "No submission with the given id exists, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The id is a backup, which cannot be shared (message_key `backup_not_shareable`)", body = crate::domain::error::ApiErrorResponse),
-        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse)
+        (status = 404, description = "The current user has no submission with the given id, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
+        (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = "The user has created too many share links recently (`share_rate_limited`), with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(submission_id = ?submission_id))]
@@ -809,50 +878,17 @@ pub(super) async fn share_submission(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::PasteResult>> {
     let mut conn = pool.acquire().await?;
-    let share = if let Some(snapshot) =
-        models::exercise_answer_snapshots::try_get_by_id(&mut conn, *submission_id).await?
-    {
-        verify_submission_owner(
-            snapshot.user_id,
-            user.id,
-            "Cannot share another user's submission".to_string(),
-        )?;
-        // Backups are pruned past the cap, which would break their links, and are not rate limited.
-        if snapshot.purpose != SnapshotPurpose::Paste {
-            return Err(controller_err!(
-                BadRequest,
-                "Only a paste can be shared, not a backup.".to_string()
-            )
-            .with_message_key(MessageKey::BackupNotShareable));
-        }
-        domain::exercise_services::submission_sharing::share_snapshot(
-            &mut conn,
-            snapshot.id,
-            user.id,
-        )
-        .await?
-    } else {
-        let slide_submission =
-            models::exercise_slide_submissions::get_by_id(&mut conn, *submission_id).await?;
-        verify_submission_owner(
-            slide_submission.user_id,
-            user.id,
-            "Cannot share another user's submission".to_string(),
-        )?;
-        verify_not_exam_submission(&slide_submission)?;
-        domain::exercise_services::submission_sharing::share_submission(
-            &mut conn,
-            *submission_id,
-            user.id,
-        )
-        .await?
-    };
+    // `share_submission` refuses any submission that is not the caller's own.
     let token = skip_authorize();
-    let paste_url = format!(
-        "{}/shared-submissions/{}",
-        app_conf.base_url.trim_end_matches('/'),
-        share.id
-    );
+    let share = domain::exercise_services::submission_sharing::share_submission(
+        &mut conn,
+        *submission_id,
+        None,
+        user.id,
+    )
+    .await?;
+    let paste_url =
+        domain::exercise_services::submission_sharing::shared_submission_url(&app_conf, share.id);
 
     token.authorized_ok(web::Json(api::PasteResult { paste_url }))
 }

@@ -1,9 +1,7 @@
 //! The two credit registration worker processes. They share a bootstrap and differ only in the
 //! phases `worker_loop::run` picks for their process.
 
-use sqlx::postgres::PgPoolOptions;
-
-use crate::config::program_config::ProgramConfig;
+use crate::config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig};
 use crate::setup_tracing;
 use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_credit_registration::{WorkerProcess, worker_loop};
@@ -43,8 +41,8 @@ async fn run(
     // Fails at boot without credentials, so a misconfigured deploy is loud instead of silently idle.
     let app_configuration = ApplicationConfiguration::try_from_env()?;
     // Every phase loop and its heartbeat keeper may hold a connection at once.
-    let db_pool = PgPoolOptions::new()
-        .max_connections(20)
+    let db_pool = DatabasePoolConfig::WORKER
+        .with_max_connections(20)
         .connect(&db_url)
         .await?;
 

@@ -10,7 +10,7 @@ license.workspace = true
 # Date and time library
 chrono = { version = "0.4.45", features = ["serde"] }
 # An extensible, strongly-typed implementation of OAuth2
-oauth2 = "5.0.0"
+oauth2.workspace = true
 # A generic serialization/deserialization framework
 serde = { version = "1.0.229", features = ["derive"] }
 # A JSON serialization file format

@@ -12,3 +12,22 @@ export const sectionHeadingCss = css`
 export const sectionCss = css`
   margin-top: var(--space-5);
 `
+
+/**
+ * A text link. The shared `Link` needs next/link, which this service does not have, so links are
+ * plain anchors in its look.
+ */
+export const linkCss = css`
+  color: var(--link-fg);
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    color: var(--link-fg-hover);
+  }
+
+  &:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
+  }
+`

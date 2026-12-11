@@ -108,12 +108,13 @@ const CompletionRegistrationPage: React.FC<{ courseModuleId: string }> = ({ cour
                   },
                 ]}
                 statusBeforeRegistration={data.status_before_registration}
+                registrationStartsAt={data.registration_starts_at}
                 certificate={certificate}
               />
             </div>
           )
         }
-        // A completion from before the push path keeps the old page.
+        // A completion from before the push path keeps the old page until it is taken over.
         return (
           <RegisterCompletion
             email={data.email}

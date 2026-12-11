@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ph.id,\n  p.id AS page_id\nFROM pages p\n  CROSS JOIN LATERAL (\n    SELECT latest.id\n    FROM page_history latest\n    WHERE latest.page_id = p.id\n      AND latest.deleted_at IS NULL\n    ORDER BY latest.created_at DESC,\n      latest.id DESC\n    LIMIT 1\n  ) ph\nWHERE p.course_id = ANY($1)\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "page_history",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "page_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "pages",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "3772c89c8598f3c3623dc447f945eceb35b55dd613c0b8bb5e2d821fbef72bcf"
+}

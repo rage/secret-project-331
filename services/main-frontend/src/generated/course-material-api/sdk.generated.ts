@@ -59,6 +59,8 @@ import type {
   GetCourseMaterialCourseData,
   GetCourseMaterialCourseInstancesData,
   GetCourseMaterialCourseInstancesResponses,
+  GetCourseMaterialCourseMetadataData,
+  GetCourseMaterialCourseMetadataResponses,
   GetCourseMaterialCourseModuleCompletionsForUserData,
   GetCourseMaterialCourseModuleCompletionsForUserResponses,
   GetCourseMaterialCourseModulePointsBreakdownData,
@@ -138,6 +140,9 @@ import type {
   LockCourseMaterialChapterResponses,
   NewChatbotConversationData,
   NewChatbotConversationResponses,
+  PostAnswerPasteData,
+  PostAnswerPasteErrors,
+  PostAnswerPasteResponses,
   PostCourseMaterialCourseEditProposalData,
   PostCourseMaterialCourseEditProposalResponses,
   PostCourseMaterialProposedEditsData,
@@ -156,6 +161,9 @@ import type {
   PostStartPeerOrSelfReviewResponses,
   PostSubmissionData,
   PostSubmissionResponses,
+  PostSubmissionShareData,
+  PostSubmissionShareErrors,
+  PostSubmissionShareResponses,
   ResetExamProgressData,
   ResetExamProgressResponses,
   SaveCourseMaterialCourseSettingsData,
@@ -203,6 +211,7 @@ import {
   zGetCourseMaterialChaptersResponse,
   zGetCourseMaterialCountryFromIpResponse,
   zGetCourseMaterialCourseInstancesResponse,
+  zGetCourseMaterialCourseMetadataResponse,
   zGetCourseMaterialCourseModuleCompletionsForUserResponse,
   zGetCourseMaterialCourseModulePointsBreakdownResponse,
   zGetCourseMaterialCoursePageByPathResponse,
@@ -243,6 +252,7 @@ import {
   zGetDefaultChatbotConfigurationForCourseResponse,
   zLockCourseMaterialChapterResponse,
   zNewChatbotConversationResponse,
+  zPostAnswerPasteResponse,
   zPostCourseMaterialCourseEditProposalResponse,
   zPostCourseMaterialResearchConsentFormAnswerResponse,
   zPostCourseMaterialStudentCountryResponse,
@@ -251,6 +261,7 @@ import {
   zPostPeerOrSelfReviewSubmissionResponse,
   zPostStartPeerOrSelfReviewResponse,
   zPostSubmissionResponse,
+  zPostSubmissionShareResponse,
   zSaveCourseMaterialCourseSettingsResponse,
   zSearchPagesWithPhraseResponse,
   zSearchPagesWithWordsResponse,
@@ -340,9 +351,11 @@ export const getCourseMaterialChapterPagesWithExercises = <ThrowOnError extends 
  * Completes a chapter for the authenticated user (marks it as done).
  *
  * Validates that:
- * - Course has chapter_locking_enabled
+ * - Course has chapter_locking_enabled and opens chapters by marking them done, not by points
  * - Chapter is currently unlocked (student can work on it)
  * - All previous chapters in the same module are completed (sequential completion)
+ * - The user has the share of the chapter's points the course requires, if any (403 with
+ * `chapter_points_requirement_not_met` otherwise)
  * - Moves all exercises to manual review
  * - Unlocks next chapters for the user
  * *
@@ -365,7 +378,8 @@ export const lockCourseMaterialChapter = <ThrowOnError extends boolean = true>(
 /**
  * GET `/api/v0/course-material/chapters/:chapter_id/lock-preview` - Preview lock chapter
  *
- * Returns information about unreturned exercises in the chapter before locking.
+ * Returns information about unreturned exercises in the chapter before locking, and the user's
+ * points against the chapter's points requirement.
  * *
  */
 export const getCourseMaterialChapterLockPreview = <ThrowOnError extends boolean = true>(
@@ -1091,6 +1105,27 @@ export const getCourseMaterialLanguageVersionNavigationInfos = <
   })
 
 /**
+ * GET `/api/v0/course-material/courses/:course_id/metadata` - Get the course's search-engine metadata.
+ *
+ * Open to anyone who can view the course material, guests included.
+ */
+export const getCourseMaterialCourseMetadata = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseMaterialCourseMetadataData, ThrowOnError>,
+): RequestResult<GetCourseMaterialCourseMetadataResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseMaterialCourseMetadataResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseMaterialCourseMetadataResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/courses/{course_id}/metadata",
+    ...options,
+  })
+
+/**
  * GET `/api/v0/course-material/courses/:course_id/pages` - Returns a list of public pages on a course.
  *
  * Since anyone can access this endpoint, any unlisted pages are omited from these results.
@@ -1659,6 +1694,33 @@ export const postFlagAnswerInPeerReview = <ThrowOnError extends boolean = true>(
   })
 
 /**
+ * POST `/api/v0/course-material/exercises/:exercise_id/pastes` - Stores the student's answer to a
+ * slide as an ungraded paste and returns a link to share it.
+ *
+ * Takes the same body as a submit, and checks its answers the same way, but uses no try, awards no
+ * points and is accepted after the deadline. The paste and its link are created together. Opening
+ * the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
+ */
+export const postAnswerPaste = <ThrowOnError extends boolean = true>(
+  options: Options<PostAnswerPasteData, ThrowOnError>,
+): RequestResult<PostAnswerPasteResponses, PostAnswerPasteErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostAnswerPasteResponses,
+    PostAnswerPasteErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zPostAnswerPasteResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/exercises/{exercise_id}/pastes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * * POST `/api/v0/course-material/exercises/:exercise_id/peer-or-self-reviews - Post a peer review or a self review for an
  * * exercise submission.
  */
@@ -1760,6 +1822,28 @@ export const postSubmission = <ThrowOnError extends boolean = true>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * POST `/api/v0/course-material/exercises/:exercise_id/submissions/:exercise_slide_submission_id/share`
+ * - Creates a link to share one of the student's graded submissions of the exercise.
+ *
+ * The course-material counterpart of the exercise-services client's share endpoint: nothing is
+ * copied, and the link shows the submission with its grading.
+ */
+export const postSubmissionShare = <ThrowOnError extends boolean = true>(
+  options: Options<PostSubmissionShareData, ThrowOnError>,
+): RequestResult<PostSubmissionShareResponses, PostSubmissionShareErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostSubmissionShareResponses,
+    PostSubmissionShareErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zPostSubmissionShareResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/exercises/{exercise_id}/submissions/{exercise_slide_submission_id}/share",
+    ...options,
   })
 
 /**

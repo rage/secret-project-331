@@ -82,6 +82,7 @@ pub struct MockCompletionSeed {
     grade: Option<String>,
     tier: Option<i32>,
     eligible_for_ects: Option<bool>,
+    taken_over_at: Option<DateTime<Utc>>,
     #[serde(default)]
     registrations: Vec<DelegatedCompletionRegistration>,
 }
@@ -268,6 +269,7 @@ async fn seed_completions(
             grade: seed.grade,
             tier: seed.tier,
             eligible_for_ects: seed.eligible_for_ects,
+            taken_over_at: seed.taken_over_at,
             registrations: seed.registrations,
         };
         state

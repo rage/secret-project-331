@@ -24,6 +24,7 @@ import { Button, Link, QueryResult } from "@/shared-module/components"
 import { settingsCardCss } from "@/styles/sharedStyles"
 
 import OAuthGrantsSection from "./OAuthGrantsSection"
+import SharedLinksSection from "./SharedLinksSection"
 
 // Linked to from tmc.mooc.fi's account deletion page.
 const DELETE_ACCOUNT_SECTION_ID = "delete-account"
@@ -297,6 +298,8 @@ const PermissionsSettingsPage: React.FC = () => {
       </div>
 
       <OAuthGrantsSection />
+
+      <SharedLinksSection />
 
       {isDeleteAccountSectionShown && (
         <div

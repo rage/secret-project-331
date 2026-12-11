@@ -24,6 +24,7 @@ import {
   sectionsCss,
   subheadingCss,
 } from "@/components/credit-registration/styles"
+import { useIsBefore } from "@/components/credit-registration/useIsBefore"
 import {
   getMyCreditRegistrationForCourseModuleOptions,
   getMyEnrolmentRouteOptions,
@@ -46,6 +47,8 @@ export interface CreditRegistrationStatusProps {
   courses: readonly [CreditCourse, ...CreditCourse[]]
   /** What the student is told while the completion has no registration yet. */
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
+  /** While a taken-over completion waits for the pipeline to start on it, when it will. */
+  registrationStartsAt?: string | null | undefined
   /** Set when a certificate could serve instead, which asks the detour questions first. */
   certificate: CertificateOffer | null
   /** Shown in the title band when the page signed the student in on their behalf. */
@@ -57,6 +60,15 @@ const MOVING_REFETCH_INTERVAL_MS = 10_000
 const WAITING_FOR_SISU_REFETCH_INTERVAL_MS = 60_000
 /** A waiting row changes only once a check finds the enrolment; a minute is soon enough. */
 const WAITING_FOR_ENROLMENT_REFETCH_INTERVAL_MS = 60_000
+
+/** Whether the pipeline is about to create the registration, rather than days from now or never. */
+const useIsRegistrationComingSoon = ({
+  statusBeforeRegistration,
+  registrationStartsAt,
+}: Pick<CreditRegistrationStatusProps, "statusBeforeRegistration" | "registrationStartsAt">) => {
+  const isBeforeStart = useIsBefore(registrationStartsAt)
+  return statusBeforeRegistration !== "not_registering" && !isBeforeStart
+}
 
 /** How often one registration needs polling; `registration` is `null` before it is created. */
 const registrationRefetchInterval = (
@@ -106,7 +118,10 @@ const ModuleStatus: React.FC<CreditRegistrationStatusProps & { courseModuleId: s
   courses: [course],
   ...props
 }) => {
-  const isRegistrationComing = statusBeforeRegistration !== "not_registering"
+  const isRegistrationComing = useIsRegistrationComingSoon({
+    statusBeforeRegistration,
+    registrationStartsAt: props.registrationStartsAt,
+  })
   const path = { course_module_id: courseModuleId }
   const query = useQuery({
     ...getMyCreditRegistrationForCourseModuleOptions({ path }),
@@ -159,7 +174,10 @@ const MoocfiStatus: React.FC<CreditRegistrationStatusProps & { moocfiCompletionI
   courses,
   ...props
 }) => {
-  const isRegistrationComing = statusBeforeRegistration !== "not_registering"
+  const isRegistrationComing = useIsRegistrationComingSoon({
+    statusBeforeRegistration,
+    registrationStartsAt: props.registrationStartsAt,
+  })
   const query = useQuery({
     ...getMyMoocfiCompletionRegistrationOptions({
       path: { moocfi_completion_id: moocfiCompletionId },

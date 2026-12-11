@@ -1,11 +1,11 @@
 import React from "react"
 
-import type { UploadResultMessage } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import type { BrowserTestOutcome, SendGateStatus } from "@/util/sendGate"
-import type { ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
+import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
 import AnswerBrowserExercise from "./AnswerBrowserExercise"
 import AnswerEditorExercise from "./AnswerEditorExercise"
+import type { PasteHelpProps } from "./PasteHelp"
 
 interface Props {
   publicSpec: PublicSpec
@@ -15,11 +15,13 @@ interface Props {
   startingFiles: ExerciseFile[] | null
   onFilesChange: (files: ExerciseFile[]) => void
   sendGate: SendGateStatus
+  isSubmitAvailable: boolean
   onTestRunFinished: (files: ExerciseFile[], outcome: BrowserTestOutcome) => void
   onAllowSendingAnyway: (files: ExerciseFile[]) => void
+  onActivityChange: (activity: AnswerActivity | null) => void
   focusFirstInvalidRequest: number
-  sendFileUploadMessage: (file: File) => void
-  fileUploadResponse: UploadResultMessage | null
+  /** Null when the host cannot make pastes. */
+  pasteHelp: PasteHelpProps | null
 }
 
 const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
@@ -28,11 +30,12 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
   startingFiles,
   onFilesChange,
   sendGate,
+  isSubmitAvailable,
   onTestRunFinished,
   onAllowSendingAnyway,
+  onActivityChange,
   focusFirstInvalidRequest,
-  sendFileUploadMessage,
-  fileUploadResponse,
+  pasteHelp,
 }) => {
   if (publicSpec.type === "browser") {
     return (
@@ -42,19 +45,16 @@ const AnswerExercise: React.FC<React.PropsWithChildren<Props>> = ({
         startingFiles={startingFiles}
         onFilesChange={onFilesChange}
         sendGate={sendGate}
+        isSubmitAvailable={isSubmitAvailable}
         onTestRunFinished={onTestRunFinished}
         onAllowSendingAnyway={onAllowSendingAnyway}
+        onActivityChange={onActivityChange}
         focusTestButtonRequest={focusFirstInvalidRequest}
+        pasteHelp={pasteHelp}
       />
     )
   }
-  return (
-    <AnswerEditorExercise
-      publicSpec={publicSpec}
-      sendFileUploadMessage={sendFileUploadMessage}
-      fileUploadResponse={fileUploadResponse}
-    />
-  )
+  return <AnswerEditorExercise />
 }
 
 export default AnswerExercise

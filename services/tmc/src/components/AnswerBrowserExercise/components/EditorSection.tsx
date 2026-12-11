@@ -39,16 +39,29 @@ const estimateHeight = (contents: string, widthPx?: number) => {
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
 
+/** The Tab hint only helps with a keyboard, which a touch device usually lacks. */
+const tabHintCss = css`
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
+`
+
 interface EditorSectionProps {
   filepath: string
   contents: string
   onContentsChange: (contents: string) => void
+  /** Called once the editor has loaded and can be typed in. */
+  onReady: () => void
+  /** Changes when the editor should take focus. */
+  focusRequest: number
 }
 
 export const EditorSection: React.FC<EditorSectionProps> = ({
   filepath,
   contents,
   onContentsChange,
+  onReady,
+  focusRequest,
 }) => {
   const { t } = useTranslation()
   const hintId = useId()
@@ -104,6 +117,12 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
     }
   }, [contents])
 
+  useEffect(() => {
+    if (focusRequest !== 0) {
+      editorRef.current?.focus()
+    }
+  }, [focusRequest])
+
   const onMount: OnMount = (editor) => {
     editorRef.current = editor
     replaceContents(editor, contentsRef.current)
@@ -115,6 +134,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
     const input = editor.getDomNode()?.querySelector("textarea, [role='textbox']")
     // oxlint-disable-next-line i18next/no-literal-string -- attribute name
     input?.setAttribute("aria-describedby", hintId)
+    onReady()
   }
 
   return (
@@ -143,7 +163,7 @@ export const EditorSection: React.FC<EditorSectionProps> = ({
           options={options}
         />
       </div>
-      <p id={hintId} className={hintCss}>
+      <p id={hintId} className={cx(hintCss, tabHintCss)}>
         {isMac ? t("editor-tab-hint-mac") : t("editor-tab-hint")}
       </p>
     </div>

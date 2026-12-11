@@ -1256,7 +1256,7 @@ pub async fn reset_exercises_for_selected_users(
     let mut successful_resets = Vec::new();
     let mut tx = conn.begin().await?;
     for (user_id, exercise_ids) in users_and_exercises {
-        crate::exercise_slide_submission_shares::revoke_snapshot_shares_for_reset(
+        crate::exercise_answer_snapshots::delete_for_reset(
             &mut tx,
             *user_id,
             course_id,
@@ -1721,6 +1721,58 @@ WHERE id = $1
     Ok(())
 }
 
+/// What the rules for opening chapters by points need to know of an exercise.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExerciseUnlockFacts {
+    pub name: String,
+    pub score_maximum: i32,
+    pub teacher_reviews_answer_after_locking: bool,
+}
+
+impl From<&crate::pages::CmsPageExercise> for ExerciseUnlockFacts {
+    fn from(exercise: &crate::pages::CmsPageExercise) -> Self {
+        Self {
+            name: exercise.name.clone(),
+            score_maximum: exercise.score_maximum,
+            teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
+        }
+    }
+}
+
+/// The [`ExerciseUnlockFacts`] of the course's saved exercises, by id.
+pub async fn get_unlock_facts_by_course_id(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<HashMap<Uuid, ExerciseUnlockFacts>> {
+    let rows = sqlx::query!(
+        "
+SELECT id,
+  name,
+  score_maximum,
+  teacher_reviews_answer_after_locking
+FROM exercises
+WHERE course_id = $1
+  AND deleted_at IS NULL
+        ",
+        course_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            (
+                row.id,
+                ExerciseUnlockFacts {
+                    name: row.name,
+                    score_maximum: row.score_maximum,
+                    teacher_reviews_answer_after_locking: row.teacher_reviews_answer_after_locking,
+                },
+            )
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -1888,6 +1940,8 @@ mod test {
                 deadline: Some(chapter_deadline),
                 opens_at: chapter.opens_at,
                 course_module_id: Some(chapter.course_module_id),
+                unlock_points_percentage_override: None,
+                completion_points_percentage_override: None,
             },
             user_id,
         )

@@ -727,6 +727,17 @@ impl From<ModelError> for ControllerError {
                 backtrace,
                 span_trace,
             ),
+            ModelErrorType::ChapterUnlockRefused(refusal) => {
+                let message_key = MessageKey::from(refusal.clone());
+                Self::new_with_traces(
+                    ControllerErrorType::BadRequest,
+                    err.message().to_string(),
+                    Some(err.into()),
+                    backtrace,
+                    span_trace,
+                )
+                .with_message_key(message_key)
+            }
             ModelErrorType::ForeignKeyViolation { constraint, table } => {
                 let db_constraint = constraint.to_owned();
                 let db_table = table.to_owned();
@@ -1309,6 +1320,32 @@ mod tests {
     }
 
     #[test]
+    fn test_chapter_unlock_refusal_keeps_the_message_and_lists_what_to_change() {
+        let conflict = headless_lms_models::courses::ChapterUnlockConflict {
+            exercise_id: Uuid::nil(),
+            exercise_name: "Teacher Reviewed Exercise".to_string(),
+            chapter_number: 2,
+            chapter_name: "Loops".to_string(),
+        };
+        let model_error: ModelError =
+            headless_lms_models::library::chapter_unlocking::ChapterUnlockRefusal::OpenByPointsWithReviewedExercises(vec![conflict]).into();
+        let message = model_error.message().to_string();
+        let response = ControllerError::from(model_error).error_response();
+        assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        let bytes = actix_web::body::to_bytes(response.into_body())
+            .now_or_never()
+            .expect("response should resolve immediately")
+            .expect("body bytes");
+        let value: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+
+        let exercises = &value["message_key"]["chapters_open_by_points_with_teacher_reviewed_exercises"]
+            ["exercises"];
+        assert_eq!(value["message"], message);
+        assert_eq!(exercises[0]["exercise_name"], "Teacher Reviewed Exercise");
+        assert_eq!(exercises[0]["chapter_number"], 2);
+    }
+
+    #[test]
     fn test_chapter_locking_uses_dedicated_message_keys_and_403() {
         for (reason, key) in [
             (MessageKey::ChapterNotOpenYet, "chapter_not_open_yet"),
@@ -1319,6 +1356,10 @@ mod tests {
             (
                 MessageKey::ChapterCompletedAndLocked,
                 "chapter_completed_and_locked",
+            ),
+            (
+                MessageKey::ChapterPointsRequirementNotMet,
+                "chapter_points_requirement_not_met",
             ),
             (MessageKey::ExerciseLocked, "exercise_locked"),
         ] {

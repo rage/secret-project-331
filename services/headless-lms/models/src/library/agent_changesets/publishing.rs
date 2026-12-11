@@ -588,12 +588,13 @@ struct PublishContext<'a, S, F> {
     fetch_service_info: &'a F,
 }
 
-/// Writes the staged entities in an order where nothing points at what doesn't exist yet, records
-/// their history and returns the redirects created from changed page paths.
-async fn write_staged<S, F>(
+/// The entity writes of [`write_staged`], whose effect on when chapters open it checks once they
+/// are all done.
+async fn write_entities<S, F>(
     conn: &mut PgConnection,
     context: &PublishContext<'_, S, F>,
-    writes: StagedWrites<'_>,
+    writes: &StagedWrites<'_>,
+    authors: &Authors,
 ) -> Result<Vec<CreatedRedirect>, WriteStop>
 where
     S: SpecFetcher,
@@ -607,13 +608,6 @@ where
         spec_fetcher,
         fetch_service_info,
     } = *context;
-    let authors = Authors {
-        user_id: changeset.user_id,
-        call_ids: agent_changeset_calls::get_latest_by_entity(conn, changeset.id).await?,
-    };
-    // Staged entities may swap numbers, paths and citation keys, which are unique only once all
-    // are written and deleted, and new chapters point at front pages written after them.
-    crate::courses::defer_structure_constraints(conn).await?;
 
     for module in &writes.modules {
         let author = authors.of(EntityKey::new(ContentEntityType::Module, module.id))?;
@@ -693,8 +687,49 @@ where
         authors.record_saved(conn, *config).await?;
     }
 
-    move_block_references(conn, changeset.course_id, &writes).await?;
-    delete_removed(conn, &writes, &authors).await?;
+    // The page saves skip this check: a page saved before the settings would be checked against
+    // the course's old ones.
+    let reviewed: Vec<Uuid> = writes
+        .pages
+        .iter()
+        .flat_map(|(page, _)| pages::reviewed_exercise_ids(&page.exercises))
+        .collect();
+    crate::library::chapter_unlocking::refuse_reviewed_exercises_in_points_chapters(
+        conn, course.id, &reviewed,
+    )
+    .await?;
+    move_block_references(conn, changeset.course_id, writes).await?;
+    delete_removed(conn, writes, authors).await?;
+    Ok(redirects)
+}
+
+/// Writes the staged entities in an order where nothing points at what doesn't exist yet, records
+/// their history and returns the redirects created from changed page paths.
+async fn write_staged<S, F>(
+    conn: &mut PgConnection,
+    context: &PublishContext<'_, S, F>,
+    writes: StagedWrites<'_>,
+) -> Result<Vec<CreatedRedirect>, WriteStop>
+where
+    S: SpecFetcher,
+    F: Fn(Url) -> BoxFuture<'static, ModelResult<ExerciseServiceInfoApi>>,
+{
+    let PublishContext {
+        changeset, course, ..
+    } = *context;
+    let authors = Authors {
+        user_id: changeset.user_id,
+        call_ids: agent_changeset_calls::get_latest_by_entity(conn, changeset.id).await?,
+    };
+    // Staged entities may swap numbers, paths and citation keys, which are unique only once all
+    // are written and deleted, and new chapters point at front pages written after them.
+    crate::courses::defer_structure_constraints(conn).await?;
+    let redirects = crate::library::chapter_unlocking::with_unlock_settings_change(
+        conn,
+        course.id,
+        async |conn: &mut PgConnection| write_entities(conn, context, &writes, &authors).await,
+    )
+    .await?;
     // Pairing is checked when staged, but a discard, revert or another editor's publish can give
     // the course its version of the page since.
     for (page, _) in writes.pages.iter().filter(|(_, live)| live.is_none()) {
@@ -780,7 +815,7 @@ async fn delete_removed(
         let author = authors.of(chapter.key())?;
         saved(
             || Some(chapter.entity_ref()),
-            crate::chapters::delete_chapter(conn, chapter.entity_id, author).await,
+            crate::chapters::delete_chapter_unchecked(conn, chapter.entity_id, author).await,
         )?;
     }
     for page in writes.deleted(ContentEntityType::Page) {
@@ -789,7 +824,7 @@ async fn delete_removed(
             let author = authors.of(page.key())?;
             saved(
                 || Some(page.entity_ref()),
-                pages::delete_page_and_exercises(conn, page.entity_id, author).await,
+                pages::delete_page_and_exercises_unchecked(conn, page.entity_id, author).await,
             )?;
         }
     }

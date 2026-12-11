@@ -13,6 +13,7 @@ import {
 } from "@/generated/api/sdk.generated"
 import type { MyCreditRegistration } from "@/generated/api/types.generated"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 
 import {
   type CreditRegistrationSubject,
@@ -46,8 +47,8 @@ export const invalidateRegistrationViews = async (
       : null,
     queryClient.invalidateQueries({
       predicate: (query) => {
-        const id = (query.queryKey[0] as { _id?: string } | undefined)?._id
-        return id !== undefined && PER_SUBJECT_REGISTRATION_QUERY_IDS.has(id)
+        const id = generatedQueryId(query)
+        return typeof id === "string" && PER_SUBJECT_REGISTRATION_QUERY_IDS.has(id)
       },
     }),
   ])

@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { pageTitleCss } from "@/components/credit-registration/styles"
+import useStudentNumbers, { useCanSeeStudentNumbers } from "@/hooks/useStudentNumbers"
 import OnlyRenderIfPermissions from "@/shared-module/common/components/OnlyRenderIfPermissions"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
@@ -16,7 +17,7 @@ import withSuspenseBoundary from "@/shared-module/common/utils/withSuspenseBound
 import { Button, ErrorNotice, TextField } from "@/shared-module/components"
 
 import SearchUsersResults from "./SearchUsersResults"
-import { deriveSearchUsersState } from "./searchUsersState"
+import { deriveSearchUsersState, resultRows } from "./searchUsersState"
 import SearchUsersStatus from "./SearchUsersStatus"
 import useSearchUsersLiveRegion from "./useSearchUsersLiveRegion"
 import useSearchUsersQueries, { isSearchTermTooShort } from "./useSearchUsersQueries"
@@ -79,6 +80,14 @@ const SearchUsersPage: React.FC = () => {
   const hasActiveSearch = searchQuery !== ""
   const isTooShort = isSearchTermTooShort(searchQuery)
   const liveRegionMessage = useSearchUsersLiveRegion({ searchQuery, isTooShort, state })
+  // Asked once both searches have answered, rather than again as each one adds rows.
+  const hasSettledRows = state.previous !== null || state.resultCount !== null
+  const studentNumberLookup = useStudentNumbers(
+    hasSettledRows
+      ? resultRows(state).flatMap((row) => (row.kind === "user" ? [row.user.user_id] : []))
+      : [],
+  )
+  const canSeeStudentNumbers = useCanSeeStudentNumbers()
 
   return (
     <OnlyRenderIfPermissions
@@ -93,7 +102,11 @@ const SearchUsersPage: React.FC = () => {
           name="search"
           control={control}
           label={t("search-users-field-label")}
-          description={t("search-users-field-description")}
+          description={
+            canSeeStudentNumbers
+              ? t("search-users-field-description-with-student-number")
+              : t("search-users-field-description")
+          }
           isDescriptionHidden
           className={fieldCss}
         />
@@ -116,6 +129,8 @@ const SearchUsersPage: React.FC = () => {
           isTooShort={isTooShort}
           onRetryExact={() => void exactQuery.refetch()}
           onRetryFuzzy={() => void fuzzyQuery.refetch()}
+          studentNumbers={studentNumberLookup.studentNumbers}
+          onRetryStudentNumbers={studentNumberLookup.hasFailed ? studentNumberLookup.retry : null}
         />
       )}
     </OnlyRenderIfPermissions>

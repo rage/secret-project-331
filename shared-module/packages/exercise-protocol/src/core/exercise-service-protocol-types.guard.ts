@@ -2,7 +2,7 @@
  * Generated type guards for "exercise-service-protocol-types.ts".
  * WARNING: Do not manually change this file.
  */
-import type { MessageFromIframe, CurrentStateMessage, HeightChangedMessage, OpenLinkMessage, DownloadFileMessage, FileUploadMessage, FileUploadResultEntry, RequestRepositoryExercisesMessage, RequestIframeReloadMessage, OpenDialogMessage, MessageToIframe, SetLanguageMessage, SetStateMessage, UploadResultMessage, RepositoryExercisesMessage, TestResultsMessage, DialogResponseMessage, FocusFirstInvalidMessage, UserInformation, UserVariablesMap, AnswerFileRef, AnswerExerciseIframeState, ViewSubmissionIframeState, ExerciseEditorIframeState, CustomViewIframeState, ExerciseIframeState, ExtendedIframeState, IframeViewType, NonGenericGradingRequest, NonGenericGradingResult } from "./exercise-service-protocol-types";
+import type { MessageFromIframe, CurrentStateMessage, HeightChangedMessage, OpenLinkMessage, DownloadFileMessage, FileUploadMessage, FileUploadResultEntry, RequestRepositoryExercisesMessage, RequestIframeReloadMessage, OpenDialogMessage, CreatePasteMessage, RemovePasteMessage, MessageToIframe, SetLanguageMessage, SetStateMessage, UploadResultMessage, RepositoryExercisesMessage, TestResultsMessage, DialogResponseMessage, PasteResultMessage, RemovePasteResultMessage, FocusFirstInvalidMessage, UserInformation, UserVariablesMap, AnswerFileRef, AnswerExerciseIframeState, ViewSubmissionIframeState, ExerciseEditorIframeState, CustomViewIframeState, ExerciseIframeState, ExtendedIframeState, IframeViewType, NonGenericGradingRequest, NonGenericGradingResult } from "./exercise-service-protocol-types";
 
 export function isMessageFromIframe(obj: unknown): obj is MessageFromIframe {
     const typedObj = obj as MessageFromIframe
@@ -14,7 +14,9 @@ export function isMessageFromIframe(obj: unknown): obj is MessageFromIframe {
             isFileUploadMessage(typedObj) as boolean ||
             isRequestRepositoryExercisesMessage(typedObj) as boolean ||
             isRequestIframeReloadMessage(typedObj) as boolean ||
-            isOpenDialogMessage(typedObj) as boolean)
+            isOpenDialogMessage(typedObj) as boolean ||
+            isCreatePasteMessage(typedObj) as boolean ||
+            isRemovePasteMessage(typedObj) as boolean)
     )
 }
 
@@ -43,7 +45,10 @@ export function isCurrentStateMessage(obj: unknown): obj is CurrentStateMessage 
             Array.isArray(typedObj["validityMessages"]) &&
             typedObj["validityMessages"].every((e: any) =>
                 typeof e === "string"
-            ))
+            )) &&
+        (typeof typedObj["submittedElsewhere"] === "undefined" ||
+            typedObj["submittedElsewhere"] === false ||
+            typedObj["submittedElsewhere"] === true)
     )
 }
 
@@ -153,6 +158,29 @@ export function isOpenDialogMessage(obj: unknown): obj is OpenDialogMessage {
     )
 }
 
+export function isCreatePasteMessage(obj: unknown): obj is CreatePasteMessage {
+    const typedObj = obj as CreatePasteMessage
+    return (
+        (typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+        typedObj["message"] === "create-paste" &&
+        typeof typedObj["requestId"] === "string"
+    )
+}
+
+export function isRemovePasteMessage(obj: unknown): obj is RemovePasteMessage {
+    const typedObj = obj as RemovePasteMessage
+    return (
+        (typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+        typedObj["message"] === "remove-paste" &&
+        typeof typedObj["requestId"] === "string" &&
+        typeof typedObj["pasteId"] === "string"
+    )
+}
+
 export function isMessageToIframe(obj: unknown): obj is MessageToIframe {
     const typedObj = obj as MessageToIframe
     return (
@@ -203,6 +231,48 @@ export function isMessageToIframe(obj: unknown): obj is MessageToIframe {
             isRepositoryExercisesMessage(typedObj) as boolean ||
             isTestResultsMessage(typedObj) as boolean ||
             isDialogResponseMessage(typedObj) as boolean ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true &&
+            typeof typedObj["url"] === "string" &&
+            typeof typedObj["pasteId"] === "string" ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string" &&
+            (typeof typedObj["retryAfterSeconds"] === "undefined" ||
+                typeof typedObj["retryAfterSeconds"] === "number") ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "remove-paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "remove-paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string" ||
             isFocusFirstInvalidMessage(typedObj) as boolean)
     )
 }
@@ -321,6 +391,60 @@ export function isDialogResponseMessage(obj: unknown): obj is DialogResponseMess
     )
 }
 
+export function isPasteResultMessage(obj: unknown): obj is PasteResultMessage {
+    const typedObj = obj as PasteResultMessage
+    return (
+        ((typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+            typedObj["message"] === "paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true &&
+            typeof typedObj["url"] === "string" &&
+            typeof typedObj["pasteId"] === "string" ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string" &&
+            (typeof typedObj["retryAfterSeconds"] === "undefined" ||
+                typeof typedObj["retryAfterSeconds"] === "number"))
+    )
+}
+
+export function isRemovePasteResultMessage(obj: unknown): obj is RemovePasteResultMessage {
+    const typedObj = obj as RemovePasteResultMessage
+    return (
+        ((typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+            typedObj["message"] === "remove-paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "remove-paste-result" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string")
+    )
+}
+
 export function isFocusFirstInvalidMessage(obj: unknown): obj is FocusFirstInvalidMessage {
     const typedObj = obj as FocusFirstInvalidMessage
     return (
@@ -377,6 +501,9 @@ export function isAnswerExerciseIframeState(obj: unknown): obj is AnswerExercise
         typedObj["view_type"] === "answer-exercise" &&
         typeof typedObj["exercise_task_id"] === "string" &&
         isUserInformation(typedObj["user_information"]) as boolean &&
+        (typeof typedObj["can_create_paste"] === "undefined" ||
+            typedObj["can_create_paste"] === false ||
+            typedObj["can_create_paste"] === true) &&
         (typeof typedObj["user_variables"] === "undefined" ||
             typedObj["user_variables"] === null ||
             isUserVariablesMap(typedObj["user_variables"]) as boolean) &&
@@ -400,6 +527,9 @@ export function isViewSubmissionIframeState(obj: unknown): obj is ViewSubmission
         typedObj["view_type"] === "view-submission" &&
         typeof typedObj["exercise_task_id"] === "string" &&
         isUserInformation(typedObj["user_information"]) as boolean &&
+        (typeof typedObj["can_create_paste"] === "undefined" ||
+            typedObj["can_create_paste"] === false ||
+            typedObj["can_create_paste"] === true) &&
         (typeof typedObj["user_variables"] === "undefined" ||
             typedObj["user_variables"] === null ||
             isUserVariablesMap(typedObj["user_variables"]) as boolean) &&

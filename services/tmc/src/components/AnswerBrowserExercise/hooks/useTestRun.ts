@@ -52,7 +52,7 @@ export function useTestRun(publicSpec: PublicSpec, pythonWorker: PythonWorker) {
     async (filepath: string, contents: string): Promise<BrowserTestOutcome> => {
       const problem = (testProblem: TestRunProblem): BrowserTestOutcome => {
         setReport({ contents, results: null, problem: testProblem })
-        return "inconclusive"
+        return testProblem.kind === "timed-out" ? "timed-out" : "inconclusive"
       }
 
       const browserTest = publicSpec.browser_test

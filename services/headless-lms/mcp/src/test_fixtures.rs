@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use headless_lms_models::{
-    courses::{Course, CourseAiPolicy},
+    courses::{ChapterUnlockRule, Course, CourseAiPolicy},
     library::agent_changesets::course_state::{CourseState, PageRecord},
     library::entity_snapshots::{
         ChapterSnapshot, CourseDefaultReviewConfigSnapshot, CourseSettingsSnapshot, EntitySnapshot,
@@ -114,6 +114,8 @@ pub fn structure_chapter(
         color: None,
         opens_at: None,
         deadline: None,
+        unlock_points_percentage_override: None,
+        completion_points_percentage_override: None,
         pages,
     }
 }
@@ -201,6 +203,7 @@ pub fn course_row() -> Course {
         cheater_detection_enabled: false,
         ai_policy: CourseAiPolicy::NotSet,
         course_material_ai_instructions: None,
+        chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
     }
 }
 
@@ -224,6 +227,7 @@ pub fn course() -> CourseState {
             closed_additional_message: None,
             closed_course_successor_id: None,
             chapter_locking_enabled: false,
+            chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
             ai_policy: CourseAiPolicy::NotSet,
             course_material_ai_instructions: None,
             base_module_completion_requires_n_submodule_completions: 0,
@@ -251,6 +255,7 @@ pub fn course() -> CourseState {
         exercises: None,
         exercise_deadlines: Default::default(),
         exercise_task_layouts: Default::default(),
+        exercise_teacher_reviews_answer_after_locking: Default::default(),
     }
 }
 

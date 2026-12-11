@@ -5,6 +5,7 @@ import { css } from "@emotion/css"
 import type { ChapterWithStatus } from "@/generated/course-material-api/types.generated"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 
+import type { ChapterCardStandings } from "./ChapterGridCard"
 import StyledCard from "./StyledCard"
 
 export interface GridProps {
@@ -13,7 +14,7 @@ export interface GridProps {
   now: Date
   organizationSlug: string
   previewable: boolean
-  lockedChapterIds: Set<string>
+  standings: ChapterCardStandings
 }
 
 const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
@@ -22,10 +23,12 @@ const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
   now,
   organizationSlug,
   previewable,
-  lockedChapterIds,
+  standings,
 }) => {
   return (
     <ul
+      // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops the implicit role with list-style: none
+      role="list"
       className={css`
         list-style: none;
         padding: 0;
@@ -58,7 +61,7 @@ const Grid: React.FC<React.PropsWithChildren<GridProps>> = ({
               now={now}
               organizationSlug={organizationSlug}
               previewable={previewable}
-              isLocked={lockedChapterIds.has(chapter.id)}
+              standings={standings}
             />
           </li>
         ))}

@@ -47,6 +47,8 @@ pub struct ExternalCompletion {
     pub registered_upstream_at: Option<DateTime<Utc>>,
     pub reported_at: Option<DateTime<Utc>>,
     pub external_credit_target_code_id: Uuid,
+    /// mooc.fi's `taken_over_at`, as last read. See the column comment.
+    pub taken_over_at: Option<DateTime<Utc>>,
 }
 
 /// What one successful read of a completion from mooc.fi says, for [`upsert`].
@@ -68,6 +70,7 @@ pub struct ExternalCompletionFacts {
     pub is_registered_upstream: bool,
     /// Our own organization's registration of the completion under the code is on mooc.fi.
     pub is_reported: bool,
+    pub taken_over_at: Option<DateTime<Utc>>,
 }
 
 /// Records a completion as mooc.fi just returned it, under one code of its target, and returns
@@ -95,7 +98,8 @@ INSERT INTO external_completions (
     upstream_checked_at,
     registered_upstream_at,
     reported_at,
-    external_credit_target_code_id
+    external_credit_target_code_id,
+    taken_over_at
   )
 VALUES (
     $1,
@@ -116,7 +120,8 @@ VALUES (
     CASE
       WHEN $13 THEN now()
     END,
-    $14
+    $14,
+    $15
   ) ON CONFLICT (moocfi_completion_id, external_credit_target_code_id)
 WHERE deleted_at IS NULL DO
 UPDATE
@@ -157,7 +162,8 @@ SET moocfi_user_upstream_id = EXCLUDED.moocfi_user_upstream_id,
   reported_at = COALESCE(
     external_completions.reported_at,
     EXCLUDED.reported_at
-  )
+  ),
+  taken_over_at = EXCLUDED.taken_over_at
 WHERE external_completions.user_id = EXCLUDED.user_id
 RETURNING id
         "#,
@@ -175,6 +181,7 @@ RETURNING id
         facts.is_registered_upstream,
         facts.is_reported,
         facts.external_credit_target_code_id,
+        facts.taken_over_at,
     )
     .fetch_optional(conn)
     .await?;
@@ -294,11 +301,11 @@ pub struct UpstreamCompletions<'a> {
 /// Brings the student's stored rows for one mooc.fi course in line with a fresh lookup.
 ///
 /// A completion gets a new row under every live code of the course's target that its tier earns,
-/// but only when it is ECTS-eligible and dated on or after the cutoff, or registered under the
-/// code on mooc.fi, which a later completion with the same grade is checked against. Existing rows
-/// are always updated, so a completion that turned ineligible, moved before the cutoff or dropped
-/// below a code's tier is withdrawn by the subjects view rather than left stale. Stored
-/// completions absent from the answer are marked missing upstream.
+/// but only when it is ECTS-eligible and dated on or after the cutoff or taken over, or registered
+/// under the code on mooc.fi, which a later completion with the same grade is checked against.
+/// Existing rows are always updated, so a completion that turned ineligible, moved before the
+/// cutoff or dropped below a code's tier is withdrawn by the subjects view rather than left stale.
+/// Stored completions absent from the answer are marked missing upstream.
 pub async fn sync_from_upstream(
     conn: &mut PgConnection,
     upstream: UpstreamCompletions<'_>,
@@ -312,6 +319,7 @@ pub async fn sync_from_upstream(
         None => Vec::new(),
     };
     let stored = get_stored_rows(&mut tx, upstream.user_id, upstream.moocfi_course_id).await?;
+    let now = Utc::now();
 
     for completion in upstream.completions {
         let earned: Vec<&ExternalCreditTargetCode> = codes
@@ -326,7 +334,8 @@ pub async fn sync_from_upstream(
             });
             let registrations = registrations_under(completion, &code.uh_course_code);
             let is_new_and_ours = completion.eligible_for_ects == Some(true)
-                && completion.effective_date() >= target.delegated_at;
+                && (completion.effective_date() >= target.delegated_at
+                    || completion.is_taken_over(now));
             if (has_row || is_new_and_ours || !registrations.is_empty())
                 && upsert(
                     &mut tx,
@@ -434,7 +443,13 @@ SELECT DISTINCT ON (cr.external_completion_id) cr.external_completion_id AS "ext
   p.prerequisite_met AS "prerequisite_met!"
 FROM credit_registrations cr
   JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
 WHERE cr.user_id = $1
   AND t.moocfi_course_id = $2
   AND cr.deleted_at IS NULL
@@ -562,7 +577,13 @@ FROM external_completions ec
     ORDER BY latest.attempt_number DESC
     LIMIT 1
   ) cr ON TRUE
-  LEFT JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  LEFT JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p ON TRUE
 WHERE ec.moocfi_completion_id = ANY($1::uuid [])
   AND ec.deleted_at IS NULL
 ORDER BY ec.moocfi_completion_id,
@@ -599,6 +620,27 @@ WHERE ec.id = ANY($1)
         .into_iter()
         .map(|row| (row.id, row.registered_equivalent_moocfi_completion_id))
         .collect())
+}
+
+/// Which of the rows have a live ledger row that was sent to the study registry, as the subjects
+/// view counts it when deciding whether a registration on mooc.fi under our organization is ours.
+pub async fn get_submitted_ids(
+    conn: &mut PgConnection,
+    external_completion_ids: &[Uuid],
+) -> ModelResult<HashSet<Uuid>> {
+    let ids = sqlx::query_scalar!(
+        r#"
+SELECT DISTINCT subject_id AS "subject_id!"
+FROM credit_registrations
+WHERE subject_id = ANY($1)
+  AND submitted_at IS NOT NULL
+  AND deleted_at IS NULL
+        "#,
+        external_completion_ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(ids.into_iter().collect())
 }
 
 /// A stored row's place, for deciding which rows a sync updates.
@@ -705,6 +747,7 @@ fn completion_facts(
         is_reported: registrations
             .iter()
             .any(|registration| is_ours(&registration.organization_slug)),
+        taken_over_at: completion.taken_over_at,
     }
 }
 

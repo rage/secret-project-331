@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE exercise_slide_submission_shares\nSET created_at = now() - $2::interval\nWHERE id = $1\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5c9556e0fb93327f5cf5073ed5d41ff98afd011c7ed45c922748debc9ecdd64c"
+}

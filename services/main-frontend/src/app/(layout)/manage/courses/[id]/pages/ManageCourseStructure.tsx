@@ -331,6 +331,16 @@ const ManageCourseStructure: React.FC<React.PropsWithChildren<ManageCourseStruct
           chapterNumber={chapterBeingEdited?.chapter_number ?? (maxPart ?? 0) + 1}
           initialData={chapterBeingEdited}
           newRecord={!chapterBeingEdited}
+          courseModule={courseStructure.modules.find((m) =>
+            chapterBeingEdited
+              ? m.id === chapterBeingEdited.course_module_id
+              : m.name === null || m.name === undefined,
+          )}
+          chapterUnlockRule={
+            courseStructure.course.chapter_locking_enabled
+              ? courseStructure.course.chapter_unlock_rule
+              : null
+          }
         />
 
         {chapterBeingEdited && (

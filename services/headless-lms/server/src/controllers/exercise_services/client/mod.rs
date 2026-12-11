@@ -57,7 +57,8 @@ use submissions::*;
         get_exercise,
         upload_exercise_files,
         submit_exercise,
-        create_answer_snapshot,
+        create_answer_paste,
+        create_answer_backup,
         get_submission_grading,
         get_exercise_submissions,
         download_submission,
@@ -67,9 +68,7 @@ use submissions::*;
         api::ExerciseSlideSubmission,
         api::ExerciseSlideSubmissionListItem,
         api::SubmissionKind,
-        api::NewAnswerSnapshot,
-        api::AnswerSnapshotResult,
-        api::SnapshotPurpose,
+        api::AnswerBackupResult,
         api::AnswerFile,
         api::AnswerKind,
         api::UploadedFiles,
@@ -410,10 +409,15 @@ async fn get_course_exercises(
 
     let capable_slugs = native_client_capable_slugs(&mut conn).await?;
     let mut slides = Vec::new();
-    let open_chapters = course_chapters(&mut conn, user.id, *course).await?.open;
+    let CourseChapters {
+        open: open_chapters,
+        closed: closed_chapters,
+    } = course_chapters(&mut conn, user.id, *course).await?;
 
     let course = models::courses::get_course(&mut conn, *course).await?;
-    let locking_statuses = chapter_locking_statuses(&mut conn, user.id, &course).await?;
+    let all_chapters: Vec<&DatabaseChapter> =
+        open_chapters.values().chain(&closed_chapters).collect();
+    let locking = chapter_locking(&mut conn, user.id, &course, Some(&all_chapters)).await?;
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
     let pages = models::pages::get_pages_by_course_id(&mut conn, course.id).await?;
@@ -479,7 +483,7 @@ async fn get_course_exercises(
                     url_path,
                 )
             }),
-            chapter: chapter.map(|c| exercise_chapter(c, &locking_statuses)),
+            chapter: chapter.map(|c| exercise_chapter(c, &locking)),
         });
     }
 
@@ -778,7 +782,11 @@ async fn get_exercise(
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
     let page = models::pages::get_page(&mut conn, exercise.page_id).await?;
-    let locking_statuses = chapter_locking_statuses(&mut conn, user.id, &course).await?;
+    let locking = if chapter.is_some() {
+        chapter_locking(&mut conn, user.id, &course, None).await?
+    } else {
+        HashMap::new()
+    };
     token.authorized_ok(web::Json(api::ExerciseSlide {
         slide_id: exercise_slide.id,
         exercise_id: exercise.id,
@@ -794,9 +802,7 @@ async fn get_exercise(
             &course.slug,
             &page.url_path,
         ),
-        chapter: chapter
-            .as_ref()
-            .map(|c| exercise_chapter(c, &locking_statuses)),
+        chapter: chapter.as_ref().map(|c| exercise_chapter(c, &locking)),
     }))
 }
 
@@ -818,8 +824,12 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         )
         .route("/exercises/{id}/submit", web::post().to(submit_exercise))
         .route(
-            "/exercises/{id}/snapshots",
-            web::post().to(create_answer_snapshot),
+            "/exercises/{id}/pastes",
+            web::post().to(create_answer_paste),
+        )
+        .route(
+            "/exercises/{id}/backups",
+            web::post().to(create_answer_backup),
         )
         .route(
             "/exercises/{id}/submissions",

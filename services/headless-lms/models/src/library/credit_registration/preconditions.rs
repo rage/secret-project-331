@@ -30,6 +30,9 @@ struct PendingMove {
     submitted_at: Option<DateTime<Utc>>,
     first_failed_at: Option<DateTime<Utc>>,
     is_withdrawn: bool,
+    /// Unsent, of a taken-over completion whose `takeover_starts_at` is ahead again, as when
+    /// mooc.fi's `taken_over_at` moved later after the row was made. Held where it stands until then.
+    waits_for_takeover: bool,
     /// Withdrawn because an earlier completion with the same grade and tier is registered, which
     /// the cancel names for admins.
     has_registered_equivalent: bool,
@@ -80,6 +83,7 @@ fn precondition_target(row: &PendingMove, now: DateTime<Utc>) -> Target {
         | State::AwaitingVerification
         | State::PartiallyRegistered => Target::Stay,
         _ if row.is_withdrawn => Target::Move(State::Cancelled),
+        _ if row.waits_for_takeover => Target::Stay,
         _ if row.grade_unrecognised => Target::Move(State::Blocked),
         State::FailedRetryable if !facts.completion_eligible => Target::Move(State::Blocked),
         State::FailedRetryable
@@ -338,7 +342,12 @@ WITH facts AS (
       AND cr.grade_id IS NOT NULL
     ) AS has_payload_snapshot,
     p.is_withdrawn,
-    s.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
+    COALESCE(
+      p.takeover_starts_at > now()
+      AND cr.submitted_at IS NULL,
+      FALSE
+    ) AS waits_for_takeover,
+    p.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
     p.grade_unrecognised,
     p.completion_eligible AS eligible,
     p.has_verified_student_number AS has_student_number,
@@ -377,7 +386,7 @@ WITH facts AS (
       )
     ) AS check_group,
     GREATEST(
-      s.completion_date,
+      p.completion_date,
       vsn.verified_at,
       COALESCE(sig.last_check_requested_at, sig.last_visited_at)
     ) AS check_anchor_at,
@@ -387,7 +396,6 @@ WITH facts AS (
     END::enrolment_check_source AS check_source
   FROM credit_registrations cr
     JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
-    JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id
     LEFT JOIN verified_student_numbers vsn ON vsn.user_id = cr.user_id
     AND vsn.deleted_at IS NULL
     LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(
@@ -426,6 +434,7 @@ SELECT id,
   submitted_at,
   first_failed_at,
   is_withdrawn AS "is_withdrawn!",
+  waits_for_takeover AS "waits_for_takeover!",
   has_registered_equivalent AS "has_registered_equivalent!",
   grade_unrecognised AS "grade_unrecognised!",
   eligible AS "eligible!",
@@ -446,6 +455,10 @@ WHERE (
   )
   OR (
     state <> ALL($9::credit_registration_state [])
+    AND (
+      is_withdrawn
+      OR NOT waits_for_takeover
+    )
     AND (
       is_withdrawn
       OR (
@@ -519,6 +532,7 @@ LIMIT $1
             submitted_at: row.submitted_at,
             first_failed_at: row.first_failed_at,
             is_withdrawn: row.is_withdrawn,
+            waits_for_takeover: row.waits_for_takeover,
             has_registered_equivalent: row.has_registered_equivalent,
             grade_unrecognised: row.grade_unrecognised,
             preconditions: PendingPreconditions {

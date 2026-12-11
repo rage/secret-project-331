@@ -26,7 +26,7 @@ const ExamStartBanner: React.FC<React.PropsWithChildren<ExamInstructionsProps>> 
   children,
 }) => {
   const [disabled, setDisabled] = useState(false)
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { confirm } = useDialog()
 
   const handleStart = async () => {
@@ -91,6 +91,24 @@ const ExamStartBanner: React.FC<React.PropsWithChildren<ExamInstructionsProps>> 
         {examEnrollmentData.tag === "NotEnrolled" && !examEnrollmentData.can_enroll && (
           <p>{t("message-you-have-not-met-the-requirements-for-taking-this-exam")}</p>
         )}
+        {examEnrollmentData.tag === "NotEnrolled" &&
+          examEnrollmentData.unmet_chapters.length > 0 && (
+            <p>
+              {t("exam-unmet-chapters", {
+                chapters: new Intl.ListFormat(i18n.language, {
+                  style: "long",
+                  type: "conjunction",
+                }).format(
+                  examEnrollmentData.unmet_chapters.map((chapter) =>
+                    t("chapter-chapter-number-chapter-name", {
+                      chapterNumber: chapter.chapter_number,
+                      chapterName: chapter.name,
+                    }),
+                  ),
+                ),
+              })}
+            </p>
+          )}
         {!examHasStarted && !examHasEnded && <p>{t("message-the-exam-has-not-started-yet")}</p>}
         <div
           className={css`

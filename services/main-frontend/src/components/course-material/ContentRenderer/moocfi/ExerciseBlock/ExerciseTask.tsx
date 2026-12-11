@@ -15,6 +15,7 @@ import type {
 } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import type { Block } from "@/types/courseMaterialBlock"
+import type { PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 
 import ContentRenderer from "../.."
@@ -39,6 +40,10 @@ interface ExerciseTaskProps {
   exerciseName?: string | null | undefined
   isChapterLocked: boolean
   onConnectionStateChange?: (state: IframeConnectionState) => void
+  /** See `ExerciseTaskIframe`. */
+  uploadForSnapshot?: boolean
+  onCreatePaste?: () => Promise<PasteOutcome>
+  onRemovePaste?: (pasteId: string) => Promise<string | null>
   ref?: React.Ref<ExerciseTaskHandle>
 }
 
@@ -75,6 +80,9 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
   exerciseName,
   isChapterLocked,
   onConnectionStateChange,
+  uploadForSnapshot,
+  onCreatePaste,
+  onRemovePaste,
   ref,
 }) => {
   const { signedIn } = useContext(LoginStateContext)
@@ -176,7 +184,12 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
               setAnswer={setAnswer}
               detectLoadFailure={postThisStateToIFrame.view_type === "answer-exercise"}
               ref={iframeRef}
-              {...omitUndefined({ onConnectionStateChange })}
+              {...omitUndefined({
+                onConnectionStateChange,
+                uploadForSnapshot,
+                onCreatePaste,
+                onRemovePaste,
+              })}
               title={
                 exerciseName
                   ? // oxlint-disable-next-line i18next/no-literal-string

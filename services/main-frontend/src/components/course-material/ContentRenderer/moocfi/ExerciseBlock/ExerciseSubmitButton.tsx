@@ -20,6 +20,8 @@ export interface ExerciseSubmitButtonProps {
   /** Empty means submittable. A blocked submit shows the first blocker that has `show`. */
   blockers: SubmissionBlocker[]
   onSubmit: () => void
+  /** Shows the blockers without a button. */
+  hideButton?: boolean
   buttonClassName?: string
 }
 
@@ -67,6 +69,7 @@ const ExerciseSubmitButton: React.FC<ExerciseSubmitButtonProps> = ({
   isPending,
   blockers,
   onSubmit,
+  hideButton = false,
   buttonClassName,
 }) => {
   const { t } = useTranslation()
@@ -105,31 +108,33 @@ const ExerciseSubmitButton: React.FC<ExerciseSubmitButtonProps> = ({
           </ul>
         </div>
       )}
-      <button
-        className={buttonClassName}
-        aria-disabled={blocked}
-        aria-describedby={hasBlockers ? hintId : undefined}
-        onClick={() => {
-          if (blocked) {
-            if (hasBlockers) {
-              setEmphasizeReasons(true)
-              // Spoken only after a blocked Submit; the visible list changes silently while answering.
-              const message = blockers.map((blocker) => blocker.message).join(" ")
-              const showableBlocker = blockers.find((blocker) => blocker.show)
-              if (showableBlocker) {
-                showBlocker(showableBlocker, message)
-              } else {
-                // oxlint-disable-next-line i18next/no-literal-string -- ARIA politeness level, not user copy
-                announce(message, "polite")
+      {!hideButton && (
+        <button
+          className={buttonClassName}
+          aria-disabled={blocked}
+          aria-describedby={hasBlockers ? hintId : undefined}
+          onClick={() => {
+            if (blocked) {
+              if (hasBlockers) {
+                setEmphasizeReasons(true)
+                // Spoken only after a blocked Submit; the visible list changes silently while answering.
+                const message = blockers.map((blocker) => blocker.message).join(" ")
+                const showableBlocker = blockers.find((blocker) => blocker.show)
+                if (showableBlocker) {
+                  showBlocker(showableBlocker, message)
+                } else {
+                  // oxlint-disable-next-line i18next/no-literal-string -- ARIA politeness level, not user copy
+                  announce(message, "polite")
+                }
               }
+              return
             }
-            return
-          }
-          onSubmit()
-        }}
-      >
-        {t("submit-button")}
-      </button>
+            onSubmit()
+          }}
+        >
+          {t("submit-button")}
+        </button>
+      )}
     </>
   )
 }

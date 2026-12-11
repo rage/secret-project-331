@@ -12,7 +12,11 @@ import { baseTheme } from "@/shared-module/common/styles"
 import { getErrorMessage, TextArea } from "@/shared-module/components"
 
 import { useInvalidatePlan } from "../../../../hooks/useInvalidatePlan"
-import { useRegisterPendingSave } from "../../../components/PendingSavesContext"
+import {
+  PENDING_SAVE_RESULT,
+  type PendingSaveResult,
+  useRegisterPendingSave,
+} from "../../../components/PendingSavesContext"
 import { AUTOSAVE_DEBOUNCE_MS } from "../analysis-form/analysisFormDomain"
 
 const statusStyles = css`
@@ -69,19 +73,19 @@ export default function GreatMoocVisionField(props: {
   }, [savedVision, getValues, reset])
 
   const { mutateAsync } = mutation
-  const saveNow = useCallback(async (): Promise<boolean> => {
+  const saveNow = useCallback(async (): Promise<PendingSaveResult> => {
     const text = toSavedVision(getValues("vision"))
     if (isReadOnly || text === lastSavedRef.current) {
-      return true
+      return PENDING_SAVE_RESULT.SAVED
     }
     try {
       await mutateAsync({
         path: { plan_id: planId },
         body: { great_mooc_vision: text === "" ? null : text },
       })
-      return true
+      return PENDING_SAVE_RESULT.SAVED
     } catch {
-      return false
+      return PENDING_SAVE_RESULT.FAILED
     }
   }, [getValues, isReadOnly, mutateAsync, planId])
 

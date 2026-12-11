@@ -25,6 +25,12 @@ describe("ExerciseSubmitButton accessibility", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 
+  it("shows the reasons without a button when the answer is sent elsewhere", () => {
+    renderButton({ blockers: [{ message: "Sent from elsewhere." }], hideButton: true })
+    expect(screen.getByText("Sent from elsewhere.")).toBeVisible()
+    expect(screen.queryByRole("button", { name: "submit-button" })).not.toBeInTheDocument()
+  })
+
   it("stays focusable but exposes aria-disabled when there are blockers (WCAG 4.1.2)", () => {
     renderButton({ blockers: [{ message: "Please check your answer." }] })
     const button = screen.getByRole("button", { name: "submit-button" })

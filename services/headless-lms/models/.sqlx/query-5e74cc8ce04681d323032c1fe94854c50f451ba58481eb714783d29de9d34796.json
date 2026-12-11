@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO chapters (\n    id,\n    course_id,\n    course_module_id,\n    name,\n    color,\n    chapter_number,\n    front_page_id,\n    opens_at,\n    deadline,\n    chapter_image_path,\n    unlock_points_percentage_override,\n    completion_points_percentage_override\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (id) DO\nUPDATE\nSET course_module_id = EXCLUDED.course_module_id,\n  name = EXCLUDED.name,\n  color = EXCLUDED.color,\n  chapter_number = EXCLUDED.chapter_number,\n  front_page_id = EXCLUDED.front_page_id,\n  opens_at = EXCLUDED.opens_at,\n  deadline = EXCLUDED.deadline,\n  chapter_image_path = EXCLUDED.chapter_image_path,\n  unlock_points_percentage_override = EXCLUDED.unlock_points_percentage_override,\n  completion_points_percentage_override = EXCLUDED.completion_points_percentage_override,\n  deleted_at = NULL\nWHERE chapters.course_id = EXCLUDED.course_id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Int4",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Varchar",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5e74cc8ce04681d323032c1fe94854c50f451ba58481eb714783d29de9d34796"
+}

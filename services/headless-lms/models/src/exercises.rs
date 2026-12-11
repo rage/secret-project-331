@@ -2059,6 +2059,7 @@ mod test {
                 course_module_id,
                 number_of_exercises_attempted_treshold: None,
                 number_of_points_treshold: Some(number_of_points_treshold),
+                per_chapter: None,
             }),
             ExamRequirement::None,
         )

@@ -1,8 +1,9 @@
 /*!
 Handlers for HTTP requests to `/api/v0/main-frontend/course-credit-registrations`.
 
-Teachers see the unmasked student number, but recipient addresses are masked to their domain, the
-study registry's own error text is never returned, and nothing here can override a rate cap.
+Teachers see the unmasked student number, but recipient addresses are masked to their domain and
+nothing here can override a rate cap. Of the study registry's error text, only Sisu's rejection
+reasons are returned, and a reason we do not recognize comes in Sisu's words after `scrub_text`.
 
 Every handler with a student in it authorizes on `ViewAndManageCreditRegistrations`, which an
 assistant does not hold: `ViewUserProgressOrDetails` and `Edit` would both let a course's assistants —

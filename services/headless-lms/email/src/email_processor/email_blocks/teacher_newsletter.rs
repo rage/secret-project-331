@@ -269,11 +269,10 @@ impl TeacherNewsletterEmailBlock {
             EmailBlockFormat::Html => {
                 format!(
                     r#"<h2 style="text-align: center; font-size: 32px; font-style: italic;">Weekly update</h2>
-            <p style="text-align: center; margin-bottom: 32px; font-style: italic;">
-            <p style="text-align: center; margin-bottom: 32px; font-style: italic;">({period_start_formatted} to {period_end_formatted})<p>
-            {summary}
-            {result}
-            "#
+                    <p style="text-align: center; margin-bottom: 32px; font-style: italic;">({period_start_formatted} to {period_end_formatted})<p>
+                    {summary}
+                    {result}
+                    "#
                 )
             }
             EmailBlockFormat::Text => format!(

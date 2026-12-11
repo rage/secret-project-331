@@ -18,7 +18,7 @@ use crate::email_processor::email_blocks::spacer::SpacerEmailBlock;
 use crate::email_processor::email_blocks::table::TableEmailBlock;
 use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
 use crate::email_processor::email_blocks::{EmailBlockLoadDataInput, EmailBlockType};
-use crate::email_result::EmailResult;
+use crate::email_result::{EmailError, EmailErrorType, EmailResult, email_err};
 use crate::prelude::*;
 
 use once_cell::sync::Lazy;
@@ -418,7 +418,7 @@ pub fn process_content_to_html(
     blocks: &[EmailGutenbergBlock],
     theme: EmailTheme,
     block_rendering_data: &HashMap<Uuid, EmailBlockType>,
-) -> String {
+) -> EmailResult<String> {
     blocks
         .iter()
         .map(|block| block_to_html(block, theme, block_rendering_data))
@@ -437,7 +437,6 @@ async fn get_block_rendering_data(
                 let block_data =
                     ButtonEmailBlock::load_data(conn, email_block_load_data_input, block.clone())
                         .await?;
-
                 data.insert(
                     block.client_id,
                     EmailBlockType::ButtonEmailBlock(block_data),
@@ -585,11 +584,16 @@ fn block_to_html(
     block: &EmailGutenbergBlock,
     theme: EmailTheme,
     block_rendering_data: &HashMap<Uuid, EmailBlockType>,
-) -> String {
-    let inner_html = process_content_to_html(&block.inner_blocks, theme, block_rendering_data);
+) -> EmailResult<String> {
+    let inner_html = process_content_to_html(&block.inner_blocks, theme, block_rendering_data)?;
 
-    let block_result = block_rendering_data.get(&block.client_id).unwrap();
-    match block_result {
+    let block_data = block_rendering_data.get(&block.client_id).ok_or_else(|| {
+        email_err!(
+            RenderingError,
+            format!("Missing rendering data for block {}", block.client_id)
+        )
+    })?;
+    let html = match block_data {
         EmailBlockType::ButtonEmailBlock(b) => b.as_html(&inner_html),
         EmailBlockType::ButtonsEmailBlock(b) => b.as_html(&inner_html),
         EmailBlockType::CalloutEmailBlock(b) => b.as_html(&inner_html),
@@ -605,7 +609,8 @@ fn block_to_html(
         EmailBlockType::SpacerEmailBlock(b) => b.as_html(&inner_html),
         EmailBlockType::TableEmailBlock(b) => b.as_html(&inner_html),
         EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_html(&inner_html),
-    }
+    };
+    Ok(html)
 }
 
 /// The hosted PNG for a callout's `icon` attribute; `None` for "none" and unknown values.
@@ -623,23 +628,31 @@ fn callout_icon_file(icon: &str) -> Option<&'static str> {
 pub fn process_content_to_plaintext(
     blocks: &[EmailGutenbergBlock],
     block_rendering_data: &HashMap<Uuid, EmailBlockType>,
-) -> String {
-    blocks
+) -> EmailResult<String> {
+    Ok(blocks
         .iter()
         .map(|b| block_to_plaintext(b, block_rendering_data))
+        .collect::<EmailResult<Vec<_>>>()?
+        .into_iter()
         .filter(|text| !text.is_empty())
         .collect::<Vec<_>>()
-        .join("\n\n")
+        .join("\n\n"))
 }
 
 fn block_to_plaintext(
     block: &EmailGutenbergBlock,
     block_rendering_data: &HashMap<Uuid, EmailBlockType>,
-) -> String {
-    let inner_plaintext = process_content_to_plaintext(&block.inner_blocks, block_rendering_data);
+) -> EmailResult<String> {
+    let inner_plaintext = process_content_to_plaintext(&block.inner_blocks, block_rendering_data)?;
 
-    let block_result = block_rendering_data.get(&block.client_id).unwrap();
-    match block_result {
+    let block_data = block_rendering_data.get(&block.client_id).ok_or_else(|| {
+        email_err!(
+            RenderingError,
+            format!("Missing rendering data for block {}", block.client_id)
+        )
+    })?;
+
+    let plaintext = match block_data {
         EmailBlockType::ButtonEmailBlock(b) => b.as_plaintext(&inner_plaintext),
         EmailBlockType::ButtonsEmailBlock(b) => b.as_plaintext(&inner_plaintext),
         EmailBlockType::CalloutEmailBlock(b) => b.as_plaintext(&inner_plaintext),
@@ -655,7 +668,8 @@ fn block_to_plaintext(
         EmailBlockType::SpacerEmailBlock(b) => b.as_plaintext(&inner_plaintext),
         EmailBlockType::TableEmailBlock(b) => b.as_plaintext(&inner_plaintext),
         EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_plaintext(&inner_plaintext),
-    }
+    };
+    Ok(plaintext)
 }
 
 fn list_to_plaintext(list: &EmailGutenbergBlock, depth: usize) -> String {
@@ -804,7 +818,7 @@ pub async fn render_email(
     let html = wrap_in_layout(
         layout_html,
         &EmailLayoutFields {
-            content_html: &process_content_to_html(&body, theme, &block_rendering_data),
+            content_html: &process_content_to_html(&body, theme, &block_rendering_data)?,
             subject: &subject,
             preheader: &preheader(&body),
             language,
@@ -812,7 +826,7 @@ pub async fn render_email(
     );
     Ok(RenderedEmail {
         html: inline_css(html),
-        plain_text: process_content_to_plaintext(&body, &block_rendering_data),
+        plain_text: process_content_to_plaintext(&body, &block_rendering_data)?,
         subject,
         unfilled_placeholders,
     })
@@ -881,7 +895,7 @@ mod email_processor_tests {
         let input = blocks(json!([paragraph("testi paragraph.")]));
         assert_eq!(
             "testi paragraph.",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -894,7 +908,7 @@ mod email_processor_tests {
         )]));
         assert_eq!(
             "testi paragraph.",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -907,7 +921,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             "Email heading",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -920,7 +934,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             "\"Alternative title\", <https://example.com/a.png>",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -934,7 +948,7 @@ mod email_processor_tests {
         )]));
         assert_eq!(
             "* 1\n* 2\n* 3",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -945,7 +959,7 @@ mod email_processor_tests {
         let input = blocks(json!([list(true, &["first", "second", "third"])]));
         assert_eq!(
             "1. first\n2. second\n3. third",
-            process_content_to_plaintext(&input, &block_rendering_data)
+            process_content_to_plaintext(&input, &block_rendering_data).unwrap()
         );
     }
 
@@ -956,7 +970,7 @@ mod email_processor_tests {
         let input = blocks(json!([paragraph("testi paragraph.")]));
         assert_eq!(
             "<p>testi paragraph.</p>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
         );
     }
 
@@ -969,7 +983,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             "<h3>Email heading</h3>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
         );
     }
 
@@ -982,7 +996,7 @@ mod email_processor_tests {
         );
         assert_eq!(
             r#"<img src="https://example.com/a.png" alt="A &quot;title&quot;" width="560" style="width: 100%; max-width: 560px; height: auto;">"#,
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
         );
     }
 
@@ -996,7 +1010,7 @@ mod email_processor_tests {
         ]));
         assert_eq!(
             "<ul><li><code>1</code></li><li>2</li></ul><ol><li>first</li><li>second</li></ol>",
-            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data)
+            process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
         );
     }
 }

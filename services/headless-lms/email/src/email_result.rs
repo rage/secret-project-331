@@ -20,9 +20,7 @@ pub type EmailResult<T> = Result<T, EmailError>;
 #[derive(Debug, PartialEq, Eq)]
 pub enum EmailErrorType {
     EmailModelError,
-    LoadingDataError,
-    ProcessContentToHtmlError,
-    ProcessContentToTextError,
+    RenderingError,
 }
 
 /**

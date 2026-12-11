@@ -167,6 +167,17 @@
             "name": "private_spec_schema_endpoint_path"
           }
         }
+      },
+      {
+        "ordinal": 15,
+        "name": "answer_archive_endpoint_path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "exercise_service_info",
+            "name": "answer_archive_endpoint_path"
+          }
+        }
       }
     ],
     "parameters": {
@@ -188,6 +199,7 @@
       false,
       false,
       false,
+      true,
       true,
       true
     ]

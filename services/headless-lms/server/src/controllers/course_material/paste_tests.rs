@@ -1094,3 +1094,249 @@ async fn a_submitted_files_lasting_link_opens_to_its_student_and_staff_only() {
         StatusCode::NOT_FOUND
     );
 }
+
+/// Points the fixture's exercise service at `service_url` and has it offer repacking there.
+async fn offer_repacking(fixture: &Fixture, service_url: &str) {
+    let mut conn = connect().await;
+    let task = models::exercise_tasks::get_exercise_task_by_id(&mut conn, fixture.file_task)
+        .await
+        .expect("task");
+    let service = models::exercise_services::get_exercise_service_by_exercise_type(
+        &mut conn,
+        &task.exercise_type,
+    )
+    .await
+    .expect("service");
+    sqlx::query("UPDATE exercise_services SET internal_url = $1 WHERE id = $2")
+        .bind(service_url)
+        .bind(service.id)
+        .execute(&mut conn)
+        .await
+        .expect("internal url");
+    let info = models::exercise_service_info::get_service_info(&mut conn, service.id)
+        .await
+        .expect("service info");
+    models::exercise_service_info::upsert_service_info(
+        &mut conn,
+        service.id,
+        &models::exercise_service_info::ExerciseServiceInfoApi {
+            service_name: service.name,
+            user_interface_iframe_path: info.user_interface_iframe_path,
+            grade_endpoint_path: info.grade_endpoint_path,
+            public_spec_endpoint_path: info.public_spec_endpoint_path,
+            model_solution_spec_endpoint_path: info.model_solution_spec_endpoint_path,
+            has_custom_view: Some(info.has_custom_view),
+            csv_export_definitions_endpoint_path: None,
+            csv_export_answers_endpoint_path: None,
+            supports_native_client: info.supports_native_client,
+            produces_file_answers: info.produces_file_answers,
+            declares_spec_files: info.declares_spec_files,
+            repository_preparation_endpoint_path: None,
+            private_spec_schema_endpoint_path: None,
+            answer_archive_endpoint_path: Some("/answer-archive".to_string()),
+        },
+    )
+    .await
+    .expect("offer repacking");
+}
+
+/// A pasted file's lasting link, plain and with the share.
+async fn pasted_file_links(
+    app: &impl actix_web::dev::Service<
+        actix_http::Request,
+        Response = actix_web::dev::ServiceResponse,
+        Error = actix_web::Error,
+    >,
+    fixture: &Fixture,
+    student: &Cookie<'static>,
+) -> (Uuid, String, String) {
+    let (_, file) = upload(app, student, fixture.file_task, false).await;
+    let file = file.expect("file");
+    let response = test::call_service(
+        app,
+        paste_request(fixture.exercise, student, &slide_answer(fixture, file)),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let link: exercises::AnswerShareLink = test::read_body_json(response).await;
+    let plain_url = models::exercise_task_submissions::answer_file_download_url("", file);
+    let shared_url = format!("{plain_url}?share={}", link.share_id);
+    (file, plain_url, shared_url)
+}
+
+#[actix_web::test]
+async fn a_repacked_download_streams_what_the_exercise_service_makes() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let classmate = login!(app, fixture.classmate);
+    let (file, plain_url, shared_url) = pasted_file_links(&app, &fixture, &student).await;
+    let mut service = mockito::Server::new_async().await;
+    offer_repacking(&fixture, &service.url()).await;
+    let repack = service
+        .mock("POST", "/answer-archive")
+        .match_body(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::PartialJson(serde_json::json!({
+                "answer": { "name": "answer.tar.zst" },
+                "public_spec": null,
+                "format": "zip",
+                "include_template": true,
+            })),
+            mockito::Matcher::Regex(format!("/api/v0/files/claimed/{file}\\?download-claim=")),
+        ]))
+        .with_header("content-type", "application/zip")
+        .with_body("repacked")
+        .expect(2)
+        .create_async()
+        .await;
+
+    let response = test::call_service(
+        &app,
+        answer_file_request(
+            &format!("{plain_url}?format=zip&include_template=1"),
+            Some(&student),
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let disposition = response
+        .headers()
+        .get("content-disposition")
+        .expect("an attachment")
+        .to_str()
+        .expect("ascii")
+        .to_string();
+    assert!(disposition.contains("answer.zip"), "{disposition}");
+    assert_eq!(
+        response.headers().get("cache-control").expect("no caching"),
+        "no-store"
+    );
+    assert_eq!(test::read_body(response).await, "repacked");
+
+    let response = test::call_service(
+        &app,
+        answer_file_request(
+            &format!("{shared_url}&format=zip&include_template=true"),
+            Some(&classmate),
+        ),
+    )
+    .await;
+    assert_eq!(
+        response.status(),
+        StatusCode::OK,
+        "a share viewer may repack"
+    );
+    assert_eq!(
+        answer_file_status!(
+            app,
+            &format!("{plain_url}?format=zip&include_template=1"),
+            Some(&classmate)
+        ),
+        StatusCode::FORBIDDEN,
+        "a stranger is refused before the service is asked"
+    );
+    assert_eq!(
+        answer_file_status!(app, &format!("{plain_url}?format=zip"), None),
+        StatusCode::UNAUTHORIZED
+    );
+    repack.assert_async().await;
+}
+
+#[actix_web::test]
+async fn the_stored_form_redirects_without_asking_the_service() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, plain_url, _) = pasted_file_links(&app, &fixture, &student).await;
+    let mut service = mockito::Server::new_async().await;
+    offer_repacking(&fixture, &service.url()).await;
+    let repack = service
+        .mock("POST", "/answer-archive")
+        .expect(0)
+        .create_async()
+        .await;
+
+    for query in [
+        "format=tar.zst",
+        "include_template=0",
+        "format=tar.zst&include_template=false",
+    ] {
+        assert_eq!(
+            answer_file_status!(app, &format!("{plain_url}?{query}"), Some(&student)),
+            StatusCode::FOUND,
+            "{query}"
+        );
+    }
+    assert_eq!(
+        answer_file_status!(app, &format!("{plain_url}?format=rar"), Some(&student)),
+        StatusCode::BAD_REQUEST
+    );
+    repack.assert_async().await;
+}
+
+#[actix_web::test]
+async fn a_service_that_does_not_repack_answers_404() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, plain_url, _) = pasted_file_links(&app, &fixture, &student).await;
+
+    assert_eq!(
+        answer_file_status!(app, &format!("{plain_url}?format=zip"), Some(&student)),
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[actix_web::test]
+async fn a_service_refusing_the_answer_is_unprocessable() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, plain_url, _) = pasted_file_links(&app, &fixture, &student).await;
+    let mut service = mockito::Server::new_async().await;
+    offer_repacking(&fixture, &service.url()).await;
+    service
+        .mock("POST", "/answer-archive")
+        .with_status(400)
+        .with_body(r#"{"message":"The answer archive could not be repacked"}"#)
+        .create_async()
+        .await;
+
+    assert_eq!(
+        answer_file_status!(app, &format!("{plain_url}?format=zip"), Some(&student)),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[actix_web::test]
+async fn repacked_downloads_are_rate_limited_per_user() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, plain_url, _) = pasted_file_links(&app, &fixture, &student).await;
+    let mut service = mockito::Server::new_async().await;
+    offer_repacking(&fixture, &service.url()).await;
+    service
+        .mock("POST", "/answer-archive")
+        .with_body("repacked")
+        .expect(10)
+        .create_async()
+        .await;
+    let url = format!("{plain_url}?format=zip");
+
+    for _ in 0..10 {
+        assert_eq!(
+            answer_file_status!(app, &url, Some(&student)),
+            StatusCode::OK
+        );
+    }
+    assert_eq!(
+        answer_file_status!(app, &url, Some(&student)),
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        answer_file_status!(app, &plain_url, Some(&student)),
+        StatusCode::FOUND,
+        "the stored file stays downloadable"
+    );
+}

@@ -54,6 +54,22 @@ export interface ExerciseServiceInfoApi {
    * a missing path or a 404 as "no schema".
    */
   private_spec_schema_endpoint_path?: string
+  /**
+   * Where the host POSTs an `AnswerArchiveRequest` to get one answer file repacked: in another
+   * archive format, or merged with the exercise template. The service answers with the archive as
+   * the body. Optional: without it, answers download only as stored.
+   */
+  answer_archive_endpoint_path?: string
+}
+
+/** Request of `answer_archive_endpoint_path`. */
+export interface AnswerArchiveRequest {
+  /** The answer file; `download_url` carries a claim that expires within the hour. */
+  answer: { name: string; mime: string; download_url: string }
+  /** The answered task's public spec, which names the template the service may merge in. */
+  public_spec: unknown
+  format: "zip" | "tar.zst"
+  include_template: boolean
 }
 
 /** Response of `private_spec_schema_endpoint_path`. */

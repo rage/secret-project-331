@@ -767,6 +767,7 @@ mod test {
 pub struct AnswerFileHolder {
     pub user_id: Uuid,
     pub exercise_id: Uuid,
+    pub exercise_task_id: Uuid,
     /// Set for a graded submission; [`AnswerFileHolder::exercise_answer_snapshot_id`] otherwise.
     pub exercise_slide_submission_id: Option<Uuid>,
     pub exercise_answer_snapshot_id: Option<Uuid>,
@@ -783,6 +784,7 @@ pub async fn get_answer_file_holders(
         r#"
 SELECT ess.user_id AS "user_id!",
   ess.exercise_id AS "exercise_id!",
+  ets.exercise_task_id AS "exercise_task_id!",
   ess.id AS "exercise_slide_submission_id?",
   NULL::uuid AS "exercise_answer_snapshot_id?"
 FROM exercise_task_submission_files AS etsf
@@ -797,6 +799,7 @@ WHERE etsf.file_upload_id = $1
 UNION ALL
 SELECT s.user_id,
   s.exercise_id,
+  st.exercise_task_id,
   NULL::uuid,
   s.id
 FROM exercise_answer_snapshot_files AS sf

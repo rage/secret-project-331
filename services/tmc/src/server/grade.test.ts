@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { EXERCISE_SERVICE_GRADING_UPDATE_CLAIM_HEADER } from "@/shared-module/exercise-protocol/server/exerciseServices"
 import { LangsError } from "@/tmc/langs"
+import { UnsafeArchiveError } from "@/util/safeArchive"
 
 import { gradingFailureFeedback, gradingFailureKey, handleGrade } from "./grade"
 import { runScore } from "./gradingResult"
@@ -310,6 +311,7 @@ describe("gradingFailureKey", () => {
       gradingFailureKey(new LangsError("x", ["Caused by: No project directory found in archive"])),
     ).toBe("no_project_in_archive")
     expect(gradingFailureKey(new LangsError("x", ["Caused by: bad zip"]))).toBe("langs_error")
+    expect(gradingFailureKey(new UnsafeArchiveError("../x"))).toBe("langs_error")
   })
 })
 

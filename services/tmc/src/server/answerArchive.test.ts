@@ -1,20 +1,13 @@
 // @vitest-environment node
 import { promises as fs } from "node:fs"
-import { zstdCompressSync } from "node:zlib"
 
-import tar from "tar-stream"
-import { temporaryFile } from "tempy"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { downloadStream } from "@/lib"
+import { SAFE_ENTRIES, type TarEntry, tarZstd } from "@/test/tarZstd"
 import { compressProject, extractProject, prepareSubmission } from "@/tmc/langs"
 
-import {
-  type AnswerArchiveRequest,
-  assertSafeTarZstdEntries,
-  handleAnswerArchive,
-  UnsafeArchiveError,
-} from "./answerArchive"
+import { type AnswerArchiveRequest, handleAnswerArchive } from "./answerArchive"
 
 vi.mock("@/lib", () => ({ downloadStream: vi.fn() }))
 
@@ -30,64 +23,6 @@ vi.mock("@/tmc/langs", async (importOriginal) => {
       fs.writeFile(output, "merged").then(() => "image"),
     ),
   }
-})
-
-interface TarEntry {
-  name: string
-  type?: "file" | "directory" | "symlink" | "link"
-  linkname?: string
-}
-
-async function tarZstd(entries: TarEntry[]): Promise<Buffer> {
-  const pack = tar.pack()
-  const chunks: Buffer[] = []
-  pack.on("data", (chunk: unknown) => {
-    chunks.push(chunk as Buffer)
-  })
-  const done = new Promise<void>((resolve) => {
-    pack.on("end", resolve)
-  })
-  for (const entry of entries) {
-    const type = entry.type ?? "file"
-    const header = entry.linkname === undefined ? { name: entry.name, type } : { ...entry, type }
-    if (type === "file") {
-      pack.entry(header, "contents")
-    } else {
-      pack.entry(header)
-    }
-  }
-  pack.finalize()
-  await done
-  return zstdCompressSync(Buffer.concat(chunks))
-}
-
-async function archiveFile(entries: TarEntry[]): Promise<string> {
-  const archivePath = temporaryFile()
-  await fs.writeFile(archivePath, await tarZstd(entries))
-  return archivePath
-}
-
-const SAFE_ENTRIES: TarEntry[] = [
-  { name: "src", type: "directory" },
-  { name: "src/main.py" },
-  { name: "notes..txt" },
-]
-
-describe("assertSafeTarZstdEntries", () => {
-  it("accepts plain files and directories", async () => {
-    await expect(assertSafeTarZstdEntries(await archiveFile(SAFE_ENTRIES))).resolves.toBe(undefined)
-  })
-
-  it.each<[string, TarEntry]>([
-    ["a parent reference", { name: "src/../../escaped.txt" }],
-    ["a leading parent reference", { name: "../escaped.txt" }],
-    ["an absolute path", { name: "/tmp/escaped.txt" }],
-    ["a symlink", { name: "src/link", type: "symlink", linkname: "/etc/passwd" }],
-    ["a hard link", { name: "src/link", type: "link", linkname: "src/main.py" }],
-  ])("rejects %s", async (_case, entry) => {
-    const archivePath = await archiveFile([...SAFE_ENTRIES, entry])
-    await expect(assertSafeTarZstdEntries(archivePath)).rejects.toBeInstanceOf(UnsafeArchiveError)
-  })
 })
 
 const ANSWER_URL = "http://lms/api/v0/files/claimed/answer?download_claim=x"

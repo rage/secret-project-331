@@ -9,6 +9,7 @@ import type { ExerciseTaskGradingResult } from "@/util/exerciseServiceApi"
 import type { GradingFeedbackExtras, GradingFeedbackKey } from "@/util/gradingFeedback"
 import { createLogger } from "@/util/logger"
 import { runInSandboxPod } from "@/util/podExecution"
+import { UnsafeArchiveError } from "@/util/safeArchive"
 
 import { gradingResultFromRun, SERVER_ERROR_FEEDBACK } from "./gradingResult"
 import { HOST_GIVES_UP_AFTER_MS, sendGradingUpdate } from "./gradingUpdate"
@@ -109,6 +110,9 @@ export function gradingFailureFeedback(e: unknown): string {
     }
     return `The submission could not be graded: ${withoutServerPaths(e.rootCause)}`
   }
+  if (e instanceof UnsafeArchiveError) {
+    return `The submission could not be graded: ${e.message}`
+  }
   return SERVER_ERROR_FEEDBACK
 }
 
@@ -117,7 +121,7 @@ export function gradingFailureKey(e: unknown): GradingFeedbackKey {
   if (e instanceof LangsError) {
     return e.rootCause === NO_PROJECT_IN_ARCHIVE ? "no_project_in_archive" : "langs_error"
   }
-  return "server_error"
+  return e instanceof UnsafeArchiveError ? "langs_error" : "server_error"
 }
 
 /** The result fields of a grading that could not run, shared by every such outcome. */
@@ -130,6 +134,7 @@ function failedGrading(
     ...(e instanceof LangsError && feedbackKey === "langs_error"
       ? { feedback_detail: withoutServerPaths(e.rootCause) }
       : {}),
+    ...(e instanceof UnsafeArchiveError ? { feedback_detail: e.message } : {}),
   }
   return { feedback_text: gradingFailureFeedback(e), feedback_json: extras }
 }

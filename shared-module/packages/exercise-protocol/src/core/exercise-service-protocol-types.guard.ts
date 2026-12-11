@@ -485,6 +485,8 @@ export function isAnswerFileRef(obj: unknown): obj is AnswerFileRef {
             typeof typedObj === "function") &&
         typeof typedObj["id"] === "string" &&
         typeof typedObj["url"] === "string" &&
+        (typeof typedObj["download_url"] === "undefined" ||
+            typeof typedObj["download_url"] === "string") &&
         typeof typedObj["name"] === "string" &&
         typeof typedObj["mime"] === "string" &&
         (typeof typedObj["size_bytes"] === "undefined" ||

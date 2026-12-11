@@ -21,6 +21,7 @@ function viewSubmissionState(overrides: Partial<ViewSubmissionState> = {}): View
       ],
     },
     submitted_archive_url: "http://files.example/submission.tar.zst",
+    submitted_archive_download_url: "http://host.example/api/v0/files/answers/archive-1",
     submitted_archive_id: "archive-1",
     can_create_paste: false,
     public_spec: {
@@ -102,6 +103,29 @@ describe("<ViewSubmission /> files", () => {
   it("shows that the answer is loading while its archive is read", async () => {
     renderView(viewSubmissionState({ submitted_files: { status: "loading" } }))
     expect(await screen.findByRole("status", { name: "submission-loading" })).toBeInTheDocument()
+  })
+
+  it("offers the download link beside the files of an answer sent from either editor", () => {
+    for (const type of ["editor", "browser"] as const) {
+      const state = viewSubmissionState()
+      const { unmount } = renderView({ ...state, public_spec: { ...state.public_spec, type } })
+      expect(screen.getByRole("link", { name: "download-answer-files" })).toHaveAttribute(
+        "href",
+        "http://host.example/api/v0/files/answers/archive-1",
+      )
+      unmount()
+    }
+  })
+
+  it("offers no download link where the viewer may not download the answer", () => {
+    renderView(
+      viewSubmissionState({
+        submitted_files: { status: "unreadable" },
+        submitted_archive_download_url: null,
+      }),
+    )
+    expect(screen.queryByRole("link", { name: "download-answer-files" })).not.toBeInTheDocument()
+    expect(screen.queryByText(/submission-download-instead/)).not.toBeInTheDocument()
   })
 
   it("points at the download link when the answer cannot be opened", () => {

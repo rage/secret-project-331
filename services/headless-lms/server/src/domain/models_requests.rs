@@ -822,6 +822,10 @@ mod tests {
             size_bytes,
             order_number,
             url: format!("http://project-331.local/api/v0/files/tmc/{name}"),
+            download_url: models::exercise_task_submissions::answer_file_download_url(
+                "http://project-331.local",
+                id,
+            ),
         }
     }
 

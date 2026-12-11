@@ -1438,6 +1438,12 @@ export type AnalysisWorkspaceV1 = {
  * One host-stored file that an answer consists of.
  */
 export type AnswerFile = {
+  /**
+   * Link for showing to a person: it does not expire, and every request is checked against the
+   * viewer's access to the answer, so someone without access gets an error rather than the file.
+   * A share-link view carries the share token in it.
+   */
+  download_url: string
   id: string
   mime: string
   /**

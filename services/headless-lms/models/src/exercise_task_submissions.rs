@@ -73,6 +73,19 @@ pub struct AnswerFile {
     /// Capability download URL, minted at read time and carrying a claim that expires within the
     /// hour. Never persisted, and a response containing one cannot be cached for another reader.
     pub url: String,
+    /// Link for showing to a person: it does not expire, and every request is checked against the
+    /// viewer's access to the answer, so someone without access gets an error rather than the file.
+    /// A share-link view carries the share token in it.
+    pub download_url: String,
+}
+
+/// The lasting link [`AnswerFile::download_url`] names, served by the files controller's
+/// `/answers/{file_upload_id}` route.
+pub fn answer_file_download_url(base_url: &str, file_upload_id: Uuid) -> String {
+    format!(
+        "{}/api/v0/files/answers/{file_upload_id}",
+        base_url.trim_end_matches('/')
+    )
 }
 
 /// A stored answer as the three fields every outbound type carries it in.
@@ -187,6 +200,7 @@ pub async fn attach_answer_data(
                     size_bytes: file.size_bytes,
                     order_number: file.order_number,
                     url: file_store.get_claimed_download_url(file.file_upload_id, app_conf)?,
+                    download_url: answer_file_download_url(&app_conf.base_url, file.file_upload_id),
                 });
         }
     }
@@ -301,6 +315,7 @@ fn answer_from_aggregated_files(
                             size_bytes: file.size_bytes,
                             order_number: file.order_number,
                             url: file_store.get_claimed_download_url(file.id, app_conf)?,
+                            download_url: answer_file_download_url(&app_conf.base_url, file.id),
                         })
                     })
                     .collect::<ModelResult<_>>()?,
@@ -1306,6 +1321,7 @@ mod test {
             size_bytes: None,
             order_number: 0,
             url: "http://project-331.local/api/v0/files/uploads/a.tar.zst".to_string(),
+            download_url: answer_file_download_url("http://project-331.local", Uuid::nil()),
         };
 
         let json = serde_json::to_value(&file).unwrap();

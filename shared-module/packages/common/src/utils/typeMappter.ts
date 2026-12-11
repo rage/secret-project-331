@@ -6,6 +6,7 @@ import { omitUndefined } from "./nullability"
 interface AnswerFileLike {
   id: string
   url: string
+  download_url?: string | null
   name: string
   mime: string
   size_bytes?: number | null
@@ -46,6 +47,7 @@ export function answerFilesToAnswerFileRefs(
   return files.map((file) => ({
     id: file.id,
     url: file.url,
+    ...omitUndefined({ download_url: file.download_url ?? undefined }),
     name: file.name,
     mime: file.mime,
     // A file stored before sizes were recorded has no size; a zero would report a false one.

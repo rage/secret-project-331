@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ess.user_id AS \"user_id!\",\n  ess.exercise_id AS \"exercise_id!\",\n  ess.id AS \"exercise_slide_submission_id?\",\n  NULL::uuid AS \"exercise_answer_snapshot_id?\"\nFROM exercise_task_submission_files AS etsf\n  JOIN exercise_task_submissions AS ets ON ets.id = etsf.exercise_task_submission_id\n  JOIN exercise_slide_submissions AS ess ON ess.id = ets.exercise_slide_submission_id\n  JOIN file_uploads AS fu ON fu.id = etsf.file_upload_id\nWHERE etsf.file_upload_id = $1\n  AND etsf.deleted_at IS NULL\n  AND ets.deleted_at IS NULL\n  AND ess.deleted_at IS NULL\n  AND fu.deleted_at IS NULL\nUNION ALL\nSELECT s.user_id,\n  s.exercise_id,\n  NULL::uuid,\n  s.id\nFROM exercise_answer_snapshot_files AS sf\n  JOIN exercise_answer_snapshot_tasks AS st ON st.id = sf.exercise_answer_snapshot_task_id\n  JOIN exercise_answer_snapshots AS s ON s.id = st.exercise_answer_snapshot_id\n  JOIN file_uploads AS fu ON fu.id = sf.file_upload_id\nWHERE sf.file_upload_id = $1\n  AND sf.deleted_at IS NULL\n  AND st.deleted_at IS NULL\n  AND s.deleted_at IS NULL\n  AND fu.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "exercise_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "exercise_slide_submission_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "exercise_answer_snapshot_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "b8545834ae8cbd0499d50a91bba66402ac83927aee282861ec5e5a16ccd0de4c"
+}

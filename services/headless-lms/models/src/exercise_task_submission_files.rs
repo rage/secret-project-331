@@ -761,3 +761,57 @@ mod test {
         tx.rollback().await;
     }
 }
+
+/// One submission or ungraded snapshot that a file is part of, and whose answer it is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AnswerFileHolder {
+    pub user_id: Uuid,
+    pub exercise_id: Uuid,
+    /// Set for a graded submission; [`AnswerFileHolder::exercise_answer_snapshot_id`] otherwise.
+    pub exercise_slide_submission_id: Option<Uuid>,
+    pub exercise_answer_snapshot_id: Option<Uuid>,
+}
+
+/// Every live submission and snapshot the file belongs to. Empty when none does, or when the file
+/// itself is deleted.
+pub async fn get_answer_file_holders(
+    conn: &mut PgConnection,
+    file_upload_id: Uuid,
+) -> ModelResult<Vec<AnswerFileHolder>> {
+    let res = sqlx::query_as!(
+        AnswerFileHolder,
+        r#"
+SELECT ess.user_id AS "user_id!",
+  ess.exercise_id AS "exercise_id!",
+  ess.id AS "exercise_slide_submission_id?",
+  NULL::uuid AS "exercise_answer_snapshot_id?"
+FROM exercise_task_submission_files AS etsf
+  JOIN exercise_task_submissions AS ets ON ets.id = etsf.exercise_task_submission_id
+  JOIN exercise_slide_submissions AS ess ON ess.id = ets.exercise_slide_submission_id
+  JOIN file_uploads AS fu ON fu.id = etsf.file_upload_id
+WHERE etsf.file_upload_id = $1
+  AND etsf.deleted_at IS NULL
+  AND ets.deleted_at IS NULL
+  AND ess.deleted_at IS NULL
+  AND fu.deleted_at IS NULL
+UNION ALL
+SELECT s.user_id,
+  s.exercise_id,
+  NULL::uuid,
+  s.id
+FROM exercise_answer_snapshot_files AS sf
+  JOIN exercise_answer_snapshot_tasks AS st ON st.id = sf.exercise_answer_snapshot_task_id
+  JOIN exercise_answer_snapshots AS s ON s.id = st.exercise_answer_snapshot_id
+  JOIN file_uploads AS fu ON fu.id = sf.file_upload_id
+WHERE sf.file_upload_id = $1
+  AND sf.deleted_at IS NULL
+  AND st.deleted_at IS NULL
+  AND s.deleted_at IS NULL
+  AND fu.deleted_at IS NULL
+        "#,
+        file_upload_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}

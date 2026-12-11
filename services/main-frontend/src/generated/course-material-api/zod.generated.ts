@@ -22,6 +22,7 @@ export const zActivityProgress = z.enum([
  * One host-stored file that an answer consists of.
  */
 export const zAnswerFile = z.object({
+  download_url: z.string(),
   id: z.uuid(),
   mime: z.string(),
   name: z.string(),

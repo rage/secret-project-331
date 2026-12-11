@@ -3304,8 +3304,12 @@
       "AnswerFile": {
         "type": "object",
         "description": "One host-stored file that an answer consists of.",
-        "required": ["id", "name", "mime", "order_number", "url"],
+        "required": ["id", "name", "mime", "order_number", "url", "download_url"],
         "properties": {
+          "download_url": {
+            "type": "string",
+            "description": "Link for showing to a person: it does not expire, and every request is checked against the\nviewer's access to the answer, so someone without access gets an error rather than the file.\nA share-link view carries the share token in it."
+          },
           "id": {
             "type": "string",
             "format": "uuid"

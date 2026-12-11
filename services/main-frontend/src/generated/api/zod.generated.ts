@@ -695,6 +695,7 @@ export const zAnalysisWorkspaceV1 = z.object({
  * One host-stored file that an answer consists of.
  */
 export const zAnswerFile = z.object({
+  download_url: z.string(),
   id: z.uuid(),
   mime: z.string(),
   name: z.string(),

@@ -482,8 +482,10 @@ struct DownloadClaimQuery {
 GET `/api/v0/files/claimed/:file_upload_id?download-claim=:jwt`
 Redirects to one host-stored file, authorized by a claim naming that file.
 
-Used by exercise services grading a file-typed answer: the claim, not a session, is the
-authorization, and it names a single file so a service cannot reach any other one.
+Used by exercise services grading a file-typed answer and by plugin iframes reading one: the claim,
+not a session, is the authorization, and it names a single file so a service cannot reach any other
+one. Links people are shown use `/answers` instead, as the claim expires within the hour. The file is
+served as an attachment under its stored name; fetches that read it ignore that.
 */
 #[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
 async fn redirect_claimed_file(
@@ -509,8 +511,9 @@ async fn redirect_claimed_file(
         .await?
         .pop()
         .ok_or_else(|| controller_err!(NotFound, "File not found".to_string()))?;
+    let path = Path::new(&file.path);
     let url = file_store
-        .get_direct_download_url(Path::new(&file.path))
+        .get_direct_attachment_download_url(path, &download_file_name(None, Some(&file.name), path))
         .await
         .map_err(|err| controller_err!(NotFound, "File not found".to_string(), err))?;
 
@@ -520,6 +523,110 @@ async fn redirect_claimed_file(
             .append_header(("cache-control", "max-age=300, private"))
             .finish(),
     )
+}
+
+/// How the viewer asks for an answer file beyond their own session.
+#[derive(Debug, Deserialize)]
+struct AnswerFileQuery {
+    /// The token of a share link that shows the answer.
+    share: Option<Uuid>,
+}
+
+/**
+GET `/api/v0/files/answers/:file_upload_id[?share=:token]`
+Redirects to one answer file as an attachment under its stored name.
+
+The lasting link people are shown: unlike `/claimed`, nothing in it expires, so access is checked on
+every request. The student who sent the answer and the exercise's staff may download it, and so may
+anyone a share link of the answer lets see it.
+*/
+#[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
+async fn redirect_answer_file(
+    file_upload_id: web::Path<Uuid>,
+    query: web::Query<AnswerFileQuery>,
+    user: Option<AuthUser>,
+    pool: web::Data<PgPool>,
+    file_store: web::Data<dyn FileStore>,
+) -> ControllerResult<HttpResponse> {
+    let mut conn = pool.acquire().await?;
+    let token =
+        authorize_answer_file_download(&mut conn, user.map(|u| u.id), *file_upload_id, query.share)
+            .await?;
+    let file = models::file_uploads::get_many(&mut conn, &[*file_upload_id])
+        .await?
+        .pop()
+        .ok_or_else(|| controller_err!(NotFound, "File not found".to_string()))?;
+    let path = Path::new(&file.path);
+    let url = file_store
+        .get_direct_attachment_download_url(path, &download_file_name(None, Some(&file.name), path))
+        .await
+        .map_err(|err| controller_err!(NotFound, "File not found".to_string(), err))?;
+    token.authorized_ok(
+        HttpResponse::Found()
+            .append_header(("location", url))
+            .append_header(("cache-control", "no-store"))
+            .finish(),
+    )
+}
+
+/// Lets the viewer download an answer file if they may see an answer it belongs to: as its
+/// student, as staff of its exercise, or through `share`, by the share view's own rules.
+async fn authorize_answer_file_download(
+    conn: &mut PgConnection,
+    viewer: Option<Uuid>,
+    file_upload_id: Uuid,
+    share: Option<Uuid>,
+) -> Result<AuthorizationToken, ControllerError> {
+    let holders =
+        models::exercise_task_submission_files::get_answer_file_holders(conn, file_upload_id)
+            .await?;
+    if holders.is_empty() {
+        return Err(controller_err!(NotFound, "File not found".to_string()));
+    }
+    let Some(viewer) = viewer else {
+        return Err(controller_err!(
+            Unauthorized,
+            "Log in to download the answer.".to_string()
+        ));
+    };
+    if holders.iter().any(|holder| holder.user_id == viewer) {
+        return Ok(skip_authorize());
+    }
+    for holder in &holders {
+        if let Ok(token) = authorize(
+            conn,
+            Act::Teach,
+            Some(viewer),
+            Res::Exercise(holder.exercise_id),
+        )
+        .await
+        {
+            return Ok(token);
+        }
+    }
+    let Some(share) = share else {
+        return Err(controller_err!(
+            Forbidden,
+            "Only the student who sent the answer and course staff can download it.".to_string()
+        ));
+    };
+    let share = models::exercise_slide_submission_shares::get_by_id(conn, share).await?;
+    let shares_this_file = holders.iter().any(|holder| {
+        (holder.exercise_slide_submission_id.is_some()
+            && holder.exercise_slide_submission_id == share.exercise_slide_submission_id)
+            || (holder.exercise_answer_snapshot_id.is_some()
+                && holder.exercise_answer_snapshot_id == share.exercise_answer_snapshot_id)
+    });
+    if !shares_this_file {
+        return Err(controller_err!(
+            NotFound,
+            "The share does not show this file".to_string()
+        ));
+    }
+    crate::controllers::main_frontend::shared_submissions::authorize_share_view(
+        conn, viewer, &share,
+    )
+    .await
 }
 
 /// Stores the multipart parts and binds them to the exercise and user, so that a failure to record
@@ -581,6 +688,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/claimed/{file_upload_id}",
             web::get().to(redirect_claimed_file),
+        )
+        .route(
+            "/answers/{file_upload_id}",
+            web::get().to(redirect_answer_file),
         )
         .route(
             "/{exercise_service_slug}",
@@ -1020,29 +1131,30 @@ mod claimed_file_tests {
 
     /// A stored object with a `file_uploads` row pointing at it.
     async fn stored_file(store: &Arc<dyn FileStore>) -> (String, Uuid) {
-        let path = format!("claimed-file-tests/{}.txt", Uuid::new_v4());
+        stored_file_at(
+            store,
+            &format!("claimed-file-tests/{}.txt", Uuid::new_v4()),
+            "answer.txt",
+        )
+        .await
+    }
+
+    async fn stored_file_at(store: &Arc<dyn FileStore>, path: &str, name: &str) -> (String, Uuid) {
         store
-            .upload(Path::new(&path), b"contents".to_vec(), "text/plain")
+            .upload(Path::new(path), b"contents".to_vec(), "text/plain")
             .await
             .expect("the stored object");
-        let id = insert_file_upload(&path).await;
-        (path, id)
+        let id = insert_file_upload(path, name).await;
+        (path.to_string(), id)
     }
 
     /// Records a stored object, committing so the handler's own connection can see it.
-    async fn insert_file_upload(path: &str) -> Uuid {
+    async fn insert_file_upload(path: &str, name: &str) -> Uuid {
         let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
-        let id = models::file_uploads::insert(
-            tx.as_mut(),
-            "answer.txt",
-            path,
-            "text/plain",
-            None,
-            Some(8),
-        )
-        .await
-        .expect("the file upload row");
+        let id = models::file_uploads::insert(tx.as_mut(), name, path, "text/plain", None, Some(8))
+            .await
+            .expect("the file upload row");
         tx.commit().await;
         id
     }
@@ -1056,16 +1168,8 @@ mod claimed_file_tests {
         tx.commit().await;
     }
 
-    #[actix_web::test]
-    async fn a_claimed_file_redirects_to_the_store_url() {
-        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
-        let (path, id) = stored_file(&store).await;
-        let expected_url = store
-            .get_direct_download_url(Path::new(&path))
-            .await
-            .expect("the store url");
-        let app = claimed_files_app!(Arc::clone(&store));
-
+    async fn claimed_redirect_location(store: &Arc<dyn FileStore>, id: Uuid) -> String {
+        let app = claimed_files_app!(Arc::clone(store));
         let response = test::call_service(
             &app,
             test::TestRequest::get()
@@ -1073,15 +1177,48 @@ mod claimed_file_tests {
                 .to_request(),
         )
         .await;
-
         assert_eq!(response.status(), StatusCode::FOUND);
-        assert_eq!(
-            response
-                .headers()
-                .get("location")
-                .expect("a location header"),
-            expected_url.as_str()
-        );
+        response
+            .headers()
+            .get("location")
+            .expect("a location header")
+            .to_str()
+            .expect("an ascii location")
+            .to_string()
+    }
+
+    #[actix_web::test]
+    async fn a_claimed_file_redirects_to_an_attachment_named_after_the_stored_file() {
+        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
+        let (path, id) = stored_file_at(
+            &store,
+            &format!("claimed-file-tests/{}.tar.zst", Uuid::new_v4()),
+            "submission.tar.zst",
+        )
+        .await;
+        let expected_url = store
+            .get_direct_attachment_download_url(Path::new(&path), "submission.tar.zst")
+            .await
+            .expect("the store url");
+
+        assert_eq!(claimed_redirect_location(&store, id).await, expected_url);
+    }
+
+    #[actix_web::test]
+    async fn a_claimed_file_under_an_extensionless_key_still_downloads_with_its_name() {
+        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
+        let (path, id) = stored_file_at(
+            &store,
+            &format!("claimed-file-tests/{}", Uuid::new_v4()),
+            "submission.tar.zst",
+        )
+        .await;
+        let expected_url = store
+            .get_direct_attachment_download_url(Path::new(&path), "submission.tar.zst")
+            .await
+            .expect("the store url");
+
+        assert_eq!(claimed_redirect_location(&store, id).await, expected_url);
     }
 
     /// Naming a single file is what keeps a service from reaching any other one, so a claim must

@@ -899,3 +899,198 @@ async fn sharing_a_submission_links_to_it_and_only_the_owner_can_share_it() {
     assert_eq!(stored.exercise_answer_snapshot_id, None);
     assert!(!stored.shared_answer_passed);
 }
+
+/// The path and query of an answer file's lasting link, as the test app routes it.
+fn answer_file_request(
+    download_url: &str,
+    cookie: Option<&Cookie<'static>>,
+) -> actix_http::Request {
+    let path = &download_url[download_url
+        .find("/api/v0/files/answers/")
+        .expect("an answer file link")..];
+    let request = test::TestRequest::get().uri(path);
+    match cookie {
+        Some(cookie) => request.cookie(cookie.clone()),
+        None => request,
+    }
+    .to_request()
+}
+
+macro_rules! answer_file_status {
+    ($app:expr, $url:expr, $cookie:expr) => {
+        test::call_service(&$app, answer_file_request($url, $cookie))
+            .await
+            .status()
+    };
+}
+
+#[actix_web::test]
+async fn a_pasted_files_lasting_link_opens_to_its_student_staff_and_share_viewers() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, file) = upload(&app, &student, fixture.file_task, false).await;
+    let file = file.expect("file");
+    let link = paste_ok!(app, fixture, &student, &slide_answer(&fixture, file));
+
+    let classmate = login!(app, fixture.classmate);
+    let response = test::call_service(&app, view_request(link.share_id, &classmate)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let info: SharedSubmissionInfo = test::read_body_json(response).await;
+    let shared_url = info
+        .tasks
+        .iter()
+        .find_map(|task| task.previous_submission.as_ref()?.data_files.clone())
+        .expect("the file")[0]
+        .download_url
+        .clone();
+    assert!(shared_url.ends_with(&format!(
+        "/api/v0/files/answers/{file}?share={}",
+        link.share_id
+    )));
+    let plain_url = models::exercise_task_submissions::answer_file_download_url("", file);
+
+    let teacher = login!(app, fixture.teacher);
+    assert_eq!(
+        answer_file_status!(app, &plain_url, Some(&student)),
+        StatusCode::FOUND
+    );
+    assert_eq!(
+        answer_file_status!(app, &plain_url, Some(&teacher)),
+        StatusCode::FOUND
+    );
+    assert_eq!(
+        answer_file_status!(app, &shared_url, Some(&classmate)),
+        StatusCode::FOUND
+    );
+    assert_eq!(
+        answer_file_status!(app, &plain_url, Some(&classmate)),
+        StatusCode::FORBIDDEN,
+        "without the share, a classmate is a stranger"
+    );
+    assert_eq!(
+        answer_file_status!(app, &shared_url, None),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        answer_file_status!(
+            app,
+            &format!("{plain_url}?share={}", Uuid::new_v4()),
+            Some(&classmate)
+        ),
+        StatusCode::NOT_FOUND
+    );
+
+    let response = test::call_service(
+        &app,
+        test::TestRequest::delete()
+            .uri(&format!(
+                "/api/v0/main-frontend/shared-submissions/{}",
+                link.share_id
+            ))
+            .cookie(student.clone())
+            .to_request(),
+    )
+    .await;
+    assert!(response.status().is_success());
+    assert_eq!(
+        answer_file_status!(app, &shared_url, Some(&classmate)),
+        StatusCode::NOT_FOUND,
+        "a revoked share opens nothing"
+    );
+}
+
+/// A share opens the files of the answer it shows and no other.
+#[actix_web::test]
+async fn a_share_does_not_open_another_answers_file() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, shared_file) = upload(&app, &student, fixture.file_task, false).await;
+    let link = paste_ok!(
+        app,
+        fixture,
+        &student,
+        &slide_answer(&fixture, shared_file.expect("file"))
+    );
+    let (_, other_file) = upload(&app, &student, fixture.file_task, false).await;
+    paste_ok!(
+        app,
+        fixture,
+        &student,
+        &slide_answer(&fixture, other_file.expect("file"))
+    );
+
+    let classmate = login!(app, fixture.classmate);
+    let other_url = format!(
+        "{}?share={}",
+        models::exercise_task_submissions::answer_file_download_url("", other_file.expect("file")),
+        link.share_id
+    );
+    assert_eq!(
+        answer_file_status!(app, &other_url, Some(&classmate)),
+        StatusCode::NOT_FOUND
+    );
+}
+
+/// Graded submissions are found through their task submission, not a snapshot.
+#[actix_web::test]
+async fn a_submitted_files_lasting_link_opens_to_its_student_and_staff_only() {
+    let fixture = fixture().await;
+    let app = paste_app!();
+    let student = login!(app, fixture.student);
+    let (_, file) = upload(&app, &student, fixture.file_task, false).await;
+    let file = file.expect("file");
+    let mut conn = connect().await;
+    let submission = models::exercise_slide_submissions::insert_exercise_slide_submission(
+        &mut conn,
+        models::exercise_slide_submissions::NewExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            course_id: Some(fixture.course),
+            exam_id: None,
+            user_id: fixture.student,
+            exercise_id: fixture.exercise,
+            user_points_update_strategy:
+                models::exercise_task_gradings::UserPointsUpdateStrategy::CanAddPointsButCannotRemovePoints,
+        },
+    )
+    .await
+    .expect("submission");
+    models::exercise_task_submissions::insert(
+        &mut conn,
+        PKeyPolicy::Generate,
+        submission.id,
+        fixture.slide,
+        fixture.file_task,
+        &models::library::grading::SubmittedAnswer::File {
+            file_upload_ids: vec![file],
+            metadata: None,
+        },
+    )
+    .await
+    .expect("task submission");
+    let url = models::exercise_task_submissions::answer_file_download_url("", file);
+
+    let teacher = login!(app, fixture.teacher);
+    let classmate = login!(app, fixture.classmate);
+    assert_eq!(
+        answer_file_status!(app, &url, Some(&student)),
+        StatusCode::FOUND
+    );
+    assert_eq!(
+        answer_file_status!(app, &url, Some(&teacher)),
+        StatusCode::FOUND
+    );
+    assert_eq!(
+        answer_file_status!(app, &url, Some(&classmate)),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        answer_file_status!(
+            app,
+            &models::exercise_task_submissions::answer_file_download_url("", Uuid::new_v4()),
+            Some(&teacher)
+        ),
+        StatusCode::NOT_FOUND
+    );
+}

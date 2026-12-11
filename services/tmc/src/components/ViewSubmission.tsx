@@ -68,9 +68,9 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     )
   }, [feedbackJson, submittedFiles])
 
-  const downloadLink = state.submitted_archive_url !== null && (
+  const downloadLink = state.submitted_archive_download_url !== null && (
     <p className={downloadCss}>
-      <a className={linkCss} href={state.submitted_archive_url}>
+      <a className={linkCss} href={state.submitted_archive_download_url}>
         {t("download-answer-files")}
       </a>
     </p>
@@ -82,7 +82,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     notice = t("submission-no-files")
   } else if (submitted.status === "unreadable") {
     notice =
-      state.submitted_archive_url === null
+      state.submitted_archive_download_url === null
         ? t("submission-unreadable")
         : `${t("submission-unreadable")} ${t("submission-download-instead")}`
   }
@@ -116,7 +116,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
             label={t("answer-files")}
             citedLines={citedLines}
           />
-          {source === "vscode" && downloadLink}
+          {downloadLink}
         </>
       )}
       <GradingSummary grading={state.grading} source={source} />

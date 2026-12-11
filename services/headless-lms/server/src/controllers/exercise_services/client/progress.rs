@@ -10,7 +10,13 @@ pub(super) async fn exercise_progress(
     state: Option<&UserExerciseState>,
 ) -> models::ModelResult<api::ExerciseProgress> {
     let reads = ProgressReads::load(conn, user_id, course.id, [(exercise, state)]).await?;
-    Ok(reads.progress(exercise, course, state))
+    let mut progress = reads.progress(exercise, course, state);
+    progress.exercise_number =
+        models::exercise_numbers::get_exercise_numbers(conn, course.id, course.exercise_numbering)
+            .await?
+            .get(exercise.id)
+            .map(|n| n.number);
+    Ok(progress)
 }
 
 /// The rows a user's exercise progress is derived from besides their exercise states, read for many

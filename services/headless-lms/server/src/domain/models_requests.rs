@@ -525,12 +525,14 @@ pub struct AnswerArchiveFile {
 /// itself, so the service's own timeout is the one that fires.
 pub const ANSWER_ARCHIVE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(40);
 
-/// Asks the exercise service at `url` to repack an answer file, and returns its successful
-/// response for the caller to stream on.
+/// Asks the exercise service at `url` to repack an answer file, and returns the repacked archive.
+///
+/// Read whole rather than streamed on: the timeout covers the body, so streaming it to a slow
+/// client would cut the download off midway.
 pub async fn fetch_answer_archive(
     url: Url,
     request: &AnswerArchiveRequest,
-) -> ModelResult<reqwest::Response> {
+) -> ModelResult<bytes::Bytes> {
     let res = reqwest::Client::new()
         .post(url)
         .timeout(ANSWER_ARCHIVE_TIMEOUT)
@@ -550,7 +552,7 @@ pub async fn fetch_answer_archive(
             None,
         ));
     }
-    Ok(res)
+    res.bytes().await.map_err(ModelError::from)
 }
 
 /// The grading request's file list for a submission's answer: its files in answer order, empty for

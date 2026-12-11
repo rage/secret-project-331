@@ -489,8 +489,8 @@ Redirects to one host-stored file, authorized by a claim naming that file.
 
 Used by exercise services grading a file-typed answer and by plugin iframes reading one: the claim,
 not a session, is the authorization, and it names a single file so a service cannot reach any other
-one. Links people are shown use `/answers` instead, as the claim expires within the hour. The file is
-served as an attachment under its stored name; fetches that read it ignore that.
+one. Links people are shown use `/answers` instead, as the claim expires within the hour. The stored
+name is not sent: peer reviewers get these URLs, and the name often identifies the submitter.
 */
 #[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
 async fn redirect_claimed_file(
@@ -516,9 +516,8 @@ async fn redirect_claimed_file(
         .await?
         .pop()
         .ok_or_else(|| controller_err!(NotFound, "File not found".to_string()))?;
-    let path = Path::new(&file.path);
     let url = file_store
-        .get_direct_attachment_download_url(path, &download_file_name(None, Some(&file.name), path))
+        .get_direct_download_url(Path::new(&file.path))
         .await
         .map_err(|err| controller_err!(NotFound, "File not found".to_string(), err))?;
 
@@ -571,7 +570,7 @@ every request. The student who sent the answer and the exercise's staff may down
 anyone a share link of the answer lets see it.
 
 Asking for another archive format than the stored one, or for the exercise template merged in, has
-the answer's exercise service repack the file, and streams the result instead of redirecting. Those
+the answer's exercise service repack the file, and serves the result instead of redirecting. Those
 requests are rate limited per user and 404 when the service offers no repacking.
 */
 #[instrument(skip_all, fields(file_upload_id = ?file_upload_id))]
@@ -633,7 +632,7 @@ async fn redirect_answer_file(
     )
 }
 
-/// Has the answer's exercise service repack an answer file and streams the result as an
+/// Has the answer's exercise service repack an answer file and serves the result as an
 /// attachment named after the stored file.
 async fn repack_answer_file(
     conn: &mut PgConnection,
@@ -707,7 +706,7 @@ async fn repack_answer_file(
         .content_type(format.mime())
         .append_header(("content-disposition", attachment_content_disposition(&name)))
         .append_header(("cache-control", "no-store"))
-        .streaming(repacked.bytes_stream()))
+        .body(repacked))
 }
 
 /// Lets the viewer download an answer file if they may see an answer it belongs to: as its
@@ -1337,37 +1336,22 @@ mod claimed_file_tests {
     }
 
     #[actix_web::test]
-    async fn a_claimed_file_redirects_to_an_attachment_named_after_the_stored_file() {
+    async fn a_claimed_file_redirects_without_its_stored_name() {
         let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
         let (path, id) = stored_file_at(
             &store,
             &format!("claimed-file-tests/{}.tar.zst", Uuid::new_v4()),
-            "submission.tar.zst",
+            "kaisa-virtanen.tar.zst",
         )
         .await;
         let expected_url = store
-            .get_direct_attachment_download_url(Path::new(&path), "submission.tar.zst")
+            .get_direct_download_url(Path::new(&path))
             .await
             .expect("the store url");
 
-        assert_eq!(claimed_redirect_location(&store, id).await, expected_url);
-    }
-
-    #[actix_web::test]
-    async fn a_claimed_file_under_an_extensionless_key_still_downloads_with_its_name() {
-        let store: Arc<dyn FileStore> = Arc::new(temp_file_store());
-        let (path, id) = stored_file_at(
-            &store,
-            &format!("claimed-file-tests/{}", Uuid::new_v4()),
-            "submission.tar.zst",
-        )
-        .await;
-        let expected_url = store
-            .get_direct_attachment_download_url(Path::new(&path), "submission.tar.zst")
-            .await
-            .expect("the store url");
-
-        assert_eq!(claimed_redirect_location(&store, id).await, expected_url);
+        let location = claimed_redirect_location(&store, id).await;
+        assert_eq!(location, expected_url);
+        assert!(!location.contains("kaisa-virtanen"));
     }
 
     /// Naming a single file is what keeps a service from reaching any other one, so a claim must

@@ -7,6 +7,7 @@ import { dialogAtTopCss, dialogTopPx } from "@/components/dialogPosition"
 import { Button } from "@/shared-module/components/components/Button"
 import { Checkbox } from "@/shared-module/components/components/Checkbox"
 import { Dialog } from "@/shared-module/components/components/Dialog"
+import { Infobox } from "@/shared-module/components/components/Infobox"
 import { Radio } from "@/shared-module/components/components/Radio"
 import { RadioGroup } from "@/shared-module/components/components/RadioGroup"
 
@@ -18,7 +19,7 @@ const fieldsCss = css`
   gap: var(--space-4);
 `
 
-/** Archive formats the host can serve an answer in; the first is the one answers are stored in. */
+/** Archive formats the host can serve an answer in. */
 const FORMATS = ["tar.zst", "zip"] as const
 type DownloadFormat = (typeof FORMATS)[number]
 
@@ -28,20 +29,65 @@ interface DownloadChoice {
 }
 
 /**
- * The answer's lasting link for `choice`. The stored form is the plain link, which the host
- * redirects to the stored file; anything else has the host ask this service to repack it.
+ * The answer's lasting link for `choice`. The host redirects to the stored file when it already is
+ * in that form, and otherwise has this service repack it.
  */
 export function answerDownloadUrl(downloadUrl: string, choice: DownloadChoice): string {
   const url = new URL(downloadUrl)
-  if (choice.format !== FORMATS[0]) {
-    // oxlint-disable-next-line i18next/no-literal-string -- query parameter
-    url.searchParams.set("format", choice.format)
-  }
+  // oxlint-disable-next-line i18next/no-literal-string -- query parameter
+  url.searchParams.set("format", choice.format)
   if (choice.includeTemplate) {
     // oxlint-disable-next-line i18next/no-literal-string -- query parameter
     url.searchParams.set("include_template", "1")
   }
   return url.toString()
+}
+
+/** The file name a `Content-Disposition` header suggests, preferring its UTF-8 form. */
+export function attachmentFileName(contentDisposition: string | null): string {
+  const encoded = contentDisposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded)
+    } catch {
+      // Fall through to the plain form.
+    }
+  }
+  return contentDisposition?.match(/filename="([^"]*)"/i)?.[1] ?? ""
+}
+
+/** Long enough for the browser to start reading a saved blob before it is revoked. */
+const OBJECT_URL_LIFETIME_MS = 60_000
+
+function clickDownloadLink(href: string, fileName: string) {
+  const link = document.createElement("a")
+  link.href = href
+  link.download = fileName
+  link.click()
+}
+
+/**
+ * Downloads `url`, returning whether it succeeded. The host's error responses would otherwise be
+ * saved as the download, or replace the exercise in the iframe.
+ */
+async function downloadAnswer(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(url, { redirect: "manual" })
+    if (response.type === "opaqueredirect") {
+      // A redirect to the stored file, which storage does not let this origin read.
+      clickDownloadLink(url, "")
+      return true
+    }
+    if (!response.ok) {
+      return false
+    }
+    const objectUrl = URL.createObjectURL(await response.blob())
+    clickDownloadLink(objectUrl, attachmentFileName(response.headers.get("content-disposition")))
+    setTimeout(() => URL.revokeObjectURL(objectUrl), OBJECT_URL_LIFETIME_MS)
+    return true
+  } catch {
+    return false
+  }
 }
 
 interface Props {
@@ -61,14 +107,17 @@ const DownloadAnswer: React.FC<Props> = ({ downloadUrl, className }) => {
   const { control, handleSubmit } = useForm<DownloadChoice>({
     defaultValues: { format: FORMATS[0], includeTemplate: false },
   })
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [hasFailed, setHasFailed] = useState(false)
   const close = () => setDialogTop(null)
 
-  const download = handleSubmit((choice) => {
-    const link = document.createElement("a")
-    link.href = answerDownloadUrl(downloadUrl, choice)
-    link.download = ""
-    link.click()
+  const download = handleSubmit(async (choice) => {
     close()
+    setHasFailed(false)
+    setIsDownloading(true)
+    const succeeded = await downloadAnswer(answerDownloadUrl(downloadUrl, choice))
+    setIsDownloading(false)
+    setHasFailed(!succeeded)
   })
 
   return (
@@ -76,10 +125,17 @@ const DownloadAnswer: React.FC<Props> = ({ downloadUrl, className }) => {
       <Button
         ref={buttonRef}
         variant="secondary"
+        isLoading={isDownloading}
         onPress={() => setDialogTop(dialogTopPx(buttonRef.current, DIALOG_HEIGHT_PX))}
       >
         {t("download-answer-files")}
       </Button>
+      {hasFailed && (
+        // oxlint-disable-next-line i18next/no-literal-string -- tone name
+        <Infobox tone="warning" announce>
+          {t("download-failed")}
+        </Infobox>
+      )}
       <Dialog
         open={dialogTop !== null}
         onClose={close}

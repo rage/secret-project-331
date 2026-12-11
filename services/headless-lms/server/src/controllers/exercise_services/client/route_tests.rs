@@ -2552,6 +2552,7 @@ async fn grading_reports_the_exercises_progress() {
     assert_eq!(progress.score_given, 1.0);
     assert_eq!(progress.standing, Some(api::ExerciseStanding::Passed));
     assert_eq!((progress.max_tries, progress.tries_left), (None, None));
+    assert_eq!(progress.exercise_number, Some(1));
 }
 
 /// A graded submission below full points that uses the last try is final, and both the grading

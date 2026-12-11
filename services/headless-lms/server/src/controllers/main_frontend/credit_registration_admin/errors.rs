@@ -15,6 +15,7 @@ use headless_lms_models::credit_registrations::{
 use headless_lms_models::library::credit_registration::classification::{
     Retryability, retryability,
 };
+use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
@@ -62,6 +63,8 @@ pub struct CreditRegistrationAttentionItem {
     /// Only on the steps that wait on the student.
     pub engagement: Option<Engagement>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+    pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub attempt_count: i32,
     pub next_attempt_at: DateTime<Utc>,
     pub student_number: Option<String>,
@@ -615,6 +618,7 @@ pub(super) fn to_attention_item(
 ) -> CreditRegistrationAttentionItem {
     let position = row.position();
     let standing = row.standing(problems);
+    let sisu_rejection_reasons = row.sisu_rejection_reasons();
     let waits_on = WaitsOn::of(
         position.step,
         position.engagement,
@@ -647,6 +651,7 @@ pub(super) fn to_attention_item(
         state: row.state,
         state_changed_at: row.state_changed_at,
         phase_started_at: row.phase_started_at,
+        sisu_rejection_reasons,
         error_code: row.error_code,
         attempt_count: row.attempt_count,
         next_attempt_at: row.next_attempt_at,

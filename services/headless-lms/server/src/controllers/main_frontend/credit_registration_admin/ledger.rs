@@ -25,6 +25,7 @@ use headless_lms_models::library::credit_registration::backoff::{
     UNCERTAIN_ADMIN_AFTER, VERIFY_MAX_AGE,
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
+use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
 };
@@ -93,6 +94,8 @@ pub struct AdminCreditRegistrationRow {
     pub enrolment_route: Option<CreditRegistrationEnrolmentRoute>,
     pub last_visited_at: Option<DateTime<Utc>>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+    pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub needs_admin_attention: bool,
     pub next_attempt_at: DateTime<Utc>,
     pub last_attempt_at: Option<DateTime<Utc>>,
@@ -149,6 +152,8 @@ pub struct AdminCreditRegistrationEvent {
     pub from_state: Option<CreditRegistrationState>,
     pub to_state: Option<CreditRegistrationState>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+    pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     /// Our own wording, written by the pipeline or by whoever acted.
     pub message: Option<String>,
     pub actor_user_id: Option<Uuid>,
@@ -662,6 +667,7 @@ pub async fn get_credit_registration_for_admin(
             kind: event.kind,
             from_state: event.from_state,
             to_state: event.to_state,
+            sisu_rejection_reasons: event.sisu_rejection_reasons(),
             error_code: event.error_code,
             message: event.message,
             actor_user_id: event.actor_user_id,
@@ -1353,6 +1359,7 @@ fn to_admin_row(
     let position = row.position();
     let picked = attention.get(row.id);
     let standing = picked.map(|picked| picked.standing);
+    let sisu_rejection_reasons = row.sisu_rejection_reasons();
     AdminCreditRegistrationRow {
         timeline_step: position.step,
         phase: position.step.phase(),
@@ -1396,6 +1403,7 @@ fn to_admin_row(
         completion_date: row.completion_date,
         state: row.state,
         state_entered_at: row.state_entered_at,
+        sisu_rejection_reasons,
         error_code: row.error_code,
         needs_admin_attention: row.needs_admin_attention,
         next_attempt_at: row.next_attempt_at,

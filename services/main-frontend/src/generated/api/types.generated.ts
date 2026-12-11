@@ -617,6 +617,10 @@ export type AdminCreditRegistrationEvent = {
    * The requestItemId the row went out under in the call behind this event.
    */
   request_item_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   suotar_answer?: SuotarAnswer | null
   suotar_answered_at?: string | null
   suotar_api_call_id?: string | null
@@ -747,6 +751,10 @@ export type AdminCreditRegistrationRow = {
   selected_enrolment_id?: string | null
   sisu_attainment_id?: string | null
   sisu_person_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   state: CreditRegistrationState
   /**
    * When the row entered its state. Same-state checks move `state_entered_at` but not this.
@@ -2772,6 +2780,10 @@ export type CourseCreditRegistration = {
   registered_at?: string | null
   resubmission_refusal?: ResubmissionRefusal | null
   sisu_attainment_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   state: CreditRegistrationState
   state_entered_at: string
   /**
@@ -3925,6 +3937,10 @@ export type CreditRegistrationAttentionItem = {
    * Every reason that picked this row.
    */
   reasons: Array<CreditRegistrationAttentionReason>
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   standing: AttentionStanding
   state: CreditRegistrationState
   /**
@@ -7816,6 +7832,10 @@ export type PageAdminCreditRegistrationRow = {
     selected_enrolment_id?: string | null
     sisu_attainment_id?: string | null
     sisu_person_id?: string | null
+    /**
+     * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+     */
+    sisu_rejection_reasons: Array<SisuRejectionReason>
     state: CreditRegistrationState
     /**
      * When the row entered its state. Same-state checks move `state_entered_at` but not this.
@@ -8865,6 +8885,64 @@ export type SisuDescriptionResponse = {
   course_description: string
   modules: Array<Module>
 }
+
+/**
+ * One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator
+ * descriptions in its Ori API documentation.
+ */
+export type SisuRejectionReason =
+  | {
+      kind: "enrolment_right_required"
+    }
+  | {
+      kind: "enrolment_right_invalid"
+    }
+  | {
+      kind: "enrolment_right_not_found"
+    }
+  | {
+      kind: "study_right_required"
+    }
+  | {
+      kind: "study_right_or_term_registration_invalid"
+    }
+  | {
+      kind: "study_right_reference_invalid"
+    }
+  | {
+      kind: "attainment_date_in_future"
+    }
+  | {
+      kind: "approver_required"
+    }
+  | {
+      kind: "person_not_found"
+    }
+  | {
+      kind: "organisation_not_found"
+    }
+  | {
+      kind: "grade_scale_not_found"
+    }
+  | {
+      kind: "assessment_item_not_found"
+    }
+  | {
+      kind: "assessment_item_not_active"
+    }
+  | {
+      kind: "course_unit_not_found"
+    }
+  | {
+      kind: "course_unit_not_active"
+    }
+  | {
+      kind: "course_unit_realisation_not_found"
+    }
+  | {
+      kind: "unrecognized"
+      text: string
+    }
 
 /**
  * What removing a course from the language versions would change

@@ -135,7 +135,9 @@ export const selectedEnrolmentSummary = (
 /** Sisu's own code, then what it means for the administrator. */
 const rejectionDetail = (t: CreditRegistrationTFunction, event: Event): string => {
   const help =
-    registrationErrorAdminHelp(t, event.error_code) ?? adminErrorShortLabel(t, event.error_code)
+    registrationErrorAdminHelp(t, event.error_code, {
+      sisuRejectionReasons: event.sisu_rejection_reasons,
+    }) ?? adminErrorShortLabel(t, event.error_code)
   const code = event.suotar_code ?? null
   if (help && code) {
     return t("credit-registration-admin-rejection-detail", { help, code })
@@ -152,7 +154,9 @@ const fallbackOutcome = (t: CreditRegistrationTFunction, event: Event): Outcome 
     return {
       sentence: errorLabel,
       tone: toneOfState(event.to_state),
-      detail: registrationErrorAdminHelp(t, event.error_code),
+      detail: registrationErrorAdminHelp(t, event.error_code, {
+        sisuRejectionReasons: event.sisu_rejection_reasons,
+      }),
     }
   }
   return {

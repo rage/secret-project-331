@@ -29,6 +29,7 @@ export type RegistrationStatusSubject = Pick<
   | "engagement"
   | "state"
   | "error_code"
+  | "sisu_rejection_reasons"
   | "next_attempt_at"
   | "enrolment_check_due_at"
   | "enrolment_checks_stopped_at"
@@ -122,6 +123,7 @@ const stepNext = (
         registrationErrorAdminHelp(t, row.error_code, {
           studentNumber: row.verified_student_number ?? row.student_number ?? null,
           courseCode: row.uh_course_code ?? null,
+          sisuRejectionReasons: row.sisu_rejection_reasons,
         }) ?? t("credit-registration-admin-status-needs-a-person")
       )
     case "not_registering":
@@ -186,6 +188,7 @@ export const attentionItemStatusSubject = (
   engagement: item.engagement ?? null,
   state: item.state,
   error_code: item.error_code ?? null,
+  sisu_rejection_reasons: item.sisu_rejection_reasons,
   next_attempt_at: item.next_attempt_at,
   enrolment_check_due_at: null,
   enrolment_checks_stopped_at: null,

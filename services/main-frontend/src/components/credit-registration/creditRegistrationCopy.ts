@@ -5,12 +5,15 @@ import type {
   CreditRegistrationPendingReason,
   CreditRegistrationState,
   MoocfiCompletionStatus,
+  SisuRejectionReason,
   StudentFacingCreditRegistrationStatus,
 } from "@/generated/api/types.generated"
 import type { RegistrationStatusState } from "@/shared-module/components"
 
 import type { CreditRegistrationTFunction } from "./constants"
 import { labelFrom, translateKey, widenedLookup } from "./labelFrom"
+import type { SisuRejectionReasonKeys } from "./sisuRejectionCopy"
+import { sisuRejectionSentences } from "./sisuRejectionCopy"
 
 /**
  * Whether credit registration copy names the course rather than a module: only for a course with
@@ -174,6 +177,30 @@ const TEACHER_ERROR_COURSE_KEYS: Partial<Record<CreditRegistrationErrorCode, str
 
 const TEACHER_ERROR_UNKNOWN_KEY = "credit-registration-teacher-error-unknown"
 
+/** What Sisu objected to, with no step to take: the teacher sentence ends with who acts. */
+const TEACHER_SISU_REJECTION_REASON_KEYS = {
+  enrolment_right_required: "credit-registration-teacher-sisu-rejection-enrolment-right-required",
+  enrolment_right_invalid: "credit-registration-teacher-sisu-rejection-enrolment-right-invalid",
+  enrolment_right_not_found: "credit-registration-teacher-sisu-rejection-enrolment-right-not-found",
+  study_right_required: "credit-registration-teacher-sisu-rejection-study-right-required",
+  study_right_or_term_registration_invalid:
+    "credit-registration-teacher-sisu-rejection-study-right-or-term-registration-invalid",
+  study_right_reference_invalid:
+    "credit-registration-teacher-sisu-rejection-study-right-reference-invalid",
+  attainment_date_in_future: "credit-registration-teacher-sisu-rejection-attainment-date-in-future",
+  approver_required: "credit-registration-teacher-sisu-rejection-approver-required",
+  person_not_found: "credit-registration-teacher-sisu-rejection-person-not-found",
+  organisation_not_found: "credit-registration-teacher-sisu-rejection-organisation-not-found",
+  grade_scale_not_found: "credit-registration-teacher-sisu-rejection-grade-scale-not-found",
+  assessment_item_not_found: "credit-registration-teacher-sisu-rejection-assessment-item-not-found",
+  assessment_item_not_active:
+    "credit-registration-teacher-sisu-rejection-assessment-item-not-active",
+  course_unit_not_found: "credit-registration-teacher-sisu-rejection-course-unit-not-found",
+  course_unit_not_active: "credit-registration-teacher-sisu-rejection-course-unit-not-active",
+  course_unit_realisation_not_found:
+    "credit-registration-teacher-sisu-rejection-course-unit-realisation-not-found",
+} as const satisfies SisuRejectionReasonKeys
+
 /** The same failures named in two or three words, short enough for a table cell or a chip. */
 const ERROR_CODE_SHORT_KEYS = {
   person_not_found: "credit-registration-reason-person-not-found",
@@ -328,9 +355,20 @@ export const registrationErrorTeacherHelp = (
   t: CreditRegistrationTFunction,
   errorCode: CreditRegistrationErrorCode | null | undefined,
   isCourseOnlyModule: boolean,
+  sisuRejectionReasons: readonly SisuRejectionReason[] = [],
 ): string | null => {
   if (!errorCode) {
     return null
+  }
+  if (errorCode === "sisu_validation_failed" && sisuRejectionReasons.length > 0) {
+    return t("credit-registration-teacher-error-sisu-validation-failed-with-reasons", {
+      reasons: sisuRejectionSentences(
+        t,
+        TEACHER_SISU_REJECTION_REASON_KEYS,
+        "credit-registration-teacher-sisu-rejection-unrecognized",
+        sisuRejectionReasons,
+      ),
+    })
   }
   const courseKey = isCourseOnlyModule ? TEACHER_ERROR_COURSE_KEYS[errorCode] : undefined
   return courseKey

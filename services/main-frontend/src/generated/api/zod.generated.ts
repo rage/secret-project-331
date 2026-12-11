@@ -7389,6 +7389,65 @@ export const zSisuDescriptionResponse = z.object({
 })
 
 /**
+ * One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator
+ * descriptions in its Ori API documentation.
+ */
+export const zSisuRejectionReason = z.union([
+  z.object({
+    kind: z.enum(["enrolment_right_required"]),
+  }),
+  z.object({
+    kind: z.enum(["enrolment_right_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["enrolment_right_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_required"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_or_term_registration_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_reference_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["attainment_date_in_future"]),
+  }),
+  z.object({
+    kind: z.enum(["approver_required"]),
+  }),
+  z.object({
+    kind: z.enum(["person_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["organisation_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["grade_scale_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["assessment_item_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["assessment_item_not_active"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_not_active"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_realisation_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["unrecognized"]),
+    text: z.string(),
+  }),
+])
+
+/**
  * Body of POST /split.
  */
 export const zSplitLanguageVersionRequest = z.object({
@@ -8307,6 +8366,7 @@ export const zAdminCreditRegistrationEvent = z.object({
   kind: zCreditRegistrationEventKind,
   message: z.string().nullish(),
   request_item_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   suotar_answer: zSuotarAnswer.nullish(),
   suotar_answered_at: z.iso.datetime().nullish(),
   suotar_api_call_id: z.uuid().nullish(),
@@ -8837,6 +8897,7 @@ export const zCourseCreditRegistration = z.object({
   registered_at: z.iso.datetime().nullish(),
   resubmission_refusal: zResubmissionRefusal.nullish(),
   sisu_attainment_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   state: zCreditRegistrationState,
   state_entered_at: z.iso.datetime(),
   student_facing_status: zStudentFacingCreditRegistrationStatus,
@@ -9991,6 +10052,7 @@ export const zAdminCreditRegistrationRow = z.object({
   selected_enrolment_id: z.string().nullish(),
   sisu_attainment_id: z.string().nullish(),
   sisu_person_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
   state_entered_at: z.iso.datetime(),
@@ -10063,6 +10125,7 @@ export const zCreditRegistrationAttentionItem = z.object({
   phase_started_at: z.iso.datetime(),
   pressed_at: z.iso.datetime().nullish(),
   reasons: z.array(zCreditRegistrationAttentionReason),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   standing: zAttentionStanding,
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
@@ -10161,6 +10224,7 @@ export const zPageAdminCreditRegistrationRow = z.object({
       selected_enrolment_id: z.string().nullish(),
       sisu_attainment_id: z.string().nullish(),
       sisu_person_id: z.string().nullish(),
+      sisu_rejection_reasons: z.array(zSisuRejectionReason),
       state: zCreditRegistrationState,
       state_changed_at: z.iso.datetime(),
       state_entered_at: z.iso.datetime(),

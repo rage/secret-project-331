@@ -144,6 +144,12 @@ pub struct ExerciseSlide {
     /// Absent for an exercise outside any chapter, and from a host that predates the field.
     #[serde(default)]
     pub chapter: Option<ExerciseChapter>,
+    /// Whether the user may see the slide's model solution now: it has one, and the user earned
+    /// it, the course released it, or the user is course staff. `exercises/{id}` then serves it in
+    /// the tasks' `model_solution_spec`; course lists strip it. Always false for exam exercises.
+    /// Absent from a host that predates the field.
+    #[serde(default)]
+    pub model_solution_revealed: bool,
 }
 
 /// The chapter an exercise belongs to, for grouping a course's exercises the way its material
@@ -830,7 +836,8 @@ mod test {
         assert_eq!(value["ai_policy"], json!("full_use"));
     }
 
-    /// A newer client must still read a host that predates `page_url` and `chapter`.
+    /// A newer client must still read a host that predates `page_url`, `chapter` and
+    /// `model_solution_revealed`.
     #[test]
     fn exercise_slide_without_page_url_or_chapter_still_parses() {
         let slide: ExerciseSlide = serde_json::from_value(json!({
@@ -846,6 +853,7 @@ mod test {
         assert_eq!(slide.page_url, None);
         assert!(slide.chapter.is_none());
         assert_eq!(slide.exam_id, None);
+        assert!(!slide.model_solution_revealed);
     }
 
     #[test]

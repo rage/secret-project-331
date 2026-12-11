@@ -77,6 +77,7 @@ pub(super) async fn exam_exercise_slide(
         tasks,
         page_url: None,
         chapter: None,
+        model_solution_revealed: false,
     }))
 }
 

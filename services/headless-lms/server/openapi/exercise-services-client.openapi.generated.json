@@ -1995,6 +1995,10 @@
             "format": "int32",
             "description": "The exercise's position on its page, from 0. Positions repeat across pages; the course's\nexercise list is already in material order."
           },
+          "model_solution_revealed": {
+            "type": "boolean",
+            "description": "Whether the user may see the slide's model solution now: it has one, and the user earned\nit, the course released it, or the user is course staff. `exercises/{id}` then serves it in\nthe tasks' `model_solution_spec`; course lists strip it. Always false for exam exercises.\nAbsent from a host that predates the field."
+          },
           "page_url": {
             "type": ["string", "null"],
             "description": "The course material page the exercise is on, where the student can also see their latest\nsubmission and its grading. Absent from a host that predates the field."

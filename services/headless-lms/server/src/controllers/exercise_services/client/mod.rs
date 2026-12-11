@@ -447,6 +447,26 @@ async fn get_course_exercises(
         .filter(|e| capable_exercise_ids.contains(&e.id))
         .collect();
     sort_in_material_order(&mut exercises, &open_chapters, &page_order_numbers);
+    let model_solution_gate = ModelSolutionGate::load(&mut conn, user.id, course.id).await?;
+    let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
+    let scores: HashMap<Uuid, f32> =
+        models::user_exercise_states::get_all_for_user_and_course_or_exam(
+            &mut conn,
+            user.id,
+            CourseOrExamId::Course(course.id),
+        )
+        .await?
+        .into_iter()
+        .filter_map(|state| Some((state.exercise_id, state.score_given?)))
+        .collect();
+    let mut slide_submission_counts =
+        models::exercise_slide_submissions::get_exercise_slide_submission_counts_for_exercises_user(
+            &mut conn,
+            &exercise_ids,
+            CourseOrExamId::Course(course.id),
+            user.id,
+        )
+        .await?;
     let mut user_slides = user_course_exercise_slides(
         &mut conn,
         user.id,
@@ -466,6 +486,17 @@ async fn get_course_exercises(
         }
         let chapter = exercise.chapter_id.and_then(|id| open_chapters.get(&id));
         let deadline = exercise.effective_deadline(chapter.and_then(|c| c.deadline));
+        let slide_submission_count = slide_submission_counts
+            .get_mut(&exercise.id)
+            .and_then(|counts| counts.remove(&slide.id))
+            .unwrap_or(0);
+        let model_solution_revealed = slide.has_model_solution
+            && model_solution_gate.reveals(
+                &exercise,
+                deadline,
+                scores.get(&exercise.id).copied().unwrap_or(0.0),
+                slide_submission_count,
+            );
         slides.push(api::ExerciseSlide {
             slide_id: slide.id,
             exercise_id: exercise.id,
@@ -484,6 +515,7 @@ async fn get_course_exercises(
                 )
             }),
             chapter: chapter.map(|c| exercise_chapter(c, &locking)),
+            model_solution_revealed,
         });
     }
 
@@ -495,11 +527,12 @@ async fn get_course_exercises(
 struct UserSlide {
     id: Uuid,
     tasks: Vec<api::ExerciseTask>,
+    has_model_solution: bool,
 }
 
 /// The slide each of the course's `exercises` shows the user, the one
 /// [`models::exercises::get_or_select_exercise_slide`] picks, keyed by exercise id. Model solutions
-/// are stripped: the per-user reveal gate lives in `get_exercise`.
+/// are stripped; `ExerciseSlide.model_solution_revealed` says whether `get_exercise` serves them.
 ///
 /// A slide already selected for the user, or an exercise's only slide, is read from stored rows; an
 /// only slide is stored as the selection of a user enrolled on this course, because submitting
@@ -586,6 +619,9 @@ async fn user_course_exercise_slides(
                 exercise_id,
                 UserSlide {
                     id: slide_id,
+                    has_model_solution: tasks
+                        .iter()
+                        .any(|t| is_model_solution(t.model_solution_spec.as_ref())),
                     tasks: client_tasks_from_stored_slide(tasks, capable_slugs, false),
                 },
             )
@@ -605,6 +641,10 @@ async fn user_course_exercise_slides(
             exercise.id,
             UserSlide {
                 id: slide.id,
+                has_model_solution: slide
+                    .exercise_tasks
+                    .iter()
+                    .any(|t| is_model_solution(t.model_solution_spec.as_ref())),
                 tasks: client_tasks_from_slide(slide.exercise_tasks, capable_slugs, false),
             },
         );
@@ -753,15 +793,13 @@ async fn get_exercise(
         None => None,
     };
     let deadline = exercise.effective_deadline(chapter.as_ref().and_then(|c| c.deadline));
-    let reveal_model_solution = crate::domain::exercises::reveals_model_solution(
-        &mut conn,
-        &exercise,
-        deadline,
-        score_given,
-        slide_submission_count,
-    )
-    .await?
-        || is_course_staff(&mut conn, user.id, course_id).await?;
+    let model_solution_revealed = exercise_slide
+        .exercise_tasks
+        .iter()
+        .any(|t| is_model_solution(t.model_solution_spec.as_ref()))
+        && ModelSolutionGate::load(&mut conn, user.id, course_id)
+            .await?
+            .reveals(&exercise, deadline, score_given, slide_submission_count);
 
     // Without the capability filter this endpoint would hand out task ids belonging to services
     // that cannot serve a native client, which submit would then have to reject.
@@ -769,7 +807,7 @@ async fn get_exercise(
     let tasks = client_tasks_from_slide(
         exercise_slide.exercise_tasks,
         &capable_slugs,
-        reveal_model_solution,
+        model_solution_revealed,
     );
     if tasks.is_empty() {
         return Err(controller_err!(
@@ -803,6 +841,7 @@ async fn get_exercise(
             &page.url_path,
         ),
         chapter: chapter.as_ref().map(|c| exercise_chapter(c, &locking)),
+        model_solution_revealed,
     }))
 }
 

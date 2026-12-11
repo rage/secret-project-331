@@ -42,7 +42,9 @@ async fn test_login(user_id: web::Path<Uuid>, session: actix_session::Session) -
 
 macro_rules! paste_app {
     () => {{
-        let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+        let pool = PgPool::connect(&isolated_database_url().await)
+            .await
+            .expect("pool");
         let file_store: Arc<dyn FileStore> = Arc::new(temp_file_store());
         test::init_service(
             App::new()
@@ -139,7 +141,9 @@ async fn insert_user(conn: &mut PgConnection, name: &str) -> Uuid {
 }
 
 async fn fixture() -> Fixture {
-    insert_data!(:tx, user: student, :org, course: course, instance: instance, :course_module, chapter: chapter, :page, exercise: exercise, slide: slide);
+    let mut conn = IsolatedConn::init().await;
+    let mut tx = conn.begin().await;
+    insert_data!(tx: tx; user: student, :org, course: course, instance: instance, :course_module, chapter: chapter, :page, exercise: exercise, slide: slide);
     let slug = format!("paste-test-{}", Uuid::new_v4());
     let service = models::exercise_services::insert_exercise_service(
         tx.as_mut(),
@@ -222,7 +226,7 @@ async fn fixture() -> Fixture {
 }
 
 async fn connect() -> PgConnection {
-    PgConnection::connect(&dev_database_url())
+    PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection")
 }

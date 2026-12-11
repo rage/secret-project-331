@@ -2,7 +2,6 @@ use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::{domain::models_requests, setup_tracing};
 use anyhow::Result;
-use dotenvy::dotenv;
 use futures::stream::{self, StreamExt};
 use headless_lms_models::{
     exercise_service_info::{ExerciseServiceInfo, fetch_and_upsert_service_info},
@@ -15,7 +14,6 @@ use tracing::info;
 const N: usize = 10;
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
 

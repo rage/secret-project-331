@@ -1,7 +1,6 @@
 use crate::config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig};
 use crate::prelude::*;
 use crate::setup_tracing;
-use dotenvy::dotenv;
 use headless_lms_models::marketing_consents::MarketingMailingListAccessToken;
 use headless_lms_models::marketing_consents::UserEmailSubscription;
 use headless_lms_models::marketing_consents::UserMarketingConsentWithDetails;
@@ -108,7 +107,7 @@ struct EmailSyncResult {
     user_mailchimp_id: String,
 }
 
-/// The main function that initializes environment variables, config, and sync process.
+/// Runs the Mailchimp sync loop.
 pub async fn main() -> anyhow::Result<()> {
     initialize_environment()?;
 
@@ -198,9 +197,8 @@ pub async fn main() -> anyhow::Result<()> {
     }
 }
 
-/// Initializes environment variables, logging, and tracing setup.
+/// Sets up logging and tracing.
 fn initialize_environment() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     Ok(())

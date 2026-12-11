@@ -2110,29 +2110,6 @@ export const zCourseStudentListRow = z.object({
   user_id: z.uuid(),
 })
 
-export const zCourseUpdate = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  can_add_chatbot: z.boolean(),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  description: z.string().nullish(),
-  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
-  flagged_answers_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  name: z.string(),
-})
-
 /**
  * A course the user is enrolled on in courses.mooc.fi.
  */
@@ -3380,6 +3357,31 @@ export const zCourseMetadataUpdate = z.object({
   course_audiences: z.array(zEditCourseAudience),
   course_description: z.string().nullish(),
   course_prerequisites: z.array(zEditCoursePrerequisite),
+})
+
+export const zCourseUpdate = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  audiences: z.array(zEditCourseAudience).nullish(),
+  can_add_chatbot: z.boolean(),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  description: z.string().nullish(),
+  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
+  flagged_answers_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  name: z.string(),
+  prerequisites: z.array(zEditCoursePrerequisite).nullish(),
 })
 
 export const zEditProposalInfo = z.object({
@@ -5054,6 +5056,7 @@ export const zMessageKey = z.union([
   z.enum(["paste_rate_limited"]),
   z.enum(["share_rate_limited"]),
   z.enum(["wrong_exercise_slide"]),
+  z.enum(["email_already_used_by_another_account"]),
   z.enum(["external_credit_target_moocfi_course_taken"]),
   z.enum(["external_credit_target_course_code_taken"]),
   z.enum(["external_credit_target_moocfi_course_fixed"]),
@@ -9697,6 +9700,16 @@ export const zRole = z.object({
   user_id: z.uuid(),
 })
 
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export const zRoleChange = z.object({
+  domain: zRoleDomain,
+  email: z.string(),
+  new_role: zUserRole,
+  old_role: zUserRole,
+})
+
 export const zRoleInfo = z.object({
   domain: zRoleDomain,
   email: z.string(),
@@ -14332,6 +14345,8 @@ export const zGetRolesQuery = z.object({
 export const zGetRolesResponse = z.array(zRoleUser)
 
 export const zAddRoleBody = zRoleInfo
+
+export const zChangeRoleBody = zRoleChange
 
 export const zGetPendingRolesQuery = z.object({
   global: z.boolean().optional(),

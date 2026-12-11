@@ -38,7 +38,11 @@ jest.mock("@/generated/api/@tanstack/react-query.generated", () => ({
   removeRoleMutation: () => ({ mutationFn: jest.fn() }),
 }))
 
-jest.mock("@/generated/api/sdk.generated", () => ({ addRole: jest.fn(), removeRole: jest.fn() }))
+jest.mock("@/generated/api/sdk.generated", () => ({
+  addRole: jest.fn(),
+  removeRole: jest.fn(),
+  changeRole: jest.fn(),
+}))
 
 jest.mock("@/shared-module/common/utils/withSuspenseBoundary", () => ({
   __esModule: true,

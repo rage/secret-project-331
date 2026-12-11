@@ -242,7 +242,7 @@ pub async fn verify_email_ownership(
         .await?;
         // The proof can grant pending roles, which would put this browser straight in front of
         // the session check and a second code.
-        if session_verification::applies_to(&mut tx, user.id).await? {
+        if session_verification::applies_to(&mut tx, &app_conf, user.id).await? {
             session_cookie = Some(
                 session_verification::record_verification(
                     &mut tx,

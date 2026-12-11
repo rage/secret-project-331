@@ -785,6 +785,7 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
         data-state-sent="false"
         data-iframe-height="0"
         sandbox={iframeSandboxAttribute}
+        allow="autoplay 'none'"
         className={css`
           overflow: hidden;
           width: 100%;

@@ -11,7 +11,6 @@ use std::path::Path;
 use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::{FileStoreRuntimeConfig, program_config::ProgramConfig};
 use crate::{setup_file_store, setup_tracing};
-use dotenvy::dotenv;
 use futures::{StreamExt, stream};
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{self as models, error::TryToOptional};
@@ -22,7 +21,6 @@ use sqlx::{PgConnection, PgPool};
 const MAX_CONCURRENT_REAPS: usize = 8;
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let database_url = ProgramConfig::database_url_with_default();
@@ -204,7 +202,9 @@ mod tests {
     #[actix_web::test]
     async fn reaps_an_orphaned_upload_and_leaves_a_row_behind() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let path = "exercise-services-client/orphan";
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
@@ -228,14 +228,14 @@ mod tests {
         backdate(tx.as_mut(), file_id, Duration::hours(2)).await;
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let file_store = RecordingFileStore::default();
         reap(&pool, &file_store).await.expect("reap");
 
         assert_eq!(deletions_of(&file_store.deleted, path), 1);
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -260,7 +260,9 @@ mod tests {
     #[actix_web::test]
     async fn spares_an_upload_inside_the_retention_window() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
             "fresh.tar.zst",
@@ -282,7 +284,7 @@ mod tests {
         .expect("binding");
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let file_store = RecordingFileStore::default();
@@ -292,7 +294,7 @@ mod tests {
             deletions_of(&file_store.deleted, "exercise-services-client/fresh"),
             0
         );
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert_eq!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -311,7 +313,9 @@ mod tests {
     #[actix_web::test]
     async fn spares_an_iframe_upload_a_native_client_upload_would_lose() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let path = "exercise-services-client/mid-exam";
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
@@ -335,14 +339,14 @@ mod tests {
         backdate(tx.as_mut(), file_id, Duration::hours(2)).await;
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let file_store = RecordingFileStore::default();
         reap(&pool, &file_store).await.expect("reap");
 
         assert_eq!(deletions_of(&file_store.deleted, path), 0);
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert_eq!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -358,7 +362,9 @@ mod tests {
     #[actix_web::test]
     async fn reaps_an_iframe_upload_past_seven_days() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let path = "exercise-services-client/abandoned";
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
@@ -382,14 +388,14 @@ mod tests {
         backdate(tx.as_mut(), file_id, Duration::days(8)).await;
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let file_store = RecordingFileStore::default();
         reap(&pool, &file_store).await.expect("reap");
 
         assert_eq!(deletions_of(&file_store.deleted, path), 1);
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -469,7 +475,9 @@ mod tests {
     #[actix_web::test]
     async fn a_failed_object_delete_fails_the_run_and_is_retried() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let path = "exercise-services-client/transient";
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
@@ -493,7 +501,7 @@ mod tests {
         backdate(tx.as_mut(), file_id, Duration::hours(2)).await;
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let failing = FailingFileStore::default();
@@ -501,7 +509,7 @@ mod tests {
             .await
             .expect_err("a run where every delete failed must not exit successfully");
         assert_eq!(deletions_of(&failing.attempts, path), 1);
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert_eq!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -516,7 +524,7 @@ mod tests {
         let retry = RecordingFileStore::default();
         reap(&pool, &retry).await.expect("retry");
         assert_eq!(deletions_of(&retry.deleted, path), 1);
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -533,7 +541,9 @@ mod tests {
     #[actix_web::test]
     async fn reaps_an_upload_whose_object_is_already_gone() {
         let _serialized = REAPER_TESTS.lock().await;
-        insert_data!(:tx, user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise, :slide, task: _task);
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
             "vanished.tar.zst",
@@ -556,14 +566,14 @@ mod tests {
         backdate(tx.as_mut(), file_id, Duration::hours(2)).await;
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         let empty_store = TempFileStore(tempfile::tempdir().expect("temp dir"));
         reap(&pool, &empty_store)
             .await
             .expect("a missing object must not fail the run");
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])
@@ -590,7 +600,9 @@ mod tests {
         // Committed so the reaper's connection can see them. Deliberately not backdated: an
         // upload inside the retention window is invisible to `get_reapable`, so what this test
         // leaves in the database cannot perturb the unfiltered `reap()` calls above.
-        insert_data!(:tx, user: user, :org, course: course, instance: _instance, :course_module, :chapter, :page, :exercise, slide: slide, task: task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, course: course, instance: _instance, :course_module, :chapter, :page, :exercise, slide: slide, task: task);
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
             "raced.tar.zst",
@@ -615,7 +627,7 @@ mod tests {
 
         // The submit side: validate under the row lock, inside the transaction that will record
         // the association.
-        let mut submit_conn = Conn::init().await;
+        let mut submit_conn = IsolatedConn::init().await;
         let mut submit_tx = submit_conn.begin().await;
         let locked = models::exercise_answer_uploads::lock_for_exercise_and_user(
             submit_tx.as_mut(),
@@ -629,7 +641,7 @@ mod tests {
         assert!(!locked[0].deleted);
 
         // The reaper, on its own connection, tries to retire the very row the submit holds.
-        let mut reaper_conn = Conn::init().await;
+        let mut reaper_conn = IsolatedConn::init().await;
         let mut reaper_tx = reaper_conn.begin().await;
         // Scoped so the pinned future releases its borrow of `reaper_tx` before the rollback.
         let reaped = {
@@ -690,7 +702,7 @@ mod tests {
         );
         reaper_tx.rollback().await;
 
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         let recorded = models::exercise_answer_uploads::get_for_exercise_and_user(
             check_tx.as_mut(),

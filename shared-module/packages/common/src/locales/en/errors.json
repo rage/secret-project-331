@@ -103,6 +103,10 @@
       "message": "Uploaded file was named more than once.",
       "title": "Duplicate upload"
     },
+    "email_already_used_by_another_account": {
+      "message": "This email address is already used by another account.",
+      "title": "Invalid input"
+    },
     "exercise_locked": {
       "message": "This exercise is locked for you and takes no more submissions.",
       "title": "Exercise locked"

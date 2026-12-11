@@ -104,12 +104,17 @@ async fn edit_chatbot(
         .await?;
     }
 
-    let configuration: ChatbotConfiguration = models::chatbot_configurations::edit(
-        &mut conn,
-        payload.into_inner(),
-        *chatbot_configuration_id,
-    )
-    .await?;
+    let mut input = payload.into_inner();
+    input.chatbot_name = input.chatbot_name.trim().to_string();
+    if input.chatbot_name.is_empty() {
+        return Err(controller_err!(
+            BadRequest,
+            "Chatbot configuration name cannot be empty"
+        ));
+    }
+
+    let configuration: ChatbotConfiguration =
+        models::chatbot_configurations::edit(&mut conn, input, *chatbot_configuration_id).await?;
     token.authorized_ok(web::Json(configuration))
 }
 
@@ -191,8 +196,8 @@ async fn create_chatbot(
     let mut conn = pool.acquire().await?;
     let course_id = payload.course_id;
     let purpose = &payload.purpose;
-    let name = &payload.name;
-    if purpose.trim().is_empty() || name.trim().is_empty() {
+    let name = payload.name.trim();
+    if purpose.trim().is_empty() || name.is_empty() {
         return Err(controller_err!(
             BadRequest,
             "Chatbot configuration name or purpose cannot be empty"
@@ -229,7 +234,7 @@ async fn create_chatbot(
         })?;
 
     let mut chatbot_to_insert = NewChatbotConf {
-        chatbot_name: name.to_owned(),
+        chatbot_name: name.to_string(),
         course_id,
         model_id: model.id,
         publicly_accessible: course_id.is_none(),

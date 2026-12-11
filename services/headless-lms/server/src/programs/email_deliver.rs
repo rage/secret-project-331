@@ -477,7 +477,6 @@ async fn record_message_build_failure(
 }
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     tracing::info!("Email sender starting up...");

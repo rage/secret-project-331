@@ -12,6 +12,7 @@ import AltchaWidget, { type AltchaWidgetHandle } from "@/components/forms/Altcha
 import { PasswordField } from "@/components/forms/PasswordField"
 import ResearchOnCoursesForm from "@/components/forms/ResearchOnCoursesForm"
 import { getUsersIpCountryOptions } from "@/generated/api/@tanstack/react-query.generated"
+import { showSuccessNotification } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { postAuthSignup } from "@/shared-module/common/generated/auth-api/sdk.generated"
 import type { SignupResponse } from "@/shared-module/common/generated/auth-api/types.generated"
@@ -36,10 +37,6 @@ import {
   Link,
   TextField,
 } from "@/shared-module/components"
-
-interface CreateUserErrorResponse {
-  message?: string
-}
 
 interface FormFields {
   first_name: string
@@ -163,7 +160,7 @@ const CreateAccountForm: React.FC = () => {
         },
       })
     },
-    { notify: true, method: "POST" },
+    { notify: false },
   )
 
   useEffect(() => {
@@ -180,41 +177,6 @@ const CreateAccountForm: React.FC = () => {
     }
   }, [password, passwordConfirmation, trigger])
 
-  useEffect(() => {
-    if (createAccountMutation.isError && createAccountMutation.error) {
-      const err = createAccountMutation.error
-      const status =
-        typeof err === "object" && err !== null && "status" in err ? Number(err.status) : null
-      const errorMessage =
-        typeof err === "object" &&
-        err !== null &&
-        "body" in err &&
-        typeof err.body === "object" &&
-        err.body !== null &&
-        "message" in err.body
-          ? String((err.body as CreateUserErrorResponse).message ?? "")
-          : typeof err === "object" && err !== null && "userMessage" in err
-            ? String(err.userMessage ?? "")
-            : ""
-
-      if (
-        status === 400 &&
-        errorMessage.toLowerCase().includes("email") &&
-        (errorMessage.toLowerCase().includes("already been taken") ||
-          errorMessage.toLowerCase().includes("has already been taken"))
-      ) {
-        setEmailAlreadyTakenError(t("email-already-taken"))
-        setError("email", {
-          type: "manual",
-          message: t("email-already-taken-field-error"),
-        })
-      } else {
-        setEmailAlreadyTakenError(null)
-      }
-    } else {
-      setEmailAlreadyTakenError(null)
-    }
-  }, [createAccountMutation.isError, createAccountMutation.error, setError, t])
   const { t: tCountries } = useTranslation("countries")
   const countriesNames = Object.entries(countries).map(([code]) => ({
     value: code,
@@ -282,6 +244,7 @@ const CreateAccountForm: React.FC = () => {
             }
 
             setEmailAlreadyTakenError(null)
+            showSuccessNotification({})
             reset({
               first_name: "",
               last_name: "",
@@ -442,10 +405,9 @@ const CreateAccountForm: React.FC = () => {
           </Link>
         </div>
       )}
-      {/* notify:true already announces this error via the toast; the banner is just the persistent copy */}
       {createAccountMutation.isError && !emailAlreadyTakenError && (
         // oxlint-disable-next-line i18next/no-literal-string -- ErrorNotice enum values, not UI text
-        <ErrorNotice error={createAccountMutation.error} announce="off" density="compact" />
+        <ErrorNotice error={createAccountMutation.error} density="compact" />
       )}
     </AuthCard>
   )

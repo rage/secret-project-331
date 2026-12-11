@@ -32,6 +32,7 @@ export const TwitterEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttributes
       // Cross-origin, so allow-same-origin grants Twitter's own origin, never the course site's.
       // oxlint-disable-next-line react/iframe-missing-sandbox
       sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+      allow="autoplay 'none'"
       frameBorder="0"
       className={css`
         display: block;

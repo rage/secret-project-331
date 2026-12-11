@@ -1676,6 +1676,7 @@
   "eidas-explanation": "Med eIDAS kan du identifiera dig med en elektronisk legitimation som utfärdats i ett annat EU- eller EES-land. <eidasLink>Kontrollera från vilka länder du kan använda den</eidasLink>.",
   "email-already-taken": "Denna e-postadress är redan registrerad. Om du har ett konto, vänligen logga in istället.",
   "email-already-taken-field-error": "Denna e-post är redan registrerad",
+  "email-already-used-by-another-account": "Den här e-postadressen används redan av ett annat konto.",
   "email-communication-consent-checkbox-text": "Jag samtycker till att ta emot e-postkommunikation relaterad till MOOC.fi kurser och utvecklingen av lärmiljön. Sådan kommunikation kan inkludera, till exempel, meddelanden om nya kurser och tjänster, nyhetsbrev eller inbjudningar till användarundersökningar.",
   "email-domain": "E-postdomän",
   "email-not-verified": "inte verifierad",

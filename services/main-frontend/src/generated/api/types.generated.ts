@@ -3565,6 +3565,10 @@ export type CourseStudentsProgressUsers = {
 export type CourseUpdate = {
   ai_policy: CourseAiPolicy
   ask_marketing_consent: boolean
+  /**
+   * The full list to save; `None` keeps the current audiences.
+   */
+  audiences?: Array<EditCourseAudience> | null
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
   /**
@@ -3583,6 +3587,10 @@ export type CourseUpdate = {
   is_test_mode: boolean
   is_unlisted: boolean
   name: string
+  /**
+   * The full list to save; `None` keeps the current prerequisites.
+   */
+  prerequisites?: Array<EditCoursePrerequisite> | null
 }
 
 /**
@@ -6551,6 +6559,7 @@ export type MessageKey =
   | "paste_rate_limited"
   | "share_rate_limited"
   | "wrong_exercise_slide"
+  | "email_already_used_by_another_account"
   | "external_credit_target_moocfi_course_taken"
   | "external_credit_target_course_code_taken"
   | "external_credit_target_moocfi_course_fixed"
@@ -8721,6 +8730,16 @@ export type Role = {
   organization_id?: string | null
   role: UserRole
   user_id: string
+}
+
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export type RoleChange = {
+  domain: RoleDomain
+  email: string
+  new_role: UserRole
+  old_role: UserRole
 }
 
 export type RoleDomain =
@@ -19982,6 +20001,20 @@ export type AddRoleData = {
 export type AddRoleResponses = {
   /**
    * Role added
+   */
+  200: unknown
+}
+
+export type ChangeRoleData = {
+  body: RoleChange
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/roles/change"
+}
+
+export type ChangeRoleResponses = {
+  /**
+   * Role changed
    */
   200: unknown
 }

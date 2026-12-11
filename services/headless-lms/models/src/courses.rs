@@ -645,7 +645,7 @@ pub async fn update_course_auditing_data(
         ..live.clone()
     };
     let embeddings =
-        embed_changed_metadata(conn, app_config, course_id, &edit, &prerequisites).await?;
+        embed_changed_metadata(conn, app_config, course_id, &edit, Some(&prerequisites)).await?;
     let mut tx = conn.begin().await?;
     let live = load_settings(&mut tx, course_id).await?;
     write_settings(&mut tx, app_config, &edit(&live), &live, false, &embeddings).await?;
@@ -1221,6 +1221,12 @@ pub struct CourseUpdate {
     pub course_material_ai_instructions: Option<bool>,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    /// The full list to save; `None` keeps the current audiences.
+    #[serde(default)]
+    pub audiences: Option<Vec<EditCourseAudience>>,
+    /// The full list to save; `None` keeps the current prerequisites.
+    #[serde(default)]
+    pub prerequisites: Option<Vec<EditCoursePrerequisite>>,
 }
 
 /// Lets the rest of the transaction swap chapter numbers, module and page order numbers, page
@@ -1262,12 +1268,15 @@ impl From<&Course> for CourseUpdate {
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
+            audiences: None,
+            prerequisites: None,
         }
     }
 }
 
-/// Saves the course's editable fields and records the result in its history. Errors with
-/// `PreconditionFailed` if the update changes `can_add_chatbot` and `can_change_chatbot` is false.
+/// Saves the course's editable fields, audiences and prerequisites, and records the result in its
+/// history. Errors with `PreconditionFailed` if the update changes `can_add_chatbot` and
+/// `can_change_chatbot` is false.
 pub async fn update_course(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
@@ -1295,7 +1304,10 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        audiences,
+        prerequisites,
     } = course_update;
+    let audiences = audiences.map(audience_snapshots);
     let edit = move |live: &CourseSettingsSnapshot| CourseSettingsSnapshot {
         name: name.clone(),
         description: description.clone(),
@@ -1314,11 +1326,12 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        audiences: audiences.clone().unwrap_or_else(|| live.audiences.clone()),
         ..live.clone()
     };
-    let live = load_settings(conn, course_id).await?;
     let embeddings =
-        TextEmbeddings::create(app_config, changed_settings_texts(&edit(&live), &live)).await?;
+        embed_changed_metadata(conn, app_config, course_id, &edit, prerequisites.as_deref())
+            .await?;
     entity_history::save_recording(
         conn,
         ContentEntityType::CourseSettings,
@@ -1330,7 +1343,7 @@ pub async fn update_course(
                 course_id,
                 async move |tx: &mut PgConnection| {
                     let live = load_settings(&mut *tx, course_id).await?;
-                    write_settings(
+                    let course = write_settings(
                         tx,
                         app_config,
                         &edit(&live),
@@ -1338,7 +1351,12 @@ pub async fn update_course(
                         can_change_chatbot,
                         &embeddings,
                     )
-                    .await
+                    .await?;
+                    if let Some(prerequisites) = prerequisites {
+                        write_prerequisites(tx, app_config, course_id, prerequisites, &embeddings)
+                            .await?;
+                    }
+                    Ok(course)
                 },
             )
             .await
@@ -1805,8 +1823,14 @@ pub async fn set_metadata(
         audiences: course_audiences.clone(),
         ..live.clone()
     };
-    let embeddings =
-        embed_changed_metadata(conn, app_config, course_id, &edit, &course_prerequisites).await?;
+    let embeddings = embed_changed_metadata(
+        conn,
+        app_config,
+        course_id,
+        &edit,
+        Some(&course_prerequisites),
+    )
+    .await?;
     let course = entity_history::save_recording(
         conn,
         ContentEntityType::CourseSettings,
@@ -1918,19 +1942,22 @@ fn changed_texts<New, Old>(
         .unzip()
 }
 
-/// Embeds the settings texts that `edit` of the live settings and saving `prerequisites` would add
-/// or change.
+/// Embeds the settings texts that `edit` of the live settings and saving `prerequisites`, if given,
+/// would add or change.
 async fn embed_changed_metadata(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
     course_id: Uuid,
     edit: &impl Fn(&CourseSettingsSnapshot) -> CourseSettingsSnapshot,
-    prerequisites: &[EditCoursePrerequisite],
+    prerequisites: Option<&[EditCoursePrerequisite]>,
 ) -> ModelResult<TextEmbeddings> {
     let live = load_settings(conn, course_id).await?;
-    let old_prerequisites = crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
     let mut texts = changed_settings_texts(&edit(&live), &live);
-    texts.extend(changed_prerequisites(prerequisites, &old_prerequisites).1);
+    if let Some(prerequisites) = prerequisites {
+        let old_prerequisites =
+            crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
+        texts.extend(changed_prerequisites(prerequisites, &old_prerequisites).1);
+    }
     TextEmbeddings::create(app_config, texts).await
 }
 

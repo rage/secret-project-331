@@ -15931,6 +15931,28 @@
         }
       }
     },
+    "/api/v0/main-frontend/roles/change": {
+      "post": {
+        "tags": ["roles"],
+        "summary": "* POST /api/v0/main-frontend/roles/change - Replace a user's role with another in one transaction.\n *\n * Both roles are authorized before anything changes, so editing one's own role cannot lock the\n * caller out halfway.",
+        "operationId": "changeRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Role changed"
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/roles/pending": {
       "get": {
         "tags": ["roles"],
@@ -25694,6 +25716,13 @@
           "ask_marketing_consent": {
             "type": "boolean"
           },
+          "audiences": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/EditCourseAudience"
+            },
+            "description": "The full list to save; `None` keeps the current audiences."
+          },
           "can_add_chatbot": {
             "type": "boolean"
           },
@@ -25742,6 +25771,13 @@
           },
           "name": {
             "type": "string"
+          },
+          "prerequisites": {
+            "type": ["array", "null"],
+            "items": {
+              "$ref": "#/components/schemas/EditCoursePrerequisite"
+            },
+            "description": "The full list to save; `None` keeps the current prerequisites."
           }
         }
       },
@@ -32589,6 +32625,11 @@
           },
           {
             "type": "string",
+            "description": "Another account already uses the email address.",
+            "enum": ["email_already_used_by_another_account"]
+          },
+          {
+            "type": "string",
             "description": "The mooc.fi course already has a live target.",
             "enum": ["external_credit_target_moocfi_course_taken"]
           },
@@ -38085,6 +38126,25 @@
           "user_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "RoleChange": {
+        "type": "object",
+        "description": "Replaces a user's role with another in the same domain.",
+        "required": ["email", "old_role", "new_role", "domain"],
+        "properties": {
+          "domain": {
+            "$ref": "#/components/schemas/RoleDomain"
+          },
+          "email": {
+            "type": "string"
+          },
+          "new_role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "old_role": {
+            "$ref": "#/components/schemas/UserRole"
           }
         }
       },

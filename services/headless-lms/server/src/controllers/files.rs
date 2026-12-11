@@ -646,7 +646,9 @@ mod answer_upload_tests {
     /// the tests send is the path a browser sends.
     macro_rules! files_app {
         () => {{
-            let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+            let pool = PgPool::connect(&isolated_database_url().await)
+                .await
+                .expect("pool");
             let file_store: Arc<dyn FileStore> = Arc::new(temp_file_store());
             test::init_service(
                 App::new()
@@ -792,7 +794,9 @@ mod answer_upload_tests {
     /// Committed because the handler runs on a pool connection of its own and cannot see fixtures
     /// left uncommitted.
     async fn course_task(enrolled: bool) -> CourseTask {
-        insert_data!(:tx, user: user, :org, :course, instance: instance, :course_module, :chapter, :page, exercise: exercise, :slide, task: task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: user, :org, :course, instance: instance, :course_module, :chapter, :page, exercise: exercise, :slide, task: task);
         if enrolled {
             models::course_instance_enrollments::insert_enrollment_and_set_as_current(
                 tx.as_mut(),
@@ -816,7 +820,7 @@ mod answer_upload_tests {
     /// Commits a passed deadline onto the fixture's exercise, which is an exercise setting rather
     /// than user state and so has to be visible to the request's own connection.
     async fn expire_deadline(exercise: Uuid) {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::exercises::set_deadline(
             tx.as_mut(),
@@ -830,7 +834,7 @@ mod answer_upload_tests {
 
     /// Commits a try limit of zero, so every slide of the fixture's exercise is already exhausted.
     async fn exhaust_tries(exercise: Uuid) {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::exercises::set_try_limit(tx.as_mut(), exercise, true, Some(0))
             .await
@@ -941,7 +945,7 @@ mod answer_upload_tests {
         assert_eq!(ids.len(), 2);
         assert!(!ids.contains(&first_field) && !ids.contains(&second_field));
 
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut check = conn.begin().await;
         let stored = models::file_uploads::get_many(check.as_mut(), &ids)
             .await
@@ -990,7 +994,9 @@ mod claimed_file_tests {
 
     macro_rules! claimed_files_app {
         ($file_store:expr) => {{
-            let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+            let pool = PgPool::connect(&isolated_database_url().await)
+                .await
+                .expect("pool");
             test::init_service(
                 App::new()
                     .app_data(web::Data::new(pool))
@@ -1025,7 +1031,7 @@ mod claimed_file_tests {
 
     /// Records a stored object, committing so the handler's own connection can see it.
     async fn insert_file_upload(path: &str) -> Uuid {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         let id = models::file_uploads::insert(
             tx.as_mut(),
@@ -1042,7 +1048,7 @@ mod claimed_file_tests {
     }
 
     async fn soft_delete_file_upload(id: Uuid) {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::file_uploads::delete_and_fetch_path(tx.as_mut(), id)
             .await

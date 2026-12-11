@@ -961,22 +961,6 @@ pub struct DeletedAutomaticCompletion {
     pub possibly_registered_to_study_registry: bool,
 }
 
-/// Serializes changes to the user's completions on the course until the transaction ends, so the
-/// prerequisite flags are always judged against the completions the other changes left.
-pub async fn lock_completions_for_user_on_course(
-    conn: &mut PgConnection,
-    user_id: Uuid,
-    course_id: Uuid,
-) -> ModelResult<()> {
-    sqlx::query!(
-        "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-        format!("course_module_completions:{user_id}:{course_id}")
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
-}
-
 /// Deletes the user's automatic completions for the course modules that contain the given
 /// exercises, along with the certificates that require those modules, and logs the deletions.
 /// Completions granted by a teacher are left in place.
@@ -989,7 +973,6 @@ pub async fn delete_automatic_completions_for_exercise_modules(
     reason: Option<&str>,
 ) -> ModelResult<Vec<DeletedAutomaticCompletion>> {
     let mut tx = conn.begin().await?;
-    lock_completions_for_user_on_course(&mut tx, user_id, course_id).await?;
     let deleted = sqlx::query_as!(
         DeletedAutomaticCompletion,
         r#"

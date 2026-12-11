@@ -430,8 +430,6 @@ async fn update_module_completion_prerequisite_statuses_for_user(
     course_id: Uuid,
     base_module_completion_requires_n_submodule_completions: u32,
 ) -> ModelResult<()> {
-    course_module_completions::lock_completions_for_user_on_course(conn, user_id, course_id)
-        .await?;
     let default_course_module = course_modules::get_default_by_course_id(conn, course_id).await?;
     let course_module_completions =
         course_module_completions::get_all_by_course_id_and_user_id(conn, course_id, user_id)

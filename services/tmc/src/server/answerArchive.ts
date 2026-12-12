@@ -10,7 +10,6 @@ import type { Compression } from "@/tmc/cli"
 import { compressProject, extractProject, LangsError, prepareSubmission } from "@/tmc/langs"
 import { badRequest, errorResponse, internalServerError } from "@/util/apiResponse"
 import { createLogger } from "@/util/logger"
-import { assertSafeTarZstdEntries, UnsafeArchiveError } from "@/util/safeArchive"
 import { createSlotLimiter } from "@/util/slotLimiter"
 
 import { answerCompression } from "./preparedSubmission"
@@ -73,9 +72,6 @@ export async function repackAnswer(
     signal.throwIfAborted()
 
     const compression = answerCompression(req.answer)
-    if (compression === "zstd") {
-      await assertSafeTarZstdEntries(answerPath, signal)
-    }
     const outputPath = temporaryFile()
     tempPaths.push(outputPath)
     const outputFormat = OUTPUT_FORMATS[req.format].compression
@@ -122,7 +118,7 @@ async function postImpl(request: Request): Promise<Response> {
       headers: { "content-type": OUTPUT_FORMATS[req.format].contentType },
     })
   } catch (e) {
-    if (e instanceof UnsafeArchiveError || e instanceof LangsError) {
+    if (e instanceof LangsError) {
       return badRequest("The answer archive could not be repacked", e)
     }
     if (signal.aborted) {

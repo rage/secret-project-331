@@ -14,7 +14,7 @@ export const GRADING_FEEDBACK_KEYS = [
   "out_of_memory",
   "style_check_failed",
   "no_project_in_archive",
-  /** The answer archive was rejected, by tmc-langs or as unsafe to hand it. */
+  /** tmc-langs rejected the answer archive. */
   "langs_error",
   /** The service's own fault. */
   "server_error",

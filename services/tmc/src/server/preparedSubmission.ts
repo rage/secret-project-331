@@ -12,7 +12,6 @@ import {
 } from "@/tmc/langs"
 import { ZIP_ARCHIVE_EXTENSION } from "@/util/archiveTypes"
 import { createLogger } from "@/util/logger"
-import { assertSafeTarZstdEntries } from "@/util/safeArchive"
 import { createSlotLimiter } from "@/util/slotLimiter"
 
 import type { GradingRequestFile } from "./requestSchemas"
@@ -67,7 +66,7 @@ export function answerCompression(file: Pick<GradingRequestFile, "name" | "mime"
  * Downloads an answer and its template, prepares them for a sandbox and passes the result to
  * `run`, removing the files once `run` settles.
  *
- * @throws TemplateError when the template is unusable, an `UnsafeArchiveError` or a `LangsError`
+ * @throws TemplateError when the template is unusable, or a `LangsError`
  *   when the answer is, and anything a download throws.
  */
 export async function withPreparedSubmission<T>(
@@ -92,10 +91,6 @@ export async function withPreparedSubmission<T>(
     }
 
     const compression = answerCompression(source.answer)
-    if (compression === "zstd") {
-      await assertSafeTarZstdEntries(submissionArchivePath)
-    }
-
     debug("extracting template")
     const extractedTemplatePath = temporaryDirectory()
     tempPaths.push(extractedTemplatePath)

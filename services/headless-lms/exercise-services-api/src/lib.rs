@@ -782,6 +782,7 @@ mod test {
                         "exercise_locked": false,
                         "reviewing_stage": null,
                         "teacher_review": null,
+                        "exercise_number": null,
                     },
                     "submission_page_url": null,
                 }

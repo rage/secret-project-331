@@ -1488,6 +1488,26 @@ async fn get_total_users_started_course_custom_time_period(
     )
     .await?;
 
+    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid start_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
+    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid end_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
     let cache_key = format!("total-users-started-custom-{}-{}", start_date, end_date);
     let res = cached_stats_query(
         &cache,
@@ -1497,10 +1517,7 @@ async fn get_total_users_started_course_custom_time_period(
         CACHE_DURATION,
         || async {
             models::library::course_stats::get_total_users_started_course_custom_time_period(
-                &mut conn,
-                course_id,
-                &start_date,
-                &end_date,
+                &mut conn, course_id, start_dt, end_dt,
             )
             .await
         },
@@ -1540,6 +1557,26 @@ async fn get_total_users_completed_course_custom_time_period(
     )
     .await?;
 
+    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid start_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
+    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid end_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
     let cache_key = format!("total-users-completed-custom-{}-{}", start_date, end_date);
     let res = cached_stats_query(
         &cache,
@@ -1549,10 +1586,7 @@ async fn get_total_users_completed_course_custom_time_period(
         CACHE_DURATION,
         || async {
             models::library::course_stats::get_total_users_completed_course_custom_time_period(
-                &mut conn,
-                course_id,
-                &start_date,
-                &end_date,
+                &mut conn, course_id, start_dt, end_dt,
             )
             .await
         },
@@ -1592,6 +1626,26 @@ async fn get_total_users_returned_exercises_custom_time_period(
     )
     .await?;
 
+    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid start_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
+    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
+        .map_err(|e| {
+            UtilError::new(
+                UtilErrorType::Other,
+                format!("Invalid end_date: {}", e),
+                None,
+            )
+        })?
+        .with_timezone(&Utc);
+
     let cache_key = format!("total-users-returned-custom-{}-{}", start_date, end_date);
     let res = cached_stats_query(
         &cache,
@@ -1601,10 +1655,7 @@ async fn get_total_users_returned_exercises_custom_time_period(
         CACHE_DURATION,
         || async {
             models::library::course_stats::get_total_users_returned_exercises_custom_time_period(
-                &mut conn,
-                course_id,
-                &start_date,
-                &end_date,
+                &mut conn, course_id, start_dt, end_dt,
             )
             .await
         },

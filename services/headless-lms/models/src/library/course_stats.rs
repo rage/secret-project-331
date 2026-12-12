@@ -1332,30 +1332,10 @@ ORDER BY period
 pub async fn get_total_users_started_course_custom_time_period(
     conn: &mut PgConnection,
     course_id: Uuid,
-    start_date: &str,
-    end_date: &str,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
 ) -> ModelResult<CountResult> {
     let exclude_user_ids = get_user_ids_to_exclude_from_course_stats(conn, course_id).await?;
-
-    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid start_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
-
-    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid end_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
     let res = sqlx::query_as!(
         CountResult,
         r#"
@@ -1371,8 +1351,8 @@ WHERE current_course_id = $1
         "#,
         course_id,
         &exclude_user_ids,
-        start_dt,
-        end_dt,
+        start_date,
+        end_date,
     )
     .fetch_one(conn)
     .await?;
@@ -1384,31 +1364,10 @@ WHERE current_course_id = $1
 pub async fn get_total_users_completed_course_custom_time_period(
     conn: &mut PgConnection,
     course_id: Uuid,
-    start_date: &str,
-    end_date: &str,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
 ) -> ModelResult<CountResult> {
     let exclude_user_ids = get_user_ids_to_exclude_from_course_stats(conn, course_id).await?;
-
-    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid start_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
-
-    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid end_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
-
     let res = sqlx::query_as!(
         CountResult,
         r#"
@@ -1424,8 +1383,8 @@ WHERE course_id = $1
         "#,
         course_id,
         &exclude_user_ids,
-        start_dt,
-        end_dt,
+        start_date,
+        end_date,
     )
     .fetch_one(conn)
     .await?;
@@ -1437,31 +1396,10 @@ WHERE course_id = $1
 pub async fn get_total_users_returned_exercises_custom_time_period(
     conn: &mut PgConnection,
     course_id: Uuid,
-    start_date: &str,
-    end_date: &str,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
 ) -> ModelResult<CountResult> {
     let exclude_user_ids = get_user_ids_to_exclude_from_course_stats(conn, course_id).await?;
-
-    let start_dt = DateTime::parse_from_rfc3339(&(start_date.to_owned() + "T00:00:00Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid start_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
-
-    let end_dt = DateTime::parse_from_rfc3339(&(end_date.to_owned() + "T23:59:59Z"))
-        .map_err(|e| {
-            ModelError::new(
-                ModelErrorType::InvalidRequest,
-                format!("Invalid end_date: {}", e),
-                None,
-            )
-        })?
-        .with_timezone(&Utc);
-
     let res = sqlx::query_as!(
         CountResult,
         r#"
@@ -1477,8 +1415,8 @@ WHERE course_id = $1
         "#,
         course_id,
         &exclude_user_ids,
-        start_dt,
-        end_dt,
+        start_date,
+        end_date,
     )
     .fetch_one(conn)
     .await?;

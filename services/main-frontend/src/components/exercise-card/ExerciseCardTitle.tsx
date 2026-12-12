@@ -100,6 +100,7 @@ const ExerciseCardTitle: React.FC<ExerciseCardTitleProps> = ({ name, number, ...
       <div className={styles.label}>
         {number ? t("exercise-with-number", { number }) : `${t("label-exercise")}:`}
       </div>
+      {/* Keeps the accessible name from running the label and name together. */}{" "}
       <div className={styles.nameLine}>{name}</div>
     </h2>
   )

@@ -50,7 +50,7 @@ test("Grade exams manually", async ({}) => {
     .getByRole("button", { name: "cargo" })
     .click()
   await student1Page
-    .getByLabel("Exercise:Multiple choice with")
+    .getByRole("region", { name: "Multiple choice with" })
     .getByRole("button", { name: "Submit" })
     .click()
   await student1Page.getByRole("button", { name: "Try again" }).waitFor()
@@ -84,7 +84,7 @@ test("Grade exams manually", async ({}) => {
     .getByRole("button", { name: "npm" })
     .click()
   await student2Page
-    .getByLabel("Exercise:Multiple choice with")
+    .getByRole("region", { name: "Multiple choice with" })
     .getByRole("button", { name: "Submit" })
     .click()
   await student2Page.getByRole("button", { name: "Try again" }).waitFor()

@@ -12,11 +12,11 @@ import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
 import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
 
+import DownloadAnswer from "./DownloadAnswer"
 import GradingFeedback from "./GradingFeedback"
 import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
 import PasteHelp from "./PasteHelp"
-import { linkCss } from "./sectionStyles"
 import SourceFiles from "./SourceFiles"
 import SubmissionTabs from "./SubmissionTabs"
 
@@ -68,12 +68,8 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     )
   }, [feedbackJson, submittedFiles])
 
-  const downloadLink = state.submitted_archive_url !== null && (
-    <p className={downloadCss}>
-      <a className={linkCss} href={state.submitted_archive_url}>
-        {t("download-answer-files")}
-      </a>
-    </p>
+  const downloadLink = state.submitted_archive_download_url !== null && (
+    <DownloadAnswer className={downloadCss} downloadUrl={state.submitted_archive_download_url} />
   )
 
   const hasShownFiles = filesShownFor(submittedFiles, state.public_spec).length > 0
@@ -82,7 +78,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     notice = t("submission-no-files")
   } else if (submitted.status === "unreadable") {
     notice =
-      state.submitted_archive_url === null
+      state.submitted_archive_download_url === null
         ? t("submission-unreadable")
         : `${t("submission-unreadable")} ${t("submission-download-instead")}`
   }
@@ -116,7 +112,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
             label={t("answer-files")}
             citedLines={citedLines}
           />
-          {source === "vscode" && downloadLink}
+          {downloadLink}
         </>
       )}
       <GradingSummary grading={state.grading} source={source} />

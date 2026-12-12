@@ -201,6 +201,7 @@
   "exercise-max-points": "Max points",
   "exercise-name": "Exercise name",
   "exercise-title": "Exercise",
+  "exercise-title-with-number": "Exercise {{number}}",
   "exercises-in-chapter-placeholder": "Exercises In Chapter Placeholder",
   "exercises-in-chapter-placeholder-explanation": "This block is placed on each chapter front page, e.g. /chapter-1/ for listing and navigating to different exercises within chapter.",
   "expandable-content-explanation": "This block has one or multiple headers and each have content that can be expanded/collapsed",

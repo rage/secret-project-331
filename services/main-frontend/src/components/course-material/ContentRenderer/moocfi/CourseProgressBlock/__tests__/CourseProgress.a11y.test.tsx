@@ -30,7 +30,12 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
   ...overrides,
 })
 
-const location = { courseInstanceId: "instance-1", organizationSlug: "uh-cs", courseSlug: "basics" }
+const location = {
+  courseId: "course-1",
+  courseInstanceId: "instance-1",
+  organizationSlug: "uh-cs",
+  courseSlug: "basics",
+}
 
 const renderProgress = (overrides: Partial<UserCourseProgress> = {}) =>
   render(

@@ -6,6 +6,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { aiPolicyLabel } from "@/app/(layout)/manage/courses/[id]/overview/EditCourseForm/AiPolicyFields"
+import { exerciseNumberingLabel } from "@/app/(layout)/manage/courses/[id]/overview/EditCourseForm/ExerciseNumberingFields"
 import {
   describePerChapterRequirement,
   perChapterRequirementPhrase,
@@ -74,6 +75,7 @@ function fieldLabels(t: TFunction): Record<EntityField, string> {
     chapter_locking_enabled: t("agent-field-chapter-locking"),
     chapter_unlock_rule: t("label-chapter-opening"),
     ai_policy: t("ai-policy-label"),
+    exercise_numbering: t("label-exercise-numbering"),
     course_material_ai_instructions: t("course-material-ai-instructions-label"),
     base_module_completion_requires_n_submodule_completions: t(
       "agent-field-required-module-completions",
@@ -294,6 +296,8 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
         return creditRegistrationRouteText(value.value, t)
       case "ai_policy":
         return aiPolicyLabel(value.value, t)
+      case "exercise_numbering":
+        return exerciseNumberingLabel(value.value, t)
       case "chapter_unlock_rule":
         return chapterUnlockRuleText(value.value, t)
       case "blocks":

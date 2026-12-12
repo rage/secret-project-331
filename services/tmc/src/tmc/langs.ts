@@ -38,7 +38,9 @@ const execute = async (
   cmd: string,
   args: string[],
   log: (message: string, ...optionalParams: unknown[]) => void,
+  signal?: AbortSignal,
 ): Promise<OutputData> => {
+  signal?.throwIfAborted()
   const cliPath = "/app/tmc-langs-cli"
   const executableArgs = [cmd, ...args]
   log("executing", cliPath, executableArgs.join(" "))
@@ -59,15 +61,23 @@ const execute = async (
       },
       20 * 60 * 1000,
     )
+    const onAbort = () => {
+      clearTimeout(timeout)
+      kill(cprocess.pid as number)
+      reject(signal?.reason)
+    }
+    signal?.addEventListener("abort", onAbort, { once: true })
 
     // process events
     cprocess.on("error", (error) => {
       // something went wrong with the process, reject
       clearTimeout(timeout)
+      signal?.removeEventListener("abort", onAbort)
       reject(error)
     })
     cprocess.on("close", (code) => {
       clearTimeout(timeout)
+      signal?.removeEventListener("abort", onAbort)
       // A no-op when the output already settled the promise.
       reject(new Error(`tmc-langs-cli exited with code ${String(code)} without a result`))
     })
@@ -123,6 +133,7 @@ export const extractProject = async (
   log: (message: string, ...optionalParams: unknown[]) => void,
   compression: Compression = "zstd",
   naive = false,
+  signal?: AbortSignal,
 ) => {
   await execute(
     "extract-project",
@@ -136,6 +147,7 @@ export const extractProject = async (
       ...(naive ? ["--naive"] : []),
     ],
     log,
+    signal,
   )
 }
 
@@ -145,6 +157,7 @@ export const compressProject = async (
   compression: Compression = "zstd",
   naive = false,
   log: (message: string, ...optionalParams: unknown[]) => void,
+  signal?: AbortSignal,
 ): Promise<string> => {
   const output = await execute(
     "compress-project",
@@ -158,6 +171,7 @@ export const compressProject = async (
       ...(naive ? ["--naive"] : []),
     ],
     log,
+    signal,
   )
   if (output.data !== null && output.data["output-data-kind"] === "compressed-project-hash") {
     return output.data["output-data"]
@@ -185,6 +199,17 @@ export const prepareStub = async (
   await execute("prepare-stub", ["--exercise-path", exercisePath, "--output-path", outputPath], log)
 }
 
+/** Optional inputs of `prepareSubmission`. */
+export interface PrepareSubmissionOptions {
+  /**
+   * Takes the exercise files from this archive instead of the clone, which then only supplies the
+   * student file policy. Leaves out what only the clone has, such as hidden tests.
+   */
+  stubArchive?: { path: string; compression: Compression }
+  outputFormat?: Compression
+  signal?: AbortSignal
+}
+
 export const prepareSubmission = async (
   clonePath: string,
   outputPath: string,
@@ -192,7 +217,9 @@ export const prepareSubmission = async (
   submissionCompression: Compression = "zstd",
   naive = false,
   log: (message: string, ...optionalParams: unknown[]) => void,
+  options: PrepareSubmissionOptions = {},
 ): Promise<string> => {
+  const { stubArchive, outputFormat = "zstd", signal } = options
   const output = await execute(
     "prepare-submission",
     [
@@ -201,7 +228,10 @@ export const prepareSubmission = async (
       "--output-path",
       outputPath,
       "--output-format",
-      "zstd",
+      outputFormat,
+      ...(stubArchive
+        ? ["--stub-archive-path", stubArchive.path, "--stub-compression", stubArchive.compression]
+        : []),
       "--submission-path",
       submissionPath,
       "--submission-compression",
@@ -210,6 +240,7 @@ export const prepareSubmission = async (
       ...(naive ? ["--extract-submission-naively"] : []),
     ],
     log,
+    signal,
   )
   if (output.data !== null && output.data["output-data-kind"] === "submission-sandbox") {
     return output.data["output-data"]

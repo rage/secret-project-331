@@ -10,6 +10,7 @@ import type {
   ExerciseStatusSummaryForUser,
   NewTeacherGradingDecision,
 } from "@/generated/api/types.generated"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import BooleanAsText from "@/shared-module/common/components/BooleanAsText"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
@@ -32,6 +33,9 @@ const ExerciseAccordion: React.FC<ExerciseAccordionProps> = ({
   const { t } = useTranslation()
   const userExerciseState = exerciseStatus.user_exercise_state
   const [isExpanded, setIsExpanded] = useState(false)
+  const exerciseNumber = useExerciseNumbers(exerciseStatus.exercise.course_id)(
+    exerciseStatus.exercise.id,
+  )
 
   const submitMutation = useToastMutationOptions(
     createTeacherGradingDecisionMutation(),
@@ -115,7 +119,7 @@ const ExerciseAccordion: React.FC<ExerciseAccordionProps> = ({
               text-overflow: ellipsis;
             `}
           >
-            {exerciseStatus.exercise.name}
+            {numberedExerciseName(exerciseNumber, exerciseStatus.exercise.name)}
           </h2>
           <span
             className={css`

@@ -10,7 +10,7 @@ test.use({
   storageState: "src/states/admin@example.com.json",
 })
 
-const EXERCISE_NAME = "Exercise: Simple multiple choice with automatic reset on zero score"
+const EXERCISE_NAME = "Simple multiple choice with automatic reset on zero score"
 
 let context1: BrowserContext
 let context2: BrowserContext
@@ -52,7 +52,7 @@ test("Automatic reject and reset submission", async () => {
       .getByRole("checkbox", { name: "3" })
       .click()
     await student1Page
-      .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+      .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
       .getByRole("button", { name: "Submit" })
       .click()
 
@@ -67,7 +67,7 @@ test("Automatic reject and reset submission", async () => {
       .getByRole("checkbox", { name: "4" })
       .click()
     await student2Page
-      .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+      .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
       .getByRole("button", { name: "Submit" })
       .click()
 
@@ -82,7 +82,7 @@ test("Automatic reject and reset submission", async () => {
       .getByRole("checkbox", { name: "4" })
       .click()
     await teacherPage
-      .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+      .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
       .getByRole("button", { name: "Submit" })
       .click()
 
@@ -98,7 +98,7 @@ test("Automatic reject and reset submission", async () => {
     await selectPeerReviewAnswer(student1Page, "Strongly agree")
     await waitForSuccessNotification(student1Page, async () => {
       await student1Page
-        .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+        .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
         .getByRole("button", { name: "Submit" })
         .click()
     })
@@ -106,7 +106,7 @@ test("Automatic reject and reset submission", async () => {
     await selectPeerReviewAnswer(student1Page, "Strongly agree")
     await waitForSuccessNotification(student1Page, async () => {
       await student1Page
-        .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+        .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
         .getByRole("button", { name: "Submit" })
         .click()
     })
@@ -123,7 +123,7 @@ test("Automatic reject and reset submission", async () => {
     await selectPeerReviewAnswer(student2Page, "Strongly disagree")
     await waitForSuccessNotification(student2Page, async () => {
       await student2Page
-        .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+        .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
         .getByRole("button", { name: "Submit" })
         .click()
     })
@@ -131,7 +131,7 @@ test("Automatic reject and reset submission", async () => {
     await selectPeerReviewAnswer(student2Page, "Strongly disagree")
     await waitForSuccessNotification(student2Page, async () => {
       await student2Page
-        .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+        .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
         .getByRole("button", { name: "Submit" })
         .click()
     })
@@ -146,7 +146,7 @@ test("Automatic reject and reset submission", async () => {
     await selectPeerReviewAnswer(teacherPage, "Strongly disagree")
     await waitForSuccessNotification(teacherPage, async () => {
       await teacherPage
-        .getByLabel("Exercise:Simple multiple choice with automatic reset on zero score")
+        .getByRole("region", { name: "Simple multiple choice with automatic reset on zero score" })
         .getByRole("button", { name: "Submit" })
         .click()
     })

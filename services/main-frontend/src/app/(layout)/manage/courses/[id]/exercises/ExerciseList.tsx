@@ -10,6 +10,7 @@ import MissingLanguageChips from "@/components/language-versions/MissingLanguage
 import { getLanguageVersionExerciseCounterpartsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import useCourseExercisesAndCountAnswersRequitingAttentionQuery from "@/hooks/useCourseExercisesAndCountAnswersRequitingAttentionQuery"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { baseTheme, fontWeights, monospaceFont, primaryFont } from "@/shared-module/common/styles"
 import {
   exerciseAnswersRequiringAttentionRoute,
@@ -31,6 +32,7 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
   const hasOtherLanguageVersions = (counterparts.data?.language_codes.length ?? 0) > 0
   const getCourseExercises = useCourseExercisesAndCountAnswersRequitingAttentionQuery(courseId)
   const courseStructure = useCourseStructure(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   return (
     <QueryResults
@@ -170,7 +172,11 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
                                   `}
                                 >
                                   <Link href={exerciseSubmissionsRoute(exercise.id)}>
-                                    {exercise.name} {exercise.count}
+                                    {numberedExerciseName(
+                                      exerciseNumber(exercise.id),
+                                      exercise.name,
+                                    )}{" "}
+                                    {exercise.count}
                                   </Link>
                                 </div>
                                 <div>

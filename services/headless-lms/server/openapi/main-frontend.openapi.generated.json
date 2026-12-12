@@ -20397,8 +20397,12 @@
       "AnswerFile": {
         "type": "object",
         "description": "One host-stored file that an answer consists of.",
-        "required": ["id", "name", "mime", "order_number", "url"],
+        "required": ["id", "name", "mime", "order_number", "url", "download_url"],
         "properties": {
+          "download_url": {
+            "type": "string",
+            "description": "Link for showing to a person: it does not expire, and every request is checked against the\nviewer's access to the answer, so someone without access gets an error rather than the file.\nA share-link view carries the share token in it."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -23247,7 +23251,8 @@
           "chapter_locking_enabled",
           "cheater_detection_enabled",
           "ai_policy",
-          "chapter_unlock_rule"
+          "chapter_unlock_rule",
+          "exercise_numbering"
         ],
         "properties": {
           "ai_policy": {
@@ -23307,6 +23312,9 @@
           },
           "description": {
             "type": ["string", "null"]
+          },
+          "exercise_numbering": {
+            "$ref": "#/components/schemas/ExerciseNumbering"
           },
           "flagged_answers_skip_manual_review_and_allow_retry": {
             "type": "boolean"
@@ -25736,7 +25744,8 @@
           "flagged_answers_skip_manual_review_and_allow_retry",
           "chapter_locking_enabled",
           "ai_policy",
-          "chapter_unlock_rule"
+          "chapter_unlock_rule",
+          "exercise_numbering"
         ],
         "properties": {
           "ai_policy": {
@@ -25778,6 +25787,9 @@
           },
           "description": {
             "type": ["string", "null"]
+          },
+          "exercise_numbering": {
+            "$ref": "#/components/schemas/ExerciseNumbering"
           },
           "flagged_answers_skip_manual_review_and_allow_retry": {
             "type": "boolean"
@@ -29094,6 +29106,7 @@
           "ai_policy",
           "course_material_ai_instructions",
           "base_module_completion_requires_n_submodule_completions",
+          "exercise_numbering",
           "audiences",
           "term",
           "definition",
@@ -29555,6 +29568,11 @@
             "$ref": "#/components/schemas/LanguageVersionExercise"
           }
         }
+      },
+      "ExerciseNumbering": {
+        "type": "string",
+        "description": "How a course numbers its exercises, in its material and to native clients. Numbers are derived\nfrom material order by [`crate::exercise_numbers`], never stored.",
+        "enum": ["per_chapter", "course_wide", "off"]
       },
       "ExerciseRepository": {
         "type": "object",
@@ -30972,6 +30990,19 @@
               },
               "value": {
                 "$ref": "#/components/schemas/ChapterUnlockRule"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["value", "type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["exercise_numbering"]
+              },
+              "value": {
+                "$ref": "#/components/schemas/ExerciseNumbering"
               }
             }
           },

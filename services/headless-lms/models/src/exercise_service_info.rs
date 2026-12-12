@@ -29,6 +29,7 @@ pub struct ExerciseServiceInfo {
     pub declares_spec_files: bool,
     pub repository_preparation_endpoint_path: Option<String>,
     pub private_spec_schema_endpoint_path: Option<String>,
+    pub answer_archive_endpoint_path: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
@@ -90,6 +91,10 @@ pub struct ExerciseServiceInfoApi {
     /// `{ schema, examples?, notes? }`, for agents that write specs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub private_spec_schema_endpoint_path: Option<String>,
+    /// Where the host POSTs an `AnswerArchiveRequest` to get one answer file repacked as an
+    /// attachment: in another archive format, or merged with the exercise template.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer_archive_endpoint_path: Option<String>,
 }
 
 pub async fn insert(
@@ -176,9 +181,10 @@ INSERT INTO exercise_service_info(
     produces_file_answers,
     declares_spec_files,
     repository_preparation_endpoint_path,
-    private_spec_schema_endpoint_path
+    private_spec_schema_endpoint_path,
+    answer_archive_endpoint_path
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 ON CONFLICT(exercise_service_id) DO UPDATE
 SET user_interface_iframe_path = $2,
   grade_endpoint_path = $3,
@@ -191,7 +197,8 @@ SET user_interface_iframe_path = $2,
   produces_file_answers = $10,
   declares_spec_files = $11,
   repository_preparation_endpoint_path = $12,
-  private_spec_schema_endpoint_path = $13
+  private_spec_schema_endpoint_path = $13,
+  answer_archive_endpoint_path = $14
 RETURNING *
     "#,
         exercise_service_id,
@@ -206,7 +213,8 @@ RETURNING *
         update.produces_file_answers,
         update.declares_spec_files,
         update.repository_preparation_endpoint_path.as_deref(),
-        update.private_spec_schema_endpoint_path.as_deref()
+        update.private_spec_schema_endpoint_path.as_deref(),
+        update.answer_archive_endpoint_path.as_deref()
     )
     .fetch_one(conn)
     .await?;

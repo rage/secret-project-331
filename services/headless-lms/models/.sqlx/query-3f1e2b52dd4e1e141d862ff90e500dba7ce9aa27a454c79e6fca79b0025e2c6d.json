@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT distinct (t.id),\n        t.created_at,\n        t.updated_at,\n        t.exercise_type,\n        t.private_spec,\n        e.name as exercise_name,\n        mod.id as course_module_id,\n        mod.name as course_module_name\n      FROM exercise_tasks t\n      JOIN exercise_slides s\n        ON s.id = t.exercise_slide_id\n      JOIN exercises e\n        ON s.exercise_id = e.id\n      JOIN chapters ch ON e.chapter_id = ch.id\n      JOIN course_modules mod ON mod.id = ch.course_module_id\n        WHERE e.course_id = $1\n        AND e.deleted_at IS NULL\n        AND s.deleted_at IS NULL\n        AND t.deleted_at IS NULL\n        AND ch.deleted_at IS NULL\n        AND mod.deleted_at IS NULL;\n        ",
+  "query": "\n        SELECT distinct (t.id),\n        t.created_at,\n        t.updated_at,\n        t.exercise_type,\n        t.private_spec,\n        e.id as exercise_id,\n        e.name as exercise_name,\n        mod.id as course_module_id,\n        mod.name as course_module_name\n      FROM exercise_tasks t\n      JOIN exercise_slides s\n        ON s.id = t.exercise_slide_id\n      JOIN exercises e\n        ON s.exercise_id = e.id\n      JOIN chapters ch ON e.chapter_id = ch.id\n      JOIN course_modules mod ON mod.id = ch.course_module_id\n        WHERE e.course_id = $1\n        AND e.deleted_at IS NULL\n        AND s.deleted_at IS NULL\n        AND t.deleted_at IS NULL\n        AND ch.deleted_at IS NULL\n        AND mod.deleted_at IS NULL;\n        ",
   "describe": {
     "columns": [
       {
@@ -60,6 +60,17 @@
       },
       {
         "ordinal": 5,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "exercise_name",
         "type_info": "Varchar",
         "origin": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "course_module_id",
         "type_info": "Uuid",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "course_module_name",
         "type_info": "Varchar",
         "origin": {
@@ -105,8 +116,9 @@
       true,
       false,
       false,
+      false,
       true
     ]
   },
-  "hash": "47f8bdc7ad618adb4f5de48989e1548d0c7284b5fd322c63c1c53ea127491e76"
+  "hash": "3f1e2b52dd4e1e141d862ff90e500dba7ce9aa27a454c79e6fca79b0025e2c6d"
 }

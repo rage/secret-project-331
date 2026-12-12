@@ -468,6 +468,101 @@ pub fn prepare_repository(
     .boxed()
 }
 
+/// An archive format an answer file can be downloaded in, as the `format` query parameter and the
+/// service request name it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AnswerArchiveFormat {
+    #[serde(rename = "zip")]
+    Zip,
+    #[serde(rename = "tar.zst")]
+    TarZstd,
+}
+
+impl AnswerArchiveFormat {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Zip => ".zip",
+            Self::TarZstd => ".tar.zst",
+        }
+    }
+
+    pub fn mime(self) -> &'static str {
+        match self {
+            Self::Zip => "application/zip",
+            Self::TarZstd => "application/zstd",
+        }
+    }
+
+    /// `name` with its archive extension, if it has one, swapped for this format's.
+    pub fn rename(self, name: &str) -> String {
+        let stem = Self::of_file_name(name)
+            .and_then(|stored| name.get(..name.len() - stored.extension().len()))
+            .unwrap_or(name);
+        format!("{stem}{}", self.extension())
+    }
+
+    /// The format a stored file's name says it has; `None` for any other kind of file.
+    pub fn of_file_name(name: &str) -> Option<Self> {
+        let name = name.to_ascii_lowercase();
+        [Self::Zip, Self::TarZstd]
+            .into_iter()
+            .find(|format| name.ends_with(format.extension()))
+    }
+}
+
+/// What the host POSTs to a service's `answer_archive_endpoint_path`. The service answers with the
+/// repacked archive as the body.
+#[derive(Debug, Serialize)]
+pub struct AnswerArchiveRequest {
+    pub answer: AnswerArchiveFile,
+    /// The answered task's public spec, which names the template a service may merge in.
+    pub public_spec: Option<serde_json::Value>,
+    pub format: AnswerArchiveFormat,
+    pub include_template: bool,
+}
+
+/// The answer file to repack. `download_url` carries a claim that expires within the hour.
+#[derive(Debug, Serialize)]
+pub struct AnswerArchiveFile {
+    pub name: String,
+    pub mime: String,
+    pub download_url: String,
+}
+
+/// How long the host waits for a repacked answer, a little over the 30 s the tmc service allows
+/// itself, so the service's own timeout is the one that fires.
+pub const ANSWER_ARCHIVE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(40);
+
+/// Asks the exercise service at `url` to repack an answer file, and returns the repacked archive.
+///
+/// Read whole rather than streamed on: the timeout covers the body, so streaming it to a slow
+/// client would cut the download off midway.
+pub async fn fetch_answer_archive(
+    url: Url,
+    request: &AnswerArchiveRequest,
+) -> ModelResult<bytes::Bytes> {
+    let res = reqwest::Client::new()
+        .post(url)
+        .timeout(ANSWER_ARCHIVE_TIMEOUT)
+        .json(request)
+        .send()
+        .await
+        .map_err(ModelError::from)?;
+    let status = res.status();
+    if !status.is_success() {
+        let body = res.text().await.map_err(ModelError::from)?;
+        return Err(ModelError::new(
+            ModelErrorType::HttpRequest {
+                status_code: status.as_u16(),
+                response_body: body.clone(),
+            },
+            format!("The exercise service could not repack the answer: {status} {body}"),
+            None,
+        ));
+    }
+    res.bytes().await.map_err(ModelError::from)
+}
+
 /// The grading request's file list for a submission's answer: its files in answer order, empty for
 /// an answer that has none.
 ///
@@ -822,6 +917,10 @@ mod tests {
             size_bytes,
             order_number,
             url: format!("http://project-331.local/api/v0/files/tmc/{name}"),
+            download_url: models::exercise_task_submissions::answer_file_download_url(
+                "http://project-331.local",
+                id,
+            ),
         }
     }
 

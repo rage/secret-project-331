@@ -12,7 +12,7 @@ use headless_lms_models::{
         CompletionMethod, CompletionPolicy, CreditRegistrationRoute, ExamRequirement,
         RequirementScope,
     },
-    courses::{self, ChapterUnlockRule, CourseAiPolicy},
+    courses::{self, ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering},
     exams, peer_or_self_review_configs,
     peer_or_self_review_configs::PeerReviewProcessingStrategy,
     roles::{Role, UserRole, get_course_related_roles},
@@ -175,6 +175,7 @@ struct PoliciesInfo {
     closed_course_successor_id: Option<Uuid>,
     cheater_detection_enabled: bool,
     ai_policy: CourseAiPolicy,
+    exercise_numbering: ExerciseNumbering,
     #[serde(skip_serializing_if = "Option::is_none")]
     course_material_ai_instructions: Option<bool>,
     is_draft: bool,
@@ -546,6 +547,7 @@ impl ChatbotTool for CourseConfigurationTool {
                         closed_course_successor_id: course.closed_course_successor_id,
                         cheater_detection_enabled: course.cheater_detection_enabled,
                         ai_policy: course.ai_policy,
+                        exercise_numbering: course.exercise_numbering,
                         course_material_ai_instructions: course.course_material_ai_instructions,
                         is_draft: course.is_draft,
                         is_test_mode: course.is_test_mode,
@@ -846,7 +848,8 @@ impl ChatbotTool for CourseConfigurationTool {
             }
             notes.push(format!(
                 "closed_at, closed_additional_message, closed_course_successor_id, is_draft, \
-                 is_test_mode, is_unlisted, is_joinable_by_code_only and ai_policy can be \
+                 is_test_mode, is_unlisted, is_joinable_by_code_only, ai_policy and \
+                 exercise_numbering can be \
                  checked in the Edit dialog at {base_url}/manage/courses/{course_id}/overview; \
                  cheater_detection_enabled instead shows up as per-module thresholds at \
                  {base_url}/manage/courses/{course_id}/other/cheaters.",

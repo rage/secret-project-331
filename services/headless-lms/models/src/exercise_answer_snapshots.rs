@@ -487,6 +487,10 @@ pub async fn get_shared_view_tasks(
                 size_bytes: file.size_bytes,
                 order_number: file.order_number,
                 url: file_store.get_claimed_download_url(file.file_upload_id, app_conf)?,
+                download_url: crate::exercise_task_submissions::answer_file_download_url(
+                    &app_conf.base_url,
+                    file.file_upload_id,
+                ),
             });
     }
     let tasks: HashMap<Uuid, ExerciseTask> =

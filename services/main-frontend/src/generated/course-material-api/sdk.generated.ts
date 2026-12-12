@@ -75,6 +75,8 @@ import type {
   GetCourseMaterialDefaultModuleIdByCourseIdData,
   GetCourseMaterialDefaultModuleIdByCourseIdResponses,
   GetCourseMaterialExerciseData,
+  GetCourseMaterialExerciseNumbersData,
+  GetCourseMaterialExerciseNumbersResponses,
   GetCourseMaterialExerciseResponses,
   GetCourseMaterialExerciseTasksByModuleAndTypeData,
   GetCourseMaterialExerciseTasksByModuleAndTypeResponses,
@@ -219,6 +221,7 @@ import {
   zGetCourseMaterialCourseResponse,
   zGetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponse,
   zGetCourseMaterialDefaultModuleIdByCourseIdResponse,
+  zGetCourseMaterialExerciseNumbersResponse,
   zGetCourseMaterialExerciseResponse,
   zGetCourseMaterialExerciseTasksByModuleAndTypeResponse,
   zGetCourseMaterialGlossaryResponse,
@@ -1027,6 +1030,26 @@ export const getCourseMaterialCustomPrivacyPolicyCheckboxTexts = <
       await zGetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/course-material/courses/{course_id}/custom-privacy-policy-checkbox-texts",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/course-material/courses/:course_id/exercise-numbers` - The course's exercise numbers,
+ * the same for every user. Empty when the course does not number exercises.
+ */
+export const getCourseMaterialExerciseNumbers = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseMaterialExerciseNumbersData, ThrowOnError>,
+): RequestResult<GetCourseMaterialExerciseNumbersResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCourseMaterialExerciseNumbersResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseMaterialExerciseNumbersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/courses/{course_id}/exercise-numbers",
     ...options,
   })
 

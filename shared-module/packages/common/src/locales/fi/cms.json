@@ -201,6 +201,7 @@
   "exercise-max-points": "Maksimipisteet",
   "exercise-name": "Tehtävän nimi",
   "exercise-title": "Tehtävä",
+  "exercise-title-with-number": "Tehtävä {{number}}",
   "exercises-in-chapter-placeholder": "Tehtäviä luvussa lohko",
   "exercises-in-chapter-placeholder-explanation": "Tämä lohko sijoitetaan jokaisen luvun etusivulle, esim. /luku-1/ luvun eri harjoitusten luetteloimiseen ja navigointiin.",
   "expandable-content-explanation": "Tämä lohko sisältää yhen tai useamman otsikon jolla on kokoontaitettavaa sisältöä",

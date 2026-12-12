@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { existsSync } from "node:fs"
 
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { TemplateError, withPreparedSubmission } from "./preparedSubmission"
 
@@ -29,6 +29,10 @@ const SOURCE = {
 }
 
 describe("withPreparedSubmission", () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
   it("keeps the template until both of its reads settle", async () => {
     await expect(withPreparedSubmission(SOURCE, () => Promise.resolve())).rejects.toBeInstanceOf(
       TemplateError,

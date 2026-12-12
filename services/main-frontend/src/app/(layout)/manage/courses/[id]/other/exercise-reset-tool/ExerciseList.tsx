@@ -11,6 +11,7 @@ import {
   getCoursePagesOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import type { DatabaseChapter, Exercise, Page } from "@/generated/api/types.generated"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { useExercises } from "@/hooks/useExercises"
 import { baseTheme, fontWeights, secondaryFont, typography } from "@/shared-module/common/styles"
 import { Button, Checkbox, QueryResults, Table } from "@/shared-module/components"
@@ -33,6 +34,7 @@ const ExerciseList: React.FC<Props> = ({
   const { t } = useTranslation()
 
   const exercisesQuery = useExercises(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   const chaptersQuery = useQuery({
     ...getCourseChaptersOptions({
@@ -205,7 +207,11 @@ const ExerciseList: React.FC<Props> = ({
                             />
                           ),
                         },
-                        { header: t("exercise"), cell: ({ exercise }) => exercise.name },
+                        {
+                          header: t("exercise"),
+                          cell: ({ exercise }) =>
+                            numberedExerciseName(exerciseNumber(exercise.id), exercise.name),
+                        },
                         {
                           header: t("title-page"),
                           cell: ({ pageId }) =>

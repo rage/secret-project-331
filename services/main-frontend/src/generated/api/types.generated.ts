@@ -1446,6 +1446,12 @@ export type AnalysisWorkspaceV1 = {
  * One host-stored file that an answer consists of.
  */
 export type AnswerFile = {
+  /**
+   * Link for showing to a person: it does not expire, and every request is checked against the
+   * viewer's access to the answer, so someone without access gets an error rather than the file.
+   * A share-link view carries the share token in it.
+   */
+  download_url: string
   id: string
   mime: string
   /**
@@ -2620,6 +2626,7 @@ export type Course = {
   created_at: string
   deleted_at?: string | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold?: number | null
   id: string
@@ -3592,6 +3599,7 @@ export type CourseUpdate = {
   closed_course_successor_id?: string | null
   course_material_ai_instructions?: boolean | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold: number
   is_draft: boolean
@@ -5233,6 +5241,7 @@ export type EntityField =
   | "ai_policy"
   | "course_material_ai_instructions"
   | "base_module_completion_requires_n_submodule_completions"
+  | "exercise_numbering"
   | "audiences"
   | "term"
   | "definition"
@@ -5422,6 +5431,12 @@ export type ExerciseLinkSuggestion = {
   counterparts: Array<SuggestedExerciseCounterpart>
   reference: LanguageVersionExercise
 }
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export type ExerciseNumbering = "per_chapter" | "course_wide" | "off"
 
 /**
  * A repository as teachers see it. Never carries the deploy key.
@@ -5899,6 +5914,10 @@ export type FieldValue =
   | {
       type: "chapter_unlock_rule"
       value: ChapterUnlockRule
+    }
+  | {
+      type: "exercise_numbering"
+      value: ExerciseNumbering
     }
   | {
       type: "blocks"

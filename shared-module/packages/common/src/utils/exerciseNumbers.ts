@@ -23,3 +23,17 @@ export function exerciseNumberLabel(
     ? `${found.chapter_number}.${found.number}`
     : String(found.number)
 }
+
+/**
+ * Orders exercises on one page the way the numbering does: by position on the page, ties by id.
+ * Must match the backend's `exercise_numbers` query, or a list shows numbers out of order.
+ */
+export function compareExercisesOnPage(
+  a: { order_number: number; id: string },
+  b: { order_number: number; id: string },
+): number {
+  if (a.order_number !== b.order_number) {
+    return a.order_number - b.order_number
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+}

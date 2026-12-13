@@ -1,4 +1,4 @@
-import { exerciseNumberLabel } from "../exerciseNumbers"
+import { compareExercisesOnPage, exerciseNumberLabel } from "../exerciseNumbers"
 
 const numbers = [
   { exercise_id: "a", chapter_number: 3, number: 2 },
@@ -18,5 +18,16 @@ describe("exerciseNumberLabel", () => {
     expect(exerciseNumberLabel({ exercise_numbering: "off", numbers }, "a")).toBeNull()
     expect(exerciseNumberLabel(undefined, "a")).toBeNull()
     expect(exerciseNumberLabel({ exercise_numbering: "per_chapter", numbers }, "c")).toBeNull()
+  })
+})
+
+describe("compareExercisesOnPage", () => {
+  test("orders by position, then by id like the backend numbering", () => {
+    const exercises = [
+      { id: "c3", order_number: 1 },
+      { id: "b2", order_number: 0 },
+      { id: "a1", order_number: 1 },
+    ]
+    expect(exercises.toSorted(compareExercisesOnPage).map((e) => e.id)).toEqual(["b2", "a1", "c3"])
   })
 })

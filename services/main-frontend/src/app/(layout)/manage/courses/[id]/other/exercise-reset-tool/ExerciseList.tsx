@@ -14,6 +14,7 @@ import type { DatabaseChapter, Exercise, Page } from "@/generated/api/types.gene
 import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { useExercises } from "@/hooks/useExercises"
 import { baseTheme, fontWeights, secondaryFont, typography } from "@/shared-module/common/styles"
+import { compareExercisesOnPage } from "@/shared-module/common/utils/exerciseNumbers"
 import { Button, Checkbox, QueryResults, Table } from "@/shared-module/components"
 
 import type { ResetFormFields } from "./ResetExercises"
@@ -189,7 +190,7 @@ const ExerciseList: React.FC<Props> = ({
                         })
                         .flatMap(([pageId, exercisesForPage]) =>
                           exercisesForPage
-                            .toSorted((a, b) => a.order_number - b.order_number)
+                            .toSorted(compareExercisesOnPage)
                             .map((exercise) => ({ exercise, pageId })),
                         )}
                       rowKey={({ exercise }) => exercise.id}

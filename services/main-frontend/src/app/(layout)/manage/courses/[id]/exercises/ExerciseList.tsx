@@ -12,6 +12,7 @@ import useCourseExercisesAndCountAnswersRequitingAttentionQuery from "@/hooks/us
 import { useCourseStructure } from "@/hooks/useCourseStructure"
 import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { baseTheme, fontWeights, monospaceFont, primaryFont } from "@/shared-module/common/styles"
+import { compareExercisesOnPage } from "@/shared-module/common/utils/exerciseNumbers"
 import {
   exerciseAnswersRequiringAttentionRoute,
   exerciseSubmissionsRoute,
@@ -145,7 +146,7 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
                         >
                           {courseExercises
                             .filter((ex) => ex.page_id === page.id)
-                            .toSorted((ex1, ex2) => ex1.order_number - ex2.order_number)
+                            .toSorted(compareExercisesOnPage)
                             .map((exercise) => (
                               <li
                                 key={exercise.id}

@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::authorization::AuthorizationToken;
 
 /// Slugs of the exercise services this API can serve: exactly those declaring
 /// `supports_native_client`.
@@ -237,7 +238,7 @@ pub(super) async fn authorize_course_access(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
-) -> Result<crate::domain::authorization::AuthorizationToken, ControllerError> {
+) -> Result<AuthorizationToken, ControllerError> {
     authorize_access_to_course_material(conn, Some(user_id), course_id)
         .await
         .map_err(keyed_no_access)
@@ -345,8 +346,8 @@ pub(super) async fn authorize_access_to_exercise_chapter(
     user_id: Uuid,
     course_id: Uuid,
     chapter_id: Option<Uuid>,
-) -> Result<(), ControllerError> {
-    authorize_course_access(conn, user_id, course_id).await?;
+) -> Result<AuthorizationToken, ControllerError> {
+    let token = authorize_course_access(conn, user_id, course_id).await?;
     if !crate::domain::authorization::can_user_view_chapter(
         conn,
         Some(user_id),
@@ -361,7 +362,7 @@ pub(super) async fn authorize_access_to_exercise_chapter(
         )
         .with_message_key(MessageKey::ChapterNotOpenYet));
     }
-    Ok(())
+    Ok(token)
 }
 
 /// Rejects a user without a live enrollment on the exercise's course, before a graded submission.
@@ -393,15 +394,38 @@ pub(super) use crate::domain::exercise_services::answer_snapshots::{
     not_enrolled_error, verify_was_enrolled,
 };
 
+/// Rejects a user who may not see the exercise: a course exercise needs its material and chapter
+/// open to the user, an exam exercise an exam the user can still answer.
+pub(super) async fn authorize_exercise_access(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise: &models::exercises::Exercise,
+) -> Result<AuthorizationToken, ControllerError> {
+    match (exercise.course_id, exercise.exam_id) {
+        (Some(course_id), _) => {
+            authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id)
+                .await
+        }
+        (None, Some(exam_id)) => {
+            answerable_exam_or_not_found(conn, exam_id, user_id).await?;
+            Ok(skip_authorize())
+        }
+        (None, None) => Err(controller_err!(
+            NotFound,
+            "This exercise belongs to no course or exam".to_string()
+        )),
+    }
+}
+
 /// Rejects a user who may not answer the exercise here: a course exercise needs an enrollment (one
 /// that once existed, for a snapshot) and an open chapter, an exam exercise an exam the user can
 /// still answer, and takes no snapshots. Returns whose the answers are.
-pub(super) async fn verify_can_answer(
+pub(super) async fn authorize_answering(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: &models::exercises::Exercise,
     is_for_snapshot: bool,
-) -> Result<CourseOrExamId, ControllerError> {
+) -> Result<(AuthorizationToken, CourseOrExamId), ControllerError> {
     match (exercise.course_id, exercise.exam_id) {
         (Some(course_id), _) => {
             if is_for_snapshot {
@@ -409,13 +433,14 @@ pub(super) async fn verify_can_answer(
             } else {
                 verify_enrolled(conn, user_id, course_id).await?;
             }
-            authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id)
-                .await?;
-            Ok(CourseOrExamId::Course(course_id))
+            let token =
+                authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id)
+                    .await?;
+            Ok((token, CourseOrExamId::Course(course_id)))
         }
         (None, Some(exam_id)) if !is_for_snapshot => {
             answerable_exam_or_not_found(conn, exam_id, user_id).await?;
-            Ok(CourseOrExamId::Exam(exam_id))
+            Ok((skip_authorize(), CourseOrExamId::Exam(exam_id)))
         }
         _ => Err(controller_err!(
             NotFound,
@@ -424,8 +449,6 @@ pub(super) async fn verify_can_answer(
     }
 }
 
-/// The URL path authorizes `exercise_id`; the slide/task ids come from the request body,
-/// so without this check a caller could submit into an unrelated exercise's slide/task.
 pub(super) fn verify_slide_and_task_belong(
     exercise_id: Uuid,
     slide_id: Uuid,

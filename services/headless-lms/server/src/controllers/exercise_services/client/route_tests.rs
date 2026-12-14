@@ -1901,15 +1901,17 @@ async fn exercises_of_a_closed_chapter_are_reported_closed_not_removed() {
             .any(|p| p.exercise_id == fixture.exercise)
     );
 
-    let request = test::TestRequest::get()
-        .uri(&format!("/exercises/{}", fixture.exercise))
-        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
-        .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
-        .to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let body: serde_json::Value = test::read_body_json(response).await;
-    assert_eq!(message_key(&body), "chapter_not_open_yet");
+    for path in ["", "/answer-challenge"] {
+        let request = test::TestRequest::get()
+            .uri(&format!("/exercises/{}{path}", fixture.exercise))
+            .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
+            .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
+            .to_request();
+        let response = test::call_service(&app, request).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+        let body: serde_json::Value = test::read_body_json(response).await;
+        assert_eq!(message_key(&body), "chapter_not_open_yet", "{path}");
+    }
 }
 
 /// A quiz exercise in the given chapter: its only task belongs to a service that cannot serve

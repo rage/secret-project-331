@@ -746,15 +746,6 @@ async fn get_exercise(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::ExerciseSlide>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     if let Some(exam_id) = exercise.exam_id {
         // Checked before selecting a slide, which would be stored for the user.
@@ -776,12 +767,9 @@ async fn get_exercise(
                 "This exercise has a task this client cannot answer, so it must be answered in the exam".to_string()
             )
         })?;
-        return token.authorized_ok(web::Json(slide));
+        return skip_authorize().authorized_ok(web::Json(slide));
     }
-    if let Some(course_id) = exercise.course_id {
-        authorize_access_to_exercise_chapter(&mut conn, user.id, course_id, exercise.chapter_id)
-            .await?;
-    }
+    let token = authorize_exercise_access(&mut conn, user.id, &exercise).await?;
     let (exercise_slide, course_or_exam_id) = models::exercises::get_or_select_exercise_slide(
         &mut conn,
         Some(user.id),

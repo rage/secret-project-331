@@ -650,7 +650,7 @@
             }
           },
           "403": {
-            "description": "The token lacks the `exercise-services` scope (message_key `insufficient_scope`) or the user may not view this exercise (`no_access`)",
+            "description": "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -660,7 +660,7 @@
             }
           },
           "404": {
-            "description": "No exercise with the given id exists",
+            "description": "No exercise with the given id exists, or it belongs to an exam the user has not started or can no longer answer",
             "content": {
               "application/json": {
                 "schema": {

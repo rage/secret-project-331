@@ -1,4 +1,5 @@
 use super::*;
+use crate::domain::authorization::AuthorizationToken;
 
 /**
  * POST /api/v0/exercise-services/client/exercises/:id/files
@@ -59,18 +60,10 @@ pub(super) async fn upload_exercise_files(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::UploadedFiles>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     let is_for_snapshot = query.r#for == Some(UploadFor::Snapshot);
-    let owner = verify_can_answer(&mut conn, user.id, &exercise, is_for_snapshot).await?;
+    let (token, owner) =
+        authorize_answering(&mut conn, user.id, &exercise, is_for_snapshot).await?;
     if !is_for_snapshot {
         domain::exercises::verify_user_can_answer_exercise(&mut conn, user.id, &exercise).await?;
     }
@@ -227,18 +220,9 @@ pub(super) async fn submit_exercise(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::ExerciseTaskSubmissionResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let submission = submission.into_inner();
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
-    verify_can_answer(&mut conn, user.id, &exercise, false).await?;
+    let (token, _) = authorize_answering(&mut conn, user.id, &exercise, false).await?;
     let exercise_slide =
         models::exercise_slides::get_exercise_slide(&mut conn, submission.exercise_slide_id)
             .await?;
@@ -311,6 +295,7 @@ async fn verify_client_snapshot(
     answer: api::ExerciseSlideSubmission,
 ) -> Result<
     (
+        AuthorizationToken,
         domain::exercise_services::answer_snapshots::SnapshotOwner,
         domain::exercise_services::answer_snapshots::VerifiedSlideAnswer,
     ),
@@ -324,7 +309,8 @@ async fn verify_client_snapshot(
         ));
     };
     verify_was_enrolled(conn, user_id, course_id).await?;
-    authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id).await?;
+    let token =
+        authorize_access_to_exercise_chapter(conn, user_id, course_id, exercise.chapter_id).await?;
     let exercise_slide =
         models::exercise_slides::get_exercise_slide(conn, answer.exercise_slide_id).await?;
     let exercise_task =
@@ -355,6 +341,7 @@ async fn verify_client_snapshot(
     )
     .await?;
     Ok((
+        token,
         domain::exercise_services::answer_snapshots::SnapshotOwner {
             user_id,
             course_id,
@@ -407,15 +394,7 @@ pub(super) async fn create_answer_paste(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::PasteResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-    let (owner, verified) =
+    let (token, owner, verified) =
         verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
     let share = domain::exercise_services::answer_snapshots::create_paste(
         &mut conn,
@@ -472,15 +451,7 @@ pub(super) async fn create_answer_backup(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::AnswerBackupResult>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-    let (owner, verified) =
+    let (token, owner, verified) =
         verify_client_snapshot(&mut conn, user.id, *exercise_id, answer.into_inner()).await?;
     let stored = domain::exercise_services::answer_snapshots::store_backup(
         &mut conn,
@@ -963,8 +934,8 @@ pub(super) struct AnswerChallengeQuery {
     responses(
         (status = 200, description = "A challenge bound to the user and the exercise", body = api::AnswerChallenge),
         (status = 401, description = "The bearer token is missing or was rejected", body = crate::domain::error::ApiErrorResponse),
-        (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`) or the user may not view this exercise (`no_access`)", body = crate::domain::error::ApiErrorResponse),
-        (status = 404, description = "No exercise with the given id exists", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The token lacks the `exercise-services` scope (message_key `insufficient_scope`), the user may not view this exercise (`no_access`), or its chapter has not opened yet (`chapter_not_open_yet`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 404, description = "No exercise with the given id exists, or it belongs to an exam the user has not started or can no longer answer", body = crate::domain::error::ApiErrorResponse),
         (status = 426, description = "The client is obsolete and must be upgraded", body = crate::domain::error::ApiErrorResponse),
         (status = 429, description = "The user has fetched too many challenges recently or holds too many unspent ones, with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
     )
@@ -979,15 +950,8 @@ pub(super) async fn get_answer_challenge(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::AnswerChallenge>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, user.id, &exercise).await?;
     let challenge = proofs
         .issue(&mut conn, user.id, &exercise, query.kind)
         .await?;

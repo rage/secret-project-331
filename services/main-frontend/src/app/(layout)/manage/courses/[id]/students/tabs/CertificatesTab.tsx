@@ -20,9 +20,10 @@ import {
   Button,
   DateField,
   Dialog,
+  EmptyValue,
+  ErrorNotice,
   LoadingRegion,
   TextField,
-  ErrorNotice,
 } from "@/shared-module/components"
 import { buildGeneratedApiUrl } from "@/utils/generatedApiUrl"
 
@@ -41,16 +42,15 @@ import { STUDENT_PILL_CHROME_PX, StudentPillCell, studentPillText } from "./Stud
 const CERTIFICATE_BY_VERIFICATION_PATH: GetCertificateByVerificationIdData["url"] =
   "/api/v0/main-frontend/certificates/{certificate_verification_id}"
 
-const EM_DASH = "—"
 const DATE_FIELD = "date" as const
 
 // Issue dates render in UTC so the displayed day does not shift with the viewer's timezone.
-const formatDateIssuedUtc = (value: string | null): string => {
+const formatDateIssuedUtc = (value: string | null): React.ReactNode => {
   if (!value) {
-    return EM_DASH
+    return <EmptyValue />
   }
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? EM_DASH : date.toISOString().slice(0, 10)
+  return Number.isNaN(date.getTime()) ? <EmptyValue /> : date.toISOString().slice(0, 10)
 }
 
 const withOriginalTimeOfDay = (editedDate: Date, originalDateIssued: string | null): Date => {
@@ -236,7 +236,7 @@ export const CertificatesTabContent: React.FC = () => {
         // oxlint-disable-next-line i18next/no-literal-string
         accessorKey: "name_on_certificate",
         enableSorting: false,
-        cell: ({ getValue }) => getValue<string | null>() ?? EM_DASH,
+        cell: ({ getValue }) => getValue<string | null>() ?? <EmptyValue />,
       },
       {
         header: t("date-issued"),

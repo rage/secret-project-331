@@ -5,7 +5,7 @@ import React, { useDeferredValue, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CourseStudentListRow } from "@/generated/api/types.generated"
-import { QueryResult } from "@/shared-module/components"
+import { EmptyValue, QueryResult } from "@/shared-module/components"
 
 import { useStudentsContext, useStudentsListParams, useStudentsSorting } from "../StudentsContext"
 import { USERS_SORT_COLUMNS, useCourseStudentsIdentity } from "../studentsQueries"
@@ -13,8 +13,6 @@ import { StudentsTable } from "../StudentsTable"
 import type { StudentsTableFeatures } from "../studentsTableFeatures"
 import { StaleTableWrapper } from "./StaleTableWrapper"
 import { STUDENT_PILL_CHROME_PX, StudentPillCell, studentPillText } from "./StudentPillCell"
-
-const EM_DASH = "—"
 
 export const UserTabContent: React.FC = () => {
   const { t } = useTranslation()
@@ -48,7 +46,7 @@ export const UserTabContent: React.FC = () => {
         header: t("label-email"),
         // oxlint-disable-next-line i18next/no-literal-string
         accessorKey: "email",
-        cell: ({ getValue }) => getValue<string | null>() ?? EM_DASH,
+        cell: ({ getValue }) => getValue<string | null>() ?? <EmptyValue />,
       },
       {
         header: t("course-instance"),

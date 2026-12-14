@@ -29,10 +29,11 @@ import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import {
   Button,
   DescriptionList,
+  EmptyValue,
+  ErrorNotice,
   Link,
   QueryResult,
   TextField,
-  ErrorNotice,
 } from "@/shared-module/components"
 import { examPointsCsvHref, examSubmissionsCsvHref } from "@/utils/exportDownloadUrls"
 
@@ -41,7 +42,6 @@ import EditExamDialog from "../EditExamDialog"
 const GET_ORGANIZATION_QUERY_KEY = "getOrganization"
 
 // oxlint-disable-next-line i18next/no-literal-string -- typographic placeholder for an unset value
-const NO_VALUE = "—"
 
 const actionRow = css`
   display: flex;
@@ -158,11 +158,11 @@ const ManageExam: React.FC = () => {
                 items={[
                   {
                     label: t("label-starts-at"),
-                    value: data.starts_at ? dateToString(data.starts_at) : NO_VALUE,
+                    value: data.starts_at ? dateToString(data.starts_at) : <EmptyValue />,
                   },
                   {
                     label: t("label-ends-at"),
-                    value: data.ends_at ? dateToString(data.ends_at) : NO_VALUE,
+                    value: data.ends_at ? dateToString(data.ends_at) : <EmptyValue />,
                   },
                   {
                     label: t("label-duration"),
@@ -175,9 +175,11 @@ const ManageExam: React.FC = () => {
                   {
                     label: t("label-minimum-points-threshold"),
                     value:
-                      data.minimum_points_treshold > 0
-                        ? String(data.minimum_points_treshold)
-                        : NO_VALUE,
+                      data.minimum_points_treshold > 0 ? (
+                        String(data.minimum_points_treshold)
+                      ) : (
+                        <EmptyValue />
+                      ),
                   },
                   { label: t("label-language"), value: data.language },
                 ]}

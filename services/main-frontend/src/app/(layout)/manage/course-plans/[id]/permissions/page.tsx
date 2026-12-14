@@ -26,6 +26,7 @@ import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import {
   Badge,
   Button,
+  EmptyValue,
   ErrorNotice,
   QueryResult,
   TextField,
@@ -43,18 +44,11 @@ interface AddMemberFormValues {
   email: string
 }
 
-/** Returns member display name, or em dash when both names are empty. */
+/** The member's full name, or an empty string when both names are empty. */
 function formatPlanMemberDisplayName(
   member: Pick<PlanMemberWithDetails, "first_name" | "last_name">,
 ) {
-  if (!member.first_name && !member.last_name) {
-    // oxlint-disable-next-line i18next/no-literal-string -- empty name placeholder
-    return "—"
-  }
-
-  const first = member.first_name ?? ""
-  const last = member.last_name ?? ""
-  return `${first} ${last}`.trim()
+  return `${member.first_name ?? ""} ${member.last_name ?? ""}`.trim()
 }
 
 const pageStyles = css`
@@ -284,7 +278,10 @@ const CoursePlanPermissionsPage: React.FC = () => {
               const blockedReason = removalBlockedReason(member, members.length)
               const removeLabel = isCurrentUser
                 ? t("course-plans-leave-plan")
-                : t("course-plans-remove-member", { name: formatPlanMemberDisplayName(member) })
+                : t("course-plans-remove-member", {
+                    // oxlint-disable-next-line i18next/no-literal-string -- empty name placeholder
+                    name: formatPlanMemberDisplayName(member) || "—",
+                  })
               const removeButton = (
                 <Button
                   type="button"
@@ -300,7 +297,9 @@ const CoursePlanPermissionsPage: React.FC = () => {
               return (
                 <div className={memberRowStyles} key={member.user_id}>
                   <span className={memberNameCellStyles}>
-                    <span className={memberNameStyles}>{formatPlanMemberDisplayName(member)}</span>
+                    <span className={memberNameStyles}>
+                      {formatPlanMemberDisplayName(member) || <EmptyValue />}
+                    </span>
                     {isCurrentUser && (
                       <Badge tone={TONE.INFO} size="compact">
                         {t("course-plans-member-you")}

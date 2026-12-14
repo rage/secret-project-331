@@ -2139,6 +2139,59 @@ mod test {
     }
 
     #[tokio::test]
+    async fn resetting_with_completions_leaves_completions_of_deleted_modules() {
+        insert_data!(
+            :tx,
+            user: user_id,
+            org: _organization_id,
+            course: course_id,
+            instance: _course_instance,
+            :course_module,
+            chapter: _chapter_id,
+            page: _page_id,
+            exercise: exercise_id,
+            slide: _exercise_slide_id,
+            task: _exercise_task_id
+        );
+        let completion = insert_completion(
+            tx.as_mut(),
+            course_id,
+            course_module.id,
+            user_id,
+            CourseModuleCompletionGranter::Automatic,
+        )
+        .await;
+        sqlx::query("UPDATE course_modules SET deleted_at = now() WHERE id = $1")
+            .bind(course_module.id)
+            .execute(&mut **tx.as_mut())
+            .await
+            .unwrap();
+
+        let (_resets, deleted) = reset_exercises_and_delete_completions_for_selected_users(
+            tx.as_mut(),
+            &[(user_id, vec![exercise_id])],
+            user_id,
+            course_id,
+            Some("test-reset".to_string()),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(deleted, []);
+        let remaining = course_module_completions::get_all_by_course_id_and_user_id(
+            tx.as_mut(),
+            course_id,
+            user_id,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            remaining.iter().map(|c| c.id).collect::<Vec<_>>(),
+            [completion]
+        );
+    }
+
+    #[tokio::test]
     async fn deleting_a_submodule_completion_clears_the_base_modules_prerequisite() {
         insert_data!(
             :tx,

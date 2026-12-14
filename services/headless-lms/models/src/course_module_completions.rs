@@ -963,7 +963,7 @@ pub struct DeletedAutomaticCompletion {
 
 /// Deletes the user's automatic completions for the course modules that contain the given
 /// exercises, along with the certificates that require those modules, and logs the deletions.
-/// Completions granted by a teacher are left in place.
+/// Completions granted by a teacher, and those of deleted modules, are left in place.
 pub async fn delete_automatic_completions_for_exercise_modules(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -986,10 +986,12 @@ WHERE cmc.user_id = $1
     SELECT c.course_module_id
     FROM exercises e
       JOIN chapters c ON c.id = e.chapter_id
+      JOIN course_modules cm ON cm.id = c.course_module_id
     WHERE e.id = ANY($3)
       AND e.course_id = $2
       AND e.deleted_at IS NULL
       AND c.deleted_at IS NULL
+      AND cm.deleted_at IS NULL
   )
 RETURNING cmc.id,
   cmc.course_module_id,

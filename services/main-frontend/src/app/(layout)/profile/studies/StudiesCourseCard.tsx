@@ -40,7 +40,7 @@ import {
   formatList,
   metaCss,
 } from "@/shared-module/components"
-import { formatPoints, meetsCompletionRequirements } from "@/utils/completionThresholds"
+import { formatPoints } from "@/utils/completionThresholds"
 
 import { cardListCss, completedCardHeaderCss } from "./cardSurface"
 import {
@@ -415,7 +415,7 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={metaCss}>{t("module-not-completed-yet")}</span> : null
   }
 
-  if (meetsCompletionRequirements(module)) {
+  if (module.requirements_met) {
     return module.completion_method === "by_exam" ? (
       <span className={achievedCss}>{t("label-ready-to-take-the-exam")}</span>
     ) : (

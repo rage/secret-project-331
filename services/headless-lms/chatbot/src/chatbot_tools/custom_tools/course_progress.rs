@@ -410,6 +410,7 @@ mod tests {
                 total: 2,
                 unmet_chapter_numbers: vec![2],
             },
+            requirements_met: false,
             chapters: vec![chapter(1, 6.0, true), chapter(2, 2.0, false)],
         };
         let output = push_exercises_scores_progress(&progress, "course");

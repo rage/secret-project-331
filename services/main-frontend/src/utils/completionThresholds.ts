@@ -20,30 +20,3 @@ export const missingPoints = (required: number | null, given: number): number =>
 /** How many exercises `attempted` is short of `required`; 0 without a threshold or once met. */
 export const missingExercises = (required: number | null, attempted: number): number =>
   required === null ? 0 : Math.max(required - attempted, 0)
-
-/** The fields of a module's progress that decide whether its requirements are met. */
-export interface ModuleRequirementStanding {
-  per_chapter?: unknown
-  chapter_requirement_counts: { total: number; unmet_chapter_numbers: number[] }
-  score_required?: number | null
-  score_given: number
-  attempted_exercises_required?: number | null
-  attempted_exercises?: number | null
-}
-
-/**
- * Whether the student meets every requirement of an automatically completed module. A `by_exam`
- * module also needs the exam passed, which this does not check.
- */
-export const meetsCompletionRequirements = (standing: ModuleRequirementStanding): boolean => {
-  const counts = standing.chapter_requirement_counts
-  if ((standing.per_chapter ?? null) !== null && counts.total > 0) {
-    return counts.unmet_chapter_numbers.length === 0
-  }
-  const pointsRequired = standing.score_required
-  const exercisesRequired = standing.attempted_exercises_required
-  return (
-    (!hasThreshold(pointsRequired) || meetsThreshold(pointsRequired, standing.score_given)) &&
-    (!hasThreshold(exercisesRequired) || (standing.attempted_exercises ?? 0) >= exercisesRequired)
-  )
-}

@@ -12,6 +12,7 @@ use crate::{
     library::entity_snapshots::ModuleSnapshot,
     library::entity_snapshots::{ContentEntityType, EntityKey},
     prelude::*,
+    user_exercise_states::ChapterRequirementCounts,
 };
 
 /// The subset of `course_modules` columns [`CourseModule`] is built from; the credit-registration
@@ -541,6 +542,22 @@ impl CompletionRequirements {
                 chapter.points_percentage.is_some()
                     || chapter.exercises_attempted_percentage.is_some()
             })
+    }
+
+    /// Whether a student with this standing meets the requirements, as automatic completion and
+    /// exam eligibility judge it. Pending manual reviews and the exam a `by_exam` module also needs
+    /// are not part of it.
+    pub fn are_met_by(
+        &self,
+        exercises_attempted: i32,
+        exercise_points: f32,
+        chapter_counts: &ChapterRequirementCounts,
+    ) -> bool {
+        if self.per_chapter.is_some() {
+            chapter_counts.are_all_met()
+        } else {
+            self.passes_exercise_tresholds(exercises_attempted, exercise_points)
+        }
     }
 
     /// Shorthand for checking whether the given exercise related values pass their respective

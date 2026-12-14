@@ -39,6 +39,7 @@ const courseModule = (overrides: Partial<MyStudiesCourseModule>): MyStudiesCours
   completion_method: "by_requirements",
   per_chapter: null,
   chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
+  requirements_met: false,
   completion: null,
   ...overrides,
 })
@@ -225,7 +226,9 @@ describe("StudiesCourseCard", () => {
   it("says the completion of a module whose thresholds are all met is being processed", () => {
     render(
       <StudiesCourseCard
-        course={course([courseModule({ score_given: 20, attempted_exercises: 10 })])}
+        course={course([
+          courseModule({ score_given: 20, attempted_exercises: 10, requirements_met: true }),
+        ])}
         registrationByCourseModuleId={noRegistrations}
       />,
     )
@@ -359,6 +362,7 @@ describe("StudiesCourseCard", () => {
             score_required: null,
             attempted_exercises_required: null,
             chapter_requirement_counts: { met: 7, total: 7, unmet_chapter_numbers: [] },
+            requirements_met: true,
           }),
         ])}
         registrationByCourseModuleId={noRegistrations}

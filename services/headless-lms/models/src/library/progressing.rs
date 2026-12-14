@@ -18,7 +18,7 @@ use crate::{
     prelude::*,
     suspected_cheaters, user_course_settings,
     user_details::UserDetail,
-    user_exercise_states::{self, UserChapterStanding},
+    user_exercise_states::{self, ChapterRequirementCounts, UserChapterStanding},
     users::{self, User},
 };
 
@@ -384,24 +384,22 @@ async fn check_completion_requirements(
     course_id: Uuid,
 ) -> ModelResult<RequirementsCheck> {
     if requirements.per_chapter.is_some() {
-        let counted_chapters: Vec<_> = user_exercise_states::get_user_chapter_standings(
+        let standings = user_exercise_states::get_user_chapter_standings(
             conn,
             &[course_id],
             &[user_id],
             Some(requirements.course_module_id),
         )
-        .await?
-        .into_iter()
-        .filter(|chapter| chapter.has_completion_requirement())
-        .collect();
-        // A module with no counted chapter would otherwise complete with zero points.
-        let has_counted_chapters = !counted_chapters.is_empty();
-        let unmet_chapters: Vec<_> = counted_chapters
+        .await?;
+        let is_met = ChapterRequirementCounts::of(&standings).are_all_met();
+        let unmet_chapters: Vec<_> = standings
             .into_iter()
-            .filter(|chapter| !chapter.meets_completion_requirements())
+            .filter(|chapter| {
+                chapter.has_completion_requirement() && !chapter.meets_completion_requirements()
+            })
             .collect();
         return Ok(RequirementsCheck {
-            is_met: has_counted_chapters && unmet_chapters.is_empty(),
+            is_met,
             unmet_chapters,
         });
     }

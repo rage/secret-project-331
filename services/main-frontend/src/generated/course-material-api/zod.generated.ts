@@ -1702,6 +1702,7 @@ export const zUserCourseProgress = z.object({
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
   per_chapter: zChapterRequirements.nullish(),
+  requirements_met: z.boolean(),
   score_given: z.number(),
   score_maximum: z
     .int()

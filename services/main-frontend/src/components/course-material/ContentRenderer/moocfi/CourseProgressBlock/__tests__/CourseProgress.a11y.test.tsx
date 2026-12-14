@@ -26,6 +26,7 @@ const moduleProgress = (overrides: Partial<UserCourseProgress> = {}): UserCourse
   completion_method: "by_requirements",
   per_chapter: null,
   chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
+  requirements_met: false,
   chapters: [],
   ...overrides,
 })
@@ -144,6 +145,7 @@ const perChapterModule = (): Partial<UserCourseProgress> => ({
   score_required: null,
   attempted_exercises_required: null,
   chapter_requirement_counts: { met: 1, total: 3, unmet_chapter_numbers: [2, 3] },
+  requirements_met: false,
   chapters: [
     chapterProgress({}),
     chapterProgress({

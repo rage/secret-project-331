@@ -7086,6 +7086,11 @@ export type MyStudiesCourseModule = {
   order_number: number
   per_chapter?: ChapterRequirements | null
   /**
+   * Whether the student meets the module's completion requirements, as
+   * [`models::user_exercise_states::UserCourseProgress::requirements_met`] says.
+   */
+  requirements_met: boolean
+  /**
    * Exercise points the student has in the module, rounded to two decimals. Not ECTS credits.
    */
   score_given: number
@@ -9746,6 +9751,12 @@ export type UserCourseProgress = {
   course_module_name: string
   course_module_order_number: number
   per_chapter?: ChapterRequirements | null
+  /**
+   * Whether the student meets the module's completion requirements; always false for a module
+   * without them. A `by_exam` module also needs the exam passed, which this does not check.
+   * Independent of whether a completion awaits integrity review.
+   */
+  requirements_met: boolean
   score_given: number
   score_maximum?: number | null
   score_required?: number | null

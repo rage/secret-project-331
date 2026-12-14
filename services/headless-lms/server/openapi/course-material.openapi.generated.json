@@ -7964,6 +7964,7 @@
           "score_given",
           "completion_method",
           "chapter_requirement_counts",
+          "requirements_met",
           "chapters"
         ],
         "properties": {
@@ -8010,6 +8011,10 @@
                 "type": "null"
               }
             ]
+          },
+          "requirements_met": {
+            "type": "boolean",
+            "description": "Whether the student meets the module's completion requirements; always false for a module\nwithout them. A `by_exam` module also needs the exam passed, which this does not check.\nIndependent of whether a completion awaits integrity review."
           },
           "score_given": {
             "type": "number",

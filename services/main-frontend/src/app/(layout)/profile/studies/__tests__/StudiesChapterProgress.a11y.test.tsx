@@ -130,6 +130,7 @@ const progress: UserCourseProgress = {
   completion_method: "by_requirements",
   per_chapter: { points_percentage: 70, exercises_attempted_percentage: 80 },
   chapter_requirement_counts: { met: 1, total: 4, unmet_chapter_numbers: [2, 3, 5] },
+  requirements_met: false,
   chapters,
 }
 
@@ -166,6 +167,7 @@ const courseModule: MyStudiesCourseModule = {
   completion_method: "by_requirements",
   per_chapter: { points_percentage: 70, exercises_attempted_percentage: 80 },
   chapter_requirement_counts: { met: 1, total: 4, unmet_chapter_numbers: [2, 3, 5] },
+  requirements_met: false,
   completion: null,
 }
 

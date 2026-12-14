@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next"
 
 import { useOwnCourseProgress } from "@/hooks/course-material/useOwnCourseProgress"
 import { baseTheme } from "@/shared-module/common/styles"
-import { meetsCompletionRequirements } from "@/utils/completionThresholds"
 
 interface CompletionBeingProcessedProps {
   courseInstanceId: string
@@ -24,10 +23,7 @@ const CompletionBeingProcessed: React.FC<CompletionBeingProcessedProps> = ({
   const { t } = useTranslation()
   const progress = useOwnCourseProgress(courseInstanceId)
   const moduleProgress = progress.data?.find((module) => module.course_module_id === courseModuleId)
-  if (
-    moduleProgress?.completion_method !== "by_requirements" ||
-    !meetsCompletionRequirements(moduleProgress)
-  ) {
+  if (moduleProgress?.completion_method !== "by_requirements" || !moduleProgress.requirements_met) {
     return null
   }
   return (

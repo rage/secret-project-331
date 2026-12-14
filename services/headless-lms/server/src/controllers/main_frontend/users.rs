@@ -385,6 +385,9 @@ pub struct MyStudiesCourseModule {
     /// thresholds above unset.
     pub per_chapter: Option<models::course_modules::ChapterRequirements>,
     pub chapter_requirement_counts: models::user_exercise_states::ChapterRequirementCounts,
+    /// Whether the student meets the module's completion requirements, as
+    /// [`models::user_exercise_states::UserCourseProgress::requirements_met`] says.
+    pub requirements_met: bool,
     /// `None` when no completion may be shown to the student. May be a failed one, so check `passed`.
     pub completion: Option<MyStudiesCompletion>,
 }
@@ -584,6 +587,7 @@ async fn get_my_studies(
                     chapter_requirement_counts: progress
                         .map(|progress| progress.chapter_requirement_counts.clone())
                         .unwrap_or_default(),
+                    requirements_met: progress.is_some_and(|progress| progress.requirements_met),
                     completion: best_completion_by_module.remove(&course_module.id),
                 }
             })

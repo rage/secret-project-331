@@ -192,6 +192,10 @@ pub struct UserCourseProgress {
     /// percentage in that chapter's `score_required`.
     pub per_chapter: Option<ChapterRequirements>,
     pub chapter_requirement_counts: ChapterRequirementCounts,
+    /// Whether the student meets the module's completion requirements; always false for a module
+    /// without them. A `by_exam` module also needs the exam passed, which this does not check.
+    /// Independent of whether a completion awaits integrity review.
+    pub requirements_met: bool,
     /// The module's chapters with exercises, in chapter order, including those the student has not
     /// opened. Without the chapters whose `opens_at` is in the future when only open chapters were
     /// asked for, though the counts above still include them.
@@ -795,6 +799,8 @@ pub struct UserCourseModuleProgress {
     /// module.
     pub per_chapter: Option<ChapterRequirements>,
     pub chapter_requirement_counts: ChapterRequirementCounts,
+    /// See [`UserCourseProgress::requirements_met`].
+    pub requirements_met: bool,
 }
 
 /// How a student stands in a module's per-chapter completion requirements, counting chapters the
@@ -811,7 +817,7 @@ pub struct ChapterRequirementCounts {
 
 impl ChapterRequirementCounts {
     /// Counts over one module's chapter standings, in chapter order.
-    fn of(standings: &[UserChapterStanding]) -> Self {
+    pub(crate) fn of(standings: &[UserChapterStanding]) -> Self {
         let with_requirement = standings.iter().filter(|s| s.has_completion_requirement());
         let unmet_chapter_numbers: Vec<i32> = with_requirement
             .clone()
@@ -824,6 +830,12 @@ impl ChapterRequirementCounts {
             total,
             unmet_chapter_numbers,
         }
+    }
+
+    /// Whether a per-chapter module's requirements are met. A module with no counted chapter
+    /// would otherwise complete with zero points.
+    pub fn are_all_met(&self) -> bool {
+        self.total > 0 && self.unmet_chapter_numbers.is_empty()
     }
 }
 
@@ -902,10 +914,15 @@ GROUP BY chapters.course_module_id
                 .get(&course_module.id)
                 .map(Vec::as_slice)
                 .unwrap_or_default();
+            let score_given = score_given_by_module.get(&course_module.id).copied();
+            let attempted_exercises: i32 = attempted_exercises_by_module
+                .get(&course_module.id)
+                .copied()
+                .unwrap_or(0)
+                .try_into()?;
+            let chapter_requirement_counts = ChapterRequirementCounts::of(standings);
             let progress = UserCourseModuleProgress {
-                score_given: option_f32_to_f32_two_decimals_with_none_as_zero(
-                    score_given_by_module.get(&course_module.id).copied(),
-                ),
+                score_given: option_f32_to_f32_two_decimals_with_none_as_zero(score_given),
                 score_maximum: score_maximum_by_module
                     .get(&course_module.id)
                     .copied()
@@ -917,16 +934,19 @@ GROUP BY chapters.course_module_id
                     .copied()
                     .map(TryInto::try_into)
                     .transpose()?,
-                attempted_exercises: attempted_exercises_by_module
-                    .get(&course_module.id)
-                    .copied()
-                    .unwrap_or(0)
-                    .try_into()?,
+                attempted_exercises,
                 attempted_exercises_required: requirements
                     .and_then(|x| x.number_of_exercises_attempted_treshold),
                 completion_method: course_module.completion_policy.method(),
                 per_chapter: requirements.and_then(|x| x.per_chapter.clone()),
-                chapter_requirement_counts: ChapterRequirementCounts::of(standings),
+                requirements_met: requirements.is_some_and(|requirements| {
+                    requirements.are_met_by(
+                        attempted_exercises,
+                        score_given.unwrap_or(0.0),
+                        &chapter_requirement_counts,
+                    )
+                }),
+                chapter_requirement_counts,
             };
             Ok((course_module.id, progress))
         })
@@ -1041,6 +1061,18 @@ fn merge_modules_with_metrics(
                     )
                 })
                 .collect();
+            let attempted_exercises: Option<i32> = user_metrics
+                .and_then(|x| x.attempted_exercises)
+                .map(TryInto::try_into)
+                .transpose()?;
+            let chapter_requirement_counts = ChapterRequirementCounts::of(standings);
+            let requirements_met = requirements.is_some_and(|requirements| {
+                requirements.are_met_by(
+                    attempted_exercises.unwrap_or(0),
+                    user_metrics.and_then(|x| x.score_given).unwrap_or(0.0),
+                    &chapter_requirement_counts,
+                )
+            });
             let progress = UserCourseProgress {
                 course_module_id: course_module.id,
                 // Only default course module doesn't have a name.
@@ -1060,15 +1092,13 @@ fn merge_modules_with_metrics(
                     .and_then(|x| x.total_exercises)
                     .map(TryInto::try_into)
                     .transpose()?,
-                attempted_exercises: user_metrics
-                    .and_then(|x| x.attempted_exercises)
-                    .map(TryInto::try_into)
-                    .transpose()?,
+                attempted_exercises,
                 attempted_exercises_required: requirements
                     .and_then(|x| x.number_of_exercises_attempted_treshold),
                 completion_method: course_module.completion_policy.method(),
                 per_chapter: requirements.and_then(|x| x.per_chapter.clone()),
-                chapter_requirement_counts: ChapterRequirementCounts::of(standings),
+                chapter_requirement_counts,
+                requirements_met,
                 chapters,
             };
             Ok(progress)

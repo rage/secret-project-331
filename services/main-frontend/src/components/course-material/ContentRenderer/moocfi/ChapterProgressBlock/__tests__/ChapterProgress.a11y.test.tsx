@@ -73,6 +73,7 @@ const moduleWith = (
   completion_method: "by_requirements",
   per_chapter: isPerChapter ? { points_percentage: 70, exercises_attempted_percentage: 80 } : null,
   chapter_requirement_counts: { met: 0, total: 1, unmet_chapter_numbers: [2] },
+  requirements_met: false,
   chapters: [chapterProgress],
 })
 

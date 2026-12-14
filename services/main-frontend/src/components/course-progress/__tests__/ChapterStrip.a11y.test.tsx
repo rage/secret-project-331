@@ -65,6 +65,7 @@ const progress: UserCourseProgress = {
   completion_method: "by_requirements",
   per_chapter: { points_percentage: 70, exercises_attempted_percentage: null },
   chapter_requirement_counts: { met: 1, total: 3, unmet_chapter_numbers: [2, 3] },
+  requirements_met: false,
   chapters: [
     chapter({}),
     chapter({

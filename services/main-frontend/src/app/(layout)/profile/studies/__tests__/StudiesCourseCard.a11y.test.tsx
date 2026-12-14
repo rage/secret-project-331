@@ -37,6 +37,7 @@ const course: MyStudiesCourse = {
       completion_method: "by_requirements",
       per_chapter: null,
       chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
+      requirements_met: false,
       completion: {
         course_module_completion_id: "completion-1",
         completion_date: "2026-01-12T09:00:00Z",
@@ -61,6 +62,7 @@ const course: MyStudiesCourse = {
       completion_method: "by_requirements",
       per_chapter: null,
       chapter_requirement_counts: { met: 0, total: 0, unmet_chapter_numbers: [] },
+      requirements_met: false,
       completion: null,
     },
   ],

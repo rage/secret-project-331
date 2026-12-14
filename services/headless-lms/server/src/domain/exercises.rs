@@ -326,9 +326,27 @@ pub async fn reveals_model_solution(
     let Some(course_id) = exercise.course_id else {
         return Ok(false);
     };
-    Ok(models::course_model_solution_settings::get(conn, course_id)
-        .await?
-        .reveals(deadline, Utc::now()))
+    let settings = models::course_model_solution_settings::get(conn, course_id).await?;
+    Ok(reveals_model_solution_by(
+        &settings,
+        exercise,
+        deadline,
+        score_given,
+        slide_submission_count,
+    ))
+}
+
+/// [`reveals_model_solution`] with the course's settings already loaded, for deciding many
+/// exercises of one course at once.
+pub fn reveals_model_solution_by(
+    settings: &models::course_model_solution_settings::CourseModelSolutionSettings,
+    exercise: &Exercise,
+    deadline: Option<DateTime<Utc>>,
+    score_given: f32,
+    slide_submission_count: i64,
+) -> bool {
+    has_earned_model_solution(exercise, score_given, slide_submission_count)
+        || (exercise.course_id.is_some() && settings.reveals(deadline, Utc::now()))
 }
 
 // TODO: this uses points for the whole exercise, change this to slide points when slide grading

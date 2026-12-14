@@ -195,46 +195,6 @@ export const zCourseAiPolicy = z.enum([
   "Required",
 ])
 
-export const zCourse = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  base_module_completion_requires_n_submodule_completions: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  can_add_chatbot: z.boolean(),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  cheater_detection_enabled: z.boolean(),
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  content_search_language: z.string().nullish(),
-  copied_from: z.uuid().nullish(),
-  course_language_group_id: z.uuid(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  description: z.string().nullish(),
-  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
-  flagged_answers_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  id: z.uuid(),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  join_code: z.string().nullish(),
-  language_code: z.string(),
-  name: z.string(),
-  organization_id: z.uuid(),
-  slug: z.string(),
-  updated_at: z.iso.datetime(),
-})
-
 /**
  * The name of one of the course settings in [`CourseBlockFeatures`].
  */
@@ -415,6 +375,77 @@ export const zCourseModule = z.object({
  * The exercise block a list of blocks is validated as the children of.
  */
 export const zExerciseContext = z.enum(["task_instructions", "review_instructions"])
+
+/**
+ * One exercise's number in its course.
+ */
+export const zExerciseNumber = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export const zExerciseNumbering = z.enum(["per_chapter", "course_wide", "off"])
+
+export const zCourse = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  base_module_completion_requires_n_submodule_completions: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  can_add_chatbot: z.boolean(),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  cheater_detection_enabled: z.boolean(),
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  content_search_language: z.string().nullish(),
+  copied_from: z.uuid().nullish(),
+  course_language_group_id: z.uuid(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  description: z.string().nullish(),
+  exercise_numbering: zExerciseNumbering,
+  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
+  flagged_answers_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  id: z.uuid(),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  join_code: z.string().nullish(),
+  language_code: z.string(),
+  name: z.string(),
+  organization_id: z.uuid(),
+  slug: z.string(),
+  updated_at: z.iso.datetime(),
+})
+
+/**
+ * A course's numbering mode and the numbers of its numbered exercises, in material order. Empty
+ * when the mode is `off`.
+ */
+export const zCourseExerciseNumbers = z.object({
+  exercise_numbering: zExerciseNumbering,
+  numbers: z.array(zExerciseNumber),
+})
 
 /**
  * Exercise service definition that the CMS can use to render the editor view.
@@ -1031,6 +1062,15 @@ export const zUpdateCmsCourseDefaultPeerReviewPath = z.object({
  * Updated default peer review configuration
  */
 export const zUpdateCmsCourseDefaultPeerReviewResponse = zVersionedCmsPeerOrSelfReviewConfiguration
+
+export const zGetCmsCourseExerciseNumbersPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * The course's numbering mode and its exercises' numbers
+ */
+export const zGetCmsCourseExerciseNumbersResponse = zCourseExerciseNumbers
 
 export const zGetCmsCourseModulesPath = z.object({
   course_id: z.uuid(),

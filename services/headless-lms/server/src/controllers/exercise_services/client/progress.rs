@@ -10,7 +10,13 @@ pub(super) async fn exercise_progress(
     state: Option<&UserExerciseState>,
 ) -> models::ModelResult<api::ExerciseProgress> {
     let reads = ProgressReads::load(conn, user_id, course.id, [(exercise, state)]).await?;
-    Ok(reads.progress(exercise, course, state))
+    let mut progress = reads.progress(exercise, course, state);
+    progress.exercise_number =
+        models::exercise_numbers::get_exercise_numbers(conn, course.id, course.exercise_numbering)
+            .await?
+            .get(exercise.id)
+            .map(|n| n.number);
+    Ok(progress)
 }
 
 /// The rows a user's exercise progress is derived from besides their exercise states, read for many
@@ -255,6 +261,7 @@ pub(super) fn derive_exercise_progress(
         exercise_locked: state.is_some_and(|s| !s.reviewing_stage.accepts_submissions()),
         reviewing_stage: state.and_then(|s| to_api_reviewing_stage(s.reviewing_stage)),
         teacher_review: None,
+        exercise_number: None,
     }
 }
 
@@ -368,6 +375,12 @@ pub(super) async fn get_course_progress(
         .filter(|exercise| capable_exercise_ids.contains(&exercise.id))
         .filter_map(|exercise| Some((exercise, exercise.chapter_id?)))
         .collect();
+    let numbers = models::exercise_numbers::get_exercise_numbers(
+        &mut conn,
+        course.id,
+        course.exercise_numbering,
+    )
+    .await?;
     let reads = ProgressReads::load(
         &mut conn,
         user.id,
@@ -381,11 +394,12 @@ pub(super) async fn get_course_progress(
     let mut exercises = Vec::new();
     let mut closed_chapter_exercises: HashMap<Uuid, Vec<api::ExerciseProgress>> = HashMap::new();
     for (exercise, chapter_id) in served_exercises {
-        let progress = reads.progress(
+        let mut progress = reads.progress(
             exercise,
             &course,
             state_by_exercise.get(&exercise.id).copied(),
         );
+        progress.exercise_number = numbers.get(exercise.id).map(|n| n.number);
         if chapters.open.contains_key(&chapter_id) {
             exercises.push(progress);
         } else {

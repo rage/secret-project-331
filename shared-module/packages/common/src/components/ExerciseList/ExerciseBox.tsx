@@ -43,9 +43,12 @@ const ImageBox = styled.div`
     z-index: 2;
     text-align: center;
     align-content: center;
-    width: 24px;
+    box-sizing: border-box;
+    min-width: 24px;
     height: 24px;
-    border-radius: 50%;
+    padding: 0 5px;
+    /* A circle for one or two digits; longer numbers such as 3.12 widen it into a pill. */
+    border-radius: 12px;
     background: ${baseTheme.colors.blue[200]};
     opacity: 0.8;
   }
@@ -58,6 +61,7 @@ const ImageBox = styled.div`
     font-weight: 600;
     line-height: 1.8;
     font-size: 12px;
+    white-space: nowrap;
     margin-bottom: 0;
   }
 `
@@ -93,7 +97,8 @@ const ExercisePart = styled.div<StyledProps>`
   }
 `
 export interface ExerciseBoxExtraProps {
-  exerciseIndex: number
+  /** The exercise's number, such as `3.2`, or its position on the page. */
+  exerciseIndex: number | string
   exerciseTitle: string
   url: string
   scoreMaximum: number

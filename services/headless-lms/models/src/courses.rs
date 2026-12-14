@@ -98,6 +98,32 @@ pub enum CourseAiPolicy {
     Required,
 }
 
+/// How a course numbers its exercises, in its material and to native clients. Numbers are derived
+/// from material order by [`crate::exercise_numbers`], never stored.
+// No `Default`: new rows get `PerChapter` from the column default, but a settings snapshot written
+// before the setting existed must read as `Off`, as every course then was migrated to `Off`.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "exercise_numbering", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ExerciseNumbering {
+    /// The chapter number, then the exercise's position in the chapter: `3.2`.
+    PerChapter,
+    /// The exercise's position among the course's chaptered exercises: `17`.
+    CourseWide,
+    Off,
+}
+
+impl ExerciseNumbering {
+    /// The value of a settings snapshot stored before the setting existed.
+    pub fn snapshot_default() -> Self {
+        Self::Off
+    }
+
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+}
+
 /// How chapters open for students when `chapter_locking_enabled` is on.
 #[derive(
     Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default, sqlx::Type, ToSchema,
@@ -152,6 +178,7 @@ pub struct Course {
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
     pub chapter_unlock_rule: ChapterUnlockRule,
+    pub exercise_numbering: ExerciseNumbering,
 }
 impl Course {
     pub fn is_closed(&self) -> bool {
@@ -193,6 +220,7 @@ pub struct CourseMaterialCourse {
     pub chapter_unlock_rule: ChapterUnlockRule,
     /// Whether each chapter opens by the student's points in the one before it.
     pub chapters_open_by_points: bool,
+    pub exercise_numbering: ExerciseNumbering,
 }
 
 impl From<Course> for CourseMaterialCourse {
@@ -223,6 +251,7 @@ impl From<Course> for CourseMaterialCourse {
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
             chapters_open_by_points,
+            exercise_numbering: course.exercise_numbering,
         }
     }
 }
@@ -701,6 +730,7 @@ pub struct ClientCourse {
     pub name: String,
     pub description: Option<String>,
     pub ai_policy: CourseAiPolicy,
+    pub exercise_numbering: ExerciseNumbering,
     pub language_code: String,
     pub course_language_group_id: Uuid,
     pub closed_at: Option<DateTime<Utc>>,
@@ -731,6 +761,7 @@ SELECT c.id,
   c.name,
   c.description,
   c.ai_policy AS "ai_policy: CourseAiPolicy",
+  c.exercise_numbering,
   c.language_code,
   c.course_language_group_id,
   c.closed_at,
@@ -926,7 +957,8 @@ SELECT
     c.cheater_detection_enabled,
     c.ai_policy,
     c.course_material_ai_instructions,
-    c.chapter_unlock_rule
+    c.chapter_unlock_rule,
+    c.exercise_numbering
 FROM courses as c
     LEFT JOIN course_instances as ci on c.id = ci.course_id
 WHERE
@@ -1146,7 +1178,8 @@ SELECT courses.id,
   courses.cheater_detection_enabled,
   courses.ai_policy,
   courses.course_material_ai_instructions,
-  courses.chapter_unlock_rule
+  courses.chapter_unlock_rule,
+  courses.exercise_numbering
 FROM courses
 WHERE courses.organization_id = $1
   AND (
@@ -1200,7 +1233,7 @@ WHERE organization_id = $1
     })
 }
 // Represents the subset of page fields that one is allowed to update in a course
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Default, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 
 pub struct CourseUpdate {
     pub name: String,
@@ -1221,6 +1254,7 @@ pub struct CourseUpdate {
     pub course_material_ai_instructions: Option<bool>,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    pub exercise_numbering: ExerciseNumbering,
     /// The full list to save; `None` keeps the current audiences.
     #[serde(default)]
     pub audiences: Option<Vec<EditCourseAudience>>,
@@ -1268,6 +1302,7 @@ impl From<&Course> for CourseUpdate {
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
+            exercise_numbering: course.exercise_numbering,
             audiences: None,
             prerequisites: None,
         }
@@ -1304,6 +1339,7 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        exercise_numbering,
         audiences,
         prerequisites,
     } = course_update;
@@ -1326,6 +1362,7 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        exercise_numbering,
         audiences: audiences.clone().unwrap_or_else(|| live.audiences.clone()),
         ..live.clone()
     };
@@ -1422,8 +1459,9 @@ SET name = $1,
   ai_policy = $15,
   course_material_ai_instructions = $16,
   base_module_completion_requires_n_submodule_completions = $17,
-  chapter_unlock_rule = $18
-WHERE id = $19
+  chapter_unlock_rule = $18,
+  exercise_numbering = $19
+WHERE id = $20
   AND deleted_at IS NULL
 RETURNING *
     "#,
@@ -1445,6 +1483,7 @@ RETURNING *
         settings.course_material_ai_instructions,
         settings.base_module_completion_requires_n_submodule_completions,
         settings.chapter_unlock_rule as ChapterUnlockRule,
+        settings.exercise_numbering as ExerciseNumbering,
         course_id
     )
     .fetch_one(&mut *tx)
@@ -2371,7 +2410,7 @@ mod test {
                     flagged_answers_threshold: 3,
                     ai_policy: CourseAiPolicy::Limited,
                     course_material_ai_instructions: Some(true),
-                    ..Default::default()
+                    ..CourseUpdate::from(&created)
                 },
                 user,
                 false,
@@ -2385,6 +2424,39 @@ mod test {
             let reread = courses::get_course(tx.as_mut(), course_id).await.unwrap();
             assert_eq!(reread.ai_policy, CourseAiPolicy::Limited);
             assert_eq!(reread.course_material_ai_instructions, Some(true));
+        }
+    }
+
+    mod exercise_numbering {
+        use super::*;
+
+        #[tokio::test]
+        async fn new_courses_number_per_chapter_and_update_course_round_trips_the_mode() {
+            insert_data!(:tx, :user, :org, :course);
+            let created = get_course(tx.as_mut(), course).await.unwrap();
+            assert_eq!(created.exercise_numbering, ExerciseNumbering::PerChapter);
+
+            let updated = update_course(
+                tx.as_mut(),
+                &init_app_conf().expect("Application Configuration initialization failed"),
+                course,
+                CourseUpdate {
+                    exercise_numbering: ExerciseNumbering::Off,
+                    ..CourseUpdate::from(&created)
+                },
+                user,
+                false,
+            )
+            .await
+            .unwrap();
+            assert_eq!(updated.exercise_numbering, ExerciseNumbering::Off);
+            assert_eq!(
+                get_course(tx.as_mut(), course)
+                    .await
+                    .unwrap()
+                    .exercise_numbering,
+                ExerciseNumbering::Off
+            );
         }
     }
 

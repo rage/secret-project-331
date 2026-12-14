@@ -22,6 +22,7 @@ export const zActivityProgress = z.enum([
  * One host-stored file that an answer consists of.
  */
 export const zAnswerFile = z.object({
+  download_url: z.string(),
   id: z.uuid(),
   mime: z.string(),
   name: z.string(),
@@ -440,38 +441,6 @@ export const zCourseLanguageVersionNavigationInfo = z.object({
   page_path: z.string(),
 })
 
-/**
- * A subset of the `Course` struct that contains the fields that are allowed to be shown to all students on the course materials.
- */
-export const zCourseMaterialCourse = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  base_module_completion_requires_n_submodule_completions: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  chapters_open_by_points: z.boolean(),
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  content_search_language: z.string().nullish(),
-  copied_from: z.uuid().nullish(),
-  course_language_group_id: z.uuid(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  description: z.string().nullish(),
-  id: z.uuid(),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  language_code: z.string(),
-  name: z.string(),
-  organization_id: z.uuid(),
-  slug: z.string(),
-})
-
 export const zCourseMaterialCourseModule = z.object({
   chapters: z.array(zChapterWithStatus),
   id: z.uuid(),
@@ -643,6 +612,69 @@ export const zExercise = z.object({
   teacher_reviews_answer_after_locking: z.boolean(),
   updated_at: z.iso.datetime(),
   use_course_default_peer_or_self_review_config: z.boolean(),
+})
+
+/**
+ * One exercise's number in its course.
+ */
+export const zExerciseNumber = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export const zExerciseNumbering = z.enum(["per_chapter", "course_wide", "off"])
+
+/**
+ * A course's numbering mode and the numbers of its numbered exercises, in material order. Empty
+ * when the mode is `off`.
+ */
+export const zCourseExerciseNumbers = z.object({
+  exercise_numbering: zExerciseNumbering,
+  numbers: z.array(zExerciseNumber),
+})
+
+/**
+ * A subset of the `Course` struct that contains the fields that are allowed to be shown to all students on the course materials.
+ */
+export const zCourseMaterialCourse = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  base_module_completion_requires_n_submodule_completions: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  chapters_open_by_points: z.boolean(),
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  content_search_language: z.string().nullish(),
+  copied_from: z.uuid().nullish(),
+  course_language_group_id: z.uuid(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  description: z.string().nullish(),
+  exercise_numbering: zExerciseNumbering,
+  id: z.uuid(),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  language_code: z.string(),
+  name: z.string(),
+  organization_id: z.uuid(),
+  slug: z.string(),
 })
 
 /**
@@ -2203,6 +2235,15 @@ export const zGetCourseMaterialCustomPrivacyPolicyCheckboxTextsPath = z.object({
 export const zGetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponse = z.array(
   zCourseCustomPrivacyPolicyCheckboxText,
 )
+
+export const zGetCourseMaterialExerciseNumbersPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * The course's numbering mode and its exercises' numbers
+ */
+export const zGetCourseMaterialExerciseNumbersResponse = zCourseExerciseNumbers
 
 export const zPostFeedbackBody = z.array(zNewFeedback)
 

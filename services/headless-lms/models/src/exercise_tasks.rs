@@ -61,6 +61,7 @@ pub struct ExerciseTaskSpec {
     pub updated_at: DateTime<Utc>,
     pub exercise_type: String,
     pub private_spec: Option<serde_json::Value>,
+    pub exercise_id: Uuid,
     pub exercise_name: String,
     pub course_module_id: Uuid,
     pub course_module_name: Option<String>,
@@ -622,6 +623,7 @@ pub fn stream_course_exercise_tasks(
         t.updated_at,
         t.exercise_type,
         t.private_spec,
+        e.id as exercise_id,
         e.name as exercise_name,
         mod.id as course_module_id,
         mod.name as course_module_name

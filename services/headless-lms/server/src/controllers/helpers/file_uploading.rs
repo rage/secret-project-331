@@ -26,6 +26,9 @@ use utoipa::ToSchema;
 const EXERCISE_UPLOAD_MAX_FILES: usize = 10;
 const EXERCISE_UPLOAD_MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
 const EXERCISE_UPLOAD_MAX_BATCH_BYTES: u64 = 100 * 1024 * 1024;
+/// Extensions an answer object's key may keep. The file name is client input, so any other
+/// extension is dropped.
+const ANSWER_KEY_EXTENSIONS: &[&str] = &[".tar.zst", ".tar.gz", ".tgz", ".tar", ".zip"];
 
 /// What an upload route returns for one stored file: the `file_uploads` row id an answer names it
 /// by, and the URL it can be fetched from.
@@ -137,9 +140,10 @@ pub enum UploadPathScheme<'a> {
     /// belong to course content rather than to one student: a teacher's spec files, and the
     /// playground's throwaway uploads. The slug carries no authorization meaning.
     ExerciseService { exercise_service_slug: &'a str },
-    /// `answers/v1/<course|exam>/<owner>/exercise/<exercise>/user/<user>/<file upload>`, so a
+    /// `answers/v1/<course|exam>/<owner>/exercise/<exercise>/user/<user>/<file upload>[.ext]`, so a
     /// retention or takedown rule can find every object of one course, exercise or student without
-    /// reading the database, and every object leads back to its row.
+    /// reading the database, and every object leads back to its row. The extension, from
+    /// [`ANSWER_KEY_EXTENSIONS`], lets a downloaded object open in the right program.
     ///
     /// The path names the student, so the url handed back carries a claim instead of the path.
     Answer(&'a AnswerUploadDestination),
@@ -148,7 +152,7 @@ pub enum UploadPathScheme<'a> {
 impl UploadPathScheme<'_> {
     /// Where one file of this upload is stored. Applies to new uploads only: old rows keep the
     /// layout they were written under, since nothing derives a path from a row.
-    fn path(&self, file_upload_id: Uuid) -> String {
+    fn path(&self, file_upload_id: Uuid, file_name: &str) -> String {
         match self {
             Self::ExerciseService {
                 exercise_service_slug,
@@ -164,8 +168,9 @@ impl UploadPathScheme<'_> {
                     CourseOrExamId::Course(course_id) => ("course", course_id),
                     CourseOrExamId::Exam(exam_id) => ("exam", exam_id),
                 };
+                let extension = answer_key_extension(file_name);
                 format!(
-                    "answers/v1/{owner_kind}/{owner_id}/exercise/{exercise_id}/user/{user_id}/{file_upload_id}"
+                    "answers/v1/{owner_kind}/{owner_id}/exercise/{exercise_id}/user/{user_id}/{file_upload_id}{extension}"
                 )
             }
         }
@@ -186,6 +191,16 @@ impl UploadPathScheme<'_> {
             Self::Answer(_) => Ok(file_store.get_claimed_download_url(file_upload_id, app_conf)?),
         }
     }
+}
+
+/// The allow-listed extension `file_name` ends in, lowercased, or `""`.
+fn answer_key_extension(file_name: &str) -> &'static str {
+    let lowercase = file_name.to_lowercase();
+    ANSWER_KEY_EXTENSIONS
+        .iter()
+        .find(|extension| lowercase.len() > extension.len() && lowercase.ends_with(*extension))
+        .copied()
+        .unwrap_or("")
 }
 
 /// Processes a spec-file upload from an exercise service or the playground.
@@ -281,7 +296,7 @@ pub async fn stream_exercise_service_upload(
         // Minted here rather than by the insert: the object is streamed to the store before its
         // row exists, and a path may name the row it belongs to.
         let file_upload_id = Uuid::new_v4();
-        let path = path_scheme.path(file_upload_id);
+        let path = path_scheme.path(file_upload_id, &filename);
         uploaded_paths.push(ExerciseServiceUploadCleanup { path: path.clone() });
         let mime_type = field
             .content_type()
@@ -820,6 +835,17 @@ async fn validate_media_headers(
 #[cfg(test)]
 mod exercise_upload_tests {
     use super::*;
+
+    #[test]
+    fn answer_keys_keep_only_allow_listed_extensions() {
+        assert_eq!(answer_key_extension("submission.tar.zst"), ".tar.zst");
+        assert_eq!(answer_key_extension("Answer.ZIP"), ".zip");
+        assert_eq!(answer_key_extension("notes.txt"), "");
+        assert_eq!(answer_key_extension("evil.tar.zst/../../x"), "");
+        assert_eq!(answer_key_extension("x.zip\u{0}.html"), "");
+        assert_eq!(answer_key_extension(".zip"), "");
+        assert_eq!(answer_key_extension("no-extension"), "");
+    }
 
     #[test]
     fn exercise_upload_ids_must_be_unique_uuids() {

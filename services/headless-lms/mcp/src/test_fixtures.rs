@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use headless_lms_models::{
-    courses::{ChapterUnlockRule, Course, CourseAiPolicy},
+    courses::{ChapterUnlockRule, Course, CourseAiPolicy, ExerciseNumbering},
     library::agent_changesets::course_state::{CourseState, PageRecord},
     library::entity_snapshots::{
         ChapterSnapshot, CourseDefaultReviewConfigSnapshot, CourseSettingsSnapshot, EntitySnapshot,
@@ -204,6 +204,7 @@ pub fn course_row() -> Course {
         ai_policy: CourseAiPolicy::NotSet,
         course_material_ai_instructions: None,
         chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
+        exercise_numbering: ExerciseNumbering::PerChapter,
     }
 }
 
@@ -231,6 +232,7 @@ pub fn course() -> CourseState {
             ai_policy: CourseAiPolicy::NotSet,
             course_material_ai_instructions: None,
             base_module_completion_requires_n_submodule_completions: 0,
+            exercise_numbering: ExerciseNumbering::PerChapter,
             audiences: vec![],
         },
         modules: vec![

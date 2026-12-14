@@ -1354,6 +1354,37 @@
         }
       }
     },
+    "/api/v0/course-material/courses/{course_id}/exercise-numbers": {
+      "get": {
+        "tags": ["course-material-courses"],
+        "summary": "GET `/api/v0/course-material/courses/:course_id/exercise-numbers` - The course's exercise numbers,\nthe same for every user. Empty when the course does not number exercises.",
+        "operationId": "getCourseMaterialExerciseNumbers",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The course's numbering mode and its exercises' numbers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseExerciseNumbers"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/course-material/courses/{course_id}/feedback": {
       "post": {
         "tags": ["course-material-courses"],
@@ -3304,8 +3335,12 @@
       "AnswerFile": {
         "type": "object",
         "description": "One host-stored file that an answer consists of.",
-        "required": ["id", "name", "mime", "order_number", "url"],
+        "required": ["id", "name", "mime", "order_number", "url", "download_url"],
         "properties": {
+          "download_url": {
+            "type": "string",
+            "description": "Link for showing to a person: it does not expire, and every request is checked against the\nviewer's access to the answer, so someone without access gets an error rather than the file.\nA share-link view carries the share token in it."
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -4560,6 +4595,22 @@
           }
         }
       },
+      "CourseExerciseNumbers": {
+        "type": "object",
+        "description": "A course's numbering mode and the numbers of its numbered exercises, in material order. Empty\nwhen the mode is `off`.",
+        "required": ["exercise_numbering", "numbers"],
+        "properties": {
+          "exercise_numbering": {
+            "$ref": "#/components/schemas/ExerciseNumbering"
+          },
+          "numbers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseNumber"
+            }
+          }
+        }
+      },
       "CourseInstance": {
         "type": "object",
         "required": [
@@ -4703,7 +4754,8 @@
           "chapter_locking_enabled",
           "ai_policy",
           "chapter_unlock_rule",
-          "chapters_open_by_points"
+          "chapters_open_by_points",
+          "exercise_numbering"
         ],
         "properties": {
           "ai_policy": {
@@ -4754,6 +4806,9 @@
           },
           "description": {
             "type": ["string", "null"]
+          },
+          "exercise_numbering": {
+            "$ref": "#/components/schemas/ExerciseNumbering"
           },
           "id": {
             "type": "string",
@@ -5874,6 +5929,31 @@
             "type": "boolean"
           }
         }
+      },
+      "ExerciseNumber": {
+        "type": "object",
+        "description": "One exercise's number in its course.",
+        "required": ["exercise_id", "chapter_number", "number"],
+        "properties": {
+          "chapter_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "exercise_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "integer",
+            "format": "int32",
+            "description": "From 1: the position in the chapter for `per_chapter`, in the course for `course_wide`."
+          }
+        }
+      },
+      "ExerciseNumbering": {
+        "type": "string",
+        "description": "How a course numbers its exercises, in its material and to native clients. Numbers are derived\nfrom material order by [`crate::exercise_numbers`], never stored.",
+        "enum": ["per_chapter", "course_wide", "off"]
       },
       "ExercisePointsBreakdown": {
         "type": "object",

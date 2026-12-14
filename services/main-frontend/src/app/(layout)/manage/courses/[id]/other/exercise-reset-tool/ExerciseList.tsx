@@ -11,8 +11,10 @@ import {
   getCoursePagesOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import type { DatabaseChapter, Exercise, Page } from "@/generated/api/types.generated"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { useExercises } from "@/hooks/useExercises"
 import { baseTheme, fontWeights, secondaryFont, typography } from "@/shared-module/common/styles"
+import { compareExercisesOnPage } from "@/shared-module/common/utils/exerciseNumbers"
 import { Button, Checkbox, QueryResults, Table } from "@/shared-module/components"
 
 import type { ResetFormFields } from "./ResetExercises"
@@ -33,6 +35,7 @@ const ExerciseList: React.FC<Props> = ({
   const { t } = useTranslation()
 
   const exercisesQuery = useExercises(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   const chaptersQuery = useQuery({
     ...getCourseChaptersOptions({
@@ -187,7 +190,7 @@ const ExerciseList: React.FC<Props> = ({
                         })
                         .flatMap(([pageId, exercisesForPage]) =>
                           exercisesForPage
-                            .toSorted((a, b) => a.order_number - b.order_number)
+                            .toSorted(compareExercisesOnPage)
                             .map((exercise) => ({ exercise, pageId })),
                         )}
                       rowKey={({ exercise }) => exercise.id}
@@ -205,7 +208,11 @@ const ExerciseList: React.FC<Props> = ({
                             />
                           ),
                         },
-                        { header: t("exercise"), cell: ({ exercise }) => exercise.name },
+                        {
+                          header: t("exercise"),
+                          cell: ({ exercise }) =>
+                            numberedExerciseName(exerciseNumber(exercise.id), exercise.name),
+                        },
                         {
                           header: t("title-page"),
                           cell: ({ pageId }) =>

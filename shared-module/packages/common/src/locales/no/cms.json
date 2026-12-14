@@ -188,6 +188,7 @@
   "exercise-max-points": "Maks poeng",
   "exercise-name": "Navn på oppgave",
   "exercise-title": "Oppgave",
+  "exercise-title-with-number": "Oppgave {{number}}",
   "exercises-in-chapter-placeholder": "Øvingsoppgaver i kapittelet",
   "exercises-in-chapter-placeholder-explanation": "Denne blokken plasseres på hver kapittel forside, f.eks. /kapittel-1/ for å liste og navigere til forskjellige øvelser innenfor kapittelet.",
   "expandable-content-explanation": "Viser innhold som kan utvides og skjules.",

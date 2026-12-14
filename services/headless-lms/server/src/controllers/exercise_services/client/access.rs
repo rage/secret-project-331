@@ -155,6 +155,52 @@ async fn can_view_unopened_chapters(
     user_may_act_on_course(conn, user_id, Act::ViewMaterial, course_id).await
 }
 
+/// Who may see a course's model solutions, loaded once per request. The one rule behind
+/// `ExerciseSlide.model_solution_revealed` and the model solution specs the single-exercise route
+/// serves, so the course list and that route cannot disagree.
+pub(super) struct ModelSolutionGate {
+    settings: models::course_model_solution_settings::CourseModelSolutionSettings,
+    is_staff: bool,
+}
+
+impl ModelSolutionGate {
+    pub(super) async fn load(
+        conn: &mut PgConnection,
+        user_id: Uuid,
+        course_id: Uuid,
+    ) -> Result<Self, ControllerError> {
+        Ok(Self {
+            settings: models::course_model_solution_settings::get(conn, course_id).await?,
+            is_staff: is_course_staff(conn, user_id, course_id).await?,
+        })
+    }
+
+    /// Whether the user may see the exercise's model solution: the user earned it with
+    /// `score_given` or `slide_submission_count` tries on the shown slide, the course released it
+    /// by `deadline`, or the user is course staff. Says nothing about whether the slide has one.
+    pub(super) fn reveals(
+        &self,
+        exercise: &models::exercises::Exercise,
+        deadline: Option<DateTime<Utc>>,
+        score_given: f32,
+        slide_submission_count: i64,
+    ) -> bool {
+        self.is_staff
+            || crate::domain::exercises::reveals_model_solution_by(
+                &self.settings,
+                exercise,
+                deadline,
+                score_given,
+                slide_submission_count,
+            )
+    }
+}
+
+/// Whether a task's model solution spec names a model solution; a JSON `null` names none.
+pub(super) fn is_model_solution(spec: Option<&serde_json::Value>) -> bool {
+    spec.is_some_and(|spec| !spec.is_null())
+}
+
 /// Whether the user teaches or assists on the course.
 pub(super) async fn is_course_staff(
     conn: &mut PgConnection,
@@ -287,6 +333,7 @@ pub(super) fn exercise_chapter(
         chapter_number: chapter.chapter_number,
         locking_status: locking.map(|l| l.status),
         lock: locking.and_then(|l| l.lock.clone()),
+        unserved_exercise_count: None,
     }
 }
 

@@ -227,7 +227,7 @@ test.describe("Peer review followed by self review works", () => {
       await waitForExerciseServiceIframeToBeStable(student3Page, "quizzes", 1)
       await student3Page.getByText("Received reviews").click()
       await student3Page
-        .getByLabel("Exercise:Best quizzes exercise")
+        .getByRole("region", { name: "Best quizzes exercise" })
         .getByText("Self-review")
         .waitFor()
       await student3Page.getByText("I agree with myself. I am the best!").waitFor()

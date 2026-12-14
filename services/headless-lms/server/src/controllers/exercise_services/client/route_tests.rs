@@ -1379,6 +1379,361 @@ async fn both_course_endpoints_serve_the_courses_ai_policy() {
     assert_eq!(listed.ai_policy, api::CourseAiPolicy::FullUse);
 }
 
+/// Gives the fixture exercise's servable task a model solution.
+async fn give_fixture_a_model_solution(conn: &mut PgConnection, fixture: &Fixture) {
+    sqlx::query(
+        "UPDATE exercise_tasks SET model_solution_spec = '{\"solution\": 1}' WHERE id = $1",
+    )
+    .bind(fixture.task)
+    .execute(&mut *conn)
+    .await
+    .expect("a model solution");
+}
+
+/// The fixture exercise's `model_solution_revealed` from the course list and from the single
+/// route, which must agree, and whether the single route served the model solution spec.
+async fn model_solution_revealed(fixture: &Fixture) -> bool {
+    let app = client_api_app!();
+    let listed: Vec<api::ExerciseSlide> = get_json(
+        &app,
+        &fixture.token,
+        format!("/courses/{}/exercises", fixture.course),
+    )
+    .await;
+    let listed = listed
+        .iter()
+        .find(|slide| slide.exercise_id == fixture.exercise)
+        .expect("the fixture exercise is listed");
+    assert!(
+        listed.tasks.iter().all(|t| t.model_solution_spec.is_none()),
+        "the list never serves model solutions"
+    );
+    let single: api::ExerciseSlide = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    assert_eq!(
+        listed.model_solution_revealed,
+        single.model_solution_revealed
+    );
+    assert_eq!(
+        single.tasks.iter().any(|t| t.model_solution_spec.is_some()),
+        single.model_solution_revealed
+    );
+    single.model_solution_revealed
+}
+
+#[actix_web::test]
+async fn a_model_solution_is_not_revealed_before_it_is_earned() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
+    assert!(!model_solution_revealed(&fixture).await);
+}
+
+#[actix_web::test]
+async fn full_points_reveal_the_model_solution() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
+    models::user_exercise_states::upsert_selected_exercise_slide_id(
+        &mut conn,
+        fixture.user,
+        fixture.exercise,
+        Some(fixture.course),
+        None,
+        Some(fixture.slide),
+    )
+    .await
+    .expect("exercise state");
+    sqlx::query(
+        "UPDATE user_exercise_states SET score_given = (SELECT score_maximum FROM exercises WHERE id = $1) WHERE exercise_id = $1 AND user_id = $2",
+    )
+    .bind(fixture.exercise)
+    .bind(fixture.user)
+    .execute(&mut conn)
+    .await
+    .expect("full points");
+    assert!(model_solution_revealed(&fixture).await);
+}
+
+#[actix_web::test]
+async fn used_up_tries_reveal_the_model_solution() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
+    sqlx::query(
+        "UPDATE exercises SET limit_number_of_tries = true, max_tries_per_slide = 1 WHERE id = $1",
+    )
+    .bind(fixture.exercise)
+    .execute(&mut conn)
+    .await
+    .expect("a try limit");
+    models::exercise_slide_submissions::insert_exercise_slide_submission(
+        &mut conn,
+        models::exercise_slide_submissions::NewExerciseSlideSubmission {
+            exercise_slide_id: fixture.slide,
+            course_id: Some(fixture.course),
+            exam_id: None,
+            user_id: fixture.user,
+            exercise_id: fixture.exercise,
+            user_points_update_strategy:
+                models::exercise_task_gradings::UserPointsUpdateStrategy::CanAddPointsAndCanRemovePoints,
+        },
+    )
+    .await
+    .expect("a try");
+    assert!(model_solution_revealed(&fixture).await);
+}
+
+#[actix_web::test]
+async fn the_courses_release_setting_reveals_the_model_solution() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
+    models::course_model_solution_settings::upsert(
+        &mut conn,
+        fixture.course,
+        &models::course_model_solution_settings::CourseModelSolutionSettings {
+            reveal_after_deadline: false,
+            reveal_at: Some(Utc::now() - ChronoDuration::minutes(1)),
+        },
+    )
+    .await
+    .expect("release the model solutions");
+    assert!(model_solution_revealed(&fixture).await);
+}
+
+#[actix_web::test]
+async fn staff_see_the_model_solution_whatever_their_progress() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
+    models::roles::insert(
+        &mut conn,
+        fixture.user,
+        models::roles::UserRole::Teacher,
+        models::roles::RoleDomain::Course(fixture.course),
+    )
+    .await
+    .expect("teacher role");
+    assert!(model_solution_revealed(&fixture).await);
+}
+
+#[actix_web::test]
+async fn an_exercise_without_a_model_solution_reveals_none_even_to_staff() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    models::roles::insert(
+        &mut conn,
+        fixture.user,
+        models::roles::UserRole::Teacher,
+        models::roles::RoleDomain::Course(fixture.course),
+    )
+    .await
+    .expect("teacher role");
+    assert!(!model_solution_revealed(&fixture).await);
+}
+
+/// Another user enrolled on the fixture course, a teacher too if `teacher`, with a bearer of their
+/// own.
+async fn another_user(fixture: &Fixture, teacher: bool) -> String {
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    let user = models::users::insert(
+        &mut conn,
+        models::PKeyPolicy::Generate,
+        &format!("{}@example.com", Uuid::new_v4()),
+        None,
+        None,
+    )
+    .await
+    .expect("user");
+    if teacher {
+        models::roles::insert(
+            &mut conn,
+            user,
+            models::roles::UserRole::Teacher,
+            models::roles::RoleDomain::Course(fixture.course),
+        )
+        .await
+        .expect("teacher role");
+    }
+    let instance =
+        models::course_instances::get_course_instances_for_course(&mut conn, fixture.course)
+            .await
+            .expect("instances")
+            .remove(0);
+    models::course_instance_enrollments::insert_enrollment_and_set_as_current(
+        &mut conn,
+        models::course_instance_enrollments::NewCourseInstanceEnrollment {
+            course_id: fixture.course,
+            user_id: user,
+            course_instance_id: instance.id,
+        },
+    )
+    .await
+    .expect("enrollment");
+    issue_token(&mut conn, user).await
+}
+
+/// `(exercise id, exercise number)` of every listed slide.
+async fn listed_numbers(fixture: &Fixture, token: &str) -> Vec<(Uuid, Option<i32>)> {
+    let app = client_api_app!();
+    let slides: Vec<api::ExerciseSlide> = get_json(
+        &app,
+        token,
+        format!("/courses/{}/exercises", fixture.course),
+    )
+    .await;
+    slides
+        .iter()
+        .map(|slide| (slide.exercise_id, slide.exercise_number))
+        .collect()
+}
+
+#[actix_web::test]
+async fn both_course_endpoints_serve_the_exercise_numbering() {
+    let fixture = committed_fixture(true).await;
+    let app = client_api_app!();
+    let course: api::Course =
+        get_json(&app, &fixture.token, format!("/courses/{}", fixture.course)).await;
+    assert_eq!(
+        course.exercise_numbering,
+        api::ExerciseNumbering::PerChapter
+    );
+    let courses: Vec<api::Course> = get_json(&app, &fixture.token, "/courses".to_string()).await;
+    let listed = courses
+        .iter()
+        .find(|course| course.id == fixture.course)
+        .expect("the fixture course is listed");
+    assert_eq!(
+        listed.exercise_numbering,
+        api::ExerciseNumbering::PerChapter
+    );
+}
+
+/// The fixture's chapter has the servable exercise first and the unservable one second, so the
+/// servable one is 1.1 and the list leaves one exercise out.
+#[actix_web::test]
+async fn exercises_are_numbered_alike_on_every_route_and_for_every_user() {
+    let fixture = committed_fixture(true).await;
+    let app = client_api_app!();
+    let slides: Vec<api::ExerciseSlide> = get_json(
+        &app,
+        &fixture.token,
+        format!("/courses/{}/exercises", fixture.course),
+    )
+    .await;
+    let listed = slides
+        .iter()
+        .find(|slide| slide.exercise_id == fixture.exercise)
+        .expect("the fixture exercise is listed");
+    assert_eq!(listed.exercise_number, Some(1));
+    assert_eq!(
+        listed
+            .chapter
+            .as_ref()
+            .and_then(|c| c.unserved_exercise_count),
+        Some(1)
+    );
+
+    let single: api::ExerciseSlide = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    assert_eq!(single.exercise_number, listed.exercise_number);
+    let progress: api::CourseProgress = get_json(
+        &app,
+        &fixture.token,
+        format!("/courses/{}/progress", fixture.course),
+    )
+    .await;
+    let row = progress
+        .exercises
+        .iter()
+        .find(|row| row.exercise_id == fixture.exercise)
+        .expect("the fixture exercise has a progress row");
+    assert_eq!(row.exercise_number, listed.exercise_number);
+
+    // A second student with different progress, and a teacher, see the same numbers.
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    models::user_exercise_states::upsert_selected_exercise_slide_id(
+        &mut conn,
+        fixture.user,
+        fixture.exercise,
+        Some(fixture.course),
+        None,
+        Some(fixture.slide),
+    )
+    .await
+    .expect("exercise state");
+    sqlx::query(
+        "UPDATE user_exercise_states SET score_given = 1 WHERE exercise_id = $1 AND user_id = $2",
+    )
+    .bind(fixture.exercise)
+    .bind(fixture.user)
+    .execute(&mut conn)
+    .await
+    .expect("progress");
+    let first = listed_numbers(&fixture, &fixture.token).await;
+    assert_eq!(
+        first,
+        listed_numbers(&fixture, &another_user(&fixture, false).await).await
+    );
+    assert_eq!(
+        first,
+        listed_numbers(&fixture, &another_user(&fixture, true).await).await
+    );
+}
+
+#[actix_web::test]
+async fn a_course_with_numbering_off_sends_no_numbers() {
+    let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    sqlx::query("UPDATE courses SET exercise_numbering = 'off' WHERE id = $1")
+        .bind(fixture.course)
+        .execute(&mut conn)
+        .await
+        .expect("numbering off");
+    let app = client_api_app!();
+    let course: api::Course =
+        get_json(&app, &fixture.token, format!("/courses/{}", fixture.course)).await;
+    assert_eq!(course.exercise_numbering, api::ExerciseNumbering::Off);
+    assert_eq!(
+        listed_numbers(&fixture, &fixture.token).await,
+        vec![(fixture.exercise, None)]
+    );
+    let single: api::ExerciseSlide = get_json(
+        &app,
+        &fixture.token,
+        format!("/exercises/{}", fixture.exercise),
+    )
+    .await;
+    assert_eq!(single.exercise_number, None);
+}
+
 #[actix_web::test]
 async fn me_names_the_tokens_user() {
     let fixture = committed_fixture(true).await;
@@ -2197,6 +2552,7 @@ async fn grading_reports_the_exercises_progress() {
     assert_eq!(progress.score_given, 1.0);
     assert_eq!(progress.standing, Some(api::ExerciseStanding::Passed));
     assert_eq!((progress.max_tries, progress.tries_left), (None, None));
+    assert_eq!(progress.exercise_number, Some(1));
 }
 
 /// A graded submission below full points that uses the last try is final, and both the grading
@@ -3094,6 +3450,10 @@ async fn move_fixture_exercise_to_running_exam(fixture: &Fixture, is_started: bo
 #[actix_web::test]
 async fn a_started_exam_and_its_exercises_are_served() {
     let fixture = committed_fixture(true).await;
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
+        .await
+        .expect("connection");
+    give_fixture_a_model_solution(&mut conn, &fixture).await;
     let exam = move_fixture_exercise_to_running_exam(&fixture, true).await;
     let app = client_api_app!();
 
@@ -3114,6 +3474,7 @@ async fn a_started_exam_and_its_exercises_are_served() {
             .iter()
             .all(|t| t.model_solution_spec.is_none())
     );
+    assert!(!slides[0].model_solution_revealed);
 
     let slide: api::ExerciseSlide = get_json(
         &app,
@@ -3122,6 +3483,8 @@ async fn a_started_exam_and_its_exercises_are_served() {
     )
     .await;
     assert_eq!(slide.exam_id, Some(exam));
+    assert!(!slide.model_solution_revealed);
+    assert_eq!(slide.exercise_number, None);
 }
 
 #[actix_web::test]

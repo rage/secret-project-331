@@ -15,6 +15,7 @@ import type {
 } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import type { Block } from "@/types/courseMaterialBlock"
+import type { AnswerProofSolver } from "@/utils/course-material/answerProof"
 import type { PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 
@@ -42,6 +43,8 @@ interface ExerciseTaskProps {
   onConnectionStateChange?: (state: IframeConnectionState) => void
   /** See `ExerciseTaskIframe`. */
   uploadForSnapshot?: boolean
+  /** See `ExerciseTaskIframe`. */
+  answerProof?: AnswerProofSolver
   onCreatePaste?: () => Promise<PasteOutcome>
   onRemovePaste?: (pasteId: string) => Promise<string | null>
   ref?: React.Ref<ExerciseTaskHandle>
@@ -81,6 +84,7 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
   isChapterLocked,
   onConnectionStateChange,
   uploadForSnapshot,
+  answerProof,
   onCreatePaste,
   onRemovePaste,
   ref,
@@ -187,6 +191,7 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
               {...omitUndefined({
                 onConnectionStateChange,
                 uploadForSnapshot,
+                answerProof,
                 onCreatePaste,
                 onRemovePaste,
               })}

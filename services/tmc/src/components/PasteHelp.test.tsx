@@ -141,6 +141,16 @@ describe("<PasteHelp />", () => {
     expect(screen.getAllByText("paste-saving-code").length).toBeGreaterThan(0)
   })
 
+  it("asks for an edit or a test run when the answer is still the stub", () => {
+    const createPaste = vi.fn()
+    renderHelp({ answerSaveStatus: "unchanged", createPaste })
+    open()
+    createLink()
+    expect(createPaste).not.toHaveBeenCalled()
+    expect(screen.getAllByText("paste-edit-or-test-code").length).toBeGreaterThan(0)
+    expect(screen.queryByText("paste-saving-code")).toBeNull()
+  })
+
   it("asks for the answer to be saved again when saving failed", () => {
     const createPaste = vi.fn()
     renderHelp({ answerSaveStatus: "failed", createPaste })

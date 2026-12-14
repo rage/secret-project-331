@@ -60,6 +60,13 @@ export interface ExerciseServiceInfoApi {
    * the body. Optional: without it, answers download only as stored.
    */
   answer_archive_endpoint_path?: string
+  /**
+   * Roughly how expensive grading one submission is for the platform. 1 is typical; well below 1
+   * (0.25) is trivially cheap, like a quiz answer checked in-process; about 4 runs code or tests in
+   * a container, like tmc; up to 16 is very heavy. Absent means 1; the host clamps values to
+   * 0.1–16.
+   */
+  submission_cost?: number
 }
 
 /** Request of `answer_archive_endpoint_path`. */

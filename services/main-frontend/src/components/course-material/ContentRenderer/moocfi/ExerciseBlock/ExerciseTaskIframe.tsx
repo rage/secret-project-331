@@ -22,6 +22,7 @@ import type {
 import { isMessageFromIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import { courseMaterialAtom } from "@/state/course-material"
 import { EXERCISE_IFRAME_QUEUE_ID } from "@/stores/course-material/throttledRendererStore"
+import { type AnswerProofSolver, uploadWithAnswerProof } from "@/utils/course-material/answerProof"
 import { canCreatePaste, type PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 import { uploadFilesForExerciseTaskAnswer } from "@/utils/uploadFilesFromExerciseIframe"
@@ -41,6 +42,8 @@ interface ExerciseTaskIframeProps {
   onConnectionStateChange?: (state: IframeConnectionState) => void
   /** Uploads with `?for=snapshot`, for an answer that can no longer be submitted, only pasted. */
   uploadForSnapshot?: boolean
+  /** Supplies the proof uploads send; the answer naming the files must send the same one. */
+  answerProof?: AnswerProofSolver
   /** Answers `create-paste`; absent when the host offers no paste here. */
   onCreatePaste?: () => Promise<PasteOutcome>
   /** Answers `remove-paste`, resolving with the error to show or `null` on success. */
@@ -65,6 +68,7 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
   detectLoadFailure,
   onConnectionStateChange,
   uploadForSnapshot = false,
+  answerProof,
   onCreatePaste,
   onRemovePaste,
   ref,
@@ -105,10 +109,13 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
       } else if (messageContainer.message === "file-upload") {
         let response: MessageToIframe
         try {
-          const files = await uploadFilesForExerciseTaskAnswer(
-            exerciseTaskId,
-            messageContainer.files,
-            uploadForSnapshot,
+          const files = await uploadWithAnswerProof(answerProof, (proof) =>
+            uploadFilesForExerciseTaskAnswer(
+              exerciseTaskId,
+              messageContainer.files,
+              uploadForSnapshot,
+              proof,
+            ),
           )
           response = {
             // oxlint-disable-next-line i18next/no-literal-string
@@ -154,7 +161,16 @@ const ExerciseTaskIframe: React.FC<React.PropsWithChildren<ExerciseTaskIframePro
         responsePort.postMessage(response)
       }
     },
-    [setAnswer, exerciseTaskId, uploadForSnapshot, onCreatePaste, onRemovePaste, offersPaste, t],
+    [
+      setAnswer,
+      exerciseTaskId,
+      uploadForSnapshot,
+      answerProof,
+      onCreatePaste,
+      onRemovePaste,
+      offersPaste,
+      t,
+    ],
   )
 
   const childFactory = useCallback<ChildFactoryWithCallback>(

@@ -1,0 +1,4 @@
+DROP INDEX exercise_answer_uploads_awaiting_answer_proof_digest;
+ALTER TABLE exercise_answer_uploads DROP COLUMN awaiting_answer_proof_expires_at,
+  DROP COLUMN awaiting_answer_proof_digest;
+ALTER TABLE exercise_service_info DROP COLUMN submission_cost;

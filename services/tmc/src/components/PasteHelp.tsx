@@ -57,6 +57,7 @@ export interface PasteHelpProps {
 
 const UNSAVED_REASON_KEYS = {
   saving: "paste-saving-code",
+  unchanged: "paste-edit-or-test-code",
   failed: "paste-save-failed",
   "load-failed": "paste-load-failed",
 } as const satisfies Record<Exclude<AnswerSaveStatus, "saved">, string>

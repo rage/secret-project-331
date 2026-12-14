@@ -34,6 +34,9 @@ import type {
   GetCodeGiveawayStatusResponses,
   GetConversationInfoData,
   GetConversationInfoResponses,
+  GetCourseMaterialAnswerChallengeData,
+  GetCourseMaterialAnswerChallengeErrors,
+  GetCourseMaterialAnswerChallengeResponses,
   GetCourseMaterialAuthenticatedUserDetailsData,
   GetCourseMaterialAuthenticatedUserDetailsResponses,
   GetCourseMaterialBackgroundQuestionsAndAnswersData,
@@ -162,6 +165,7 @@ import type {
   PostStartPeerOrSelfReviewData,
   PostStartPeerOrSelfReviewResponses,
   PostSubmissionData,
+  PostSubmissionErrors,
   PostSubmissionResponses,
   PostSubmissionShareData,
   PostSubmissionShareErrors,
@@ -201,6 +205,7 @@ import {
   zGetAiUsageNoticeAcknowledgementResponse,
   zGetCodeGiveawayStatusResponse,
   zGetConversationInfoResponse,
+  zGetCourseMaterialAnswerChallengeResponse,
   zGetCourseMaterialAuthenticatedUserDetailsResponse,
   zGetCourseMaterialBackgroundQuestionsAndAnswersResponse,
   zGetCourseMaterialChapterExerciseProgressResponse,
@@ -1676,6 +1681,32 @@ export const getCourseMaterialExercise = <ThrowOnError extends boolean = true>(
   )
 
 /**
+ * GET `/api/v0/course-material/exercises/:exercise_id/answer-challenge` - A proof-of-work challenge to
+ * solve before submitting or pasting an answer to the exercise, and uploading its files. Send the
+ * solution in the `X-Answer-Proof` header of those requests.
+ */
+export const getCourseMaterialAnswerChallenge = <ThrowOnError extends boolean = true>(
+  options: Options<GetCourseMaterialAnswerChallengeData, ThrowOnError>,
+): RequestResult<
+  GetCourseMaterialAnswerChallengeResponses,
+  GetCourseMaterialAnswerChallengeErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).get<
+    GetCourseMaterialAnswerChallengeResponses,
+    GetCourseMaterialAnswerChallengeErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetCourseMaterialAnswerChallengeResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/course-material/exercises/{exercise_id}/answer-challenge",
+    ...options,
+  })
+
+/**
  * GET `/api/v0/course-material/exercises/:exercise_id/peer-review-received` - Get peer review recieved from other student for an exercise. This includes peer review submitted and the question asociated with it.
  */
 export const fetchPeerReviewDataReceivedByExerciseId = <ThrowOnError extends boolean = true>(
@@ -1835,8 +1866,13 @@ export const fetchPeerOrSelfReviewDataByExerciseId = <ThrowOnError extends boole
  */
 export const postSubmission = <ThrowOnError extends boolean = true>(
   options: Options<PostSubmissionData, ThrowOnError>,
-): RequestResult<PostSubmissionResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).post<PostSubmissionResponses, unknown, ThrowOnError, "data">({
+): RequestResult<PostSubmissionResponses, PostSubmissionErrors, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    PostSubmissionResponses,
+    PostSubmissionErrors,
+    ThrowOnError,
+    "data"
+  >({
     responseValidator: async (data) => await zPostSubmissionResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/course-material/exercises/{exercise_id}/submissions",

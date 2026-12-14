@@ -904,6 +904,8 @@ describe("ExerciseBlock pastes", () => {
           { exercise_task_id: "task-2", answer_kind: "json", data_json: { b: 2 } },
         ],
       },
+      // jsdom is not a secure context, so no proof is sent.
+      headers: {},
     })
     expect(reply).toEqual({
       message: "paste-result",
@@ -1035,6 +1037,6 @@ describe("ExerciseBlock pastes", () => {
 
     await sendFromIframe("task-1", { message: "file-upload", requestId: "u-1", files: [file] })
 
-    expect(mockUploadFiles).toHaveBeenCalledWith("task-1", [file], true)
+    expect(mockUploadFiles).toHaveBeenCalledWith("task-1", [file], true, null)
   })
 })

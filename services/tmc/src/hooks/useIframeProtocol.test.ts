@@ -89,6 +89,14 @@ describe("currentStateMessage", () => {
     })
   })
 
+  it("asks for an edit before the untouched stub is stored", () => {
+    const stub = answerState(null).starting_files ?? []
+    expect(currentStateMessage({ ...answerState(null), editor_files: stub }, t)).toMatchObject({
+      valid: false,
+      validityMessages: ["send-blocked-unchanged"],
+    })
+  })
+
   describe("with browser tests", () => {
     const files = tested({}).editor_files
 

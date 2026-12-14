@@ -850,6 +850,7 @@ export const zMessageKey = z.union([
   z.enum(["validation_error"]),
   z.enum(["obsolete_client"]),
   z.enum(["not_found"]),
+  z.enum(["conflict"]),
   z.enum(["rate_limited"]),
   z.enum(["unauthorized"]),
   z.enum(["forbidden"]),
@@ -889,6 +890,10 @@ export const zMessageKey = z.union([
   z.enum(["external_credit_target_code_prerequisites_circular"]),
   z.enum(["stale_version"]),
   z.enum(["form_verification_failed"]),
+  z.enum(["answer_proof_missing"]),
+  z.enum(["answer_proof_invalid"]),
+  z.enum(["answer_proof_stale"]),
+  z.enum(["upload_awaits_answer_proof"]),
   z.enum(["course_drafting_failed"]),
   z.enum(["authentication_required_for_exam_exercise"]),
   z.enum(["response_validation_error"]),
@@ -1342,6 +1347,35 @@ export const zSendChatbotMessage = z.object({
 
 export const zShowExerciseAnswers = z.object({
   show_exercise_answers: z.boolean(),
+})
+
+/**
+ * How much slower than usual an answer is to send.
+ */
+export const zSlowdown = z.enum(["none", "mild", "strong"])
+
+/**
+ * Why sending an answer is slower than usual.
+ */
+export const zSlowdownReason = z.enum(["user", "surge"])
+
+/**
+ * A proof-of-work challenge to solve before storing an answer to one exercise. One solution is
+ * accepted once, by the user it was issued to, for that exercise, until `expires_at`.
+ */
+export const zAnswerChallenge = z.object({
+  challenge: z.unknown(),
+  expected_work: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  expires_at: z.iso.datetime(),
+  expires_in_seconds: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  reason: zSlowdownReason.nullish(),
+  slowdown: zSlowdown,
 })
 
 export const zStreamEventError = z.object({
@@ -2527,6 +2561,15 @@ export const zGetCourseMaterialExercisePath = z.object({
  */
 export const zGetCourseMaterialExerciseResponse = zCourseMaterialExercise
 
+export const zGetCourseMaterialAnswerChallengePath = z.object({
+  exercise_id: z.uuid(),
+})
+
+/**
+ * A challenge bound to the user and the exercise
+ */
+export const zGetCourseMaterialAnswerChallengeResponse = zAnswerChallenge
+
 export const zFetchPeerReviewDataReceivedByExerciseIdPath = z.object({
   exercise_id: z.uuid(),
   exercise_slide_submission_id: z.uuid(),
@@ -2549,6 +2592,10 @@ export const zPostFlagAnswerInPeerReviewPath = z.object({
 export const zPostFlagAnswerInPeerReviewResponse = zFlaggedAnswer
 
 export const zPostAnswerPasteBody = zStudentExerciseSlideSubmission
+
+export const zPostAnswerPasteHeaders = z.object({
+  "X-Answer-Proof": z.string().nullish(),
+})
 
 export const zPostAnswerPastePath = z.object({
   exercise_id: z.uuid(),
@@ -2590,6 +2637,10 @@ export const zFetchPeerOrSelfReviewDataByExerciseIdResponse =
   zCourseMaterialPeerOrSelfReviewDataWithToken
 
 export const zPostSubmissionBody = zStudentExerciseSlideSubmission
+
+export const zPostSubmissionHeaders = z.object({
+  "X-Answer-Proof": z.string().nullish(),
+})
 
 export const zPostSubmissionPath = z.object({
   exercise_id: z.uuid(),

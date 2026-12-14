@@ -6563,6 +6563,7 @@ export type MessageKey =
   | "validation_error"
   | "obsolete_client"
   | "not_found"
+  | "conflict"
   | "rate_limited"
   | "unauthorized"
   | "forbidden"
@@ -6602,6 +6603,10 @@ export type MessageKey =
   | "external_credit_target_code_prerequisites_circular"
   | "stale_version"
   | "form_verification_failed"
+  | "answer_proof_missing"
+  | "answer_proof_invalid"
+  | "answer_proof_stale"
+  | "upload_awaits_answer_proof"
   | "course_drafting_failed"
   | "authentication_required_for_exam_exercise"
   | "response_validation_error"
@@ -10019,6 +10024,12 @@ export type UploadFilesForExerciseAnswerData = {
   body: {
     [key: string]: Blob | File
   }
+  headers?: {
+    /**
+     * A solved answer challenge for the task's exercise; required outside test mode
+     */
+    "X-Answer-Proof"?: string | null
+  }
   path: {
     /**
      * Exercise task the files are attached to
@@ -10048,9 +10059,13 @@ export type UploadFilesForExerciseAnswerErrors = {
    */
   404: ApiErrorResponse
   /**
-   * The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)
+   * The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)
    */
   422: ApiErrorResponse
+  /**
+   * The user has uploaded too many files recently (message_key `rate_limited`)
+   */
+  429: ApiErrorResponse
 }
 
 export type UploadFilesForExerciseAnswerError =

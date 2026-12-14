@@ -26,7 +26,7 @@ import {
   saveDraft,
 } from "@/util/localDraft"
 import { PasteError, type PasteLink } from "@/util/paste"
-import { type SendBlockerKey, sendBlocker } from "@/util/sendBlocker"
+import { isUntouchedStub, type SendBlockerKey, sendBlocker } from "@/util/sendBlocker"
 import type { BrowserTestOutcome } from "@/util/sendGate"
 import type {
   AnswerActivity,
@@ -420,7 +420,9 @@ export function useIframeProtocol() {
   const answerToPack =
     state?.view_type === "answer-exercise" && state.uploaded_archive_id === null ? state : null
   const filesToPack = answerToPack?.editor_files ?? null
-  const [debouncedFilesToPack] = useDebounce(filesToPack, PACK_IDLE_MS)
+  const filesToUpload =
+    answerToPack === null || isUntouchedStub(answerToPack) ? null : answerToPack.editor_files
+  const [debouncedFilesToPack] = useDebounce(filesToUpload, PACK_IDLE_MS)
   const archivePrefix = answerToPack?.public_spec.archive_prefix ?? FALLBACK_ARCHIVE_PREFIX
   const draftTarget = answerToPack?.draft ?? null
 
@@ -440,6 +442,10 @@ export function useIframeProtocol() {
 
   useEffect(() => {
     if (debouncedFilesToPack === null || debouncedFilesToPack.length === 0) {
+      // Back at the stub: an older pack or upload still in flight must not land.
+      latestPackRequestRef.current += 1
+      pendingFileUploadRequestIdRef.current = null
+      setArchiveError((error) => (error === "save" ? null : error))
       return
     }
     const packToken = ++latestPackRequestRef.current

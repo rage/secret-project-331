@@ -7,7 +7,9 @@ use crate::{
     OAuthClient,
     config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig},
     domain::{
-        models_requests::JwtKey, rate_limit_middleware_builder::RateLimit,
+        answer_proof::{AnswerProofSettings, AnswerProofs, ServicePolicyOverride},
+        models_requests::JwtKey,
+        rate_limit_middleware_builder::RateLimit,
         request_span_middleware::RequestSpan,
     },
     mock_suotar::store::MockSuotarStore,
@@ -30,6 +32,7 @@ use oauth2::{AuthUrl, ClientId, ClientSecret, TokenUrl, basic::BasicClient};
 use secrecy::{ExposeSecret, SecretString};
 use sqlx::PgPool;
 use std::{
+    collections::HashMap,
     env,
     sync::{Arc, OnceLock},
 };
@@ -83,8 +86,10 @@ pub struct ServerRuntimeConfig {
     pub altcha_hmac_secret: SecretString,
     /// Keys the inbox hashes of [`crate::domain::mail_budget`].
     pub form_context_secret: SecretString,
-    /// PBKDF2 iterations per key the browser derives when solving a challenge.
+    /// PBKDF2 iterations per key the browser derives when solving a form's challenge. Answer
+    /// challenges use their own fixed cost, see [`crate::domain::answer_proof::difficulty`].
     pub altcha_cost: u32,
+    pub answer_proof_settings: AnswerProofSettings,
     pub test_mode: bool,
     pub allow_no_https_for_development: bool,
     pub host: String,
@@ -153,6 +158,7 @@ impl ServerRuntimeConfig {
             ),
             altcha_hmac_secret: key_secret_from_env("ALTCHA_HMAC_SECRET")?,
             form_context_secret: form_context_secret_from_env()?,
+            answer_proof_settings: answer_proof_settings_from_env()?,
             altcha_cost: match env::var("ALTCHA_COST") {
                 Ok(value) => value
                     .trim()
@@ -187,6 +193,39 @@ impl ServerRuntimeConfig {
             test_mode,
         })
     }
+}
+
+/// Reads the answer proof-of-work switches: `ANSWER_PROOF_RAMPING_DISABLED`, the kill switch, and
+/// `ANSWER_PROOF_SERVICE_OVERRIDES`, a JSON object of [`ServicePolicyOverride`]s by service slug,
+/// e.g. `{"tmc": {"free_answers_per_10_minutes": 40}}`.
+fn answer_proof_settings_from_env() -> anyhow::Result<AnswerProofSettings> {
+    let service_overrides = match env::var("ANSWER_PROOF_SERVICE_OVERRIDES") {
+        Ok(value) if !value.trim().is_empty() => parse_service_overrides(&value)?,
+        _ => HashMap::new(),
+    };
+    Ok(AnswerProofSettings {
+        is_ramping_disabled: ProgramConfig::bool_flag("ANSWER_PROOF_RAMPING_DISABLED"),
+        service_overrides,
+    })
+}
+
+fn parse_service_overrides(value: &str) -> anyhow::Result<HashMap<String, ServicePolicyOverride>> {
+    let overrides = serde_json::from_str::<HashMap<String, ServicePolicyOverride>>(value).context(
+        "ANSWER_PROOF_SERVICE_OVERRIDES must be a JSON object of overrides by service slug",
+    )?;
+    let range = headless_lms_models::exercise_service_info::SUBMISSION_COST_RANGE;
+    for (slug, service_override) in &overrides {
+        if let Some(cost) = service_override.submission_cost
+            && !range.contains(&cost)
+        {
+            anyhow::bail!(
+                "ANSWER_PROOF_SERVICE_OVERRIDES: {slug}.submission_cost is {cost}, outside {}-{}",
+                range.start(),
+                range.end()
+            );
+        }
+    }
+    Ok(overrides)
 }
 
 /// Reads `FORM_CONTEXT_SECRET`, for programs that run without [`ServerRuntimeConfig`]; elsewhere
@@ -230,6 +269,9 @@ pub struct ServerConfigBuilder {
     pub mock_suotar_redis_db_index: i64,
     pub tmc_client: TmcClient,
     pub sisu_client: SisuClient,
+    /// Signs answer challenges, as it signs the forms' ones.
+    pub altcha_hmac_secret: SecretString,
+    pub answer_proof_settings: AnswerProofSettings,
 }
 
 impl ServerConfigBuilder {
@@ -258,6 +300,8 @@ impl ServerConfigBuilder {
                 runtime_config.ratelimit_protection_safe_api_key.clone(),
             )?,
             sisu_client: SisuClient::new(runtime_config.app_conf.base_url.clone())?,
+            altcha_hmac_secret: runtime_config.altcha_hmac_secret.clone(),
+            answer_proof_settings: runtime_config.answer_proof_settings.clone(),
         })
     }
 
@@ -299,6 +343,12 @@ impl ServerConfigBuilder {
         let ip_to_country_mapper = Data::new(ip_to_country_mapper);
 
         let cache = Cache::new(self.redis_url.expose_secret())?;
+        let answer_proofs = Data::new(AnswerProofs::new(
+            self.altcha_hmac_secret,
+            cache.clone(),
+            self.answer_proof_settings,
+            app_conf.test_mode,
+        ));
         let cache = Data::new(cache);
 
         // Only the mock's own routes need this, and they exist only under the same flag.
@@ -346,6 +396,7 @@ impl ServerConfigBuilder {
             app_conf,
             jwt_key,
             cache,
+            answer_proofs,
             payload_config,
             tmc_client,
             sisu_client,
@@ -368,6 +419,7 @@ pub struct ServerConfig {
     pub file_store: Arc<dyn FileStore + Send + Sync>,
     pub app_conf: Data<ApplicationConfiguration>,
     pub cache: Data<Cache>,
+    pub answer_proofs: Data<AnswerProofs>,
     pub jwt_key: Data<JwtKey>,
     pub tmc_client: Data<TmcClient>,
     pub sisu_client: Data<SisuClient>,
@@ -388,6 +440,7 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         app_conf,
         jwt_key,
         cache,
+        answer_proofs,
         payload_config,
         tmc_client,
         sisu_client,
@@ -413,6 +466,7 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         .app_data(app_conf.clone())
         .app_data(jwt_key)
         .app_data(cache)
+        .app_data(answer_proofs)
         .app_data(tmc_client)
         .app_data(sisu_client)
         .app_data(suotar_client)
@@ -424,4 +478,21 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
                 .wrap(RequestSpan)
                 .configure(|c| crate::controllers::configure_controllers(c, app_conf)),
         );
+}
+
+#[cfg(test)]
+mod answer_proof_settings_tests {
+    use super::*;
+
+    #[test]
+    fn an_override_cost_outside_the_declarable_range_is_refused() {
+        assert!(parse_service_overrides(r#"{"tmc": {"submission_cost": -1}}"#).is_err());
+        assert!(parse_service_overrides(r#"{"tmc": {"submission_cost": 17}}"#).is_err());
+        let overrides = parse_service_overrides(
+            r#"{"tmc": {"submission_cost": 8}, "quizzes": {"free_answers_per_10_minutes": 300}}"#,
+        )
+        .unwrap();
+        assert_eq!(overrides["tmc"].submission_cost, Some(8.0));
+        assert_eq!(overrides["quizzes"].submission_cost, None);
+    }
 }

@@ -272,14 +272,7 @@ fn a_reviewed_answer_awaits_nothing_but_stays_locked() {
     assert!(!p.exercise_locked);
 }
 
-const MINIMUM: Option<Version> = Some(Version(0, 39, 4));
-
-#[test]
-fn version_check_is_disabled_when_no_minimum() {
-    assert!(check_client_version(None, None).is_ok());
-    assert!(check_client_version(Some("0.1.0"), None).is_ok());
-    assert!(check_client_version(Some("garbage"), None).is_ok());
-}
+const MINIMUM: Version = Version(0, 39, 4);
 
 #[test]
 fn version_check_accepts_equal_and_newer_clients() {
@@ -295,26 +288,44 @@ fn version_check_rejects_older_missing_or_malformed_clients() {
     assert!(check_client_version(Some("not-a-version"), MINIMUM).is_err());
 }
 
-#[actix_web::test]
-async fn supported_client_reads_the_minimum_from_app_conf() {
+fn extract_supported_client(
+    minimum: Option<Version>,
+    version: Option<&str>,
+) -> Result<SupportedClient, ControllerError> {
     let app_conf = web::Data::new(ApplicationConfiguration {
-        exercise_services_client_minimum_version: MINIMUM,
+        exercise_services_client_minimum_version: minimum,
         ..ApplicationConfiguration::mock_conf()
             .expect("the mock configuration is built from constants")
     });
-    let extract = |version: &str| {
-        let req = actix_web::test::TestRequest::default()
-            .app_data(app_conf.clone())
-            .insert_header((CLIENT_VERSION_HEADER, version))
-            .to_http_request();
-        SupportedClient::extract(&req).into_inner()
-    };
-    assert!(extract("0.39.4").is_ok());
-    let rejected = extract("0.39.3").expect_err("an older client is rejected");
+    let mut req = actix_web::test::TestRequest::default().app_data(app_conf);
+    if let Some(version) = version {
+        req = req.insert_header((CLIENT_VERSION_HEADER, version));
+    }
+    SupportedClient::extract(&req.to_http_request()).into_inner()
+}
+
+fn assert_upgrade_required(result: Result<SupportedClient, ControllerError>) {
+    let rejected = result.expect_err("the client is rejected");
     assert_eq!(
         actix_web::ResponseError::status_code(&rejected),
         actix_web::http::StatusCode::UPGRADE_REQUIRED
     );
+}
+
+#[actix_web::test]
+async fn supported_client_reads_a_minimum_above_the_answer_proof_floor_from_app_conf() {
+    let minimum = Some(Version(1, 2, 0));
+    assert!(extract_supported_client(minimum, Some("1.2.0")).is_ok());
+    assert_upgrade_required(extract_supported_client(minimum, Some("1.1.9")));
+}
+
+#[actix_web::test]
+async fn clients_that_cannot_solve_answer_challenges_get_426_whatever_the_configured_minimum() {
+    for minimum in [None, Some(MINIMUM)] {
+        assert!(extract_supported_client(minimum, Some("0.47.0")).is_ok());
+        assert_upgrade_required(extract_supported_client(minimum, Some("0.46.0")));
+        assert_upgrade_required(extract_supported_client(minimum, None));
+    }
 }
 
 // submit_exercise builds this exact error for a not-enrolled user; assert it produces the

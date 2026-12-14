@@ -307,6 +307,44 @@ impl Cache {
         }
     }
 
+    /// Runs `script` atomically with `keys` and `args`, giving up after `timeout`. Unlike the other
+    /// methods this reports an unavailable or failing Redis as `Unavailable`, for callers that must
+    /// act differently when they cannot count.
+    pub async fn run_script<T: redis::FromRedisValue>(
+        &self,
+        script: &redis::Script,
+        keys: &[String],
+        args: &[String],
+        timeout: Duration,
+    ) -> UtilResult<T> {
+        let unavailable =
+            |message: String| UtilError::new(UtilErrorType::Unavailable, message, None);
+        if !self.initial_connection_successful() {
+            return Err(unavailable("Redis is not connected".to_string()));
+        }
+        let Some(mut connection) = self.connection_manager.get().cloned() else {
+            return Err(unavailable("Redis is not connected".to_string()));
+        };
+        let mut invocation = script.prepare_invoke();
+        for key in keys {
+            invocation.key(key);
+        }
+        for arg in args {
+            invocation.arg(arg);
+        }
+        match tokio::time::timeout(timeout, invocation.invoke_async(&mut connection)).await {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(e)) => Err(UtilError::new(
+                UtilErrorType::Unavailable,
+                format!("Redis script failed: {e}"),
+                Some(e.into()),
+            )),
+            Err(_) => Err(unavailable(format!(
+                "Redis script timed out after {timeout:?}"
+            ))),
+        }
+    }
+
     /// Returns whether the initial connection was successful
     pub fn initial_connection_successful(&self) -> bool {
         self.initial_connection_successful

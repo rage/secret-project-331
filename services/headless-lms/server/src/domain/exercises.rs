@@ -2,11 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
+    domain::answer_proof::{AnswerProofs, VerifiedProof},
     domain::exercise_services::answer_uploads,
     domain::models_requests::{self, JwtKey},
     prelude::*,
 };
 use chrono::{DateTime, Duration, Utc};
+use exercise_services_api::AnswerChallengeKind;
 use futures_util::future::OptionFuture;
 use headless_lms_models::errors::MessageKey;
 use models::{
@@ -19,22 +21,38 @@ use models::{
 };
 
 /// Records and grades one slide submission, having established that its answers may claim the
-/// uploads they name.
+/// uploads they name and that `proof_header` carries a solved, current answer challenge.
 ///
-/// Owns the transaction the ownership checks need: the unlocked check runs first, so a submit that
-/// may not name its uploads costs no grading hop, and the locked re-check runs inside the
-/// transaction that records the submission, before anything is written to it.
+/// Unlocked checks run first so a submit without a valid proof or upload ownership costs no grading
+/// hop; the locked re-check runs in the recording transaction, which also spends the challenge.
+/// The answer is counted after the commit, even when grading failed after the spend. A grading
+/// failure on our side makes the user's next challenge free, unless the failed one was free.
+#[allow(clippy::too_many_arguments)]
 pub async fn process_submission(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: Exercise,
     submission: &StudentExerciseSlideSubmission,
+    proofs: &AnswerProofs,
+    proof_header: Option<&str>,
     jwt_key: Arc<JwtKey>,
     file_store: &dyn FileStore,
     app_conf: &ApplicationConfiguration,
 ) -> Result<StudentExerciseSlideSubmissionResult, ControllerError> {
     enforce_chapter_locking(conn, user_id, &exercise).await?;
     verify_named_uploads(conn, exercise.id, user_id, submission).await?;
+    let exercise_id = exercise.id;
+    let proof = proofs
+        .verify(
+            conn,
+            user_id,
+            exercise_id,
+            exercise.exam_id.is_some(),
+            AnswerChallengeKind::Answer,
+            proof_header,
+            &named_upload_ids(submission),
+        )
+        .await?;
 
     let mut tx = conn.begin().await?;
     if let Err(error) =
@@ -44,7 +62,7 @@ pub async fn process_submission(
         return Err(error);
     }
     let result = grade_submission(
-        &mut tx, user_id, exercise, submission, jwt_key, file_store, app_conf,
+        &mut tx, user_id, exercise, submission, &proof, jwt_key, file_store, app_conf,
     )
     .await;
     let result = match result {
@@ -52,14 +70,46 @@ pub async fn process_submission(
         Err(error) => {
             // A failed grading hop discards its own writes and records a rejected submission
             // instead; committing is what keeps that audit row rather than rolling it back too.
-            if let Err(commit_error) = tx.commit().await {
-                error!("Failed to commit after a failed submission: {commit_error}");
+            match tx.commit().await {
+                Ok(()) => {
+                    if proof.is_spend_committed(conn).await {
+                        proof.record(proofs).await;
+                        // Never for a free answer, or one failing payload would grade free forever.
+                        if is_server_side_failure(&error) && !proof.is_free() {
+                            proofs.grant_free_answer(user_id, exercise_id).await;
+                        }
+                    }
+                }
+                // The spend rolled back with it, so the challenge is still the user's to send.
+                Err(commit_error) => {
+                    error!("Failed to commit after a failed submission: {commit_error}");
+                }
             }
             return Err(error);
         }
     };
     tx.commit().await?;
+    proof.record(proofs).await;
     Ok(result)
+}
+
+/// Whether a failed submit is our fault rather than the answer's. An exercise service's 4xx or plain
+/// 500 can come from the answer itself, so neither earns the free retry, or a crafted answer would
+/// make every other one free.
+fn is_server_side_failure(error: &ControllerError) -> bool {
+    if !matches!(error.error_type(), ControllerErrorType::InternalServerError) {
+        return false;
+    }
+    let may_be_caused_by_answer = std::error::Error::source(error)
+        .and_then(|source| source.downcast_ref::<models::ModelError>())
+        .is_some_and(|model_error| {
+            matches!(
+                model_error.error_type(),
+                models::ModelErrorType::HttpRequest { status_code, .. }
+                    if (400..=500).contains(status_code)
+            )
+        });
+    !may_be_caused_by_answer
 }
 
 /// Collects every uploaded file id named across all of a submission's file-typed answers.
@@ -119,12 +169,15 @@ async fn lock_and_verify_named_uploads(
 }
 
 /// Grades one slide submission and trims the result down to what the submitter may see. Runs inside
-/// [`process_submission`]'s transaction.
+/// [`process_submission`]'s transaction, and spends `proof` there once the deadline and the tries
+/// allow the submission.
+#[allow(clippy::too_many_arguments)]
 async fn grade_submission(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: Exercise,
     submission: &StudentExerciseSlideSubmission,
+    proof: &VerifiedProof,
     jwt_key: Arc<JwtKey>,
     file_store: &dyn FileStore,
     app_conf: &ApplicationConfiguration,
@@ -154,6 +207,7 @@ async fn grade_submission(
             None,
         )
     })?;
+    proof.spend(conn, &named_upload_ids(submission)).await?;
 
     let mut exercise_with_user_state = ExerciseWithUserState::new(exercise, user_exercise_state)?;
     let mut result = models::library::grading::grade_user_submission(
@@ -642,6 +696,36 @@ mod model_solution_tests {
     }
 }
 
+#[cfg(test)]
+mod free_retry_tests {
+    use super::*;
+
+    fn grading_failure(status_code: u16) -> ControllerError {
+        models::ModelError::new(
+            models::ModelErrorType::HttpRequest {
+                status_code,
+                response_body: String::new(),
+            },
+            "Grading failed".to_string(),
+            None,
+        )
+        .into()
+    }
+
+    #[test]
+    fn only_failures_the_answer_cannot_cause_earn_a_free_retry() {
+        assert!(is_server_side_failure(&grading_failure(502)));
+        assert!(is_server_side_failure(&grading_failure(503)));
+        assert!(!is_server_side_failure(&grading_failure(500)));
+        assert!(!is_server_side_failure(&grading_failure(400)));
+        assert!(!is_server_side_failure(&grading_failure(422)));
+        assert!(!is_server_side_failure(&controller_err!(
+            BadRequest,
+            "Deadline passed".to_string()
+        )));
+    }
+}
+
 /// A submit with a file-typed answer: the checks that decide whether a student may claim the
 /// uploads they name, and the rows a claim that passes leaves behind.
 #[cfg(test)]
@@ -806,6 +890,8 @@ mod tests {
                 exercise_slide_id: fixture.slide,
                 exercise_task_submissions: vec![answer],
             },
+            &crate::domain::answer_proof::test_support::proofs(true),
+            None,
             Arc::new(crate::domain::models_requests::JwtKey::test_key()),
             file_store,
             &init_app_conf().expect("app conf"),
@@ -1038,6 +1124,8 @@ mod tests {
                     file_answer(other_task, vec![file]),
                 ],
             },
+            &crate::domain::answer_proof::test_support::proofs(true),
+            None,
             Arc::new(crate::domain::models_requests::JwtKey::test_key()),
             &store,
             &init_app_conf().expect("app conf"),

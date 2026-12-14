@@ -719,6 +719,69 @@ pub struct PasteResult {
     pub paste_url: String,
 }
 
+/// The header that carries an answer's solved proof-of-work challenge: the base64 JSON of
+/// `{ "challenge": <AnswerChallenge.challenge>, "solution": { "counter", "derivedKey" } }`, as the
+/// ALTCHA libraries produce it. Every stored answer and every answer upload needs one.
+pub const ANSWER_PROOF_HEADER: &str = "X-Answer-Proof";
+
+/// A proof-of-work challenge to solve before storing an answer to one exercise. One solution is
+/// accepted once, by the user it was issued to, for that exercise, until `expires_at`.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct AnswerChallenge {
+    /// An ALTCHA v2 challenge, `{ "parameters": { "algorithm", "cost", "nonce", "salt", ... },
+    /// "signature" }`; send it back unchanged inside the solution.
+    pub challenge: serde_json::Value,
+    /// Expected key derivations the solve takes, each `challenge.parameters.cost` iterations.
+    /// Multiply by the client's own time per derivation for the expected wait; solve only when
+    /// that is within `expires_in_seconds`.
+    pub expected_work: u32,
+    pub expires_at: DateTime<Utc>,
+    /// Seconds from issue to `expires_at`. Time the solve by this, not by `expires_at`, which a
+    /// client whose clock disagrees with the server's misreads.
+    pub expires_in_seconds: u32,
+    /// How much slower than usual this answer is to send, for what the client shows.
+    pub slowdown: Slowdown,
+    /// Why it is slower; absent when it is not, or when the server cannot tell.
+    pub reason: Option<SlowdownReason>,
+}
+
+/// How much slower than usual an answer is to send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Slowdown {
+    /// Show nothing beyond a busy indicator.
+    None,
+    /// Show a neutral note, without a reason.
+    Mild,
+    /// Explain the reason and the expected wait.
+    Strong,
+}
+
+/// Why sending an answer is slower than usual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum SlowdownReason {
+    /// The user has sent many answers to this exercise service recently.
+    User,
+    /// Many users are sending answers to this exercise service right now.
+    Surge,
+}
+
+/// What an answer challenge is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum AnswerChallengeKind {
+    /// A submit or a paste, and the uploads they name.
+    #[default]
+    Answer,
+    /// An automatic backup, and the uploads it names.
+    Backup,
+}
+
 #[cfg(test)]
 mod test {
     #![allow(clippy::unwrap_used)]

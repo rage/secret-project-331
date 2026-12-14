@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE exercise_answer_uploads\nSET awaiting_answer_proof_digest = NULL,\n  awaiting_answer_proof_expires_at = NULL\nWHERE file_upload_id = ANY($1)\n  AND awaiting_answer_proof_digest = $2\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8b3cbf9c7a2f8296ab26f9ce84f40ca67cd48306e9d7d819995b713ad180990b"
+}

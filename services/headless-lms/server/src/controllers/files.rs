@@ -3,6 +3,7 @@ Handlers for HTTP requests to `/api/v0/files`.
 
 */
 use super::helpers::file_uploading;
+use crate::domain::answer_proof::{AnswerProofHeader, AnswerProofs, HardLimit, UploadProof};
 use crate::domain::models_requests::{
     AnswerArchiveFile, AnswerArchiveFormat, AnswerArchiveRequest, DownloadClaim, JwtKey,
 };
@@ -14,6 +15,7 @@ use headless_lms_base::jwt::claimed_file_url;
 use headless_lms_utils::file_store::attachment_content_disposition;
 use std::path::{Component, Path};
 use std::sync::LazyLock;
+use std::time::Duration;
 use tokio::fs::read;
 use utoipa::{IntoParams, OpenApi, PartialSchema, ToSchema};
 
@@ -370,6 +372,10 @@ Refused once the student could no longer submit, past the deadline or out of tri
 `?for=snapshot`: files only a paste will name, which needs the course material open and an
 enrollment that once existed, but no deadline or try left.
 
+Needs a solved answer challenge in `X-Answer-Proof`, from
+`GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only
+by the answer that spends that challenge, or by any answer once it has been spent or has expired.
+
 # Returns
 An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
 */
@@ -381,7 +387,8 @@ An ordered list of `file_uploads` ids and stored URLs, in the order the parts we
     tag = "files",
     params(
         ("exercise_task_id" = Uuid, Path, description = "Exercise task the files are attached to"),
-        AnswerUploadQuery
+        AnswerUploadQuery,
+        ("X-Answer-Proof" = Option<String>, Header, description = "A solved answer challenge for the task's exercise; required outside test mode")
     ),
     request_body(
         content = inline(std::collections::HashMap<String, ExerciseUploadBinary>),
@@ -392,11 +399,15 @@ An ordered list of `file_uploads` ids and stored URLs, in the order the parts we
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise task, or `?for=snapshot` for an exam exercise", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)", body = crate::domain::error::ApiErrorResponse)
+        (status = 422, description = "The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = "The user has uploaded too many files recently (message_key `rate_limited`)", body = crate::domain::error::ApiErrorResponse)
     )
 )]
+#[allow(clippy::too_many_arguments)]
 async fn upload_answer_files(
     pool: web::Data<PgPool>,
+    proofs: web::Data<AnswerProofs>,
+    proof_header: AnswerProofHeader,
     exercise_task_id: web::Path<Uuid>,
     query: web::Query<AnswerUploadQuery>,
     payload: Multipart,
@@ -432,6 +443,10 @@ async fn upload_answer_files(
         )
         .await?;
     }
+    let upload_proof = proofs
+        .verify_for_upload(&mut conn, user.id, exercise.id, proof_header.as_deref())
+        .await?;
+    proofs.enforce_limit(&ANSWER_UPLOAD_LIMIT, user.id).await?;
 
     let mut cleanup = file_uploading::UploadCleanup::new(file_store.clone());
     let stored = store_answer_uploads(
@@ -441,6 +456,7 @@ async fn upload_answer_files(
             exercise_id: slide.exercise_id,
             user_id: user.id,
         },
+        upload_proof.as_ref(),
         payload,
         file_store.as_ref(),
         &mut cleanup.uploaded_paths,
@@ -551,6 +567,17 @@ fn deserialize_flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result
         )),
     }
 }
+
+/// Answer uploads per user; a challenge stays usable for uploads until an answer spends it, so the
+/// proof alone does not bound them. Sized for a browser editor that uploads the answer after every
+/// pause in typing.
+const ANSWER_UPLOAD_LIMIT: HardLimit = HardLimit {
+    name: "answer-upload",
+    windows: &[
+        (Duration::from_secs(60), 80),
+        (Duration::from_secs(60 * 60), 1500),
+    ],
+};
 
 /// Repacked answer downloads per user. Each holds one of the exercise service's few repacking
 /// slots for up to its timeout.
@@ -779,8 +806,8 @@ async fn authorize_answer_file_download(
     Ok((token, holder))
 }
 
-/// Stores the multipart parts and binds them to the exercise and user, so that a failure to record
-/// the binding cannot leave uploads the reaper is unable to find.
+/// Stores the multipart parts and binds them to the exercise and user, and to `proof` if any, so
+/// that a failure to record the binding cannot leave uploads the reaper is unable to find.
 ///
 /// The transaction opens only after the last byte has been streamed: the multipart body has no time
 /// limit, so opening it first would pin a pool connection `idle in transaction` for the whole
@@ -788,6 +815,7 @@ async fn authorize_answer_file_download(
 async fn store_answer_uploads(
     conn: &mut PgConnection,
     destination: &file_uploading::AnswerUploadDestination,
+    proof: Option<&UploadProof>,
     payload: Multipart,
     file_store: &dyn FileStore,
     uploaded_paths: &mut Vec<file_uploading::ExerciseServiceUploadCleanup>,
@@ -818,6 +846,9 @@ async fn store_answer_uploads(
         models::exercise_answer_uploads::AnswerUploadOrigin::Iframe,
     )
     .await?;
+    if let Some(proof) = proof {
+        proof.bind(&mut tx, &file_upload_ids).await?;
+    }
     tx.commit().await?;
     Ok(uploads)
 }
@@ -917,6 +948,9 @@ mod answer_upload_tests {
                     .app_data(web::Data::from(file_store))
                     .app_data(web::Data::new(init_app_conf().expect("app conf")))
                     .app_data(web::Data::new(JwtKey::test_key()))
+                    .app_data(web::Data::new(
+                        crate::domain::answer_proof::test_support::proofs(true),
+                    ))
                     .service(
                         web::resource("/test-login/{user_id}").route(web::post().to(test_login)),
                     )

@@ -7,7 +7,16 @@ import { CheckCircle, Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue } from "jotai"
 import { uniqBy } from "lodash"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useCallback, useContext, useEffect, useId, useReducer, useRef, useState } from "react"
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import UserOnWrongCourseNotification from "@/components/course-material/notifications/UserOnWrongCourseNotification"
@@ -60,6 +69,11 @@ import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
 import {
+  AnswerProofOutOfTimeError,
+  answerProofSolverFor,
+  sendWithAnswerProof,
+} from "@/utils/course-material/answerProof"
+import {
   type PasteOutcome,
   type PasteRequest,
   pasteFailure,
@@ -71,6 +85,7 @@ import {
 } from "@/utils/course-material/exerciseTaskAnswer"
 
 import type { BlockRendererProps } from "../.."
+import AnswerProofStatusLine from "./AnswerProofStatusLine"
 import ExerciseStatusMessage from "./ExerciseStatusMessage"
 import ExerciseSubmitButton, { type SubmissionBlocker } from "./ExerciseSubmitButton"
 import ExerciseTask, { type ExerciseTaskHandle, showsExerciseTaskIframe } from "./ExerciseTask"
@@ -334,14 +349,35 @@ const ExerciseBlock: React.FC<
     setAnswers,
   ])
 
+  const answerProof = useMemo(() => answerProofSolverFor(id), [id])
+  const isSignedIn = Boolean(loginState.signedIn)
+  const hasExercise = Boolean(getCourseMaterialExercise.data)
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!isSignedIn || !hasExercise || !section) {
+      return
+    }
+    // Solving starts on the first interaction, so a page of exercises costs nothing to view.
+    const prepare = () => answerProof.prepare()
+    section.addEventListener("focusin", prepare, { once: true })
+    section.addEventListener("pointerdown", prepare, { once: true })
+    return () => {
+      section.removeEventListener("focusin", prepare)
+      section.removeEventListener("pointerdown", prepare)
+    }
+  }, [answerProof, isSignedIn, hasExercise])
+
   const postSubmissionMutation = useToastMutation(
     (submission: StudentExerciseSlideSubmission) =>
-      postSubmission({
-        path: {
-          exercise_id: id,
-        },
-        body: submission,
-      }),
+      sendWithAnswerProof(answerProof, (headers) =>
+        postSubmission({
+          path: {
+            exercise_id: id,
+          },
+          body: submission,
+          headers,
+        }),
+      ),
     {
       notify: false,
     },
@@ -464,7 +500,9 @@ const ExerciseBlock: React.FC<
   const pasteLinkMutation = useToastMutation(
     (request: PasteRequest) =>
       request.kind === "paste"
-        ? postAnswerPaste({ path: { exercise_id: id }, body: request.body })
+        ? sendWithAnswerProof(answerProof, (headers) =>
+            postAnswerPaste({ path: { exercise_id: id }, body: request.body, headers }),
+          )
         : postSubmissionShare({
             path: {
               exercise_id: id,
@@ -863,6 +901,7 @@ const ExerciseBlock: React.FC<
                     )}
                     canPostSubmission={courseMaterialExercise.can_post_submission}
                     uploadForSnapshot={uploadForSnapshot}
+                    answerProof={answerProof}
                     onCreatePaste={() => createPaste(task.id)}
                     onRemovePaste={removePaste}
                     exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
@@ -943,6 +982,10 @@ const ExerciseBlock: React.FC<
                 reviewingStage={reviewingStage}
               />
               <div>
+                <AnswerProofStatusLine
+                  solver={answerProof}
+                  isAnswerWaiting={postSubmissionMutation.isPending || pasteLinkMutation.isPending}
+                />
                 {!inSubmissionView && !isChapterLocked && (
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
@@ -1070,9 +1113,11 @@ const ExerciseBlock: React.FC<
                       </div>
                     </div>
                   )}
-                {postSubmissionMutation.isError && (
-                  <ErrorNotice error={postSubmissionMutation.error} />
-                )}
+                {postSubmissionMutation.isError &&
+                  // The answer proof status line already explains this one.
+                  !(postSubmissionMutation.error instanceof AnswerProofOutOfTimeError) && (
+                    <ErrorNotice error={postSubmissionMutation.error} />
+                  )}
               </div>
             </div>
           </ExerciseCardWrapper>

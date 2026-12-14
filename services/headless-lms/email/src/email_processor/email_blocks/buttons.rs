@@ -1,3 +1,5 @@
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::EmailGutenbergBlock;
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_result::EmailResult;
@@ -7,7 +9,7 @@ use crate::prelude::*;
 pub struct ButtonsEmailBlock;
 
 impl EmailBlock for ButtonsEmailBlock {
-    fn as_html(&self, inner_html: &str) -> String {
+    fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
         format!(r#"<div class="email-buttons">{}</div>"#, inner_html)
     }
 

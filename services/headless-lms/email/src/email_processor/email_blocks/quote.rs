@@ -1,3 +1,4 @@
+use headless_lms_models::email_layouts::EmailTheme;
 use once_cell::sync::Lazy;
 
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
@@ -19,7 +20,7 @@ pub struct QuoteEmailBlock {
 }
 
 impl EmailBlock for QuoteEmailBlock {
-    fn as_html(&self, inner_html: &str) -> String {
+    fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
         let citation = match self.block.rich_text("citation").as_str() {
             "" => String::new(),
             citation => format!(

@@ -1,3 +1,4 @@
+use headless_lms_models::email_layouts::EmailTheme;
 use headless_lms_models::prelude::serde_json::Value;
 
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
@@ -11,7 +12,7 @@ pub struct ListEmailBlock {
 }
 
 impl EmailBlock for ListEmailBlock {
-    fn as_html(&self, inner_html: &str) -> String {
+    fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
         if !self.block.is_ordered() {
             return format!("<ul>{inner_html}</ul>");
         }

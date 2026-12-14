@@ -1,3 +1,5 @@
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_processor::{EmailGutenbergBlock, html_to_preformatted_text};
 use crate::email_result::EmailResult;
@@ -9,7 +11,7 @@ pub struct CodeEmailBlock {
 }
 
 impl EmailBlock for CodeEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         format!(
             "<pre class=\"email-code\"><code>{}</code></pre>",
             self.block.rich_text("content").replace("<br>", "\n")

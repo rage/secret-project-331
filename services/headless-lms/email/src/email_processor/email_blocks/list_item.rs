@@ -1,3 +1,5 @@
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_processor::{EmailGutenbergBlock, list_to_plaintext};
 use crate::email_result::EmailResult;
@@ -9,7 +11,7 @@ pub struct ListItemEmailBlock {
 }
 
 impl EmailBlock for ListItemEmailBlock {
-    fn as_html(&self, inner_html: &str) -> String {
+    fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
         format!("<li>{}{}</li>", self.block.rich_text("content"), inner_html)
     }
 

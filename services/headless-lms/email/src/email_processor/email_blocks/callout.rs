@@ -1,3 +1,5 @@
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_processor::{EmailGutenbergBlock, callout_icon_file};
 use crate::email_result::EmailResult;
@@ -14,7 +16,7 @@ pub struct CalloutEmailBlock {
 }
 
 impl EmailBlock for CalloutEmailBlock {
-    fn as_html(&self, inner_html: &str) -> String {
+    fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
         let icon_cell = match callout_icon_file(self.block.str_attribute("icon")) {
             Some(file) => format!(
                 r#"<td class="email-callout-icon" width="24" valign="top" style="width: 24px; padding: 20px 0 20px 20px; border: 0;"><img src="{EMAIL_ASSET_BASE_URL}/{file}" width="24" height="24" alt="" style="display: block; width: 24px; height: 24px; margin: 1px 0 0; border: 0; border-radius: 0;"></td>"#

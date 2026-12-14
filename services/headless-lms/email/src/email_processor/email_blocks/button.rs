@@ -1,3 +1,4 @@
+use headless_lms_models::email_layouts::EmailTheme;
 use headless_lms_utils::strings::escape_html;
 
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
@@ -13,7 +14,7 @@ pub struct ButtonEmailBlock {
 }
 
 impl EmailBlock for ButtonEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, theme: EmailTheme) -> String {
         let (open_tag, close_tag) =
             match url_with_scheme(self.block.str_attribute("url"), &LINK_SCHEMES) {
                 Some(url) => (format!(r#"a href="{}""#, escape_html(url)), "a"),
@@ -27,10 +28,8 @@ impl EmailBlock for ButtonEmailBlock {
             } else {
                 ""
             },
-            background = "green",
-            text = "white",
-            // background = escape_html(theme.button_background_color),
-            // text = escape_html(theme.button_text_color),
+            background = escape_html(theme.button_background_color),
+            text = escape_html(theme.button_text_color),
         )
     }
 

@@ -14,6 +14,8 @@ pub mod spacer;
 pub mod table;
 pub mod teacher_newsletter;
 
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::EmailGutenbergBlock;
 use crate::email_processor::email_blocks::button::ButtonEmailBlock;
 use crate::email_processor::email_blocks::buttons::ButtonsEmailBlock;
@@ -59,7 +61,7 @@ pub enum EmailBlockType {
 }
 
 pub(crate) trait EmailBlock: Sized {
-    fn as_html(&self, inner_html: &str) -> String;
+    fn as_html(&self, inner_html: &str, theme: EmailTheme) -> String;
     fn as_plaintext(&self, inner_plain_text: &str) -> String;
     async fn load_data(
         conn: &mut PgConnection,

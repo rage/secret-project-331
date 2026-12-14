@@ -1,3 +1,4 @@
+use headless_lms_models::email_layouts::EmailTheme;
 use headless_lms_utils::strings::escape_html;
 
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
@@ -14,7 +15,7 @@ const IMAGE_SCHEMES: [&str; 2] = ["https", "http"];
 const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 
 impl EmailBlock for ImageEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         // The width attribute is for Outlook desktop, which ignores CSS widths on images.
         let img = match url_with_scheme(self.block.str_attribute("url"), &IMAGE_SCHEMES) {
             Some(src) => {

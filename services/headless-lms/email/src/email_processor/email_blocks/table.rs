@@ -1,4 +1,4 @@
-use headless_lms_models::prelude::PgConnection;
+use headless_lms_models::{email_layouts::EmailTheme, prelude::PgConnection};
 use once_cell::sync::Lazy;
 
 use crate::{
@@ -18,7 +18,7 @@ pub struct TableEmailBlock {
 }
 
 impl EmailBlock for TableEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         let section = |name: &str, tag: &str| {
             let rows = self.block.table_rows(name);
             if rows.is_empty() {

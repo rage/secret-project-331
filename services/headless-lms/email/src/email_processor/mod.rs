@@ -593,21 +593,21 @@ fn block_to_html(
         )
     })?;
     let html = match block_data {
-        EmailBlockType::ButtonEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::ButtonsEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::CalloutEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::CodeEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::HeadingEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::ImageEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::ListEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::ListItemEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::OneTimeCodeEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::ParagraphEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::QuoteEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::SeparatorEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::SpacerEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::TableEmailBlock(b) => b.as_html(&inner_html),
-        EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_html(&inner_html),
+        EmailBlockType::ButtonEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::ButtonsEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::CalloutEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::CodeEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::HeadingEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::ImageEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::ListEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::ListItemEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::OneTimeCodeEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::ParagraphEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::QuoteEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::SeparatorEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::SpacerEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::TableEmailBlock(b) => b.as_html(&inner_html, theme),
+        EmailBlockType::TeacherNewsletterEmailBlock(b) => b.as_html(&inner_html, theme),
     };
     Ok(html)
 }

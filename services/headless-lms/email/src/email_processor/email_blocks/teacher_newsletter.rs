@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::prelude::*;
 
+use headless_lms_models::email_layouts::EmailTheme;
 use headless_lms_utils::strings::escape_html;
 use models::courses::all_courses_with_role_teacher_for_user;
 use models::teacher_newsletter_delivery_periods::get_teacher_newsletter_period_by_email_delivery_id;
@@ -282,7 +283,7 @@ impl TeacherNewsletterEmailBlock {
 }
 
 impl EmailBlock for TeacherNewsletterEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         self.render(EmailBlockFormat::Html)
     }
 

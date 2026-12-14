@@ -1,3 +1,5 @@
+use headless_lms_models::email_layouts::EmailTheme;
+
 use crate::email_processor::EmailGutenbergBlock;
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
 use crate::email_result::EmailResult;
@@ -9,7 +11,7 @@ pub struct ParagraphEmailBlock {
 }
 
 impl EmailBlock for ParagraphEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         let content = self.block.rich_text("content");
         if self.block.has_style("lead") {
             format!(

@@ -1,3 +1,4 @@
+use headless_lms_models::email_layouts::EmailTheme;
 use headless_lms_models::prelude::serde_json::Value;
 
 use crate::email_processor::EmailGutenbergBlock;
@@ -11,7 +12,7 @@ pub struct HeadingEmailBlock {
 }
 
 impl EmailBlock for HeadingEmailBlock {
-    fn as_html(&self, _inner_html: &str) -> String {
+    fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         let level = self
             .block
             .attributes

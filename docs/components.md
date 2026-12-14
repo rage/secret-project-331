@@ -4,7 +4,7 @@
 
 ### Most dialogs
 
-- Use `StandardDialog` from shared-module/common/components/dialogs/StandardDialog.tsx
+- Use `Dialog` from `@/shared-module/components`
 
 ### Alert, confirm, prompt
 

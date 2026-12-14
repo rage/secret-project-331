@@ -90,4 +90,4 @@ Forms are created using the useForm-hook from [react-hook-form](https://react-ho
 
 ## General
 
-Use React components from `shared-module/common/components` for a unified appearance. If you need to modify a component from shared-module (edit in root folder), then run the script `bin/shared-module-sync-watch` during editing to make sure that the changes get represented in the UI immediately.
+Use React components from `@/shared-module/components` for a unified appearance; see [UI components and writing](./ui-guide.md). If you need to modify a component from shared-module (edit in root folder), then run the script `bin/shared-module-sync-watch` during editing to make sure that the changes get represented in the UI immediately.

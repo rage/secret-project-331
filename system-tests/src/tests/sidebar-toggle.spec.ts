@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { Select } from "@/utils/components/Select"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 test.use({
   storageState: "src/states/admin@example.com.json",
@@ -16,7 +17,7 @@ test("Changing view in the cms sidebar works", async ({ page }) => {
     .locator("[aria-label=\"Manage\\ course\\ \\'Introduction\\ to\\ Statistics\\'\"] svg")
     .click()
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/f307d05f-be34-4148-bb0c-21d6f7a35cdb/pages",
   )

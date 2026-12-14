@@ -43,7 +43,7 @@ describe("EditUserInformationForm", () => {
     renderForm()
     fireEvent.click(screen.getByTestId("edit-profile-button"))
     await waitFor(() => expect(screen.getByLabelText("email")).toHaveFocus())
-    fireEvent.click(screen.getByRole("button", { name: "button-text-cancel" }))
+    fireEvent.click(screen.getByRole("button", { name: "editable-section.cancel" }))
     await waitFor(() => expect(screen.getByTestId("edit-profile-button")).toHaveFocus())
   })
 

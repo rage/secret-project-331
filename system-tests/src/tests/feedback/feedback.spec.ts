@@ -4,6 +4,7 @@ import { test } from "@playwright/test"
 import { textSelectionTooltipTestId } from "@/shared-module/common/styles/constants"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../utils/iframeLocators"
@@ -85,7 +86,7 @@ test("feedback test", async ({ page, headless }, testInfo) => {
 
   await page.locator("[aria-label=\"Manage course 'Introduction to feedback'\"] svg").click()
 
-  await page.getByRole("tab", { name: "Feedback 6" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Feedback 6").click()
 
   // Makes sure the components have rendered so that the next waitForTheseToBeVisibleAndStable always works with the placeholder
   await page
@@ -134,5 +135,5 @@ test("feedback test", async ({ page, headless }, testInfo) => {
 
   await page.getByRole("button", { name: "Mark as unread" }).first().click()
 
-  await page.getByRole("tab", { name: "Unread" }).click()
+  await routeTab(page, ROUTE_TABS.courseFeedback, "Unread").click()
 })

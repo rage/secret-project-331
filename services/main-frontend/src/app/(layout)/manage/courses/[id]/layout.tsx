@@ -5,11 +5,11 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
-import { RouteTabListProvider } from "@/components/Navigation/RouteTabList/RouteTabListContext"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
-import { RouteTabPanel } from "@/components/Navigation/RouteTabList/RouteTabPanel"
 import useCountAnswersRequiringAttentionHook from "@/hooks/count/useCountAnswersRequiringAttentionHook"
 import createFeedbackEditProposalCountsHook from "@/hooks/count/useFeedbackEditProposalCounts"
 import createFlaggedSuspectedCheaterCountHook, {
@@ -169,14 +169,14 @@ export default function CourseManagementLayout({ children }: { children: React.R
   }, [courseId, t, canViewStudents, feedbackCountHook, answersCountHook, flaggedCheaterCountHook])
 
   return (
-    <RouteTabListProvider tabs={tabs}>
+    <>
       <RouteTabPageTitle
         tabs={tabs}
         entityName={courseBreadcrumbInfo.data?.course_name}
         order={10}
       />
-      <RouteTabList tabs={tabs} />
-      <RouteTabPanel>{children}</RouteTabPanel>
-    </RouteTabListProvider>
+      <RouteTabList aria-label={t("button-text-manage-course")} tabs={tabs} />
+      {children}
+    </>
   )
 }

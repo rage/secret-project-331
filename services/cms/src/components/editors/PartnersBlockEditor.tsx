@@ -1,12 +1,11 @@
 "use client"
 
 import { css } from "@emotion/css"
-import React, { useContext, useEffect, useState } from "react"
+import React, { useContext, useState } from "react"
 
 import type { PartnersBlock } from "@/generated/api"
-import SuccessNotification from "@/shared-module/common/components/Notifications/Success"
 import dynamicImport from "@/shared-module/common/utils/dynamicImport"
-import { Button } from "@/shared-module/components"
+import { Button, showToast, TOAST_TONE } from "@/shared-module/components"
 import type { BlockInstance } from "@/utils/Gutenberg/types"
 import { useTranslation } from "@/utils/useCmsTranslation"
 
@@ -36,15 +35,13 @@ const PartnersSectionEditor: React.FC<React.PropsWithChildren<PartnersBlockEdito
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
-
-  //NB: refactor to use useToast
   const handleOnSave = async () => {
     setSaving(true)
     try {
       const res = await handleSave(content)
       setContent(res.content as BlockInstance[])
       setError(null)
+      showToast({ tone: TOAST_TONE.SUCCESS, title: t("content-saved-successfully") })
     } catch (e: unknown) {
       if (!(e instanceof Error)) {
         throw e
@@ -52,18 +49,8 @@ const PartnersSectionEditor: React.FC<React.PropsWithChildren<PartnersBlockEdito
       setError(e.toString())
     } finally {
       setSaving(false)
-      setSuccessMessage(t("content-saved-successfully"))
     }
   }
-
-  // Hide success message after 3 seconds
-  useEffect(() => {
-    if (successMessage) {
-      const timeout = setTimeout(() => setSuccessMessage(null), 1000)
-      return () => clearTimeout(timeout) // Clear timeout if component unmounts
-    }
-    return undefined
-  }, [successMessage])
 
   return (
     <>
@@ -90,7 +77,6 @@ const PartnersSectionEditor: React.FC<React.PropsWithChildren<PartnersBlockEdito
           setNeedToRunMigrationsAndValidations={() => {}}
         />
       )}
-      {successMessage && <SuccessNotification message={successMessage} />}
     </>
   )
 }

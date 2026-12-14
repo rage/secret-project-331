@@ -49,10 +49,8 @@ import { addFilter, removeFilter } from "@wordpress/hooks"
 import { ShortcutProvider } from "@wordpress/keyboard-shortcuts"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { useForm, useWatch } from "react-hook-form"
-import { toast } from "react-hot-toast"
 
-import SuccessNotification from "@/shared-module/common/components/Notifications/Success"
-import { LoadingRegion, Select } from "@/shared-module/components"
+import { LoadingRegion, Select, showToast, TOAST_TONE } from "@/shared-module/components"
 import type { BlockConfiguration, BlockInstance } from "@/utils/Gutenberg/types"
 import { useTranslation } from "@/utils/useCmsTranslation"
 
@@ -99,6 +97,8 @@ const EDITOR_STYLE_TRANSFORM_OPTIONS = {
 // By name: @wordpress/rich-text is only a transitive dependency.
 // oxlint-disable-next-line i18next/no-literal-string
 const RICH_TEXT_STORE = "core/rich-text"
+
+const OUTDATED_BLOCKS_TOAST_TIMEOUT_MS = 600_000
 
 /** A registered rich text format type; the fields this file touches. */
 interface FormatType {
@@ -464,17 +464,12 @@ const GutenbergEditor: React.FC<React.PropsWithChildren<GutenbergEditorProps>> =
     onContentChange(updatedContent)
     if (numberOfBlocksMigrated > 0) {
       console.info(`Ran ${numberOfBlocksMigrated} block migrations`)
-      toast.custom(
-        () => {
-          return (
-            <SuccessNotification
-              header={t("title-outdated-blocks-migrated")}
-              message={t("outdated-blocks-migrated-explanation", { num: numberOfBlocksMigrated })}
-            />
-          )
-        },
-        { duration: 600000 },
-      )
+      showToast({
+        tone: TOAST_TONE.SUCCESS,
+        title: t("title-outdated-blocks-migrated"),
+        description: t("outdated-blocks-migrated-explanation", { num: numberOfBlocksMigrated }),
+        timeoutMs: OUTDATED_BLOCKS_TOAST_TIMEOUT_MS,
+      })
     }
   }, [
     content,

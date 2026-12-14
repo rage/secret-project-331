@@ -3,6 +3,7 @@ import { test } from "@playwright/test"
 import { Select } from "@/utils/components/Select"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import expectScreenshotsToMatchSnapshots from "../../utils/screenshot"
 
@@ -16,7 +17,7 @@ test("Configuring certificates works", async ({ page, headless }, testInfo) => {
   await selectOrganization(page, "University of Helsinki, Department of Computer Science")
 
   await page.getByRole("link", { name: "Manage course 'Certificates'" }).click()
-  await page.getByRole("tab", { name: "Course instances" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").click()
   await page
     .getByTestId("course-instance-card")
     .filter({ has: page.getByRole("heading", { name: "Default", exact: true }) })

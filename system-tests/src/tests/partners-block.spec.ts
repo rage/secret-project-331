@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test"
 import { selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
 import { getImgByURLPrefixAndSuffix } from "@/utils/imageLocators"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 test.use({
@@ -17,7 +18,7 @@ test("partner block tests", async ({ page }) => {
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
 
   await page.getByLabel("Manage course 'Giveaway").click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await page.getByText("Add Partners Section").click()
 

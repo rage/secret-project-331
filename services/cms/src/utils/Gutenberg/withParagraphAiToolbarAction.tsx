@@ -8,10 +8,15 @@ import { createHigherOrderComponent } from "@wordpress/compose"
 import { Fragment, useEffect, useState } from "@wordpress/element"
 import { chevronRight } from "@wordpress/icons"
 import { useContext } from "react"
-import { toast } from "react-hot-toast"
 
 import { baseTheme } from "@/shared-module/common/styles"
-import { LoadingRegion, type PromptControls, useDialog } from "@/shared-module/components"
+import {
+  LoadingRegion,
+  type PromptControls,
+  showToast,
+  TOAST_TONE,
+  useDialog,
+} from "@/shared-module/components"
 import { useTranslation } from "@/utils/useCmsTranslation"
 
 import PageContext from "../../contexts/PageContext"
@@ -107,11 +112,11 @@ const withParagraphAiToolbarAction = createHigherOrderComponent((BlockEdit) => {
             })
             props.setAttributes({ content: safeHtml })
           } catch {
-            toast.error(t("ai-action-failed"))
+            showToast({ tone: TOAST_TONE.ERROR, title: t("ai-action-failed") })
           }
         }
       } catch (_err) {
-        toast.error(t("ai-action-failed"))
+        showToast({ tone: TOAST_TONE.ERROR, title: t("ai-action-failed") })
       } finally {
         setRunning(false)
       }

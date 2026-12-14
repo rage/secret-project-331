@@ -19,9 +19,9 @@ import {
 } from "@/shared-module/common/components/Navigation/NavBar"
 import SessionVerificationDialog from "@/shared-module/common/components/SessionVerificationDialog"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
-import dynamicImport from "@/shared-module/common/utils/dynamicImport"
 import { DEFAULT_SITE_NAME } from "@/shared-module/common/utils/pageTitle"
 import withNoSsr from "@/shared-module/common/utils/withNoSsr"
+import { ToastRegion } from "@/shared-module/components"
 
 import EditorBreadcrumbs from "./breadcrumbs/EditorBreadcrumbs"
 
@@ -32,10 +32,6 @@ interface LayoutProps {
   children: ReactNode
   hideBreadcrumbs?: boolean
 }
-
-const DynamicToaster = dynamicImport(
-  () => import("@/shared-module/common/components/Notifications/ToasterNotifications"),
-)
 
 const Layout: React.FC<React.PropsWithChildren<LayoutProps>> = ({
   children,
@@ -86,7 +82,7 @@ const Layout: React.FC<React.PropsWithChildren<LayoutProps>> = ({
           </Centered>
         </main>
       </div>
-      <DynamicToaster />
+      <ToastRegion />
       <SessionVerificationDialog />
       <div
         className={css`

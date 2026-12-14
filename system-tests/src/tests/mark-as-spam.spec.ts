@@ -2,6 +2,7 @@ import type { BrowserContext } from "@playwright/test"
 import { expect, test } from "@playwright/test"
 
 import { selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { getExerciseTaskFrame } from "../utils/iframeLocators"
 
@@ -76,7 +77,7 @@ test("Mark answer as spam in peer review", async () => {
     await teacherPage.goto(
       "http://project-331.local/manage/courses/c47e1cfd-a2da-4fd1-aca8-f2b2d906c4c0",
     )
-    await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+    await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
     await teacherPage.getByRole("link", { name: "View answers requiring" }).click()
     await teacherPage.getByRole("heading", { name: "Answers requiring attention" }).click()
     await teacherPage.getByRole("button", { name: "Received reports 1" }).click()

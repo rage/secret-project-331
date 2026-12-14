@@ -10,6 +10,7 @@ import {
   openSeededAgentChangeset,
 } from "@/utils/agentChangesets"
 import { coursePageActionsMenu } from "@/utils/manageCoursePages"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 // Publishing uses up the seeded changeset, so a retry would fail at a later step
 // and hide the real failure.
@@ -20,7 +21,7 @@ test.describe("publishing", () => {
   test("teacher reviews and publishes changes that affect students", async ({ page }) => {
     await test.step("The Other tab shows the AI agent changes subtab", async () => {
       await page.goto(agentChangesetsCourseUrl("/other/references"))
-      await expect(page.getByRole("tab", { name: /AI agent changes/ })).toBeVisible()
+      await expect(routeTab(page, ROUTE_TABS.courseOther, /AI agent changes/)).toBeVisible()
     })
 
     await openSeededAgentChangeset(page)

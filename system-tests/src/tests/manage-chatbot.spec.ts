@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import accessibilityCheck from "@/utils/accessibilityCheck"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 test.describe("Chatbot settings testing", () => {
   test.use({
@@ -13,7 +14,7 @@ test.describe("Chatbot settings testing", () => {
     await page.goto(
       "http://project-331.local/manage/courses/c7753361-5b78-4307-aad6-f139ea3865d4/other",
     )
-    await page.getByRole("tab", { name: "Chatbots" }).click()
+    await routeTab(page, ROUTE_TABS.courseOther, "Chatbots").click()
     await page.getByText("Customize chatbot").waitFor()
   })
 

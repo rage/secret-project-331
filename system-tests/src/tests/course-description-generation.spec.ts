@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 test.use({
@@ -42,7 +43,7 @@ test.describe("Course metadata generation", () => {
       await page.getByRole("link", { name: "Manage course 'Introduction to codes'" }).click()
       await expect(page.getByText("You need to set the default")).toBeVisible()
       await expect(page.getByRole("button", { name: "Suggest metadata" })).toBeDisabled()
-      await page.getByRole("tab", { name: "Modules" }).click()
+      await routeTab(page, ROUTE_TABS.course, "Modules").click()
 
       await page
         .locator("form")
@@ -80,7 +81,7 @@ test.describe("Course metadata generation", () => {
       await page.getByRole("link", { name: "Manage course 'Introduction to codes'" }).click()
       await expect(page.getByText("You need to set the default")).toBeVisible()
       await expect(page.getByRole("button", { name: "Suggest metadata" })).toBeDisabled()
-      await page.getByRole("tab", { name: "Modules" }).click()
+      await routeTab(page, ROUTE_TABS.course, "Modules").click()
 
       await page
         .locator("form")
@@ -113,7 +114,7 @@ test.describe("Course metadata generation", () => {
         await page.getByRole("button", { name: "Save changes" }).click()
       })
 
-      await page.getByRole("tab", { name: "Overview" }).click()
+      await routeTab(page, ROUTE_TABS.course, "Overview").click()
 
       await page.getByRole("button", { name: "Suggest metadata" }).click()
       await waitForSpinnersToDisappear(page)

@@ -19,13 +19,13 @@ type OpenReason = (typeof OPEN_REASON)[keyof typeof OPEN_REASON]
 let closeOpenToggletip: (() => void) | null = null
 
 const contentCss = css`
-  z-index: var(--layer-popover, 30);
-  background: var(--color-white, #fff);
-  color: var(--color-gray-700);
-  border: 1px solid var(--color-gray-400);
-  border-radius: 8px;
+  z-index: var(--layer-overlay);
+  background: var(--surface-raised);
+  color: var(--text-default);
+  border: 1px solid var(--border-indicator);
+  border-radius: var(--radius-3);
   padding: var(--space-3) var(--space-4);
-  box-shadow: 0 8px 24px rgb(10 15 23 / 25%);
+  box-shadow: var(--elevation-3);
   font-size: var(--font-size-1);
   line-height: 1.4;
   text-align: start;
@@ -52,11 +52,53 @@ const triggerContentCss = css`
   align-items: center;
 `
 
-export interface ToggletipProps {
-  /** Accessible name of the trigger button. */
-  "aria-label": string
-  /** What the trigger shows, such as "?" or an icon; hidden from assistive technology. */
-  trigger: React.ReactNode
+const anchorCss = css`
+  position: relative;
+  display: inline-block;
+`
+
+const PLACED_MAX_WIDTH_PX = 380
+
+const placedContentCss = css`
+  position: absolute;
+  inset-block-start: calc(100% + var(--space-2));
+  width: max-content;
+  max-width: min(${PLACED_MAX_WIDTH_PX}px, calc(100vw - 2 * var(--space-4)));
+`
+
+/** Which edge of the trigger the content lines up with, under it. */
+export type ToggletipPlacement = "below-start" | "below-end"
+
+const PLACEMENT_CSS: Record<ToggletipPlacement, string> = {
+  "below-start": css`
+    inset-inline-start: 0;
+  `,
+  "below-end": css`
+    inset-inline-end: 0;
+  `,
+}
+
+type ToggletipTrigger =
+  | {
+      /** An icon button, the default. */
+      triggerVariant?: "icon"
+      /** Accessible name of the trigger button. */
+      "aria-label": string
+      /** What the trigger shows, such as "?" or an icon; hidden from assistive technology. */
+      trigger: React.ReactNode
+      triggerIcon?: never
+    }
+  | {
+      /** A link-styled button whose visible text is its accessible name. */
+      triggerVariant: "text"
+      "aria-label"?: never
+      /** The trigger's text, such as "How to read this". */
+      trigger: React.ReactNode
+      /** Decorative icon before the text. */
+      triggerIcon?: React.ReactNode
+    }
+
+interface ToggletipOwnProps {
   /** The explanation, rendered right after the trigger and hidden while closed. */
   children: React.ReactNode
   /**
@@ -69,10 +111,17 @@ export interface ToggletipProps {
    * still reaches screen readers on focus.
    */
   opensOnFocus?: boolean
+  /**
+   * Places the content under the trigger, at most 380 px wide. Without it the content is
+   * unpositioned and `contentClassName` must place it.
+   */
+  placement?: ToggletipPlacement
   triggerClassName?: string
-  /** Positions the content; its nearest positioned ancestor is the consumer's to choose. */
+  /** Without `placement`, positions the content against an ancestor of the caller's choice. */
   contentClassName?: string
 }
+
+export type ToggletipProps = ToggletipTrigger & ToggletipOwnProps
 
 /**
  * A button that shows a short explanation on hover, press and, by default, keyboard focus: a
@@ -83,12 +132,16 @@ export interface ToggletipProps {
 export const Toggletip: React.FC<ToggletipProps> = ({
   "aria-label": ariaLabel,
   trigger,
+  triggerVariant = "icon",
+  triggerIcon,
   children,
   describedBy,
   opensOnFocus = true,
+  placement,
   triggerClassName,
   contentClassName,
 }) => {
+  const isTextTrigger = triggerVariant === "text"
   const contentId = useId()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -200,15 +253,22 @@ export const Toggletip: React.FC<ToggletipProps> = ({
     isPointerFocusRef.current = true
   }
 
-  return (
+  const parts = (
     <>
       <Button
         ref={triggerRef}
-        variant="icon"
+        variant={isTextTrigger ? "link" : "icon"}
         size="small"
-        aria-label={ariaLabel}
+        {...includeIf(!isTextTrigger, { "aria-label": ariaLabel })}
+        {...includeIf(isTextTrigger && triggerIcon, {
+          icon: (
+            <span aria-hidden="true" className={triggerContentCss}>
+              {triggerIcon}
+            </span>
+          ),
+        })}
         {...includeIf(describedBy !== null, { "aria-describedby": describedBy ?? contentId })}
-        className={cx(triggerCss, triggerClassName)}
+        className={cx(!isTextTrigger && triggerCss, triggerClassName)}
         onPress={(event) => {
           // Hover and focus opened it only provisionally, so the press pins it instead of closing it.
           const pins =
@@ -245,9 +305,13 @@ export const Toggletip: React.FC<ToggletipProps> = ({
           } as ButtonDomProps
         }
       >
-        <span aria-hidden="true" className={triggerContentCss}>
-          {trigger}
-        </span>
+        {isTextTrigger ? (
+          trigger
+        ) : (
+          <span aria-hidden="true" className={triggerContentCss}>
+            {trigger}
+          </span>
+        )}
       </Button>
       <div
         {...contentHoverProps}
@@ -256,10 +320,17 @@ export const Toggletip: React.FC<ToggletipProps> = ({
         hidden={!state.isOpen}
         // It repeats the trigger's name, which a screen reader has just read.
         aria-hidden={describedBy === null ? true : undefined}
-        className={cx(contentCss, contentClassName)}
+        className={cx(
+          contentCss,
+          placement !== undefined && placedContentCss,
+          placement !== undefined && PLACEMENT_CSS[placement],
+          contentClassName,
+        )}
       >
         {children}
       </div>
     </>
   )
+
+  return placement === undefined ? parts : <span className={anchorCss}>{parts}</span>
 }

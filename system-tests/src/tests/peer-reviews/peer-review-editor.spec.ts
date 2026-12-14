@@ -5,6 +5,7 @@ import { Checkbox } from "@/utils/components/Checkbox"
 import { Select } from "@/utils/components/Select"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import expectScreenshotsToMatchSnapshots from "../../utils/screenshot"
 import waitForSpinnersToDisappear from "../../utils/waitForSpinnersToDisappear"
@@ -20,7 +21,7 @@ async function openPeerReviewConfig(page: Page) {
 
   await page.locator("[aria-label=\"Manage course \\'Introduction to everything\\'\"] svg").click()
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
 
   await page
     .getByRole("row", { name: "Page One /chapter-1/page-1" })

@@ -9,6 +9,7 @@ import { getImgByURLPrefixAndSuffix } from "@/utils/imageLocators"
 import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 test.use({
@@ -24,7 +25,7 @@ test("course export", async ({ page }) => {
     )
 
     await page.getByLabel("Manage course 'Change path'").click()
-    await page.getByRole("tab", { name: "Pages" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Pages").click()
     await waitForSpinnersToDisappear(page)
     await openCoursePageInEditor(page, "Page 4", { chapterNumber: 1 })
     await page.getByLabel("Add block").click()

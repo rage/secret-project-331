@@ -9,6 +9,7 @@ import {
 } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
 import expectUrlPathWithRandomUuid from "../utils/expect"
@@ -40,7 +41,7 @@ test("Creating a course an returning an exercise works", async ({ page }) => {
     .getByRole("link", { name: "Manage course 'Introduction to System Level Testing'" })
     .click()
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
 
   await createCourseChapter(page, "The Levels of Testing")
   await createCourseChapter(page, "Unit testing")

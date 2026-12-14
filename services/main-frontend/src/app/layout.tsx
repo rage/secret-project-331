@@ -11,18 +11,13 @@ import { AriaRouterProvider } from "@/components/providers/AriaRouterProvider"
 import { installGlobalErrorReporting } from "@/shared-module/common/errors/installGlobalErrorReporting"
 import { getDir } from "@/shared-module/common/hooks/useLanguage"
 import { OUTDATED_BROWSER_WARNING_SCRIPT } from "@/shared-module/common/utils/constants"
-import dynamicImport from "@/shared-module/common/utils/dynamicImport"
 import generateWebVitalsReporter from "@/shared-module/common/utils/generateWebVitalsReporter"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { LoadingRegion } from "@/shared-module/components"
+import { LoadingRegion, ToastRegion } from "@/shared-module/components"
 
 import "react-medium-image-zoom/dist/styles.css"
 
 const SERVICE_NAME = "main-frontend"
-
-const DynamicToaster = dynamicImport<Record<string, never>>(
-  () => import("@/shared-module/common/components/Notifications/ToasterNotifications"),
-)
 
 const RootLayout = ({
   children,
@@ -46,7 +41,7 @@ const RootLayout = ({
         <AriaRouterProvider>
           <Suspense fallback={<LoadingRegion />}>
             <ClientLayoutWrapper>{children}</ClientLayoutWrapper>
-            <DynamicToaster />
+            <ToastRegion />
           </Suspense>
         </AriaRouterProvider>
       </body>

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import { createCourseLanguageVersion } from "@/utils/flows/newCourse.flow"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 import { ChapterSelector } from "../utils/components/ChapterSelector"
@@ -24,7 +25,7 @@ test("Creating a new language version works", async ({ page, headless }, testInf
     "http://project-331.local/manage/courses/639f4d25-9376-49b5-bcca-7cba18c38565/overview",
   )
 
-  await page.getByRole("tab", { name: "Language versions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Language versions").click()
 
   await createCourseLanguageVersion(page, "Introduction to localizing", {
     name: "Johdatus lokalisointiin",
@@ -78,7 +79,7 @@ test("creator of the language version has permissions to the new version", async
   await expect(page).toHaveURL("http://project-331.local/org/uh-cs")
   await waitForSpinnersToDisappear(page)
   await page.locator("[aria-label=\"Manage course 'Johdatus lokalisointiin'\"] svg").click()
-  await page.getByRole("tab", { name: "Permissions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Permissions").click()
   await page.getByText("language.teacher@example.com").waitFor()
 })
 
@@ -88,7 +89,7 @@ test("creator of new language version can grant permissions to same users as the
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Computer Science")
   await page.getByRole("link", { name: "Manage course 'Introduction to localizing'" }).click()
-  await page.getByRole("tab", { name: "Permissions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Permissions").click()
   //add new permission to assistant
   await page.getByLabel("Email", { exact: true }).fill("assistant@example.com")
   await waitForSuccessNotification(
@@ -100,7 +101,7 @@ test("creator of new language version can grant permissions to same users as the
   )
 
   //make new language version
-  await page.getByRole("tab", { name: "Language versions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Language versions").click()
   await createCourseLanguageVersion(page, "Introduction to localizing", {
     name: "Intro to localizing with permissions",
     language: "Swedish",
@@ -110,7 +111,7 @@ test("creator of new language version can grant permissions to same users as the
   })
   //go to created language version and check permissions
   await page.getByRole("link", { name: "Intro to localizing with permissions" }).click()
-  await page.getByRole("tab", { name: "Permissions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Permissions").click()
   await page.getByText("language.teacher@example.com").waitFor()
   await page.getByText("assistant@example.com").waitFor()
 })

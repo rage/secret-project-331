@@ -6,6 +6,7 @@ import { Checkbox } from "@/utils/components/Checkbox"
 import { Select } from "@/utils/components/Select"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 import {
@@ -36,7 +37,7 @@ test.describe("An exercise that has self review but no peer review works", () =>
         "University of Helsinki, Department of Mathematics and Statistics",
       )
       await teacherPage.getByLabel("Manage course 'Self review'").click()
-      await teacherPage.getByRole("tab", { name: "Pages" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Pages").click()
       await teacherPage
         .getByRole("row", { name: "Multiple choice with feedback" })
         .getByRole("link", { name: "Edit page" })
@@ -93,7 +94,7 @@ test.describe("An exercise that has self review but no peer review works", () =>
       await teacherPage.goto(
         "http://project-331.local/manage/courses/3cbaac48-59c4-4e31-9d7e-1f51c017390d/pages",
       )
-      await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
       await teacherPage.getByRole("link", { name: "View answers requiring" }).click()
       await teacherPage.getByRole("slider").fill("0.7")
       await waitForSuccessNotification(teacherPage, async () => {

@@ -19,8 +19,10 @@ import {
   useCanViewCreditRegistrations,
   useCourseHasStudyRegistryModules,
 } from "@/components/credit-registration/teacherCreditRegistrations"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import useCourseBreadcrumbInfoQuery from "@/hooks/useCourseBreadcrumbInfoQuery"
 import useCourseInstancesQuery from "@/hooks/useCourseInstancesQuery"
@@ -277,7 +279,11 @@ function StudentsLayoutContent({ children }: { children: React.ReactNode }) {
               entityName={courseBreadcrumbInfo.data?.course_name}
               order={20}
             />
-            <RouteTabList tabs={tabs} className={styles.tabListCss} />
+            <RouteTabList
+              aria-label={t("label-students")}
+              tabs={tabs}
+              className={styles.tabListCss}
+            />
           </div>
           <div className={styles.controlsRow}>
             <form

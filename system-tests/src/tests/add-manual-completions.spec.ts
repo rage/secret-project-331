@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { DateField } from "@/utils/components/DateField"
 import { Select } from "@/utils/components/Select"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 test.use({
   storageState: "src/states/teacher@example.com.json",
@@ -13,7 +14,7 @@ test("Teacher can manually add completions with validations", async ({ page }) =
     await page.goto(
       "http://project-331.local/manage/courses/86cbc198-601c-42f4-8e0f-3e6cce49bbfc/overview",
     )
-    await page.getByRole("tab", { name: "Course instances" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Course instances").click()
     await page
       .getByTestId("course-instance-card")
       .filter({ hasText: "Non-default instance" })

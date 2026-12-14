@@ -9,6 +9,7 @@ import {
 } from "@/utils/iframeLocators"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 
@@ -63,7 +64,7 @@ test.describe("Peer review followed by self review works", () => {
         "University of Helsinki, Department of Mathematics and Statistics",
       )
       await teacherPage.getByLabel("Manage course 'Self review'").click()
-      await teacherPage.getByRole("tab", { name: "Pages" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Pages").click()
       await teacherPage
         .getByRole("row", { name: "The timeline /chapter-1/the-" })
         .getByRole("link", { name: "Edit page" })

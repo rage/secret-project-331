@@ -15,6 +15,13 @@ if (!i18next.isInitialized) {
       en: {
         translation: {
           "button.loading": "Loading",
+          close: "Close",
+          "editable-section.cancel": "Cancel",
+          "editable-section.edit": "Edit",
+          "editable-section.save": "Save",
+          "editable-section.saved": "Saved",
+          "errorNotice.retry": "Retry",
+          "toast.notifications": "Notifications",
           "checkbox.setField": "Set {{fieldName}}",
           "comboBox.toggleOptions": "Toggle options",
           "fileField.chooseFile": "Choose file",

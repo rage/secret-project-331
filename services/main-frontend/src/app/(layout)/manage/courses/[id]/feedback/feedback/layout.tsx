@@ -4,8 +4,10 @@ import { useParams } from "next/navigation"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import createFeedbackEditProposalCountsHook from "@/hooks/count/useFeedbackEditProposalCounts"
 import useCourseBreadcrumbInfoQuery from "@/hooks/useCourseBreadcrumbInfoQuery"
@@ -46,7 +48,7 @@ function FeedbackFeedbackLayout({ children }: { children: React.ReactNode }) {
         entityName={courseBreadcrumbInfo.data?.course_name}
         order={21}
       />
-      <RouteTabList tabs={tabs} />
+      <RouteTabList aria-label={t("link-feedback")} tabs={tabs} />
       {children}
     </>
   )

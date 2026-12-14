@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 import { Checkbox } from "@/utils/components/Checkbox"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
 
@@ -17,7 +18,7 @@ test("Limited tries work", async ({ page }) => {
 
   await page.locator("[aria-label=\"Manage\\ course\\ \\'Limited\\ tries\\'\"] svg").click()
 
-  await page.locator('a[role="tab"]:has-text("Pages")').click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/9da60c66-9517-46e4-b351-07d0f7aa6cd4/pages",
   )

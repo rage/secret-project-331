@@ -3,6 +3,7 @@ import { test } from "@playwright/test"
 import { createCoursePage, openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
@@ -23,7 +24,7 @@ test("Custom iframe blocks work", async ({ page, headless }, testInfo) => {
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Computer Science")
   await page.getByRole("link", { name: "Manage course 'Permission management'" }).click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await createCoursePage(page, { chapterNumber: 1 }, "Iframe Page")
   await openCoursePageInEditor(page, "Iframe Page", { chapterNumber: 1 })

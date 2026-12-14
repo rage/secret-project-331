@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test"
 
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
+
 const COURSE_ID = "51ce5ea4-2587-407e-bea9-421309f77f69"
 const STUDENTS_URL = `http://project-331.local/manage/courses/${COURSE_ID}/students`
 
@@ -28,17 +30,17 @@ test.describe("Manage course students tab", () => {
     await expect(page.getByText("user_1@example.com")).toBeVisible()
 
     // Completions subtab renders its (sticky) table header.
-    await page.getByRole("tab", { name: "Completions" }).click()
+    await routeTab(page, ROUTE_TABS.courseStudents, "Completions").click()
     await expect(page).toHaveURL(/\/students\/completions/)
     await expect(page.getByRole("columnheader", { name: "Student" })).toBeVisible()
 
     // Progress subtab renders its grouped header.
-    await page.getByRole("tab", { name: "Progress" }).click()
+    await routeTab(page, ROUTE_TABS.courseStudents, "Progress").click()
     await expect(page).toHaveURL(/\/students\/progress/)
     await expect(page.getByRole("columnheader", { name: "Total" })).toBeVisible()
 
     // Certificates subtab renders its table header.
-    await page.getByRole("tab", { name: "Certificates" }).click()
+    await routeTab(page, ROUTE_TABS.courseStudents, "Certificates").click()
     await expect(page).toHaveURL(/\/students\/certificates/)
     // Not exact: each column header also contains its resize handle's accessible name.
     await expect(page.getByRole("columnheader", { name: "Certificate" }).first()).toBeVisible()

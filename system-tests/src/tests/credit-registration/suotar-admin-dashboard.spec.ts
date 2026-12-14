@@ -33,6 +33,7 @@ import {
 } from "@/utils/mockSuotar"
 import { ADMIN_STORAGE_STATE, expect, testThatCanFail as test } from "@/utils/nonBlockingTest"
 import { escapeForRegExp } from "@/utils/regex"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import {
   CREDIT_REGISTRATION_PHASES,
   makeRosterListingsDue,
@@ -97,7 +98,7 @@ test("Every tab renders, and the phases report heartbeats", async ({ page }) => 
   )
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible()
   for (const name of TAB_NAMES) {
-    await expect(page.getByRole("tab", { name })).toBeVisible()
+    await expect(routeTab(page, ROUTE_TABS.creditRegistration, name)).toBeVisible()
   }
   await expect(page.getByRole("list", { name: "What needs attention" })).toBeVisible()
   await expect(
@@ -117,16 +118,16 @@ test("Every tab renders, and the phases report heartbeats", async ({ page }) => 
     }
   })
 
-  await page.getByRole("tab", { name: "Registrations" }).click()
+  await routeTab(page, ROUTE_TABS.creditRegistration, "Registrations").click()
   await expect(page.getByRole("table", { name: "Registrations" })).toBeVisible()
   await expect(page.getByRole("columnheader", { name: "Status", exact: true })).toBeVisible()
 
-  await page.getByRole("tab", { name: "Courses" }).click()
+  await routeTab(page, ROUTE_TABS.creditRegistration, "Courses").click()
   await expect(
     page.getByRole("heading", { name: "Modules with credit registration on" }),
   ).toBeVisible()
 
-  await page.getByRole("tab", { name: "Linking" }).click()
+  await routeTab(page, ROUTE_TABS.creditRegistration, "Linking").click()
   await expect(page.getByRole("heading", { name: "Recent links" })).toBeVisible()
   await expect(page.getByRole("heading", { name: "Enrolment lists per course code" })).toBeVisible()
 })

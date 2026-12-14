@@ -3,7 +3,7 @@
 import { css } from "@emotion/css"
 import { useQueryClient } from "@tanstack/react-query"
 import { Pencil } from "@vectopus/atlas-icons-react"
-import React, { useMemo, useState } from "react"
+import React, { useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
@@ -14,25 +14,65 @@ import { refetchUserDetailsForUser } from "@/hooks/useUserDetailsForUserQuery"
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import countries from "@/shared-module/common/locales/en/countries.json"
-import { baseTheme } from "@/shared-module/common/styles"
-import { respondToOrLarger } from "@/shared-module/common/styles/respond"
-import { Button, Checkbox, ComboBox, TextField, useToggleFocus } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
+import { atLeast, Checkbox, ComboBox, EditableSection, TextField } from "@/shared-module/components"
 
 const dtCss = css`
-  font-size: 0.75rem;
+  font-size: var(--font-size-0);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: ${baseTheme.colors.gray[500]};
-  margin-bottom: 0.375rem;
+  color: var(--text-muted);
+  margin-bottom: var(--space-2);
 `
 
 const ddCss = css`
-  font-size: 0.9375rem;
-  color: ${baseTheme.colors.gray[700]};
+  font-size: var(--font-size-2);
+  color: var(--text-default);
   font-weight: 500;
   margin: 0;
+`
+
+const valueGridCss = css`
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+
+  ${atLeast("md")} {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4) var(--space-5);
+  }
+`
+
+const fullRowCss = css`
+  ${atLeast("md")} {
+    grid-column: span 2;
+  }
+`
+
+const consentCss = css`
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border-divider);
+`
+
+const consentTextCss = css`
+  margin: 0 0 var(--space-3-5);
+  color: var(--color-gray-600);
+  font-size: var(--font-size-1);
+  line-height: 1.5;
+`
+
+const plainListCss = css`
+  margin: 0;
+`
+
+const fieldGridCss = css`
+  display: grid;
+  gap: var(--space-4);
+
+  ${atLeast("md")} {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-4-5);
+  }
 `
 
 const isEmailTakenError = (error: unknown) =>
@@ -64,8 +104,6 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
   const { t } = useTranslation()
   const { t: tCountries } = useTranslation("countries")
   const queryClient = useQueryClient()
-  const [isEditing, setIsEditing] = useState(false)
-
   const { handleSubmit, control, reset, setFocus, setError } = useForm<SelectUserInfoFormFields>({
     // oxlint-disable-next-line i18next/no-literal-string
     mode: "onChange",
@@ -77,9 +115,6 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
       emailCommunicationConsent: emailCommunicationConsent,
     },
   })
-
-  // oxlint-disable-next-line i18next/no-literal-string
-  const editButtonRef = useToggleFocus(isEditing, () => setFocus("email"))
 
   const countriesOptions = useMemo(
     () =>
@@ -110,20 +145,10 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
         },
       })
     },
+    // The section shows the "Saved" toast and a failed save inline.
+    { notify: false },
     {
-      method: "POST",
-      notify: true,
-      isErrorHandledByCaller: isEmailTakenError,
-    },
-    {
-      onError: (error) => {
-        if (isEmailTakenError(error)) {
-          // oxlint-disable-next-line i18next/no-literal-string
-          setError("email", { type: "server", message: t("email-already-used-by-another-account") })
-        }
-      },
       onSuccess: async () => {
-        setIsEditing(false)
         await refetchUserDetailsForUser(queryClient)
         // Backend clears email_verified_at on an address change, so the card needs a refetch.
         await refetchEmailVerificationStatusForUser(queryClient)
@@ -139,7 +164,23 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
       country: country,
       emailCommunicationConsent: emailCommunicationConsent,
     })
-    setIsEditing(false)
+  }
+
+  const save = async (): Promise<boolean> => {
+    let isSaved = false
+    await handleSubmit(async (values) => {
+      try {
+        await postUserCountryMutation.mutateAsync(values)
+        isSaved = true
+      } catch (error) {
+        if (!isEmailTakenError(error)) {
+          throw error
+        }
+        // oxlint-disable-next-line i18next/no-literal-string
+        setError("email", { type: "server", message: t("email-already-used-by-another-account") })
+      }
+    })()
+    return isSaved
   }
 
   const selectedCountryLabel = useMemo(() => {
@@ -149,147 +190,10 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
     return tCountries(country as keyof typeof countries)
   }, [country, tCountries])
 
-  if (!isEditing) {
-    return (
-      <div data-testid="personal-information-section" className={settingsCardCss}>
-        <div
-          className={css`
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1.25rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-          `}
-        >
-          <h2
-            className={css`
-              font-size: 1.0625rem;
-              font-weight: 600;
-              color: ${baseTheme.colors.gray[700]};
-              margin: 0;
-            `}
-          >
-            {t("user-settings-personal-info")}
-          </h2>
-          <Button
-            ref={editButtonRef}
-            data-testid="edit-profile-button"
-            variant="tertiary"
-            size="small"
-            icon={<Pencil size={14} />}
-            onClick={() => setIsEditing(true)}
-          >
-            {t("user-settings-edit-profile")}
-          </Button>
-        </div>
-
-        <dl
-          className={css`
-            display: grid;
-            gap: 1.25rem;
-            margin: 0;
-            ${respondToOrLarger.md} {
-              grid-template-columns: repeat(2, 1fr);
-              gap: 1.25rem 2rem;
-            }
-          `}
-        >
-          <div
-            className={css`
-              ${respondToOrLarger.md} {
-                grid-column: span 2;
-              }
-            `}
-          >
-            <dt className={dtCss}>{t("email")}</dt>
-            <dd data-testid="personal-info-email-value" className={ddCss}>
-              {email || "-"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className={dtCss}>{t("first-name")}</dt>
-            <dd data-testid="personal-info-first-name-value" className={ddCss}>
-              {firstName || "-"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className={dtCss}>{t("last-name")}</dt>
-            <dd data-testid="personal-info-last-name-value" className={ddCss}>
-              {lastName || "-"}
-            </dd>
-          </div>
-
-          <div>
-            <dt className={dtCss}>{t("enter-country-question")}</dt>
-            <dd data-testid="personal-info-country-value" className={ddCss}>
-              {selectedCountryLabel || "-"}
-            </dd>
-          </div>
-        </dl>
-
-        <div
-          className={css`
-            margin-top: 1.25rem;
-            padding-top: 1.25rem;
-            border-top: 1px solid ${baseTheme.colors.gray[100]};
-          `}
-        >
-          <p
-            className={css`
-              font-size: 0.875rem;
-              line-height: 1.5;
-              color: ${baseTheme.colors.gray[600]};
-              margin: 0 0 0.75rem 0;
-            `}
-          >
-            {t("email-communication-consent-checkbox-text")}
-          </p>
-          <dl
-            className={css`
-              margin: 0;
-            `}
-          >
-            <dt className={dtCss}>{t("status")}</dt>
-            <dd data-testid="personal-info-email-consent-value" className={ddCss}>
-              {emailCommunicationConsent ? t("yes") : t("no")}
-            </dd>
-          </dl>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className={settingsCardCss}>
-      <h2
-        className={css`
-          font-size: 1.0625rem;
-          font-weight: 600;
-          color: ${baseTheme.colors.gray[700]};
-          display: flex;
-          align-items: center;
-          min-height: 2rem;
-          margin: 0 0 1.25rem 0;
-          padding-bottom: 1rem;
-          border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-        `}
-      >
-        {t("user-settings-personal-info")}
-      </h2>
-      <form noValidate onSubmit={handleSubmit((data) => postUserCountryMutation.mutate(data))}>
-        <div
-          className={css`
-            display: grid;
-            gap: 1rem;
-            ${respondToOrLarger.md} {
-              grid-template-columns: repeat(2, 1fr);
-              gap: 1.5rem;
-            }
-          `}
-        >
+  const fields = (
+    <>
+      <div className={fieldGridCss}>
+        <div className={fullRowCss}>
           <TextField
             name="email"
             control={control}
@@ -306,90 +210,105 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
               },
             }}
           />
-
-          <div></div>
-
-          <TextField
-            name="first_name"
-            control={control}
-            label={t("first-name")}
-            autoComplete="given-name"
-            placeholder={t("enter-first-name")}
-            isRequired
-            rules={{ required: t("required-field") }}
-          />
-
-          <TextField
-            name="last_name"
-            control={control}
-            label={t("last-name")}
-            autoComplete="family-name"
-            placeholder={t("enter-last-name")}
-            isRequired
-            rules={{ required: t("required-field") }}
-          />
-
-          <ComboBox
-            name="country"
-            autoComplete="country-name"
-            control={control}
-            label={t("enter-country-question")}
-            items={countriesOptions}
-            getItemKey={(item) => item.value}
-            getItemTextValue={(item) => item.label}
-            isRequired
-            rules={{ required: t("required-field") }}
-            placeholder={t("label-select-country")}
-          >
-            {(item) => item.label}
-          </ComboBox>
         </div>
 
-        <div
-          className={css`
-            margin-top: 1rem;
-          `}
+        <TextField
+          name="first_name"
+          control={control}
+          label={t("first-name")}
+          autoComplete="given-name"
+          placeholder={t("enter-first-name")}
+          isRequired
+          rules={{ required: t("required-field") }}
+        />
+
+        <TextField
+          name="last_name"
+          control={control}
+          label={t("last-name")}
+          autoComplete="family-name"
+          placeholder={t("enter-last-name")}
+          isRequired
+          rules={{ required: t("required-field") }}
+        />
+
+        <ComboBox
+          name="country"
+          autoComplete="country-name"
+          control={control}
+          label={t("enter-country-question")}
+          items={countriesOptions}
+          getItemKey={(item) => item.value}
+          getItemTextValue={(item) => item.label}
+          isRequired
+          rules={{ required: t("required-field") }}
+          placeholder={t("label-select-country")}
         >
-          <Checkbox
-            className={css`
-              padding-top: 8px;
-            `}
-            name="emailCommunicationConsent"
-            control={control}
-            label={t("email-communication-consent-checkbox-text")}
-          />
+          {(item) => item.label}
+        </ComboBox>
+      </div>
+
+      <Checkbox
+        name="emailCommunicationConsent"
+        control={control}
+        label={t("email-communication-consent-checkbox-text")}
+      />
+    </>
+  )
+
+  return (
+    <EditableSection
+      title={t("user-settings-personal-info")}
+      editLabel={t("user-settings-edit-profile")}
+      editIcon={<Pencil size={14} />}
+      form={fields}
+      onSave={save}
+      onCancel={handleCancel}
+      // oxlint-disable-next-line i18next/no-literal-string
+      focusFirstField={() => setFocus("email")}
+      data-testid="personal-information-section"
+      data-testid-edit="edit-profile-button"
+    >
+      <dl className={valueGridCss}>
+        <div className={fullRowCss}>
+          <dt className={dtCss}>{t("email")}</dt>
+          <dd data-testid="personal-info-email-value" className={ddCss}>
+            {email || "-"}
+          </dd>
         </div>
 
-        <div
-          className={css`
-            display: flex;
-            justify-content: flex-end;
-            gap: 0.75rem;
-            padding-top: 1.5rem;
-            margin-top: 1.5rem;
-            border-top: 1px solid ${baseTheme.colors.gray[100]};
-          `}
-        >
-          <Button
-            variant="secondary"
-            size="medium"
-            type="button"
-            onClick={handleCancel}
-            disabled={postUserCountryMutation.isPending}
-          >
-            {t("button-text-cancel")}
-          </Button>
-          <Button
-            variant="primary"
-            size="medium"
-            type="submit"
-            disabled={postUserCountryMutation.isPending}
-          >
-            {t("button-text-save")}
-          </Button>
+        <div>
+          <dt className={dtCss}>{t("first-name")}</dt>
+          <dd data-testid="personal-info-first-name-value" className={ddCss}>
+            {firstName || "-"}
+          </dd>
         </div>
-      </form>
-    </div>
+
+        <div>
+          <dt className={dtCss}>{t("last-name")}</dt>
+          <dd data-testid="personal-info-last-name-value" className={ddCss}>
+            {lastName || "-"}
+          </dd>
+        </div>
+
+        <div>
+          <dt className={dtCss}>{t("enter-country-question")}</dt>
+          <dd data-testid="personal-info-country-value" className={ddCss}>
+            {selectedCountryLabel || "-"}
+          </dd>
+        </div>
+      </dl>
+
+      <div className={consentCss}>
+        <p className={consentTextCss}>{t("email-communication-consent-checkbox-text")}</p>
+        <dl className={plainListCss}>
+          <dt className={dtCss}>{t("status")}</dt>
+          <dd data-testid="personal-info-email-consent-value" className={ddCss}>
+            {emailCommunicationConsent ? t("yes") : t("no")}
+          </dd>
+        </dl>
+      </div>
+    </EditableSection>
   )
 }
 

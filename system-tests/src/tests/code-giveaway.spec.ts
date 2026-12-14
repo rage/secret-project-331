@@ -3,6 +3,7 @@ import { test } from "@playwright/test"
 import { Select } from "@/utils/components/Select"
 import { selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import { selectTab } from "@/utils/selectTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
@@ -16,7 +17,7 @@ test("Code giveaways work", async ({ page }) => {
   await page.goto("http://project-331.local/")
   await page.getByLabel("Manage course 'Giveaway'").click()
   await selectTab(page, "Other")
-  await page.getByRole("tab", { name: "Code giveaways" }).click()
+  await routeTab(page, ROUTE_TABS.courseOther, "Code giveaways").click()
   await page.getByRole("button", { name: "New", exact: true }).click()
   await page.getByLabel("Name", { exact: true }).fill("Best code giveaway of this generation")
   await waitForSuccessNotification(page, async () => {

@@ -6,8 +6,10 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import createFeedbackEditProposalCountsHook from "@/hooks/count/useFeedbackEditProposalCounts"
 import useCourseBreadcrumbInfoQuery from "@/hooks/useCourseBreadcrumbInfoQuery"
@@ -78,7 +80,7 @@ export default function FeedbackLayout({ children }: { children: React.ReactNode
         entityName={courseBreadcrumbInfo.data?.course_name}
         order={20}
       />
-      <RouteTabList tabs={tabs} />
+      <RouteTabList aria-label={t("title-feedback-change-requests")} tabs={tabs} />
       {children}
     </>
   )

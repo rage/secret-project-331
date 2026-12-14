@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test"
 import accessibilityCheck, { NO_H1 } from "@/utils/accessibilityCheck"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import { selectTab } from "@/utils/selectTab"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
@@ -20,7 +21,7 @@ test("material reference tests", async ({ page, headless }, testInfo) => {
 
   await page.locator("[aria-label=\"Manage course \\'Material references course\\'\"] svg").click()
   await selectTab(page, "Other")
-  await page.getByRole("tab", { name: "References" }).click()
+  await routeTab(page, ROUTE_TABS.courseOther, "References").click()
 
   await expectScreenshotsToMatchSnapshots({
     screenshotTarget: page,
@@ -106,7 +107,7 @@ test("material reference tests", async ({ page, headless }, testInfo) => {
     clearNotifications: true,
   })
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
 
   await page
     .getByRole("row", { name: "Page One /chapter-1/page-1" })

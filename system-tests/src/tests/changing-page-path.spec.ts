@@ -3,6 +3,7 @@ import { test } from "@playwright/test"
 import { coursePageActionsMenu, createCoursePage } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 test.use({
@@ -14,7 +15,7 @@ test("Chaning page path works and redirects correctly", async ({ page }) => {
 
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
   await page.getByLabel("Manage course 'Change Path'").click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await createCoursePage(page, { chapterNumber: 1 }, "page with wrong path")
   await page.getByRole("cell", { name: "/chapter-1/page-with-wrong-path" }).waitFor()

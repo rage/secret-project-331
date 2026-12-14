@@ -4,6 +4,7 @@ import { DateTimeLocalField } from "@/utils/components/DateTimeLocalField"
 import { chapterActionsMenu, openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
@@ -18,7 +19,7 @@ test("Teachers can preview chapters that are not open yet", async ({ page, brows
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
   await page.getByRole("link", { name: "Manage course 'Preview unopened chapters'" }).click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await chapterActionsMenu(page, 1).chooseItem("Edit")
   await new DateTimeLocalField(page, "chapter-opens-at-field").setValue("3200-04-17T19:13")

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import {
   getLocatorForNthExerciseServiceIframe,
@@ -90,7 +91,7 @@ test.describe("test ManualReviewEverything behavior", () => {
     await teacherPage.getByRole("link", { name: "Peer review Course", exact: true }).click()
     await teacherPage.goto("http://project-331.local/org/uh-cs")
     await teacherPage.getByRole("link", { name: "Manage course 'Peer review Course'" }).click()
-    await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+    await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
     await teacherPage
       .getByTestId("exercise-row")
       .filter({ hasText: "ManualReviewEverything" })

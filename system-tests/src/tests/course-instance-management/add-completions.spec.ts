@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { Select } from "@/utils/components/Select"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { downloadToString } from "../../utils/download"
 
@@ -20,7 +21,7 @@ test("Manually adding completions works", async ({ page }) => {
     "http://project-331.local/manage/courses/34f4e7b7-9f55-48a7-95d7-3fc3e89553b5/overview",
   )
 
-  await page.getByRole("tab", { name: "Course instances" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").click()
 
   await page
     .getByTestId("course-instance-card")

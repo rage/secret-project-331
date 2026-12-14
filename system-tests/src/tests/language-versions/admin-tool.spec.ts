@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { ComboBox } from "@/utils/components/ComboBox"
 import { ADMIN_SET, languageVersionsTabUrl, problemRow } from "@/utils/languageVersions"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import expectScreenshotsToMatchSnapshots from "@/utils/screenshot"
 
 // Owns the "admin" set; only reads it.
@@ -43,6 +44,6 @@ test("The admin tool opens the language versions of the course picked by name", 
   })
 
   await courses.getByRole("link", { name: ADMIN_SET.finnishName }).click()
-  await page.getByRole("tab", { name: "Language versions" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Language versions").click()
   await expect(page).toHaveURL(languageVersionsTabUrl(ADMIN_SET.finnishCourseId))
 })

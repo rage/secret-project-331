@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 
 import { DateTimeLocalField } from "@/utils/components/DateTimeLocalField"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { downloadToString } from "../../utils/download"
 import { showNextToastsInfinitely, showToastsNormally } from "../../utils/notificationUtils"
@@ -26,7 +27,7 @@ test("Managing course instances works", async ({ page }) => {
   )
 
   await page.getByText("For instructions on how to edit your course materials, view the").waitFor()
-  await page.getByRole("tab", { name: "Course instances" }).waitFor()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").waitFor()
 
   await page.getByText("Export submissions (exercise tasks) as CSV").waitFor()
   await page.getByText("Export submissions (exercise tasks) as CSV").scrollIntoViewIfNeeded()
@@ -55,7 +56,7 @@ test("Managing course instances works", async ({ page }) => {
   expect(usersCsvContents).toContain("3524d694-7fa8-4e73-aa1a-de9a20fd514b,")
   expect(usersCsvContents).toContain(",User4,User4,user_4@example.com")
 
-  await page.getByRole("tab", { name: "Course instances" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").click()
   await page.getByRole("heading", { name: "All course instances" }).waitFor()
   await page.getByRole("button", { name: "New" }).click()
 
@@ -121,7 +122,7 @@ test("Managing course instances works", async ({ page }) => {
 
   await page.getByText("Delete").click()
 
-  await page.getByRole("tab", { name: "Course instances" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").click()
 
   await page.getByRole("heading", { name: "All course instances" }).waitFor()
 })

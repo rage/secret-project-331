@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import accessibilityCheck from "../../utils/accessibilityCheck"
 
@@ -36,7 +37,7 @@ test("Course modules test", async ({ page }) => {
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/edaa1c52-15cd-458d-8ce2-1e4010641244/overview",
   )
-  await page.getByRole("tab", { name: "Modules" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Modules").click()
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/edaa1c52-15cd-458d-8ce2-1e4010641244/modules",
   )

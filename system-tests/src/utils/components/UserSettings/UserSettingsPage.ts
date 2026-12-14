@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test"
 import { expect } from "@playwright/test"
 
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
+
 import { AccountTab } from "./AccountTab"
 import { PermissionsTab } from "./PermissionsTab"
 
@@ -20,12 +22,12 @@ export class UserSettingsPage {
   }
 
   public async navigateToAccountTab(): Promise<void> {
-    await this.page.getByRole("tab", { name: "Account" }).click()
+    await routeTab(this.page, ROUTE_TABS.userSettings, "Account").click()
     await this.accountTab.waitForTab()
   }
 
   public async navigateToPermissionsTab(): Promise<void> {
-    await this.page.getByRole("tab", { name: "Permissions" }).click()
+    await routeTab(this.page, ROUTE_TABS.userSettings, "Permissions").click()
     await this.permissionsTab.waitForTab()
   }
 }

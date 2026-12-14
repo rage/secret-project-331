@@ -2,6 +2,7 @@
 
 import { act, fireEvent, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { axe, toHaveNoViolations } from "jest-axe"
 
 import { Toggletip } from "../src/components/Toggletip"
 import { renderUi } from "./testUtils"
@@ -26,6 +27,8 @@ const renderQuiet = () =>
       Opens at 4 points.
     </Toggletip>,
   )
+
+expect.extend(toHaveNoViolations)
 
 describe("Toggletip", () => {
   afterEach(() => {
@@ -183,5 +186,88 @@ describe("Toggletip", () => {
       jest.advanceTimersByTime(1000)
     })
     expect(trigger).toHaveAttribute("aria-expanded", "true")
+  })
+
+  test("a text trigger is named by its visible text", () => {
+    renderUi(
+      <Toggletip triggerVariant="text" trigger="How to read this" triggerIcon={<svg />}>
+        Green is what you have.
+      </Toggletip>,
+    )
+    const trigger = screen.getByRole("button", { name: "How to read this" })
+    expect(trigger).not.toHaveAttribute("aria-label")
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(trigger).toHaveAccessibleDescription("Green is what you have.")
+  })
+
+  test("a text trigger opens with Enter and Space and closes with Escape, keeping focus", async () => {
+    const user = userEvent.setup()
+    renderUi(
+      <Toggletip triggerVariant="text" trigger="How to read this" opensOnFocus={false}>
+        Green is what you have.
+      </Toggletip>,
+    )
+    const trigger = screen.getByRole("button", { name: "How to read this" })
+    await user.tab()
+    expect(trigger).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(screen.getByText("Green is what you have.")).toBeVisible()
+    await user.keyboard("{Escape}")
+    expect(screen.getByText("Green is what you have.")).not.toBeVisible()
+    expect(trigger).toHaveFocus()
+    await user.keyboard(" ")
+    expect(screen.getByText("Green is what you have.")).toBeVisible()
+  })
+
+  test("placement anchors the content under the trigger", () => {
+    renderUi(
+      <Toggletip aria-label="About points" trigger="?" placement="below-end">
+        7.5 of 12 points.
+      </Toggletip>,
+    )
+    const trigger = screen.getByRole("button", { name: "About points" })
+    const content = trigger.nextElementSibling
+    expect(content).toHaveStyle({ position: "absolute", insetInlineEnd: "0" })
+    // oxlint-disable-next-line testing-library/no-node-access
+    expect(trigger.parentElement).toHaveStyle({ position: "relative" })
+  })
+
+  test("without placement the content is left for the caller to position", () => {
+    renderUi(
+      <Toggletip aria-label="About points" trigger="?">
+        7.5 of 12 points.
+      </Toggletip>,
+    )
+    const content = screen.getByRole("button", { name: "About points" }).nextElementSibling
+    expect(content).not.toHaveStyle({ position: "absolute" })
+  })
+
+  test("draws its content with defined tokens", () => {
+    renderUi(
+      <Toggletip aria-label="About points" trigger="?">
+        7.5 of 12 points.
+      </Toggletip>,
+    )
+    const content = screen.getByRole("button", { name: "About points" }).nextElementSibling
+    expect(content).toHaveStyle({
+      zIndex: "var(--layer-overlay)",
+      background: "var(--surface-raised)",
+    })
+  })
+
+  test("has no axe violations with either trigger, open", async () => {
+    const user = userEvent.setup()
+    const { container } = renderUi(
+      <>
+        <Toggletip aria-label="About points" trigger="?">
+          7.5 of 12 points.
+        </Toggletip>
+        <Toggletip triggerVariant="text" trigger="How to read this" placement="below-start">
+          Green is what you have.
+        </Toggletip>
+      </>,
+    )
+    await user.click(screen.getByRole("button", { name: "How to read this" }))
+    expect(await axe(container)).toHaveNoViolations()
   })
 })

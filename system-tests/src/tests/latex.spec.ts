@@ -5,6 +5,7 @@ import { NO_H1 } from "@/utils/accessibilityCheck"
 import { createCourse } from "@/utils/flows/newCourse.flow"
 import { createCourseChapter, openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
 import expectUrlPathWithRandomUuid from "../utils/expect"
@@ -30,7 +31,7 @@ test("latex-block renders", async ({ page, headless }, testInfo) => {
   await page.locator("[aria-label=\"Manage course 'Latex course'\"] svg").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]")
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]/pages")
 
   await createCourseChapter(page, "first page")

@@ -5,9 +5,8 @@ import React from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import Collapsible from "@/components/Collapsible"
 import type { ManualCompletionPreview } from "@/generated/api/types.generated"
-import { Button, Checkbox, Infobox } from "@/shared-module/components"
+import { Button, Checkbox, Disclosure, Infobox } from "@/shared-module/components"
 
 import PreviewUserList from "./PreviewUserList"
 
@@ -43,7 +42,7 @@ const CompletionRegistrationPreview: React.FC<CompletionRegistrationPreviewProps
             margin: 1rem 0;
           `}
         >
-          <Collapsible
+          <Disclosure
             title={
               t("users-receiving-a-completion-for-the-first-time") +
               " (" +
@@ -52,14 +51,14 @@ const CompletionRegistrationPreview: React.FC<CompletionRegistrationPreviewProps
             }
           >
             <PreviewUserList users={manualCompletionPreview.first_time_completing_users} />
-          </Collapsible>
+          </Disclosure>
         </div>
         <div
           className={css`
             margin: 1rem 0;
           `}
         >
-          <Collapsible
+          <Disclosure
             title={
               t("users-that-will-be-enrolled-on-the-course-as-a-part-of-completion-registration") +
               " (" +
@@ -68,14 +67,14 @@ const CompletionRegistrationPreview: React.FC<CompletionRegistrationPreviewProps
             }
           >
             <PreviewUserList users={manualCompletionPreview.non_enrolled_users} />
-          </Collapsible>
+          </Disclosure>
         </div>
         <div
           className={css`
             margin: 1rem 0;
           `}
         >
-          <Collapsible
+          <Disclosure
             title={
               t("users-that-already-have-a-completion-and-are-about-to-get-a-duplicate-one") +
               " (" +
@@ -84,7 +83,7 @@ const CompletionRegistrationPreview: React.FC<CompletionRegistrationPreviewProps
             }
           >
             <PreviewUserList users={manualCompletionPreview.already_completed_users} />
-          </Collapsible>
+          </Disclosure>
         </div>
         <Checkbox
           name="skipDuplicateCompletions"

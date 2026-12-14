@@ -369,6 +369,10 @@ export function userSettingsStudentNumberRoute() {
   return "/user-settings/student-number"
 }
 
+export function userSettingsPermissionsRoute() {
+  return "/user-settings/permissions"
+}
+
 export function completionRegistrationRoute(courseModuleId: string) {
   return `/completion-registration/${courseModuleId}`
 }

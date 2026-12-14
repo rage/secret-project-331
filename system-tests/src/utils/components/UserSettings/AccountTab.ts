@@ -57,7 +57,7 @@ export class AccountTab {
       async () => {
         await this.page.getByRole("button", { name: "Save" }).click()
       },
-      "Success",
+      "Saved",
     )
 
     if (verifyUpdate) {

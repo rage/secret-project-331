@@ -6,9 +6,10 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
-import { RouteTabListProvider } from "@/components/Navigation/RouteTabList/RouteTabListContext"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import { getAgentChangesetCountsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import createFlaggedSuspectedCheaterCountHook, {
@@ -135,10 +136,10 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
   ])
 
   return (
-    <RouteTabListProvider tabs={tabs}>
+    <>
       <RouteTabPageTitle tabs={tabs} entityName={courseQuery.data?.name} order={20} />
-      <RouteTabList tabs={tabs} />
+      <RouteTabList aria-label={t("title-other")} tabs={tabs} />
       {children}
-    </RouteTabListProvider>
+    </>
   )
 }

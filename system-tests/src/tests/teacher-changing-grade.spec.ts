@@ -5,6 +5,7 @@ import { ChapterSelector } from "@/utils/components/ChapterSelector"
 import { selectCourseInstanceIfPrompted } from "@/utils/courseMaterialActions"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import { tableRowByCell } from "@/utils/tableRows"
 
 import { getExerciseTaskFrame } from "../utils/iframeLocators"
@@ -49,7 +50,7 @@ test.describe("test teacher changing grade behavior", () => {
     await test.step("teacher changes grade", async () => {
       await teacherPage.goto("http://project-331.local/org/uh-mathstat")
       await teacherPage.getByRole("link", { name: "Manage course 'Custom points'" }).click()
-      await teacherPage.getByRole("tab", { name: "Course instances" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Course instances").click()
       await teacherPage
         .getByTestId("course-instance-card")
         .filter({ has: teacherPage.getByRole("heading", { name: "Default", exact: true }) })

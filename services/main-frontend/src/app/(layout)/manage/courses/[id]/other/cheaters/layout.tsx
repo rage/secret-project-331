@@ -5,8 +5,10 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import { useCourseQuery } from "@/hooks/useCourseQuery"
 import {
@@ -66,7 +68,7 @@ export default function CheatersLayout({ children }: { children: React.ReactNode
     <>
       <CheatersThresholdConfig courseId={courseId} />
       <RouteTabPageTitle tabs={tabs} entityName={courseQuery.data?.name} order={21} />
-      <RouteTabList tabs={tabs} />
+      <RouteTabList aria-label={t("link-cheaters")} tabs={tabs} />
       {children}
     </>
   )

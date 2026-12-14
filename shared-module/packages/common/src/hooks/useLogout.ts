@@ -2,7 +2,8 @@
 
 import { useQueryClient } from "@tanstack/react-query"
 import { useContext } from "react"
-import { toast } from "react-hot-toast"
+
+import { showToast, TOAST_TONE } from "@/shared-module/components/components/toast/toastQueue"
 
 import LoginStateContext from "../contexts/LoginStateContext"
 import { postAuthLogout } from "../generated/auth-api/sdk.generated"
@@ -30,7 +31,7 @@ export default function useLogout() {
     }
 
     if (logoutError) {
-      toast.error("Logout failed. Please try again.")
+      showToast({ tone: TOAST_TONE.ERROR, title: "Logout failed. Please try again." })
     }
   }
 

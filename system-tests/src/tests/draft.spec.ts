@@ -5,6 +5,7 @@ import { Select } from "@/utils/components/Select"
 import { createCourse } from "@/utils/flows/newCourse.flow"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import accessibilityCheck from "../utils/accessibilityCheck"
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
@@ -118,7 +119,7 @@ test.describe("Teacher", () => {
     })
     await page.getByText("Course created successfully").waitFor()
     await page.getByRole("link", { name: "Manage course 'Best draft course'" }).click()
-    await page.getByRole("tab", { name: "Permissions" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Permissions").click()
     await page.getByLabel("Email", { exact: true }).fill("user@example.com")
     const roleToAdd = new Select(page, page.locator("#add-user-role"), { name: "Role to add" })
     await roleToAdd.chooseOption("Material viewer")
@@ -154,7 +155,7 @@ test.describe("Teacher", () => {
     await page
       .getByRole("link", { name: "Manage course 'Introduction to localizing copy'" })
       .click()
-    await page.getByRole("tab", { name: "Permissions" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Permissions").click()
     await expect(page.getByText("teacher@example.com", { exact: true })).toBeVisible()
   })
 
@@ -178,7 +179,7 @@ test.describe("Teacher", () => {
         name: "Manage course 'Introduction to localizing copy with permissions",
       })
       .click()
-    await page.getByRole("tab", { name: "Permissions" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Permissions").click()
     await expect(page.getByText("teacher@example.com", { exact: true })).toBeVisible()
     await expect(page.getByText("language.teacher@example.com", { exact: true })).toBeVisible()
   })

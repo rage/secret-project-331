@@ -8,6 +8,7 @@ import { clickPageInChapterByTitle } from "@/utils/flows/pagesInChapter.flow"
 import { getLocatorForNthExerciseServiceIframe } from "@/utils/iframeLocators"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 const LOCK_CHAPTERS_COURSE_ID = "1799a6d1-c1b1-4f51-a92f-e832554fc924"
 const STUDENT1_USER_ID = "02364d40-2aac-4763-8a06-2381fd298d79"
@@ -131,7 +132,7 @@ test.describe("Chapter locking feature", () => {
       await teacherPage.goto(
         `http://project-331.local/manage/courses/${LOCK_CHAPTERS_COURSE_ID}/pages`,
       )
-      await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
       await teacherPage.getByRole("link", { name: "View answers requiring" }).click()
       await teacherPage
         .locator('iframe[title^="Answer by"]')
@@ -293,7 +294,7 @@ test.describe("Chapter locking feature", () => {
       await teacherPage.goto(
         `http://project-331.local/manage/courses/${LOCK_CHAPTERS_COURSE_ID}/pages`,
       )
-      await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
       await teacherPage.getByRole("link", { name: "View answers requiring" }).click()
       await teacherPage
         .locator('iframe[title^="Answer by"]')
@@ -421,7 +422,7 @@ test.describe("Chapter locking feature", () => {
       await teacherPage.goto(
         `http://project-331.local/manage/courses/${LOCK_CHAPTERS_COURSE_ID}/pages`,
       )
-      await teacherPage.getByRole("tab", { name: "Exercises" }).click()
+      await routeTab(teacherPage, ROUTE_TABS.course, "Exercises").click()
       await teacherPage.getByRole("listitem").first().waitFor({ state: "visible" })
       const autoGradedRow = teacherPage
         .getByRole("listitem")

@@ -4,11 +4,11 @@ import { css, cx } from "@emotion/css"
 import { Item } from "@react-stately/collections"
 import { useTabListState, type TabListState } from "@react-stately/tabs"
 import React, { useRef } from "react"
-import { mergeProps, useFocusRing, useHover, useTab, useTabPanel } from "react-aria"
+import { mergeProps, useFocusRing, useHover, useTab, useTabList, useTabPanel } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import { tabPillCss, TabStrip } from "@/components/Tabs/tabStrip"
 import { baseTheme } from "@/shared-module/common/styles"
+import { tabPillCss, tabStripCss } from "@/shared-module/components"
 
 const ORIENTATION = "horizontal"
 const CHANGES = "changes"
@@ -37,25 +37,39 @@ const stripCss = css`
   margin-bottom: 0.75rem;
 `
 
+const BeforeAfterTabStrip: React.FC<{
+  state: TabListState<object>
+  children: React.ReactNode
+}> = ({ state, children }) => {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDivElement>(null)
+  const { tabListProps } = useTabList(
+    { orientation: ORIENTATION, "aria-label": t("tab-aria-label-default") },
+    state,
+    ref,
+  )
+  return (
+    <div {...tabListProps} ref={ref} className={cx(tabStripCss({ isFullWidth: true }), stripCss)}>
+      {children}
+    </div>
+  )
+}
+
 const BeforeAfterTab: React.FC<{
   item: { key: string | number | bigint | symbol; rendered: React.ReactNode }
   state: TabListState<object>
 }> = ({ item, state }) => {
   const ref = useRef<HTMLDivElement>(null)
-  const { tabProps, isSelected } = useTab({ key: item.key as string }, state, ref)
+  const { tabProps } = useTab({ key: item.key as string }, state, ref)
   const { focusProps, isFocusVisible } = useFocusRing()
   const { hoverProps, isHovered } = useHover({})
   return (
     <div
       {...mergeProps(tabProps, focusProps, hoverProps)}
       ref={ref}
-      className={cx(
-        tabPillCss({ isSelected, isFocusVisible, isHovered }),
-        css`
-          font-size: 0.9375rem;
-          padding: 0.5rem 1.25rem;
-        `,
-      )}
+      className={tabPillCss}
+      data-hovered={isHovered || undefined}
+      data-focus-visible={isFocusVisible || undefined}
     >
       {item.rendered}
     </div>
@@ -110,11 +124,11 @@ const BeforeAfterTabs: React.FC<BeforeAfterTabsProps> = ({
   return (
     <div>
       {tabs.length > 1 && (
-        <TabStrip state={state} orientation={ORIENTATION} className={stripCss}>
+        <BeforeAfterTabStrip state={state}>
           {[...state.collection].map((item) => (
             <BeforeAfterTab key={item.key} item={item} state={state} />
           ))}
-        </TabStrip>
+        </BeforeAfterTabStrip>
       )}
       <div
         {...tabPanelProps}

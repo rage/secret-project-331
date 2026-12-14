@@ -37,9 +37,9 @@ const extractNotificationContent = async (
   const rawTitle = await notificationLocator
     .getByTestId(`toast-notification-${kind}-title`)
     .textContent()
-  const rawMessage = await notificationLocator
-    .getByTestId(`toast-notification-${kind}-message`)
-    .textContent()
+  // A toast may have a title only.
+  const messageLocator = notificationLocator.getByTestId(`toast-notification-${kind}-message`)
+  const rawMessage = (await messageLocator.count()) > 0 ? await messageLocator.textContent() : null
   const title = rawTitle?.trim() || "(missing title)"
   const message = rawMessage?.trim() || "(missing message)"
   return { title, message }

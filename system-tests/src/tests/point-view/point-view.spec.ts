@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 import { getLocatorForNthExerciseServiceIframe } from "../../utils/iframeLocators"
@@ -42,7 +43,7 @@ test("Points view works", async ({ page, headless }, testInfo) => {
     "http://project-331.local/manage/courses/b4cb334c-11d6-4e93-8f3d-849c4abfcd67/overview",
   )
 
-  await page.getByRole("tab", { name: "Course instances" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Course instances").click()
 
   await page.getByText("View points").nth(1).click()
 

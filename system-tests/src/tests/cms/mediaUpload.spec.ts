@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test"
 
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import expectScreenshotsToMatchSnapshots from "../../utils/screenshot"
 
@@ -35,7 +36,7 @@ test.describe("Uploading media as admin", () => {
 
     await page.locator("[aria-label=\"Manage course 'Introduction to everything'\"] svg").click()
 
-    await page.getByRole("tab", { name: "Pages" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Pages").click()
 
     await page
       .getByRole("row", { name: /Welcome to Introduction to Everything/ })

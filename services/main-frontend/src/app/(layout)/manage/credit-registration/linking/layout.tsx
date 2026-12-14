@@ -5,8 +5,10 @@ import { useTranslation } from "react-i18next"
 
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
 import { flushTabListCss } from "@/components/credit-registration/styles"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import {
   creditRegistrationLinkingEmailsRoute,
@@ -39,7 +41,11 @@ const LinkingLayout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   return (
     <>
       <RouteTabPageTitle tabs={tabs} entityName={t("credit-registration-tab-linking")} order={21} />
-      <RouteTabList tabs={tabs} className={flushTabListCss} />
+      <RouteTabList
+        aria-label={t("credit-registration-tab-linking")}
+        tabs={tabs}
+        className={flushTabListCss}
+      />
       {children}
     </>
   )

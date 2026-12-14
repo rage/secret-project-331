@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test"
 import { createCoursePage, openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 test.use({
   storageState: "src/states/teacher@example.com.json",
@@ -68,7 +69,7 @@ const createPageWithChartBlock = async (page: Page, title: string) => {
   await selectOrganization(page, "University of Helsinki, Department of Computer Science")
 
   await page.getByRole("link", { name: "Manage course 'Permission management'" }).click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   // Chapter 3: concurrent page creation in the same chapter races with other tests
   // (converting-blocks uses chapter 2, custom-iframe chapter 1).
   await createCoursePage(page, { chapterNumber: 3 }, title)

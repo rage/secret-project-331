@@ -8,6 +8,7 @@ import {
 } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
 test.use({
@@ -25,7 +26,7 @@ test("saving a page someone else changed asks whether to overwrite or discard", 
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
   await page.getByLabel("Manage course 'Change Path'").click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await createCoursePage(page, { chapterNumber: 1 }, pageName)
   const coursePagesUrl = page.url()
@@ -73,7 +74,7 @@ test("saving a page renamed in the course's page list asks whether to overwrite 
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
   await page.getByLabel("Manage course 'Change Path'").click()
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await waitForSpinnersToDisappear(page)
   await createCoursePage(page, { chapterNumber: 1 }, pageName)
   const coursePagesUrl = page.url()

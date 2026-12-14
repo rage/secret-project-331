@@ -144,7 +144,42 @@ export type { MultiSelectKey, MultiSelectProps } from "./components/MultiSelect"
 export { Pagination } from "./components/Pagination"
 export type { PaginationProps } from "./components/Pagination"
 export { Toggletip } from "./components/Toggletip"
-export type { ToggletipProps } from "./components/Toggletip"
+export type { ToggletipPlacement, ToggletipProps } from "./components/Toggletip"
+export { RouteTabCount, RouteTabDot, RouteTabs } from "./components/RouteTabs"
+export type {
+  RouteTabCountProps,
+  RouteTabCountTone,
+  RouteTabDotProps,
+  RouteTabItem,
+  RouteTabsOrientation,
+  RouteTabsProps,
+} from "./components/RouteTabs"
+export { findCurrentRouteTab } from "./lib/utils/routeTabs"
+export type { RouteTabPath } from "./lib/utils/routeTabs"
+export { tabPillCss, tabPillVerticalCss, tabStripCss } from "./components/primitives/tabStripStyles"
+export type {
+  TabStripOrientation,
+  TabStripStyleOptions,
+} from "./components/primitives/tabStripStyles"
+export { ToastRegion } from "./components/toast/ToastRegion"
+export {
+  dismissAllToasts,
+  dismissToast,
+  MIN_TOAST_TIMEOUT_MS,
+  showToast,
+  TOAST_TONE,
+} from "./components/toast/toastQueue"
+export type { ShowToastOptions, ToastTone } from "./components/toast/toastQueue"
+export {
+  TOAST_TEST_ID,
+  toastDescriptionTestId,
+  toastTextTestId,
+  toastTitleTestId,
+} from "./components/toast/toastTestIds"
+export { EditableSection } from "./components/EditableSection"
+export type { EditableSectionProps } from "./components/EditableSection"
+export { InlineLoadError } from "./components/InlineLoadError"
+export type { InlineLoadErrorProps } from "./components/InlineLoadError"
 export { Tooltip } from "./components/Tooltip"
 export type { TooltipProps } from "./components/Tooltip"
 export { RelativeTime } from "./components/RelativeTime"

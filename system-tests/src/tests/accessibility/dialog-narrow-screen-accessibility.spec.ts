@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import { selectTab } from "@/utils/selectTab"
 
 import { withViewportSize } from "../../utils/viewportUtils"
@@ -30,7 +31,7 @@ test.describe("Dialog narrow screen accessibility", () => {
       .locator("[aria-label=\"Manage course \\'Material references course\\'\"] svg")
       .click()
     await selectTab(page, "Other")
-    await page.getByRole("tab", { name: "References" }).click()
+    await routeTab(page, ROUTE_TABS.courseOther, "References").click()
     await page.getByText("Add new reference").waitFor()
 
     await withViewportSize(page, NARROW_VIEWPORT, async () => {

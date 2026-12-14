@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { answerExercise } from "./peer-reviews/peer_review_utils"
 
@@ -110,7 +111,7 @@ test.describe("Teacher can set threshold for course", () => {
       },
       "Suspicion dismissed",
     )
-    await teacherPage.getByRole("tab", { name: "Dismissed" }).click()
+    await routeTab(teacherPage, ROUTE_TABS.courseCheaters, "Dismissed").click()
     await expect(
       teacherPage
         .getByRole("row")
@@ -123,7 +124,7 @@ test.describe("Teacher can set threshold for course", () => {
     // Teacher confirms a suspected cheater is cheating. Confirming always asks for confirmation
     // first (it fails the student's completions), so the dialog must be accepted before the
     // mutation fires and the success toast appears.
-    await teacherPage.getByRole("tab", { name: "Suspected students" }).click()
+    await routeTab(teacherPage, ROUTE_TABS.courseCheaters, "Suspected students").click()
     await waitForSuccessNotification(
       teacherPage,
       async () => {
@@ -134,7 +135,7 @@ test.describe("Teacher can set threshold for course", () => {
     )
 
     // The confirmed cheater now shows up under the "Confirmed cheating" tab
-    await teacherPage.getByRole("tab", { name: "Confirmed cheating" }).click()
+    await routeTab(teacherPage, ROUTE_TABS.courseCheaters, "Confirmed cheating").click()
     await expect(teacherPage.getByRole("cell", { name: /Student ID:/ }).first()).toBeVisible()
 
     // Ensure Congratulation block is not shown for suspected cheaters after teacher confirms it

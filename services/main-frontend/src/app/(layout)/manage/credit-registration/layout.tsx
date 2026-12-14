@@ -18,9 +18,10 @@ import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constan
 import { flushTabListCss } from "@/components/credit-registration/styles"
 import { ADMINISTRATE_CREDIT_REGISTRATIONS } from "@/components/credit-registration/teacherCreditRegistrations"
 import { cleanTimestampsOnCopy } from "@/components/credit-registration/ZonedTimestamp"
-import { resolveActiveTab } from "@/components/Navigation/RouteTabList/resolveActiveTab"
-import type { RouteTabDefinition } from "@/components/Navigation/RouteTabList/RouteTab"
-import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
+import {
+  type RouteTabDefinition,
+  RouteTabList,
+} from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import BreakFromCentered from "@/shared-module/common/components/Centering/BreakFromCentered"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
@@ -36,7 +37,13 @@ import {
   creditRegistrationSystemRoute,
 } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { ErrorNotice, LoadingRegion, Stack, pageTitleCss } from "@/shared-module/components"
+import {
+  ErrorNotice,
+  findCurrentRouteTab,
+  LoadingRegion,
+  Stack,
+  pageTitleCss,
+} from "@/shared-module/components"
 
 const KEY_OVERVIEW = "overview"
 const KEY_REGISTRATIONS = "registrations"
@@ -137,7 +144,7 @@ const CreditRegistrationSection: React.FC<{ children: React.ReactNode }> = ({ ch
   )
 
   // The breadcrumb already says "Credit registration"; the heading says which of its pages this is.
-  const activeTab = resolveActiveTab(tabs, pathname ?? "")
+  const activeTab = findCurrentRouteTab(tabs, pathname ?? "") ?? tabs[0]
   // A registration's or course's own page is matched via its tab's `pathPrefix`, but it has a
   // heading of its own — the tab title above it would only contradict it.
   const showsTabHeading =
@@ -149,7 +156,11 @@ const CreditRegistrationSection: React.FC<{ children: React.ReactNode }> = ({ ch
       <Stack gap="xl" className={wideCss} onCopy={cleanTimestampsOnCopy}>
         <BreadcrumbRenderer inPage />
         <RouteTabPageTitle tabs={tabs} entityName={null} order={20} />
-        <RouteTabList tabs={tabs} className={flushTabListCss} />
+        <RouteTabList
+          aria-label={t("title-credit-registration")}
+          tabs={tabs}
+          className={flushTabListCss}
+        />
         {showsTabHeading && <h1 className={pageTitleCss}>{activeTab.title}</h1>}
         {children}
       </Stack>

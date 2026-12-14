@@ -4,6 +4,7 @@ import { test } from "@playwright/test"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
 import {
@@ -129,7 +130,7 @@ test("Making proposed edits works", async ({ page, headless }, testInfo) => {
 
   await page.getByText("Feedback").click()
   await page.getByText("Feedback and change requests").last().waitFor()
-  await page.getByRole("tab", { name: "Change requests" }).click()
+  await routeTab(page, ROUTE_TABS.courseFeedbackAndChangeRequests, "Change requests").click()
   await page.getByText("Accept").first().waitFor({ state: "visible" })
 
   await page.getByRole("radio", { name: "Accept", exact: true }).nth(0).check()
@@ -144,7 +145,7 @@ test("Making proposed edits works", async ({ page, headless }, testInfo) => {
 
   await page.click('text="Handled"')
 
-  await page.getByRole("tab", { name: "Pending" }).click()
+  await routeTab(page, ROUTE_TABS.courseChangeRequests, "Pending").click()
 
   const [page1] = await Promise.all([
     page.waitForEvent("popup"),

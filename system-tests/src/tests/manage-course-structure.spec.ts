@@ -5,6 +5,7 @@ import { DateTimeLocalField } from "@/utils/components/DateTimeLocalField"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { hideToasts, waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import expectScreenshotsToMatchSnapshots from "../utils/screenshot"
 
@@ -99,7 +100,7 @@ test("manage course structure works", async ({ page, headless }, testInfo) => {
     await page.goto("http://project-331.local/organizations")
     await selectOrganization(page, "University of Helsinki, Department of Computer Science")
     await page.getByLabel("Manage course 'Course Structure'").click()
-    await page.getByRole("tab", { name: "Pages" }).click()
+    await routeTab(page, ROUTE_TABS.course, "Pages").click()
 
     await expect(page).toHaveURL(
       "http://project-331.local/manage/courses/86cbc198-601c-42f4-8e0f-3e6cce49bbfc/pages",

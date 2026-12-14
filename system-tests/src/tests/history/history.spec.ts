@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 
 import { saveCMSPage } from "../../utils/cmsUtils"
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
@@ -54,7 +55,7 @@ test("history test", async ({ page, headless }, testInfo) => {
   await page.locator("[aria-label=\"Manage course 'Introduction to history'\"] svg").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]")
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]/pages")
   // The sub-tab title composes the section name with the course name so different tabs (and the
   // same tab across different courses) can be told apart from the browser tab.
@@ -100,7 +101,7 @@ test("history test", async ({ page, headless }, testInfo) => {
   await page.locator("[aria-label=\"Manage course 'Introduction to history'\"] svg").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]")
 
-  await page.getByRole("tab", { name: "Pages" }).click()
+  await routeTab(page, ROUTE_TABS.course, "Pages").click()
   await expectUrlPathWithRandomUuid(page, "/manage/courses/[id]/pages")
 
   await page.getByRole("button", { name: "Page actions for New title!" }).click()

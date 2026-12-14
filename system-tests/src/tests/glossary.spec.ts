@@ -4,6 +4,7 @@ import accessibilityCheck, { NO_H1 } from "@/utils/accessibilityCheck"
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
+import { ROUTE_TABS, routeTab } from "@/utils/routeTab"
 import { selectTab } from "@/utils/selectTab"
 
 import { selectCourseInstanceIfPrompted } from "../utils/courseMaterialActions"
@@ -39,7 +40,7 @@ test("glossary test", async ({ page, headless }, testInfo) => {
   await test.step("Open course manage menu and switch to Glossary tab", async () => {
     await page.locator("[aria-label=\"Manage course 'Glossary course'\"] svg").click()
     await selectTab(page, "Other")
-    await page.getByRole("tab", { name: "Glossary" }).click()
+    await routeTab(page, ROUTE_TABS.courseOther, "Glossary").click()
   })
 
   await test.step("Quick edit cancel, then delete existing entry", async () => {

@@ -14,8 +14,7 @@ import type {
 import {
   Card,
   Badge,
-  ErrorNotice,
-  Infobox,
+  InlineLoadError,
   Link,
   TONE,
   Stack,
@@ -95,7 +94,7 @@ const OldVersionCoursesSection: React.FC = () => {
       {hasCourses ? (
         <>
           {hasFailedUpstream ? (
-            <Infobox tone={TONE.WARNING}>{t("courses-on-old-version-partly-unavailable")}</Infobox>
+            <InlineLoadError>{t("courses-on-old-version-partly-unavailable")}</InlineLoadError>
           ) : null}
           <div className={courseListCss}>
             {progress.mooc_fi.map((course) => (
@@ -108,13 +107,7 @@ const OldVersionCoursesSection: React.FC = () => {
           </div>
         </>
       ) : (
-        <ErrorNotice
-          error={t("courses-on-old-version-unavailable")}
-          // Part of the section as it first renders, not news to interrupt with.
-          // oxlint-disable-next-line i18next/no-literal-string
-          announce="off"
-          headingLevel={3}
-        />
+        <InlineLoadError>{t("courses-on-old-version-unavailable")}</InlineLoadError>
       )}
     </Stack>
   )

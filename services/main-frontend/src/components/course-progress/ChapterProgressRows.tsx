@@ -5,7 +5,23 @@ import React, { useId } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import ChapterNoteIcon from "@/components/course-progress/ChapterNoteIcon"
+import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
+import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
+import { type ChapterStanding, gatingChapterOf } from "@/hooks/course-material/useOwnCourseProgress"
+import useTime from "@/hooks/course-material/useTime"
+import {
+  Legend,
+  LEGEND_TONE,
+  type LegendTone,
+  Meter,
+  METER_KIND,
+  METER_TRACK_TONE,
+  type MeterSize,
+  Toggletip,
+  TONE,
+} from "@/shared-module/components"
+
+import ChapterNoteIcon from "./ChapterNoteIcon"
 import {
   CHAPTER_AVAILABILITY,
   chapterAvailability,
@@ -13,22 +29,26 @@ import {
   type ChapterBarPart,
   type ChapterMeasure,
   type ChapterRowNote,
+  chapterMeasureValueLabel,
   describeChapterRow,
-} from "@/components/course-progress/chapterRowText"
-import { hasChapterRequirement } from "@/components/course-progress/progressText"
-import { helpButtonCss, INLINE_ELEMENT } from "@/components/course-progress/progressTheme"
-import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
-import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
-import { type ChapterStanding, gatingChapterOf } from "@/hooks/course-material/useOwnCourseProgress"
-import useTime from "@/hooks/course-material/useTime"
-import { baseTheme } from "@/shared-module/common/styles"
-import { Toggletip } from "@/shared-module/components"
+} from "./chapterRowText"
+import { hasChapterRequirement } from "./progressText"
+import { helpButtonCss, INLINE_ELEMENT } from "./progressTheme"
 
 const HELP_SYMBOL = "?"
 const PARAGRAPH = "p"
-const BAR_HEIGHT = "var(--chapter-bar-height, 16px)"
 const NARROW = "@container (max-width: 619px)"
 const OPENING_CHECK_INTERVAL_MS = 60_000
+const ROW_METER_SIZE: MeterSize = "large"
+const COMPACT_ROW_METER_SIZE: MeterSize = "default"
+
+const KEY_TONE: Record<ChapterBarPart, LegendTone> = {
+  given: LEGEND_TONE.PROGRESS,
+  missing: LEGEND_TONE.MISSING,
+  rest: LEGEND_TONE.TRACK_TINTED,
+  grayGiven: LEGEND_TONE.DISABLED,
+  grayRest: LEGEND_TONE.MUTED,
+}
 
 export interface ChapterProgressRowsProps {
   courseModuleProgress: UserCourseProgress
@@ -72,6 +92,7 @@ const ChapterProgressRows: React.FC<ChapterProgressRowsProps> = ({
             availability={chapterAvailability(chapter, lockAvailabilityOf(chapter.chapter_id), now)}
             isGatedByLock={lockAvailabilityOf(chapter.chapter_id) === CHAPTER_AVAILABILITY.NOT_OPEN}
             standings={standings}
+            meterSize={isCompact ? COMPACT_ROW_METER_SIZE : ROW_METER_SIZE}
           />
         ))}
       </ol>
@@ -87,6 +108,7 @@ interface ChapterProgressRowProps {
   availability: ChapterAvailability
   isGatedByLock: boolean
   standings: ReadonlyMap<string, ChapterStanding>
+  meterSize: MeterSize
 }
 
 const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
@@ -95,6 +117,7 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
   availability,
   isGatedByLock,
   standings,
+  meterSize,
 }) => {
   const { t, i18n } = useTranslation()
   const sentencesId = useId()
@@ -131,8 +154,18 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
           ))}
         </div>
       </div>
-      <MeasureCell label={t("label-points")} measure={row.points} isGray={isGray} />
-      <MeasureCell label={t("exercises-attempted")} measure={row.exercises} isGray={isGray} />
+      <MeasureCell
+        label={t("label-points")}
+        measure={row.points}
+        isGray={isGray}
+        meterSize={meterSize}
+      />
+      <MeasureCell
+        label={t("exercises-attempted")}
+        measure={row.exercises}
+        isGray={isGray}
+        meterSize={meterSize}
+      />
       <Toggletip
         aria-label={t("label-about-chapter-progress", {
           number: chapter.chapter_number,
@@ -145,19 +178,21 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
       >
         <div id={sentencesId} className={tipSectionCss}>
           {[row.points, row.exercises].map((measure) => (
-            <p key={measure.srText}>
+            <p key={measure.countSentence}>
               <strong>{measure.countSentence}</strong> {measure.requirementSentence}
             </p>
           ))}
         </div>
-        <ul className={keyCss} aria-hidden="true">
-          {row.key.map(({ part, text }) => (
-            <li key={part}>
-              <span className={cx(swatchCss, swatchColorCss[part])} />
-              {text}
-            </li>
-          ))}
-        </ul>
+        {/* The sentences above say what the colors show. */}
+        <div aria-hidden="true">
+          <Legend
+            items={row.key.map(({ part, text }) => ({
+              key: part,
+              label: text,
+              tone: KEY_TONE[part],
+            }))}
+          />
+        </div>
         {row.notes.length > 0 && (
           <ul id={notesId} className={notesCss}>
             {row.notes.map((note) => (
@@ -175,14 +210,17 @@ const ChapterProgressRow: React.FC<ChapterProgressRowProps> = ({
   )
 }
 
-const MeasureCell: React.FC<{ label: string; measure: ChapterMeasure; isGray: boolean }> = ({
-  label,
-  measure,
-  isGray,
-}) => {
+/**
+ * One measure of a row: the count as text over its bar. The bar is the progressbar that assistive
+ * tech reads, so the visible count is hidden from it.
+ */
+const MeasureCell: React.FC<{
+  label: string
+  measure: ChapterMeasure
+  isGray: boolean
+  meterSize: MeterSize
+}> = ({ label, measure, isGray, meterSize }) => {
   const { t } = useTranslation()
-  const percentageOf = (value: number) =>
-    measure.max > 0 ? Math.min(100, Math.max(0, (value / measure.max) * 100)) : 0
   return (
     <div className={measureCss}>
       <span className={measureLabelCss} aria-hidden="true">
@@ -191,42 +229,22 @@ const MeasureCell: React.FC<{ label: string; measure: ChapterMeasure; isGray: bo
       <span className={cx(countCss, isGray && mutedCountCss)} aria-hidden="true">
         <strong>{measure.givenText}</strong> {t("progress-out-of-max", { max: measure.maxText })}
       </span>
-      <span className={cx(barCss, isGray && grayBarCss)} aria-hidden="true">
-        {measure.missingUntil !== null && (
-          <span
-            className={cx(
-              missingZoneCss,
-              css`
-                width: ${percentageOf(measure.missingUntil)}%;
-              `,
-            )}
-          />
-        )}
-        <span
-          className={cx(
-            fillCss,
-            css`
-              width: ${percentageOf(measure.given)}%;
-            `,
-          )}
-        />
-      </span>
-      <VisuallyHidden elementType={INLINE_ELEMENT}>{measure.srText}</VisuallyHidden>
+      <Meter
+        kind={METER_KIND.PROGRESS}
+        tone={TONE.SUCCESS}
+        trackTone={METER_TRACK_TONE.TINTED}
+        size={meterSize}
+        showLabel={false}
+        label={label}
+        value={measure.given}
+        // A chapter without points still needs a range for the role.
+        maxValue={Math.max(measure.max, 1)}
+        valueLabel={chapterMeasureValueLabel(measure)}
+        missingUntil={measure.missingUntil}
+        isDisabled={isGray}
+      />
     </div>
   )
-}
-
-const colors = {
-  fill: baseTheme.colors.green[600],
-  track: baseTheme.colors.green[100],
-  trackEdge: baseTheme.colors.green[300],
-  missing: baseTheme.colors.yellow[300],
-  missingEdge: baseTheme.colors.yellow[900],
-  grayFill: baseTheme.colors.gray[300],
-  grayTrack: baseTheme.colors.gray[100],
-  text: baseTheme.colors.gray[700],
-  mutedText: baseTheme.colors.gray[500],
-  rule: baseTheme.colors.clear[300],
 }
 
 const blockCss = css`
@@ -234,26 +252,25 @@ const blockCss = css`
   text-align: start;
   max-width: 48rem;
   margin: 0 auto 2rem;
-  color: ${colors.text};
+  color: var(--text-default);
 `
 
 const columnsCss = css`
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr) 1.5rem;
-  gap: 6px 28px;
+  gap: var(--space-2) var(--space-4-5);
   align-items: end;
 
   ${NARROW} {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px 16px;
+    gap: var(--space-3) var(--space-4);
   }
 `
 
 const headerCss = css`
-  padding: 0 10px 8px;
+  padding: 0 var(--space-3) var(--space-3);
   font-weight: 500;
-  color: ${colors.text};
-  opacity: 0.8;
+  color: var(--text-muted);
 
   ${NARROW} {
     display: none;
@@ -268,32 +285,29 @@ const listCss = css`
 
 const rowCss = css`
   position: relative;
-  padding: 13px 10px 16px;
-  border-top: 2px solid ${colors.rule};
+  padding: var(--space-3-5) var(--space-3) var(--space-4);
+  border-top: 2px solid var(--border-divider);
 
   &:last-child {
-    border-bottom: 2px solid ${colors.rule};
+    border-bottom: 2px solid var(--border-divider);
   }
 
   ${NARROW} {
-    padding: 13px 2px 16px;
+    padding-inline: var(--space-1);
   }
 `
 
 const compactCss = css`
-  --chapter-bar-height: 10px;
-  --chapter-count-size: 0.8125rem;
   max-width: none;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--font-size-1);
 
   .${headerCss} {
-    padding-inline: 4px;
-    font-size: 0.8125rem;
+    padding-inline: var(--space-2);
   }
 
   .${rowCss} {
-    padding: 9px 4px 11px;
+    padding: var(--space-3) var(--space-2) var(--space-3-5);
     border-top-width: 1px;
 
     &:last-child {
@@ -320,7 +334,7 @@ const numberCss = css`
   min-width: 1.3em;
   font-size: 1.25em;
   font-weight: 700;
-  color: ${baseTheme.colors.green[700]};
+  color: var(--color-green-700);
   font-variant-numeric: tabular-nums;
 `
 
@@ -340,20 +354,20 @@ const noteTriggerCss = css`
 
 const noteColorCss: Record<ChapterRowNote["kind"], string> = {
   pendingReview: css`
-    --btn-icon-fg: ${baseTheme.colors.gray[600]};
-    color: ${baseTheme.colors.gray[600]};
+    --btn-icon-fg: var(--color-gray-600);
+    color: var(--color-gray-600);
   `,
   notOpen: css`
-    --btn-icon-fg: ${baseTheme.colors.blue[700]};
-    color: ${baseTheme.colors.blue[700]};
+    --btn-icon-fg: var(--color-blue-700);
+    color: var(--color-blue-700);
   `,
   closed: css`
-    --btn-icon-fg: ${baseTheme.colors.crimson[700]};
-    color: ${baseTheme.colors.crimson[700]};
+    --btn-icon-fg: var(--color-crimson-700);
+    color: var(--color-crimson-700);
   `,
   locked: css`
-    --btn-icon-fg: ${baseTheme.colors.gray[700]};
-    color: ${baseTheme.colors.gray[700]};
+    --btn-icon-fg: var(--color-gray-700);
+    color: var(--color-gray-700);
   `,
 }
 
@@ -368,15 +382,15 @@ const noteTipCss = css`
 
 const measureCss = css`
   display: grid;
-  row-gap: 5px;
+  row-gap: var(--space-2);
   min-width: 0;
 `
 
 const measureLabelCss = css`
   display: none;
-  font-size: 0.8125rem;
+  font-size: var(--font-size-1);
   font-weight: 500;
-  opacity: 0.8;
+  color: var(--text-muted);
 
   ${NARROW} {
     display: block;
@@ -384,7 +398,7 @@ const measureLabelCss = css`
 `
 
 const countCss = css`
-  font-size: var(--chapter-count-size, 0.875rem);
+  font-size: var(--font-size-1);
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -395,62 +409,7 @@ const countCss = css`
 `
 
 const mutedCountCss = css`
-  color: ${colors.mutedText};
-`
-
-const barCss = css`
-  position: relative;
-  display: block;
-  height: ${BAR_HEIGHT};
-  border-radius: ${BAR_HEIGHT};
-  background: ${colors.track};
-  overflow: hidden;
-
-  @media (forced-colors: active) {
-    border: 1px solid CanvasText;
-    background: Canvas;
-  }
-`
-
-const grayBarCss = css`
-  background: ${colors.grayTrack};
-
-  & > span {
-    background: ${colors.grayFill};
-  }
-
-  @media (forced-colors: active) {
-    & > span {
-      background: GrayText;
-    }
-  }
-`
-
-const fillCss = css`
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  border-radius: ${BAR_HEIGHT};
-  background: ${colors.fill};
-
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    background: Highlight;
-  }
-`
-
-const missingZoneCss = css`
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  background: ${colors.missing};
-  border-inline-end: 2px solid ${colors.missingEdge};
-
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    background: Canvas;
-    border: 1px dashed CanvasText;
-  }
+  color: var(--text-muted);
 `
 
 const rowHelpCss = css`
@@ -460,7 +419,7 @@ const rowHelpCss = css`
   ${NARROW} {
     position: absolute;
     inset-inline-end: 0;
-    top: 11px;
+    top: var(--space-3);
   }
 `
 
@@ -472,7 +431,7 @@ const rowTipCss = css`
   top: calc(100% - 4px);
   width: min(340px, 100%);
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   font-weight: 500;
 
   &::before {
@@ -480,7 +439,7 @@ const rowTipCss = css`
     position: absolute;
     top: -${ARROW_SIZE_PX / 2 + 1}px;
     /* Under the center of the 1.5rem "?" at the row's end. */
-    inset-inline-end: calc(10px + 0.75rem - ${ARROW_SIZE_PX / 2}px);
+    inset-inline-end: calc(var(--space-3) + 0.75rem - ${ARROW_SIZE_PX / 2}px);
     width: ${ARROW_SIZE_PX}px;
     height: ${ARROW_SIZE_PX}px;
     background: inherit;
@@ -514,88 +473,19 @@ const rowTipCss = css`
 
 const tipSectionCss = css`
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 `
-
-const keyCss = css`
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 14px;
-  font-size: 0.8125rem;
-
-  li {
-    display: flex;
-    gap: 7px;
-    align-items: center;
-  }
-`
-
-const swatchCss = css`
-  flex: none;
-  display: inline-block;
-  width: 16px;
-  height: 10px;
-  border-radius: 10px;
-
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
-  }
-`
-
-const swatchColorCss: Record<ChapterBarPart, string> = {
-  given: css`
-    background: ${colors.fill};
-    @media (forced-colors: active) {
-      background: Highlight;
-    }
-  `,
-  missing: css`
-    background: ${colors.missing};
-    box-shadow: inset 0 0 0 1.5px ${colors.missingEdge};
-    @media (forced-colors: active) {
-      background: Canvas;
-      border-style: dashed;
-      box-shadow: none;
-    }
-  `,
-  rest: css`
-    background: ${colors.track};
-    box-shadow: inset 0 0 0 1px ${colors.trackEdge};
-    @media (forced-colors: active) {
-      background: Canvas;
-      box-shadow: none;
-    }
-  `,
-  grayGiven: css`
-    background: ${colors.grayFill};
-    @media (forced-colors: active) {
-      background: GrayText;
-    }
-  `,
-  grayRest: css`
-    background: ${colors.grayTrack};
-    box-shadow: inset 0 0 0 1px ${colors.grayFill};
-    @media (forced-colors: active) {
-      background: Canvas;
-      box-shadow: none;
-    }
-  `,
-}
 
 const notesCss = css`
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: var(--space-2);
 
   li {
     display: flex;
-    gap: 8px;
+    gap: var(--space-3);
     align-items: flex-start;
   }
 

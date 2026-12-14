@@ -66,6 +66,8 @@ export { Avatar } from "./components/Avatar"
 export type { AvatarProps } from "./components/Avatar"
 export { Badge } from "./components/Badge"
 export type { BadgeProps, BadgeSize, BadgeTone } from "./components/Badge"
+export { Tag } from "./components/Tag"
+export type { TagProps } from "./components/Tag"
 export { Chip } from "./components/Chip"
 export type { ChipProps } from "./components/Chip"
 export { LanguageChip } from "./components/LanguageChip"
@@ -123,8 +125,20 @@ export type {
   MeterInlineTrackWidth,
   MeterKind,
   MeterProps,
+  MeterSize,
   MeterTone,
+  MeterTrackTone,
 } from "./components/Meter"
+export { MiniBarChart } from "./components/MiniBarChart"
+export type { MiniBarChartBar, MiniBarChartProps } from "./components/MiniBarChart"
+export { Legend } from "./components/Legend"
+export type {
+  LegendItem,
+  LegendOrientation,
+  LegendProps,
+  LegendSwatch,
+  LegendTone,
+} from "./components/Legend"
 export { MultiSelect } from "./components/MultiSelect"
 export type { MultiSelectKey, MultiSelectProps } from "./components/MultiSelect"
 export { Pagination } from "./components/Pagination"
@@ -135,7 +149,14 @@ export { Tooltip } from "./components/Tooltip"
 export type { TooltipProps } from "./components/Tooltip"
 export { RelativeTime } from "./components/RelativeTime"
 export type { RelativeTimeProps } from "./components/RelativeTime"
-export { LIST_SEPARATOR, METER_KIND, SENTENCE_SEPARATOR, TONE } from "./lib/displayConstants"
+export {
+  LEGEND_TONE,
+  LIST_SEPARATOR,
+  METER_KIND,
+  METER_TRACK_TONE,
+  SENTENCE_SEPARATOR,
+  TONE,
+} from "./lib/displayConstants"
 export { StatTile } from "./components/StatTile"
 export type { StatTileDeltaTone, StatTileProps, StatTileTone } from "./components/StatTile"
 export { StatTileList } from "./components/StatTileList"

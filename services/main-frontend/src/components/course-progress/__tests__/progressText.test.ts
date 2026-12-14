@@ -9,7 +9,11 @@ import {
   describeChapterOpeningShort,
   describeLockRequirement,
 } from "../chapterOpeningText"
-import { chapterAvailability, describeChapterRow } from "../chapterRowText"
+import {
+  chapterAvailability,
+  chapterMeasureValueLabel,
+  describeChapterRow,
+} from "../chapterRowText"
 
 // Intl separates a Finnish percent sign with a no-break space.
 const normalizeSpaces = (text: string) => text.replaceAll(" ", " ")
@@ -113,13 +117,29 @@ describe("describeChapterRow", () => {
 
   it("says each count with 'of', never a slash", () => {
     const row = describeChapterRow(perChapter, "open", null, false, enT, "en")
-    expect(row.points.srText).toBe("Points: 7.5 of 12.")
-    expect(row.exercises.srText).toBe("Exercises attempted: 4 of 5.")
     expect(row.points.countSentence).toBe("7.5 of 12 points.")
     expect(row.exercises.countSentence).toBe("4 of 5 exercises attempted.")
     expect(
-      normalizeSpaces(describeChapterRow(perChapter, "open", null, false, fiT, "fi").points.srText),
-    ).toBe("Pisteet: 7,5, enintään 12.")
+      normalizeSpaces(
+        describeChapterRow(perChapter, "open", null, false, fiT, "fi").points.countSentence,
+      ),
+    ).toBe("7,5 pistettä 12 mahdollisesta.")
+  })
+
+  it("says a bar's value as the count and then the requirement", () => {
+    const row = describeChapterRow(perChapter, "open", null, false, enT, "en")
+    expect(chapterMeasureValueLabel(row.points)).toBe(
+      "7.5 of 12 points. 0.9 more points to meet the 70% completion requirement.",
+    )
+    const noRequirement = describeChapterRow(
+      { ...perChapter, score_required: null, score_required_percentage: null },
+      "open",
+      null,
+      false,
+      enT,
+      "en",
+    )
+    expect(chapterMeasureValueLabel(noRequirement.points)).toBe("7.5 of 12 points.")
   })
 
   it("names what is missing and for which requirement", () => {

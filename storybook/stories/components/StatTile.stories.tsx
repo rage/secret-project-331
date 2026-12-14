@@ -45,3 +45,18 @@ export const UnevenLabels = {
     </StatTileList>
   ),
 } satisfies Story
+
+export const WithHints = {
+  render: () => (
+    <StatTileList ariaLabel="Overview" maxColumns={3}>
+      <StatTile
+        label="Completed courses"
+        value={7}
+        hint="2 in the last 12 months"
+        href="#completed"
+      />
+      <StatTile label="Credits" value={35} hint="ECTS registered" href="#credits" />
+      <StatTile label="Certificates" value={3} hint="1 not generated yet" />
+    </StatTileList>
+  ),
+} satisfies Story

@@ -5,6 +5,8 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import { omitUndefined } from "../lib/utils/nullability"
+import { EmptyValue } from "./EmptyValue"
 import {
   checkableInputCss,
   checkboxMarkCss,
@@ -73,7 +75,13 @@ const SPAN_ELEMENT = "span" as const
 
 export interface TableColumn<Row> {
   header: React.ReactNode
+  /**
+   * The cell's content. `null`, `undefined`, `false` and `""` mean the row has no value here and
+   * draw as `EmptyValue`, so no cell is left blank.
+   */
   cell: (row: Row) => React.ReactNode
+  /** What a screen reader hears in an empty cell, e.g. "No certificate". Defaults to "None". */
+  emptyLabel?: string
   /** Applies to the header and every cell. Defaults to the reading direction. */
   align?: TableAlign
   /**
@@ -174,9 +182,24 @@ export interface TableOptions<Row> {
   rowHover?: boolean
   /**
    * Extra detail for one row, revealed by a toggle in a leading column. Return `null` for a row
-   * with nothing to reveal and it gets no toggle. `Table` owns which rows are open.
+   * with nothing to reveal and it gets no toggle. `Table` owns which rows are open unless
+   * `expandedKeys` is given.
    */
   expandableRow?: (row: Row) => React.ReactNode
+  /**
+   * Accessible name for one row's toggle, naming the row, e.g. "Show details for Databases". It
+   * is the same open or closed; `aria-expanded` says which. Defaults to a shared-module string.
+   */
+  expandLabel?: (row: Row) => string
+  /**
+   * The open rows, keyed by `String(rowKey(row, index))`, to control expansion from outside, for
+   * example to open the row a link points at. Needs `onExpandedChange`, or the toggles do nothing.
+   */
+  expandedKeys?: Iterable<string>
+  /** The rows open at first when `Table` owns the state. Ignored with `expandedKeys`. */
+  defaultExpandedKeys?: Iterable<string>
+  /** Called with every open key after a toggle, controlled or not. */
+  onExpandedChange?: (expandedKeys: Set<string>) => void
   /** Adds a leading checkbox column. Controlled: hand it the picked keys and handle the change. */
   selection?: TableSelection<Row>
   className?: string
@@ -321,6 +344,10 @@ export function Table<Row>({
   responsive,
   rowHover = false,
   expandableRow,
+  expandLabel,
+  expandedKeys,
+  defaultExpandedKeys,
+  onExpandedChange,
   selection,
   className,
   "data-testid": dataTestId,
@@ -330,7 +357,11 @@ export function Table<Row>({
   const captionId = useId()
   // Keyed like the selection, not by row index: the rows under a paged or re-sorted table are not
   // the ones an index pointed at, and an expanded index would open a different row's detail.
-  const [expandedRowKeys, setExpandedRowKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const [ownExpandedRowKeys, setOwnExpandedRowKeys] = useState<ReadonlySet<string>>(
+    () => new Set(defaultExpandedKeys),
+  )
+  const expandedRowKeys: ReadonlySet<string> =
+    expandedKeys === undefined ? ownExpandedRowKeys : new Set(expandedKeys)
   const [overflow, setOverflow] = useState({ start: false, end: false })
   const updateOverflow = useCallback(
     (next: { start: boolean; end: boolean }) =>
@@ -438,30 +469,39 @@ export function Table<Row>({
   }
 
   const toggleExpanded = (key: string) => {
-    setExpandedRowKeys((previous) => {
-      const next = new Set(previous)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
-    })
+    const next = new Set(expandedRowKeys)
+    if (next.has(key)) {
+      next.delete(key)
+    } else {
+      next.add(key)
+    }
+    if (expandedKeys === undefined) {
+      setOwnExpandedRowKeys(next)
+    }
+    onExpandedChange?.(next)
   }
 
-  const renderCell = (column: TableColumn<Row>, row: Row) =>
-    isStacking ? (
+  const renderCell = (column: TableColumn<Row>, row: Row) => {
+    const content = column.cell(row)
+    const value =
+      content === null || content === undefined || content === false || content === "" ? (
+        <EmptyValue {...omitUndefined({ label: column.emptyLabel })} />
+      ) : (
+        content
+      )
+    return isStacking ? (
       <>
         <span aria-hidden="true" className={stackLabelCss} data-table-stack-label="true">
           {column.header}
         </span>
         <span className={stackValueCss} data-table-stack-value="true">
-          {column.cell(row)}
+          {value}
         </span>
       </>
     ) : (
-      column.cell(row)
+      value
     )
+  }
 
   return (
     <div className={cx(frameCss, stackClass, className)} data-testid={dataTestId}>
@@ -568,6 +608,8 @@ export function Table<Row>({
                 const key = rowKey(row, rowIndex)
                 const detail = expandableRow?.(row) ?? null
                 const isExpanded = expandedRowKeys.has(String(key))
+                const rowExpandLabel =
+                  expandLabel?.(row) ?? (isExpanded ? t("table.collapseRow") : t("table.expandRow"))
                 const detailId = `${detailIdPrefix}-${rowIndex}`
                 const group = rowGroup?.(row)
                 const previousRow = rowIndex > 0 ? rows[rowIndex - 1] : undefined
@@ -627,9 +669,7 @@ export function Table<Row>({
                               // document until then, and a dangling target is worse than none.
                               aria-controls={isExpanded ? detailId : undefined}
                               aria-expanded={isExpanded}
-                              aria-label={
-                                isExpanded ? t("table.collapseRow") : t("table.expandRow")
-                              }
+                              aria-label={rowExpandLabel}
                               className={expandButtonCss}
                               data-table-expand="true"
                               onClick={() => toggleExpanded(String(key))}
@@ -647,7 +687,7 @@ export function Table<Row>({
                                   className={expandLabelCss}
                                   data-table-expand-label="true"
                                 >
-                                  {isExpanded ? t("table.collapseRow") : t("table.expandRow")}
+                                  {rowExpandLabel}
                                 </span>
                               ) : null}
                             </button>

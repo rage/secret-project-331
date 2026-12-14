@@ -1,25 +1,36 @@
 import { css } from "@emotion/css"
 
-import { baseTheme, secondaryFont } from "@/shared-module/common/styles"
+import { secondaryFont } from "@/shared-module/common/styles"
+import { LEGEND_TONE, type LegendTone } from "@/shared-module/components"
 
-/** Colours shared by the course progress charts and the exercise list. */
+import type { ChartPart } from "./progressText"
+
+/** Colors shared by the course progress charts and the exercise list. */
 export const progressColors = {
-  fill: baseTheme.colors.green[600],
-  track: baseTheme.colors.green[200],
+  fill: "var(--tone-progress-fill)",
+  /** The donut's ring under the points. */
+  track: "var(--color-green-200)",
   /** The donut's threshold arc. */
-  required: baseTheme.colors.yellow[300],
-  heading: baseTheme.colors.green[700],
-  text: baseTheme.colors.gray[700],
-  mutedText: baseTheme.colors.gray[500],
-  rule: baseTheme.colors.clear[400],
-  panel: baseTheme.colors.blue[50],
-  error: baseTheme.colors.crimson[700],
+  required: "var(--tone-missing-fill)",
+  heading: "var(--color-green-700)",
+  text: "var(--text-default)",
+  mutedText: "var(--text-muted)",
+  rule: "var(--color-clear-400)",
+  panel: "var(--color-blue-50)",
+  error: "var(--color-crimson-700)",
+}
+
+/** The key swatch for each part of a bar drawn with the shared `Meter` on a tinted track. */
+export const CHART_PART_TONE: Record<ChartPart, LegendTone> = {
+  given: LEGEND_TONE.PROGRESS,
+  required: LEGEND_TONE.MISSING,
+  max: LEGEND_TONE.TRACK_TINTED,
 }
 
 /** Screen-reader-only text sits inside paragraphs and list items, so it must be inline. */
 export const INLINE_ELEMENT = "span"
 
-/** The small grey "?" that opens a chart's or the requirements' explanation. */
+/** The small gray "?" that opens a chart's or the requirements' explanation. */
 export const helpButtonCss = css`
   --btn-icon-fg: var(--color-gray-400);
   --btn-icon-fg-hover: var(--color-gray-600);

@@ -644,7 +644,9 @@
                 "as",
                 "gap",
                 "justify",
-                "bodyLayout"
+                "bodyLayout",
+                "orientation",
+                "trackTone"
               ]
             },
             "words": {

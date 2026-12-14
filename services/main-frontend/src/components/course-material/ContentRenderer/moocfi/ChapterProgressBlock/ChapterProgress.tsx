@@ -10,7 +10,7 @@ import {
   describeChapterRow,
 } from "@/components/course-progress/chapterRowText"
 import CircularProgress from "@/components/course-progress/CircularProgress"
-import ProgressBar from "@/components/course-progress/ProgressBar"
+import ExercisesMeter from "@/components/course-progress/ExercisesMeter"
 import {
   describeProgress,
   PROGRESS_UNIT,
@@ -154,7 +154,7 @@ const ChapterProgress: React.FC<React.PropsWithChildren<ChapterProgressProps>> =
             }
           `}
         >
-          <ProgressBar
+          <ExercisesMeter
             exercisesAttempted={exercises.given}
             exercisesTotal={exercises.max}
             {...omitUndefined({ required: exercises.required ?? undefined })}

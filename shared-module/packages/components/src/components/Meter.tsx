@@ -15,7 +15,36 @@ export type MeterTone = "neutral" | "success" | "warning" | "danger"
  */
 export type MeterKind = "measure" | "progress"
 
-export interface MeterProps {
+/** The track's height: `compact` for a strip of many small bars, `large` for a bar that leads its block. */
+export type MeterSize = "compact" | "default" | "large"
+
+/**
+ * What the unfilled part is drawn in: `neutral` gray, or `tinted`, a pale tint of the `success`
+ * fill for a progress bar whose track should read as the rest of the same thing.
+ */
+export type MeterTrackTone = "neutral" | "tinted"
+
+/** What the bar draws besides its fill; shared by `Meter` and `MeterInline`. */
+interface MeterBarOptions {
+  /** Optional reference marker on the same scale as `value` (e.g. a threshold). `null` draws none. */
+  threshold?: number | null
+  /**
+   * End of the "missing" zone, on the same scale as `value`: the zone runs from the minimum to
+   * here under the fill, so what shows is how far the value still has to go. `null`, or a value
+   * already past it, draws none. The zone is not in the accessible value; say what is missing in
+   * `valueLabel`.
+   */
+  missingUntil?: number | null
+  tone?: MeterTone
+  trackTone?: MeterTrackTone
+  /**
+   * Grays the bar for something that cannot advance now, such as a chapter that is not open, and
+   * drops the missing zone. The role and value stay, so say why in `valueLabel` or beside the bar.
+   */
+  isDisabled?: boolean
+}
+
+export interface MeterProps extends MeterBarOptions {
   value: number
   minValue?: number
   maxValue: number
@@ -23,11 +52,11 @@ export interface MeterProps {
   label: string
   /** Human-readable value, e.g. "1.4 h of 3 h (47%)". Becomes the accessible value text. */
   valueLabel?: string
-  /** Optional reference marker on the same scale as `value` (e.g. a threshold). `null` draws none. */
-  threshold?: number | null
-  tone?: MeterTone
+  /** Shown in place of `valueLabel` when the accessible value says more than fits, e.g. "7 / 12". */
+  valueText?: React.ReactNode
   /** Defaults to `measure`. */
   kind?: MeterKind
+  size?: MeterSize
   /**
    * Show the label/value row above the bar. When false, the bar is compact and the label is
    * SR-only, so the bar itself carries no visible meaning — only safe on a dashboard where a
@@ -39,26 +68,36 @@ export interface MeterProps {
   "data-testid"?: string | undefined
 }
 
+// The yellow fill is 1.3:1 on the track, so the warning tone is edged like the missing zone.
 const fillToneCss: Record<MeterTone, string> = {
   neutral: css`
     background: var(--color-gray-400);
   `,
   success: css`
-    background: var(--color-green-600);
+    background: var(--tone-progress-fill);
   `,
   warning: css`
     background: var(--color-yellow-700);
+    box-shadow: inset 0 0 0 1px var(--tone-warning-border);
   `,
   danger: css`
     background: var(--color-crimson-700);
   `,
 }
 
+const disabledFillCss = css`
+  background: var(--tone-muted-border);
+`
+
 const rootCss = css`
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   width: 100%;
+`
+
+const compactRootCss = css`
+  gap: var(--space-1);
 `
 
 const labelRowCss = css`
@@ -75,26 +114,94 @@ const valueTextCss = css`
   font-variant-numeric: tabular-nums;
 `
 
+const disabledTextCss = css`
+  color: var(--text-muted);
+`
+
 const trackCss = css`
   position: relative;
-  width: 100%;
-  height: 8px;
+  display: block;
   border-radius: 999px;
-  background: var(--color-gray-100);
+  background: var(--meter-track);
   overflow: hidden;
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
 `
+
+const trackToneCss: Record<MeterTrackTone, string | undefined> = {
+  neutral: undefined,
+  tinted: css`
+    background: var(--tone-progress-track);
+  `,
+}
+
+const disabledTrackCss = css`
+  background: var(--tone-muted-fill);
+`
+
+const blockTrackCss = css`
+  width: 100%;
+`
+
+const trackHeightCss: Record<MeterSize, string> = {
+  compact: css`
+    height: 6px;
+  `,
+  default: css`
+    height: 8px;
+  `,
+  large: css`
+    height: 16px;
+  `,
+}
 
 const DIV_ELEMENT = "div" as const
 const SPAN_ELEMENT = "span" as const
 
 const fillCss = css`
   position: absolute;
-  inset: 0 auto 0 0;
+  inset-block: 0;
+  inset-inline-start: 0;
   border-radius: 999px;
   transition: width 0.3s ease;
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
+  }
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: none;
+  }
+`
+
+const disabledFillForcedColorsCss = css`
+  @media (forced-colors: active) {
+    background: GrayText;
+  }
+`
+
+// Told from the track by its edge, not its hue: the yellow is 1.1:1 on either track.
+const missingZoneCss = css`
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  box-sizing: border-box;
+  border-start-start-radius: 999px;
+  border-end-start-radius: 999px;
+  background: var(--tone-missing-fill);
+  box-shadow: inset 0 0 0 1px var(--tone-missing-border);
+  border-inline-end: 2px solid var(--tone-missing-border);
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: none;
+    border: 1px dashed CanvasText;
   }
 `
 
@@ -109,10 +216,21 @@ const tickCss = css`
   bottom: -2px;
   width: 2px;
   background: var(--color-gray-600);
+
+  @media (forced-colors: active) {
+    background: CanvasText;
+  }
 `
 
+function inlineSizePctCss(pct: number): string {
+  return css`
+    width: ${pct}%;
+  `
+}
+
 /**
- * The bar: the tone fill out to `fillPct`, and the threshold tick when there is one.
+ * The bar: the missing zone, the tone fill out to `fillPct`, and the threshold tick when there is
+ * one.
  *
  * `as` is the track's element, because the inline meter lives inside a `span` and the block one
  * inside a `div`; `tickClassName` differs only in how far the tick overhangs each track's height.
@@ -122,27 +240,56 @@ const MeterTrack: React.FC<{
   className: string
   fillPct: number
   thresholdPct: number | null
+  missingPct: number | null
   tickClassName: string
   tone: MeterTone
-}> = ({ as: Track, className, fillPct, thresholdPct, tickClassName, tone }) => (
-  <Track className={className} aria-hidden="true">
+  trackTone: MeterTrackTone
+  isDisabled: boolean
+}> = ({
+  as: Track,
+  className,
+  fillPct,
+  thresholdPct,
+  missingPct,
+  tickClassName,
+  tone,
+  trackTone,
+  isDisabled,
+}) => (
+  <Track
+    className={cx(
+      trackCss,
+      trackToneCss[trackTone],
+      isDisabled && disabledTrackCss,
+      thresholdPct !== null && trackWithTickCss,
+      className,
+    )}
+    aria-hidden="true"
+  >
+    {!isDisabled && missingPct !== null && missingPct > fillPct ? (
+      <span
+        className={cx(missingZoneCss, inlineSizePctCss(missingPct))}
+        data-meter-missing="true"
+      />
+    ) : null}
     <span
       className={cx(
+        isDisabled ? disabledFillCss : fillToneCss[tone],
         fillCss,
-        fillToneCss[tone],
-        css`
-          width: ${fillPct}%;
-        `,
+        isDisabled && disabledFillForcedColorsCss,
+        inlineSizePctCss(fillPct),
       )}
+      data-meter-fill="true"
     />
     {thresholdPct !== null ? (
       <span
         className={cx(
           tickClassName,
           css`
-            left: ${thresholdPct}%;
+            inset-inline-start: ${thresholdPct}%;
           `,
         )}
+        data-meter-tick="true"
       />
     ) : null}
   </Track>
@@ -155,9 +302,13 @@ function clampPct(value: number, min: number, max: number): number {
   return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
 }
 
+function clampPctOrNull(value: number | null | undefined, min: number, max: number): number | null {
+  return typeof value === "number" ? clampPct(value, min, max) : null
+}
+
 /**
- * Horizontal bar for a value in a range, with optional threshold marker. `kind` picks the role;
- * the visual bar is `aria-hidden`.
+ * Horizontal bar for a value in a range, with optional threshold marker and missing zone. `kind`
+ * picks the role; the visual bar is `aria-hidden`.
  */
 export const Meter: React.FC<MeterProps> = ({
   value,
@@ -165,9 +316,14 @@ export const Meter: React.FC<MeterProps> = ({
   maxValue,
   label,
   valueLabel,
+  valueText,
   threshold,
+  missingUntil,
   tone = "neutral",
+  trackTone = "neutral",
   kind = "measure",
+  size = "default",
+  isDisabled = false,
   showLabel = true,
   className,
   "data-testid": dataTestId,
@@ -180,10 +336,7 @@ export const Meter: React.FC<MeterProps> = ({
     ...omitUndefined({ valueLabel }),
     ...(showLabel ? {} : { "aria-label": label }),
   })
-
-  const fillPct = clampPct(value, minValue, maxValue)
-  const thresholdPct =
-    typeof threshold === "number" ? clampPct(threshold, minValue, maxValue) : null
+  const visibleValue = valueText ?? valueLabel
 
   return (
     // useMeter would add nothing but role="meter progressbar", a multi-role fallback axe-core
@@ -192,22 +345,27 @@ export const Meter: React.FC<MeterProps> = ({
     <div
       {...progressBarProps}
       role={kind === "progress" ? "progressbar" : "meter"}
-      className={cx(rootCss, className)}
+      className={cx(rootCss, size === "compact" && compactRootCss, className)}
       data-testid={dataTestId}
     >
       {showLabel ? (
-        <div className={labelRowCss}>
+        <div className={cx(labelRowCss, isDisabled && disabledTextCss)}>
           <span {...labelProps}>{label}</span>
-          {valueLabel ? <span className={valueTextCss}>{valueLabel}</span> : null}
+          {visibleValue ? (
+            <span className={cx(valueTextCss, isDisabled && disabledTextCss)}>{visibleValue}</span>
+          ) : null}
         </div>
       ) : null}
       <MeterTrack
         as={DIV_ELEMENT}
-        className={cx(trackCss, thresholdPct !== null && trackWithTickCss)}
-        fillPct={fillPct}
-        thresholdPct={thresholdPct}
+        className={cx(blockTrackCss, trackHeightCss[size])}
+        fillPct={clampPct(value, minValue, maxValue)}
+        thresholdPct={clampPctOrNull(threshold, minValue, maxValue)}
+        missingPct={clampPctOrNull(missingUntil, minValue, maxValue)}
         tickClassName={tickCss}
         tone={tone}
+        trackTone={trackTone}
+        isDisabled={isDisabled}
       />
     </div>
   )
@@ -216,7 +374,7 @@ export const Meter: React.FC<MeterProps> = ({
 /** How much room the bar is given: a short fixed length, or everything the row has left. */
 export type MeterInlineTrackWidth = "compact" | "fill"
 
-export interface MeterInlineProps {
+export interface MeterInlineProps extends MeterBarOptions {
   value: number
   minValue?: number
   maxValue: number
@@ -228,9 +386,6 @@ export interface MeterInlineProps {
   valueLabel?: string
   /** Short visible text after the bar, e.g. the threshold restated as "1 d". */
   secondaryText?: React.ReactNode
-  /** Optional reference marker on the same scale as `value` (e.g. a threshold). `null` draws none. */
-  threshold?: number | null
-  tone?: MeterTone
   /** Defaults to `measure`. */
   kind?: MeterKind
   /**
@@ -274,16 +429,12 @@ const inlineSecondaryCss = css`
 `
 
 const inlineTrackCss = css`
-  position: relative;
   /* Narrower than this and the fill reads as either empty or full and a threshold tick has
      nowhere to sit; it may still give way when the row is tight. */
   flex: 0 1 auto;
   width: 6rem;
   min-width: 3rem;
   height: 6px;
-  border-radius: 999px;
-  background: var(--color-gray-100);
-  overflow: hidden;
 `
 
 const inlineTrackFillCss = css`
@@ -307,6 +458,10 @@ const inlineTickCss = css`
   bottom: -1px;
   width: 2px;
   background: var(--color-gray-600);
+
+  @media (forced-colors: active) {
+    background: CanvasText;
+  }
 `
 
 /**
@@ -323,8 +478,11 @@ export const MeterInline: React.FC<MeterInlineProps> = ({
   valueLabel,
   secondaryText,
   threshold,
+  missingUntil,
   tone = "neutral",
+  trackTone = "neutral",
   kind = "measure",
+  isDisabled = false,
   trackWidth = "compact",
   className,
 }) => {
@@ -338,15 +496,7 @@ export const MeterInline: React.FC<MeterInlineProps> = ({
     "aria-label": label,
   })
 
-  const fillPct = clampPct(value, minValue, maxValue)
-  const thresholdPct =
-    typeof threshold === "number" ? clampPct(threshold, minValue, maxValue) : null
   const rootClassName = cx(inlineRootCss, inlineRootWidthCss[trackWidth], className)
-  const trackClassName = cx(
-    inlineTrackCss,
-    inlineTrackWidthCss[trackWidth],
-    thresholdPct !== null && trackWithTickCss,
-  )
 
   return (
     // oxlint-disable-next-line jsx-a11y/role-has-required-aria-props -- aria-valuenow is in progressBarProps
@@ -355,14 +505,17 @@ export const MeterInline: React.FC<MeterInlineProps> = ({
       role={kind === "progress" ? "progressbar" : "meter"}
       className={rootClassName}
     >
-      <span className={inlineValueCss}>{valueText}</span>
+      <span className={cx(inlineValueCss, isDisabled && disabledTextCss)}>{valueText}</span>
       <MeterTrack
         as={SPAN_ELEMENT}
-        className={trackClassName}
-        fillPct={fillPct}
-        thresholdPct={thresholdPct}
+        className={cx(inlineTrackCss, inlineTrackWidthCss[trackWidth])}
+        fillPct={clampPct(value, minValue, maxValue)}
+        thresholdPct={clampPctOrNull(threshold, minValue, maxValue)}
+        missingPct={clampPctOrNull(missingUntil, minValue, maxValue)}
         tickClassName={inlineTickCss}
         tone={tone}
+        trackTone={trackTone}
+        isDisabled={isDisabled}
       />
       {secondaryText ? <span className={inlineSecondaryCss}>{secondaryText}</span> : null}
     </span>

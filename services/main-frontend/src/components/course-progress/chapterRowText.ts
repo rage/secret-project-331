@@ -45,11 +45,9 @@ export interface ChapterMeasure {
   max: number
   /** End of the yellow zone; `null` when the row shows none. */
   missingUntil: number | null
-  /** The visible count, which screen readers skip for `srText`. */
+  /** The visible count, which screen readers skip for the bar's value text. */
   givenText: string
   maxText: string
-  /** "Points: 7.5 of 12." */
-  srText: string
   /** "7.5 of 12 points." */
   countSentence: string
   /** What the completion requirement asks of this measure; `null` without one. */
@@ -57,6 +55,12 @@ export interface ChapterMeasure {
   /** "0.9 more points"; `null` when nothing is missing. */
   missingText: string | null
 }
+
+/** A measure's bar in words: the count, then what the requirement still asks, if it has one. */
+export const chapterMeasureValueLabel = (measure: ChapterMeasure): string =>
+  measure.requirementSentence === null
+    ? measure.countSentence
+    : `${measure.countSentence} ${measure.requirementSentence}`
 
 /** Something about a chapter that its name carries an icon for. */
 export interface ChapterRowNote {
@@ -124,7 +128,6 @@ export function describePointsMeasure(
     t,
     locale,
     keys: {
-      sr: "chapter-row-points-sr",
       count: "chapter-row-points-count",
       missingRequirement: "chapter-row-points-missing",
       missingRequirementExam: "chapter-row-points-missing-exam",
@@ -154,7 +157,6 @@ export function describeExercisesMeasure(
     t,
     locale,
     keys: {
-      sr: "chapter-row-exercises-sr",
       count: "chapter-row-exercises-count",
       missingRequirement: "chapter-row-exercises-missing",
       missingRequirementExam: "chapter-row-exercises-missing-exam",
@@ -175,7 +177,6 @@ interface MeasureInput {
   t: TFunction
   locale: string | undefined
   keys: {
-    sr: ParseKeys
     count: ParseKeys
     missingRequirement: ParseKeys
     missingRequirementExam: ParseKeys
@@ -192,7 +193,6 @@ function describeMeasure(input: MeasureInput): ChapterMeasure {
     missingUntil: input.availability === CHAPTER_AVAILABILITY.OPEN && isMissing ? required : null,
     givenText: format(given),
     maxText: format(max),
-    srText: t(keys.sr, { given: format(given), max: format(max) }),
     countSentence: t(keys.count, { given: format(given), max: format(max), count: max }),
     requirementSentence:
       required !== null && percentage !== null

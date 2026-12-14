@@ -5,10 +5,11 @@ import styled from "@emotion/styled"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import ChapterProgressRows from "@/components/course-progress/ChapterProgressRows"
 import CircularProgress from "@/components/course-progress/CircularProgress"
+import ExercisesMeter from "@/components/course-progress/ExercisesMeter"
 import PointsBreakdownButton from "@/components/course-progress/PointsBreakdownButton"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
-import ProgressBar from "@/components/course-progress/ProgressBar"
 import {
   describeProgress,
   hasChapterRequirement,
@@ -21,7 +22,6 @@ import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvai
 import type { ChapterStanding } from "@/hooks/course-material/useOwnCourseProgress"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
-import ChapterProgressRows from "./ChapterProgressRows"
 import CompletionRequirementsTabulation from "./CompletionRequirementsTabulation"
 
 export interface CourseModuleProgressBarsProps {
@@ -111,7 +111,7 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
                 valueText={pointsText.valueText}
                 explanations={pointsText.explanations}
               />
-              <ProgressBar
+              <ExercisesMeter
                 exercisesAttempted={exercises.given}
                 exercisesTotal={exercises.max}
                 {...omitUndefined({ required: exercises.required ?? undefined })}

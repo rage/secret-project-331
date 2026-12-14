@@ -2,7 +2,8 @@
 
 import type { BadgeTone } from "../components/Badge"
 import type { InfoboxTone } from "../components/Infobox"
-import type { MeterKind, MeterTone } from "../components/Meter"
+import type { LegendTone } from "../components/Legend"
+import type { MeterKind, MeterTone, MeterTrackTone } from "../components/Meter"
 
 /**
  * Tone names accepted by `Badge`, `Infobox` and `Meter`; each takes its own subset. Constrained to
@@ -21,6 +22,27 @@ export const METER_KIND = {
   MEASURE: "measure",
   PROGRESS: "progress",
 } as const satisfies Record<string, MeterKind>
+
+/** Track tones accepted by `Meter` and `MeterInline`. */
+export const METER_TRACK_TONE = {
+  NEUTRAL: "neutral",
+  TINTED: "tinted",
+} as const satisfies Record<string, MeterTrackTone>
+
+/** Swatch tones accepted by `Legend` items. */
+export const LEGEND_TONE = {
+  PROGRESS: "progress",
+  MISSING: "missing",
+  SUCCESS: "success",
+  WARNING: "warning",
+  DANGER: "danger",
+  NEUTRAL: "neutral",
+  INFO: "info",
+  MUTED: "muted",
+  TRACK: "track",
+  TRACK_TINTED: "trackTinted",
+  DISABLED: "disabled",
+} as const satisfies Record<string, LegendTone>
 
 /** Joins short phrases that lack their own capital or full stop, e.g. "fi, slug". */
 export const LIST_SEPARATOR = ", "

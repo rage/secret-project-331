@@ -4,7 +4,7 @@ import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import ChapterProgressRows from "@/components/course-material/ContentRenderer/moocfi/CourseProgressBlock/ChapterProgressRows"
+import ChapterProgressRows from "@/components/course-progress/ChapterProgressRows"
 import { describePerChapterRequirement } from "@/components/course-progress/progressText"
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"

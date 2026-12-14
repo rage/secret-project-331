@@ -265,8 +265,7 @@ export const tokensGlobal = injectGlobal`
     --gradient-green: linear-gradient(to bottom right, #075854, #4de2c5);
     --gradient-blue: linear-gradient(-70deg, #020344 0%, #28b8d5 100%);
 
-    /* text roles. Anything read as text takes one of these: gray-400 is 4.25:1 on white, under
-       AA, so the quiet role is gray-500. */
+    /* text roles. gray-400 is 4.25:1 on white, under AA, so the quiet role is gray-500. */
     --text-default: var(--color-gray-700);
     --text-muted: var(--color-gray-500);
 
@@ -290,6 +289,7 @@ export const tokensGlobal = injectGlobal`
     --tone-progress-fill: var(--color-green-600);
     --tone-progress-border: var(--color-green-700);
     --tone-progress-text: var(--color-clear-50);
+    --tone-progress-track: var(--color-green-100);
     --tone-missing-fill: var(--color-yellow-300);
     --tone-missing-border: var(--color-gray-400);
     --tone-missing-text: var(--color-gray-700);
@@ -311,6 +311,9 @@ export const tokensGlobal = injectGlobal`
     --tone-muted-fill: var(--color-clear-200);
     --tone-muted-border: var(--color-gray-400);
     --tone-muted-text: var(--color-gray-500);
+    /* --tone-missing-border is 3:1 on this, on --tone-progress-track and on --tone-missing-fill,
+       which sets a missing zone apart from the track. */
+    --meter-track: var(--color-gray-100);
 
     /* type roles; styles/typography.ts turns them into classes */
     --type-page-title-size: var(--font-size-5);
@@ -332,7 +335,7 @@ export const tokensGlobal = injectGlobal`
     --type-meta-size: var(--font-size-1);
     --type-meta-weight: 400;
 
-    /* spacing roles: inside a card, then between sections */
+    /* spacing roles */
     --card-padding: var(--space-4-5);
     --card-padding-compact: var(--space-4);
     --card-gap: var(--space-4);

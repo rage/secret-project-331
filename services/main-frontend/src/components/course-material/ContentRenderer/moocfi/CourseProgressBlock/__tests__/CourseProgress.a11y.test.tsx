@@ -188,21 +188,40 @@ const aboutButton = (index: number): HTMLElement => {
 describe("CourseProgress in a per-chapter module", () => {
   it("replaces the donut and the exercises bar with one row per chapter", () => {
     renderPerChapter()
-    expect(screen.queryByRole("progressbar")).toBeNull()
+    expect(screen.queryByRole("progressbar", { name: "course-progress" })).toBeNull()
     expect(screen.getByText("chapter-requirement-summary")).toBeInTheDocument()
     const list = screen.getByRole("list")
     expect(list.tagName).toBe("OL")
     expect(within(list).getAllByRole("listitem")).toHaveLength(3)
   })
 
-  it("says each count as text and hides the bars and the slashed counts", () => {
-    const { container } = renderPerChapter()
-    expect(screen.getAllByText("chapter-row-points-sr")).toHaveLength(3)
-    expect(screen.getAllByText("chapter-row-exercises-sr")).toHaveLength(3)
+  it("says each count and requirement on its bar and hides the slashed counts", () => {
+    renderPerChapter()
+    const points = screen.getAllByRole("progressbar", { name: "label-points" })
+    const exercises = screen.getAllByRole("progressbar", { name: "exercises-attempted" })
+    expect(points).toHaveLength(3)
+    expect(exercises).toHaveLength(3)
+    expect(points[0]).toHaveAttribute(
+      "aria-valuetext",
+      "chapter-row-points-count chapter-row-requirement-met",
+    )
+    expect(points[1]).toHaveAttribute(
+      "aria-valuetext",
+      "chapter-row-points-count chapter-row-points-missing",
+    )
+    expect(exercises[0]).toHaveAttribute("aria-valuetext", "chapter-row-exercises-count")
     for (const slashed of screen.getAllByText("progress-out-of-max")) {
       expect(slashed.closest("[aria-hidden='true']")).not.toBeNull()
     }
-    expect(container.querySelectorAll("[role='progressbar'], [role='meter']")).toHaveLength(0)
+  })
+
+  it("draws what is missing only in open chapters below their requirement", () => {
+    const { container } = renderPerChapter([["chapter-3", "notOpen"]])
+    const rows = within(screen.getByRole("list")).getAllByRole("listitem")
+    expect(rows.map((row) => row.querySelectorAll("[data-meter-missing]").length)).toEqual([
+      0, 1, 0,
+    ])
+    expect(container.querySelectorAll("[data-meter-missing]")).toHaveLength(1)
   })
 
   it("follows each chapter name with its state as text", () => {

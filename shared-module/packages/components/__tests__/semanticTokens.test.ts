@@ -65,6 +65,25 @@ describe("semantic color roles", () => {
     }
   })
 
+  test.each(["--meter-track", "--tone-progress-track", "--tone-missing-fill"])(
+    "the missing zone's edge is 3:1 on %s",
+    (background) => {
+      expect(contrast("--tone-missing-border", background)).toBeGreaterThanOrEqual(3)
+    },
+  )
+
+  test.each(["--meter-track", "--tone-progress-track"])(
+    "the progress fill is 3:1 on %s and on the missing zone over it",
+    (track) => {
+      expect(contrast("--tone-progress-fill", track)).toBeGreaterThanOrEqual(3)
+      expect(contrast("--tone-progress-fill", "--tone-missing-fill")).toBeGreaterThanOrEqual(3)
+    },
+  )
+
+  test("a disabled bar's fill is 3:1 on its track", () => {
+    expect(contrast("--tone-muted-border", "--tone-muted-fill")).toBeGreaterThanOrEqual(3)
+  })
+
   test.each(TONES)("%s text is AA on its fill", (tone) => {
     expect(contrast(`--tone-${tone}-text`, `--tone-${tone}-fill`)).toBeGreaterThanOrEqual(4.5)
   })

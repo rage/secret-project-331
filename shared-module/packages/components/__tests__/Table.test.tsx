@@ -1,10 +1,13 @@
 "use client"
 
 import { screen } from "@testing-library/react"
+import { axe, toHaveNoViolations } from "jest-axe"
 
 import type { TableColumn, TableProps } from "../src/components/Table"
 import { Table } from "../src/components/Table"
 import { domClick, renderUi } from "./testUtils"
+
+expect.extend(toHaveNoViolations)
 
 interface Row {
   id: string
@@ -282,6 +285,118 @@ describe("Table", () => {
       "aria-expanded",
       "true",
     )
+  })
+
+  test("names a row's toggle by its row and leaves the state to aria-expanded", () => {
+    renderTable({
+      expandableRow: () => "Detail",
+      expandLabel: (row) => `Show details for ${row.module}`,
+    })
+
+    const toggle = screen.getByRole("button", { name: "Show details for Part 2" })
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    domClick(toggle)
+    expect(screen.getByRole("button", { name: "Show details for Part 2" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    )
+    expect(screen.queryByRole("button", { name: "Show less" })).not.toBeInTheDocument()
+  })
+
+  test("shows the row label on the stacked toggle too", () => {
+    renderTable({
+      responsive: "stack",
+      expandableRow: () => "Detail",
+      expandLabel: (row) => `Show details for ${row.module}`,
+    })
+    const toggle = screen.getByRole("button", { name: "Show details for Part 1" })
+    expect(toggle).toHaveTextContent("Show details for Part 1")
+  })
+
+  test("opens the rows it is told to at first and reports every toggle", () => {
+    const onExpandedChange = jest.fn()
+    renderTable({
+      expandableRow: (row) => `Detail ${row.id}`,
+      defaultExpandedKeys: ["b"],
+      onExpandedChange,
+    })
+
+    expect(screen.getByRole("cell", { name: "Detail b" })).toBeInTheDocument()
+    expect(screen.queryByRole("cell", { name: "Detail a" })).not.toBeInTheDocument()
+
+    domClick(screen.getByRole("button", { name: "Show more" }))
+    expect(screen.getByRole("cell", { name: "Detail a" })).toBeInTheDocument()
+    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set(["b", "a"]))
+  })
+
+  test("leaves the open rows to the caller when expansion is controlled", () => {
+    const onExpandedChange = jest.fn()
+    const { rerender } = renderTable({
+      expandableRow: (row) => `Detail ${row.id}`,
+      expandedKeys: ["a"],
+      onExpandedChange,
+    })
+    const controlled = (expandedKeys: string[]) => (
+      <Table
+        columns={columns}
+        rows={rows}
+        rowKey={(row) => row.id}
+        caption="Completions"
+        expandableRow={(row) => `Detail ${row.id}`}
+        expandedKeys={expandedKeys}
+        onExpandedChange={onExpandedChange}
+      />
+    )
+
+    expect(screen.getByRole("cell", { name: "Detail a" })).toBeInTheDocument()
+
+    domClick(screen.getByRole("button", { name: "Show more" }))
+    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set(["a", "b"]))
+    expect(screen.queryByRole("cell", { name: "Detail b" })).not.toBeInTheDocument()
+
+    rerender(controlled(["b"]))
+    expect(screen.getByRole("cell", { name: "Detail b" })).toBeInTheDocument()
+    expect(screen.queryByRole("cell", { name: "Detail a" })).not.toBeInTheDocument()
+
+    domClick(screen.getByRole("button", { name: "Show less" }))
+    expect(onExpandedChange).toHaveBeenLastCalledWith(new Set())
+  })
+
+  test.each([null, undefined, "", false])("draws an empty cell as EmptyValue: %p", (empty) => {
+    renderTable({
+      columns: [
+        { header: "Module", cell: (row) => row.module },
+        { header: "Grade", cell: () => empty },
+      ],
+    })
+    expect(screen.getAllByRole("cell", { name: "None" })).toHaveLength(2)
+    expect(screen.getAllByText("—")).toHaveLength(2)
+  })
+
+  test("names an empty cell by the column's emptyLabel and keeps a zero", () => {
+    renderTable({
+      columns: [
+        { header: "Certificate", cell: () => null, emptyLabel: "No certificate" },
+        { header: "Points", cell: () => 0 },
+      ],
+      rows: [rows[0]!],
+    })
+    expect(screen.getByRole("cell", { name: "No certificate" })).toBeInTheDocument()
+    expect(screen.getByRole("cell", { name: "0" })).toBeInTheDocument()
+  })
+
+  test("has no axe violations with expansion, empty cells and stacking", async () => {
+    const { container } = renderTable({
+      responsive: "stack",
+      columns: [
+        { header: "Module", cell: (row) => row.module },
+        { header: "Certificate", cell: () => null, emptyLabel: "No certificate" },
+      ],
+      expandableRow: (row) => `Detail ${row.id}`,
+      expandLabel: (row) => `Show details for ${row.module}`,
+      defaultExpandedKeys: ["a"],
+    })
+    expect(await axe(container)).toHaveNoViolations()
   })
 
   test("picks every selectable row from the header checkbox and passes over the rest", () => {

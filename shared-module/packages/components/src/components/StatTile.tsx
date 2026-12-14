@@ -4,6 +4,8 @@ import { css, cx } from "@emotion/css"
 import { ArrowRight } from "@vectopus/atlas-icons-react"
 import React from "react"
 
+import { Link } from "./Link"
+
 export type StatTileDeltaTone = "positive" | "negative" | "neutral"
 
 /** Surface tones a tile can take. `success` marks the one figure a page is read for. */
@@ -12,11 +14,16 @@ export type StatTileTone = "neutral" | "success"
 export interface StatTileProps {
   label: React.ReactNode
   value: React.ReactNode
+  /** A quiet second line under the label, e.g. what the figure counts or its period. */
+  hint?: React.ReactNode
   /** Recolours the value once it is a number above zero; the surface never changes. */
   alertWhenNonZero?: boolean
   /** Tints the whole tile. Reserve `success` for the one figure that carries the page. */
   tone?: StatTileTone
-  /** If set, the whole tile becomes a link (e.g. jump to the relevant section). */
+  /**
+   * If set, the whole tile becomes a link (e.g. jump to the relevant section). An in-app path
+   * goes through the client router, as `Link` does.
+   */
   href?: string
   /** Accessible label read as a single phrase, e.g. "Awaiting review: 3". Falls back to label + value. */
   ariaLabel?: string
@@ -42,6 +49,7 @@ const rootCss = css`
   border: 1px solid var(--color-clear-300);
   border-radius: var(--surface-radius);
   background: var(--color-clear-50);
+  color: inherit;
   text-decoration: none;
 `
 
@@ -134,6 +142,19 @@ const labelCss = css`
   color: var(--color-gray-500);
 `
 
+// The label steps up to the tile's title once a hint takes over the quiet line.
+const labelWithHintCss = css`
+  color: var(--text-default);
+  font-weight: 600;
+`
+
+const hintCss = css`
+  font-size: var(--font-size-1);
+  color: var(--text-muted);
+`
+
+const LINK_APPEARANCE = "inherit" as const
+
 const TREND_VIEW_WIDTH = 64
 const TREND_VIEW_HEIGHT = 20
 
@@ -156,6 +177,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   label,
   value,
   alertWhenNonZero = false,
+  hint,
   tone = "neutral",
   href,
   ariaLabel,
@@ -191,17 +213,24 @@ export const StatTile: React.FC<StatTileProps> = ({
           </svg>
         ) : null}
       </span>
-      <span className={labelCss}>{label}</span>
+      <span className={cx(labelCss, hint !== undefined && labelWithHintCss)}>{label}</span>
+      {hint !== undefined ? <span className={hintCss}>{hint}</span> : null}
     </>
   )
   if (href) {
     return (
-      <a className={classes} href={href} aria-label={ariaLabel} data-testid={dataTestId}>
+      <Link
+        appearance={LINK_APPEARANCE}
+        className={classes}
+        href={href}
+        aria-label={ariaLabel}
+        data-testid={dataTestId}
+      >
         {body}
         <span className={arrowCss} aria-hidden="true">
           <ArrowRight size={16} />
         </span>
-      </a>
+      </Link>
     )
   }
   return (

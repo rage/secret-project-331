@@ -203,7 +203,8 @@ describe("StudiesCourseCard, module counted per chapter", () => {
     const list = container.querySelector("ol") as HTMLElement
     expect(within(list).getAllByRole("listitem")).toHaveLength(4)
     expect(screen.queryByRole("button", { name: /requirements by chapter/i })).toBeNull()
-    expect(screen.queryByRole("progressbar")).toBeNull()
+    // Two bars per chapter and none for the module's totals.
+    expect(screen.getAllByRole("progressbar")).toHaveLength(8)
     expect(screen.queryByText("16.5 / 51")).toBeNull()
     expect(
       screen.getByText(
@@ -248,7 +249,15 @@ describe("StudiesCourseCard, module counted per chapter", () => {
       .getByRole("button", { name: "About chapter 3, Control flow" })
       .closest("li") as HTMLElement
     expect(row).toHaveTextContent("Not open yet")
-    expect(row).toHaveTextContent("Points: 0 of 15.")
+    expect(within(row).getByRole("progressbar", { name: "Points" })).toHaveAttribute(
+      "aria-valuetext",
+      expect.stringMatching(/^0 of 15 points\./),
+    )
+    expect(row.querySelector("[data-meter-missing]")).toBeNull()
+    const below = screen
+      .getByRole("button", { name: "About chapter 2, Variables and types" })
+      .closest("li") as HTMLElement
+    expect(below.querySelector("[data-meter-missing]")).not.toBeNull()
   })
 
   it("falls back to the chapter counts while the rows can't be loaded", () => {

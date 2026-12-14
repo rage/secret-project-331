@@ -8,7 +8,15 @@ import { useCourseInstanceProgress } from "@/hooks/useCourseInstanceProgress"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import { baseTheme } from "@/shared-module/common/styles"
-import { QueryResults, ErrorNotice } from "@/shared-module/components"
+import {
+  ErrorNotice,
+  formatFraction,
+  formatSharePercent,
+  Meter,
+  METER_KIND,
+  QueryResults,
+  TONE,
+} from "@/shared-module/components"
 
 const Section = styled.section`
   margin: 2rem 0;
@@ -67,29 +75,6 @@ const Value = styled.span`
   font-weight: 600;
 `
 
-const ProgressBar = styled.div<{ progress: number }>`
-  width: 100%;
-  height: 0.5rem;
-  background: ${baseTheme.colors.clear[300]};
-  border-radius: 0.25rem;
-  overflow: hidden;
-  margin-top: 0.5rem;
-
-  &::after {
-    content: "";
-    display: block;
-    height: 100%;
-    width: ${(props) => props.progress}%;
-    background: ${(props) =>
-      props.progress >= 100
-        ? baseTheme.colors.green[500]
-        : props.progress >= 50
-          ? baseTheme.colors.green[400]
-          : baseTheme.colors.green[300]};
-    transition: width 0.3s ease;
-  }
-`
-
 const ProgressValue = styled.span`
   color: ${baseTheme.colors.gray[700]};
   font-size: 0.875rem;
@@ -105,7 +90,7 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
   userId,
   courseId,
 }) => {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const courseStructure = useCourseStructure(courseId)
   const courseInstanceProgresses = useCourseInstanceProgress(courseId, userId)
 
@@ -157,14 +142,20 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
               const courseModule = courseStructureData.modules.find(
                 (cm) => cm.id === courseInstanceProgress.course_module_id,
               )
-              const pointsProgress = courseInstanceProgress.score_maximum
-                ? (courseInstanceProgress.score_given / courseInstanceProgress.score_maximum) * 100
-                : 0
-              const exercisesProgress = courseInstanceProgress.total_exercises
-                ? ((courseInstanceProgress.attempted_exercises ?? 0) /
-                    courseInstanceProgress.total_exercises) *
-                  100
-                : 0
+              const measures = [
+                {
+                  label: t("label-points"),
+                  given: courseInstanceProgress.score_given,
+                  max: courseInstanceProgress.score_maximum ?? 0,
+                  required: courseInstanceProgress.score_required ?? null,
+                },
+                {
+                  label: t("label-attempted-exercises"),
+                  given: courseInstanceProgress.attempted_exercises ?? 0,
+                  max: courseInstanceProgress.total_exercises ?? 0,
+                  required: courseInstanceProgress.attempted_exercises_required ?? null,
+                },
+              ]
 
               return (
                 <ModuleCard key={courseInstanceProgress.course_module_id}>
@@ -187,24 +178,27 @@ const CourseInstanceProgressSection: React.FC<CourseInstanceProgressSectionProps
                         <Value>{courseInstanceProgress.score_required}</Value>
                       </InfoItem>
                     )}
-                    <InfoItem>
-                      <Label>{t("label-points")}</Label>
-                      <Value>
-                        {courseInstanceProgress.score_given} /{" "}
-                        {courseInstanceProgress.score_maximum ?? 0}
-                      </Value>
-                      <ProgressBar progress={pointsProgress} />
-                      <ProgressValue>{Math.round(pointsProgress)}%</ProgressValue>
-                    </InfoItem>
-                    <InfoItem>
-                      <Label>{t("label-attempted-exercises")}</Label>
-                      <Value>
-                        {courseInstanceProgress.attempted_exercises ?? 0} /{" "}
-                        {courseInstanceProgress.total_exercises ?? 0}
-                      </Value>
-                      <ProgressBar progress={exercisesProgress} />
-                      <ProgressValue>{Math.round(exercisesProgress)}%</ProgressValue>
-                    </InfoItem>
+                    {measures.map((measure) => (
+                      <InfoItem key={measure.label}>
+                        <Meter
+                          kind={METER_KIND.PROGRESS}
+                          tone={TONE.SUCCESS}
+                          label={measure.label}
+                          value={measure.given}
+                          // A module without exercises still needs a range for the role.
+                          maxValue={Math.max(measure.max, 1)}
+                          threshold={measure.required}
+                          valueLabel={formatFraction(measure.given, measure.max, i18n.language)}
+                        />
+                        <ProgressValue>
+                          {formatSharePercent(
+                            measure.given,
+                            Math.max(measure.max, 1),
+                            i18n.language,
+                          )}
+                        </ProgressValue>
+                      </InfoItem>
+                    ))}
                   </InfoGrid>
                 </ModuleCard>
               )

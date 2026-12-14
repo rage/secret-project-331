@@ -2,6 +2,7 @@
 
 import { css } from "@emotion/css"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { useState } from "react"
 
 import { Badge, Table, type TableProps } from "../../src/shared-module/components"
 
@@ -101,5 +102,46 @@ export const Compact = {
 
 export const Empty = {
   args: { ...Default.args, rows: [], emptyState: "No registrations on this course yet." },
+  render: Default.render,
+} satisfies Story
+
+export const ExpandableRows = {
+  args: {
+    ...Default.args,
+    expandableRow: (row: Registration) => `Registration ${row.id} was last updated ${row.updated}.`,
+    expandLabel: (row: Registration) => `Show details for ${row.student}`,
+    defaultExpandedKeys: ["2"],
+  },
+  render: Default.render,
+} satisfies Story
+
+const ControlledExpansionTable = (args: CaptionedTableProps) => {
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set(["1"]))
+  return (
+    <div className={wrapCss}>
+      <p>Open rows: {[...expandedKeys].join(", ") || "none"}</p>
+      <Table {...args} expandedKeys={expandedKeys} onExpandedChange={setExpandedKeys} />
+    </div>
+  )
+}
+
+export const ControlledExpansion = {
+  args: ExpandableRows.args,
+  render: (args) => <ControlledExpansionTable {...args} />,
+} satisfies Story
+
+export const EmptyCells = {
+  args: {
+    ...Default.args,
+    columns: [
+      { header: "Student", cell: (row: Registration) => row.student },
+      {
+        header: "Certificate",
+        cell: (row: Registration) => (row.id === "1" ? "Generated" : null),
+        emptyLabel: "No certificate",
+      },
+      { header: "Grade", cell: () => null },
+    ],
+  },
   render: Default.render,
 } satisfies Story

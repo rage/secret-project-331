@@ -73,7 +73,7 @@ const RouteTabBadge: React.FC<{ tab: RouteTabDefinition }> = ({ tab }) => {
 
 /**
  * The shared `RouteTabs` for this app: the current tab follows the Next.js pathname, counts and
- * dots come from per-tab hooks, and switching tabs replaces the history entry.
+ * dots come from per-tab hooks, and the strip fills its container.
  */
 export const RouteTabList: React.FC<RouteTabListProps> = ({
   tabs,
@@ -102,7 +102,7 @@ export const RouteTabList: React.FC<RouteTabListProps> = ({
       pathname={pathname}
       {...(orientation !== undefined ? { orientation } : {})}
       {...(shouldWrapOnPhone !== undefined ? { shouldWrapOnPhone } : {})}
-      shouldReplaceHistory
+      isFullWidth
       className={cx(spacingCss, className)}
     />
   )

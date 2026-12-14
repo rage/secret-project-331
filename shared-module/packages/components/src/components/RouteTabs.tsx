@@ -44,8 +44,6 @@ export type RouteTabsProps = RouteTabsLabel & {
   isFullWidth?: boolean
   /** On phones, wraps onto more rows instead of scrolling sideways. */
   shouldWrapOnPhone?: boolean
-  /** Replaces the history entry on navigation, so Back leaves the tabbed page in one step. */
-  shouldReplaceHistory?: boolean
   className?: string | undefined
 }
 
@@ -63,15 +61,9 @@ interface RouteTabLinkProps {
   tab: RouteTabItem
   isCurrent: boolean
   isVertical: boolean
-  shouldReplaceHistory: boolean
 }
 
-const RouteTabLink: React.FC<RouteTabLinkProps> = ({
-  tab,
-  isCurrent,
-  isVertical,
-  shouldReplaceHistory,
-}) => {
+const RouteTabLink: React.FC<RouteTabLinkProps> = ({ tab, isCurrent, isVertical }) => {
   const isDisabled = tab.isDisabled === true
   const { focusProps, isFocusVisible } = useFocusRing()
   const { hoverProps, isHovered } = useHover({ isDisabled })
@@ -86,7 +78,6 @@ const RouteTabLink: React.FC<RouteTabLinkProps> = ({
       // oxlint-disable-next-line i18next/no-literal-string
       appearance="inherit"
       isDisabled={isDisabled}
-      replace={shouldReplaceHistory}
       className={cx(tabPillCss, isVertical && tabPillVerticalCss)}
       {...includeIf(isCurrent, { "aria-current": CURRENT_PAGE })}
       {...includeIf(isHovered, { "data-hovered": "" })}
@@ -110,7 +101,6 @@ export const RouteTabs: React.FC<RouteTabsProps> = ({
   orientation = "horizontal",
   isFullWidth = false,
   shouldWrapOnPhone = false,
-  shouldReplaceHistory = false,
   className,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
@@ -124,12 +114,7 @@ export const RouteTabs: React.FC<RouteTabsProps> = ({
       <ul role="list" className={tabStripCss({ orientation, isFullWidth, shouldWrapOnPhone })}>
         {tabs.map((tab) => (
           <li key={tab.key} className={listItemCss}>
-            <RouteTabLink
-              tab={tab}
-              isCurrent={tab.key === currentKey}
-              isVertical={isVertical}
-              shouldReplaceHistory={shouldReplaceHistory}
-            />
+            <RouteTabLink tab={tab} isCurrent={tab.key === currentKey} isVertical={isVertical} />
           </li>
         ))}
       </ul>

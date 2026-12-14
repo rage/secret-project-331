@@ -9,7 +9,11 @@ use crate::prelude::*;
 use super::pending_reason::{CreditRegistrationPendingReason, PendingPreconditions};
 
 /// The stage a student sees.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]
+#[sqlx(
+    type_name = "credit_registration_student_facing_status",
+    rename_all = "snake_case"
+)]
 #[serde(rename_all = "snake_case")]
 pub enum StudentFacingCreditRegistrationStatus {
     WaitingForCompletion,

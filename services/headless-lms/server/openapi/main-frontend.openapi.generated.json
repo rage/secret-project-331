@@ -27255,6 +27255,19 @@
           }
         }
       },
+      "CreditRegistrationNoticeTranslation": {
+        "type": "object",
+        "description": "The plain-text content of a notice in one language.",
+        "required": ["language_code", "content"],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "language_code": {
+            "type": "string"
+          }
+        }
+      },
       "CreditRegistrationNotificationKind": {
         "type": "string",
         "description": "Which of the two student mails a row is owed, or already holds.",
@@ -33493,7 +33506,7 @@
       "MyCreditRegistrationForSubject": {
         "type": "object",
         "description": "The live registration for one course module or mooc.fi completion, with the attempts a newer one\nreplaced.",
-        "required": ["registration", "earlier_attempts"],
+        "required": ["registration", "earlier_attempts", "notices"],
         "properties": {
           "earlier_attempts": {
             "type": "array",
@@ -33502,8 +33515,32 @@
             },
             "description": "The other rows, newest completion first. Shown because the study registry may hold an\nearlier attempt's attainment as well as the current one's."
           },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyCreditRegistrationNotice"
+            },
+            "description": "Notices staff have put up for `registration`'s status."
+          },
           "registration": {
             "$ref": "#/components/schemas/MyCreditRegistration"
+          }
+        }
+      },
+      "MyCreditRegistrationNotice": {
+        "type": "object",
+        "description": "A notice from staff, in every language it has; the page shows the one in the student's language,\nelse English, else any.",
+        "required": ["id", "translations"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "translations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditRegistrationNoticeTranslation"
+            }
           }
         }
       },
@@ -33604,7 +33641,13 @@
       "MyMoocfiCompletionRegistration": {
         "type": "object",
         "description": "The caller's registration of one mooc.fi completion under every course code it registers\nunder, which the registration page reads as one.",
-        "required": ["moocfi_completion_id", "enrolment_route", "codes", "earlier_attempts"],
+        "required": [
+          "moocfi_completion_id",
+          "enrolment_route",
+          "codes",
+          "earlier_attempts",
+          "notices"
+        ],
         "properties": {
           "codes": {
             "type": "array",
@@ -33627,6 +33670,13 @@
           "moocfi_completion_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyCreditRegistrationNotice"
+            },
+            "description": "Notices staff have put up for the status of any code's registration, each once."
           },
           "registration": {
             "oneOf": [

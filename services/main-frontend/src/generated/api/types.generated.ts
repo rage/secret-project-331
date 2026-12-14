@@ -4372,6 +4372,14 @@ export type CreditRegistrationNote = {
 }
 
 /**
+ * The plain-text content of a notice in one language.
+ */
+export type CreditRegistrationNoticeTranslation = {
+  content: string
+  language_code: string
+}
+
+/**
  * Which of the two student mails a row is owed, or already holds.
  */
 export type CreditRegistrationNotificationKind = "action_needed" | "registered"
@@ -6967,7 +6975,20 @@ export type MyCreditRegistrationForSubject = {
    * earlier attempt's attainment as well as the current one's.
    */
   earlier_attempts: Array<MyCreditRegistration>
+  /**
+   * Notices staff have put up for `registration`'s status.
+   */
+  notices: Array<MyCreditRegistrationNotice>
   registration: MyCreditRegistration
+}
+
+/**
+ * A notice from staff, in every language it has; the page shows the one in the student's language,
+ * else English, else any.
+ */
+export type MyCreditRegistrationNotice = {
+  id: string
+  translations: Array<CreditRegistrationNoticeTranslation>
 }
 
 /**
@@ -7026,6 +7047,10 @@ export type MyMoocfiCompletionRegistration = {
    */
   enrolment_route: MyEnrolmentRoute
   moocfi_completion_id: string
+  /**
+   * Notices staff have put up for the status of any code's registration, each once.
+   */
+  notices: Array<MyCreditRegistrationNotice>
   registration?: MyCreditRegistration | null
 }
 

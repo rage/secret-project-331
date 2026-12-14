@@ -2524,6 +2524,14 @@ export const zCreditRegistrationNote = z.object({
 })
 
 /**
+ * The plain-text content of a notice in one language.
+ */
+export const zCreditRegistrationNoticeTranslation = z.object({
+  content: z.string(),
+  language_code: z.string(),
+})
+
+/**
  * Which of the two student mails a row is owed, or already holds.
  */
 export const zCreditRegistrationNotificationKind = z.enum(["action_needed", "registered"])
@@ -5277,6 +5285,15 @@ export const zMyCourse = zCourse.and(
 export const zMyCreditJustification = z.object({
   justification: z.string(),
   updated_at: z.iso.datetime(),
+})
+
+/**
+ * A notice from staff, in every language it has; the page shows the one in the student's language,
+ * else English, else any.
+ */
+export const zMyCreditRegistrationNotice = z.object({
+  id: z.uuid(),
+  translations: z.array(zCreditRegistrationNoticeTranslation),
 })
 
 /**
@@ -8066,6 +8083,7 @@ export const zMyCreditRegistration = z.object({
  */
 export const zMyCreditRegistrationForSubject = z.object({
   earlier_attempts: z.array(zMyCreditRegistration),
+  notices: z.array(zMyCreditRegistrationNotice),
   registration: zMyCreditRegistration,
 })
 
@@ -8087,6 +8105,7 @@ export const zMyMoocfiCompletionRegistration = z.object({
   earlier_attempts: z.array(zMyCreditRegistration),
   enrolment_route: zMyEnrolmentRoute,
   moocfi_completion_id: z.uuid(),
+  notices: z.array(zMyCreditRegistrationNotice),
   registration: zMyCreditRegistration.nullish(),
 })
 

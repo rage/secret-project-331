@@ -110,6 +110,7 @@ const pageElements = (
           moduleName={null}
           courses={[course]}
           registration={registrationRow}
+          notices={[]}
           statusBeforeRegistration="sending"
           enrolmentRoute={enrolmentRoute}
           verifiedNumber={options.verifiedNumber ?? null}

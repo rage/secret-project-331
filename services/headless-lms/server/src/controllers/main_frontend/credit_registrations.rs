@@ -19,6 +19,7 @@ use headless_lms_models::{
         CreditRegistrationNeed, EnrolmentAnswers, EnrolmentRouteAnswer,
     },
     credit_registration_events::{self, CreditRegistrationEventKind},
+    credit_registration_notices::{self, CreditRegistrationNoticeTranslation},
     credit_registrations::{
         CreditRegistrationErrorCode, CreditRegistrationState, StudentCreditRegistration,
         StudentRegistrationFilter, SubjectId,
@@ -187,6 +188,16 @@ pub struct MyCreditRegistrationForSubject {
     /// The other rows, newest completion first. Shown because the study registry may hold an
     /// earlier attempt's attainment as well as the current one's.
     pub earlier_attempts: Vec<MyCreditRegistration>,
+    /// Notices staff have put up for `registration`'s status.
+    pub notices: Vec<MyCreditRegistrationNotice>,
+}
+
+/// A notice from staff, in every language it has; the page shows the one in the student's language,
+/// else English, else any.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MyCreditRegistrationNotice {
+    pub id: Uuid,
+    pub translations: Vec<CreditRegistrationNoticeTranslation>,
 }
 
 /// The caller's registration of one mooc.fi completion under every course code it registers
@@ -205,6 +216,8 @@ pub struct MyMoocfiCompletionRegistration {
     pub codes: Vec<MyMoocfiCodeRegistration>,
     /// The replaced attempts under every code.
     pub earlier_attempts: Vec<MyCreditRegistration>,
+    /// Notices staff have put up for the status of any code's registration, each once.
+    pub notices: Vec<MyCreditRegistrationNotice>,
 }
 
 /// One course code of the caller's mooc.fi completion.
@@ -352,31 +365,77 @@ pub async fn get_my_credit_registration_for_course_module(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let res = build_my_credit_registration_for_subject(
+    let found = build_my_credit_registration_for_subject(
         &mut conn,
         user.id,
         SubjectRef::CourseModule(*course_module_id),
     )
     .await?;
+    let res = match found {
+        Some(found) => {
+            let notices = notices_for(&mut conn, [&found.registration]).await?;
+            Some(MyCreditRegistrationForSubject {
+                registration: found.registration,
+                earlier_attempts: found.earlier_attempts,
+                notices,
+            })
+        }
+        None => None,
+    };
 
     token.authorized_ok(web::Json(res))
+}
+
+/// One subject's live registration and the attempts it replaced.
+struct SubjectRegistrations {
+    registration: MyCreditRegistration,
+    earlier_attempts: Vec<MyCreditRegistration>,
 }
 
 async fn build_my_credit_registration_for_subject(
     conn: &mut PgConnection,
     user_id: Uuid,
     subject: SubjectRef,
-) -> Result<Option<MyCreditRegistrationForSubject>, ControllerError> {
+) -> Result<Option<SubjectRegistrations>, ControllerError> {
     let mut all =
         build_my_credit_registrations(conn, user_id, subject.registration_filter()).await?;
     let live_position = all.iter().position(|row| !row.superseded);
     Ok(live_position.map(|position| {
         let registration = all.remove(position);
-        MyCreditRegistrationForSubject {
+        SubjectRegistrations {
             registration,
             earlier_attempts: all,
         }
     }))
+}
+
+/// The active notices for the status of any of `registrations`, each once.
+async fn notices_for(
+    conn: &mut PgConnection,
+    registrations: impl IntoIterator<Item = &MyCreditRegistration>,
+) -> Result<Vec<MyCreditRegistrationNotice>, ControllerError> {
+    let registrations: Vec<&MyCreditRegistration> = registrations.into_iter().collect();
+    if registrations.is_empty() {
+        return Ok(Vec::new());
+    }
+    let notices = credit_registration_notices::get_active(conn)
+        .await?
+        .into_iter()
+        .filter(|notice| {
+            registrations.iter().any(|registration| {
+                notice.applies_to(
+                    registration.student_facing_status,
+                    registration.course_id,
+                    registration.course_module_id,
+                )
+            })
+        })
+        .map(|notice| MyCreditRegistrationNotice {
+            id: notice.id,
+            translations: notice.translations,
+        })
+        .collect();
+    Ok(notices)
 }
 
 /**
@@ -2150,6 +2209,11 @@ pub async fn get_my_moocfi_completion_registration(
         .or(answered.registration.as_ref())
         .cloned();
     let enrolment_route = answered.enrolment_route.clone();
+    let notices = notices_for(
+        &mut conn,
+        codes.iter().filter_map(|code| code.registration.as_ref()),
+    )
+    .await?;
 
     token.authorized_ok(web::Json(MyMoocfiCompletionRegistration {
         moocfi_completion_id,
@@ -2157,6 +2221,7 @@ pub async fn get_my_moocfi_completion_registration(
         enrolment_route,
         codes,
         earlier_attempts,
+        notices,
     }))
 }
 

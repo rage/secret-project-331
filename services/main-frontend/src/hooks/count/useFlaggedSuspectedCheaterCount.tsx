@@ -6,13 +6,13 @@ import { getCourseFlaggedSuspectedCheatersCountOptions } from "@/generated/api/@
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
 
 /**
- * Whether this user may review the course's suspected cheaters. The backend gates those endpoints
- * on the credit registration permission, which assistants do not hold.
+ * Whether this user may review the course's suspected cheaters. Assistants may not, as they are
+ * often other students on the course.
  */
 export const useCanReviewSuspectedCheaters = (courseId: string): boolean =>
   useAuthorizeMultiple([
     {
-      action: { type: "view_and_manage_credit_registrations" },
+      action: { type: "review_integrity" },
       resource: { type: "course", id: courseId },
     },
   ]).data?.[0] === true

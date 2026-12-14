@@ -14,6 +14,7 @@ use headless_lms_models::{
     course_audiences::CourseAudience,
     course_prerequisites::CoursePrerequisite,
     feedback::CategoryFeedbackCount,
+    integrity_review::{RedactReviewFlags, ReviewFlagViewer},
     partner_block::PartnersBlock,
     proposed_page_edits,
     suspected_cheaters::{CourseModuleThresholdInfo, SuspectedCheaterStatus, SuspectedCheaters},
@@ -22,7 +23,7 @@ use std::sync::Arc;
 use utoipa::{OpenApi, ToSchema};
 
 use crate::domain::authorization::{
-    fetch_user_roles, is_permitted, is_permitted_on_course, is_permitted_on_exam,
+    fetch_user_roles, is_permitted_on_course, is_permitted_on_exam, redact_review_flags_on_course,
 };
 use headless_lms_utils::{services::sisu::SisuClient, strings::is_ietf_language_code_like};
 use models::{
@@ -279,15 +280,7 @@ async fn get_all_course_module_completions_for_user_by_course_id(
         &mut conn, course_id, user_id,
     )
     .await?;
-    if user_id == user.id {
-        res.retain(|completion| !completion.needs_to_be_reviewed);
-    } else if res.iter().any(|completion| completion.needs_to_be_reviewed)
-        && !can_view_integrity_review(&mut conn, user.id, course_id).await?
-    {
-        for completion in &mut res {
-            completion.needs_to_be_reviewed = false;
-        }
-    }
+    redact_review_flags_on_course(&mut conn, user.id, course_id, &mut res).await?;
     token.authorized_ok(web::Json(res))
 }
 
@@ -2522,7 +2515,7 @@ async fn get_all_suspected_cheaters(
     let mut conn = pool.acquire().await?;
     let token = authorize(
         &mut conn,
-        Act::ViewAndManageCreditRegistrations,
+        Act::ReviewIntegrity,
         Some(user.id),
         Res::Course(course_id),
     )
@@ -2534,7 +2527,7 @@ async fn get_all_suspected_cheaters(
         query.status,
     )
     .await?;
-    course_cheaters.retain(|cheater| cheater.user_id != user.id);
+    course_cheaters.redact_review_flags(ReviewFlagViewer::new(user.id, true));
 
     token.authorized_ok(web::Json(course_cheaters))
 }
@@ -2565,7 +2558,7 @@ async fn get_flagged_suspected_cheaters_count(
     let mut conn = pool.acquire().await?;
     let token = authorize(
         &mut conn,
-        Act::ViewAndManageCreditRegistrations,
+        Act::ReviewIntegrity,
         Some(user.id),
         Res::Course(course_id),
     )
@@ -2575,7 +2568,7 @@ async fn get_flagged_suspected_cheaters_count(
         &mut conn,
         course_id,
         SuspectedCheaterStatus::Flagged,
-        user.id,
+        ReviewFlagViewer::new(user.id, true),
     )
     .await?;
 
@@ -2608,7 +2601,7 @@ async fn get_all_thresholds(
 
     let token = authorize(
         &mut conn,
-        Act::ViewAndManageCreditRegistrations,
+        Act::ReviewIntegrity,
         Some(user.id),
         Res::Course(course_id),
     )
@@ -2647,7 +2640,7 @@ async fn teacher_dismiss_suspected_cheater(
     let mut conn = pool.acquire().await?;
     let token = authorize(
         &mut conn,
-        Act::ViewAndManageCreditRegistrations,
+        Act::ReviewIntegrity,
         Some(user.id),
         Res::Course(course_id),
     )
@@ -2687,7 +2680,7 @@ async fn teacher_confirm_suspected_cheater(
     let mut conn = pool.acquire().await?;
     let token = authorize(
         &mut conn,
-        Act::ViewAndManageCreditRegistrations,
+        Act::ReviewIntegrity,
         Some(user.id),
         Res::Course(course_id),
     )
@@ -2702,24 +2695,6 @@ async fn teacher_confirm_suspected_cheater(
     .await?;
 
     token.authorized_ok(web::Json(()))
-}
-
-/// Whether `viewer_id` may see which of the course's completions await integrity review. Surfaces
-/// open to assistants carry `needs_to_be_reviewed` only when this holds, and never for the viewer's
-/// own completions.
-pub(crate) async fn can_view_integrity_review(
-    conn: &mut PgConnection,
-    viewer_id: Uuid,
-    course_id: Uuid,
-) -> Result<bool, ControllerError> {
-    let roles = fetch_user_roles(conn, Some(viewer_id)).await?;
-    Ok(is_permitted(
-        conn,
-        Act::ViewAndManageCreditRegistrations,
-        Res::Course(course_id),
-        &roles,
-    )
-    .await?)
 }
 
 /// Refuses a review decision on the reviewer's own case, whether or not there is one, so the answer

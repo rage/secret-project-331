@@ -26,6 +26,7 @@ export type Action =
   | { type: "view_internal_course_structure" }
   | { type: "view_stats" }
   | { type: "view_and_manage_credit_registrations" }
+  | { type: "review_integrity" }
   | { type: "administrate_user_account" }
   | { type: "administrate_credit_registrations" }
   | { type: "administrate" }

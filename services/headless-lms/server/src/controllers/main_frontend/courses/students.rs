@@ -1,4 +1,5 @@
 //! Controllers for requests starting with `/api/v0/main-frontend/courses/{course_id}/students`.
+use crate::domain::authorization::redact_review_flags_on_course;
 use crate::prelude::*;
 
 use headless_lms_models::chapter_lock_action_logs;
@@ -305,22 +306,7 @@ async fn get_completions(
         &payload.user_ids,
     )
     .await?;
-    let has_others_awaiting_review = rows
-        .iter()
-        .any(|row| row.needs_to_be_reviewed && row.user_id != user.id);
-    let can_view_review = has_others_awaiting_review
-        && super::can_view_integrity_review(&mut conn, user.id, *course_id).await?;
-    for row in &mut rows {
-        let is_own = row.user_id == user.id;
-        if is_own && row.needs_to_be_reviewed {
-            row.grade = None;
-            row.passed = None;
-            row.registered = false;
-        }
-        if is_own || !can_view_review {
-            row.needs_to_be_reviewed = false;
-        }
-    }
+    redact_review_flags_on_course(&mut conn, user.id, *course_id, &mut rows).await?;
 
     token.authorized_ok(web::Json(rows))
 }

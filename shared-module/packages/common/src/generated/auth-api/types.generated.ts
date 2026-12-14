@@ -61,6 +61,9 @@ export type Action =
       type: "view_and_manage_credit_registrations"
     }
   | {
+      type: "review_integrity"
+    }
+  | {
       type: "administrate_user_account"
     }
   | {

@@ -79,37 +79,6 @@ pub struct StudentCreditRegistration {
 }
 
 impl StudentCreditRegistration {
-    /// The row as it stands when created for a completion that is not yet eligible: whatever the
-    /// pipeline did with it before the completion came under review must not show.
-    fn as_newly_created_pending(self) -> Self {
-        Self {
-            state: CreditRegistrationState::Pending,
-            error_code: None,
-            next_attempt_at: self.created_at,
-            registered_at: None,
-            sisu_attainment_id: None,
-            student_number: None,
-            credits: None,
-            grade_id: None,
-            grade_scale_id: None,
-            attempt_number: 1,
-            superseded_by_id: None,
-            superseded_at: None,
-            enrolment_checked_at: None,
-            enrolment_check_requested_at: None,
-            no_usable_enrolment_since: None,
-            enrolment_check_anchor_at: None,
-            enrolment_check_source: EnrolmentCheckSource::Schedule,
-            enrolment_resolved: false,
-            enrolment_realisation_name: None,
-            submitted_at: None,
-            has_submitted_attainment: false,
-            partially_registered_at: None,
-            completion_eligible: false,
-            ..self
-        }
-    }
-
     /// What a `pending` row is waiting on, which is what its student-facing status is derived from.
     pub fn preconditions(&self) -> PendingPreconditions {
         PendingPreconditions {
@@ -264,18 +233,9 @@ ORDER BY subj.completion_date DESC,
     )
     .fetch_all(conn)
     .await?;
-    Ok(res
-        .into_iter()
-        .filter_map(|row| {
-            if !row.completion_awaits_review {
-                Some(row)
-            } else if row.superseded_by_id.is_none() {
-                Some(row.as_newly_created_pending())
-            } else {
-                None
-            }
-        })
-        .collect())
+    Ok(crate::integrity_review::redact_own_credit_registrations(
+        res,
+    ))
 }
 
 /// The student dismissed the in-course-material re-enrol banner for this registration.

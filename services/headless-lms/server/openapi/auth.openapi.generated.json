@@ -560,6 +560,17 @@
           },
           {
             "type": "object",
+            "description": "Seeing which of a course's completions await integrity review, and deciding its suspected\ncheaters' cases and duration thresholds. Separate from `ViewUserProgressOrDetails` for the\nsame reason as `ViewAndManageCreditRegistrations`: an assistant is often another student.",
+            "required": ["type"],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["review_integrity"]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Editing someone else's account identity or credentials: their email, its verification\nstate, a password reset link minted on their behalf. Separate from `Edit` because `Edit` is\nheld by teachers and assistants on their own courses, and account administration is not a\ncourse-scoped power.",
             "required": ["type"],
             "properties": {

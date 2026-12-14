@@ -6,6 +6,7 @@ use std::str::FromStr;
 use indexmap::IndexMap;
 
 use headless_lms_models::chatbot_configurations::ToolCategory;
+use headless_lms_models::integrity_review::{RedactReviewFlags, ReviewFlagViewer};
 use headless_lms_models::{
     certificate_configurations, course_module_completion_registered_to_study_registries,
     course_module_completions::{self, CourseModuleCompletion},
@@ -276,7 +277,7 @@ impl ChatbotTool for UserCourseStateTool {
         app_config: &ApplicationConfiguration,
         _cache: &Cache,
         arguments: Self::Arguments,
-        _user_context: &ChatbotTurnContext,
+        user_context: &ChatbotTurnContext,
     ) -> ChatbotResult<Self> {
         let base_url = app_config.base_url.trim_end_matches('/').to_string();
         let course = headless_lms_models::courses::get_course(conn, arguments.course_id)
@@ -339,14 +340,15 @@ impl ChatbotTool for UserCourseStateTool {
                     | UserCourseStateFacet::CreditRegistration
             )
         }) {
-            Some(
-                course_module_completions::get_all_by_course_id_and_user_id(
-                    conn,
-                    arguments.course_id,
-                    arguments.user_id,
-                )
-                .await?,
+            let mut completions = course_module_completions::get_all_by_course_id_and_user_id(
+                conn,
+                arguments.course_id,
+                arguments.user_id,
             )
+            .await?;
+            // The tool is gated on ViewUserProgressOrDetails, which already shows others' flags.
+            completions.redact_review_flags(ReviewFlagViewer::new(user_context.user_id, true));
+            Some(completions)
         } else {
             None
         };

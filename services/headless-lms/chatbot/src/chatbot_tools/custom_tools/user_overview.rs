@@ -10,6 +10,7 @@ use headless_lms_models::{
     courses,
     email_deliveries::{EmailSendStatus, get_recent_deliveries_for_user},
     email_templates::EmailTemplateType,
+    integrity_review::{RedactReviewFlags, ReviewFlagViewer},
     roles::{UserRole, get_roles},
     suspected_cheaters::{SuspectedCheaterStatus, get_suspected_cheater_info_for_user},
     user_details::{self, EmailVerificationMethod},
@@ -259,7 +260,8 @@ impl ChatbotTool for UserOverviewTool {
     ) -> ChatbotResult<Self> {
         let base_url = app_config.base_url.trim_end_matches('/').to_string();
         let user_id = arguments.user_id;
-        let is_own_account = user_context.user_id == Some(user_id);
+        // The global progress permission the tool requires already shows other users' review state.
+        let review_flag_viewer = ReviewFlagViewer::new(user_context.user_id, true);
         let user_detail = user_details::get_user_details_by_user_id(conn, user_id)
             .await
             .map_err(|e| {
@@ -305,9 +307,7 @@ impl ChatbotTool for UserOverviewTool {
                 UserOverviewFacet::Enrollments => {
                     let mut enrollments =
                         get_course_enrollments_info_for_user(conn, user_id).await?;
-                    if is_own_account {
-                        enrollments = enrollments.without_completions_awaiting_review();
-                    }
+                    enrollments.redact_review_flags(review_flag_viewer);
                     UserOverviewFacetValue::Enrollments(CappedList::new(
                         enrollments
                             .course_enrollments
@@ -342,11 +342,9 @@ impl ChatbotTool for UserOverviewTool {
                     ))
                 }
                 UserOverviewFacet::CheatingFlags => {
-                    let flags = if is_own_account {
-                        Vec::new()
-                    } else {
-                        get_suspected_cheater_info_for_user(conn, user_id).await?
-                    };
+                    let flags =
+                        get_suspected_cheater_info_for_user(conn, user_id, review_flag_viewer)
+                            .await?;
                     let course_ids: Vec<Uuid> = flags.iter().map(|f| f.course_id).collect();
                     let course_names: std::collections::HashMap<Uuid, String> =
                         courses::get_by_ids(conn, &course_ids)

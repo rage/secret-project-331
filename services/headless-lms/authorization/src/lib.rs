@@ -13,6 +13,7 @@ use std::borrow::Cow;
 use error::{AuthorizationError, AuthorizationErrorType, AuthorizationResult, authorization_err};
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::chatbot_configurations::ChatbotConfiguration;
+use headless_lms_models::integrity_review::{RedactReviewFlags, ReviewFlagViewer};
 use headless_lms_models::{self as models, CourseOrExamId, roles::Role, roles::UserRole};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -47,12 +48,15 @@ pub enum Action {
     ViewUserProgressOrDetails,
     ViewInternalCourseStructure,
     ViewStats,
-    /// Seeing a course's credit registrations and acting on them, and reviewing its suspected
-    /// cheaters, which decides whether a completion is registered. Separate from
+    /// Seeing a course's credit registrations and acting on them. Separate from
     /// `ViewUserProgressOrDetails` and `Edit` because these surfaces carry every student's unmasked
-    /// student number, which is their key in the national study registry, or their integrity case,
-    /// and an assistant on a course is often another student on it.
+    /// student number, which is their key in the national study registry, and an assistant on a
+    /// course is often another student on it.
     ViewAndManageCreditRegistrations,
+    /// Seeing which of a course's completions await integrity review, and deciding its suspected
+    /// cheaters' cases and duration thresholds. Separate from `ViewUserProgressOrDetails` for the
+    /// same reason as `ViewAndManageCreditRegistrations`: an assistant is often another student.
+    ReviewIntegrity,
     /// Editing someone else's account identity or credentials: their email, its verification
     /// state, a password reset link minted on their behalf. Separate from `Edit` because `Edit` is
     /// held by teachers and assistants on their own courses, and account administration is not a
@@ -465,6 +469,36 @@ pub async fn authorize_with_fetched_list_of_roles(
     }
 }
 
+/// Whether `viewer_id` may see which of the course's completions await integrity review.
+pub async fn can_review_integrity(
+    conn: &mut PgConnection,
+    viewer_id: Uuid,
+    course_id: Uuid,
+) -> AuthorizationResult<bool> {
+    let roles = fetch_user_roles(conn, Some(viewer_id)).await?;
+    is_permitted(
+        conn,
+        Action::ReviewIntegrity,
+        Resource::Course(course_id),
+        &roles,
+    )
+    .await
+}
+
+/// Hides from `viewer_id` the review state in `response` that they may not see on `course_id`.
+/// Looks up [`Action::ReviewIntegrity`] only when another user's row is flagged.
+pub async fn redact_review_flags_on_course(
+    conn: &mut PgConnection,
+    viewer_id: Uuid,
+    course_id: Uuid,
+    response: &mut impl RedactReviewFlags,
+) -> AuthorizationResult<()> {
+    let can_review_others = response.has_flags_of_others(viewer_id)
+        && can_review_integrity(conn, viewer_id, course_id).await?;
+    response.redact_review_flags(ReviewFlagViewer::new(viewer_id, can_review_others));
+    Ok(())
+}
+
 /// Whether `user_roles` allow `action` on `resource`.
 ///
 /// The boolean answer for callers that ask a permission question instead of gating on it: a
@@ -712,6 +746,7 @@ fn has_permission(user_role: UserRole, action: Action) -> bool {
                 | ViewInternalCourseStructure
                 | ViewStats
                 | ViewAndManageCreditRegistrations
+                | ReviewIntegrity
         ),
         Assistant => matches!(
             action,

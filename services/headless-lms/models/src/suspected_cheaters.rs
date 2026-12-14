@@ -1,3 +1,4 @@
+use crate::integrity_review::ReviewFlagViewer;
 use crate::prelude::*;
 use crate::{cheating_confirmation_grade_snapshots, course_module_completions, course_modules};
 use utoipa::ToSchema;
@@ -336,10 +337,15 @@ pub async fn get_applicable_threshold_seconds(
 /// Each course where the user has a non-deleted suspected-cheater record, paired with the threshold
 /// that flagged them. The threshold is resolved from the triggering module (matching the flagging
 /// logic in `library/progressing.rs`), falling back to the default-module threshold for legacy rows.
+/// Empty when `viewer` may not see the user's review state.
 pub async fn get_suspected_cheater_info_for_user(
     conn: &mut PgConnection,
     user_id: Uuid,
+    viewer: ReviewFlagViewer,
 ) -> ModelResult<Vec<UserSuspectedCheaterInfo>> {
+    if !viewer.sees_review_state_of(user_id) {
+        return Ok(Vec::new());
+    }
     let rows = get_all_by_user_id(conn, user_id).await?;
     let mut info = Vec::with_capacity(rows.len());
     for row in rows {
@@ -384,14 +390,17 @@ WHERE course_id = $1
     Ok(cheaters)
 }
 
-/// Counts the suspected cheaters in a given review state for a course, leaving out
-/// `excluded_user_id`'s own case: pass the viewer, who must never learn of their own.
+/// Counts the suspected cheaters in a given review state for a course whose review state `viewer`
+/// may see, which leaves out the viewer's own case.
 pub async fn get_count_in_course_by_status(
     conn: &mut PgConnection,
     course_id: Uuid,
     status: SuspectedCheaterStatus,
-    excluded_user_id: Uuid,
+    viewer: ReviewFlagViewer,
 ) -> ModelResult<i64> {
+    if !viewer.can_review_others() {
+        return Ok(0);
+    }
     let count = sqlx::query_scalar!(
         r#"
 SELECT COUNT(*) AS "count!"
@@ -403,7 +412,7 @@ WHERE course_id = $1
         "#,
         course_id,
         status as SuspectedCheaterStatus,
-        excluded_user_id,
+        viewer.viewer_id(),
     )
     .fetch_one(conn)
     .await?;

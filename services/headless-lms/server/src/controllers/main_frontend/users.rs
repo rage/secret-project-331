@@ -9,11 +9,17 @@ use chrono::Duration;
 use headless_lms_utils::{ip_to_country::IpToCountryMapper, services::tmc::TmcClient};
 use models::{
     course_instance_enrollments::CourseEnrollmentsInfo,
-    course_module_completions::CourseModuleCompletion, courses::Course,
-    exercise_reset_logs::ExerciseResetLog, exercise_slide_submissions::UserCourseSubmissionTime,
-    generated_certificates::UserCertificate, research_forms::ResearchFormQuestionAnswer,
-    roles::Role, suspected_cheaters::UserSuspectedCheaterInfo,
-    user_research_consents::UserResearchConsent, users::User,
+    course_module_completions::CourseModuleCompletion,
+    courses::Course,
+    exercise_reset_logs::ExerciseResetLog,
+    exercise_slide_submissions::UserCourseSubmissionTime,
+    generated_certificates::UserCertificate,
+    integrity_review::{RedactReviewFlags, ReviewFlagViewer},
+    research_forms::ResearchFormQuestionAnswer,
+    roles::Role,
+    suspected_cheaters::UserSuspectedCheaterInfo,
+    user_research_consents::UserResearchConsent,
+    users::User,
 };
 use secrecy::{ExposeSecret, SecretString};
 use std::collections::{HashMap, HashSet};
@@ -112,9 +118,8 @@ pub async fn get_course_enrollments_for_user(
         &mut conn, *user_id,
     )
     .await?;
-    if *user_id == auth_user.id {
-        res = res.without_completions_awaiting_review();
-    }
+    // The global progress permission already shows other users' review state.
+    res.redact_review_flags(ReviewFlagViewer::new(auth_user.id, true));
     token.authorized_ok(web::Json(res))
 }
 
@@ -897,11 +902,12 @@ pub async fn get_user_suspected_cheaters(
         Res::GlobalPermissions,
     )
     .await?;
-    let res = if *user_id == auth_user.id {
-        Vec::new()
-    } else {
-        models::suspected_cheaters::get_suspected_cheater_info_for_user(&mut conn, *user_id).await?
-    };
+    let res = models::suspected_cheaters::get_suspected_cheater_info_for_user(
+        &mut conn,
+        *user_id,
+        ReviewFlagViewer::new(auth_user.id, true),
+    )
+    .await?;
 
     token.authorized_ok(web::Json(res))
 }

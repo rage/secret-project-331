@@ -358,6 +358,9 @@ export const zAction = z.union([
     type: z.enum(["view_and_manage_credit_registrations"]),
   }),
   z.object({
+    type: z.enum(["review_integrity"]),
+  }),
+  z.object({
     type: z.enum(["administrate_user_account"]),
   }),
   z.object({

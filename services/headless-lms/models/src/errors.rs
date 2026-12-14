@@ -94,6 +94,8 @@ pub enum MessageKey {
     ShareRateLimited,
     /// The answer is for a slide other than the one the user was given to answer.
     WrongExerciseSlide,
+    /// Another account already uses the email address.
+    EmailAlreadyUsedByAnotherAccount,
     /// The mooc.fi course already has a live target.
     ExternalCreditTargetMoocfiCourseTaken,
     /// The mooc.fi target already has a live code with this course code.

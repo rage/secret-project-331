@@ -73,6 +73,28 @@ pub struct Course {
     /// that have not opened yet, and model solutions whatever their own progress.
     #[serde(default)]
     pub is_staff: bool,
+    /// How `exercise_number` reads: `3.2` (chapter number, then the number) for `per_chapter`,
+    /// `17` for `course_wide`. Absent from a host that predates the field, which reads as `off`.
+    #[serde(default)]
+    pub exercise_numbering: ExerciseNumbering,
+}
+
+/// How a course numbers its exercises. The course material shows the same numbers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ExerciseNumbering {
+    /// The chapter number, then the exercise's position among all of the chapter's exercises.
+    PerChapter,
+    /// The exercise's position among all of the course's chaptered exercises.
+    CourseWide,
+    /// No numbers.
+    #[default]
+    Off,
+    /// A value newer than this crate, to be shown as `off`. Deserialize-only: serializing it is an
+    /// error, and the OpenAPI schema omits it.
+    #[serde(other, skip_serializing)]
+    Unrecognized,
 }
 
 /// A course's AI-use policy as chosen by its teacher.
@@ -144,6 +166,18 @@ pub struct ExerciseSlide {
     /// Absent for an exercise outside any chapter, and from a host that predates the field.
     #[serde(default)]
     pub chapter: Option<ExerciseChapter>,
+    /// Whether the user may see the slide's model solution now: it has one, and the user earned
+    /// it, the course released it, or the user is course staff. `exercises/{id}` then serves it in
+    /// the tasks' `model_solution_spec`; course lists strip it. Always false for exam exercises.
+    /// Absent from a host that predates the field.
+    #[serde(default)]
+    pub model_solution_revealed: bool,
+    /// The exercise's number, formatted as the course's `exercise_numbering` says. Numbers count
+    /// every exercise of the material, including those this API does not serve, so they can have
+    /// gaps. Absent when the course does not number exercises, for exam exercises, and from a host
+    /// that predates the field.
+    #[serde(default)]
+    pub exercise_number: Option<i32>,
 }
 
 /// The chapter an exercise belongs to, for grouping a course's exercises the way its material
@@ -166,6 +200,11 @@ pub struct ExerciseChapter {
     /// be downloaded.
     #[serde(default)]
     pub lock: Option<ChapterLock>,
+    /// How many of the chapter's exercises on pages students can see the list leaves out because
+    /// this client cannot answer them. Sent by `courses/{id}/exercises` only; absent elsewhere and
+    /// from a host that predates the field.
+    #[serde(default)]
+    pub unserved_exercise_count: Option<i32>,
 }
 
 /// Why a chapter takes no submissions from the user, tagged by `reason`.
@@ -571,6 +610,11 @@ pub struct ExerciseProgress {
     /// grading, and from a host that predates the field.
     #[serde(default)]
     pub teacher_review: Option<TeacherReview>,
+    /// The exercise's current number, as on `ExerciseSlide`; also given for exercises of chapters
+    /// that are no longer open. Absent when the course does not number exercises, and from a host
+    /// that predates the field.
+    #[serde(default)]
+    pub exercise_number: Option<i32>,
 }
 
 /// Where an answer is in the review process of an exercise that uses peer, self or teacher review.
@@ -711,6 +755,7 @@ mod test {
                 exercise_locked: false,
                 reviewing_stage: None,
                 teacher_review: None,
+                exercise_number: None,
             })),
             submission_page_url: None,
         };
@@ -737,6 +782,7 @@ mod test {
                         "exercise_locked": false,
                         "reviewing_stage": null,
                         "teacher_review": null,
+                        "exercise_number": null,
                     },
                     "submission_page_url": null,
                 }
@@ -825,12 +871,61 @@ mod test {
             successor_course_id: None,
             is_enrolled: None,
             is_staff: false,
+            exercise_numbering: ExerciseNumbering::PerChapter,
         })
         .unwrap();
         assert_eq!(value["ai_policy"], json!("full_use"));
+        assert_eq!(value["exercise_numbering"], json!("per_chapter"));
     }
 
-    /// A newer client must still read a host that predates `page_url` and `chapter`.
+    #[test]
+    fn exercise_numbering_wire_values() {
+        for (numbering, wire) in [
+            (ExerciseNumbering::PerChapter, "per_chapter"),
+            (ExerciseNumbering::CourseWide, "course_wide"),
+            (ExerciseNumbering::Off, "off"),
+        ] {
+            assert_eq!(serde_json::to_value(numbering).unwrap(), json!(wire));
+            assert_eq!(
+                serde_json::from_value::<ExerciseNumbering>(json!(wire)).unwrap(),
+                numbering
+            );
+        }
+        assert_eq!(
+            serde_json::from_value::<ExerciseNumbering>(json!("by_page")).unwrap(),
+            ExerciseNumbering::Unrecognized
+        );
+    }
+
+    /// A newer client must read a host that predates numbering as not numbering exercises.
+    #[test]
+    fn numbering_fields_absent_from_an_older_host_read_as_none() {
+        let course: Course = serde_json::from_value(json!({
+            "id": Uuid::nil(),
+            "slug": "slug",
+            "name": "name",
+            "description": null,
+            "organization_name": "org",
+        }))
+        .unwrap();
+        assert_eq!(course.exercise_numbering, ExerciseNumbering::Off);
+        let slide: ExerciseSlide = serde_json::from_value(json!({
+            "slide_id": Uuid::nil(),
+            "exercise_id": Uuid::nil(),
+            "course_id": Uuid::nil(),
+            "exercise_name": "name",
+            "exercise_order_number": 0,
+            "deadline": null,
+            "tasks": [],
+            "chapter": { "id": Uuid::nil(), "name": "c", "chapter_number": 1 },
+        }))
+        .unwrap();
+        assert_eq!(slide.exercise_number, None);
+        assert_eq!(slide.chapter.unwrap().unserved_exercise_count, None);
+    }
+
+    /// A newer client must still read a host that predates `page_url`, `chapter` and
+    /// `model_solution_revealed`.
     #[test]
     fn exercise_slide_without_page_url_or_chapter_still_parses() {
         let slide: ExerciseSlide = serde_json::from_value(json!({
@@ -846,6 +941,7 @@ mod test {
         assert_eq!(slide.page_url, None);
         assert!(slide.chapter.is_none());
         assert_eq!(slide.exam_id, None);
+        assert!(!slide.model_solution_revealed);
     }
 
     #[test]
@@ -981,6 +1077,7 @@ mod test {
                 exercise_locked: false,
                 reviewing_stage: None,
                 teacher_review: None,
+                exercise_number: None,
             }],
             closed_chapters: Vec::new(),
         })
@@ -1113,6 +1210,7 @@ mod test {
             exercise_locked: true,
             reviewing_stage: Some(ReviewingStage::WaitingForTeacher),
             teacher_review: None,
+            exercise_number: None,
         })
         .unwrap();
         assert_eq!(value["pending_teacher_review"], json!("awaits_teacher"));

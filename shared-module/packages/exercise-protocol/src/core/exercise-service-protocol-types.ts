@@ -354,6 +354,12 @@ export interface AnswerFileRef {
    * every read, so the plugin must not persist it.
    */
   url: string
+  /**
+   * Link that downloads the file under its stored name for as long as the viewer may see the
+   * answer, for showing to the user. Absent where the viewer must not learn the stored name, such
+   * as in peer review.
+   */
+  download_url?: string
   /** Name the file was uploaded under. A plugin that anonymizes ignores this. */
   name: string
   mime: string

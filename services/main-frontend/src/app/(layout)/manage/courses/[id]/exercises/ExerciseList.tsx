@@ -10,7 +10,9 @@ import MissingLanguageChips from "@/components/language-versions/MissingLanguage
 import { getLanguageVersionExerciseCounterpartsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import useCourseExercisesAndCountAnswersRequitingAttentionQuery from "@/hooks/useCourseExercisesAndCountAnswersRequitingAttentionQuery"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { baseTheme, fontWeights, monospaceFont, primaryFont } from "@/shared-module/common/styles"
+import { compareExercisesOnPage } from "@/shared-module/common/utils/exerciseNumbers"
 import {
   exerciseAnswersRequiringAttentionRoute,
   exerciseSubmissionsRoute,
@@ -31,6 +33,7 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
   const hasOtherLanguageVersions = (counterparts.data?.language_codes.length ?? 0) > 0
   const getCourseExercises = useCourseExercisesAndCountAnswersRequitingAttentionQuery(courseId)
   const courseStructure = useCourseStructure(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   return (
     <QueryResults
@@ -143,7 +146,7 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
                         >
                           {courseExercises
                             .filter((ex) => ex.page_id === page.id)
-                            .toSorted((ex1, ex2) => ex1.order_number - ex2.order_number)
+                            .toSorted(compareExercisesOnPage)
                             .map((exercise) => (
                               <li
                                 key={exercise.id}
@@ -170,7 +173,11 @@ const ExerciseList: React.FC<React.PropsWithChildren<ExerciseListProps>> = ({ co
                                   `}
                                 >
                                   <Link href={exerciseSubmissionsRoute(exercise.id)}>
-                                    {exercise.name} {exercise.count}
+                                    {numberedExerciseName(
+                                      exerciseNumber(exercise.id),
+                                      exercise.name,
+                                    )}{" "}
+                                    {exercise.count}
                                   </Link>
                                 </div>
                                 <div>

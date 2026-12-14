@@ -106,6 +106,8 @@
   "fileField.empty": "Файл не вибрано",
   "fileField.moreFiles": "+{{count}} більше",
   "fileField.unnamed": "Файл без назви",
+  "find": "Знайти",
+  "find-and-replace": "Знайти й замінити",
   "go-to-next-page": "Перейти на наступну сторінку",
   "go-to-page-x": "Перейдіть на сторінку {{number}}",
   "go-to-previous-page": "Перейти на попередню сторінку",

@@ -39,6 +39,7 @@ import useCourseMaterialExerciseQuery, {
 } from "@/hooks/course-material/useCourseMaterialExerciseQuery"
 import { invalidateChapterStandings } from "@/hooks/course-material/useOwnCourseProgress"
 import { isClosedByTeacher, useUserChapterLocks } from "@/hooks/course-material/useUserChapterLocks"
+import { useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import exerciseBlockPostThisStateToIFrameReducer from "@/reducers/course-material/exerciseBlockPostThisStateToIFrameReducer"
 import { errorNotificationMessage } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
@@ -270,6 +271,7 @@ const ExerciseBlock: React.FC<
   const courseId =
     courseMaterialState.status === "ready" ? (courseMaterialState.course?.id ?? null) : null
   const getUserLocks = useUserChapterLocks(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   const chapterId = getCourseMaterialExercise.data?.exercise.chapter_id
   const chapterLockMessage = useChapterLockMessage(chapterId ?? "")
@@ -664,6 +666,7 @@ const ExerciseBlock: React.FC<
                   ref={exerciseTitleRef}
                   tabIndex={-1}
                   name={courseMaterialExercise.exercise.name}
+                  number={exerciseNumber(courseMaterialExercise.exercise.id)}
                 />
               }
               rightContent={

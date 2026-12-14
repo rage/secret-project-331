@@ -183,7 +183,8 @@ SELECT id,
   cheater_detection_enabled,
   ai_policy,
   course_material_ai_instructions,
-  chapter_unlock_rule
+  chapter_unlock_rule,
+  exercise_numbering
 FROM courses
   JOIN course_exams ON courses.id = course_exams.course_id
 WHERE course_exams.exam_id = $1

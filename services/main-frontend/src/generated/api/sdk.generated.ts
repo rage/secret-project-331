@@ -104,6 +104,8 @@ import type {
   ArchiveCourseDesignerPlanResponses,
   AuthorizeOauthGetData,
   AuthorizeOauthPostData,
+  ChangeRoleData,
+  ChangeRoleResponses,
   ChangeUserPasswordData,
   ChangeUserPasswordResponses,
   ChooseMyCertificateData,
@@ -10267,6 +10269,25 @@ export const addRole = <ThrowOnError extends boolean = true>(
   (options.client ?? client).post<AddRoleResponses, unknown, ThrowOnError, "data">({
     responseStyle: "data",
     url: "/api/v0/main-frontend/roles/add",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * * POST /api/v0/main-frontend/roles/change - Replace a user's role with another in one transaction.
+ * *
+ * * Both roles are authorized before anything changes, so editing one's own role cannot lock the
+ * * caller out halfway.
+ */
+export const changeRole = <ThrowOnError extends boolean = true>(
+  options: Options<ChangeRoleData, ThrowOnError>,
+): RequestResult<ChangeRoleResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<ChangeRoleResponses, unknown, ThrowOnError, "data">({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/roles/change",
     ...options,
     headers: {
       "Content-Type": "application/json",

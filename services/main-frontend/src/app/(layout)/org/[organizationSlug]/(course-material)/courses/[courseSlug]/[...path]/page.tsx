@@ -114,11 +114,11 @@ const PagePage: React.FC = () => {
 
   // Reset language preference when course loads or changes
   useEffect(() => {
-    if (courseMaterialState.status === "ready" && courseMaterialState.course?.id) {
+    if (courseMaterialState.status === "ready" && courseId) {
       // oxlint-disable-next-line i18next/no-literal-string
       setLanguagePreference("same-as-course")
     }
-  }, [courseMaterialState.status, courseMaterialState.course?.id, setLanguagePreference])
+  }, [courseMaterialState.status, courseId, setLanguagePreference])
 
   // Set up language change handler for course material context
   // This only updates the state - the redirect is handled by useCourseMaterialLanguageRedirection hook

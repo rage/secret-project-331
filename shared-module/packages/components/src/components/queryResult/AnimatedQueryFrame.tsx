@@ -2,7 +2,7 @@
 
 import { cx } from "@emotion/css"
 import { motion, useReducedMotion } from "motion/react"
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useLoadingAffordance } from "../../lib/utils/loading"
@@ -67,22 +67,22 @@ const BLUR_SETTLE_FALLBACK_MS = 600
  */
 function useBlurSettling(refreshing: boolean) {
   const [settling, setSettling] = useState(false)
-  const wasRefreshingRef = useRef(false)
+  const [wasRefreshing, setWasRefreshing] = useState(refreshing)
+
+  // Set during render, not in an effect: an effect leaves one commit where the still-blurred
+  // content takes clicks, and a click hit-tested in that commit lands after it is blocked again.
+  if (refreshing !== wasRefreshing) {
+    setWasRefreshing(refreshing)
+    setSettling(!refreshing)
+  }
 
   useEffect(() => {
-    if (refreshing) {
-      wasRefreshingRef.current = true
-      setSettling(false)
+    if (!settling) {
       return
     }
-    if (!wasRefreshingRef.current) {
-      return
-    }
-    wasRefreshingRef.current = false
-    setSettling(true)
     const fallback = setTimeout(() => setSettling(false), BLUR_SETTLE_FALLBACK_MS)
     return () => clearTimeout(fallback)
-  }, [refreshing])
+  }, [settling])
 
   const onContentTransitionEnd = (event: React.TransitionEvent<HTMLDivElement>) => {
     // Ignore transitions bubbling from children and other properties.

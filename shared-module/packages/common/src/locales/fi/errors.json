@@ -103,6 +103,10 @@
       "message": "Sama tiedosto on liitetty palautukseen useammin kuin kerran.",
       "title": "Päällekkäinen tiedosto"
     },
+    "email_already_used_by_another_account": {
+      "message": "Toinen tili käyttää jo tätä sähköpostiosoitetta.",
+      "title": "Virheellinen syöte"
+    },
     "exercise_locked": {
       "message": "Tämä tehtävä on lukittu, etkä voi enää palauttaa siihen vastauksia.",
       "title": "Tehtävä lukittu"

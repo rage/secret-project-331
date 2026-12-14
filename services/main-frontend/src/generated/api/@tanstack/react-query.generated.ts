@@ -48,6 +48,7 @@ import {
   archiveCourseDesignerPlan,
   authorizeOauthGet,
   authorizeOauthPost,
+  changeRole,
   changeUserPassword,
   chooseMyCertificate,
   chooseMyMoocfiCompletionCertificate,
@@ -550,6 +551,7 @@ import type {
   ArchiveCourseDesignerPlanResponse,
   AuthorizeOauthGetData,
   AuthorizeOauthPostData,
+  ChangeRoleData,
   ChangeUserPasswordData,
   ChangeUserPasswordResponse,
   ChooseMyCertificateData,
@@ -13536,6 +13538,26 @@ export const addRoleMutation = (
   const mutationOptions: UseMutationOptions<unknown, DefaultError, Options<AddRoleData>> = {
     mutationFn: async (fnOptions) =>
       await addRole({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * * POST /api/v0/main-frontend/roles/change - Replace a user's role with another in one transaction.
+ * *
+ * * Both roles are authorized before anything changes, so editing one's own role cannot lock the
+ * * caller out halfway.
+ */
+export const changeRoleMutation = (
+  options?: Partial<Options<ChangeRoleData>>,
+): UseMutationOptions<unknown, DefaultError, Options<ChangeRoleData>> => {
+  const mutationOptions: UseMutationOptions<unknown, DefaultError, Options<ChangeRoleData>> = {
+    mutationFn: async (fnOptions) =>
+      await changeRole({
         ...options,
         ...fnOptions,
         throwOnError: true,

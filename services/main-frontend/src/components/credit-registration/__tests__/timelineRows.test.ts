@@ -38,6 +38,7 @@ const log = (events: EventSpec[]): AdminCreditRegistrationEvent[] =>
         ? new Date(START + index * MINUTE_MS - 2000).toISOString()
         : null,
       suotar_answered_at: isExchange ? at : null,
+      sisu_rejection_reasons: [],
       ...event,
     }
   })
@@ -285,6 +286,34 @@ describe("buildTimeline", () => {
     ])
     expect(entries.map((entry) => entry.state)).toEqual(["checking_enrolment", "failed_permanent"])
     expect(entries[1]?.tone).toBe("failed")
+  })
+
+  test("lists what Sisu objected to in a rejection, in Sisu's words where we have none", () => {
+    const entries = buildTimeline(
+      t,
+      log([
+        {
+          kind: "suotar_response",
+          suotar_endpoint: "import_attainments",
+          suotar_code: "sisuValidationFailed",
+          suotar_answer: "answered",
+          error_code: "sisu_validation_failed",
+          sisu_rejection_reasons: [
+            { kind: "enrolment_right_required" },
+            { kind: "unrecognized", text: "{fi.helsinki.otm.ori.validation.SomethingNew}" },
+          ],
+          from_state: "submitting",
+          to_state: "failed_permanent",
+        },
+      ]),
+      context,
+    )
+    const detail = entries[0]?.detail ?? ""
+    expect(detail).toContain("credit-registration-admin-error-sisu-validation-failed-with-reasons")
+    expect(detail).toContain("credit-registration-admin-sisu-rejection-enrolment-right-required")
+    expect(detail).toContain(
+      "credit-registration-admin-sisu-rejection-unrecognized text={fi.helsinki.otm.ori.validation.SomethingNew}",
+    )
   })
 
   test("names no enrolment when several came back and none is the selected one", () => {

@@ -211,16 +211,19 @@ pub async fn get_latest_page_history_ids_by_course_ids(
 ) -> ModelResult<HashMap<Uuid, Uuid>> {
     let rows = sqlx::query!(
         r#"
-SELECT DISTINCT ON (ph.page_id)
-  ph.id,
-  ph.page_id
-FROM page_history ph
-  INNER JOIN pages p ON p.id = ph.page_id
+SELECT ph.id,
+  p.id AS page_id
+FROM pages p
+  CROSS JOIN LATERAL (
+    SELECT latest.id
+    FROM page_history latest
+    WHERE latest.page_id = p.id
+      AND latest.deleted_at IS NULL
+    ORDER BY latest.created_at DESC,
+      latest.id DESC
+    LIMIT 1
+  ) ph
 WHERE p.course_id = ANY($1)
-  AND ph.deleted_at IS NULL
-ORDER BY ph.page_id,
-  ph.created_at DESC,
-  ph.id DESC
 "#,
         course_ids
     )

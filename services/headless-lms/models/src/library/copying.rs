@@ -9,7 +9,7 @@ use crate::course_language_groups;
 use crate::courses::Course;
 use crate::courses::NewCourse;
 use crate::courses::get_course;
-use crate::courses::{ChapterUnlockRule, CourseAiPolicy};
+use crate::courses::{ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering};
 use crate::exams;
 use crate::exams::Exam;
 use crate::exams::NewExam;
@@ -89,7 +89,8 @@ INSERT INTO courses (
     ai_policy,
     course_material_ai_instructions,
     is_test_mode,
-    chapter_unlock_rule
+    chapter_unlock_rule,
+    exercise_numbering
   )
 VALUES (
     $1,
@@ -114,7 +115,8 @@ VALUES (
     $20,
     $21,
     $22,
-    $23
+    $23,
+    $24
   )
 RETURNING id,
   name,
@@ -145,7 +147,8 @@ RETURNING id,
   cheater_detection_enabled,
   ai_policy,
   course_material_ai_instructions,
-  chapter_unlock_rule
+  chapter_unlock_rule,
+  exercise_numbering
         "#,
         new_course.name,
         new_course.organization_id,
@@ -170,6 +173,7 @@ RETURNING id,
         parent_course.course_material_ai_instructions,
         new_course.is_test_mode,
         parent_course.chapter_unlock_rule as ChapterUnlockRule,
+        parent_course.exercise_numbering as ExerciseNumbering,
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -2276,6 +2280,48 @@ mod tests {
             course.course_language_group_id,
             copied_course.course_language_group_id
         );
+    }
+
+    /// A column missing from the copy's column list would give the copy the column default, per
+    /// chapter, and turn numbering on.
+    #[tokio::test]
+    async fn copies_keep_exercise_numbering_off() {
+        insert_data!(:tx, :user, :org, :course);
+        sqlx::query("UPDATE courses SET exercise_numbering = 'off' WHERE id = $1")
+            .bind(course)
+            .execute(&mut **tx.as_mut())
+            .await
+            .unwrap();
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "en-GB".into()),
+            true,
+            user,
+        )
+        .await
+        .unwrap();
+        assert_eq!(copy.exercise_numbering, ExerciseNumbering::Off);
+
+        let target_clg =
+            course_language_groups::insert(tx.as_mut(), PKeyPolicy::Generate, "numbering-clg")
+                .await
+                .unwrap();
+        let language_version = copy_course_with_language_group(
+            tx.as_mut(),
+            course,
+            target_clg,
+            &{
+                let mut new_course = create_new_course(org, "sv-SE".into());
+                new_course.slug = "numbering-language-version".into();
+                new_course
+            },
+            user,
+        )
+        .await
+        .unwrap();
+        assert_eq!(language_version.exercise_numbering, ExerciseNumbering::Off);
     }
 
     #[tokio::test]

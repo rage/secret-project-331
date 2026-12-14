@@ -1300,7 +1300,9 @@ mod answer_file_download_tests {
 
     macro_rules! exercises_app {
         ($file_store:expr) => {{
-            let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+            let pool = PgPool::connect(&isolated_database_url().await)
+                .await
+                .expect("pool");
             let file_store: Arc<dyn FileStore> = $file_store;
             test::init_service(
                 App::new()
@@ -1445,7 +1447,9 @@ mod answer_file_download_tests {
 
     #[actix_web::test]
     async fn streams_every_users_answer_files_with_positional_names() {
-        insert_data!(:tx, user: first_student, :org, course: course, instance: _instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: first_student, :org, course: course, instance: _instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: task);
         let second_student = models::users::insert(
             tx.as_mut(),
             PKeyPolicy::Generate,
@@ -1567,7 +1571,9 @@ mod answer_file_download_tests {
 
     #[actix_web::test]
     async fn a_non_teacher_is_forbidden() {
-        insert_data!(:tx, user: student, :org, course: course, instance: _instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: task);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
+        insert_data!(tx: tx; user: student, :org, course: course, instance: _instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: task);
         let file_store = temp_file_store();
         let file = upload_answer_file(tx.as_mut(), &file_store, "answer").await;
         submit_file_answer(

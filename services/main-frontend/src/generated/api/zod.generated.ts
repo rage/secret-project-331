@@ -695,6 +695,7 @@ export const zAnalysisWorkspaceV1 = z.object({
  * One host-stored file that an answer consists of.
  */
 export const zAnswerFile = z.object({
+  download_url: z.string(),
   id: z.uuid(),
   mime: z.string(),
   name: z.string(),
@@ -1486,46 +1487,6 @@ export const zCourseAiPolicy = z.enum([
   "Required",
 ])
 
-export const zCourse = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  base_module_completion_requires_n_submodule_completions: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  can_add_chatbot: z.boolean(),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  cheater_detection_enabled: z.boolean(),
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  content_search_language: z.string().nullish(),
-  copied_from: z.uuid().nullish(),
-  course_language_group_id: z.uuid(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  created_at: z.iso.datetime(),
-  deleted_at: z.iso.datetime().nullish(),
-  description: z.string().nullish(),
-  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
-  flagged_answers_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  id: z.uuid(),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  join_code: z.string().nullish(),
-  language_code: z.string(),
-  name: z.string(),
-  organization_id: z.uuid(),
-  slug: z.string(),
-  updated_at: z.iso.datetime(),
-})
-
 export const zCourseAudience = z.object({
   audience: z.string(),
   course_id: z.uuid(),
@@ -2108,29 +2069,6 @@ export const zCourseStudentListRow = z.object({
   has_active_instance: z.boolean(),
   last_name: z.string().nullish(),
   user_id: z.uuid(),
-})
-
-export const zCourseUpdate = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  can_add_chatbot: z.boolean(),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  description: z.string().nullish(),
-  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
-  flagged_answers_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  name: z.string(),
 })
 
 /**
@@ -3769,6 +3707,7 @@ export const zEntityField = z.enum([
   "ai_policy",
   "course_material_ai_instructions",
   "base_module_completion_requires_n_submodule_completions",
+  "exercise_numbering",
   "audiences",
   "term",
   "definition",
@@ -3809,26 +3748,6 @@ export const zEventInfo = z.object({
   name: z.string(),
   reason: z.string().nullish(),
   type_: z.string().nullish(),
-})
-
-export const zExam = z.object({
-  courses: z.array(zCourse),
-  ends_at: z.iso.datetime().nullish(),
-  grade_manually: z.boolean(),
-  id: z.uuid(),
-  instructions: z.unknown(),
-  language: z.string(),
-  minimum_points_treshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  name: z.string(),
-  page_id: z.uuid(),
-  starts_at: z.iso.datetime().nullish(),
-  time_minutes: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
 })
 
 export const zExamCourseInfo = z.object({
@@ -4055,6 +3974,99 @@ export const zExerciseFieldOwner = z.object({
   exercise_id: z.uuid(),
   exercise_name: z.string(),
   task_id: z.uuid().nullish(),
+})
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export const zExerciseNumbering = z.enum(["per_chapter", "course_wide", "off"])
+
+export const zCourse = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  base_module_completion_requires_n_submodule_completions: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  can_add_chatbot: z.boolean(),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  cheater_detection_enabled: z.boolean(),
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  content_search_language: z.string().nullish(),
+  copied_from: z.uuid().nullish(),
+  course_language_group_id: z.uuid(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  description: z.string().nullish(),
+  exercise_numbering: zExerciseNumbering,
+  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
+  flagged_answers_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  id: z.uuid(),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  join_code: z.string().nullish(),
+  language_code: z.string(),
+  name: z.string(),
+  organization_id: z.uuid(),
+  slug: z.string(),
+  updated_at: z.iso.datetime(),
+})
+
+export const zCourseUpdate = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  audiences: z.array(zEditCourseAudience).nullish(),
+  can_add_chatbot: z.boolean(),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  description: z.string().nullish(),
+  exercise_numbering: zExerciseNumbering,
+  flagged_answers_skip_manual_review_and_allow_retry: z.boolean(),
+  flagged_answers_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  name: z.string(),
+  prerequisites: z.array(zEditCoursePrerequisite).nullish(),
+})
+
+export const zExam = z.object({
+  courses: z.array(zCourse),
+  ends_at: z.iso.datetime().nullish(),
+  grade_manually: z.boolean(),
+  id: z.uuid(),
+  instructions: z.unknown(),
+  language: z.string(),
+  minimum_points_treshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  name: z.string(),
+  page_id: z.uuid(),
+  starts_at: z.iso.datetime().nullish(),
+  time_minutes: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
 })
 
 export const zExerciseRepositoryStatus = z.enum(["Pending", "Success", "Failure"])
@@ -5055,6 +5067,7 @@ export const zMessageKey = z.union([
   z.enum(["paste_rate_limited"]),
   z.enum(["share_rate_limited"]),
   z.enum(["wrong_exercise_slide"]),
+  z.enum(["email_already_used_by_another_account"]),
   z.enum(["external_credit_target_moocfi_course_taken"]),
   z.enum(["external_credit_target_course_code_taken"]),
   z.enum(["external_credit_target_moocfi_course_fixed"]),
@@ -7012,6 +7025,10 @@ export const zFieldValue = z.union([
     value: zChapterUnlockRule,
   }),
   z.object({
+    type: z.enum(["exercise_numbering"]),
+    value: zExerciseNumbering,
+  }),
+  z.object({
     type: z.enum(["blocks"]),
     value: z.unknown(),
   }),
@@ -7385,6 +7402,65 @@ export const zSisuDescriptionResponse = z.object({
   course_description: z.string(),
   modules: z.array(zModule),
 })
+
+/**
+ * One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator
+ * descriptions in its Ori API documentation.
+ */
+export const zSisuRejectionReason = z.union([
+  z.object({
+    kind: z.enum(["enrolment_right_required"]),
+  }),
+  z.object({
+    kind: z.enum(["enrolment_right_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["enrolment_right_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_required"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_or_term_registration_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["study_right_reference_invalid"]),
+  }),
+  z.object({
+    kind: z.enum(["attainment_date_in_future"]),
+  }),
+  z.object({
+    kind: z.enum(["approver_required"]),
+  }),
+  z.object({
+    kind: z.enum(["person_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["organisation_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["grade_scale_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["assessment_item_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["assessment_item_not_active"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_not_active"]),
+  }),
+  z.object({
+    kind: z.enum(["course_unit_realisation_not_found"]),
+  }),
+  z.object({
+    kind: z.enum(["unrecognized"]),
+    text: z.string(),
+  }),
+])
 
 /**
  * Body of POST /split.
@@ -8305,6 +8381,7 @@ export const zAdminCreditRegistrationEvent = z.object({
   kind: zCreditRegistrationEventKind,
   message: z.string().nullish(),
   request_item_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   suotar_answer: zSuotarAnswer.nullish(),
   suotar_answered_at: z.iso.datetime().nullish(),
   suotar_api_call_id: z.uuid().nullish(),
@@ -8835,6 +8912,7 @@ export const zCourseCreditRegistration = z.object({
   registered_at: z.iso.datetime().nullish(),
   resubmission_refusal: zResubmissionRefusal.nullish(),
   sisu_attainment_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   state: zCreditRegistrationState,
   state_entered_at: z.iso.datetime(),
   student_facing_status: zStudentFacingCreditRegistrationStatus,
@@ -9698,6 +9776,16 @@ export const zRole = z.object({
   user_id: z.uuid(),
 })
 
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export const zRoleChange = z.object({
+  domain: zRoleDomain,
+  email: z.string(),
+  new_role: zUserRole,
+  old_role: zUserRole,
+})
+
 export const zRoleInfo = z.object({
   domain: zRoleDomain,
   email: z.string(),
@@ -9979,6 +10067,7 @@ export const zAdminCreditRegistrationRow = z.object({
   selected_enrolment_id: z.string().nullish(),
   sisu_attainment_id: z.string().nullish(),
   sisu_person_id: z.string().nullish(),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
   state_entered_at: z.iso.datetime(),
@@ -10051,6 +10140,7 @@ export const zCreditRegistrationAttentionItem = z.object({
   phase_started_at: z.iso.datetime(),
   pressed_at: z.iso.datetime().nullish(),
   reasons: z.array(zCreditRegistrationAttentionReason),
+  sisu_rejection_reasons: z.array(zSisuRejectionReason),
   standing: zAttentionStanding,
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
@@ -10149,6 +10239,7 @@ export const zPageAdminCreditRegistrationRow = z.object({
       selected_enrolment_id: z.string().nullish(),
       sisu_attainment_id: z.string().nullish(),
       sisu_person_id: z.string().nullish(),
+      sisu_rejection_reasons: z.array(zSisuRejectionReason),
       state: zCreditRegistrationState,
       state_changed_at: z.iso.datetime(),
       state_entered_at: z.iso.datetime(),
@@ -14333,6 +14424,8 @@ export const zGetRolesQuery = z.object({
 export const zGetRolesResponse = z.array(zRoleUser)
 
 export const zAddRoleBody = zRoleInfo
+
+export const zChangeRoleBody = zRoleChange
 
 export const zGetPendingRolesQuery = z.object({
   global: z.boolean().optional(),

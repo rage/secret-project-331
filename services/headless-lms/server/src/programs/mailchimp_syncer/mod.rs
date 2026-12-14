@@ -1,7 +1,6 @@
-use crate::config::program_config::ProgramConfig;
+use crate::config::{database_pool::DatabasePoolConfig, program_config::ProgramConfig};
 use crate::prelude::*;
 use crate::setup_tracing;
-use dotenvy::dotenv;
 use headless_lms_models::marketing_consents::MarketingMailingListAccessToken;
 use headless_lms_models::marketing_consents::UserEmailSubscription;
 use headless_lms_models::marketing_consents::UserMarketingConsentWithDetails;
@@ -87,8 +86,8 @@ const FIELDS_EXCLUDED_FROM_REMOVING: &[&str] = &["PHONE", "PACE", "COUNTRY", "MM
 const REMOVE_UNSUPPORTED_FIELDS: bool = false;
 const PROCESS_UNSUBSCRIBES_INTERVAL_SECS: u64 = 10_800;
 
-const SYNC_INTERVAL_SECS: u64 = 10;
-const PRINT_STILL_RUNNING_MESSAGE_TICKS_THRESHOLD: u32 = 60;
+const SYNC_INTERVAL_SECS: u64 = 60;
+const PRINT_STILL_RUNNING_MESSAGE_TICKS_THRESHOLD: u32 = 10;
 
 const BATCH_POLL_INTERVAL_SECS: u64 = 10;
 const BATCH_POLL_TIMEOUT_SECS: u64 = 300;
@@ -108,7 +107,7 @@ struct EmailSyncResult {
     user_mailchimp_id: String,
 }
 
-/// The main function that initializes environment variables, config, and sync process.
+/// Runs the Mailchimp sync loop.
 pub async fn main() -> anyhow::Result<()> {
     initialize_environment()?;
 
@@ -198,9 +197,8 @@ pub async fn main() -> anyhow::Result<()> {
     }
 }
 
-/// Initializes environment variables, logging, and tracing setup.
+/// Sets up logging and tracing.
 fn initialize_environment() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     Ok(())
@@ -220,13 +218,10 @@ async fn initialize_configuration() -> anyhow::Result<SyncerConfig> {
 
 /// Initializes the PostgreSQL connection pool from the provided database URL.
 async fn initialize_database_pool(database_url: &str) -> anyhow::Result<PgPool> {
-    PgPool::connect(database_url).await.map_err(|e| {
-        anyhow::anyhow!(
-            "Failed to connect to the database at {}: {:?}",
-            database_url,
-            e
-        )
-    })
+    DatabasePoolConfig::WORKER
+        .connect(database_url)
+        .await
+        .context("Failed to connect to the database")
 }
 
 /// Ensures the Mailchimp schema is up to date, adding required fields and removing any extra ones.

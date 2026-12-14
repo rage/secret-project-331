@@ -4,7 +4,7 @@ import { css } from "@emotion/css"
 import { useQueryClient } from "@tanstack/react-query"
 import { FloppyDiskSave, Pencil, XmarkCircle } from "@vectopus/atlas-icons-react"
 import { parseISO } from "date-fns"
-import React, { useRef, useState } from "react"
+import React, { useState } from "react"
 import {
   FormProvider,
   useFieldArray,
@@ -14,11 +14,11 @@ import {
   type Control,
 } from "react-hook-form"
 import { useTranslation } from "react-i18next"
-import { v4 } from "uuid"
 
 import CourseClosingFields from "@/components/course-closing/CourseClosingFields"
 import CourseClosingStatus from "@/components/course-closing/CourseClosingStatus"
 import { useAllClosingSuccessorCandidates } from "@/components/course-closing/useClosingSuccessorCandidates"
+import AudienceAndPrerequisiteFields from "@/components/forms/AudienceAndPrerequisiteFields"
 import {
   getCoursesForAuditingQueryKey,
   updateCourseAuditingDataMutation,
@@ -43,7 +43,6 @@ import {
   Link,
   nullIfEmpty,
   TextArea,
-  TextField,
   useDialog,
   TONE,
   ErrorNotice,
@@ -153,24 +152,12 @@ const CourseCard: React.FC<CourseCardProps> = ({
     (module) => module.order_number === 0,
   )?.uh_course_code
 
-  const { control, handleSubmit, reset, getValues, watch } = methods
+  const { control, handleSubmit, reset, watch } = methods
   const { isDirty } = useFormState({ control })
 
   const draftStatus = watch("is_draft")
 
   const { fields: moduleFields } = useFieldArray({ control, name: "modules" })
-
-  const {
-    fields: prereqFields,
-    append: appendPrereq,
-    remove: removePrereq,
-  } = useFieldArray({ control, name: "prerequisites" })
-
-  const {
-    fields: audienceFields,
-    append: appendAudience,
-    remove: removeAudience,
-  } = useFieldArray({ control, name: "audiences" })
 
   const toggleEdit = () => {
     setEditing(!editing)
@@ -187,8 +174,6 @@ const CourseCard: React.FC<CourseCardProps> = ({
         reset()
         updateMutation.reset()
         setEditing(!editing)
-        removedPrereqIds.current = []
-        removedAudienceIds.current = []
       }
     } else {
       reset()
@@ -256,44 +241,6 @@ const CourseCard: React.FC<CourseCardProps> = ({
       },
     },
   )
-
-  const removedPrereqIds = useRef<string[]>([])
-
-  const handlePrereqRemove = (idx: number) => {
-    const prereq_id = getValues(`prerequisites.${idx}.id`)
-
-    removedPrereqIds.current.push(prereq_id)
-    removePrereq(idx)
-  }
-
-  const handlePrereqAppend = () => {
-    const prereq_id = removedPrereqIds.current.pop()
-
-    appendPrereq({
-      id: prereq_id ?? v4(),
-      course_id: courseAuditingData.id,
-      prerequisite: "",
-    })
-  }
-
-  const removedAudienceIds = useRef<string[]>([])
-
-  const handleAudienceRemove = (idx: number) => {
-    const audience_id = getValues(`audiences.${idx}.id`)
-
-    removedAudienceIds.current.push(audience_id)
-    removeAudience(idx)
-  }
-
-  const handleAudienceAppend = () => {
-    const audience_id = removedAudienceIds.current.pop()
-
-    appendAudience({
-      id: audience_id ?? v4(),
-      course_id: courseAuditingData.id,
-      audience: "",
-    })
-  }
 
   return (
     <FormProvider {...methods}>
@@ -413,124 +360,7 @@ const CourseCard: React.FC<CourseCardProps> = ({
               autoResize={true}
             />
 
-            <FieldSet>
-              <Legend>{t("prerequisites-fieldset-title")}</Legend>
-
-              {prereqFields.map((prerequisite, idx) => (
-                <div key={prerequisite.id} className={contentRowStyles}>
-                  <div
-                    className={css`
-                      flex: 1 1 400px;
-                    `}
-                  >
-                    <TextField
-                      control={control}
-                      label={t("text-field-label-prerequisites", { index: idx + 1 })}
-                      name={`prerequisites.${idx}.prerequisite` as const}
-                      rules={{
-                        ...nullIfEmpty,
-                        validate: (value) => {
-                          if (!nullIfEmptyString(value)) {
-                            return t("field-cannot-be-empty")
-                          }
-                          return true
-                        },
-                      }}
-                    />
-                  </div>
-
-                  <Button
-                    className={css`
-                      height: fit-content;
-                      padding: 0.5rem;
-                    `}
-                    size="small"
-                    type="button"
-                    variant="tertiary"
-                    onClick={() => handlePrereqRemove(idx)}
-                  >
-                    {t("button-remove")}
-                  </Button>
-                </div>
-              ))}
-              <div
-                className={css`
-                  display: flex;
-                `}
-              >
-                <Button
-                  className={css`
-                    margin-top: 0.5rem;
-                  `}
-                  size="medium"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => handlePrereqAppend()}
-                >
-                  {t("add-new-prerequisite")}
-                </Button>
-              </div>
-            </FieldSet>
-            <FieldSet>
-              <Legend>{t("audiences-fieldset-title")}</Legend>
-
-              {audienceFields.map((audience, idx) => (
-                <div key={audience.id} className={contentRowStyles}>
-                  <div
-                    className={css`
-                      flex: 1 1 400px;
-                    `}
-                  >
-                    <TextField
-                      key={audience.id}
-                      control={control}
-                      label={t("text-field-label-audiences", { index: idx + 1 })}
-                      name={`audiences.${idx}.audience` as const}
-                      rules={{
-                        ...nullIfEmpty,
-                        validate: (value) => {
-                          if (!nullIfEmptyString(value)) {
-                            return t("field-cannot-be-empty")
-                          }
-                          return true
-                        },
-                      }}
-                    />
-                  </div>
-
-                  <Button
-                    className={css`
-                      height: fit-content;
-                      padding: 0.5rem;
-                    `}
-                    size="small"
-                    type="button"
-                    variant="tertiary"
-                    onClick={() => handleAudienceRemove(idx)}
-                  >
-                    {t("button-remove")}
-                  </Button>
-                </div>
-              ))}
-
-              <div
-                className={css`
-                  display: flex;
-                `}
-              >
-                <Button
-                  className={css`
-                    margin-top: 0.5rem;
-                  `}
-                  size="medium"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => handleAudienceAppend()}
-                >
-                  {t("add-new-audience")}
-                </Button>
-              </div>
-            </FieldSet>
+            <AudienceAndPrerequisiteFields courseId={courseAuditingData.id} />
 
             <Checkbox control={control} label={t("draft")} name={"is_draft"} />
             {!draftStatus && (

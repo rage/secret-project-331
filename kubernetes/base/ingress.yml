@@ -24,6 +24,10 @@ metadata:
       if ($uri ~* "^/cms/api/agent(/|$)") {
         return 404;
       }
+      # In-cluster only: the repack endpoint fetches the URLs it is given and returns the result.
+      if ($uri ~* "^/tmc/api/answer-archive(/|$)") {
+        return 404;
+      }
 
     nginx.ingress.kubernetes.io/use-regex: "true"
 spec:

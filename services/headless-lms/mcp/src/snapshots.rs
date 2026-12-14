@@ -380,6 +380,7 @@ pub fn settings_document(state: &CourseState, course: &Course) -> CourseSettings
             base_module_completion_requires_n_submodule_completions: settings
                 .base_module_completion_requires_n_submodule_completions,
             ai_policy: settings.ai_policy.into(),
+            exercise_numbering: settings.exercise_numbering,
             audiences: settings
                 .audiences
                 .iter()
@@ -434,6 +435,7 @@ pub fn apply_settings(state: &mut CourseState, document: &CourseSettings) {
     settings.base_module_completion_requires_n_submodule_completions =
         course.base_module_completion_requires_n_submodule_completions;
     settings.ai_policy = course.ai_policy.into();
+    settings.exercise_numbering = course.exercise_numbering;
     settings.audiences = course
         .audiences
         .iter()

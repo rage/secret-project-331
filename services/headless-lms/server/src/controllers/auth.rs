@@ -463,6 +463,7 @@ fn is_duplicate_email_error_message(message: &str) -> bool {
     normalized.contains("email already exists")
         || normalized.contains("email is already registered")
         || normalized.contains("email already in use")
+        || normalized.contains("email: has already been taken")
         || normalized.contains("duplicate email")
         || normalized.contains("unique constraint")
         || normalized.contains("duplicate key")
@@ -726,7 +727,7 @@ async fn handle_production_login(
     let token = skip_authorize();
     if is_authenticated {
         if let Some(user) = authenticated_user {
-            if session_verification::applies_to(conn, user.id).await? {
+            if session_verification::applies_to(conn, app_conf, user.id).await? {
                 return handle_email_verification(conn, &user).await;
             }
 

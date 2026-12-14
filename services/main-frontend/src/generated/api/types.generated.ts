@@ -617,6 +617,10 @@ export type AdminCreditRegistrationEvent = {
    * The requestItemId the row went out under in the call behind this event.
    */
   request_item_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   suotar_answer?: SuotarAnswer | null
   suotar_answered_at?: string | null
   suotar_api_call_id?: string | null
@@ -747,6 +751,10 @@ export type AdminCreditRegistrationRow = {
   selected_enrolment_id?: string | null
   sisu_attainment_id?: string | null
   sisu_person_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   state: CreditRegistrationState
   /**
    * When the row entered its state. Same-state checks move `state_entered_at` but not this.
@@ -1438,6 +1446,12 @@ export type AnalysisWorkspaceV1 = {
  * One host-stored file that an answer consists of.
  */
 export type AnswerFile = {
+  /**
+   * Link for showing to a person: it does not expire, and every request is checked against the
+   * viewer's access to the answer, so someone without access gets an error rather than the file.
+   * A share-link view carries the share token in it.
+   */
+  download_url: string
   id: string
   mime: string
   /**
@@ -2612,6 +2626,7 @@ export type Course = {
   created_at: string
   deleted_at?: string | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold?: number | null
   id: string
@@ -2772,6 +2787,10 @@ export type CourseCreditRegistration = {
   registered_at?: string | null
   resubmission_refusal?: ResubmissionRefusal | null
   sisu_attainment_id?: string | null
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   state: CreditRegistrationState
   state_entered_at: string
   /**
@@ -3565,6 +3584,10 @@ export type CourseStudentsProgressUsers = {
 export type CourseUpdate = {
   ai_policy: CourseAiPolicy
   ask_marketing_consent: boolean
+  /**
+   * The full list to save; `None` keeps the current audiences.
+   */
+  audiences?: Array<EditCourseAudience> | null
   can_add_chatbot: boolean
   chapter_locking_enabled: boolean
   /**
@@ -3576,6 +3599,7 @@ export type CourseUpdate = {
   closed_course_successor_id?: string | null
   course_material_ai_instructions?: boolean | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold: number
   is_draft: boolean
@@ -3583,6 +3607,10 @@ export type CourseUpdate = {
   is_test_mode: boolean
   is_unlisted: boolean
   name: string
+  /**
+   * The full list to save; `None` keeps the current prerequisites.
+   */
+  prerequisites?: Array<EditCoursePrerequisite> | null
 }
 
 /**
@@ -3917,6 +3945,10 @@ export type CreditRegistrationAttentionItem = {
    * Every reason that picked this row.
    */
   reasons: Array<CreditRegistrationAttentionReason>
+  /**
+   * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+   */
+  sisu_rejection_reasons: Array<SisuRejectionReason>
   standing: AttentionStanding
   state: CreditRegistrationState
   /**
@@ -5210,6 +5242,7 @@ export type EntityField =
   | "ai_policy"
   | "course_material_ai_instructions"
   | "base_module_completion_requires_n_submodule_completions"
+  | "exercise_numbering"
   | "audiences"
   | "term"
   | "definition"
@@ -5399,6 +5432,12 @@ export type ExerciseLinkSuggestion = {
   counterparts: Array<SuggestedExerciseCounterpart>
   reference: LanguageVersionExercise
 }
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export type ExerciseNumbering = "per_chapter" | "course_wide" | "off"
 
 /**
  * A repository as teachers see it. Never carries the deploy key.
@@ -5876,6 +5915,10 @@ export type FieldValue =
   | {
       type: "chapter_unlock_rule"
       value: ChapterUnlockRule
+    }
+  | {
+      type: "exercise_numbering"
+      value: ExerciseNumbering
     }
   | {
       type: "blocks"
@@ -6552,6 +6595,7 @@ export type MessageKey =
   | "paste_rate_limited"
   | "share_rate_limited"
   | "wrong_exercise_slide"
+  | "email_already_used_by_another_account"
   | "external_credit_target_moocfi_course_taken"
   | "external_credit_target_course_code_taken"
   | "external_credit_target_moocfi_course_fixed"
@@ -7808,6 +7852,10 @@ export type PageAdminCreditRegistrationRow = {
     selected_enrolment_id?: string | null
     sisu_attainment_id?: string | null
     sisu_person_id?: string | null
+    /**
+     * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
+     */
+    sisu_rejection_reasons: Array<SisuRejectionReason>
     state: CreditRegistrationState
     /**
      * When the row entered its state. Same-state checks move `state_entered_at` but not this.
@@ -8724,6 +8772,16 @@ export type Role = {
   user_id: string
 }
 
+/**
+ * Replaces a user's role with another in the same domain.
+ */
+export type RoleChange = {
+  domain: RoleDomain
+  email: string
+  new_role: UserRole
+  old_role: UserRole
+}
+
 export type RoleDomain =
   | {
       tag: "Global"
@@ -8847,6 +8905,64 @@ export type SisuDescriptionResponse = {
   course_description: string
   modules: Array<Module>
 }
+
+/**
+ * One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator
+ * descriptions in its Ori API documentation.
+ */
+export type SisuRejectionReason =
+  | {
+      kind: "enrolment_right_required"
+    }
+  | {
+      kind: "enrolment_right_invalid"
+    }
+  | {
+      kind: "enrolment_right_not_found"
+    }
+  | {
+      kind: "study_right_required"
+    }
+  | {
+      kind: "study_right_or_term_registration_invalid"
+    }
+  | {
+      kind: "study_right_reference_invalid"
+    }
+  | {
+      kind: "attainment_date_in_future"
+    }
+  | {
+      kind: "approver_required"
+    }
+  | {
+      kind: "person_not_found"
+    }
+  | {
+      kind: "organisation_not_found"
+    }
+  | {
+      kind: "grade_scale_not_found"
+    }
+  | {
+      kind: "assessment_item_not_found"
+    }
+  | {
+      kind: "assessment_item_not_active"
+    }
+  | {
+      kind: "course_unit_not_found"
+    }
+  | {
+      kind: "course_unit_not_active"
+    }
+  | {
+      kind: "course_unit_realisation_not_found"
+    }
+  | {
+      kind: "unrecognized"
+      text: string
+    }
 
 /**
  * What removing a course from the language versions would change
@@ -19983,6 +20099,20 @@ export type AddRoleData = {
 export type AddRoleResponses = {
   /**
    * Role added
+   */
+  200: unknown
+}
+
+export type ChangeRoleData = {
+  body: RoleChange
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/roles/change"
+}
+
+export type ChangeRoleResponses = {
+  /**
+   * Role changed
    */
   200: unknown
 }

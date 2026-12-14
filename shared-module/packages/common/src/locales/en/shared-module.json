@@ -103,6 +103,8 @@
   "fileField.empty": "No file selected",
   "fileField.moreFiles": "+{{count}} more",
   "fileField.unnamed": "Unnamed file",
+  "find": "Find",
+  "find-and-replace": "Find and replace",
   "go-to-next-page": "Go to next page",
   "go-to-page-x": "Go to page {{number}}",
   "go-to-previous-page": "Go to previous page",

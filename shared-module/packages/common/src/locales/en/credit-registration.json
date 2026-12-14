@@ -987,7 +987,7 @@
   "credit-registration-bulk-retry-skipped_one": "{{count}} was skipped: {{reason}}",
   "credit-registration-bulk-retry-skipped_other": "{{count}} were skipped: {{reason}}",
   "credit-registration-button-continue-for-instructions": "Continue for instructions",
-  "credit-registration-button-go-to-the-certificate": "Go to the certificate",
+  "credit-registration-button-go-to-the-certificate": "Go to certificate",
   "credit-registration-button-save-reason": "Save reason",
   "credit-registration-button-start": "Start",
   "credit-registration-certificate-chosen-heading": "You chose the certificate",

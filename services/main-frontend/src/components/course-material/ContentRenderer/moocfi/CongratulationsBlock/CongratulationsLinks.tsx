@@ -112,7 +112,7 @@ const CongratulationsLinks: React.FC<React.PropsWithChildren<CongratulationsLink
           enabled={Boolean(module.completed)}
         />
       )}
-      {isReady && <StyledLink>{t("generate-certicate")}</StyledLink>}
+      {isReady && <StyledLink>{t("generate-certificate")}</StyledLink>}
     </CTAWrapper>
   )
 }

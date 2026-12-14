@@ -87,7 +87,7 @@ test("The certificate is on mooc.fi, and a reason for needing the credits is kep
     redirectUrl = ((await response.json()) as { redirect_url: string }).redirect_url
     await route.fulfill({ response })
   })
-  await page.getByRole("button", { name: "Go to the certificate" }).click()
+  await page.getByRole("button", { name: "Go to certificate" }).click()
   await page.waitForURL(/\/api\/v0\/mock-moocfi\/(en\/)?credit-registration-handoff\//)
   const token = new URL(redirectUrl).hash.replace("#token=", "")
 
@@ -113,7 +113,7 @@ test("The certificate is on mooc.fi, and a reason for needing the credits is kep
     await page.getByRole("link", { name: "Back to courses.mooc.fi" }).click()
     await page.waitForURL(`${moocfiRegistrationUrl(MOOCFI_COURSE)}**`)
     await expect(page.getByRole("heading", { name: "You chose the certificate" })).toBeVisible()
-    await expect(page.getByRole("button", { name: "Go to the certificate" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Go to certificate" })).toBeVisible()
     await accessibilityCheck(page, "mooc.fi completion with the certificate chosen")
   })
 

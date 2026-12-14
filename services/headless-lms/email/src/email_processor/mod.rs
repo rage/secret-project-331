@@ -18,7 +18,6 @@ use crate::email_processor::email_blocks::spacer::SpacerEmailBlock;
 use crate::email_processor::email_blocks::table::TableEmailBlock;
 use crate::email_processor::email_blocks::teacher_newsletter::TeacherNewsletterEmailBlock;
 use crate::email_processor::email_blocks::{EmailBlockLoadDataInput, EmailBlockType};
-use crate::email_result::{EmailError, EmailErrorType, EmailResult, email_err};
 use crate::prelude::*;
 
 use once_cell::sync::Lazy;
@@ -793,7 +792,7 @@ pub async fn render_email(
 ) -> EmailResult<RenderedEmail> {
     let email_block_load_data_input = EmailBlockLoadDataInput {
         email_delivery_id,
-        user_id: user_id.unwrap(),
+        user_id,
         base_url,
     };
 

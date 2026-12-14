@@ -21,6 +21,7 @@ pub type EmailResult<T> = Result<T, EmailError>;
 pub enum EmailErrorType {
     EmailModelError,
     RenderingError,
+    LoadingDataError,
 }
 
 /**
@@ -135,5 +136,5 @@ headless_lms_utils::define_err_macro!(
     EmailError,
     EmailErrorType,
     EmailErrorType,
-    "Create a EmailError with less boilerplate."
+    "Create an EmailError with less boilerplate."
 );

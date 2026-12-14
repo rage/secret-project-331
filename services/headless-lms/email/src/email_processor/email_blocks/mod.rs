@@ -36,7 +36,7 @@ use crate::prelude::*;
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct EmailBlockLoadDataInput {
     pub email_delivery_id: Uuid,
-    pub user_id: Uuid,
+    pub user_id: Option<Uuid>,
     pub base_url: String,
 }
 

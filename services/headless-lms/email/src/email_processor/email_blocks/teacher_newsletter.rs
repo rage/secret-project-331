@@ -1,6 +1,5 @@
 use crate::email_processor::EmailGutenbergBlock;
 use crate::email_processor::email_blocks::EmailBlockLoadDataInput;
-use crate::email_result::EmailResult;
 
 use std::collections::HashMap;
 
@@ -301,7 +300,15 @@ impl EmailBlock for TeacherNewsletterEmailBlock {
             user_id,
             base_url,
         } = email_block_load_data_input;
-        let courses = all_courses_with_role_teacher_for_user(conn, *user_id).await?;
+
+        let Some(user_id) = *user_id else {
+            return Err(email_err!(
+                LoadingDataError,
+                "Cannot load data for teacher newsletter email block due to missing user id"
+            ));
+        };
+
+        let courses = all_courses_with_role_teacher_for_user(conn, user_id).await?;
 
         let course_ids: Vec<Uuid> = courses.iter().map(|course| course.id).collect();
 

@@ -810,9 +810,9 @@ impl From<EmailError> for ControllerError {
         };
         let span_trace = err.span_trace().clone();
         let error_type = match err.error_type() {
-            EmailErrorType::EmailModelError | EmailErrorType::RenderingError => {
-                ControllerErrorType::InternalServerError
-            }
+            EmailErrorType::EmailModelError
+            | EmailErrorType::RenderingError
+            | EmailErrorType::LoadingDataError => ControllerErrorType::InternalServerError,
         };
         // `message()`, not `to_string()`: the message reaches the user verbatim, while the
         // nested role and action detail stays reachable through the source chain.

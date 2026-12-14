@@ -64,6 +64,7 @@ const FileBlock: React.FC<React.PropsWithChildren<BlockRendererProps<FileAttribu
         <iframe
           src={href}
           title={t("file-preview", { fileName: fileNameText })}
+          allow="autoplay 'none'"
           className={css`
             display: block;
             width: 100%;

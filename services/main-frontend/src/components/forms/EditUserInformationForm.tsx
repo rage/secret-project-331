@@ -11,6 +11,7 @@ import { refetchEmailVerificationStatusForUser } from "@/components/EmailVerific
 import { updateUserInfo } from "@/generated/api/sdk.generated"
 import type { UserDetail } from "@/generated/api/types.generated"
 import { refetchUserDetailsForUser } from "@/hooks/useUserDetailsForUserQuery"
+import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import countries from "@/shared-module/common/locales/en/countries.json"
 import { baseTheme } from "@/shared-module/common/styles"
@@ -33,6 +34,9 @@ const ddCss = css`
   font-weight: 500;
   margin: 0;
 `
+
+const isEmailTakenError = (error: unknown) =>
+  isAppApiError(error) && error.messageKey === "email_already_used_by_another_account"
 
 interface SelectUserInfoFormFields {
   email: string
@@ -62,7 +66,7 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
   const queryClient = useQueryClient()
   const [isEditing, setIsEditing] = useState(false)
 
-  const { handleSubmit, control, reset, setFocus } = useForm<SelectUserInfoFormFields>({
+  const { handleSubmit, control, reset, setFocus, setError } = useForm<SelectUserInfoFormFields>({
     // oxlint-disable-next-line i18next/no-literal-string
     mode: "onChange",
     defaultValues: {
@@ -109,8 +113,15 @@ export const EditUserInformationForm: React.FC<SelectUserInfoFormProps> = ({
     {
       method: "POST",
       notify: true,
+      isErrorHandledByCaller: isEmailTakenError,
     },
     {
+      onError: (error) => {
+        if (isEmailTakenError(error)) {
+          // oxlint-disable-next-line i18next/no-literal-string
+          setError("email", { type: "server", message: t("email-already-used-by-another-account") })
+        }
+      },
       onSuccess: async () => {
         setIsEditing(false)
         await refetchUserDetailsForUser(queryClient)

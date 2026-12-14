@@ -2,12 +2,33 @@
 
 import React, { createContext, useContext, useEffect, useMemo, useRef } from "react"
 
-/** Saves a form's unsaved edits now; resolves to whether everything was saved. */
-type SavePendingEdits = () => Promise<boolean>
+/**
+ * Outcomes of saving unsaved edits. `INVALID`: the valid fields were saved, but at least one field
+ * has an invalid value that stays unsaved until it is fixed. `CONFLICT`: someone else saved the form
+ * first, and saving cannot succeed until the latest version is loaded.
+ */
+export const PENDING_SAVE_RESULT = {
+  SAVED: "saved",
+  INVALID: "invalid",
+  FAILED: "failed",
+  CONFLICT: "conflict",
+} as const
+
+const UNSAVED_RESULTS_WORST_FIRST = [
+  PENDING_SAVE_RESULT.CONFLICT,
+  PENDING_SAVE_RESULT.FAILED,
+  PENDING_SAVE_RESULT.INVALID,
+] as const
+
+/** Outcome of saving unsaved edits; see `PENDING_SAVE_RESULT`. */
+export type PendingSaveResult = (typeof PENDING_SAVE_RESULT)[keyof typeof PENDING_SAVE_RESULT]
+
+/** Saves a form's unsaved edits now. */
+type SavePendingEdits = () => Promise<PendingSaveResult>
 
 interface PendingSaves {
-  /** Saves the unsaved edits of every autosaving form on the plan's pages. */
-  saveAll: () => Promise<boolean>
+  /** Saves the unsaved edits of every autosaving form on the plan's pages; the worst result wins. */
+  saveAll: () => Promise<PendingSaveResult>
   register: (save: SavePendingEdits) => () => void
 }
 
@@ -24,7 +45,10 @@ export function PendingSavesProvider({ children }: { children: React.ReactNode }
     () => ({
       saveAll: async () => {
         const results = await Promise.all(Array.from(savesRef.current, (save) => save()))
-        return results.every(Boolean)
+        return (
+          UNSAVED_RESULTS_WORST_FIRST.find((result) => results.includes(result)) ??
+          PENDING_SAVE_RESULT.SAVED
+        )
       },
       register: (save) => {
         savesRef.current.add(save)

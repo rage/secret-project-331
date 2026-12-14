@@ -36,6 +36,31 @@ function List({ onFocused }: { onFocused: () => void }) {
   )
 }
 
+function MovingList({ onFocused }: { onFocused: () => void }) {
+  const [items, setItems] = React.useState(["a", "b", "c"])
+  const { containerRef, rememberMoved } = useFocusAfterRemoval<HTMLUListElement>(items)
+  return (
+    <ul ref={containerRef}>
+      {items.map((item) => (
+        <li key={item}>
+          <h3 id={`h-${item}`} {...itemHeadingProps}>
+            {item}
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              rememberMoved(`h-${item}`, onFocused)
+              setItems((current) => [...current.filter((i) => i !== item), item])
+            }}
+          >
+            {`Move ${item}`}
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 describe("useFocusAfterRemoval", () => {
   test("runs onFocused after focusing the next item", () => {
     const onFocused = jest.fn(() => {
@@ -55,5 +80,14 @@ describe("useFocusAfterRemoval", () => {
     })
     act(() => screen.getByRole("button", { name: "Delete b" }).click())
     expect(onFocused).toHaveBeenCalledTimes(2)
+  })
+
+  test("rememberMoved focuses the moved item at its new position", () => {
+    const onFocused = jest.fn(() => {
+      expect(screen.getByRole("heading", { name: "a" })).toHaveFocus()
+    })
+    render(<MovingList onFocused={onFocused} />)
+    act(() => screen.getByRole("button", { name: "Move a" }).click())
+    expect(onFocused).toHaveBeenCalledTimes(1)
   })
 })

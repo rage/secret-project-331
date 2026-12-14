@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT DISTINCT ON (ph.page_id)\n  ph.id,\n  ph.page_id\nFROM page_history ph\n  INNER JOIN pages p ON p.id = ph.page_id\nWHERE p.course_id = ANY($1)\n  AND ph.deleted_at IS NULL\nORDER BY ph.page_id,\n  ph.created_at DESC,\n  ph.id DESC\n",
+  "query": "\nSELECT ph.id,\n  p.id AS page_id\nFROM pages p\n  CROSS JOIN LATERAL (\n    SELECT latest.id\n    FROM page_history latest\n    WHERE latest.page_id = p.id\n      AND latest.deleted_at IS NULL\n    ORDER BY latest.created_at DESC,\n      latest.id DESC\n    LIMIT 1\n  ) ph\nWHERE p.course_id = ANY($1)\n",
   "describe": {
     "columns": [
       {
@@ -20,8 +20,8 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "page_history",
-            "name": "page_id"
+            "table": "pages",
+            "name": "id"
           }
         }
       }
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "9dbb5202570e121036c06c97500fdccad227f95d966f34770933301b628ea615"
+  "hash": "3772c89c8598f3c3623dc447f945eceb35b55dd613c0b8bb5e2d821fbef72bcf"
 }

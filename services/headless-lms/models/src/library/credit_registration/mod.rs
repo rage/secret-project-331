@@ -27,6 +27,7 @@ pub mod preconditions;
 pub mod scrub;
 pub mod sisu_day_gap;
 pub mod sisu_name;
+pub mod sisu_rejection;
 pub mod student_facing_status;
 pub mod student_notifications;
 pub mod student_number;

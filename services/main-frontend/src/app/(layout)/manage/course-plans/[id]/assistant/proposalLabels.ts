@@ -152,3 +152,32 @@ export function workspaceFieldLabel(
   }
   return path
 }
+
+/**
+ * The form's name for item `number` (1-based) of the list at a workspace field path, such as
+ * "Goal 2" or "Topic 3"; lists the forms do not number get a generic name.
+ */
+export function workspaceListItemLabel(path: string, number: number, t: TFunction): string {
+  const segments = path.split(".")
+  const head = segments[0]
+  const last = segments.at(-1)
+  if (segments.length === 1) {
+    switch (head) {
+      case "learning_goals":
+        return t("course-plans-design-goal-label", { number })
+      case "chapters":
+        return t("course-plans-design-chapter-heading", { number })
+      case "workload_activities":
+        return t("course-plans-design-workload-activity-title", { number })
+    }
+  }
+  if (head === "chapters" && segments.length === 3) {
+    if (last === "learning_objectives") {
+      return t("course-plans-design-objective-label", { number })
+    }
+    if (last === "topics") {
+      return t("course-plans-design-topic-label", { number })
+    }
+  }
+  return t("course-plans-assistant-list-item", { number })
+}

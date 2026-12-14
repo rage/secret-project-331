@@ -2,7 +2,12 @@
 
 import { css } from "@emotion/css"
 import { Parser } from "@json2csv/plainjs"
-import { BugInsect, DownloadArrowDown as Download } from "@vectopus/atlas-icons-react"
+import type { OnMount } from "@monaco-editor/react"
+import {
+  BugInsect,
+  DownloadArrowDown as Download,
+  MagnifyingGlass,
+} from "@vectopus/atlas-icons-react"
 import type { Dispatch } from "react"
 import { useCallback, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -11,7 +16,6 @@ import { Button } from "@/shared-module/components/components/Button"
 import type { DialogAction } from "@/shared-module/components/components/Dialog"
 import { Dialog } from "@/shared-module/components/components/Dialog"
 
-import { includeIf } from "../utils/nullability"
 import MonacoEditor from "./monaco/MonacoEditor"
 
 export interface DebugModalProps {
@@ -44,7 +48,12 @@ const iconButtonStyles = css`
   }
 `
 
+type StandaloneEditor = Parameters<OnMount>[0]
+
 const ON = "on"
+// Monaco ignores startFindReplace in a read-only editor.
+const FIND_ACTION_ID = "actions.find"
+const START_FIND_REPLACE_ACTION_ID = "editor.action.startFindReplace"
 
 // Limit so that we don't freeze the browser
 const MAX_CSV_EXPORT_SIZE_BYTES = 10 * 1024 * 1024
@@ -61,6 +70,7 @@ const DebugModal: React.FC<React.PropsWithChildren<DebugModalProps>> = ({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const editedContentRef = useRef<string | undefined>("")
+  const editorRef = useRef<StandaloneEditor | null>(null)
 
   const stringifiedData = useMemo(() => {
     return JSON.stringify(data, null, 2)
@@ -130,6 +140,16 @@ const DebugModal: React.FC<React.PropsWithChildren<DebugModalProps>> = ({
     }
   }, [])
 
+  const handleEditorMount = useCallback<OnMount>((editor) => {
+    editorRef.current = editor
+  }, [])
+
+  const openFindReplace = useCallback(() => {
+    const editor = editorRef.current
+    editor?.focus()
+    void editor?.getAction(readOnly ? FIND_ACTION_ID : START_FIND_REPLACE_ACTION_ID)?.run()
+  }, [readOnly])
+
   const readOnlySpecifier = readOnly ? t("read-only") : t("editable")
 
   const csvDownloadAction: DialogAction = {
@@ -138,6 +158,14 @@ const DebugModal: React.FC<React.PropsWithChildren<DebugModalProps>> = ({
     variant: "secondary",
     onClick: handleDownloadCSV,
   }
+
+  const findReplaceAction: DialogAction = {
+    label: readOnly ? t("find") : t("find-and-replace"),
+    icon: <MagnifyingGlass size={16} weight="bold" />,
+    variant: "secondary",
+    onClick: openFindReplace,
+  }
+  const headerActions = [findReplaceAction, ...(isDownloadable ? [csvDownloadAction] : [])] as const
 
   return (
     <>
@@ -174,7 +202,7 @@ const DebugModal: React.FC<React.PropsWithChildren<DebugModalProps>> = ({
         size="wide"
         padding="none"
         title={`${t("title-data-view")} (${readOnlySpecifier})`}
-        {...includeIf(isDownloadable, { headerActions: [csvDownloadAction] as const })}
+        headerActions={headerActions}
       >
         <div
           className={css`
@@ -188,6 +216,7 @@ const DebugModal: React.FC<React.PropsWithChildren<DebugModalProps>> = ({
             options={{ wordWrap: ON, readOnly, minimap: { enabled: false } }}
             defaultValue={stringifiedData}
             onChange={handleEditorChange}
+            onMount={handleEditorMount}
           />
         </div>
       </Dialog>

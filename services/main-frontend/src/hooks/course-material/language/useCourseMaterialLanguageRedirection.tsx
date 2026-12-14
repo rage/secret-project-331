@@ -6,11 +6,11 @@ import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { getDir } from "@/shared-module/common/hooks/useLanguage"
-import { courseMaterialAtom } from "@/state/course-material"
 import { currentPageDataAtom } from "@/state/course-material/selectors"
 import { courseLanguagePreferenceAtom } from "@/state/courseLanguagePreference"
 import { normalizeUrl } from "@/utils/course-material/urlBuilder"
 
+import useCourse from "../useCourse"
 import { useCourseLanguageVersions } from "./useCourseLanguageVersions"
 
 function updateHtmlLangAttribute(languageCode: string) {
@@ -40,16 +40,17 @@ function updateHtmlLangAttribute(languageCode: string) {
  * This is the ONLY place where course material language redirects should happen.
  */
 const useCourseMaterialLanguageRedirection = () => {
-  const courseMaterialState = useAtomValue(courseMaterialAtom)
   const currentPageData = useAtomValue(currentPageDataAtom)
-  const currentCourse = courseMaterialState.course
+  const currentCourseId = currentPageData?.course_id ?? null
+  // The page response has no course for anonymous users.
+  const currentCourse = useCourse(currentCourseId).data
   const languagePreference = useAtomValue(courseLanguagePreferenceAtom)
   const { i18n } = useTranslation()
   const router = useRouter()
   const hasRedirectedRef = useRef(false)
 
   const { getLanguageUrl, queryData } = useCourseLanguageVersions({
-    currentCourseId: currentCourse?.id ?? null,
+    currentCourseId,
     currentPageId: currentPageData?.id ?? null,
   })
 

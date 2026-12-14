@@ -26,7 +26,11 @@ import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import { getErrorMessage } from "@/shared-module/components"
 
 import { useInvalidatePlan } from "../../../hooks/useInvalidatePlan"
-import { useRegisterPendingSave } from "../../components/PendingSavesContext"
+import {
+  PENDING_SAVE_RESULT,
+  type PendingSaveResult,
+  useRegisterPendingSave,
+} from "../../components/PendingSavesContext"
 import { AUTOSAVE_DEBOUNCE_MS } from "../components/analysis-form/analysisFormDomain"
 
 export type WorkspaceSaveState = "idle" | "unsaved" | "saving" | "saved" | "error" | "conflict"
@@ -37,6 +41,8 @@ export interface WorkspaceSaveStatus {
   errorMessage: string | null
   /** The last save kept the previously saved value for fields that failed validation. */
   hasSkippedInvalidFields: boolean
+  /** When this form last saved successfully in this session. */
+  savedAt: Date | null
 }
 
 interface UseStageWorkspaceFormOptions<TValues extends FieldValues> {
@@ -94,8 +100,8 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
   form: UseFormReturn<TValues>
   saveStatus: WorkspaceSaveStatus
   isDirty: boolean
-  /** Saves pending edits now; resolves to whether everything was saved. */
-  saveNow: () => Promise<boolean>
+  /** Saves pending edits now. */
+  saveNow: () => Promise<PendingSaveResult>
   /** Replaces the form, unsaved edits included, with the latest saved version. */
   loadLatest: () => void
 } {
@@ -111,12 +117,15 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
   const serverStateRef = useRef({ workspaceData, workspaceRevision })
   const isDirtyRef = useRef(false)
   const hasConflictRef = useRef(false)
-  const saveChainRef = useRef<Promise<boolean>>(Promise.resolve(true))
+  const saveChainRef = useRef<Promise<PendingSaveResult>>(
+    Promise.resolve(PENDING_SAVE_RESULT.SAVED),
+  )
   const [isDirty, setIsDirty] = useState(false)
   const [saveStatus, setSaveStatus] = useState<WorkspaceSaveStatus>({
     state: "idle",
     errorMessage: null,
     hasSkippedInvalidFields: false,
+    savedAt: null,
   })
 
   const updateDirty = useCallback((dirty: boolean) => {
@@ -149,12 +158,12 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
 
   const { mutateAsync } = useMutation(updateCourseDesignerStageWorkspaceMutation())
 
-  const saveOnce = useCallback(async (): Promise<boolean> => {
+  const saveOnce = useCallback(async (): Promise<PendingSaveResult> => {
     if (hasConflictRef.current) {
-      return false
+      return PENDING_SAVE_RESULT.CONFLICT
     }
     if (!isDirtyRef.current || isReadOnly) {
-      return true
+      return PENDING_SAVE_RESULT.SAVED
     }
     const isValid = await trigger()
     const submitted = cloneDeep(getValues())
@@ -187,16 +196,22 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
     } catch (error) {
       if (isStaleVersionError(error)) {
         hasConflictRef.current = true
-        setSaveStatus({ state: "conflict", errorMessage: null, hasSkippedInvalidFields: false })
+        setSaveStatus((previous) => ({
+          ...previous,
+          state: "conflict",
+          errorMessage: null,
+          hasSkippedInvalidFields: false,
+        }))
         await invalidatePlan()
-        return false
+        return PENDING_SAVE_RESULT.CONFLICT
       }
-      setSaveStatus({
+      setSaveStatus((previous) => ({
+        ...previous,
         state: "error",
         errorMessage: getErrorMessage(error),
         hasSkippedInvalidFields: !isValid,
-      })
-      return false
+      }))
+      return PENDING_SAVE_RESULT.FAILED
     }
     lastSavedRef.current = submitted
     const stillDirty = !isEqual(getValues(), submitted)
@@ -206,9 +221,10 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
       state: stillDirty ? "unsaved" : "saved",
       errorMessage: null,
       hasSkippedInvalidFields: !isValid,
+      savedAt: new Date(),
     })
     queryClient.setQueryData(getCourseDesignerPlanQueryKey({ path: { plan_id: planId } }), details)
-    return isValid
+    return isValid ? PENDING_SAVE_RESULT.SAVED : PENDING_SAVE_RESULT.INVALID
   }, [
     getFieldState,
     getValues,
@@ -231,11 +247,16 @@ export default function useStageWorkspaceForm<TValues extends FieldValues>({
     isDirtyRef.current = false
     reset(serverValues)
     setIsDirty(false)
-    setSaveStatus({ state: "idle", errorMessage: null, hasSkippedInvalidFields: false })
+    setSaveStatus({
+      state: "idle",
+      errorMessage: null,
+      hasSkippedInvalidFields: false,
+      savedAt: null,
+    })
   }, [reset, toFormValues])
 
   // Saves run one at a time so an older payload can never overwrite a newer one.
-  const saveNow = useCallback((): Promise<boolean> => {
+  const saveNow = useCallback((): Promise<PendingSaveResult> => {
     saveChainRef.current = saveChainRef.current.then(saveOnce, saveOnce)
     return saveChainRef.current
   }, [saveOnce])

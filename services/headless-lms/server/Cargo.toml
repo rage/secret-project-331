@@ -39,8 +39,6 @@ tokio-stream = "0.1.19"
 futures = "0.3.34"
 # Common utilities and extension traits for the futures-rs library.
 futures-util = "0.3.34"
-# A `dotenv` implementation for Rust
-dotenvy = "0.15"
 # A simple library to work with listenfds passed from the outside (systemd/catflap socket activation)
 listenfd = "1.0.2"
 # Flexible concrete Error type built on std::error::Error

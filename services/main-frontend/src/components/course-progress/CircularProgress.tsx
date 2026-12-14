@@ -21,10 +21,13 @@ const StyledSVG = styled.div`
   width: 100%;
   text-align: center;
   height: auto;
+  container-type: inline-size;
 
   svg {
     margin: 0 auto;
     width: 16rem;
+    max-width: 100%;
+    height: auto;
     transform: rotate(-90deg);
     transform-origin: 50% 50%;
 
@@ -222,15 +225,16 @@ const DONUT_COLORS: Record<ChartPart, string> = {
 }
 
 // Midway between the score's bottom and the ring's inner edge: the score is two lines of 1.1 × its
-// font size, and the hole's radius is 140 of the 497-unit viewBox at the donut's width.
+// font size, and the hole's radius is 140 of the 497-unit viewBox at the donut's width, which
+// shrinks to the container (cqw) on narrow panels.
 const helpSlotCss = css`
   position: absolute;
-  top: calc(50% + (2.2rem + 16rem * 140 / 497) / 2);
+  top: calc(50% + (2.2rem + min(16rem, 100cqw) * 140 / 497) / 2);
   left: 50%;
   transform: translate(-50%, -50%);
   line-height: 0;
 
   ${respondToOrLarger.sm} {
-    top: calc(50% + (3.3rem + 25rem * 140 / 497) / 2);
+    top: calc(50% + (3.3rem + min(25rem, 100cqw) * 140 / 497) / 2);
   }
 `

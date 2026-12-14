@@ -1,5 +1,6 @@
 use std::{error::Error as StdError, time::Duration};
 
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::prelude::*;
 use crate::setup_tracing;
@@ -476,7 +477,6 @@ async fn record_message_build_failure(
 }
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenvy::dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     tracing::info!("Email sender starting up...");
@@ -487,7 +487,9 @@ pub async fn main() -> anyhow::Result<()> {
         tracing::warn!("SMTP user or password is missing or incorrect");
     }
 
-    let pool = PgPool::connect(&DB_URL.to_string()).await?;
+    let pool = DatabasePoolConfig::WORKER
+        .connect(&DB_URL.to_string())
+        .await?;
     let creds = Credentials::new(SMTP_USER.to_string(), SMTP_PASS.to_string());
 
     let builder = match *SMTP_PLAINTEXT_PORT {

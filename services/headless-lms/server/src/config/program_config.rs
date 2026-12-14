@@ -32,8 +32,7 @@ impl ProgramConfig {
         Self::ensure_default_rust_log("info,actix_web=info,sqlx=warn");
     }
 
-    /// Sets `RUST_LOG` to `default_filter` unless the operator already set it. Call after loading
-    /// `.env`, so a `RUST_LOG` from there counts as already set.
+    /// Sets `RUST_LOG` to `default_filter` unless the operator already set it.
     pub fn ensure_default_rust_log(default_filter: &str) {
         if env::var("RUST_LOG").is_err() {
             // TODO: Audit that the environment access only happens in single-threaded code.

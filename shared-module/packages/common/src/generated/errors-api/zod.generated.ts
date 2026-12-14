@@ -63,6 +63,7 @@ export const zMessageKey = z.union([
   z.enum(["paste_rate_limited"]),
   z.enum(["share_rate_limited"]),
   z.enum(["wrong_exercise_slide"]),
+  z.enum(["email_already_used_by_another_account"]),
   z.enum(["external_credit_target_moocfi_course_taken"]),
   z.enum(["external_credit_target_course_code_taken"]),
   z.enum(["external_credit_target_moocfi_course_fixed"]),

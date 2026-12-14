@@ -695,6 +695,7 @@
                 "register",
                 "setValue",
                 "getValues",
+                "resetField",
                 "watch",
                 "useMediaQuery",
                 "log",

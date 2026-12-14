@@ -30,8 +30,14 @@ import {
   PROPOSE_WORKSPACE_EDIT_TOOL,
 } from "./coursePlanProposalCalls"
 import ProposalBubble from "./ProposalBubble"
-import { labelKeyOf, TASK_FIELD_LABEL_KEYS, workspaceFieldLabel } from "./proposalLabels"
-import { JsonValue, ProposedChange, TextValue } from "./ProposalValues"
+import {
+  labelKeyOf,
+  TASK_FIELD_LABEL_KEYS,
+  workspaceFieldLabel,
+  workspaceListItemLabel,
+} from "./proposalLabels"
+import { diffList } from "./proposalListDiff"
+import { JsonValue, ProposedChange, ProposedListChange, TextValue } from "./ProposalValues"
 
 const summaryStyle = css`
   margin: 0 0 0.75rem;
@@ -140,14 +146,29 @@ export const WorkspaceEditBubble: React.FC<ClientToolBubbleProps<WorkspaceEditCa
   const rows = (
     <>
       <p className={summaryStyle}>{call.summary}</p>
-      {call.changes.map((change) => (
-        <ProposedChange
-          key={change.field}
-          label={workspaceFieldLabel(change.field, chapterNumberById, t)}
-          current={<JsonValue value={parseJsonValue(change.current_value_json)} />}
-          proposed={<JsonValue value={parseJsonValue(change.proposed_value_json)} />}
-        />
-      ))}
+      {call.changes.map((change) => {
+        const label = workspaceFieldLabel(change.field, chapterNumberById, t)
+        const current = parseJsonValue(change.current_value_json)
+        const proposed = parseJsonValue(change.proposed_value_json)
+        if (Array.isArray(current) && Array.isArray(proposed)) {
+          return (
+            <ProposedListChange
+              key={change.field}
+              label={label}
+              diffs={diffList(current, proposed)}
+              itemLabel={(number) => workspaceListItemLabel(change.field, number, t)}
+            />
+          )
+        }
+        return (
+          <ProposedChange
+            key={change.field}
+            label={label}
+            current={<JsonValue value={current} />}
+            proposed={<JsonValue value={proposed} />}
+          />
+        )
+      })}
     </>
   )
   return (

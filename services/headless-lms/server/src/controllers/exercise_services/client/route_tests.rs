@@ -172,7 +172,9 @@ async fn committed_fixture_with_service(
     enrolled: bool,
     service_internal_url: Option<String>,
 ) -> Fixture {
-    insert_data!(:tx, user: user, :org, course: course, instance: instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: _unservable_task);
+    let mut conn = IsolatedConn::init().await;
+    let mut tx = conn.begin().await;
+    insert_data!(tx: tx; user: user, :org, course: course, instance: instance, :course_module, :chapter, :page, exercise: exercise, slide: slide, task: _unservable_task);
     let task = insert_client_capable_task(tx.as_mut(), slide, service_internal_url).await;
     let unservable_exercise = models::exercises::insert(
         tx.as_mut(),
@@ -231,7 +233,9 @@ macro_rules! client_api_app {
         client_api_app!(file_store)
     }};
     ($file_store:expr) => {{
-        let pool = PgPool::connect(&dev_database_url()).await.expect("pool");
+        let pool = PgPool::connect(&isolated_database_url().await)
+            .await
+            .expect("pool");
         let file_store: Arc<dyn FileStore> = $file_store;
         test::init_service(
             App::new()
@@ -353,7 +357,7 @@ async fn uploading_files_returns_them_in_the_order_they_were_sent() {
     );
 
     // The bindings the later submit validates against must exist for this exercise and user.
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     let ids: Vec<Uuid> = body.data_files.iter().map(|file| file.id).collect();
     let recorded = models::exercise_answer_uploads::get_for_exercise_and_user(
@@ -424,7 +428,7 @@ async fn a_user_past_the_deadline_cannot_upload() {
 }
 
 async fn expire_deadline(exercise: Uuid) {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::exercises::set_deadline(
@@ -634,7 +638,7 @@ async fn submitting_a_reaped_upload_reports_it_as_expired() {
     let fixture = committed_fixture(true).await;
     let ids = upload_two(&fixture).await;
 
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     models::exercise_answer_uploads::delete_by_file_upload_id(tx.as_mut(), ids[0])
         .await
@@ -799,7 +803,7 @@ fn start_exercise_service_stub(state: Arc<StubState>) -> String {
 /// answering selected. Both are written when the student opens the exercise, which a native
 /// client does before it can submit.
 async fn open_exercise(fixture: &Fixture) {
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     models::user_exercise_states::upsert_selected_exercise_slide_id(
         tx.as_mut(),
@@ -835,7 +839,7 @@ fn graded_names(request: &serde_json::Value) -> Vec<String> {
 }
 
 async fn slide_submission_count(exercise: Uuid, user: Uuid) -> u32 {
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     let count = models::exercise_slide_submissions::exercise_slide_submission_count_with_exercise_and_user_ids(tx.as_mut(), exercise, user)
             .await
@@ -845,7 +849,7 @@ async fn slide_submission_count(exercise: Uuid, user: Uuid) -> u32 {
 }
 
 async fn rejected_submission_count(slide: Uuid, user: Uuid) -> u32 {
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     let count = models::rejected_exercise_slide_submissions::count_with_slide_and_user_ids(
         tx.as_mut(),
@@ -883,7 +887,7 @@ async fn submitting_records_the_named_uploads_as_the_answer() {
     let grade_request = state.calls(&state.grade_requests).remove(0);
     assert_eq!(graded_names(&grade_request), vec!["b.txt", "a.tar.zst"]);
 
-    let mut conn = Conn::init().await;
+    let mut conn = IsolatedConn::init().await;
     let mut tx = conn.begin().await;
     let submission = models::exercise_task_submissions::get_by_id(
         tx.as_mut(),
@@ -1005,7 +1009,7 @@ const STUDENT_FILES: [(&str, &str); 2] = [("a.tar.zst", "first"), ("b.txt", "sec
 /// store, `file_uploads` rows, and an IFrame-origin binding to this exercise and user — and
 /// returns their ids in order.
 async fn upload_from_the_iframe(fixture: &Fixture, store: &dyn FileStore) -> Vec<Uuid> {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let mut ids = Vec::new();
@@ -1051,7 +1055,7 @@ async fn submit_from_the_iframe(
     answer: StudentExerciseTaskSubmission,
     store: &dyn FileStore,
 ) -> Uuid {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let exercise = models::exercises::get_by_id(&mut conn, fixture.exercise)
@@ -1129,7 +1133,7 @@ fn canonicalize_download(body: &serde_json::Value) -> serde_json::Value {
 /// The url names the file by id and carries a claim for it, so the object is located the way
 /// the claimed-file route locates it rather than by reading a path out of the url.
 async fn served_files(store: &dyn FileStore, body: &serde_json::Value) -> Vec<(String, String)> {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let mut served = Vec::new();
@@ -1245,7 +1249,9 @@ async fn a_json_typed_submission_downloads_empty() {
 /// A committed exercise whose only task is client-servable, so reading it reaches no exercise
 /// service. Returned with its page URL under the test `base_url`, and its chapter.
 async fn servable_exercise_fixture() -> (Fixture, String, DatabaseChapter) {
-    insert_data!(:tx, user: user, org: org, course: course, instance: instance, :course_module, chapter: chapter, page: page, exercise: exercise, slide: slide);
+    let mut conn = IsolatedConn::init().await;
+    let mut tx = conn.begin().await;
+    insert_data!(tx: tx; user: user, org: org, course: course, instance: instance, :course_module, chapter: chapter, page: page, exercise: exercise, slide: slide);
     let task = insert_client_capable_task(tx.as_mut(), slide, None).await;
     models::course_instance_enrollments::insert_enrollment_and_set_as_current(
         tx.as_mut(),
@@ -1329,7 +1335,7 @@ async fn an_exercise_names_its_page_and_chapter() {
 #[actix_web::test]
 async fn both_course_endpoints_serve_the_courses_ai_policy() {
     let fixture = committed_fixture(true).await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let course = models::courses::get_course(&mut conn, fixture.course)
@@ -1443,7 +1449,7 @@ async fn served_deadlines(
 async fn both_exercise_views_serve_the_chapter_deadline_unless_the_exercise_has_its_own() {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
     let chapter_deadline = Utc::now() + ChronoDuration::days(2);
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::chapters::update_chapter(
@@ -1482,7 +1488,7 @@ async fn both_exercise_views_serve_the_chapter_deadline_unless_the_exercise_has_
 async fn exercises_of_a_closed_chapter_are_reported_closed_not_removed() {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
     let opens_at = Utc::now() + ChronoDuration::days(2);
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::chapters::set_opens_at(&mut conn, chapter.id, opens_at)
@@ -1609,7 +1615,7 @@ async fn insert_next_chapter(
 #[actix_web::test]
 async fn progress_reports_only_client_capable_exercises() {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let page = chapter.front_page_id.expect("chapter front page");
@@ -1665,7 +1671,7 @@ async fn progress_reports_only_client_capable_exercises() {
 #[actix_web::test]
 async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let course = models::courses::get_course(&mut conn, fixture.course)
@@ -1737,7 +1743,7 @@ async fn a_locked_chapter_is_marked_and_refuses_answers_with_its_own_key() {
 #[actix_web::test]
 async fn a_chapter_closed_by_a_teacher_says_so_and_refuses_answers() {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let course = models::courses::get_course(&mut conn, fixture.course)
@@ -1817,7 +1823,7 @@ async fn gated_chapter_fixture(
     front_in_base_module: bool,
 ) -> (Fixture, DatabaseChapter, Uuid) {
     let (fixture, _, chapter) = servable_exercise_fixture().await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let module = if front_in_base_module {
@@ -1902,7 +1908,7 @@ async fn gated_chapter_fixture(
 /// Gives the user `points` on `exercise` without opening anything, as a grading whose opening
 /// was missed would leave it.
 async fn give_points_without_opening(fixture: &Fixture, exercise: Uuid, points: f32) {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     sqlx::query(
@@ -2028,7 +2034,7 @@ async fn stored_status(
 async fn submitting_is_allowed_by_points_already_earned() {
     let (fixture, _, front_exercise) =
         gated_chapter_fixture(models::courses::ChapterUnlockRule::PointsInPrevious, false).await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::user_chapter_locking_statuses::init_for_users(
@@ -2102,7 +2108,7 @@ async fn a_user_whose_enrollment_was_removed_cannot_submit_but_keeps_their_work(
     assert_eq!(response.status(), StatusCode::OK);
     let submitted: api::ExerciseTaskSubmissionResult = test::read_body_json(response).await;
 
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::course_instance_enrollments::delete_for_user_and_course(
@@ -2202,7 +2208,7 @@ async fn the_last_try_below_full_points_is_out_of_tries() {
     let state = Arc::new(StubState::new(StubGrading::Graded(zero_points)));
     let (fixture, ids) = fixture_with_stub(state).await;
     {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::exercises::set_try_limit(tx.as_mut(), fixture.exercise, true, Some(1))
             .await
@@ -2275,7 +2281,7 @@ async fn a_last_try_still_being_graded_is_attempted() {
     let state = Arc::new(StubState::new(StubGrading::Graded(pending)));
     let (fixture, ids) = fixture_with_stub(state).await;
     {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::exercises::set_try_limit(tx.as_mut(), fixture.exercise, true, Some(1))
             .await
@@ -2327,7 +2333,7 @@ async fn stub_graded_fixture() -> Fixture {
 /// Turns chapter locking on for the fixture's course and unlocks the exercise's chapter for the
 /// user. Returns the chapter's id.
 async fn enable_chapter_locking(fixture: &Fixture) -> Uuid {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let course = models::courses::get_course(&mut conn, fixture.course)
@@ -2387,7 +2393,7 @@ async fn fixture_exercise_progress(
 
 /// The student completing and locking the chapter, as the course material's lock route does.
 async fn lock_chapter_as_student(fixture: &Fixture, chapter: Uuid) {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::chapters::move_chapter_exercises_to_manual_review(
@@ -2521,7 +2527,7 @@ async fn a_locked_exercise_refuses_submissions_until_a_teacher_resets_it() {
     let body: serde_json::Value = test::read_body_json(response).await;
     assert_eq!(message_key(&body), "chapter_completed_and_locked");
 
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::user_chapter_locking_statuses::unlock_chapter(
@@ -2625,7 +2631,7 @@ fn share_token(paste_url: &str) -> Uuid {
 async fn share_by_token(
     token: Uuid,
 ) -> models::exercise_slide_submission_shares::ExerciseSlideSubmissionShare {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     models::exercise_slide_submission_shares::get_by_id(&mut conn, token)
@@ -2704,7 +2710,7 @@ async fn a_json_answer_can_be_pasted() {
     assert_eq!(response.status(), StatusCode::OK);
     let paste: api::PasteResult = test::read_body_json(response).await;
     let share = share_by_token(share_token(&paste.paste_url)).await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let rows = models::exercise_answer_snapshots::get_task_rows(
@@ -2732,7 +2738,7 @@ async fn a_student_out_of_tries_can_paste() {
     let state = Arc::new(StubState::new(StubGrading::Graded(zero_points)));
     let (fixture, ids) = fixture_with_stub(state).await;
     {
-        let mut conn = Conn::init().await;
+        let mut conn = IsolatedConn::init().await;
         let mut tx = conn.begin().await;
         models::exercises::set_try_limit(tx.as_mut(), fixture.exercise, true, Some(1))
             .await
@@ -2863,7 +2869,7 @@ async fn a_user_who_never_enrolled_cannot_paste() {
 async fn an_exercise_in_a_closed_chapter_cannot_be_pasted() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let chapter = models::exercises::get_by_id(&mut conn, fixture.exercise)
@@ -2958,7 +2964,7 @@ fn paste_owner(fixture: &Fixture) -> models::exercise_answer_snapshots::NewExerc
 async fn a_paste_past_the_cap_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     insert_aged_pastes_with_links(
@@ -2990,7 +2996,7 @@ async fn a_paste_past_the_cap_is_refused_with_its_own_key() {
 async fn minting_too_many_links_is_refused_with_its_own_key() {
     let fixture = committed_fixture(true).await;
     let file = upload_two(&fixture).await[0];
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let snapshot = models::exercise_answer_snapshots::insert(&mut conn, paste_owner(&fixture), &[])
@@ -3031,7 +3037,7 @@ async fn minting_too_many_links_is_refused_with_its_own_key() {
 /// Moves the fixture's exercise into a running exam, which the user has started when
 /// `is_started`, and returns the exam's id.
 async fn move_fixture_exercise_to_running_exam(fixture: &Fixture, is_started: bool) -> Uuid {
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let organization_id = models::courses::get_course(&mut conn, fixture.course)
@@ -3231,7 +3237,7 @@ async fn selected_slide(
 #[actix_web::test]
 async fn the_exercise_list_serves_the_slides_the_course_material_shows() {
     let (fixture, _, _) = servable_exercise_fixture().await;
-    let mut conn = PgConnection::connect(&dev_database_url())
+    let mut conn = PgConnection::connect(&isolated_database_url().await)
         .await
         .expect("connection");
     let (single_slide, single_slide_slides) =

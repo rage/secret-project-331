@@ -8,7 +8,10 @@ import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
 
 import { selectCourseInstanceIfPrompted } from "../../utils/courseMaterialActions"
-import { getExerciseTaskFrame } from "../../utils/iframeLocators"
+import {
+  getExerciseTaskFrame,
+  waitForExerciseServiceIframeToBeStable,
+} from "../../utils/iframeLocators"
 
 test.describe("An exercise that has self review but no peer review works", () => {
   let context1: BrowserContext
@@ -75,6 +78,7 @@ test.describe("An exercise that has self review but no peer review works", () =>
       await getExerciseTaskFrame(student1Page, 1).getByText("Your answer was correct.").waitFor()
       await student1Page.getByRole("button", { name: "Start self-review" }).click()
       await student1Page.getByText("In this review, you have to do x.").waitFor()
+      await waitForExerciseServiceIframeToBeStable(student1Page, "quizzes", 1)
       await student1Page
         .getByRole("textbox", { name: "General feedback" })
         .fill("This was such a good answer 100/100.")

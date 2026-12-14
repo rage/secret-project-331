@@ -5,6 +5,7 @@ Each submodule corresponds to a database table.
 */
 // we always use --document-private-items, so this warning is moot
 #![allow(rustdoc::private_intra_doc_links)]
+pub mod advisory_locks;
 pub mod agent_changeset_calls;
 pub mod agent_changeset_entities;
 pub mod agent_changesets;
@@ -151,6 +152,7 @@ pub mod roles;
 pub mod secret;
 pub mod staff_security_verified_browsers;
 pub mod staff_security_verified_networks;
+pub mod statement_timeout;
 pub mod student_countries;
 pub mod student_number_verification_tokens;
 pub mod study_registry_registrars;

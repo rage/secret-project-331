@@ -11,12 +11,12 @@ use headless_lms_utils::cache::Cache;
 use secrecy::SecretString;
 
 use chrono::DateTime;
-use dotenvy::dotenv;
 use headless_lms_models as models;
 use models::users::{get_users_ids_in_db_from_upstream_ids, update_email_for_user};
 
+use crate::config::database_pool::DatabasePoolConfig;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 const URL: &str = "https://tmc.mooc.fi/api/v8/users/recently_changed_user_details";
 
@@ -36,7 +36,6 @@ pub struct Change {
 }
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let database_url = ProgramConfig::database_url_with_default();
@@ -45,7 +44,7 @@ pub async fn main() -> anyhow::Result<()> {
     let email_ownership_verification_enabled =
         ProgramConfig::bool_flag("ENABLE_EMAIL_OWNERSHIP_VERIFICATION");
     let recent_changes = fetch_recently_changed_user_details().await?;
-    let db_pool = PgPool::connect(&database_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
     let mut conn = db_pool.acquire().await?;
     // Required rather than best-effort: a job run without them would delete users while leaving
     // their tokens authenticating the exercise-services client API from stale cache hits.

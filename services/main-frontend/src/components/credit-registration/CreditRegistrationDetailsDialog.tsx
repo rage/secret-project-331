@@ -114,7 +114,12 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
       hasOnlyDefaultModule(structureModules.map((module) => module.name)))
   // Why this row is where it is: the failure when there is one, otherwise what the stage means.
   const leadSentence =
-    registrationErrorTeacherHelp(t, registration.error_code, isCourseOnlyModule) ??
+    registrationErrorTeacherHelp(
+      t,
+      registration.error_code,
+      isCourseOnlyModule,
+      registration.sisu_rejection_reasons,
+    ) ??
     (registration.student_facing_status === "needs_student_number" && !isAccountLinkingEnabled
       ? t("credit-registration-teacher-explanation-needs-student-number-linking-off")
       : registrationTeacherExplanation(t, registration.student_facing_status, isCourseOnlyModule))

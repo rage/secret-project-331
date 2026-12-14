@@ -25,6 +25,7 @@ async function createLoginStates(page: Page, context: BrowserContext) {
   const usersLoginInformationToCache = [
     { email: "admin@example.com", password: "admin" },
     { email: "teacher@example.com", password: "teacher" },
+    { email: "session-verification@example.com", password: "session-verification" },
     { email: "language.teacher@example.com", password: "language.teacher" },
     { email: "material.viewer@example.com", password: "material.viewer" },
     { email: "user@example.com", password: "user" },

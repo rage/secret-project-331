@@ -16,6 +16,7 @@ import type {
   LinkingCandidateSimilarity,
   ResendOutcome,
   Retryability,
+  SisuRejectionReason,
   StudentNumberVerificationMethod,
   SuotarEndpoint,
 } from "@/generated/api/types.generated"
@@ -30,6 +31,8 @@ import {
   registrationLedgerStateLabel,
 } from "../creditRegistrationCopy"
 import { labelFrom, translateKey, widenedLookup } from "../labelFrom"
+import type { SisuRejectionReasonKeys } from "../sisuRejectionCopy"
+import { sisuRejectionSentences } from "../sisuRejectionCopy"
 
 export {
   notificationEmailLabel as notificationKindLabel,
@@ -176,7 +179,31 @@ const ADMIN_ERROR_KEYS_WITHOUT_VALUE = {
 export interface AdminErrorSubject {
   studentNumber?: string | null
   courseCode?: string | null
+  sisuRejectionReasons?: SisuRejectionReason[]
 }
+
+/** Each sentence: what Sisu objected to, and who can fix it. */
+const SISU_REJECTION_REASON_KEYS = {
+  enrolment_right_required: "credit-registration-admin-sisu-rejection-enrolment-right-required",
+  enrolment_right_invalid: "credit-registration-admin-sisu-rejection-enrolment-right-invalid",
+  enrolment_right_not_found: "credit-registration-admin-sisu-rejection-enrolment-right-not-found",
+  study_right_required: "credit-registration-admin-sisu-rejection-study-right-required",
+  study_right_or_term_registration_invalid:
+    "credit-registration-admin-sisu-rejection-study-right-or-term-registration-invalid",
+  study_right_reference_invalid:
+    "credit-registration-admin-sisu-rejection-study-right-reference-invalid",
+  attainment_date_in_future: "credit-registration-admin-sisu-rejection-attainment-date-in-future",
+  approver_required: "credit-registration-admin-sisu-rejection-approver-required",
+  person_not_found: "credit-registration-admin-sisu-rejection-person-not-found",
+  organisation_not_found: "credit-registration-admin-sisu-rejection-organisation-not-found",
+  grade_scale_not_found: "credit-registration-admin-sisu-rejection-grade-scale-not-found",
+  assessment_item_not_found: "credit-registration-admin-sisu-rejection-assessment-item-not-found",
+  assessment_item_not_active: "credit-registration-admin-sisu-rejection-assessment-item-not-active",
+  course_unit_not_found: "credit-registration-admin-sisu-rejection-course-unit-not-found",
+  course_unit_not_active: "credit-registration-admin-sisu-rejection-course-unit-not-active",
+  course_unit_realisation_not_found:
+    "credit-registration-admin-sisu-rejection-course-unit-realisation-not-found",
+} as const satisfies SisuRejectionReasonKeys
 
 const adminErrorKey = (
   errorCode: CreditRegistrationErrorCode,
@@ -195,7 +222,8 @@ const adminErrorKey = (
  *
  * Not `registrationErrorHelp`, which is written to the student and ends by telling them to contact
  * support — the reader here is support. `subject` only matters for `person_not_found` and
- * `course_code_not_found`, whose sentences quote the value Sisu rejected.
+ * `course_code_not_found`, whose sentences quote the value Sisu rejected, and for
+ * `sisu_validation_failed`, whose sentence lists what Sisu objected to.
  */
 export const registrationErrorAdminHelp = (
   t: CreditRegistrationTFunction,
@@ -204,6 +232,17 @@ export const registrationErrorAdminHelp = (
 ): string | null => {
   if (!errorCode) {
     return null
+  }
+  const sisuRejectionReasons = subject?.sisuRejectionReasons ?? []
+  if (errorCode === "sisu_validation_failed" && sisuRejectionReasons.length > 0) {
+    return t("credit-registration-admin-error-sisu-validation-failed-with-reasons", {
+      reasons: sisuRejectionSentences(
+        t,
+        SISU_REJECTION_REASON_KEYS,
+        "credit-registration-admin-sisu-rejection-unrecognized",
+        sisuRejectionReasons,
+      ),
+    })
   }
   return translateKey(t, adminErrorKey(errorCode, subject), {
     studentNumber: subject?.studentNumber ?? "",

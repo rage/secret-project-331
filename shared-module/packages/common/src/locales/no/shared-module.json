@@ -105,6 +105,8 @@
   "fileField.empty": "Ingen fil valgt",
   "fileField.moreFiles": "+{{count}} til",
   "fileField.unnamed": "Fil uten navn",
+  "find": "Søk",
+  "find-and-replace": "Søk og erstatt",
   "go-to-next-page": "Gå til neste side",
   "go-to-page-x": "Gå til side {{number}}",
   "go-to-previous-page": "Gå til forrige side",

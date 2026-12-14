@@ -40,7 +40,7 @@ import {
   RelativeTime,
   SENTENCE_SEPARATOR,
 } from "@/shared-module/components"
-import { formatPoints } from "@/utils/completionThresholds"
+import { formatPoints, meetsCompletionRequirements } from "@/utils/completionThresholds"
 
 import {
   studiesCardBodyCss,
@@ -420,15 +420,17 @@ const ModuleStatus: React.FC<{
     return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
   }
 
+  if (meetsCompletionRequirements(module)) {
+    return module.completion_method === "by_exam" ? (
+      <span className={achievedCss}>{t("label-ready-to-take-the-exam")}</span>
+    ) : (
+      <span className={noteCss}>{t("label-completion-being-processed")}</span>
+    )
+  }
+
   if (countsPerChapter(module)) {
-    // Until every chapter meets it, the chapter rows below say what is missing.
-    return module.chapter_requirement_counts.unmet_chapter_numbers.length === 0 ? (
-      <span className={achievedCss}>
-        {module.completion_method === "by_exam"
-          ? t("label-ready-to-take-the-exam")
-          : t("label-requirements-met")}
-      </span>
-    ) : null
+    // The chapter rows below say what is missing.
+    return null
   }
 
   const remaining = remainingRequirements(
@@ -437,15 +439,8 @@ const ModuleStatus: React.FC<{
     module.attempted_exercises_required ?? null,
     module.attempted_exercises,
   )
-
   if (remaining === null) {
-    return (
-      <span className={achievedCss}>
-        {module.completion_method === "by_exam"
-          ? t("label-ready-to-take-the-exam")
-          : t("label-requirements-met")}
-      </span>
-    )
+    return null
   }
 
   const requirements = remainingRequirementsList(t, i18n.language, remaining)

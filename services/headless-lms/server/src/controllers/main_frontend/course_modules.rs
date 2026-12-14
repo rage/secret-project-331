@@ -255,7 +255,7 @@ async fn insert_threshold_for_module(
     let course_module = course_modules::get_by_id(&mut conn, course_module_id).await?;
     let token = authorize(
         &mut conn,
-        Act::Edit,
+        Act::ViewAndManageCreditRegistrations,
         Some(user.id),
         Res::Course(course_module.course_id),
     )
@@ -325,7 +325,7 @@ async fn delete_threshold_for_module(
     let course_module = course_modules::get_by_id(&mut conn, course_module_id).await?;
     let token = authorize(
         &mut conn,
-        Act::Edit,
+        Act::ViewAndManageCreditRegistrations,
         Some(user.id),
         Res::Course(course_module.course_id),
     )

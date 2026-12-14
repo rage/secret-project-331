@@ -108,10 +108,13 @@ pub async fn get_course_enrollments_for_user(
         Res::GlobalPermissions,
     )
     .await?;
-    let res = models::course_instance_enrollments::get_course_enrollments_info_for_user(
+    let mut res = models::course_instance_enrollments::get_course_enrollments_info_for_user(
         &mut conn, *user_id,
     )
     .await?;
+    if *user_id == auth_user.id {
+        res = res.without_completions_awaiting_review();
+    }
     token.authorized_ok(web::Json(res))
 }
 
@@ -890,8 +893,11 @@ pub async fn get_user_suspected_cheaters(
         Res::GlobalPermissions,
     )
     .await?;
-    let res = models::suspected_cheaters::get_suspected_cheater_info_for_user(&mut conn, *user_id)
-        .await?;
+    let res = if *user_id == auth_user.id {
+        Vec::new()
+    } else {
+        models::suspected_cheaters::get_suspected_cheater_info_for_user(&mut conn, *user_id).await?
+    };
 
     token.authorized_ok(web::Json(res))
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT COUNT(*) AS \"count!\"\nFROM suspected_cheaters\nWHERE course_id = $1\n  AND status = $2\n  AND deleted_at IS NULL\n        ",
+  "query": "\nSELECT COUNT(*) AS \"count!\"\nFROM suspected_cheaters\nWHERE course_id = $1\n  AND status = $2\n  AND user_id <> $3\n  AND deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -24,12 +24,13 @@
               ]
             }
           }
-        }
+        },
+        "Uuid"
       ]
     },
     "nullable": [
       null
     ]
   },
-  "hash": "2024be324a601dbb33d27232debb5ad578489191a91822b5938a34ea5d09b14c"
+  "hash": "93fcf152e16947c08cff5f15dd3a3ea9f48781c3fb6b308675bc30e014899336"
 }

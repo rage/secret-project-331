@@ -896,8 +896,11 @@ async fn build_my_credit_registrations(
         } else {
             None
         };
-        let notification_email =
-            NotificationEmailStatus::for_state(state, row.id, &notification_mails);
+        let notification_email = if row.completion_awaits_review {
+            None
+        } else {
+            NotificationEmailStatus::for_state(state, row.id, &notification_mails)
+        };
         let progress = StudentRegistrationProgress::of(ProgressFacts {
             state,
             has_usable_enrolment: row.has_usable_enrolment(),

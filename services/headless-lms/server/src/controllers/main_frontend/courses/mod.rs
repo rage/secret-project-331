@@ -22,7 +22,7 @@ use std::sync::Arc;
 use utoipa::{OpenApi, ToSchema};
 
 use crate::domain::authorization::{
-    fetch_user_roles, is_permitted_on_course, is_permitted_on_exam,
+    fetch_user_roles, is_permitted, is_permitted_on_course, is_permitted_on_exam,
 };
 use headless_lms_utils::{services::sisu::SisuClient, strings::is_ietf_language_code_like};
 use models::{
@@ -275,10 +275,17 @@ async fn get_all_course_module_completions_for_user_by_course_id(
         Res::Course(course_id),
     )
     .await?;
-    let res = models::course_module_completions::get_all_by_course_id_and_user_id(
+    let mut res = models::course_module_completions::get_all_by_course_id_and_user_id(
         &mut conn, course_id, user_id,
     )
     .await?;
+    if user_id == user.id {
+        res.retain(|completion| !completion.needs_to_be_reviewed);
+    } else if !can_view_integrity_review(&mut conn, user.id, course_id).await? {
+        for completion in &mut res {
+            completion.needs_to_be_reviewed = false;
+        }
+    }
     token.authorized_ok(web::Json(res))
 }
 
@@ -2511,14 +2518,21 @@ async fn get_all_suspected_cheaters(
     let course_id = params.into_inner();
 
     let mut conn = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Course(course_id)).await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Some(user.id),
+        Res::Course(course_id),
+    )
+    .await?;
 
-    let course_cheaters = models::suspected_cheaters::get_all_suspected_cheaters_in_course(
+    let mut course_cheaters = models::suspected_cheaters::get_all_suspected_cheaters_in_course(
         &mut conn,
         course_id,
         query.status,
     )
     .await?;
+    course_cheaters.retain(|cheater| cheater.user_id != user.id);
 
     token.authorized_ok(web::Json(course_cheaters))
 }
@@ -2547,12 +2561,19 @@ async fn get_flagged_suspected_cheaters_count(
     let course_id = params.into_inner();
 
     let mut conn = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Course(course_id)).await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Some(user.id),
+        Res::Course(course_id),
+    )
+    .await?;
 
     let count = models::suspected_cheaters::get_count_in_course_by_status(
         &mut conn,
         course_id,
         SuspectedCheaterStatus::Flagged,
+        user.id,
     )
     .await?;
 
@@ -2583,7 +2604,13 @@ async fn get_all_thresholds(
     let mut conn = pool.acquire().await?;
     let course_id = params.into_inner();
 
-    let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Course(course_id)).await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Some(user.id),
+        Res::Course(course_id),
+    )
+    .await?;
 
     let thresholds =
         models::suspected_cheaters::get_threshold_info_for_course(&mut conn, course_id).await?;
@@ -2616,7 +2643,13 @@ async fn teacher_dismiss_suspected_cheater(
     let (course_id, user_id) = path.into_inner();
 
     let mut conn = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Course(course_id)).await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Some(user.id),
+        Res::Course(course_id),
+    )
+    .await?;
     reject_own_suspected_cheater_case(&user, user_id)?;
 
     models::suspected_cheaters::dismiss_by_user_id_and_course_id(&mut conn, user_id, course_id)
@@ -2650,7 +2683,13 @@ async fn teacher_confirm_suspected_cheater(
     let (course_id, user_id) = path.into_inner();
 
     let mut conn = pool.acquire().await?;
-    let token = authorize(&mut conn, Act::Teach, Some(user.id), Res::Course(course_id)).await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewAndManageCreditRegistrations,
+        Some(user.id),
+        Res::Course(course_id),
+    )
+    .await?;
     reject_own_suspected_cheater_case(&user, user_id)?;
 
     // Confirming sets the status and fails the student's completions (snapshotting the previous
@@ -2663,8 +2702,26 @@ async fn teacher_confirm_suspected_cheater(
     token.authorized_ok(web::Json(()))
 }
 
-/// Refuses a review decision on the reviewer's own case: assistants are often students on the same
-/// course.
+/// Whether `viewer_id` may see which of the course's completions await integrity review. Surfaces
+/// open to assistants carry `needs_to_be_reviewed` only when this holds, and never for the viewer's
+/// own completions.
+async fn can_view_integrity_review(
+    conn: &mut PgConnection,
+    viewer_id: Uuid,
+    course_id: Uuid,
+) -> Result<bool, ControllerError> {
+    let roles = fetch_user_roles(conn, Some(viewer_id)).await?;
+    Ok(is_permitted(
+        conn,
+        Act::ViewAndManageCreditRegistrations,
+        Res::Course(course_id),
+        &roles,
+    )
+    .await?)
+}
+
+/// Refuses a review decision on the reviewer's own case, whether or not there is one, so the answer
+/// does not depend on it: a teacher can also be a student on the course.
 fn reject_own_suspected_cheater_case(
     reviewer: &AuthUser,
     suspected_user_id: Uuid,

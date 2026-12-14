@@ -79,6 +79,21 @@ pub struct CourseEnrollmentsInfo {
     pub course_enrollments: Vec<CourseEnrollmentInfo>,
 }
 
+impl CourseEnrollmentsInfo {
+    /// Drops the completions awaiting review, for a staff view of the viewer's own account, which
+    /// must show them as not existing. Not for the student's own views, which need them to pick
+    /// the registration flow; see `select_registration_completion`.
+    pub fn without_completions_awaiting_review(mut self) -> Self {
+        for enrollment in &mut self.course_enrollments {
+            enrollment
+                .course_module_completions
+                .retain(|completion| !completion.needs_to_be_reviewed);
+            enrollment.course_module_completions_needing_review = 0;
+        }
+        self
+    }
+}
+
 pub async fn insert(
     conn: &mut PgConnection,
     user_id: Uuid,

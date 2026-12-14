@@ -86,6 +86,9 @@ pub struct StudentNotificationToQueue {
 /// A row of a taken-over completion (`takeover_starts_at` in `credit_registration_subjects`) was
 /// started without the student, so it is never owed the action-needed mail, and the registered
 /// mail only for a credit we put in the registry ourselves.
+///
+/// A row whose completion awaits review is owed nothing until the review ends: the student's views
+/// show that completion as not existing.
 pub async fn claim_unnotified(
     conn: &mut PgConnection,
     scope: &RegistrationScope,
@@ -120,10 +123,12 @@ FROM credit_registrations cr
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
   LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
   LEFT JOIN user_details ud ON ud.user_id = cr.user_id
+  LEFT JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id
 WHERE cr.deleted_at IS NULL
   AND c.deleted_at IS NULL
   AND cm.deleted_at IS NULL
   AND t.deleted_at IS NULL
+  AND cmc.needs_to_be_reviewed IS NOT TRUE
   AND (
     (
       cr.state = 'no_usable_enrolment'

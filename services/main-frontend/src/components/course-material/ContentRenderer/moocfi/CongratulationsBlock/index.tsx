@@ -11,6 +11,7 @@ import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { QueryResult } from "@/shared-module/components"
 import { courseMaterialAtom } from "@/state/course-material"
 
+import CompletionBeingProcessed from "./CompletionBeingProcessed"
 import Congratulations from "./Congratulations"
 
 const CongratulationsBlock: React.FC = () => {
@@ -29,14 +30,22 @@ const CongratulationsBlock: React.FC = () => {
 
   return (
     <QueryResult query={getModuleCompletions} renderBlockingError={renderReadOnlyBlockingError}>
-      {(modules) =>
-        // This block is only visible after the default module is completed.
-        modules.some((x) => x.default && x.completed) ? (
-          <BreakFromCentered sidebar={false}>
-            <Congratulations modules={modules} />
-          </BreakFromCentered>
+      {(modules) => {
+        const defaultModule = modules.find((x) => x.default)
+        if (defaultModule?.completed) {
+          return (
+            <BreakFromCentered sidebar={false}>
+              <Congratulations modules={modules} />
+            </BreakFromCentered>
+          )
+        }
+        return defaultModule ? (
+          <CompletionBeingProcessed
+            courseInstanceId={courseInstanceId}
+            courseModuleId={defaultModule.module_id}
+          />
         ) : null
-      }
+      }}
     </QueryResult>
   )
 }

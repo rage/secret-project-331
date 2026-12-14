@@ -11,7 +11,9 @@ import { RouteTabList } from "@/components/Navigation/RouteTabList/RouteTabList"
 import { RouteTabListProvider } from "@/components/Navigation/RouteTabList/RouteTabListContext"
 import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTabPageTitle"
 import { getAgentChangesetCountsOptions } from "@/generated/api/@tanstack/react-query.generated"
-import createFlaggedSuspectedCheaterCountHook from "@/hooks/count/useFlaggedSuspectedCheaterCount"
+import createFlaggedSuspectedCheaterCountHook, {
+  useCanReviewSuspectedCheaters,
+} from "@/hooks/count/useFlaggedSuspectedCheaterCount"
 import createOpenAgentChangeCountHook from "@/hooks/count/useOpenAgentChangeCount"
 import { useCourseQuery } from "@/hooks/useCourseQuery"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
@@ -54,7 +56,11 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
   useRegisterBreadcrumbs({ key: `course:${courseId}:other`, order: 30, crumbs })
 
   const showChatbotTab = courseQuery.data?.can_add_chatbot === true
-  const flaggedCheaterCountHook = createFlaggedSuspectedCheaterCountHook(courseId)
+  const canReviewSuspectedCheaters = useCanReviewSuspectedCheaters(courseId)
+  const flaggedCheaterCountHook = useMemo(
+    () => createFlaggedSuspectedCheaterCountHook(courseId, canReviewSuspectedCheaters),
+    [courseId, canReviewSuspectedCheaters],
+  )
   const openAgentChangeCountHook = createOpenAgentChangeCountHook(courseId)
   const permissionsQuery = useAuthorizeMultiple([
     { action: { type: "edit" }, resource: { type: "course", id: courseId } },
@@ -87,14 +93,16 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
         href: courseChatbotSettingsRoute(courseId),
       })
     }
-    base.push(
-      {
+    if (canReviewSuspectedCheaters) {
+      base.push({
         key: KEY_CHEATERS,
         title: t("link-cheaters"),
         href: manageCourseOtherCheatersSuspectedRoute(courseId),
         pathPrefix: manageCourseOtherCheatersRoute(courseId),
         countHook: flaggedCheaterCountHook,
-      },
+      })
+    }
+    base.push(
       {
         key: KEY_CODE_GIVEAWAYS,
         title: t("heading-code-giveaways"),
@@ -120,6 +128,7 @@ export default function OtherLayout({ children }: { children: React.ReactNode })
     courseId,
     t,
     showChatbotTab,
+    canReviewSuspectedCheaters,
     flaggedCheaterCountHook,
     hasAgentChangesets,
     openAgentChangeCountHook,

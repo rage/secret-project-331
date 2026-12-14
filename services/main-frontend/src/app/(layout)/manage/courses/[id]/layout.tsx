@@ -12,7 +12,9 @@ import { RouteTabPageTitle } from "@/components/Navigation/RouteTabList/RouteTab
 import { RouteTabPanel } from "@/components/Navigation/RouteTabList/RouteTabPanel"
 import useCountAnswersRequiringAttentionHook from "@/hooks/count/useCountAnswersRequiringAttentionHook"
 import createFeedbackEditProposalCountsHook from "@/hooks/count/useFeedbackEditProposalCounts"
-import createFlaggedSuspectedCheaterCountHook from "@/hooks/count/useFlaggedSuspectedCheaterCount"
+import createFlaggedSuspectedCheaterCountHook, {
+  useCanReviewSuspectedCheaters,
+} from "@/hooks/count/useFlaggedSuspectedCheaterCount"
 import useCourseBreadcrumbInfoQuery from "@/hooks/useCourseBreadcrumbInfoQuery"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
 import {
@@ -88,7 +90,11 @@ export default function CourseManagementLayout({ children }: { children: React.R
   // oxlint-disable-next-line i18next/no-literal-string
   const feedbackCountHook = createFeedbackEditProposalCountsHook(courseId, "both")
   const answersCountHook = useCountAnswersRequiringAttentionHook(courseId)
-  const flaggedCheaterCountHook = createFlaggedSuspectedCheaterCountHook(courseId)
+  const canReviewSuspectedCheaters = useCanReviewSuspectedCheaters(courseId)
+  const flaggedCheaterCountHook = createFlaggedSuspectedCheaterCountHook(
+    courseId,
+    canReviewSuspectedCheaters,
+  )
 
   const tabs = useMemo((): RouteTabDefinition[] => {
     const base: RouteTabDefinition[] = [

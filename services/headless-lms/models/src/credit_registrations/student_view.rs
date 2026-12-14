@@ -73,9 +73,43 @@ pub struct StudentCreditRegistration {
     pub course_code_allowed: bool,
     /// See `credit_registration_prerequisite_met`.
     pub prerequisite_met: bool,
+    /// Whether the row's module completion awaits integrity review. The row is already reset by
+    /// [`get_student_facing_by_user_id`]; read this only to withhold what it hides, such as mails.
+    pub completion_awaits_review: bool,
 }
 
 impl StudentCreditRegistration {
+    /// The row as it stands when created for a completion that is not yet eligible: whatever the
+    /// pipeline did with it before the completion came under review must not show.
+    fn as_newly_created_pending(self) -> Self {
+        Self {
+            state: CreditRegistrationState::Pending,
+            error_code: None,
+            next_attempt_at: self.created_at,
+            registered_at: None,
+            sisu_attainment_id: None,
+            student_number: None,
+            credits: None,
+            grade_id: None,
+            grade_scale_id: None,
+            attempt_number: 1,
+            superseded_by_id: None,
+            superseded_at: None,
+            enrolment_checked_at: None,
+            enrolment_check_requested_at: None,
+            no_usable_enrolment_since: None,
+            enrolment_check_anchor_at: None,
+            enrolment_check_source: EnrolmentCheckSource::Schedule,
+            enrolment_resolved: false,
+            enrolment_realisation_name: None,
+            submitted_at: None,
+            has_submitted_attainment: false,
+            partially_registered_at: None,
+            completion_eligible: false,
+            ..self
+        }
+    }
+
     /// What a `pending` row is waiting on, which is what its student-facing status is derived from.
     pub fn preconditions(&self) -> PendingPreconditions {
         PendingPreconditions {
@@ -127,6 +161,9 @@ pub struct StudentRegistrationFilter {
 
 /// The user's registrations as the student surfaces show them, newest completion first. Superseded
 /// attempts are included: the student is entitled to see an earlier attempt Sisu may still hold.
+///
+/// A completion awaiting review reads as not completed yet: its live row as newly created and
+/// pending, earlier attempts left out.
 pub async fn get_student_facing_by_user_id(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -180,7 +217,8 @@ SELECT cr.id,
   p.completion_eligible AS "completion_eligible!",
   p.has_verified_student_number AS "has_verified_student_number!",
   p.course_code_allowed AS "course_code_allowed!",
-  p.prerequisite_met AS "prerequisite_met!"
+  p.prerequisite_met AS "prerequisite_met!",
+  cmc.needs_to_be_reviewed IS TRUE AS "completion_awaits_review!"
 FROM credit_registrations cr
   JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id
   LEFT JOIN courses c ON c.id = cr.course_id
@@ -226,7 +264,18 @@ ORDER BY subj.completion_date DESC,
     )
     .fetch_all(conn)
     .await?;
-    Ok(res)
+    Ok(res
+        .into_iter()
+        .filter_map(|row| {
+            if !row.completion_awaits_review {
+                Some(row)
+            } else if row.superseded_by_id.is_none() {
+                Some(row.as_newly_created_pending())
+            } else {
+                None
+            }
+        })
+        .collect())
 }
 
 /// The student dismissed the in-course-material re-enrol banner for this registration.

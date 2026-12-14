@@ -6,7 +6,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { LINK_INHERIT } from "@/components/credit-registration/constants"
-import createFlaggedSuspectedCheaterCountHook from "@/hooks/count/useFlaggedSuspectedCheaterCount"
+import createFlaggedSuspectedCheaterCountHook, {
+  useCanReviewSuspectedCheaters,
+} from "@/hooks/count/useFlaggedSuspectedCheaterCount"
 import { baseTheme } from "@/shared-module/common/styles"
 import { manageCourseOtherCheatersSuspectedRoute } from "@/shared-module/common/utils/routes"
 import { Link } from "@/shared-module/components"
@@ -23,7 +25,11 @@ const SuspectedCheatersReviewBanner: React.FC<SuspectedCheatersReviewBannerProps
   courseId,
 }) => {
   const { t } = useTranslation()
-  const useFlaggedSuspectedCheaterCount = createFlaggedSuspectedCheaterCountHook(courseId)
+  const canReviewSuspectedCheaters = useCanReviewSuspectedCheaters(courseId)
+  const useFlaggedSuspectedCheaterCount = createFlaggedSuspectedCheaterCountHook(
+    courseId,
+    canReviewSuspectedCheaters,
+  )
   const flaggedCount = useFlaggedSuspectedCheaterCount()
 
   if (!flaggedCount.isSuccess || flaggedCount.data === 0) {

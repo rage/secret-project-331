@@ -299,12 +299,24 @@ async fn get_completions(
         Res::Course(*course_id),
     )
     .await?;
-    let rows = headless_lms_models::library::students_view::get_completions_grid_for_users(
+    let mut rows = headless_lms_models::library::students_view::get_completions_grid_for_users(
         &mut conn,
         *course_id,
         &payload.user_ids,
     )
     .await?;
+    let can_view_review = super::can_view_integrity_review(&mut conn, user.id, *course_id).await?;
+    for row in &mut rows {
+        let is_own = row.user_id == user.id;
+        if is_own && row.needs_to_be_reviewed {
+            row.grade = None;
+            row.passed = None;
+            row.registered = false;
+        }
+        if is_own || !can_view_review {
+            row.needs_to_be_reviewed = false;
+        }
+    }
 
     token.authorized_ok(web::Json(rows))
 }

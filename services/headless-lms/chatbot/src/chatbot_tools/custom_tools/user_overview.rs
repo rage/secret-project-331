@@ -255,10 +255,11 @@ impl ChatbotTool for UserOverviewTool {
         app_config: &ApplicationConfiguration,
         _cache: &Cache,
         arguments: Self::Arguments,
-        _user_context: &ChatbotTurnContext,
+        user_context: &ChatbotTurnContext,
     ) -> ChatbotResult<Self> {
         let base_url = app_config.base_url.trim_end_matches('/').to_string();
         let user_id = arguments.user_id;
+        let is_own_account = user_context.user_id == Some(user_id);
         let user_detail = user_details::get_user_details_by_user_id(conn, user_id)
             .await
             .map_err(|e| {
@@ -302,7 +303,11 @@ impl ChatbotTool for UserOverviewTool {
                     ))
                 }
                 UserOverviewFacet::Enrollments => {
-                    let enrollments = get_course_enrollments_info_for_user(conn, user_id).await?;
+                    let mut enrollments =
+                        get_course_enrollments_info_for_user(conn, user_id).await?;
+                    if is_own_account {
+                        enrollments = enrollments.without_completions_awaiting_review();
+                    }
                     UserOverviewFacetValue::Enrollments(CappedList::new(
                         enrollments
                             .course_enrollments
@@ -337,7 +342,11 @@ impl ChatbotTool for UserOverviewTool {
                     ))
                 }
                 UserOverviewFacet::CheatingFlags => {
-                    let flags = get_suspected_cheater_info_for_user(conn, user_id).await?;
+                    let flags = if is_own_account {
+                        Vec::new()
+                    } else {
+                        get_suspected_cheater_info_for_user(conn, user_id).await?
+                    };
                     let course_ids: Vec<Uuid> = flags.iter().map(|f| f.course_id).collect();
                     let course_names: std::collections::HashMap<Uuid, String> =
                         courses::get_by_ids(conn, &course_ids)

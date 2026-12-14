@@ -384,11 +384,13 @@ WHERE course_id = $1
     Ok(cheaters)
 }
 
-/// Counts the suspected cheaters in a given review state for a course.
+/// Counts the suspected cheaters in a given review state for a course, leaving out
+/// `excluded_user_id`'s own case: pass the viewer, who must never learn of their own.
 pub async fn get_count_in_course_by_status(
     conn: &mut PgConnection,
     course_id: Uuid,
     status: SuspectedCheaterStatus,
+    excluded_user_id: Uuid,
 ) -> ModelResult<i64> {
     let count = sqlx::query_scalar!(
         r#"
@@ -396,10 +398,12 @@ SELECT COUNT(*) AS "count!"
 FROM suspected_cheaters
 WHERE course_id = $1
   AND status = $2
+  AND user_id <> $3
   AND deleted_at IS NULL
         "#,
         course_id,
-        status as SuspectedCheaterStatus
+        status as SuspectedCheaterStatus,
+        excluded_user_id,
     )
     .fetch_one(conn)
     .await?;

@@ -47,10 +47,11 @@ pub enum Action {
     ViewUserProgressOrDetails,
     ViewInternalCourseStructure,
     ViewStats,
-    /// Seeing a course's credit registrations and acting on them. Separate from
+    /// Seeing a course's credit registrations and acting on them, and reviewing its suspected
+    /// cheaters, which decides whether a completion is registered. Separate from
     /// `ViewUserProgressOrDetails` and `Edit` because these surfaces carry every student's unmasked
-    /// student number, which is their key in the national study registry, and an assistant on a
-    /// course is often another student on it.
+    /// student number, which is their key in the national study registry, or their integrity case,
+    /// and an assistant on a course is often another student on it.
     ViewAndManageCreditRegistrations,
     /// Editing someone else's account identity or credentials: their email, its verification
     /// state, a password reset link minted on their behalf. Separate from `Edit` because `Edit` is

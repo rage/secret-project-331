@@ -5,7 +5,6 @@ use headless_lms_models as models;
 use headless_lms_models::teacher_newsletter_items::CourseStats;
 
 use chrono::{DateTime, Datelike, Days, NaiveTime, Utc};
-use dotenvy::dotenv;
 use headless_lms_utils::prelude::{BackendError, UtilError, UtilErrorType, UtilResult};
 use models::courses::Course;
 use models::email_templates::{
@@ -21,7 +20,6 @@ use models::teacher_newsletter_subscriptions::get_teacher_newsletter_subscriptio
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
 

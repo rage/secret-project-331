@@ -10,7 +10,7 @@ use crate::prelude::*;
 const LINK_SCHEMES: [&str; 3] = ["https", "http", "mailto"];
 
 pub struct ButtonEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for ButtonEmailBlock {

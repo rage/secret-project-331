@@ -876,22 +876,57 @@ mod email_processor_tests {
     }
 
     fn paragraph(content: &str) -> Value {
-        json!({ "name": "core/paragraph", "attributes": { "content": content, "dropCap": false }, "innerBlocks": [] })
+        json!({ "clientId": Uuid::new_v4(),  "name": "core/paragraph", "attributes": { "content": content, "dropCap": false }, "innerBlocks": [] })
     }
 
     fn list(ordered: bool, items: &[&str]) -> Value {
         let items: Vec<Value> = items
             .iter()
-            .map(|item| json!({ "name": "core/list-item", "attributes": { "content": item }, "innerBlocks": [] }))
+            .map(|item| json!({ "clientId": Uuid::new_v4(), "name": "core/list-item", "attributes": { "content": item }, "innerBlocks": [] }))
             .collect();
-        json!({ "name": "core/list", "attributes": { "ordered": ordered }, "innerBlocks": items })
+        json!({ "clientId": Uuid::new_v4(), "name": "core/list", "attributes": { "ordered": ordered }, "innerBlocks": items })
+    }
+
+    fn collect_test_rendering_data(
+        blocks: &[EmailGutenbergBlock],
+    ) -> HashMap<Uuid, EmailBlockType> {
+        let mut data = HashMap::new();
+        for block in blocks {
+            let block_type = match block.name {
+                EmailBlockName::Paragraph => {
+                    EmailBlockType::ParagraphEmailBlock(ParagraphEmailBlock {
+                        block: block.clone(),
+                    })
+                }
+                EmailBlockName::List => EmailBlockType::ListEmailBlock(ListEmailBlock {
+                    block: block.clone(),
+                }),
+                EmailBlockName::ListItem => {
+                    EmailBlockType::ListItemEmailBlock(ListItemEmailBlock {
+                        block: block.clone(),
+                    })
+                }
+                EmailBlockName::Image => EmailBlockType::ImageEmailBlock(ImageEmailBlock {
+                    block: block.clone(),
+                }),
+                EmailBlockName::Heading => EmailBlockType::HeadingEmailBlock(HeadingEmailBlock {
+                    block: block.clone(),
+                }),
+                _ => panic!("Unhandled block type in test helper: {:?}", block.name),
+            };
+
+            data.insert(block.client_id, block_type);
+            data.extend(collect_test_rendering_data(&block.inner_blocks));
+        }
+        data
     }
 
     #[test]
     fn it_converts_paragraph_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([paragraph("testi paragraph.")]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "testi paragraph.",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -900,11 +935,12 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_paragraph_wrapped_in_tags_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([paragraph(
             "<strong><em>testi paragraph.</em></strong>"
         )]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "testi paragraph.",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -913,11 +949,12 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_heading_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(
-            json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 2 } }]),
+            json!([{ "clientId": Uuid::new_v4(), "name": "core/heading", "attributes": { "content": "Email heading", "level": 2 } }]),
         );
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "Email heading",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -926,11 +963,12 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_image_containing_double_quotes_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(
-            json!([{ "name": "core/image", "attributes": { "alt": r#""Alternative title""#, "url": "https://example.com/a.png" } }]),
+            json!([{"clientId": Uuid::new_v4(), "name": "core/image", "attributes": { "alt": r#""Alternative title""#, "url": "https://example.com/a.png" } }]),
         );
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "\"Alternative title\", <https://example.com/a.png>",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -939,12 +977,13 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_unordered_list_containing_other_tags_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([list(
             false,
             &["<code>1</code>", "<kbd>2</kbd>", "3"]
         )]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "* 1\n* 2\n* 3",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -953,9 +992,10 @@ mod email_processor_tests {
 
     #[test]
     fn it_converts_ordered_list_correctly_to_plain_text() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([list(true, &["first", "second", "third"])]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "1. first\n2. second\n3. third",
             process_content_to_plaintext(&input, &block_rendering_data).unwrap()
@@ -964,9 +1004,10 @@ mod email_processor_tests {
 
     #[tokio::test]
     async fn it_converts_paragraph_correctly_to_html() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([paragraph("testi paragraph.")]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "<p>testi paragraph.</p>",
             process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
@@ -975,11 +1016,12 @@ mod email_processor_tests {
 
     #[tokio::test]
     async fn it_converts_heading_correctly_to_html() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(
-            json!([{ "name": "core/heading", "attributes": { "content": "Email heading", "level": 3 } }]),
+            json!([{ "clientId": Uuid::new_v4(), "name": "core/heading", "attributes": { "content": "Email heading", "level": 3 } }]),
         );
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "<h3>Email heading</h3>",
             process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
@@ -988,11 +1030,12 @@ mod email_processor_tests {
 
     #[tokio::test]
     async fn it_converts_image_correctly_to_html() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(
-            json!([{ "name": "core/image", "attributes": { "alt": "A \"title\"", "url": "https://example.com/a.png" } }]),
+            json!([{ "clientId": Uuid::new_v4(), "name": "core/image", "attributes": { "alt": "A \"title\"", "url": "https://example.com/a.png" } }]),
         );
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             r#"<img src="https://example.com/a.png" alt="A &quot;title&quot;" width="560" style="width: 100%; max-width: 560px; height: auto;">"#,
             process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()
@@ -1001,12 +1044,13 @@ mod email_processor_tests {
 
     #[tokio::test]
     async fn it_converts_lists_correctly_to_html() {
-        let block_rendering_data = HashMap::new();
-
         let input = blocks(json!([
             list(false, &["<code>1</code>", "2"]),
             list(true, &["first", "second"])
         ]));
+
+        let block_rendering_data = collect_test_rendering_data(&input);
+
         assert_eq!(
             "<ul><li><code>1</code></li><li>2</li></ul><ol><li>first</li><li>second</li></ol>",
             process_content_to_html(&input, DEFAULT_EMAIL_THEME, &block_rendering_data).unwrap()

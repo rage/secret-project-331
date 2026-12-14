@@ -7,7 +7,7 @@ use crate::email_result::EmailResult;
 use crate::prelude::*;
 
 pub struct ParagraphEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for ParagraphEmailBlock {

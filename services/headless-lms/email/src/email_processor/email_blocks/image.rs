@@ -8,7 +8,7 @@ use crate::email_result::EmailResult;
 use crate::prelude::*;
 
 pub struct ImageEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 const IMAGE_SCHEMES: [&str; 2] = ["https", "http"];

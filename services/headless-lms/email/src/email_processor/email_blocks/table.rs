@@ -14,7 +14,7 @@ static RICH_TEXT_SANITIZER: Lazy<ammonia::Builder<'static>> =
     Lazy::new(|| rich_text_sanitizer(&[]));
 
 pub struct TableEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for TableEmailBlock {

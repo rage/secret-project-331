@@ -12,7 +12,7 @@ const CALLOUT_BORDER_COLOR: &str = "#DAE6E5";
 const EMAIL_ASSET_BASE_URL: &str = "https://courses.mooc.fi/static/email";
 
 pub struct CalloutEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for CalloutEmailBlock {

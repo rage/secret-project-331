@@ -8,7 +8,7 @@ use crate::email_result::EmailResult;
 use crate::prelude::*;
 
 pub struct OneTimeCodeEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 const ONE_TIME_CODE_BACKGROUND_COLOR: &str = "#F7F8F9";

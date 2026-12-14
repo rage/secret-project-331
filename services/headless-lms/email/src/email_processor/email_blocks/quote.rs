@@ -16,7 +16,7 @@ const QUOTE_BORDER_COLOR: &str = "#DAE6E5";
 const QUOTE_TEXT_COLOR: &str = "#535A66";
 
 pub struct QuoteEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for QuoteEmailBlock {

@@ -8,7 +8,7 @@ use crate::email_result::EmailResult;
 use crate::prelude::*;
 
 pub struct HeadingEmailBlock {
-    block: EmailGutenbergBlock,
+    pub block: EmailGutenbergBlock,
 }
 
 impl EmailBlock for HeadingEmailBlock {

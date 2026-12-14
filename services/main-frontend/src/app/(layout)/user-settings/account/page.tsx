@@ -1,7 +1,6 @@
 "use client"
 
 import { css } from "@emotion/css"
-import { Padlock } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
@@ -10,10 +9,8 @@ import ChangeUserPasswordForm from "@/components/forms/ChangeUserPasswordForm"
 import { EditUserInformationForm } from "@/components/forms/EditUserInformationForm"
 import { useUserDetailsForUserQuery } from "@/hooks/useUserDetailsForUserQuery"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
-import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
-import { QueryResult } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
+import { Card, QueryResult } from "@/shared-module/components"
 
 const AccountSettingsPage: React.FC = () => {
   const { t } = useTranslation()
@@ -46,49 +43,9 @@ const AccountSettingsPage: React.FC = () => {
 
           <EmailVerificationSection />
 
-          <div className={settingsCardCss}>
-            <div
-              className={css`
-                display: flex;
-                align-items: center;
-                gap: 0.625rem;
-                margin-bottom: 1.25rem;
-                padding-bottom: 1rem;
-                border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-              `}
-            >
-              <div
-                className={css`
-                  display: flex;
-                  align-items: center;
-                  justify-content: center;
-                  width: 32px;
-                  height: 32px;
-                  background: ${baseTheme.colors.green[75]};
-                  border-radius: 6px;
-                  flex-shrink: 0;
-                `}
-              >
-                <Padlock
-                  size={16}
-                  className={css`
-                    color: ${baseTheme.colors.green[700]};
-                  `}
-                />
-              </div>
-              <h2
-                className={css`
-                  font-size: 1.0625rem;
-                  font-weight: ${fontWeights.semibold};
-                  color: ${baseTheme.colors.gray[700]};
-                  margin: 0;
-                `}
-              >
-                {t("user-settings-password-security")}
-              </h2>
-            </div>
+          <Card title={t("user-settings-password-security")}>
             <ChangeUserPasswordForm />
-          </div>
+          </Card>
         </>
       )}
     </QueryResult>

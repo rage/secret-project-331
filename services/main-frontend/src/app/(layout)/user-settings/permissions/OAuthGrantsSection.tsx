@@ -2,7 +2,6 @@
 
 import { css, cx } from "@emotion/css"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { LinkChain } from "@vectopus/atlas-icons-react"
 import React, { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -15,17 +14,17 @@ import type { OAuthGrant } from "@/generated/api/types.generated"
 import MaskOverThisInSystemTests from "@/shared-module/common/components/system-tests/MaskOverThisInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
-import { baseTheme, fontWeights } from "@/shared-module/common/styles"
+import { baseTheme } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
 import {
   Badge,
   Button,
+  Card,
   ConfirmDialog,
   EmptyState,
   SENTENCE_SEPARATOR,
   QueryResult,
 } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
 
 const listCss = css`
   display: flex;
@@ -61,48 +60,7 @@ const OAuthGrantsSection: React.FC = () => {
   )
 
   return (
-    <div data-testid="authorized-applications-section" className={settingsCardCss}>
-      <div
-        className={css`
-          display: flex;
-          align-items: center;
-          gap: 0.625rem;
-          margin-bottom: 1.25rem;
-          padding-bottom: 1rem;
-          border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-        `}
-      >
-        <div
-          className={css`
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            background: ${baseTheme.colors.green[75]};
-            border-radius: 6px;
-            flex-shrink: 0;
-          `}
-        >
-          <LinkChain
-            size={16}
-            className={css`
-              color: ${baseTheme.colors.green[700]};
-            `}
-          />
-        </div>
-        <h2
-          className={css`
-            font-size: 1.0625rem;
-            font-weight: ${fontWeights.semibold};
-            color: ${baseTheme.colors.gray[700]};
-            margin: 0;
-          `}
-        >
-          {t("user-settings-authorized-apps")}
-        </h2>
-      </div>
-
+    <Card data-testid="authorized-applications-section" title={t("user-settings-authorized-apps")}>
       {loginStateContext.signedIn === true && (
         <QueryResult
           query={grantsQuery}
@@ -223,7 +181,7 @@ const OAuthGrantsSection: React.FC = () => {
           }
         }}
       />
-    </div>
+    </Card>
   )
 }
 

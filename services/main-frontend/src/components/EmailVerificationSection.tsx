@@ -3,7 +3,6 @@
 import { css } from "@emotion/css"
 import type { QueryClient } from "@tanstack/react-query"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Envelope } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 
@@ -19,16 +18,12 @@ import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import {
   Badge,
   Button,
+  Card,
   DescriptionList,
   Dialog,
   EMAIL_OWNERSHIP_RESEND_COOLDOWN_SECONDS,
   OneTimeCodeForm,
 } from "@/shared-module/components"
-import {
-  settingsCardCss,
-  settingsCardHeaderCss,
-  settingsCardIconChipCss,
-} from "@/styles/sharedStyles"
 
 const TONE_SUCCESS = "success"
 const TONE_WARNING = "warning"
@@ -79,15 +74,9 @@ const EmailVerificationSection: React.FC = () => {
   }
 
   return (
-    <div className={settingsCardCss} data-testid="email-verification-section">
-      <div className={settingsCardHeaderCss}>
-        <div className={settingsCardIconChipCss}>
-          <Envelope size={16} />
-        </div>
-        <h2>{t("heading-email-address-verification")}</h2>
-      </div>
+    <Card title={t("heading-email-address-verification")} data-testid="email-verification-section">
       <Body status={status} />
-    </div>
+    </Card>
   )
 }
 

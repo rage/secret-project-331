@@ -1,8 +1,7 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQueries, useQuery } from "@tanstack/react-query"
-import { LinesClipboard, XmarkCircle } from "@vectopus/atlas-icons-react"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -16,12 +15,11 @@ import {
 import useUserResearchConsentQuery from "@/hooks/useUserResearchConsentQuery"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
-import { baseTheme, fontWeights } from "@/shared-module/common/styles"
+import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { courseFrontPageRoute } from "@/shared-module/common/utils/routes"
-import { Button, Link, QueryResult } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
+import { Button, Card, EmptyValue, Link, QueryResult } from "@/shared-module/components"
 
 import OAuthGrantsSection from "./OAuthGrantsSection"
 import SharedLinksSection from "./SharedLinksSection"
@@ -45,7 +43,7 @@ const PermissionsSettingsPage: React.FC = () => {
     ...getUserResearchFormQuestionAnswersOptions(),
   })
 
-  const deleteAccountSectionRef = useRef<HTMLDivElement>(null)
+  const deleteAccountSectionRef = useRef<HTMLElement>(null)
   const [isDeleteAccountDialogOpen, setIsDeleteAccountDialogOpen] = useState(false)
   const isDeleteAccountSectionShown =
     getUserDetails.isSuccess && Boolean(getUserDetails.data?.email)
@@ -111,54 +109,10 @@ const PermissionsSettingsPage: React.FC = () => {
         }
       `}
     >
-      <div data-testid="research-consents-section" className={settingsCardCss}>
-        <div
-          className={css`
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1.25rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-          `}
-        >
-          <div
-            className={css`
-              display: flex;
-              align-items: center;
-              gap: 0.625rem;
-            `}
-          >
-            <div
-              className={css`
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 32px;
-                height: 32px;
-                background: ${baseTheme.colors.green[75]};
-                border-radius: 6px;
-                flex-shrink: 0;
-              `}
-            >
-              <LinesClipboard
-                size={16}
-                className={css`
-                  color: ${baseTheme.colors.green[700]};
-                `}
-              />
-            </div>
-            <h2
-              className={css`
-                font-size: 1.0625rem;
-                font-weight: ${fontWeights.semibold};
-                color: ${baseTheme.colors.gray[700]};
-                margin: 0;
-              `}
-            >
-              {t("title-research-consents")}
-            </h2>
-          </div>
+      <Card
+        data-testid="research-consents-section"
+        title={t("title-research-consents")}
+        actions={
           <Button
             data-testid="edit-research-consent-button"
             variant="tertiary"
@@ -167,14 +121,10 @@ const PermissionsSettingsPage: React.FC = () => {
           >
             {t("edit")}
           </Button>
-        </div>
-
+        }
+      >
         {!openResearchForm && (
-          <div
-            className={css`
-              margin-top: 1rem;
-            `}
-          >
+          <div>
             <div
               className={css`
                 font-size: 0.75rem;
@@ -197,11 +147,13 @@ const PermissionsSettingsPage: React.FC = () => {
             >
               <QueryResult query={getUserConsent}>
                 {(data) =>
-                  data?.research_consent === true
-                    ? t("yes")
-                    : data?.research_consent === false
-                      ? t("no")
-                      : "-"
+                  data?.research_consent === true ? (
+                    t("yes")
+                  ) : data?.research_consent === false ? (
+                    t("no")
+                  ) : (
+                    <EmptyValue />
+                  )
                 }
               </QueryResult>
             </div>
@@ -217,11 +169,7 @@ const PermissionsSettingsPage: React.FC = () => {
         )}
 
         {courseBreadcrumbInfos.length > 0 && (
-          <div
-            className={css`
-              margin-top: 1rem;
-            `}
-          >
+          <div>
             <h3
               className={css`
                 font-size: 0.8125rem;
@@ -295,69 +243,25 @@ const PermissionsSettingsPage: React.FC = () => {
             </div>
           </div>
         )}
-      </div>
+      </Card>
 
       <OAuthGrantsSection />
 
       <SharedLinksSection />
 
       {isDeleteAccountSectionShown && (
-        <div
+        <Card
           id={DELETE_ACCOUNT_SECTION_ID}
           ref={deleteAccountSectionRef}
           data-testid="delete-account-section"
-          className={cx(
-            settingsCardCss,
-            css`
-              border-color: ${baseTheme.colors.red[100]};
-            `,
-          )}
+          variant="danger"
+          title={t("user-settings-delete-account")}
         >
-          <div
-            className={css`
-              display: flex;
-              align-items: center;
-              gap: 0.625rem;
-              margin-bottom: 1.25rem;
-              padding-bottom: 1rem;
-              border-bottom: 1px solid ${baseTheme.colors.red[100]};
-            `}
-          >
-            <div
-              className={css`
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                width: 32px;
-                height: 32px;
-                background: ${baseTheme.colors.red[75]};
-                border-radius: 6px;
-                flex-shrink: 0;
-              `}
-            >
-              <XmarkCircle
-                size={16}
-                className={css`
-                  color: ${baseTheme.colors.red[700]};
-                `}
-              />
-            </div>
-            <h2
-              className={css`
-                font-size: 1.0625rem;
-                font-weight: ${fontWeights.semibold};
-                color: ${baseTheme.colors.gray[700]};
-                margin: 0;
-              `}
-            >
-              {t("user-settings-delete-account")}
-            </h2>
-          </div>
           <DeleteUserAccountForm
             isDialogOpen={isDeleteAccountDialogOpen}
             onDialogOpenChange={setIsDeleteAccountDialogOpen}
           />
-        </div>
+        </Card>
       )}
     </div>
   )

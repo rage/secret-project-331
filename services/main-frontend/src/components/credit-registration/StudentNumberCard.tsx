@@ -25,16 +25,15 @@ import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import {
   Badge,
   Button,
+  Card,
   ConfirmDialog,
   DescriptionList,
   Link,
   QueryResult,
   Stack,
-  sectionHeadingCss,
   subheadingCss,
   stackClassName,
 } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
 
 import { BUTTON_TERTIARY, CREDIT_REGISTRATION_NS, TONE } from "./constants"
 import { LinkingEmailLine, sentLinkingEmail } from "./EmailStatusLine"
@@ -81,8 +80,7 @@ const StudentNumberCard: React.FC<StudentNumberCardProps> = ({ showStudiesLink =
     )?.linking_email ?? null
 
   return (
-    <Stack as="section" className={settingsCardCss}>
-      <h2 className={sectionHeadingCss}>{t("heading-university-of-helsinki-student-number")}</h2>
+    <Card title={t("heading-university-of-helsinki-student-number")}>
       <QueryResult
         query={linkQuery}
         treatNullAsEmpty
@@ -105,7 +103,7 @@ const StudentNumberCard: React.FC<StudentNumberCardProps> = ({ showStudiesLink =
           ) : null
         }
       </QueryResult>
-    </Stack>
+    </Card>
   )
 }
 

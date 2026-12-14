@@ -2,7 +2,6 @@
 
 import { css, cx } from "@emotion/css"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Share } from "@vectopus/atlas-icons-react"
 import React, { useContext, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -15,18 +14,18 @@ import type { OwnSubmissionShare } from "@/generated/api/types.generated"
 import MaskOverThisInSystemTests from "@/shared-module/common/components/system-tests/MaskOverThisInSystemTests"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
-import { baseTheme, fontWeights } from "@/shared-module/common/styles"
+import { baseTheme } from "@/shared-module/common/styles"
 import { humanReadableDate } from "@/shared-module/common/utils/time"
 import {
   Badge,
   Button,
+  Card,
   ConfirmDialog,
   EmptyState,
   Link,
   QueryResult,
   SENTENCE_SEPARATOR,
 } from "@/shared-module/components"
-import { settingsCardCss } from "@/styles/sharedStyles"
 
 const listCss = css`
   display: flex;
@@ -62,58 +61,11 @@ const SharedLinksSection: React.FC = () => {
   )
 
   return (
-    <div data-testid="shared-links-section" className={settingsCardCss}>
-      <div
-        className={css`
-          display: flex;
-          align-items: center;
-          gap: 0.625rem;
-          margin-bottom: 0.5rem;
-        `}
-      >
-        <div
-          className={css`
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            width: 32px;
-            height: 32px;
-            background: ${baseTheme.colors.green[75]};
-            border-radius: 6px;
-            flex-shrink: 0;
-          `}
-        >
-          <Share
-            size={16}
-            className={css`
-              color: ${baseTheme.colors.green[700]};
-            `}
-          />
-        </div>
-        <h2
-          className={css`
-            font-size: 1.0625rem;
-            font-weight: ${fontWeights.semibold};
-            color: ${baseTheme.colors.gray[700]};
-            margin: 0;
-          `}
-        >
-          {t("user-settings-shared-links")}
-        </h2>
-      </div>
-      <p
-        className={cx(
-          metaCss,
-          css`
-            margin: 0 0 1.25rem;
-            padding-bottom: 1rem;
-            border-bottom: 1px solid ${baseTheme.colors.gray[100]};
-          `,
-        )}
-      >
-        {t("shared-links-description")}
-      </p>
-
+    <Card
+      data-testid="shared-links-section"
+      title={t("user-settings-shared-links")}
+      header={<p className={metaCss}>{t("shared-links-description")}</p>}
+    >
       {loginStateContext.signedIn === true && (
         <QueryResult
           query={sharesQuery}
@@ -230,7 +182,7 @@ const SharedLinksSection: React.FC = () => {
           }
         }}
       />
-    </div>
+    </Card>
   )
 }
 

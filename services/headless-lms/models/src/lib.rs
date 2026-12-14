@@ -59,6 +59,7 @@ pub mod credit_registration_enrolment_check_outcomes;
 pub mod credit_registration_enrolment_check_signals;
 pub mod credit_registration_enrolment_routes;
 pub mod credit_registration_events;
+pub mod credit_registration_notices;
 pub mod credit_registration_phase_state;
 pub mod credit_registration_roster_schedules;
 pub mod credit_registration_sisu_code_checks;

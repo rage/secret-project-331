@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import type {
   MyCreditRegistration,
+  MyCreditRegistrationNotice,
   MyEnrolmentRoute,
   MyVerifiedStudentNumber,
   StudentFacingCreditRegistrationStatus,
@@ -25,6 +26,7 @@ import { enrolmentConfirmedSentence, myRegistrationStatusLabel } from "../credit
 import type { CertificateOffer, CreditRegistrationSubject } from "../creditRegistrationSubject"
 import { useRecordEnrolmentPageVisitOnce } from "../enrolmentActions"
 import { EnrolmentCheck } from "../EnrolmentCheck"
+import { RegistrationNotices } from "../RegistrationNotices"
 import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
 import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
@@ -85,6 +87,8 @@ export interface RegistrationStepperProps {
    * picks among several. `null` before the pipeline has created it.
    */
   registration: MyCreditRegistration | null
+  /** Notices staff have put up for the registrations' statuses. */
+  notices: readonly MyCreditRegistrationNotice[]
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
   /** While a taken-over completion waits for the pipeline to start on it, when it will. */
   registrationStartsAt?: string | null | undefined
@@ -113,6 +117,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   moduleName,
   courses,
   registration,
+  notices,
   statusBeforeRegistration,
   registrationStartsAt,
   enrolmentRoute,
@@ -385,6 +390,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
               })}
             </Infobox>
           ) : null}
+          <RegistrationNotices notices={notices} />
           {content}
         </section>
       </article>

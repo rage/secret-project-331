@@ -1,5 +1,6 @@
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import type { MyStudiesCourseModule } from "@/generated/api/types.generated"
+import { formatList } from "@/shared-module/components"
 import { hasThreshold, meetsThreshold, roundPoints } from "@/utils/completionThresholds"
 
 /** Whether the student has passed every module there is, which is what completes a course. */
@@ -51,5 +52,5 @@ export const remainingRequirementsList = (
   if (remaining.attemptedExercises !== null) {
     parts.push(t("n-more-attempted-exercises", { count: remaining.attemptedExercises }))
   }
-  return new Intl.ListFormat(language, { style: "long", type: "conjunction" }).format(parts)
+  return formatList(parts, language)
 }

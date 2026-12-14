@@ -37,6 +37,7 @@ import {
   RelativeTime,
   SENTENCE_SEPARATOR,
   Row,
+  formatList,
   metaCss,
 } from "@/shared-module/components"
 import { formatPoints, meetsCompletionRequirements } from "@/utils/completionThresholds"
@@ -268,9 +269,8 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
               key={module.course_module_id}
               course={course}
               module={module}
-              // The default module is the course itself, so it is named after it. A lone
-              // module's name would only repeat the course heading, but among several every
-              // row needs one: position is a divider line on a phone and carries nothing.
+              // A lone module's name would repeat the course heading, but among several every
+              // row needs one: position is only a divider line on a phone.
               nameLabel={hasSeveralModules ? (module.name ?? course.course_name) : null}
               isCourseItself={module.name === null}
               registration={registrationByCourseModuleId.get(module.course_module_id) ?? null}
@@ -474,10 +474,7 @@ const PerChapterStatus: React.FC<{ module: MyStudiesCourseModule }> = ({ module 
       </span>
       <span>
         {t("still-missing-chapters", {
-          chapters: new Intl.ListFormat(i18n.language, {
-            style: "long",
-            type: "conjunction",
-          }).format(unmet.map(String)),
+          chapters: formatList(unmet.map(String), i18n.language),
           count: unmet.length,
         })}
       </span>

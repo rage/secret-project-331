@@ -274,9 +274,29 @@ async fn completions(
     .await?;
     let course_instance =
         course_instances::get_course_instance(&mut conn, *course_instance_id).await?;
-    let completions =
+    let mut completions =
         library::progressing::get_course_instance_completion_summary(&mut conn, &course_instance)
             .await?;
+    let has_others_awaiting_review = completions
+        .users_with_course_module_completions
+        .iter()
+        .filter(|student| student.user_id != user.id)
+        .flat_map(|student| &student.completed_modules)
+        .any(|completion| completion.needs_to_be_reviewed);
+    let can_view_review = has_others_awaiting_review
+        && super::courses::can_view_integrity_review(&mut conn, user.id, course_instance.course_id)
+            .await?;
+    for student in &mut completions.users_with_course_module_completions {
+        if student.user_id == user.id {
+            student
+                .completed_modules
+                .retain(|completion| !completion.needs_to_be_reviewed);
+        } else if !can_view_review {
+            for completion in &mut student.completed_modules {
+                completion.needs_to_be_reviewed = false;
+            }
+        }
+    }
     token.authorized_ok(web::Json(completions))
 }
 

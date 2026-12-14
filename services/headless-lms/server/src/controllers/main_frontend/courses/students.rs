@@ -305,7 +305,11 @@ async fn get_completions(
         &payload.user_ids,
     )
     .await?;
-    let can_view_review = super::can_view_integrity_review(&mut conn, user.id, *course_id).await?;
+    let has_others_awaiting_review = rows
+        .iter()
+        .any(|row| row.needs_to_be_reviewed && row.user_id != user.id);
+    let can_view_review = has_others_awaiting_review
+        && super::can_view_integrity_review(&mut conn, user.id, *course_id).await?;
     for row in &mut rows {
         let is_own = row.user_id == user.id;
         if is_own && row.needs_to_be_reviewed {

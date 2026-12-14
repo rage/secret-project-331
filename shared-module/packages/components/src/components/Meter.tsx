@@ -1,6 +1,7 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
+import { clamp } from "lodash"
 import React from "react"
 import { useProgressBar } from "react-aria"
 
@@ -299,7 +300,7 @@ function clampPct(value: number, min: number, max: number): number {
   if (max <= min) {
     return 0
   }
-  return Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100))
+  return clamp(((value - min) / (max - min)) * 100, 0, 100)
 }
 
 function clampPctOrNull(value: number | null | undefined, min: number, max: number): number | null {

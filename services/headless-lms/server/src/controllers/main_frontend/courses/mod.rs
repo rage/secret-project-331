@@ -281,7 +281,9 @@ async fn get_all_course_module_completions_for_user_by_course_id(
     .await?;
     if user_id == user.id {
         res.retain(|completion| !completion.needs_to_be_reviewed);
-    } else if !can_view_integrity_review(&mut conn, user.id, course_id).await? {
+    } else if res.iter().any(|completion| completion.needs_to_be_reviewed)
+        && !can_view_integrity_review(&mut conn, user.id, course_id).await?
+    {
         for completion in &mut res {
             completion.needs_to_be_reviewed = false;
         }
@@ -2705,7 +2707,7 @@ async fn teacher_confirm_suspected_cheater(
 /// Whether `viewer_id` may see which of the course's completions await integrity review. Surfaces
 /// open to assistants carry `needs_to_be_reviewed` only when this holds, and never for the viewer's
 /// own completions.
-async fn can_view_integrity_review(
+pub(crate) async fn can_view_integrity_review(
     conn: &mut PgConnection,
     viewer_id: Uuid,
     course_id: Uuid,

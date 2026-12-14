@@ -2,7 +2,7 @@ import { ToastQueue } from "@react-stately/toast"
 
 /**
  * - `success` and `info` are read politely and close on their own.
- * - `error` interrupts the screen reader and stays until it is closed.
+ * - `error` interrupts the screen reader and closes on its own after a longer time.
  * - `loading` reports work in progress; the caller closes it when the work settles.
  */
 export type ToastTone = "success" | "info" | "error" | "loading"
@@ -31,7 +31,7 @@ export interface ShowToastOptions {
   /**
    * Milliseconds until the toast closes on its own; `null` keeps it until it is closed. The clock
    * stops while the pointer or keyboard focus is on the toasts. Defaults to 5000 for `success`
-   * and `info` and to `null` for `error` and `loading`. Values under 5000 are raised to 5000.
+   * and `info`, 15000 for `error` and `null` for `loading`. Values under 5000 are raised to 5000.
    */
   timeoutMs?: number | null | undefined
   /**
@@ -45,10 +45,12 @@ export interface ShowToastOptions {
 /** Shortest time a toast may stay before closing itself, so it can be read (WCAG 2.2.1). */
 export const MIN_TOAST_TIMEOUT_MS = 5000
 
+const ERROR_TIMEOUT_MS = 15000
+
 const DEFAULT_TIMEOUT_MS: Record<ToastTone, number | null> = {
   success: MIN_TOAST_TIMEOUT_MS,
   info: MIN_TOAST_TIMEOUT_MS,
-  error: null,
+  error: ERROR_TIMEOUT_MS,
   loading: null,
 }
 

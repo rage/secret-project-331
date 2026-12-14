@@ -19,7 +19,7 @@ export const errorNotificationMessage = (error: unknown, tErrors: TFunction<"err
 interface NotificationOptions {
   header?: string
   message?: string
-  /** Milliseconds before the toast closes on its own. Errors stay until closed unless this is set. */
+  /** Milliseconds before the toast closes on its own. Errors close after 15 seconds unless this is set. */
   duration?: number
 }
 

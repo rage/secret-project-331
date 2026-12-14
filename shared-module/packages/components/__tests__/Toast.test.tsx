@@ -108,15 +108,19 @@ describe("ToastRegion", () => {
     expect(screen.getByTestId(TOAST_TEST_ID)).toBeInTheDocument()
   })
 
-  test("an error toast stays until it is closed", () => {
+  test("an error toast closes on its own after fifteen seconds and has a close button", () => {
     jest.useFakeTimers()
     renderUi(<ToastRegion />)
     show({ tone: "error", title: "Error" })
+    expect(screen.getByRole("button", { name: "close" })).toBeInTheDocument()
     act(() => {
-      jest.advanceTimersByTime(60_000)
+      jest.advanceTimersByTime(14_900)
     })
     expect(screen.getByTestId(TOAST_TEST_ID)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "close" })).toBeInTheDocument()
+    act(() => {
+      jest.advanceTimersByTime(200)
+    })
+    expect(screen.queryByTestId(TOAST_TEST_ID)).not.toBeInTheDocument()
   })
 
   test("the timeout stops while the pointer is on the toasts", async () => {

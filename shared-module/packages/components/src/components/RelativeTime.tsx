@@ -4,7 +4,6 @@ import { css } from "@emotion/css"
 import React from "react"
 import { useLocale } from "react-aria"
 
-import { ABSENT_LABEL } from "../lib/displayConstants"
 import {
   formatDuration,
   formatIsoDate,
@@ -12,9 +11,10 @@ import {
   formatTimestamp,
   formatTimestampWithZone,
 } from "../lib/utils/relativeTimeFormat"
+import { EmptyValue } from "./EmptyValue"
 
 export interface RelativeTimeProps {
-  /** ISO 8601 timestamp. Renders `ABSENT_LABEL` when null/undefined. */
+  /** ISO 8601 timestamp. Renders `EmptyValue` when null/undefined. */
   at: string | null | undefined
   /**
    * Where the absolute date and time goes.
@@ -57,7 +57,7 @@ export const RelativeTime: React.FC<RelativeTimeProps> = ({ at, absoluteTime = "
   const { locale } = useLocale()
 
   if (!at) {
-    return <span>{ABSENT_LABEL}</span>
+    return <EmptyValue />
   }
 
   const date = new Date(at)

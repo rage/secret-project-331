@@ -6,12 +6,12 @@ import React, { useEffect } from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { TONE } from "@/components/credit-registration/constants"
-import { narrowPageCss, pageTitleCss } from "@/components/credit-registration/styles"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import { getCourseModuleCompletionRegistrationLinkOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Infobox, QueryResult } from "@/shared-module/components"
+import { Infobox, QueryResult, pageTitleCss } from "@/shared-module/components"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
 
 const NOT_FOUND = 404

@@ -4,8 +4,7 @@ import { css } from "@emotion/css"
 import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 
-import { Disclosure } from "@/shared-module/components"
-import { formatConjunctionList } from "@/utils/listFormat"
+import { Disclosure, formatList } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, SUPPORT_EMAIL, SUPPORT_MAIL_INLINE } from "../constants"
 import { missingLinkingEmailSupportMail } from "../studentSupportMail"
@@ -80,7 +79,7 @@ export const StepperFaq: React.FC<StepperFaqProps> = ({
                   <>
                     {t("credit-registration-faq-no-linking-email-answer-course-code", {
                       count: courseCodes.length,
-                      courseCode: formatConjunctionList(i18n.language, courseCodes),
+                      courseCode: formatList(courseCodes, i18n.language),
                     })}{" "}
                   </>
                 ) : null}

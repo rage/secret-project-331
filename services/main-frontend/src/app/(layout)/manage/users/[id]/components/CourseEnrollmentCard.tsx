@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next"
 
 import CourseActivityTimeline from "@/components/CourseActivityTimeline"
 import { TIME_COMPACT, TONE } from "@/components/credit-registration/constants"
-import { noteCss, rowCss, subsectionCss } from "@/components/credit-registration/styles"
 import type { CourseEnrollmentInfo } from "@/generated/api/types.generated"
 import ietfLanguageTagToHumanReadableName from "@/shared-module/common/utils/ietfLanguageTagToHumanReadableName"
 import { courseUserStatusSummaryRoute } from "@/shared-module/common/utils/routes"
@@ -18,6 +17,9 @@ import {
   MeterInline,
   LIST_SEPARATOR,
   RelativeTime,
+  Stack,
+  Row,
+  metaCss,
 } from "@/shared-module/components"
 
 import { completedModuleCount } from "../lib/completions"
@@ -121,9 +123,9 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
         )}
       </span>
       {!enrollment.is_current && (
-        <span className={noteCss}>{t("not-current-version-explanation")}</span>
+        <span className={metaCss}>{t("not-current-version-explanation")}</span>
       )}
-      <span className={noteCss}>
+      <span className={metaCss}>
         {progressLabel}
         {LIST_SEPARATOR}
         {hasActivity ? (
@@ -141,13 +143,13 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
   return (
     <div data-testid="course-status-card">
       <Disclosure title={title} expanded={expanded} onExpandedChange={onExpandedChange}>
-        <div className={subsectionCss}>
-          <div className={rowCss}>
-            <span className={noteCss}>{enrollment.course.slug}</span>
-            <span className={noteCss}>
+        <Stack gap="sm">
+          <Row>
+            <span className={metaCss}>{enrollment.course.slug}</span>
+            <span className={metaCss}>
               {ietfLanguageTagToHumanReadableName(enrollment.course.language_code, i18n.language)}
             </span>
-          </div>
+          </Row>
           {totalModules > 0 && (
             <MeterInline
               kind={METER_KIND.PROGRESS}
@@ -174,7 +176,7 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
               {t("course-status-summary")}
             </Link>
           </div>
-        </div>
+        </Stack>
       </Disclosure>
     </div>
   )

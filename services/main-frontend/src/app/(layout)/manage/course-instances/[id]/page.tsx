@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next"
 import NewCourseInstanceForm, {
   NEW_COURSE_INSTANCE_FORM_ID,
 } from "@/app/(layout)/manage/courses/[id]/course-instances/NewCourseInstanceForm"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { getCourseInstanceOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { deleteCourseInstance, editCourseInstance } from "@/generated/api/sdk.generated"
 import type { CourseInstanceForm } from "@/generated/api/types.generated"
@@ -20,7 +19,13 @@ import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { manageCourseRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, QueryResult, ErrorNotice, useToggleFocus } from "@/shared-module/components"
+import {
+  Button,
+  QueryResult,
+  ErrorNotice,
+  useToggleFocus,
+  pageTitleCss,
+} from "@/shared-module/components"
 import { inlineMetadataListCss } from "@/styles/sharedStyles"
 
 /** The shared form renders no submit button, since its dialog caller puts one in the footer. */

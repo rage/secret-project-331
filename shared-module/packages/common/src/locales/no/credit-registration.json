@@ -1509,7 +1509,6 @@
   "credit-registration-unlinked-emails-failed_other": "Vi kunne ikke sende koblings-e-posten til {{count}} av dem. Brukerstøtten er varslet.",
   "credit-registration-unlinked-enrolled-explanation_one": "{{count}} påmeldt student på dette kurset har ikke koblet til et studentnummer ennå. Vi kan ikke registrere fullføringen deres før de gjør det.",
   "credit-registration-unlinked-enrolled-explanation_other": "{{count}} påmeldte studenter på dette kurset har ikke koblet til et studentnummer ennå. Vi kan ikke registrere fullføringene deres før de gjør det.",
-  "credit-registration-value-none": "Ingen",
   "credit-registration-view-everyone": "Hvilken som helst status",
   "credit-registration-view-in-progress": "Pågår",
   "credit-registration-view-needs-attention": "Trenger oppmerksomhet",

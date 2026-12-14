@@ -24,7 +24,15 @@ import { formatUserName } from "@/hooks/useUserDetails"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import type { ButtonVariant } from "@/shared-module/components"
-import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
+import {
+  Button,
+  Checkbox,
+  Infobox,
+  Link,
+  Stack,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import {
   BUTTON_DANGER,
@@ -36,7 +44,6 @@ import {
 } from "../constants"
 import { failureActionLabel } from "../registrationFailures"
 import { refusalSentence } from "../resubmissionRefusal"
-import { noteCss, proseCss, subsectionCss } from "../styles"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { AdminActionDialog } from "./AdminActionDialog"
@@ -299,7 +306,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
   const [lastResult, setLastResult] = useState<ActionResult | null>(null)
 
   if (registration.superseded) {
-    return <p className={noteCss}>{t("credit-registration-admin-superseded-no-actions")}</p>
+    return <p className={metaCss}>{t("credit-registration-admin-superseded-no-actions")}</p>
   }
 
   const { resubmission } = registration.hand_actions
@@ -327,7 +334,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
         const explanation = (
           <>
             {prose(t("credit-registration-admin-resubmit-description"))}
-            {riskCopy && <p className={noteCss}>{t(riskCopy.warning)}</p>}
+            {riskCopy && <p className={metaCss}>{t(riskCopy.warning)}</p>}
           </>
         )
         return (
@@ -473,7 +480,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
   const cancelExplanation = (
     <>
       {prose(t("credit-registration-admin-cancel-description"))}
-      <p className={noteCss}>
+      <p className={metaCss}>
         {registration.submitted_at
           ? t("credit-registration-admin-cancel-sent-note")
           : t("credit-registration-admin-cancel-unsent-note")}
@@ -531,13 +538,13 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
 
   const hasActions = remedies.length > 0 || housekeeping.length > 0
   const noActionsNote = !hasActions && (
-    <p className={noteCss}>{t("credit-registration-admin-actions-none")}</p>
+    <p className={metaCss}>{t("credit-registration-admin-actions-none")}</p>
   )
 
   if (isCompact) {
     return (
       <CompactContext.Provider value>
-        <div className={subsectionCss}>
+        <Stack gap="sm">
           {lastResult && (
             <Infobox tone={lastResult.isApplied ? TONE.INFO : TONE.WARNING}>
               {lastResult.message}
@@ -552,14 +559,14 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
               )}
             </div>
           )}
-          {resubmitWaitNote !== null && <p className={noteCss}>{resubmitWaitNote}</p>}
-        </div>
+          {resubmitWaitNote !== null && <p className={metaCss}>{resubmitWaitNote}</p>}
+        </Stack>
       </CompactContext.Provider>
     )
   }
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       {lastResult && (
         <Infobox tone={lastResult.isApplied ? TONE.INFO : TONE.WARNING}>
           {lastResult.message}
@@ -572,7 +579,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
           {housekeeping}
         </ul>
       )}
-    </div>
+    </Stack>
   )
 }
 

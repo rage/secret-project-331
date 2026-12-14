@@ -8,7 +8,19 @@ import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import { adminMaterializeCreditRegistrations } from "@/generated/api/sdk.generated"
 import type { CreditRegistrationReconciliation } from "@/generated/api/types.generated"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
-import { Badge, Disclosure, Table } from "@/shared-module/components"
+import {
+  Card,
+  Badge,
+  Disclosure,
+  Table,
+  Row,
+  Stack,
+  DividedList,
+  breakAnywhereCss,
+  codeValueCss,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import {
   BADGE_COMPACT,
@@ -18,20 +30,6 @@ import {
   PLAIN_DISCLOSURE,
   TONE,
 } from "../constants"
-import {
-  breakAnywhereCss,
-  codeValueCss,
-  dividedListCss,
-  headingCss,
-  noteCss,
-  proseCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  spacedRowCss,
-  stackedCellCss,
-  subsectionCss,
-} from "../styles"
 import { useInvalidateAfterMaterialize } from "./adminCreditRegistrationHooks"
 import AdminStateLabel from "./AdminStateLabel"
 import { AUDIT_ACTION } from "./auditActions"
@@ -60,10 +58,10 @@ const Check: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (count === 0) {
     return (
-      <li className={spacedRowCss}>
+      <Row as="li" justify="between">
         <span>{heading}</span>
-        <span className={noteCss}>{t("credit-registration-admin-check-none-found")}</span>
-      </li>
+        <span className={metaCss}>{t("credit-registration-admin-check-none-found")}</span>
+      </Row>
     )
   }
   return (
@@ -78,15 +76,15 @@ const Check: React.FC<{
         variant={PLAIN_DISCLOSURE}
         defaultExpanded
       >
-        <div className={subsectionCss}>
-          <p className={cx(noteCss, proseCss)}>{explanation}</p>
+        <Stack gap="sm">
+          <p className={cx(metaCss, proseCss)}>{explanation}</p>
           {count >= maxRows && (
-            <p className={cx(noteCss, proseCss)}>
+            <p className={cx(metaCss, proseCss)}>
               {t("credit-registration-admin-detector-cap", { max: maxRows })}
             </p>
           )}
           {children}
-        </div>
+        </Stack>
       </Disclosure>
     </li>
   )
@@ -106,10 +104,10 @@ const MaterializeButton: React.FC = () => {
     buttonVariant: BUTTON_SECONDARY,
   })
   return (
-    <div className={rowCss}>
+    <Row>
       {button}
       {dialog}
-    </div>
+    </Row>
   )
 }
 
@@ -144,10 +142,10 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               header: t("label-course"),
               minWidth: "11rem",
               cell: (row) => (
-                <span className={stackedCellCss}>
+                <Stack as="span" gap="none">
                   <span className={breakAnywhereCss}>{row.course_name}</span>
-                  <span className={noteCss}>{row.course_module_name}</span>
-                </span>
+                  <span className={metaCss}>{row.course_module_name}</span>
+                </Stack>
               ),
             },
             {
@@ -206,10 +204,10 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               header: t("label-course"),
               minWidth: "11rem",
               cell: (row) => (
-                <span className={stackedCellCss}>
+                <Stack as="span" gap="none">
                   <span className={breakAnywhereCss}>{row.course_name}</span>
-                  <span className={cx(noteCss, codeValueCss)}>{row.uh_course_code}</span>
-                </span>
+                  <span className={cx(metaCss, codeValueCss)}>{row.uh_course_code}</span>
+                </Stack>
               ),
             },
             {
@@ -263,7 +261,7 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               header: t("credit-registration-admin-column-divergence"),
               minWidth: "14rem",
               cell: (row) => (
-                <span className={rowCss}>
+                <Row as="span">
                   {row.mirror_missing && (
                     <Badge tone={TONE.INFO} size={BADGE_COMPACT}>
                       {t("credit-registration-admin-mirror-missing")}
@@ -274,7 +272,7 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
                       {t("credit-registration-admin-registered-by-a-registrar")}
                     </Badge>
                   )}
-                </span>
+                </Row>
               ),
             },
           ]}
@@ -285,12 +283,12 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
 
   const checks = (
     <>
-      <p className={cx(noteCss, proseCss)}>
+      <p className={cx(metaCss, proseCss)}>
         {t("credit-registration-admin-reconciliation-in-queue-note")}
       </p>
       {/* Capped to the same measure as the note above it: pushed to the full width of the card, a
           check's result ends up half a screen from the check it belongs to. */}
-      <ul className={cx(dividedListCss, proseCss)}>
+      <DividedList className={proseCss}>
         {detectors
           .toSorted((a, b) => b.count - a.count)
           .map((detector) => (
@@ -304,7 +302,7 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               {detector.body}
             </Check>
           ))}
-      </ul>
+      </DividedList>
       {/* After the checks, not beside the heading: it stays the section's action regardless of
           what the checks found, but a phone must not read it before it reads why it exists. */}
       <MaterializeButton />
@@ -313,28 +311,21 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
 
   if (detectors.every((detector) => detector.count === 0)) {
     return (
-      <section className={sectionCardCss}>
+      <Card as="section">
         <Disclosure
           title={t("credit-registration-heading-reconciliation")}
           summary={
-            <span className={noteCss}>{t("credit-registration-admin-check-none-found")}</span>
+            <span className={metaCss}>{t("credit-registration-admin-check-none-found")}</span>
           }
           variant={PLAIN_DISCLOSURE}
         >
-          <div className={subsectionCss}>{checks}</div>
+          <Stack gap="sm">{checks}</Stack>
         </Disclosure>
-      </section>
+      </Card>
     )
   }
 
-  return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-reconciliation")}</h2>
-      </div>
-      {checks}
-    </section>
-  )
+  return <Card title={t("credit-registration-heading-reconciliation")}>{checks}</Card>
 }
 
 export default ReconciliationSection

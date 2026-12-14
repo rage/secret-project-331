@@ -8,11 +8,10 @@ import { adminAddCreditRegistrationNote } from "@/generated/api/sdk.generated"
 import type { CreditRegistrationAttentionItem } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import type { MenuItemDescriptor } from "@/shared-module/components"
-import { Button, Link, Menu } from "@/shared-module/components"
+import { Button, Link, Menu, Stack, metaCss } from "@/shared-module/components"
 
 import { BUTTON_SECONDARY, CREDIT_REGISTRATION_NS } from "../constants"
 import { failureActionLabel } from "../registrationFailures"
-import { noteCss, stackedCellCss } from "../styles"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { useInvalidateAttentionItems } from "./adminCreditRegistrationHooks"
@@ -286,7 +285,7 @@ const AttentionRowActions: React.FC<{ item: CreditRegistrationAttentionItem }> =
   ]
 
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span className={actionsCss}>
         {main &&
           ("href" in main ? (
@@ -308,7 +307,7 @@ const AttentionRowActions: React.FC<{ item: CreditRegistrationAttentionItem }> =
           <AdminDismissAttentionButton registrationId={item.credit_registration_id} />
         )}
       </span>
-      {lastResult && <span className={noteCss}>{lastResult.message}</span>}
+      {lastResult && <span className={metaCss}>{lastResult.message}</span>}
       {addNote.dialog}
       {actions.map(
         (action) =>
@@ -318,7 +317,7 @@ const AttentionRowActions: React.FC<{ item: CreditRegistrationAttentionItem }> =
             </React.Fragment>
           ),
       )}
-    </span>
+    </Stack>
   )
 }
 

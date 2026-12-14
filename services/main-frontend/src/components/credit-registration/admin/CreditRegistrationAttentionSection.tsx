@@ -17,7 +17,7 @@ import {
   creditRegistrationOverviewRoute,
   creditRegistrationSystemRoute,
 } from "@/shared-module/common/utils/routes"
-import { Disclosure, Link as ActionLink } from "@/shared-module/components"
+import { Disclosure, Link as ActionLink, DividedList, metaCss } from "@/shared-module/components"
 
 import {
   BUTTON_SECONDARY,
@@ -25,7 +25,6 @@ import {
   CREDIT_REGISTRATION_NS,
   PLAIN_DISCLOSURE,
 } from "../constants"
-import { dividedListCss, noteCss } from "../styles"
 import { alertSentence } from "./adminCreditRegistrationCopy"
 import { useCreditRegistrationOverview } from "./adminCreditRegistrationHooks"
 import { attentionPhaseAnchorId, needsAttentionHref } from "./adminLinks"
@@ -225,7 +224,7 @@ export const CreditRegistrationAttentionSection: React.FC = () => {
   if (named.length === 0 && notices.length === 0) {
     // With anything on the queue, the tab strip's Needs attention count already says so.
     return overviewQuery.data?.needs_attention_count === 0 ? (
-      <p className={noteCss}>{t("credit-registration-admin-nothing-needs-a-human")}</p>
+      <p className={metaCss}>{t("credit-registration-admin-nothing-needs-a-human")}</p>
     ) : null
   }
   return (
@@ -242,13 +241,13 @@ export const CreditRegistrationAttentionSection: React.FC = () => {
           title={t("credit-registration-alert-n-notices", { count: notices.length })}
           variant={PLAIN_DISCLOSURE}
         >
-          <ul className={dividedListCss}>
+          <DividedList>
             {notices.map((alert) => (
               <li key={alert.id}>
                 <AlertLine alert={alert} />
               </li>
             ))}
-          </ul>
+          </DividedList>
         </Disclosure>
       )}
     </div>

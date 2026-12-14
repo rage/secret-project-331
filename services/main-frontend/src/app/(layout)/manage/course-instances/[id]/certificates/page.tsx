@@ -1,12 +1,11 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { useParams } from "next/navigation"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { cardCss, headingCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   getCourseInstanceDefaultCertificateConfigurationsOptions,
   getCourseInstanceOptions,
@@ -23,7 +22,15 @@ import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, LoadingRegion, useDialog, ErrorNotice } from "@/shared-module/components"
+import {
+  Button,
+  LoadingRegion,
+  useDialog,
+  ErrorNotice,
+  Card,
+  sectionHeadingCss,
+  pageTitleCss,
+} from "@/shared-module/components"
 import { optionalGeneratedQueryOptions } from "@/utils/optionalGeneratedQueryOptions"
 
 import { useCourseInstancePageTitle } from "../useCourseInstancePageTitle"
@@ -192,20 +199,19 @@ const CertificationsPage: React.FC = () => {
               }
             })
             .map(({ module, configuration }) => (
-              <li
+              <Card
+                as="li"
+                variant="compact"
                 key={module.id}
-                className={cx(
-                  cardCss,
-                  css`
-                    list-style-type: none;
+                className={css`
+                  list-style-type: none;
 
-                    > button {
-                      justify-self: start;
-                    }
-                  `,
-                )}
+                  button {
+                    justify-self: start;
+                  }
+                `}
               >
-                <h2 className={headingCss}>
+                <h2 className={sectionHeadingCss}>
                   {module.name ? `${t("module")}: ${module.name}` : t("default-module")}
                 </h2>
                 {module.id === editingConfiguration && (
@@ -299,7 +305,7 @@ const CertificationsPage: React.FC = () => {
                       </Button>
                     </>
                   ))}
-              </li>
+              </Card>
             ))}
         </ul>
       )}

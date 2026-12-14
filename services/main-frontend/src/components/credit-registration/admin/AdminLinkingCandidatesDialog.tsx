@@ -14,10 +14,19 @@ import {
 import { adminResendAccountLinkingEmail } from "@/generated/api/sdk.generated"
 import type { AdminLinkingCandidates } from "@/generated/api/types.generated"
 import type { DialogAction } from "@/shared-module/components"
-import { Badge, Dialog, Infobox, Radio, RadioGroup } from "@/shared-module/components"
+import {
+  Badge,
+  Dialog,
+  Infobox,
+  Radio,
+  RadioGroup,
+  Stack,
+  Row,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import { BADGE_COMPACT, BUTTON_PRIMARY, CREDIT_REGISTRATION_NS, TONE } from "../constants"
-import { dialogFormCss, noteCss, proseCss, rowCss, stackedCellCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { linkingSimilarityLabel } from "./adminCreditRegistrationCopy"
@@ -127,10 +136,10 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
       title={t("button-text-guess-from-enrolment-list")}
       actions={actions}
     >
-      <div className={dialogFormCss}>
+      <Stack>
         <SendNotice result={result} mutation={mutation} />
         {candidatesQuery.isPending && (
-          <p className={noteCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
+          <p className={metaCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
         )}
         {data?.study_registry_unavailable && (
           <Infobox tone={TONE.WARNING}>
@@ -141,7 +150,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
           <p className={proseCss}>{t("credit-registration-admin-linking-candidates-none")}</p>
         )}
         {data && hasCandidates && (
-          <form className={dialogFormCss} onSubmit={submit}>
+          <Stack as="form" onSubmit={submit}>
             <p className={proseCss}>
               {t("credit-registration-admin-linking-candidates-intro", { code: data.course_code })}
             </p>
@@ -160,29 +169,29 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
                   value={candidate.student_number}
                   label={candidateName(t, candidate)}
                   description={
-                    <span className={stackedCellCss}>
+                    <Stack as="span" gap="none">
                       <InlineParts parts={candidateFacts(t, candidate, isNotEmailedShown)} />
                       <ManualLinkingEmailSendLines
                         sends={candidate.manual_sends}
                         variant="candidate"
                       />
                       {candidate.similarities.length > 0 && (
-                        <span className={rowCss}>
+                        <Row as="span">
                           {candidate.similarities.map((similarity) => (
                             <Badge key={similarity} tone={TONE.INFO} size={BADGE_COMPACT}>
                               {linkingSimilarityLabel(t, similarity)}
                             </Badge>
                           ))}
-                        </span>
+                        </Row>
                       )}
-                    </span>
+                    </Stack>
                   }
                 />
               ))}
             </RadioGroup>
-          </form>
+          </Stack>
         )}
-      </div>
+      </Stack>
     </Dialog>
   )
 }

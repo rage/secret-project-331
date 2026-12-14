@@ -2,8 +2,8 @@
 
 import React from "react"
 
-import { includeIf } from "../../lib/utils/nullability"
-import { Badge, type BadgeSize } from "../Badge"
+import { Badge, type BadgeSize } from "@/shared-module/components"
+
 import {
   registrationStatusTone,
   registrationStatusIcon,
@@ -37,8 +37,8 @@ export const RegistrationStatusBadge: React.FC<RegistrationStatusBadgeProps> = (
     <Badge
       tone={registrationStatusTone[state]}
       size={size}
-      {...includeIf(Icon, { icon })}
-      {...includeIf(className, { className })}
+      {...(icon ? { icon } : {})}
+      {...(className ? { className } : {})}
       data-testid={dataTestId}
     >
       {children}

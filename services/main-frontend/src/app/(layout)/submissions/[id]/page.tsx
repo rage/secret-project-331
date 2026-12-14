@@ -7,10 +7,8 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import AllSubmissionsList from "@/components/AllSubmissionsList"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import DeletedUserNotice from "@/components/DeletedUserNotice"
 import ExerciseGradingCard from "@/components/ExerciseGradingCard"
-import KeyValueCard from "@/components/KeyValueCard"
 import MainFrontedViewSubmission from "@/components/MainFrontedViewSubmission"
 import { getExerciseSlideSubmissionInfoOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { useExerciseSubmissionsForUser } from "@/hooks/useExerciseSubmissionsForUser"
@@ -27,7 +25,9 @@ import {
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import {
-  ABSENT_LABEL,
+  Card,
+  Stack,
+  DescriptionList,
   Breadcrumbs,
   type BreadcrumbItem,
   Infobox,
@@ -35,7 +35,15 @@ import {
   LoadingRegion,
   QueryResult,
   ErrorNotice,
+  pageTitleCss,
+  EmptyValue,
 } from "@/shared-module/components"
+
+/** The width and centering the surrounding narrow column uses. */
+const detailCardsCss = css`
+  max-width: ${narrowContainerWidthRem}rem;
+  margin: 0 auto var(--space-5);
+`
 
 const Submission: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -136,17 +144,29 @@ const Submission: React.FC = () => {
             {/* User Information Section */}
             {userDetails.isLoading && <LoadingRegion />}
             {userDetails.isSuccess && (
-              <KeyValueCard
-                sectionHeadingLevel={2}
-                sections={[
-                  {
-                    title: t("submission-details"),
-                    items: [
+              <Stack className={detailCardsCss}>
+                <Card
+                  title={t("submission-details")}
+                  actions={
+                    submissionInfo.exercise.course_id ? (
+                      <Link
+                        href={courseUserStatusSummaryRoute(
+                          submissionInfo.exercise.course_id,
+                          submissionInfo.exercise_slide_submission.user_id,
+                        )}
+                        styledAsButton
+                        variant="tertiary"
+                        size="medium"
+                      >
+                        {t("course-status-summary")}
+                      </Link>
+                    ) : null
+                  }
+                >
+                  <DescriptionList
+                    items={[
                       {
-                        // oxlint-disable-next-line i18next/no-literal-string
-                        key: "submission-id",
                         label: t("submission-id"),
-                        colSpan: 3,
                         value: (
                           <HideTextInSystemTests
                             text={submissionInfo.exercise_slide_submission.id}
@@ -155,86 +175,50 @@ const Submission: React.FC = () => {
                         ),
                       },
                       {
-                        // oxlint-disable-next-line i18next/no-literal-string
-                        key: "submission-created",
                         label: t("submission-created"),
-                        colSpan: 3,
                         value: dateToString(submissionInfo.exercise_slide_submission.created_at),
                       },
                       {
-                        // oxlint-disable-next-line i18next/no-literal-string
-                        key: "points",
                         label: t("points-from-whole-exercise"),
-                        value: pointsFromWholeExercise ?? ABSENT_LABEL,
-                        colSpan: 2,
+                        value: pointsFromWholeExercise ?? <EmptyValue />,
                       },
                       {
-                        // oxlint-disable-next-line i18next/no-literal-string
-                        key: "max-points",
                         label: t("max-points"),
                         value: submissionInfo.exercise.score_maximum,
                       },
-                    ],
-                  },
-                  ...(user
-                    ? [
+                    ]}
+                  />
+                </Card>
+                {user ? (
+                  <Card title={t("user-information")}>
+                    <DescriptionList
+                      items={[
                         {
-                          title: t("user-information"),
-                          items: [
-                            {
-                              // oxlint-disable-next-line i18next/no-literal-string
-                              key: "first-name",
-                              label: t("first-name"),
-                              value: user.first_name,
-                            },
-                            {
-                              // oxlint-disable-next-line i18next/no-literal-string
-                              key: "last-name",
-                              label: t("last-name"),
-                              value: user.last_name,
-                            },
-                            {
-                              // oxlint-disable-next-line i18next/no-literal-string
-                              key: "email",
-                              label: t("email"),
-                              value: user.email,
-                            },
-                            {
-                              // oxlint-disable-next-line i18next/no-literal-string
-                              key: "user-id",
-                              label: t("user-id"),
-                              colSpan: 3,
-                              value: (
-                                <HideTextInSystemTests
-                                  text={submissionInfo.exercise_slide_submission.user_id}
-                                  testPlaceholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                                />
-                              ),
-                            },
-                          ],
+                          label: t("first-name"),
+                          value: user.first_name,
                         },
-                      ]
-                    : []),
-                ]}
-                actionButtons={
-                  submissionInfo.exercise.course_id
-                    ? [
-                        <Link
-                          key="course-status"
-                          href={courseUserStatusSummaryRoute(
-                            submissionInfo.exercise.course_id,
-                            submissionInfo.exercise_slide_submission.user_id,
-                          )}
-                          styledAsButton
-                          variant="tertiary"
-                          size="medium"
-                        >
-                          {t("course-status-summary")}
-                        </Link>,
-                      ]
-                    : []
-                }
-              />
+                        {
+                          label: t("last-name"),
+                          value: user.last_name,
+                        },
+                        {
+                          label: t("email"),
+                          value: user.email,
+                        },
+                        {
+                          label: t("user-id"),
+                          value: (
+                            <HideTextInSystemTests
+                              text={submissionInfo.exercise_slide_submission.user_id}
+                              testPlaceholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                            />
+                          ),
+                        },
+                      ]}
+                    />
+                  </Card>
+                ) : null}
+              </Stack>
             )}
 
             {userDetails.isSuccess && userDetailsNotFound && (

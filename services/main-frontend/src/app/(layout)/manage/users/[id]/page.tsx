@@ -6,7 +6,6 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import { headingCss, sectionCss, sectionsCss } from "@/components/credit-registration/styles"
 import { getUserCourseEnrollmentsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseEnrollmentInfo, UserDetail } from "@/generated/api/types.generated"
 import useStudentNumbers from "@/hooks/useStudentNumbers"
@@ -21,7 +20,13 @@ import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { searchUsersRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, ErrorNotice, QueryResults } from "@/shared-module/components"
+import {
+  Button,
+  ErrorNotice,
+  QueryResults,
+  Stack,
+  sectionHeadingCss,
+} from "@/shared-module/components"
 
 import ActivityTimeline from "./components/ActivityTimeline"
 import CompletionReviewBanner from "./components/CompletionReviewBanner"
@@ -115,7 +120,7 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
   const linkedStudentNumbers = useStudentNumbers([userId]).studentNumbers
 
   return (
-    <div className={sectionsCss}>
+    <Stack gap="xl">
       <UserIdentityHeader
         userId={userId}
         userDetails={userDetails}
@@ -125,32 +130,32 @@ const UserPageContent: React.FC<UserPageContentProps> = ({
       <CompletionReviewBanner enrollments={enrollments} targetId={COMPLETION_REVIEW_ID} />
       <UserStatBar enrollments={enrollments} registrations={registrations} />
       {enrollments.length > 0 ? (
-        <section className={sectionCss}>
-          <h2 className={headingCss}>{t("user-activity")}</h2>
+        <Stack as="section">
+          <h2 className={sectionHeadingCss}>{t("user-activity")}</h2>
           <ActivityTimeline enrollments={enrollments} />
-        </section>
+        </Stack>
       ) : null}
       {/* Unconditional, unlike the sections around it: CompletionReviewBanner links to this id,
           and has to land somewhere even before the section's own query resolves. The heading is
           the section's own, so an account with nothing to review leaves only the anchor. */}
-      <section id={COMPLETION_REVIEW_ID} className={sectionCss}>
+      <Stack as="section" id={COMPLETION_REVIEW_ID}>
         <CompletionReviewSection userId={userId} enrollments={enrollments} />
-      </section>
-      <section className={sectionCss}>
-        <h2 className={headingCss}>{t("header-course-enrollments")}</h2>
+      </Stack>
+      <Stack as="section">
+        <h2 className={sectionHeadingCss}>{t("header-course-enrollments")}</h2>
         <CourseEnrollmentsSection
           enrollments={enrollments}
           userId={userId}
           registrations={registrations}
         />
-      </section>
+      </Stack>
       <OnlyRenderIfPermissions action={{ type: "teach" }} resource={{ type: "global_permissions" }}>
-        <section className={sectionCss}>
-          <h2 className={headingCss}>{t("label-exercise-reset-log")}</h2>
+        <Stack as="section">
+          <h2 className={sectionHeadingCss}>{t("label-exercise-reset-log")}</h2>
           <ExerciseResetLogSection userId={userId} />
-        </section>
+        </Stack>
       </OnlyRenderIfPermissions>
-    </div>
+    </Stack>
   )
 }
 

@@ -15,19 +15,20 @@ import {
   registrationStatusState,
 } from "@/components/credit-registration/creditRegistrationCopy"
 import { registrationStatusPageRoute } from "@/components/credit-registration/creditRegistrationSubject"
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import RegistrationStatusCard from "@/components/credit-registration/RegistrationStatusCard"
-import {
-  cardCss,
-  headingCss,
-  noteCss,
-  sectionCss,
-  sectionsCss,
-} from "@/components/credit-registration/styles"
 import { getMyCreditRegistrationsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { MyCreditRegistration } from "@/generated/api/types.generated"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import type { RegistrationStatusState } from "@/shared-module/components"
-import { QueryResult, RelativeTime } from "@/shared-module/components"
+import {
+  Card,
+  QueryResult,
+  RelativeTime,
+  Stack,
+  sectionHeadingCss,
+  metaCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 const DETAILS_ACTION_KEY = "details"
 
@@ -48,7 +49,7 @@ const RegistrationsNeedingAttention: React.FC = () => {
   const query = useQuery({ ...getMyCreditRegistrationsOptions() })
 
   return (
-    <QueryResult query={query} treatEmptyAsData contentClassName={sectionsCss}>
+    <QueryResult query={query} treatEmptyAsData contentClassName={stackClassName("xl")}>
       {(registrations) => {
         const live = registrations.filter((registration) => !registration.superseded)
         const inState = (state: RegistrationStatusState) =>
@@ -82,12 +83,12 @@ const AttentionSection: React.FC<{
   registrations: MyCreditRegistration[]
 }> = ({ heading, registrations }) =>
   registrations.length === 0 ? null : (
-    <section className={sectionCss}>
-      <h2 className={headingCss}>{heading}</h2>
+    <Stack as="section">
+      <h2 className={sectionHeadingCss}>{heading}</h2>
       {registrations.map((registration) => (
         <AttentionCard key={registration.id} registration={registration} />
       ))}
-    </section>
+    </Stack>
   )
 
 const AttentionCard: React.FC<{ registration: MyCreditRegistration }> = ({ registration }) => {
@@ -108,24 +109,25 @@ const AttentionCard: React.FC<{ registration: MyCreditRegistration }> = ({ regis
   const statusPageRoute = registrationStatusPageRoute(registration)
 
   return (
-    <RegistrationStatusCard
-      className={cardCss}
-      state={state}
-      headline={registrationStatusLabel(t, status)}
-      subject={subject}
-      explanation={<p>{explanation}</p>}
-      primaryAction={
-        statusPageRoute
-          ? { key: DETAILS_ACTION_KEY, label: detailsLabel, href: statusPageRoute }
-          : null
-      }
-      meta={
-        <p className={noteCss}>
-          {t("label-completed")}{" "}
-          <RelativeTime at={registration.completion_date} absoluteTime={TIME_DATE} />
-        </p>
-      }
-    />
+    <Card variant="compact">
+      <RegistrationStatusCard
+        state={state}
+        headline={registrationStatusLabel(t, status)}
+        subject={subject}
+        explanation={<p>{explanation}</p>}
+        primaryAction={
+          statusPageRoute
+            ? { key: DETAILS_ACTION_KEY, label: detailsLabel, href: statusPageRoute }
+            : null
+        }
+        meta={
+          <p className={metaCss}>
+            {t("label-completed")}{" "}
+            <RelativeTime at={registration.completion_date} absoluteTime={TIME_DATE} />
+          </p>
+        }
+      />
+    </Card>
   )
 }
 

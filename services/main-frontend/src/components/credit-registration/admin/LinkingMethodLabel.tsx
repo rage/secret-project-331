@@ -6,10 +6,10 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { StudentNumberVerificationMethod } from "@/generated/api/types.generated"
-import { Tooltip } from "@/shared-module/components"
+import { Tooltip, metaCss, subheadingCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
-import { inlineTooltipTriggerCss, noteCss, subheadingCss } from "../styles"
+import { inlineTooltipTriggerCss } from "../styles"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { verificationMethodLabel } from "./adminCreditRegistrationCopy"
 
@@ -64,7 +64,7 @@ const LinkingMethodLabel: React.FC<{
       <span className={contentCss}>
         <span className={subheadingCss}>{label}</span>
         <span>{t(METHOD_DESCRIPTION_KEYS[method])}</span>
-        {linkedAt && <span className={noteCss}>{formatZonedTimestamp(new Date(linkedAt))}</span>}
+        {linkedAt && <span className={metaCss}>{formatZonedTimestamp(new Date(linkedAt))}</span>}
       </span>
     </Tooltip>
   )

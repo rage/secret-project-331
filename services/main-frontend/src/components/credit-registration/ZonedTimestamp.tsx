@@ -3,9 +3,9 @@
 import { css } from "@emotion/css"
 import { Trans } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import { timeZoneOffsetString } from "@/shared-module/common/utils/time"
+import { EmptyValue } from "@/shared-module/components"
 import { formatTimestamp } from "@/shared-module/components/lib/utils/relativeTimeFormat"
 
 // `formatTimestamp` is `YYYY-MM-DD HH:MM:SS`.
@@ -91,7 +91,7 @@ export const ZonedTimeRange: React.FC<{ from: string; to: string }> = ({ from, t
 /** A `<time>` showing an absolute timestamp with its zone; a muted mark when there is none. */
 export const ZonedTimestamp: React.FC<{ at: string | null | undefined }> = ({ at }) => {
   if (!at) {
-    return <AbsentValue />
+    return <EmptyValue />
   }
   return (
     <time className={nowrapCss} dateTime={at}>

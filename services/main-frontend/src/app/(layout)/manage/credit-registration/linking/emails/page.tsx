@@ -18,17 +18,11 @@ import {
   CREDIT_REGISTRATION_NS,
   QUIET_REFRESH,
 } from "@/components/credit-registration/constants"
-import {
-  controlsCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCss,
-} from "@/components/credit-registration/styles"
+import { controlsCss } from "@/components/credit-registration/styles"
 import type { LinkingEmailListStatus } from "@/generated/api/types.generated"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import {
+  Card,
   Button,
   EmptyState,
   Pagination,
@@ -36,6 +30,8 @@ import {
   TextField,
   ToggleButtonGroup,
   ToggleButtonGroupButton,
+  metaCss,
+  stackClassName,
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 50
@@ -126,10 +122,7 @@ const LinkingEmailsPage: React.FC = () => {
   const emailsQuery = useAccountLinkingEmails(query)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-tab-linking-emails")}</h2>
-      </div>
+    <Card title={t("credit-registration-tab-linking-emails")}>
       <form
         className={controlsCss}
         onSubmit={handleSubmit((fields) => applyParams({ [PARAM_ADDRESS]: fields.address.trim() }))}
@@ -145,7 +138,7 @@ const LinkingEmailsPage: React.FC = () => {
         </div>
       </form>
       <div className={statusFilterCss}>
-        <span id={statusLabelId} className={noteCss}>
+        <span id={statusLabelId} className={metaCss}>
           {t("credit-registration-admin-linking-email-status")}
         </span>
         <ToggleButtonGroup
@@ -162,7 +155,7 @@ const LinkingEmailsPage: React.FC = () => {
           ))}
         </ToggleButtonGroup>
         {searchedAddress !== undefined && (
-          <span className={noteCss}>
+          <span className={metaCss}>
             {t("credit-registration-admin-linking-email-search-all-statuses")}
           </span>
         )}
@@ -170,13 +163,13 @@ const LinkingEmailsPage: React.FC = () => {
       <QueryResult
         query={emailsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={sectionCss}
+        contentClassName={stackClassName()}
       >
         {(page) => (
           <>
             {/* `Pagination` repeats this total from 2 pages on. */}
             {page.total_pages < 2 && page.total_count > 0 && (
-              <p className={noteCss}>
+              <p className={metaCss}>
                 {t("credit-registration-admin-linking-email-count", { count: page.total_count })}
               </p>
             )}
@@ -208,7 +201,7 @@ const LinkingEmailsPage: React.FC = () => {
           </>
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 

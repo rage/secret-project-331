@@ -4,8 +4,8 @@ import type {
   ChapterLockPreview,
   ChapterProgress,
 } from "@/generated/course-material-api/types.generated"
+import { formatPercent } from "@/shared-module/components"
 import { formatPoints } from "@/utils/completionThresholds"
-import { formatPercent } from "@/utils/percent"
 
 /** The formatted figures both opening descriptions use, from the gating chapter's standing. */
 function openingValues(gating: ChapterProgress, locale: string | undefined) {

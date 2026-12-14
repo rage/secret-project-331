@@ -14,11 +14,10 @@ import {
 import { adminResendAccountLinkingEmail } from "@/generated/api/sdk.generated"
 import type { AdminResendAccountLinkingEmailResult } from "@/generated/api/types.generated"
 import type { DialogAction } from "@/shared-module/components"
-import { Checkbox, Dialog } from "@/shared-module/components"
+import { Checkbox, Dialog, metaCss, proseCss, Stack } from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, CREDIT_REGISTRATION_NS } from "../constants"
 import { RESEND_QUEUED } from "../resendOutcome"
-import { dialogFormCss, noteCss, proseCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { sendStatusLabel } from "./adminCreditRegistrationCopy"
@@ -114,7 +113,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       title={t("button-text-resend-linking-email")}
       actions={actions}
     >
-      <div className={dialogFormCss}>
+      <Stack>
         {result && (
           <ResendOutcomeNotice result={result}>
             {result.linking_emails.map((mail) => (
@@ -128,14 +127,14 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
             ))}
           </ResendOutcomeNotice>
         )}
-        <form className={dialogFormCss} onSubmit={submit}>
+        <Stack as="form" onSubmit={submit}>
           <p className={proseCss}>
             {t("credit-registration-admin-resend-dialog-target", {
               studentNumber,
               course: courseName,
             })}
           </p>
-          <p className={noteCss}>{t("credit-registration-admin-resend-registry-addresses-only")}</p>
+          <p className={metaCss}>{t("credit-registration-admin-resend-registry-addresses-only")}</p>
           <Checkbox
             name="override_rate_caps"
             control={control}
@@ -148,8 +147,8 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
             description={t("credit-registration-admin-resend-reason-description")}
             isRequired={override}
           />
-        </form>
-      </div>
+        </Stack>
+      </Stack>
     </Dialog>
   )
 }

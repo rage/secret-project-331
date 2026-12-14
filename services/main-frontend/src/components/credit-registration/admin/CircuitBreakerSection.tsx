@@ -6,7 +6,15 @@ import { useTranslation } from "react-i18next"
 
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
-import { Badge, QueryResult, Table } from "@/shared-module/components"
+import {
+  Card,
+  Badge,
+  QueryResult,
+  Table,
+  Stack,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import {
   ALIGN_END,
@@ -16,14 +24,6 @@ import {
   TABLE_STACK,
   TONE,
 } from "../constants"
-import {
-  headingCss,
-  noteCss,
-  proseCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-} from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useCreditRegistrationPhases } from "./adminCreditRegistrationHooks"
 import { breakerNextAttemptAt, breakerStatusLabel, breakerTargetLabel } from "./breakerStatus"
@@ -34,11 +34,8 @@ const CircuitBreakerSection: React.FC = () => {
   const phasesQuery = useCreditRegistrationPhases()
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-circuit-breakers")}</h2>
-      </div>
-      <p className={cx(noteCss, proseCss)}>
+    <Card title={t("credit-registration-heading-circuit-breakers")}>
+      <p className={cx(metaCss, proseCss)}>
         {t("credit-registration-admin-circuit-breakers-note")}
       </p>
       <QueryResult query={phasesQuery} refreshIndicator={QUIET_REFRESH}>
@@ -67,7 +64,7 @@ const CircuitBreakerSection: React.FC = () => {
                 cell: (row) => {
                   const { status } = row
                   return (
-                    <span className={stackedCellCss}>
+                    <Stack as="span" gap="none">
                       {status === "closed" ? (
                         <span>{breakerStatusLabel(t, status)}</span>
                       ) : (
@@ -78,12 +75,12 @@ const CircuitBreakerSection: React.FC = () => {
                       {status === "open" &&
                         row.open_for_secs !== null &&
                         row.open_for_secs !== undefined && (
-                          <span className={noteCss}>
+                          <span className={metaCss}>
                             {t("credit-registration-admin-breaker-next-attempt-note")}{" "}
                             <ScheduledTime at={breakerNextAttemptAt(row.open_for_secs)} />
                           </span>
                         )}
-                    </span>
+                    </Stack>
                   )
                 },
               },
@@ -106,11 +103,11 @@ const CircuitBreakerSection: React.FC = () => {
                 grow: true,
                 minWidth: "12rem",
                 cell: (row) => (
-                  <span className={stackedCellCss}>
+                  <Stack as="span" gap="none">
                     {row.endpoints.map((endpoint) => (
                       <span key={endpoint}>{suotarEndpointLabel(t, endpoint)}</span>
                     ))}
-                  </span>
+                  </Stack>
                 ),
               },
               {
@@ -123,7 +120,7 @@ const CircuitBreakerSection: React.FC = () => {
           />
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 

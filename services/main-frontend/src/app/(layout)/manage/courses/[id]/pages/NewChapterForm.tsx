@@ -17,8 +17,14 @@ import type {
 } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { dateToDateTimeLocalString } from "@/shared-module/common/utils/time"
-import { Checkbox, DateTimeLocalField, NumberField, TextField } from "@/shared-module/components"
-import { formatPercent, PERCENT_UNIT } from "@/utils/percent"
+import {
+  Checkbox,
+  DateTimeLocalField,
+  NumberField,
+  TextField,
+  formatPercent,
+  PERCENT_UNIT,
+} from "@/shared-module/components"
 import { CHAPTER_OVERRIDE_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
 
 import { settingsOfPolicy } from "./moduleCompletionSettings"

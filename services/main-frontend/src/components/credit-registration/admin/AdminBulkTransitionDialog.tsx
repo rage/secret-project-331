@@ -7,11 +7,10 @@ import { useTranslation } from "react-i18next"
 
 import { adminBulkTransitionCreditRegistrations } from "@/generated/api/sdk.generated"
 import type { AdminBulkTransitionResult } from "@/generated/api/types.generated"
-import { Checkbox, Infobox, Select } from "@/shared-module/components"
+import { Checkbox, Infobox, Select, metaCss, proseCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, TONE } from "../constants"
 import { refusalSentence } from "../resubmissionRefusal"
-import { noteCss, proseCss } from "../styles"
 import { AdminActionDialog } from "./AdminActionDialog"
 import { useInvalidateAttentionItems } from "./adminCreditRegistrationHooks"
 import { AUDIT_ACTION } from "./auditActions"
@@ -99,7 +98,7 @@ const BulkActionNotes: React.FC<{
     <>
       <p className={proseCss}>{t(ACTION_DESCRIPTION_KEYS[action])}</p>
       {(action === READY_TO_SUBMIT || action === CANCELLED) && uncertainCount > 0 && (
-        <p className={noteCss}>
+        <p className={metaCss}>
           {t("credit-registration-admin-bulk-uncertain-note", { count: uncertainCount })}
         </p>
       )}
@@ -211,7 +210,7 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({ selectedRows, onApplied })
               }
             })}
           />
-          <p className={noteCss}>{selectionSummary(t, groups).join(", ")}</p>
+          <p className={metaCss}>{selectionSummary(t, groups).join(", ")}</p>
           <BulkActionNotes control={control} selectedRows={selectedRows} />
           <ReasonField control={control} auditAction={AUDIT_ACTION.TRANSITION_ITEM} />
         </>

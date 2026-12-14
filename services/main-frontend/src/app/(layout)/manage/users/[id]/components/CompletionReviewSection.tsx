@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { headingCss } from "@/components/credit-registration/styles"
 import { getUserSuspectedCheatersOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CourseEnrollmentInfo,
@@ -15,7 +14,14 @@ import type {
 import { baseTheme } from "@/shared-module/common/styles"
 import { manageCourseOtherCheatersSuspectedRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { Badge, Meter, QueryResult, SENTENCE_SEPARATOR, Link } from "@/shared-module/components"
+import {
+  Badge,
+  Meter,
+  QueryResult,
+  SENTENCE_SEPARATOR,
+  Link,
+  sectionHeadingCss,
+} from "@/shared-module/components"
 
 import { ratioPercent, toHours } from "../lib/durations"
 
@@ -134,7 +140,7 @@ const CompletionReviewSection: React.FC<CompletionReviewSectionProps> = ({
         }
         return (
           <>
-            <h2 className={headingCss}>{t("completion-review")}</h2>
+            <h2 className={sectionHeadingCss}>{t("completion-review")}</h2>
             <p className={explanationCss}>{t("completion-review-explanation")}</p>
             {records.map((record) => {
               const durationSeconds = record.total_duration_seconds ?? 0

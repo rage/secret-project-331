@@ -7,11 +7,11 @@ import { useTranslation } from "react-i18next"
 import { getCourseCreditRegistrationModuleConfigsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseModuleCreditRegistrationConfig } from "@/generated/api/types.generated"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
+import { metaCss, proseCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "./constants"
 import { hasOnlyDefaultModule } from "./creditRegistrationCopy"
 import { registersCredits } from "./registersCredits"
-import { noteCss, proseCss } from "./styles"
 
 interface Props {
   courseId: string
@@ -57,7 +57,7 @@ const CreditRegistrationSetupNote: React.FC<Props> = ({ courseId }) => {
   return (
     <div className={proseCss}>
       {enabled.map((config) => (
-        <p key={config.course_module_id} className={noteCss}>
+        <p key={config.course_module_id} className={metaCss}>
           {isCourseWide
             ? t("credit-registration-set-up-for-course")
             : t("credit-registration-set-up-for-module", { module: moduleName(config) })}{" "}

@@ -5,9 +5,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CreditRegistrationNote } from "@/generated/api/types.generated"
+import { Stack, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
-import { noteCss, stackedCellCss } from "../styles"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { actorName } from "./actorName"
 
@@ -24,9 +24,9 @@ const RegistrationNoteLines: React.FC<{ notes: CreditRegistrationNote[] }> = ({ 
     return null
   }
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {notes.map((note) => (
-        <span key={note.id} className={noteCss}>
+        <span key={note.id} className={metaCss}>
           {t("credit-registration-admin-note-by", {
             name: actorName(t, {
               firstName: note.written_by_first_name,
@@ -38,7 +38,7 @@ const RegistrationNoteLines: React.FC<{ notes: CreditRegistrationNote[] }> = ({ 
           <span className={noteTextCss}>{note.note}</span>
         </span>
       ))}
-    </span>
+    </Stack>
   )
 }
 

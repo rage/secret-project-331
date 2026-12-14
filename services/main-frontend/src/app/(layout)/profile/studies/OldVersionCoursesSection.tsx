@@ -1,26 +1,29 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { headingCss, sectionCss } from "@/components/credit-registration/styles"
 import { getMyOldVersionProgressOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   MoocFiCourseProgress,
   MoocFiMaterialLink,
   TmcMoocFiCourseProgress,
 } from "@/generated/api/types.generated"
-import { Badge, ErrorNotice, Infobox, Link, TONE } from "@/shared-module/components"
+import {
+  Card,
+  Badge,
+  ErrorNotice,
+  Infobox,
+  Link,
+  TONE,
+  Stack,
+  sectionHeadingCss,
+} from "@/shared-module/components"
 import { formatPoints } from "@/utils/completionThresholds"
 
-import {
-  studiesCardBodyCss,
-  studiesCardCompletedHeaderCss,
-  studiesCardCss,
-  studiesCardHeaderCss,
-} from "./cardSurface"
+import { completedCardHeaderCss } from "./cardSurface"
 import { sameLanguage } from "./language"
 import { FIGURE_WIDTH, ModuleDimension, ModuleFigure } from "./ModuleFigures"
 
@@ -87,8 +90,8 @@ const OldVersionCoursesSection: React.FC = () => {
   }
 
   return (
-    <section className={sectionCss} aria-label={t("heading-courses-on-old-version")}>
-      <h2 className={headingCss}>{t("heading-courses-on-old-version")}</h2>
+    <Stack as="section" aria-label={t("heading-courses-on-old-version")}>
+      <h2 className={sectionHeadingCss}>{t("heading-courses-on-old-version")}</h2>
       {hasCourses ? (
         <>
           {hasFailedUpstream ? (
@@ -113,7 +116,7 @@ const OldVersionCoursesSection: React.FC = () => {
           headingLevel={3}
         />
       )}
-    </section>
+    </Stack>
   )
 }
 
@@ -125,15 +128,19 @@ const CourseCard: React.FC<{
 }> = ({ name, url, completed, children }) => {
   const { t } = useTranslation()
   return (
-    <article className={studiesCardCss}>
-      <header className={cx(studiesCardHeaderCss, completed && studiesCardCompletedHeaderCss)}>
+    <Card
+      as="article"
+      variant="emphasized"
+      headerClassName={completed ? completedCardHeaderCss : undefined}
+      header={
         <div className={titleRowCss}>
           <h3 className={courseTitleCss}>{url ? <Link href={url}>{name}</Link> : name}</h3>
           {completed ? <Badge tone={TONE.SUCCESS}>{t("label-completed")}</Badge> : null}
         </div>
-      </header>
-      {children ? <div className={studiesCardBodyCss}>{children}</div> : null}
-    </article>
+      }
+    >
+      {children}
+    </Card>
   )
 }
 

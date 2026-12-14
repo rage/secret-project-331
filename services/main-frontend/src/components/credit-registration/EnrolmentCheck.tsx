@@ -6,7 +6,7 @@ import { Trans, useTranslation } from "react-i18next"
 import type { MyCreditRegistration, MyEnrolmentRoute } from "@/generated/api/types.generated"
 import useTime from "@/hooks/course-material/useTime"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { Infobox } from "@/shared-module/components"
+import { Infobox, Stack } from "@/shared-module/components"
 import { formatIsoDate } from "@/shared-module/components/lib/utils/relativeTimeFormat"
 
 import {
@@ -19,7 +19,7 @@ import {
 import { registrationErrorHelp } from "./creditRegistrationCopy"
 import { SisuCourseCode } from "./SisuCourseCode"
 import { type SupportMailCourse, unseenEnrolmentSupportMail } from "./studentSupportMail"
-import { bandCss, stepsCss, subsectionCss } from "./styles"
+import { stepsCss } from "./styles"
 import SupportMailLink from "./SupportMailLink"
 import { enrolmentCheckOpening } from "./trackerView"
 
@@ -68,9 +68,9 @@ export const EnrolmentCheck: React.FC<EnrolmentCheckProps> = ({
   const supportMail = unseenEnrolmentSupportMail(t, registration, course, dateToString(confirmedAt))
 
   return (
-    <section className={bandCss}>
+    <Stack as="section" gap="lg">
       <Infobox tone={TONE.WARNING} heading={t("credit-registration-enrolment-check-heading")}>
-        <div className={subsectionCss}>
+        <Stack gap="sm">
           <p>
             {opening.kind === "registry-verdict"
               ? registrationErrorHelp(t, opening.errorCode)
@@ -109,8 +109,8 @@ export const EnrolmentCheck: React.FC<EnrolmentCheckProps> = ({
             subject={supportMail.subject}
             bodyLines={supportMail.bodyLines}
           />
-        </div>
+        </Stack>
       </Infobox>
-    </section>
+    </Stack>
   )
 }

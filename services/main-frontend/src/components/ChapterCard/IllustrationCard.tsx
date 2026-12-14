@@ -9,7 +9,7 @@ import { cardMaxWidth } from "@/shared-module/common/styles/constants"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { dateToString } from "@/shared-module/common/utils/time"
 
-import type { CardExtraProps } from "."
+import type { ChapterCardExtraProps } from "."
 import CardTopOverlay from "./CardTopOverlay"
 import ChapterCardHeading, { chapterCardFrameCss, hoverFilterCss } from "./ChapterCardHeading"
 
@@ -75,9 +75,9 @@ const chapterTitleCss = css`
   -webkit-box-orient: vertical;
 `
 
-export type CardProps = React.HTMLAttributes<HTMLDivElement> & CardExtraProps
+export type ChapterCardProps = React.HTMLAttributes<HTMLDivElement> & ChapterCardExtraProps
 
-const IllustrationCard: React.FC<React.PropsWithChildren<CardProps>> = ({
+const IllustrationCard: React.FC<React.PropsWithChildren<ChapterCardProps>> = ({
   title,
   chapterNumber,
   bg,

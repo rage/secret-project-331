@@ -6,7 +6,6 @@ import { useParams } from "next/navigation"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   deleteEmailTemplateMutation as deleteEmailTemplateMutationOptions,
   getCourseInstanceEmailTemplatesOptions,
@@ -14,7 +13,7 @@ import {
 import { createCourseInstanceEmailTemplate } from "@/generated/api/sdk.generated"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, Dialog, QueryResult } from "@/shared-module/components"
+import { Button, Dialog, QueryResult, pageTitleCss } from "@/shared-module/components"
 
 import { useCourseInstancePageTitle } from "../useCourseInstancePageTitle"
 import NewEmailTemplateForm from "./NewEmailTemplateForm"

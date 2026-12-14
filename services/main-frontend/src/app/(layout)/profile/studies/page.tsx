@@ -6,16 +6,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import StudentNumberCard from "@/components/credit-registration/StudentNumberCard"
-import {
-  emptyStateCss,
-  headingCss,
-  narrowPageCss,
-  noteCss,
-  pageTitleCss,
-  sectionCss,
-  sectionsCss,
-} from "@/components/credit-registration/styles"
+import { emptyStateCss } from "@/components/credit-registration/styles"
 import { useIsInCreditRegistrationPipeline } from "@/components/credit-registration/useIsInCreditRegistrationPipeline"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import {
   getMyCreditRegistrationsOptions,
   getMyStudiesOptions,
@@ -24,7 +17,16 @@ import type { MyCreditRegistration, MyStudiesCourse } from "@/generated/api/type
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { EmptyState, Link, QueryResult } from "@/shared-module/components"
+import {
+  EmptyState,
+  Link,
+  QueryResult,
+  Stack,
+  sectionHeadingCss,
+  metaCss,
+  pageTitleCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 import { FIND_MORE_COURSES_URL } from "../constants"
 import CertificatesSection from "./CertificatesSection"
@@ -94,7 +96,7 @@ const StudiesPage: React.FC = () => {
     <div className={narrowPageCss}>
       <h1 className={pageTitleCss}>{t("heading-my-studies")}</h1>
 
-      <QueryResult query={myStudiesQuery} contentClassName={sectionsCss}>
+      <QueryResult query={myStudiesQuery} contentClassName={stackClassName("xl")}>
         {(myStudies) => {
           if (myStudies.courses.length === 0) {
             return (
@@ -133,8 +135,8 @@ const StudiesPage: React.FC = () => {
 
           const courseSection = (heading: string, courses: MyStudiesCourse[]) =>
             courses.length === 0 ? null : (
-              <section className={sectionCss} aria-label={heading}>
-                {groupsAreDistinguished ? <h2 className={headingCss}>{heading}</h2> : null}
+              <Stack as="section" aria-label={heading}>
+                {groupsAreDistinguished ? <h2 className={sectionHeadingCss}>{heading}</h2> : null}
                 <div className={courseListCss}>
                   {courses.map((course) => (
                     <StudiesCourseCard
@@ -144,7 +146,7 @@ const StudiesPage: React.FC = () => {
                     />
                   ))}
                 </div>
-              </section>
+              </Stack>
             )
 
           return (
@@ -170,7 +172,7 @@ const StudiesPage: React.FC = () => {
       {/* Outside the QueryResult, so its request starts with the page's and never waits on it. */}
       <OldVersionCoursesSection />
       {(myStudiesQuery.data?.courses.length ?? 0) > 0 ? (
-        <p className={noteCss}>
+        <p className={metaCss}>
           <Link href={FIND_MORE_COURSES_URL}>{t("link-text-find-more-courses")}</Link>
         </p>
       ) : null}

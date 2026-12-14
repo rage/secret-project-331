@@ -21,9 +21,8 @@ import type {
 } from "@/generated/api/types.generated"
 import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { ABSENT_LABEL, Table } from "@/shared-module/components"
+import { Table, formatPercent, EmptyValue } from "@/shared-module/components"
 import type { Block } from "@/types/courseMaterialBlock"
-import { formatPercent } from "@/utils/percent"
 
 import BeforeAfterTabs from "./BeforeAfterTabs"
 import BlockChanges from "./BlockChanges"
@@ -193,7 +192,11 @@ const BlocksChange: React.FC<{ change: FieldChange; label: string }> = ({ change
   const isEdit = beforeBlocks.length > 0 && afterBlocks.length > 0
   const column = (blocks: Block<unknown>[], side: DiffSide) => {
     if (blocks.length === 0) {
-      return <p>{ABSENT_LABEL}</p>
+      return (
+        <p>
+          <EmptyValue />
+        </p>
+      )
     }
     return isEdit ? (
       <BlockChanges
@@ -267,9 +270,9 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
         })
       : t("agent-exercise-field-label", { exercise: exerciseName, field })
   }
-  const valueText = (value: FieldValue | null | undefined): string => {
+  const valueText = (value: FieldValue | null | undefined): React.ReactNode => {
     if (!value) {
-      return ABSENT_LABEL
+      return <EmptyValue />
     }
     switch (value.type) {
       case "text":
@@ -283,7 +286,7 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
       case "reference":
         return entityName(value.value)
       case "text_list":
-        return value.value.length > 0 ? value.value.join(", ") : ABSENT_LABEL
+        return value.value.length > 0 ? value.value.join(", ") : <EmptyValue />
       case "completion_policy":
         return completionPolicyText(value.value, t, (percentage) =>
           formatPercent(percentage, i18n.language),
@@ -297,7 +300,7 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
       case "chapter_unlock_rule":
         return chapterUnlockRuleText(value.value, t)
       case "blocks":
-        return ABSENT_LABEL
+        return <EmptyValue />
       case "review_config":
         return value.value === "course_default"
           ? t("agent-review-config-course-default")

@@ -1509,7 +1509,6 @@
   "credit-registration-unlinked-emails-failed_other": "Liitosviestin lähetys epäonnistui {{count}} henkilön kohdalla. Tuelle on kerrottu.",
   "credit-registration-unlinked-enrolled-explanation_one": "{{count}} kurssille ilmoittautunut opiskelija ei ole vielä liittänyt opiskelijanumeroa. Hänen suorituksiaan ei voi kirjata ennen sitä.",
   "credit-registration-unlinked-enrolled-explanation_other": "{{count}} kurssille ilmoittautunutta opiskelijaa ei ole vielä liittänyt opiskelijanumeroa. Heidän suorituksiaan ei voi kirjata ennen sitä.",
-  "credit-registration-value-none": "Ei mitään",
   "credit-registration-view-everyone": "Mikä tahansa tila",
   "credit-registration-view-in-progress": "Käsittelyssä",
   "credit-registration-view-needs-attention": "Vaatii huomiota",

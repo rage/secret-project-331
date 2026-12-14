@@ -16,12 +16,8 @@ import {
   registrationStatusLabel,
   registrationStatusState,
 } from "@/components/credit-registration/creditRegistrationCopy"
-import {
-  noteCss,
-  rowCss,
-  spacedRowCss,
-  statusTriggerCss,
-} from "@/components/credit-registration/styles"
+import { RegistrationStatusBadge } from "@/components/credit-registration/registrationStatus/RegistrationStatusBadge"
+import { statusTriggerCss } from "@/components/credit-registration/styles"
 import type {
   MyCreditRegistration,
   MyStudiesCompletion,
@@ -34,21 +30,18 @@ import {
   navigateToCourseRoute,
 } from "@/shared-module/common/utils/routes"
 import {
+  Card,
+  DividedList,
   LIST_SEPARATOR,
   Link,
-  RegistrationStatusBadge,
   RelativeTime,
   SENTENCE_SEPARATOR,
+  Row,
+  metaCss,
 } from "@/shared-module/components"
 import { formatPoints, meetsCompletionRequirements } from "@/utils/completionThresholds"
 
-import {
-  studiesCardBodyCss,
-  studiesCardCompletedHeaderCss,
-  studiesCardCss,
-  studiesCardHeaderCss,
-  studiesCardListCss,
-} from "./cardSurface"
+import { cardListCss, completedCardHeaderCss } from "./cardSurface"
 import {
   everyModulePassed,
   remainingRequirements,
@@ -141,7 +134,7 @@ const dimensionsCss = css`
 `
 
 const perChapterStatusCss = cx(
-  noteCss,
+  metaCss,
   css`
     display: grid;
     gap: var(--space-1);
@@ -236,57 +229,59 @@ const StudiesCourseCard: React.FC<StudiesCourseCardProps> = ({
   ].filter((fact): fact is string => fact !== null)
 
   return (
-    <article className={studiesCardCss} data-testid="profile-course-card">
-      <header
-        className={cx(studiesCardHeaderCss, courseIsComplete && studiesCardCompletedHeaderCss)}
-      >
-        <div className={spacedRowCss}>
-          <h3 className={courseTitleCss}>{course.course_name}</h3>
-          <Link
-            href={navigateToCourseRoute(course.organization_slug, course.course_slug)}
-            className={goToCourseLinkCss}
-            styledAsButton
-            variant="tertiary"
-            size="small"
-            aria-label={t("go-to-course-named", { name: course.course_name })}
-          >
-            {t("go-to-course")}
-          </Link>
-        </div>
-        {headerFacts.length > 0 ? (
-          <p className={cx(noteCss, courseIsComplete && completedFactsCss)}>
-            {headerFacts.join(LIST_SEPARATOR)}
-          </p>
-        ) : null}
-        {/* "Kept for its completions" is only true once there are some. */}
-        {course.is_current || !hasAnyCompletion ? null : (
-          <p className={noteCss}>{t("note-course-different-language-version")}</p>
-        )}
-      </header>
-
+    <Card
+      as="article"
+      variant="emphasized"
+      data-testid="profile-course-card"
+      headerClassName={courseIsComplete ? completedCardHeaderCss : undefined}
+      header={
+        <>
+          <Row justify="between">
+            <h3 className={courseTitleCss}>{course.course_name}</h3>
+            <Link
+              href={navigateToCourseRoute(course.organization_slug, course.course_slug)}
+              className={goToCourseLinkCss}
+              styledAsButton
+              variant="tertiary"
+              size="small"
+              aria-label={t("go-to-course-named", { name: course.course_name })}
+            >
+              {t("go-to-course")}
+            </Link>
+          </Row>
+          {headerFacts.length > 0 ? (
+            <p className={cx(metaCss, courseIsComplete && completedFactsCss)}>
+              {headerFacts.join(LIST_SEPARATOR)}
+            </p>
+          ) : null}
+          {/* "Kept for its completions" is only true once there are some. */}
+          {course.is_current || !hasAnyCompletion ? null : (
+            <p className={metaCss}>{t("note-course-different-language-version")}</p>
+          )}
+        </>
+      }
+    >
       {modules.length > 0 ? (
-        <div className={studiesCardBodyCss}>
-          <ul className={studiesCardListCss}>
-            {modules.map((module) => (
-              <ModuleRow
-                key={module.course_module_id}
-                course={course}
-                module={module}
-                // The default module is the course itself, so it is named after it. A lone
-                // module's name would only repeat the course heading, but among several every
-                // row needs one: position is a divider line on a phone and carries nothing.
-                nameLabel={hasSeveralModules ? (module.name ?? course.course_name) : null}
-                isCourseItself={module.name === null}
-                registration={registrationByCourseModuleId.get(module.course_module_id) ?? null}
-                examPassed={course.exam_passed ?? null}
-                explainTeacherGrading={!teacherGradesWholeCourse}
-                showEcts={!ectsSaidForWholeCourse}
-              />
-            ))}
-          </ul>
-        </div>
+        <DividedList className={cardListCss}>
+          {modules.map((module) => (
+            <ModuleRow
+              key={module.course_module_id}
+              course={course}
+              module={module}
+              // The default module is the course itself, so it is named after it. A lone
+              // module's name would only repeat the course heading, but among several every
+              // row needs one: position is a divider line on a phone and carries nothing.
+              nameLabel={hasSeveralModules ? (module.name ?? course.course_name) : null}
+              isCourseItself={module.name === null}
+              registration={registrationByCourseModuleId.get(module.course_module_id) ?? null}
+              examPassed={course.exam_passed ?? null}
+              explainTeacherGrading={!teacherGradesWholeCourse}
+              showEcts={!ectsSaidForWholeCourse}
+            />
+          ))}
+        </DividedList>
       ) : null}
-    </article>
+    </Card>
   )
 }
 
@@ -347,7 +342,7 @@ const ModuleRow: React.FC<{
     <li className={moduleRowCss}>
       <div className={moduleHeaderCss}>
         {nameLabel !== null ? <h4 className={moduleNameCss}>{nameLabel}</h4> : null}
-        <div className={rowCss}>
+        <Row>
           <ModuleStatus
             module={module}
             isCourseItself={isCourseItself}
@@ -370,10 +365,10 @@ const ModuleRow: React.FC<{
               </span>
             </Link>
           ) : null}
-        </div>
+        </Row>
       </div>
 
-      {factsLine ? <p className={noteCss}>{factsLine}</p> : null}
+      {factsLine ? <p className={metaCss}>{factsLine}</p> : null}
 
       {completion ? null : (
         <ModuleProgress
@@ -415,16 +410,16 @@ const ModuleStatus: React.FC<{
 
   if (!completesAutomatically(module)) {
     if (explainTeacherGrading && isGradedByTeacher(module)) {
-      return <span className={noteCss}>{t("note-graded-by-your-teacher")}</span>
+      return <span className={metaCss}>{t("note-graded-by-your-teacher")}</span>
     }
-    return rowWouldBeBare ? <span className={noteCss}>{t("module-not-completed-yet")}</span> : null
+    return rowWouldBeBare ? <span className={metaCss}>{t("module-not-completed-yet")}</span> : null
   }
 
   if (meetsCompletionRequirements(module)) {
     return module.completion_method === "by_exam" ? (
       <span className={achievedCss}>{t("label-ready-to-take-the-exam")}</span>
     ) : (
-      <span className={noteCss}>{t("label-completion-being-processed")}</span>
+      <span className={metaCss}>{t("label-completion-being-processed")}</span>
     )
   }
 
@@ -445,7 +440,7 @@ const ModuleStatus: React.FC<{
 
   const requirements = remainingRequirementsList(t, i18n.language, remaining)
   return (
-    <span className={noteCss}>
+    <span className={metaCss}>
       {module.completion_method === "by_exam"
         ? t("x-to-take-the-exam", { requirements })
         : isCourseItself

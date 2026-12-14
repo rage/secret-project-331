@@ -18,9 +18,8 @@ import {
   TONE,
 } from "@/components/credit-registration/constants"
 import InlineParts from "@/components/credit-registration/InlineParts"
-import { codeValueCss, noteCss, stackedCellCss } from "@/components/credit-registration/styles"
 import type { AdminCreditRegistrationRow } from "@/generated/api/types.generated"
-import { Badge } from "@/shared-module/components"
+import { Badge, Stack, codeValueCss, metaCss } from "@/shared-module/components"
 
 const ATTENTION_ICON_SIZE = 14
 
@@ -53,7 +52,7 @@ export const RegistrationStatusCell: React.FC<{ row: AdminCreditRegistrationRow 
   const isAttention = !row.superseded && (needsAttention || ATTENTION_STEPS.has(row.timeline_step))
   const reason = needsAttention ? row.attention_reasons[0] : undefined
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span className={cx(stepCss, attentionLineCss)}>
         {isAttention && (
           <ExclamationTriangle
@@ -65,7 +64,7 @@ export const RegistrationStatusCell: React.FC<{ row: AdminCreditRegistrationRow 
         {timelineStepLabel(t, row.timeline_step)}
       </span>
       <InlineParts
-        className={noteCss}
+        className={metaCss}
         parts={[
           reason && attentionReasonLabel(t, reason),
           row.attention_standing === "running_late" && t("credit-registration-admin-running-late"),
@@ -76,7 +75,7 @@ export const RegistrationStatusCell: React.FC<{ row: AdminCreditRegistrationRow 
           ),
         ]}
       />
-    </span>
+    </Stack>
   )
 }
 
@@ -87,7 +86,7 @@ export const RegistrationStudentNumberCell: React.FC<{ row: AdminCreditRegistrat
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const number = row.verified_student_number ?? row.student_number
   if (!number) {
-    return <span className={noteCss}>{t("credit-registration-admin-not-linked")}</span>
+    return <span className={metaCss}>{t("credit-registration-admin-not-linked")}</span>
   }
   return (
     <span className={numberLineCss}>

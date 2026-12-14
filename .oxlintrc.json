@@ -640,7 +640,11 @@
                 "tag",
                 "themeMode",
                 "status",
-                "name"
+                "name",
+                "as",
+                "gap",
+                "justify",
+                "bodyLayout"
               ]
             },
             "words": {
@@ -698,6 +702,7 @@
                 "resetField",
                 "watch",
                 "useMediaQuery",
+                "stackClassName",
                 "log",
                 "groupCollapsed",
                 "error",

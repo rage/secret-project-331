@@ -3,10 +3,10 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { PermissionPage } from "@/components/PermissionPage"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
+import { pageTitleCss } from "@/shared-module/components"
 
 const GlobalPermissions: React.FC = () => {
   const { t } = useTranslation()

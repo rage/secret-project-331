@@ -4,7 +4,6 @@ import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import CreditRegistrationExportLink from "@/components/credit-registration/CreditRegistrationExportLink"
-import { cardCss, noteCss, rowCss, sectionCss } from "@/components/credit-registration/styles"
 import {
   useCanViewCreditRegistrations,
   useCourseHasStudyRegistryModules,
@@ -23,7 +22,7 @@ import type {
 } from "@/generated/api/types.generated"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
-import { Button, Link } from "@/shared-module/components"
+import { Button, Link, Stack, Row, Card, metaCss } from "@/shared-module/components"
 import { courseInstanceCompletionsCsvHref } from "@/utils/exportDownloadUrls"
 
 import CompletionRegistrationPreview from "../../../../course-instances/[id]/CompletionRegistrationPreview"
@@ -127,8 +126,8 @@ const CompletionsActions: React.FC<Props> = ({ courseId, courseInstanceId }) => 
   }
 
   return (
-    <div className={sectionCss}>
-      <div className={rowCss}>
+    <Stack>
+      <Row>
         {courseInstanceId && (
           <Link
             href={courseInstanceCompletionsCsvHref(courseInstanceId)}
@@ -151,14 +150,14 @@ const CompletionsActions: React.FC<Props> = ({ courseId, courseInstanceId }) => 
             {t("manually-add-completions")}
           </Button>
         )}
-      </div>
-      <p className={noteCss}>
+      </Row>
+      <p className={metaCss}>
         {courseInstanceId
           ? t("completions-export-contents")
           : t("completions-export-needs-an-instance")}
       </p>
       {isFormOpen && courseInstanceId && (
-        <div className={cardCss}>
+        <Card variant="compact">
           <AddCompletionsForm
             onSubmit={runPreview}
             courseModules={courseStructureQuery.data?.modules ?? []}
@@ -175,9 +174,9 @@ const CompletionsActions: React.FC<Props> = ({ courseId, courseInstanceId }) => 
               }}
             />
           )}
-        </div>
+        </Card>
       )}
-    </div>
+    </Stack>
   )
 }
 

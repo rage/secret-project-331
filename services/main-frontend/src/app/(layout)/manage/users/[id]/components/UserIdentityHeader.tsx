@@ -6,7 +6,6 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { CREDIT_REGISTRATION_NS, TONE } from "@/components/credit-registration/constants"
-import { codeValueCss, noteCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   linkingEmailSentence,
   studentNumberVerificationLabel,
@@ -28,6 +27,9 @@ import {
   type DescriptionListItem,
   Link,
   QueryResults,
+  codeValueCss,
+  metaCss,
+  pageTitleCss,
 } from "@/shared-module/components"
 
 import type { StudentNumberState } from "../lib/creditRegistrations"
@@ -111,7 +113,7 @@ const StudentNumberValue: React.FC<{ state: StudentNumberState }> = ({ state }) 
       <span className={emailValueCss}>
         <span className={codeValueCss}>{state.studentNumber}</span>
         {/* No leading dot: this can wrap onto its own line, stranding one at the front. */}
-        {provenance ? <span className={noteCss}>{provenance}</span> : null}
+        {provenance ? <span className={metaCss}>{provenance}</span> : null}
       </span>
     )
   }
@@ -121,7 +123,7 @@ const StudentNumberValue: React.FC<{ state: StudentNumberState }> = ({ state }) 
     <span className={emailValueCss}>
       <Badge tone={TONE.NEUTRAL}>{t("badge-student-number-not-linked")}</Badge>
       {linkingEmail ? (
-        <span className={noteCss}>
+        <span className={metaCss}>
           {linkingEmailSentence(
             t,
             linkingEmail.email_send_status,

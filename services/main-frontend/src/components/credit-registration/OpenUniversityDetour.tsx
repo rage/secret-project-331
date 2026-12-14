@@ -4,7 +4,15 @@ import React, { useState } from "react"
 import { useForm } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
 
-import { Button, Infobox, Radio, RadioGroup, TransLink } from "@/shared-module/components"
+import {
+  Stack,
+  Button,
+  Infobox,
+  Radio,
+  RadioGroup,
+  TransLink,
+  Row,
+} from "@/shared-module/components"
 import { questionLegendCss } from "@/shared-module/components/components/RadioGroup"
 
 import { CertificateHandoff } from "./CertificateHandoff"
@@ -18,7 +26,6 @@ import {
 } from "./constants"
 import { CreditJustificationForm } from "./CreditJustificationForm"
 import { courseModuleSubject, type ModuleCertificateOffer } from "./creditRegistrationSubject"
-import { bandCss, rowCss } from "./styles"
 
 const HAS_FINNISH_ID_FIELD = "hasFinnishId"
 const NEED_FIELD = "need"
@@ -101,7 +108,7 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
 
   return (
     <>
-      <section className={bandCss}>
+      <Stack as="section" gap="lg">
         <RadioGroup
           name={HAS_FINNISH_ID_FIELD}
           control={control}
@@ -111,10 +118,10 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
           <Radio value={YES} label={t("yes")} />
           <Radio value={NO} label={t("no")} />
         </RadioGroup>
-      </section>
+      </Stack>
 
       {asksWhichIsNeeded ? (
-        <section className={bandCss}>
+        <Stack as="section" gap="lg">
           <RadioGroup
             name={NEED_FIELD}
             control={control}
@@ -127,11 +134,11 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
             <Radio value={CERTIFICATE} label={t("a-certificate-of-completion")} />
             <Radio value={CREDITS} label={t("credits-in-the-uh-study-registry")} />
           </RadioGroup>
-        </section>
+        </Stack>
       ) : null}
 
       {asksHowTheyIdentify ? (
-        <section className={bandCss}>
+        <Stack as="section" gap="lg">
           <h2 id={identificationHeadingId} className={questionLegendCss}>
             {t("how-will-you-identify-yourself")}
           </h2>
@@ -164,7 +171,7 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
           </p>
           {/* Plain buttons, not radio inputs, so the selected one has to say so itself — the
               toggle-button `aria-pressed` pattern, not a radio's native checked state. */}
-          <div role="group" aria-labelledby={identificationHeadingId} className={rowCss}>
+          <Row role="group" aria-labelledby={identificationHeadingId}>
             <Button
               variant={identification === EIDAS ? BUTTON_PRIMARY : BUTTON_SECONDARY}
               domProps={{ "aria-pressed": identification === EIDAS }}
@@ -186,28 +193,28 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
             >
               {t("no")}
             </Button>
-          </div>
-        </section>
+          </Row>
+        </Stack>
       ) : null}
 
       {identifiesWithEidas ? (
-        <section className={bandCss}>
+        <Stack as="section" gap="lg">
           <Infobox tone={TONE.INFO}>
             {t("tip-in-sisu-choose-suomi-fi-e-identification-then-eidas")}
           </Infobox>
-        </section>
+        </Stack>
       ) : null}
 
       {identifiesWithAnotherSuomiFiMethod ? (
-        <section className={bandCss}>
+        <Stack as="section" gap="lg">
           <Infobox tone={TONE.INFO}>
             {t("tip-in-sisu-choose-suomi-fi-e-identification-then-your-method")}
           </Infobox>
-        </section>
+        </Stack>
       ) : null}
 
       {asksToReconsider ? (
-        <section className={bandCss}>
+        <Stack as="section" gap="lg">
           <RadioGroup
             name={NEED_AFTER_RECONSIDER_FIELD}
             control={control}
@@ -220,7 +227,7 @@ export const OpenUniversityDetour: React.FC<OpenUniversityDetourProps> = ({
             <Radio value={CERTIFICATE} label={t("a-certificate-of-completion")} />
             <Radio value={CREDITS} label={t("credits-in-the-uh-study-registry")} />
           </RadioGroup>
-        </section>
+        </Stack>
       ) : null}
 
       {takesTheCertificate ? <CertificateHandoff certificate={certificate} /> : null}

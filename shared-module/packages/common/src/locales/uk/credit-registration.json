@@ -1691,7 +1691,6 @@
   "credit-registration-unlinked-enrolled-explanation_many": "{{count}} студентів із записом на цей курс ще не прив'язали номер студента. Ми не можемо зареєструвати їхні завершення, доки вони цього не зроблять.",
   "credit-registration-unlinked-enrolled-explanation_one": "{{count}} студент із записом на цей курс ще не прив'язав номер студента. Ми не можемо зареєструвати його завершення, доки він цього не зробить.",
   "credit-registration-unlinked-enrolled-explanation_other": "{{count}} студента із записом на цей курс ще не прив'язали номер студента. Ми не можемо зареєструвати їхні завершення, доки вони цього не зроблять.",
-  "credit-registration-value-none": "Немає",
   "credit-registration-view-everyone": "Будь-який статус",
   "credit-registration-view-in-progress": "У процесі",
   "credit-registration-view-needs-attention": "Потребує уваги",

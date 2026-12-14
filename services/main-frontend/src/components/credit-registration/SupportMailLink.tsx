@@ -4,10 +4,9 @@ import { css, cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { CopyButton, Link } from "@/shared-module/components"
+import { CopyButton, Link, Row, codeValueCss, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, SUPPORT_EMAIL } from "./constants"
-import { codeValueCss, noteCss, rowCss } from "./styles"
 
 export interface SupportMailLinkProps {
   /** What the mail is about, in the reader's words: the course, the module, the status. */
@@ -42,7 +41,7 @@ export const mailHref = (subject: string, bodyLines: readonly string[]): string 
 
 /** One line of running text so the label, the value and the copy button can never wrap apart. */
 const referenceLineCss = cx(
-  noteCss,
+  metaCss,
   css`
     overflow-wrap: anywhere;
   `,
@@ -86,7 +85,7 @@ const SupportMailLink: React.FC<SupportMailLinkProps> = ({
   }
 
   return (
-    <span className={rowCss}>
+    <Row as="span">
       {appearance === "button" ? (
         <Link href={href} styledAsButton variant="secondary" size="medium">
           {text}
@@ -95,7 +94,7 @@ const SupportMailLink: React.FC<SupportMailLinkProps> = ({
         <Link href={href}>{text}</Link>
       )}
       {reference ? <ReferenceLine reference={reference} /> : null}
-    </span>
+    </Row>
   )
 }
 

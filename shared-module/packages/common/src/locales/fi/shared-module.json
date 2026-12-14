@@ -89,6 +89,7 @@
   "editable": "Muokattava",
   "email": "Sähköposti",
   "email-templates": "Sähköposti-pohjat",
+  "empty-value.none": "Ei mitään",
   "error-cannot-render-dynamic-content-missing-url": "Sisältöä ei voida näyttää, koska sen osoite puuttuu.",
   "error-title": "Virhe",
   "essay": "Essee",

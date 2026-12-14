@@ -5,7 +5,6 @@ import { useQueryClient } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { dividedListCss, noteCss, spacedRowCss } from "@/components/credit-registration/styles"
 import {
   getMyCoursesQueryKey,
   getMyStudiesQueryKey,
@@ -13,7 +12,7 @@ import {
 } from "@/generated/api/@tanstack/react-query.generated"
 import type { MyStudiesCourse } from "@/generated/api/types.generated"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
-import { Button, Disclosure } from "@/shared-module/components"
+import { Button, Disclosure, DividedList, Row, metaCss } from "@/shared-module/components"
 
 export interface HiddenCoursesSectionProps {
   courses: MyStudiesCourse[]
@@ -44,10 +43,10 @@ const HiddenCoursesSection: React.FC<HiddenCoursesSectionProps> = ({ courses }) 
 
   return (
     <Disclosure title={t("hidden-courses-n", { n: courses.length })}>
-      <p className={noteCss}>{t("hidden-courses-are-not-included-in-the-summary")}</p>
-      <ul className={dividedListCss}>
+      <p className={metaCss}>{t("hidden-courses-are-not-included-in-the-summary")}</p>
+      <DividedList>
         {courses.map((course) => (
-          <li className={spacedRowCss} key={course.course_id}>
+          <Row as="li" justify="between" key={course.course_id}>
             <span className={courseNameCss}>{course.course_name}</span>
             <Button
               variant="secondary"
@@ -57,9 +56,9 @@ const HiddenCoursesSection: React.FC<HiddenCoursesSectionProps> = ({ courses }) 
             >
               {t("unhide")}
             </Button>
-          </li>
+          </Row>
         ))}
-      </ul>
+      </DividedList>
     </Disclosure>
   )
 }

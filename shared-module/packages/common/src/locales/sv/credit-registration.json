@@ -1509,7 +1509,6 @@
   "credit-registration-unlinked-emails-failed_other": "Vi kunde inte skicka kopplingsmejlet till {{count}} av dem. Supporten har underrättats.",
   "credit-registration-unlinked-enrolled-explanation_one": "{{count}} anmäld student på den här kursen har inte kopplat något studentnummer ännu. Vi kan inte registrera deras slutföranden förrän de gör det.",
   "credit-registration-unlinked-enrolled-explanation_other": "{{count}} anmälda studenter på den här kursen har inte kopplat något studentnummer ännu. Vi kan inte registrera deras slutföranden förrän de gör det.",
-  "credit-registration-value-none": "Inga",
   "credit-registration-view-everyone": "Valfri status",
   "credit-registration-view-in-progress": "Pågår",
   "credit-registration-view-needs-attention": "Kräver uppmärksamhet",

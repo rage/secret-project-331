@@ -8,8 +8,7 @@ import { helpButtonCss, progressColors } from "@/components/course-progress/prog
 import type { ChapterRequirements } from "@/generated/course-material-api/types.generated"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
-import { Tooltip } from "@/shared-module/components"
-import { formatPercent } from "@/utils/percent"
+import { Tooltip, formatPercent } from "@/shared-module/components"
 
 import HighlightItem from "./HilightItem"
 

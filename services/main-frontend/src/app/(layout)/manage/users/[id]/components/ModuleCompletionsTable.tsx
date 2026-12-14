@@ -4,16 +4,22 @@ import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import { DENSITY_COMPACT, TIME_DATE, TONE } from "@/components/credit-registration/constants"
 import CreditRegistrationStatusCell from "@/components/credit-registration/CreditRegistrationStatusCell"
-import { emptyStateCss, rowCss } from "@/components/credit-registration/styles"
+import { emptyStateCss } from "@/components/credit-registration/styles"
 import type {
   CourseCreditRegistration,
   CourseEnrollmentInfo,
   CourseModuleCompletion,
 } from "@/generated/api/types.generated"
-import { Badge, RelativeTime, Table, type TableColumn } from "@/shared-module/components"
+import {
+  Badge,
+  RelativeTime,
+  Table,
+  type TableColumn,
+  Row,
+  EmptyValue,
+} from "@/shared-module/components"
 
 import { computeModuleTimings, type ModuleTiming } from "../lib/durations"
 import Duration from "./Duration"
@@ -110,7 +116,7 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
     {
       header: t("label-result"),
       cell: (row) => (
-        <span className={rowCss}>
+        <Row as="span">
           {row.completion.passed ? (
             <Badge tone={TONE.SUCCESS}>
               {row.completion.grade !== null && row.completion.grade !== undefined
@@ -128,7 +134,7 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
           {row.completion.completion_granter_user_id ? (
             <Badge tone={TONE.INFO}>{t("badge-manual-completion")}</Badge>
           ) : null}
-        </span>
+        </Row>
       ),
     },
   ]
@@ -142,7 +148,7 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
         return registration ? (
           <CreditRegistrationStatusCell registration={registration} />
         ) : (
-          <AbsentValue />
+          <EmptyValue />
         )
       },
     })

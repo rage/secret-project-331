@@ -1873,7 +1873,6 @@
   "credit-registration-unlinked-enrolled-explanation_other": "لم يربط {{count}} طالبًا من الملتحقين بهذا المقرر رقم طالب بعد. لا يمكننا تسجيل إكمالاتهم حتى يفعلوا.",
   "credit-registration-unlinked-enrolled-explanation_two": "لم يربط طالبان من الملتحقين بهذا المقرر رقم طالب بعد. لا يمكننا تسجيل إكمالاتهم حتى يفعلوا.",
   "credit-registration-unlinked-enrolled-explanation_zero": "لم يربط {{count}} طلاب من الملتحقين بهذا المقرر رقم طالب بعد. لا يمكننا تسجيل إكمالاتهم حتى يفعلوا.",
-  "credit-registration-value-none": "لا شيء",
   "credit-registration-view-everyone": "أي حالة",
   "credit-registration-view-in-progress": "قيد التنفيذ",
   "credit-registration-view-needs-attention": "يحتاج إلى متابعة",

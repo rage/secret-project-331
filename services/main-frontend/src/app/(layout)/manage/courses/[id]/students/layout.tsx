@@ -15,7 +15,6 @@ import {
   REGISTRATION_STATUS_VIEWS,
   registrationStatusViewLabel,
 } from "@/components/credit-registration/registrationStatusViews"
-import { noteCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   useCanViewCreditRegistrations,
   useCourseHasStudyRegistryModules,
@@ -29,7 +28,14 @@ import { useCourseStructure } from "@/hooks/useCourseStructure"
 import BreakFromCentered from "@/shared-module/common/components/Centering/BreakFromCentered"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { manageCourseStudentsRoute } from "@/shared-module/common/utils/routes"
-import { Pagination, Select, Spinner, TextField } from "@/shared-module/components"
+import {
+  Pagination,
+  Select,
+  Spinner,
+  TextField,
+  metaCss,
+  pageTitleCss,
+} from "@/shared-module/components"
 
 import {
   StudentsContextProvider,
@@ -354,7 +360,7 @@ function StudentsLayoutContent({ children }: { children: React.ReactNode }) {
 
         <div className={tableSection}>
           {studentCount > 0 && (
-            <p className={cx(noteCss, rosterCaptionCss)}>
+            <p className={cx(metaCss, rosterCaptionCss)}>
               {t("roster-student-count", { count: studentCount })}
             </p>
           )}

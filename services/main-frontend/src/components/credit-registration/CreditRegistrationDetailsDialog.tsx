@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { RegistrationStatusHeadline } from "@/components/credit-registration/registrationStatus/RegistrationStatusHeadline"
 import { getCreditRegistrationDetailsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseCreditRegistration } from "@/generated/api/types.generated"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
@@ -18,9 +19,14 @@ import {
   Disclosure,
   Link,
   QueryResult,
-  RegistrationStatusHeadline,
   RelativeTime,
   Table,
+  Row,
+  Stack,
+  codeValueCss,
+  metaCss,
+  proseCss,
+  subheadingCss,
 } from "@/shared-module/components"
 
 import { eventKindLabel } from "./admin/adminCreditRegistrationCopy"
@@ -37,16 +43,6 @@ import {
 } from "./creditRegistrationCopy"
 import EnrolmentRecheckBlock from "./EnrolmentRecheckBlock"
 import RetryCreditRegistrationBlock from "./RetryCreditRegistrationBlock"
-import {
-  codeValueCss,
-  noteCss,
-  proseCss,
-  rowCss,
-  sectionsCss,
-  stackedCellCss,
-  subheadingCss,
-  subsectionCss,
-} from "./styles"
 import {
   linkingEmailSentence,
   notificationEmailLabel,
@@ -126,10 +122,10 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
     {
       label: t("label-verified-student-number"),
       value: registration.student_number ? (
-        <span className={rowCss}>
+        <Row as="span">
           <span className={codeValueCss}>{registration.student_number}</span>
           {verificationLabel && <Badge tone={TONE.NEUTRAL}>{verificationLabel}</Badge>}
-        </span>
+        </Row>
       ) : (
         t("credit-registration-no-student-number-linked")
       ),
@@ -184,7 +180,7 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
             })
       }
     >
-      <div className={sectionsCss}>
+      <Stack gap="xl">
         <div className={leadCss}>
           <RegistrationStatusHeadline
             state={registrationStatusState(registration.student_facing_status)}
@@ -224,7 +220,7 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
                   ]}
                 />
               ) : null}
-              <div className={subsectionCss}>
+              <Stack gap="sm">
                 <h3 className={subheadingCss}>{t("credit-registration-heading-timeline")}</h3>
                 <Table
                   caption={t("credit-registration-heading-timeline")}
@@ -246,16 +242,16 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
                           ? registrationLedgerStateLabel(t, event.to_state)
                           : eventKindLabel(t, event.kind)
                         return (
-                          <span className={stackedCellCss}>
+                          <Stack as="span" gap="none">
                             <span>{name}</span>
-                            {event.message && <span className={noteCss}>{event.message}</span>}
-                          </span>
+                            {event.message && <span className={metaCss}>{event.message}</span>}
+                          </Stack>
                         )
                       },
                     },
                   ]}
                 />
-              </div>
+              </Stack>
             </>
           )}
         </QueryResult>
@@ -272,7 +268,7 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
             </CopyButton>
           </div>
         </Disclosure>
-      </div>
+      </Stack>
     </Dialog>
   )
 }

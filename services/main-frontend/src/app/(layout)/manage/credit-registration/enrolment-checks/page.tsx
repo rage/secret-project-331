@@ -13,8 +13,8 @@ import {
   WindowSecsSelect,
 } from "@/components/credit-registration/admin/WindowSecsSelect"
 import { QUIET_REFRESH } from "@/components/credit-registration/constants"
-import { controlCss, controlsCss, sectionCardsCss } from "@/components/credit-registration/styles"
-import { QueryResult } from "@/shared-module/components"
+import { controlCss, controlsCss } from "@/components/credit-registration/styles"
+import { QueryResult, Stack, stackClassName } from "@/shared-module/components"
 
 /** Lateness, cost, population and findings of the enrolment check pacing, over one shared window. */
 const EnrolmentChecksPage: React.FC = () => {
@@ -22,7 +22,7 @@ const EnrolmentChecksPage: React.FC = () => {
   const dashboardQuery = useCreditRegistrationEnrolmentChecks(windowSecs)
 
   return (
-    <div className={sectionCardsCss}>
+    <Stack gap="2xl">
       <div className={controlsCss}>
         <div className={controlCss}>
           <WindowSecsSelect control={control} includeMonth />
@@ -31,7 +31,7 @@ const EnrolmentChecksPage: React.FC = () => {
       <QueryResult
         query={dashboardQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={sectionCardsCss}
+        contentClassName={stackClassName("2xl")}
       >
         {(dashboard) => (
           <>
@@ -49,7 +49,7 @@ const EnrolmentChecksPage: React.FC = () => {
           </>
         )}
       </QueryResult>
-    </div>
+    </Stack>
   )
 }
 

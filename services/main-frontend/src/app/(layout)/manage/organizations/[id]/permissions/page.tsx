@@ -7,14 +7,13 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { PermissionPage } from "@/components/PermissionPage"
 import { getOrganizationOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { joinTitleSegments } from "@/shared-module/common/utils/pageTitle"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { QueryResult } from "@/shared-module/components"
+import { QueryResult, pageTitleCss } from "@/shared-module/components"
 
 const OrganizationPermissions: React.FC = () => {
   const { t } = useTranslation()

@@ -3,7 +3,6 @@
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
@@ -12,8 +11,20 @@ import type {
   SuotarEndpointRateLimit,
 } from "@/generated/api/types.generated"
 import type { TableColumn } from "@/shared-module/components"
-import { Badge, Disclosure, Link, RelativeTime, Table } from "@/shared-module/components"
-import { formatPercent } from "@/utils/percent"
+import {
+  Card,
+  Badge,
+  Disclosure,
+  Link,
+  RelativeTime,
+  Table,
+  Stack,
+  formatPercent,
+  codeValueCss,
+  metaCss,
+  subheadingCss,
+  EmptyValue,
+} from "@/shared-module/components"
 
 import {
   ALIGN_END,
@@ -25,16 +36,6 @@ import {
   TIME_DATE,
   TONE,
 } from "../constants"
-import {
-  codeValueCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-  subheadingCss,
-  subsectionCss,
-} from "../styles"
 import { listingErrorLabel, suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { courseCodeHref } from "./adminLinks"
 
@@ -44,7 +45,7 @@ const DailyCostsTable: React.FC<{ rows: SuotarEndpointDailyCost[] }> = ({ rows }
   const headingId = useId()
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-daily-costs")}
       </h3>
@@ -100,18 +101,18 @@ const DailyCostsTable: React.FC<{ rows: SuotarEndpointDailyCost[] }> = ({ rows }
             align: ALIGN_END,
             minWidth: "5rem",
             nowrap: true,
-            cell: (row) => row.p50_duration_ms ?? <AbsentValue />,
+            cell: (row) => row.p50_duration_ms ?? <EmptyValue />,
           },
           {
             header: t("label-credit-registration-p95-ms"),
             align: ALIGN_END,
             minWidth: "5rem",
             nowrap: true,
-            cell: (row) => row.p95_duration_ms ?? <AbsentValue />,
+            cell: (row) => row.p95_duration_ms ?? <EmptyValue />,
           },
         ]}
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -128,18 +129,18 @@ const FailuresCell: React.FC<{ row: EnrolmentCheckRosterCode }> = ({ row }) => {
     return null
   }
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <Badge tone={TONE.DANGER} size="compact">
         {row.consecutive_failures}
       </Badge>
-      {row.last_error && <span className={noteCss}>{listingErrorLabel(t, row.last_error)}</span>}
+      {row.last_error && <span className={metaCss}>{listingErrorLabel(t, row.last_error)}</span>}
       {row.retry_not_before && (
-        <span className={noteCss}>
+        <span className={metaCss}>
           {t("credit-registration-admin-enrolment-checks-backoff-note")}{" "}
           <ScheduledTime at={row.retry_not_before} />
         </span>
       )}
-    </span>
+    </Stack>
   )
 }
 
@@ -173,16 +174,16 @@ const RosterCodesTable: React.FC<{ rows: EnrolmentCheckRosterCode[]; labelledBy:
           header: t("credit-registration-admin-column-course-code"),
           minWidth: "10rem",
           cell: (row) => (
-            <span className={stackedCellCss}>
+            <Stack as="span" gap="none">
               <Link href={courseCodeHref(row.course_code)} appearance={LINK_QUIET}>
                 <code className={codeValueCss}>{row.course_code}</code>
               </Link>
-              <span className={noteCss}>
+              <span className={metaCss}>
                 {t("credit-registration-admin-enrolment-checks-modules-count", {
                   count: row.module_count,
                 })}
               </span>
-            </span>
+            </Stack>
           ),
         },
         {
@@ -195,22 +196,22 @@ const RosterCodesTable: React.FC<{ rows: EnrolmentCheckRosterCode[]; labelledBy:
           header: t("credit-registration-admin-column-last-fetched"),
           minWidth: "10rem",
           cell: (row) => (
-            <span className={stackedCellCss}>
+            <Stack as="span" gap="none">
               <ZonedTimestamp at={row.last_fetched_at} />
               {row.is_fetched_alone && (
-                <span className={noteCss}>
+                <span className={metaCss}>
                   {t("credit-registration-admin-enrolment-checks-fetched-alone")}
                 </span>
               )}
               {row.last_fetch_duration_ms !== null && row.last_fetch_duration_ms !== undefined && (
-                <span className={noteCss}>
+                <span className={metaCss}>
                   {t("credit-registration-admin-enrolment-checks-fetch-note", {
                     duration: row.last_fetch_duration_ms,
                     count: row.last_listed_person_count ?? 0,
                   })}
                 </span>
               )}
-            </span>
+            </Stack>
           ),
         },
         {
@@ -234,7 +235,7 @@ const RosterCodesBlock: React.FC<{ rows: EnrolmentCheckRosterCode[] }> = ({ rows
   const others = sorted.filter((row) => !isWorthALook(row))
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-roster-codes")}
       </h3>
@@ -253,7 +254,7 @@ const RosterCodesBlock: React.FC<{ rows: EnrolmentCheckRosterCode[] }> = ({ rows
           <RosterCodesTable rows={others} labelledBy={othersHeadingId} />
         </Disclosure>
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -263,7 +264,7 @@ const RateLimitsTable: React.FC<{ rows: SuotarEndpointRateLimit[] }> = ({ rows }
   const headingId = useId()
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-enrolment-check-rate-limits")}
       </h3>
@@ -309,7 +310,7 @@ const RateLimitsTable: React.FC<{ rows: SuotarEndpointRateLimit[] }> = ({ rows }
           },
         ]}
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -323,16 +324,11 @@ const EnrolmentCheckCostSection: React.FC<{
   const headingId = useId()
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-enrolment-check-cost")}
-        </h2>
-      </div>
+    <Card title={t("credit-registration-heading-enrolment-check-cost")} headingId={headingId}>
       <DailyCostsTable rows={dailyCosts} />
       <RosterCodesBlock rows={rosterCodes} />
       <RateLimitsTable rows={rateLimits} />
-    </section>
+    </Card>
   )
 }
 

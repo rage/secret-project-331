@@ -1509,7 +1509,6 @@
   "credit-registration-unlinked-emails-failed_other": "We could not send the linking email to {{count}} of them. Support has been told.",
   "credit-registration-unlinked-enrolled-explanation_one": "{{count}} enrolled student on this course has not linked a student number yet. We cannot register their completions until they do.",
   "credit-registration-unlinked-enrolled-explanation_other": "{{count}} enrolled students on this course have not linked a student number yet. We cannot register their completions until they do.",
-  "credit-registration-value-none": "None",
   "credit-registration-view-everyone": "Any status",
   "credit-registration-view-in-progress": "In progress",
   "credit-registration-view-needs-attention": "Needs attention",

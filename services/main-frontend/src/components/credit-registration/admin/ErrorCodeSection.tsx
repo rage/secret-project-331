@@ -7,7 +7,17 @@ import { useTranslation } from "react-i18next"
 
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { CreditRegistrationErrorCode } from "@/generated/api/types.generated"
-import { Badge, Button, Link, QueryResult, Table } from "@/shared-module/components"
+import {
+  Badge,
+  Button,
+  Link,
+  QueryResult,
+  Table,
+  Stack,
+  codeValueCss,
+  metaCss,
+  subheadingCss,
+} from "@/shared-module/components"
 
 import {
   ALIGN_END,
@@ -21,15 +31,7 @@ import {
   TONE,
 } from "../constants"
 import { failureOwner, failureOwnerLabel } from "../registrationFailures"
-import {
-  codeValueCss,
-  controlCss,
-  controlsCss,
-  noteCss,
-  stackedCellCss,
-  subheadingCss,
-  subsectionCss,
-} from "../styles"
+import { controlCss, controlsCss } from "../styles"
 import {
   adminErrorShortLabel,
   retryabilityLabel,
@@ -74,7 +76,7 @@ const ErrorCodeSection: React.FC<{
   const failureCount = codes.reduce((sum, row) => sum + row.current_count, 0)
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-error-codes")}
       </h3>
@@ -84,7 +86,7 @@ const ErrorCodeSection: React.FC<{
         </div>
       </div>
       {errorsQuery.data && (
-        <p className={noteCss}>
+        <p className={metaCss}>
           {t("credit-registration-admin-error-code-summary", {
             codes: codes.length,
             failures: failureCount,
@@ -110,10 +112,10 @@ const ErrorCodeSection: React.FC<{
                   grow: 2,
                   minWidth: "14rem",
                   cell: (row) => (
-                    <span className={stackedCellCss}>
+                    <Stack as="span" gap="none">
                       <span>{adminErrorShortLabel(t, row.error_code)}</span>
-                      <code className={cx(noteCss, codeValueCss)}>{row.error_code}</code>
-                    </span>
+                      <code className={cx(metaCss, codeValueCss)}>{row.error_code}</code>
+                    </Stack>
                   ),
                 },
                 {
@@ -154,7 +156,7 @@ const ErrorCodeSection: React.FC<{
                       return t("credit-registration-admin-new-this-window")
                     }
                     return (
-                      <span className={cx(deltaCss, delta === 0 && noteCss)}>
+                      <span className={cx(deltaCss, delta === 0 && metaCss)}>
                         {delta > 0 && (
                           <ArrowUpLine
                             size={DELTA_ICON_SIZE}
@@ -202,7 +204,7 @@ const ErrorCodeSection: React.FC<{
                     row.live_count === 0 ? (
                       0
                     ) : (
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <Link
                           href={registrationsListHref({
                             errorCodes: [row.error_code],
@@ -219,7 +221,7 @@ const ErrorCodeSection: React.FC<{
                         >
                           {t("credit-registration-admin-select-these-rows")}
                         </Button>
-                      </span>
+                      </Stack>
                     ),
                 },
               ]}
@@ -227,7 +229,7 @@ const ErrorCodeSection: React.FC<{
           )
         }}
       </QueryResult>
-    </div>
+    </Stack>
   )
 }
 

@@ -2,8 +2,8 @@ import type { ParseKeys, TFunction } from "i18next"
 
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
 import { dateToString } from "@/shared-module/common/utils/time"
+import { formatPercent } from "@/shared-module/components"
 import { formatPoints, missingExercises, missingPoints } from "@/utils/completionThresholds"
-import { formatPercent } from "@/utils/percent"
 
 import { describeChapterOpeningShort, describeGatingPendingReviews } from "./chapterOpeningText"
 

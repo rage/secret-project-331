@@ -3,10 +3,11 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { CREDIT_REGISTRATION_NS } from "./constants"
-import { cardTitleBandCss, noteCss, pageTitleCss, subheadingCss } from "./styles"
+import { metaCss, pageTitleCss, Stack, subheadingCss } from "@/shared-module/components"
 
-/** The card's title band: which credits the page is about. An empty `courseName` leaves it out. */
+import { CREDIT_REGISTRATION_NS } from "./constants"
+
+/** The `header` of a registration `Card`: which credits the page is about. An empty `courseName` leaves it out. */
 export const CardHeading: React.FC<{
   courseName: string
   moduleName: string | null | undefined
@@ -15,7 +16,7 @@ export const CardHeading: React.FC<{
 }> = ({ courseName, moduleName, ectsCredits, signedInEmail }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <header className={cardTitleBandCss}>
+    <Stack as="header" gap="sm">
       <h1 className={pageTitleCss}>{t("register-completion")}</h1>
       {courseName ? (
         <p className={subheadingCss}>
@@ -26,11 +27,11 @@ export const CardHeading: React.FC<{
         </p>
       ) : null}
       {typeof ectsCredits === "number" ? (
-        <p className={noteCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
+        <p className={metaCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
       ) : null}
       {signedInEmail ? (
-        <p className={noteCss}>{t("credit-registration-signed-in-as", { email: signedInEmail })}</p>
+        <p className={metaCss}>{t("credit-registration-signed-in-as", { email: signedInEmail })}</p>
       ) : null}
-    </header>
+    </Stack>
   )
 }

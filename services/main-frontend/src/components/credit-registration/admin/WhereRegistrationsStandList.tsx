@@ -6,10 +6,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CreditRegistrationStepCount } from "@/generated/api/types.generated"
-import { Link } from "@/shared-module/components"
+import { Link, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, LINK_INHERIT } from "../constants"
-import { noteCss } from "../styles"
 import { registrationsListHref } from "./registrationsListUrl"
 import {
   ATTENTION_STEPS,
@@ -165,7 +164,7 @@ const WhereRegistrationsStandList: React.FC<{
                         )}
                         <span>{stepLabel}</span>
                       </span>
-                      {engagement && <span className={noteCss}>{engagement}</span>}
+                      {engagement && <span className={metaCss}>{engagement}</span>}
                     </span>
                     <span className={countCss}>{row.count}</span>
                   </Link>

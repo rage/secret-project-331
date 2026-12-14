@@ -4,11 +4,10 @@ import { css } from "@emotion/css"
 import React, { useEffect, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { joinTitleSegments } from "@/shared-module/common/utils/pageTitle"
-import { Button } from "@/shared-module/components"
+import { Button, pageTitleCss } from "@/shared-module/components"
 
 import { useFavicon } from "../../../hooks/useFavicon"
 import { useLocalNotifications } from "../../../hooks/useLocalNotifications"

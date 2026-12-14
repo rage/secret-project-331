@@ -8,13 +8,6 @@ import { v4 } from "uuid"
 
 import BottomPanel from "@/components/BottomPanel"
 import { registersCredits } from "@/components/credit-registration/registersCredits"
-import {
-  dividedListCss,
-  pageTitleCss,
-  sectionsCss,
-  subheadingCss,
-  subsectionCss,
-} from "@/components/credit-registration/styles"
 import { useCanViewCreditRegistrations } from "@/components/credit-registration/teacherCreditRegistrations"
 import {
   getCourseCompletionOverviewOptions,
@@ -48,6 +41,10 @@ import {
   TONE,
   useDialog,
   useToggleFocus,
+  Stack,
+  DividedList,
+  pageTitleCss,
+  subheadingCss,
 } from "@/shared-module/components"
 import { viewCourseInstanceCertificatesPageRoute } from "@/utils/routing"
 
@@ -546,7 +543,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
       treatEmptyAsData
       renderData={([data]) => (
         <>
-          <div className={sectionsCss}>
+          <Stack gap="xl">
             <h1 ref={headingRef} className={pageTitleCss}>
               {t("modules")}
             </h1>
@@ -610,16 +607,16 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                       />
                     )}
                     {moduleChapters.length > 0 && (
-                      <div className={subsectionCss}>
+                      <Stack gap="sm">
                         <h2 className={subheadingCss}>{t("heading-module-chapters")}</h2>
-                        <ul className={dividedListCss}>
+                        <DividedList>
                           {moduleChapters.map((c) => (
                             <li key={c.id}>
                               {c.chapter_number}. {c.name}
                             </li>
                           ))}
-                        </ul>
-                      </div>
+                        </DividedList>
+                      </Stack>
                     )}
                   </CourseModuleForm>
                 )
@@ -659,7 +656,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                 </Button>
               </div>
             )}
-          </div>
+          </Stack>
           <BottomPanel
             title={t("title-dialog-module-save")}
             {...omitUndefined({ error: moduleList?.error })}

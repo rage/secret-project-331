@@ -4,10 +4,9 @@ import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { EnrolmentCheckPopulation } from "@/generated/api/types.generated"
-import { Table } from "@/shared-module/components"
+import { Card, Table } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS, DENSITY_COMPACT, TABLE_STACK } from "../constants"
-import { headingCss, sectionCardCss, sectionCardHeaderCss } from "../styles"
 import { enrolmentCheckGroupLabel, enrolmentCheckStepLabel } from "./adminCreditRegistrationCopy"
 
 /** How many registrations are on a check schedule, by schedule and check. */
@@ -18,12 +17,7 @@ const EnrolmentCheckPopulationSection: React.FC<{ rows: EnrolmentCheckPopulation
   const headingId = useId()
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-enrolment-check-population")}
-        </h2>
-      </div>
+    <Card title={t("credit-registration-heading-enrolment-check-population")} headingId={headingId}>
       <Table
         labelledBy={headingId}
         density={DENSITY_COMPACT}
@@ -59,7 +53,7 @@ const EnrolmentCheckPopulationSection: React.FC<{ rows: EnrolmentCheckPopulation
           },
         ]}
       />
-    </section>
+    </Card>
   )
 }
 

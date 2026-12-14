@@ -18,12 +18,6 @@ import type {
   CreditCourse,
   StepperCourse,
 } from "@/components/credit-registration/stepper/stepperView"
-import {
-  bandCss,
-  noteCss,
-  sectionsCss,
-  subheadingCss,
-} from "@/components/credit-registration/styles"
 import { useIsBefore } from "@/components/credit-registration/useIsBefore"
 import {
   getMyCreditRegistrationForCourseModuleOptions,
@@ -35,7 +29,13 @@ import type {
   MyCreditRegistration,
   StudentFacingCreditRegistrationStatus,
 } from "@/generated/api/types.generated"
-import { QueryResults } from "@/shared-module/components"
+import {
+  Stack,
+  QueryResults,
+  metaCss,
+  subheadingCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 export interface CreditRegistrationStatusProps {
   subject: CreditRegistrationSubject
@@ -146,7 +146,7 @@ const ModuleStatus: React.FC<CreditRegistrationStatusProps & { courseModuleId: s
       queries={[query, routeQuery, numberQuery] as const}
       treatEmptyAsData
       refreshIndicator={QUIET_REFRESH}
-      contentClassName={sectionsCss}
+      contentClassName={stackClassName("xl")}
       renderData={([data, enrolmentRoute, verifiedNumber]) => {
         const registration = data?.registration ?? null
         return (
@@ -197,7 +197,7 @@ const MoocfiStatus: React.FC<CreditRegistrationStatusProps & { moocfiCompletionI
       queries={[query, numberQuery] as const}
       treatEmptyAsData
       refreshIndicator={QUIET_REFRESH}
-      contentClassName={sectionsCss}
+      contentClassName={stackClassName("xl")}
       renderData={([data, verifiedNumber]) => {
         const codes = new Map(data.codes.map((code) => [code.external_completion_id, code]))
         const withStatus = (course: CreditCourse): StepperCourse => ({
@@ -239,7 +239,7 @@ const EarlierAttempts: React.FC<{ attempts: MyCreditRegistration[] }> = ({ attem
     return null
   }
   return (
-    <section className={bandCss}>
+    <Stack as="section" gap="lg">
       <h2 className={subheadingCss}>{t("heading-earlier-attempts")}</h2>
       {attempts.map((attempt) => {
         const summary = {
@@ -247,7 +247,7 @@ const EarlierAttempts: React.FC<{ attempts: MyCreditRegistration[] }> = ({ attem
           grade: registrationGradeLabel(t, attempt.grade_id, attempt.grade_scale_id),
         }
         return (
-          <p key={attempt.id} className={noteCss}>
+          <p key={attempt.id} className={metaCss}>
             {/* A replaced attempt keeps the state it reached, which reads as still held. */}
             {attempt.superseded
               ? t("credit-registration-earlier-attempt-summary", summary)
@@ -258,7 +258,7 @@ const EarlierAttempts: React.FC<{ attempts: MyCreditRegistration[] }> = ({ attem
           </p>
         )
       })}
-    </section>
+    </Stack>
   )
 }
 

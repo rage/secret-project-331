@@ -47,6 +47,7 @@ void i18next.use(initReactI18next).init({
         "dialog.decline": "No",
         "dialog.ok": "OK",
         "dialog.promptLabel": "Enter a value",
+        "empty-value.none": "None",
         "fileField.chooseFile": "Choose file",
         "fileField.empty": "No file selected",
         "fileField.moreFiles": "+{{count}} more",

@@ -8,14 +8,13 @@ import ChapterProgressRows from "@/components/course-material/ContentRenderer/mo
 import { describePerChapterRequirement } from "@/components/course-progress/progressText"
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
-import { noteCss } from "@/components/credit-registration/styles"
 import type { MyStudiesCourse, MyStudiesCourseModule } from "@/generated/api/types.generated"
 import { useChapterAvailability } from "@/hooks/course-material/useChapterAvailability"
 import {
   chapterStandingsById,
   useOwnCourseProgress,
 } from "@/hooks/course-material/useOwnCourseProgress"
-import { formatPercent } from "@/utils/percent"
+import { metaCss, formatPercent } from "@/shared-module/components"
 
 const progressCss = css`
   display: grid;
@@ -81,7 +80,7 @@ const StudiesChapterProgress: React.FC<{
         standings={chapterStandingsById(progressQuery.data)}
         isCompact
       />
-      {line !== null && <p className={noteCss}>{line}</p>}
+      {line !== null && <p className={metaCss}>{line}</p>}
     </div>
   )
 }

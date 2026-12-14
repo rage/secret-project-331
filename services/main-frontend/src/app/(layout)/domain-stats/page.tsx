@@ -4,7 +4,6 @@ import { css } from "@emotion/css"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   useCompletionStatsByEmailDomainQuery,
   useCourseCompletionStatsForEmailDomainQuery,
@@ -12,7 +11,7 @@ import {
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button } from "@/shared-module/components"
+import { Button, pageTitleCss } from "@/shared-module/components"
 
 import CourseCompletionStatsTable from "./CourseCompletionStatsTable"
 import DomainCompletionStatsTable from "./DomainCompletionStatsTable"

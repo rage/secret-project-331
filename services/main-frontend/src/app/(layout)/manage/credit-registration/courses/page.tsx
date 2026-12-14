@@ -5,7 +5,6 @@ import React, { useId, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import AdminCourseModulePauseButton from "@/components/credit-registration/admin/AdminCourseModulePauseButton"
 import { useCreditRegistrationCourseStats } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
 import type {
@@ -48,27 +47,12 @@ import {
   TONE,
 } from "@/components/credit-registration/constants"
 import InlineParts from "@/components/credit-registration/InlineParts"
-import {
-  breakAnywhereCss,
-  codeValueCss,
-  controlCss,
-  controlsCss,
-  headingCss,
-  noteCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-  sectionCss,
-  stackedCellCss,
-  statusTriggerCss,
-  subheadingCss,
-  subsectionCss,
-} from "@/components/credit-registration/styles"
+import { controlCss, controlsCss, statusTriggerCss } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { CreditRegistrationCourseStats, TimelineStep } from "@/generated/api/types.generated"
 import { creditRegistrationCourseRoute } from "@/shared-module/common/utils/routes"
 import {
+  Card,
   Badge,
   Button,
   Checkbox,
@@ -81,8 +65,16 @@ import {
   StatTile,
   StatTileList,
   Table,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  codeValueCss,
+  metaCss,
+  subheadingCss,
+  formatPercent,
+  EmptyValue,
+  stackClassName,
 } from "@/shared-module/components"
-import { formatPercent } from "@/utils/percent"
 
 /** Steps still on their way: neither finished nor counted under Failed. */
 const IN_PROGRESS_STEPS: readonly TimelineStep[] = TIMELINE_STEPS.filter(
@@ -159,12 +151,12 @@ const ModuleStatusMark: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const status = courseModuleStatus(module)
   if (status === UNCHECKED && isUncheckedSaidAbove) {
-    return module.paused_at === null ? <AbsentValue /> : null
+    return module.paused_at === null ? <EmptyValue /> : null
   }
   const label = courseModuleStatusLabel(t, status)
   const StatusIcon = courseModuleStatusIcon(status)
   if (StatusIcon === null) {
-    return <span className={noteCss}>{label}</span>
+    return <span className={metaCss}>{label}</span>
   }
   return (
     <span className={statusMarkCss}>
@@ -213,8 +205,8 @@ const ConfigDetail: React.FC<{ module: CreditRegistrationCourseStats }> = ({ mod
         onClose={() => setOpen(false)}
         title={t("credit-registration-admin-column-configuration")}
       >
-        <div className={sectionCss}>
-          <div className={rowCss}>
+        <Stack>
+          <Row>
             {checks.map((check) => (
               <Badge
                 key={check.label}
@@ -228,11 +220,11 @@ const ConfigDetail: React.FC<{ module: CreditRegistrationCourseStats }> = ({ mod
                   : check.label}
               </Badge>
             ))}
-          </div>
+          </Row>
           {module.check.message && (
-            <p className={cx(noteCss, codeValueCss)}>{module.check.message}</p>
+            <p className={cx(metaCss, codeValueCss)}>{module.check.message}</p>
           )}
-          <p className={noteCss}>
+          <p className={metaCss}>
             {module.config_checked_at === null ? (
               t("credit-registration-admin-never-config-checked")
             ) : (
@@ -242,7 +234,7 @@ const ConfigDetail: React.FC<{ module: CreditRegistrationCourseStats }> = ({ mod
               </>
             )}
           </p>
-        </div>
+        </Stack>
       </Dialog>
     </>
   )
@@ -319,7 +311,7 @@ const ModuleStepCounts: React.FC<{ module: CreditRegistrationCourseStats }> = ({
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-states")}
       </h3>
@@ -328,7 +320,7 @@ const ModuleStepCounts: React.FC<{ module: CreditRegistrationCourseStats }> = ({
         labelledBy={headingId}
         courseModuleId={module.credit_unit_id}
       />
-    </div>
+    </Stack>
   )
 }
 
@@ -374,14 +366,15 @@ const CoursesPage: React.FC = () => {
   const [reasonFilter, setReasonFilter] = useState<ConfigFailureReason | null>(null)
 
   return (
-    <div className={sectionCardsCss}>
-      <section className={sectionCardCss}>
-        <div className={sectionCardHeaderCss}>
-          <h2 className={headingCss}>{t("credit-registration-heading-courses")}</h2>
+    <Stack gap="2xl">
+      <Card
+        title={t("credit-registration-heading-courses")}
+        actions={
           <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setAddOpen(true)}>
             {t("button-text-add-moocfi-course")}
           </Button>
-        </div>
+        }
+      >
         {isAddOpen && (
           <ExternalCreditTargetDialog
             isOpen
@@ -393,7 +386,7 @@ const CoursesPage: React.FC = () => {
         <QueryResult
           query={statsQuery}
           refreshIndicator={QUIET_REFRESH}
-          contentClassName={sectionCss}
+          contentClassName={stackClassName()}
         >
           {(stats) => {
             const units = stats.credit_units
@@ -477,7 +470,7 @@ const CoursesPage: React.FC = () => {
                 </div>
                 {bannerFailure && (
                   <Infobox tone={TONE.NEUTRAL}>
-                    <span className={rowCss}>
+                    <Row as="span">
                       <span>
                         {t(CONFIG_FAILURE_BANNER_KEYS[bannerFailure.reason], {
                           count: bannerFailure.count,
@@ -493,11 +486,11 @@ const CoursesPage: React.FC = () => {
                           )
                         }
                       />
-                    </span>
+                    </Row>
                   </Infobox>
                 )}
                 {isNothingChecked && (
-                  <p className={noteCss}>{t("credit-registration-admin-no-course-code-checked")}</p>
+                  <p className={metaCss}>{t("credit-registration-admin-no-course-code-checked")}</p>
                 )}
                 <Table
                   caption={t("credit-registration-heading-courses")}
@@ -517,10 +510,10 @@ const CoursesPage: React.FC = () => {
                       grow: true,
                       minWidth: "13rem",
                       cell: (row) => (
-                        <span className={stackedCellCss}>
+                        <Stack as="span" gap="none">
                           <span className={breakAnywhereCss}>{row.course_name}</span>
                           <InlineParts
-                            className={cx(noteCss, codeValueCss)}
+                            className={cx(metaCss, codeValueCss)}
                             parts={moduleSubtitleParts(
                               row.external_credit_target ? null : row.course_module_name,
                               row.uh_course_code,
@@ -528,11 +521,11 @@ const CoursesPage: React.FC = () => {
                             )}
                           />
                           {row.external_credit_target && !row.external_credit_target_code && (
-                            <span className={noteCss}>
+                            <span className={metaCss}>
                               {t("credit-registration-admin-moocfi-no-codes")}
                             </span>
                           )}
-                          <span className={rowCss}>
+                          <Row as="span">
                             <Link
                               href={creditRegistrationCourseRoute(row.course_or_target_id)}
                               appearance={LINK_QUIET}
@@ -549,8 +542,8 @@ const CoursesPage: React.FC = () => {
                                 {t("credit-registration-tab-registrations")}
                               </Link>
                             )}
-                          </span>
-                        </span>
+                          </Row>
+                        </Stack>
                       ),
                     },
                     {
@@ -562,8 +555,8 @@ const CoursesPage: React.FC = () => {
                         const isOff = Boolean(target) && !target?.enabled_at
                         const heldCount = heldForCourseSetupCount(row)
                         return (
-                          <span className={stackedCellCss}>
-                            <span className={rowCss}>
+                          <Stack as="span" gap="none">
+                            <Row as="span">
                               {isOff && (
                                 <Badge tone={TONE.NEUTRAL} size="compact">
                                   {t("credit-registration-admin-moocfi-off")}
@@ -578,18 +571,18 @@ const CoursesPage: React.FC = () => {
                                 module={row}
                                 isUncheckedSaidAbove={isNothingChecked}
                               />
-                            </span>
+                            </Row>
                             {row.paused_at && (
-                              <span className={noteCss}>
+                              <span className={metaCss}>
                                 {t("credit-registration-module-paused-since")}{" "}
                                 <ZonedTimestamp at={row.paused_at} />
                               </span>
                             )}
                             {isPaused && row.pause_reason && (
-                              <span className={noteCss}>{row.pause_reason}</span>
+                              <span className={metaCss}>{row.pause_reason}</span>
                             )}
                             {row.check.message && (
-                              <span className={noteCss}>
+                              <span className={metaCss}>
                                 {configFailureReasonLabel(t, configFailureReasonOrOther(row))}{" "}
                                 <ConfigDetail module={row} />
                               </span>
@@ -607,7 +600,7 @@ const CoursesPage: React.FC = () => {
                                 })}
                               </Link>
                             )}
-                          </span>
+                          </Stack>
                         )
                       },
                     },
@@ -643,16 +636,16 @@ const CoursesPage: React.FC = () => {
                       align: ALIGN_END,
                       minWidth: "7rem",
                       cell: (row) => (
-                        <span className={stackedCellCss}>
+                        <Stack as="span" gap="none">
                           <span>{row.registered_count}</span>
                           {row.already_in_sisu_count > 0 && (
-                            <span className={noteCss}>
+                            <span className={metaCss}>
                               {t("credit-registration-admin-already-in-sisu-count", {
                                 count: row.already_in_sisu_count,
                               })}
                             </span>
                           )}
-                        </span>
+                        </Stack>
                       ),
                     },
                     {
@@ -709,8 +702,8 @@ const CoursesPage: React.FC = () => {
             )
           }}
         </QueryResult>
-      </section>
-    </div>
+      </Card>
+    </Stack>
   )
 }
 

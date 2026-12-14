@@ -9,7 +9,6 @@ import { useDeferredValue, useMemo } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { getCoursesForAuditingOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseAuditingData } from "@/generated/api/types.generated"
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
@@ -28,6 +27,7 @@ import {
   EXCLUDE,
   type TriStateToggleStates,
   Tooltip,
+  pageTitleCss,
 } from "@/shared-module/components"
 
 import CourseCard from "./CourseCard/CourseCard"

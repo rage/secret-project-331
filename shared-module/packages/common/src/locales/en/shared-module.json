@@ -86,6 +86,7 @@
   "editable": "Editable",
   "email": "Email",
   "email-templates": "Email templates",
+  "empty-value.none": "None",
   "error-cannot-render-dynamic-content-missing-url": "Cannot render dynamic content: missing url",
   "error-title": "Error",
   "essay": "Essay",

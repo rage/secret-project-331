@@ -3,13 +3,11 @@
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import type { EnrolmentCheckFindings } from "@/generated/api/types.generated"
-import { Table } from "@/shared-module/components"
+import { Card, Table, EmptyValue } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS, DENSITY_COMPACT, TABLE_STACK } from "../constants"
 import { formatIntervalInWords } from "../durationWords"
-import { headingCss, sectionCardCss, sectionCardHeaderCss } from "../styles"
 import {
   enrolmentCheckGroupLabel,
   enrolmentCheckSourceLabel,
@@ -22,12 +20,7 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
   const headingId = useId()
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-enrolment-check-outcomes")}
-        </h2>
-      </div>
+    <Card title={t("credit-registration-heading-enrolment-check-outcomes")} headingId={headingId}>
       <Table
         labelledBy={headingId}
         density={DENSITY_COMPACT}
@@ -73,7 +66,7 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
             nowrap: true,
             cell: (row) =>
               row.p50_detection_secs === null || row.p50_detection_secs === undefined ? (
-                <AbsentValue />
+                <EmptyValue />
               ) : (
                 formatIntervalInWords(t, row.p50_detection_secs)
               ),
@@ -85,14 +78,14 @@ const EnrolmentCheckOutcomesSection: React.FC<{ rows: EnrolmentCheckFindings[] }
             nowrap: true,
             cell: (row) =>
               row.p95_detection_secs === null || row.p95_detection_secs === undefined ? (
-                <AbsentValue />
+                <EmptyValue />
               ) : (
                 formatIntervalInWords(t, row.p95_detection_secs)
               ),
           },
         ]}
       />
-    </section>
+    </Card>
   )
 }
 

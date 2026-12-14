@@ -17,10 +17,19 @@ import type {
   AdminUnlinkedEnrolees,
 } from "@/generated/api/types.generated"
 import type { DialogAction } from "@/shared-module/components"
-import { ComboBox, Dialog, Infobox, Radio, RadioGroup, TextField } from "@/shared-module/components"
+import {
+  ComboBox,
+  Dialog,
+  Infobox,
+  Radio,
+  RadioGroup,
+  TextField,
+  Stack,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, CREDIT_REGISTRATION_NS, TONE } from "../constants"
-import { dialogFormCss, noteCss, proseCss, stackedCellCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import {
@@ -152,7 +161,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
       title={t("button-text-send-a-linking-email")}
       actions={actions}
     >
-      <div className={dialogFormCss}>
+      <Stack>
         <SendNotice result={result} mutation={mutation} />
         {coursesQuery.isError && (
           <Infobox tone={TONE.DANGER}>
@@ -177,7 +186,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
           </Infobox>
         )}
         {courseId && enroleesQuery.isPending && (
-          <p className={noteCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
+          <p className={metaCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
         )}
         {enrolees?.study_registry_unavailable && (
           <Infobox tone={TONE.WARNING}>
@@ -201,7 +210,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
               description={t("credit-registration-admin-send-linking-email-filter-description")}
             />
             {shownPeople.length === 0 ? (
-              <p className={noteCss}>
+              <p className={metaCss}>
                 {t("credit-registration-admin-send-linking-email-no-match")}
               </p>
             ) : (
@@ -220,13 +229,13 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
                     value={person.student_number}
                     label={candidateName(t, person)}
                     description={
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <InlineParts parts={candidateFacts(t, person, isNotEmailedShown)} />
                         <ManualLinkingEmailSendLines
                           sends={person.manual_sends}
                           variant="candidate"
                         />
-                      </span>
+                      </Stack>
                     }
                   />
                 ))}
@@ -234,7 +243,7 @@ const AdminSendLinkingEmailDialog: React.FC<DialogOpenState> = ({ isOpen, onClos
             )}
           </>
         )}
-      </div>
+      </Stack>
     </Dialog>
   )
 }

@@ -6,7 +6,6 @@ import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { TABLE_STACK } from "@/components/credit-registration/constants"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { getCourseDesignerSupportPlansOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CourseDesignerPlanStatus,
@@ -24,6 +23,7 @@ import {
   QueryResult,
   Table,
   TONE,
+  pageTitleCss,
 } from "@/shared-module/components"
 
 import { daysUntilPlanDate, formatPlanDate } from "../coursePlanDates"

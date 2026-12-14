@@ -4,11 +4,10 @@ import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { EnrolmentCheckLateness } from "@/generated/api/types.generated"
-import { Table } from "@/shared-module/components"
+import { Card, Table, metaCss } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS, DENSITY_COMPACT, TABLE_STACK } from "../constants"
 import { formatIntervalInWords } from "../durationWords"
-import { headingCss, noteCss, sectionCardCss, sectionCardHeaderCss } from "../styles"
 import { enrolmentCheckGroupLabel, enrolmentCheckStepLabel } from "./adminCreditRegistrationCopy"
 
 /** How late the scheduled checks ran against their due time, by check schedule and check. */
@@ -20,13 +19,8 @@ const EnrolmentCheckLatenessSection: React.FC<{
   const headingId = useId()
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-enrolment-check-lateness")}
-        </h2>
-      </div>
-      <p className={noteCss}>
+    <Card title={t("credit-registration-heading-enrolment-check-lateness")} headingId={headingId}>
+      <p className={metaCss}>
         {t("credit-registration-admin-enrolment-checks-very-late-note", {
           threshold: formatIntervalInWords(t, veryLateAfterSecs),
         })}
@@ -87,7 +81,7 @@ const EnrolmentCheckLatenessSection: React.FC<{
           },
         ]}
       />
-    </section>
+    </Card>
   )
 }
 

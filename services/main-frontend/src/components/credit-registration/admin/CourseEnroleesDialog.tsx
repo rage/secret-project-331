@@ -14,7 +14,19 @@ import type {
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import { creditRegistrationItemRoute, manageUserRoute } from "@/shared-module/common/utils/routes"
 import type { TableColumn } from "@/shared-module/components"
-import { Badge, Button, Dialog, Infobox, Link, Table, TextField } from "@/shared-module/components"
+import {
+  Badge,
+  Button,
+  Dialog,
+  Infobox,
+  Link,
+  Table,
+  TextField,
+  Stack,
+  codeValueCss,
+  metaCss,
+  proseCss,
+} from "@/shared-module/components"
 
 import {
   BADGE_COMPACT,
@@ -26,7 +38,6 @@ import {
   TABLE_STACK,
   TONE,
 } from "../constants"
-import { codeValueCss, dialogFormCss, noteCss, proseCss, stackedCellCss } from "../styles"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { sentenceWithTimestamp, ZonedTimestamp } from "../ZonedTimestamp"
 import type { DialogOpenState } from "./AdminActionDialog"
@@ -60,7 +71,7 @@ const SisuAddress: React.FC<{ label: string; address: string | null | undefined 
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={noteCss}>
+    <span className={metaCss}>
       {label}:{" "}
       {address ? (
         <EmailAddress address={address} />
@@ -74,7 +85,7 @@ const SisuAddress: React.FC<{ label: string; address: string | null | undefined 
 const PersonCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span>{candidateName(t, enrolee)}</span>
       <span className={codeValueCss}>{enrolee.student_number}</span>
       <SisuAddress
@@ -85,27 +96,27 @@ const PersonCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => {
         label={t("credit-registration-admin-sisu-secondary-email")}
         address={enrolee.secondary_email}
       />
-    </span>
+    </Stack>
   )
 }
 
 const EnrolmentCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {enrolee.enrolled_at ? (
         <ZonedTimestamp at={enrolee.enrolled_at} />
       ) : (
-        <span className={noteCss}>
+        <span className={metaCss}>
           {t("credit-registration-admin-linking-candidate-enrolment-time-unknown")}
         </span>
       )}
       {enrolee.enrolment_state && (
-        <span className={noteCss}>
+        <span className={metaCss}>
           <code className={codeValueCss}>{enrolee.enrolment_state}</code>
         </span>
       )}
-    </span>
+    </Stack>
   )
 }
 
@@ -113,14 +124,14 @@ const AccountCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => 
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (!enrolee.linked_user_id) {
     return (
-      <span className={stackedCellCss}>
+      <Stack as="span" gap="none">
         <span>{t("credit-registration-admin-not-linked")}</span>
         {enrolee.enrolled_before_account_linking && (
           <Badge tone={TONE.NEUTRAL} size={BADGE_COMPACT}>
             {t("credit-registration-admin-enrolled-before-account-linking")}
           </Badge>
         )}
-      </span>
+      </Stack>
     )
   }
   return (
@@ -140,17 +151,17 @@ const AccountCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => 
 const LinkingEmailsCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (enrolee.linking_emails.length === 0) {
-    return <span className={noteCss}>{t("credit-registration-admin-no-linking-emails-sent")}</span>
+    return <span className={metaCss}>{t("credit-registration-admin-no-linking-emails-sent")}</span>
   }
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {enrolee.linking_emails.map((email) => (
-        <span key={email.claimed_at} className={stackedCellCss}>
+        <Stack as="span" gap="none" key={email.claimed_at}>
           <ZonedTimestamp at={email.claimed_at} />
           <LinkingEmailSendStatus report={email.send_status} />
-        </span>
+        </Stack>
       ))}
-    </span>
+    </Stack>
   )
 }
 
@@ -256,7 +267,7 @@ const CourseEnroleesDialog: React.FC<Props> = ({
       size="wide"
       title={t("credit-registration-admin-course-enrolees-title")}
     >
-      <div className={dialogFormCss}>
+      <Stack>
         <p className={proseCss}>
           {t("credit-registration-admin-course-enrolees-intro", { course: courseName })}
         </p>
@@ -276,7 +287,7 @@ const CourseEnroleesDialog: React.FC<Props> = ({
             </Infobox>
           ))}
         {enroleesQuery.isPending && (
-          <p className={noteCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
+          <p className={metaCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
         )}
         {enrolees?.study_registry_unavailable && (
           <Infobox tone={TONE.WARNING}>
@@ -305,7 +316,7 @@ const CourseEnroleesDialog: React.FC<Props> = ({
             />
           </>
         )}
-      </div>
+      </Stack>
       {sendTo !== null && (
         <AdminResendLinkingEmailDialog
           isOpen

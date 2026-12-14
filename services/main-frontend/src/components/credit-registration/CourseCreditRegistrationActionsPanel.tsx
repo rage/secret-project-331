@@ -16,7 +16,17 @@ import { useCourseStructure } from "@/hooks/useCourseStructure"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { manageCourseModulesRoute } from "@/shared-module/common/utils/routes"
-import { Badge, Disclosure, Link, QueryResult } from "@/shared-module/components"
+import {
+  Badge,
+  Disclosure,
+  Link,
+  QueryResult,
+  Row,
+  Stack,
+  DividedList,
+  sectionHeadingCss,
+  metaCss,
+} from "@/shared-module/components"
 
 import {
   BADGE_COMPACT,
@@ -28,14 +38,7 @@ import {
 import CreditRegistrationByIdDialog from "./CreditRegistrationByIdDialog"
 import { hasOnlyDefaultModule } from "./creditRegistrationCopy"
 import { actionSentence, TEACHER_ACTOR_ROLE } from "./creditRegistrationRetry"
-import {
-  dividedListCss,
-  headingCss,
-  noteCss,
-  rowCss,
-  sectionHeaderCss,
-  statusTriggerCss,
-} from "./styles"
+import { statusTriggerCss } from "./styles"
 
 interface Props {
   courseId: string
@@ -128,12 +131,12 @@ const ActionEntry: React.FC<{ courseId: string; action: CourseCreditRegistration
 
   return (
     <div className={entryCss}>
-      <span className={rowCss}>
+      <Row as="span">
         <span>{actionSentence(t, action.action, action.affected_row_count)}</span>
         <ActionTarget courseId={courseId} action={action} />
-      </span>
+      </Row>
       <InlineParts
-        className={noteCss}
+        className={metaCss}
         parts={[
           actorName,
           action.actor_role !== TEACHER_ACTOR_ROLE && (
@@ -144,7 +147,7 @@ const ActionEntry: React.FC<{ courseId: string; action: CourseCreditRegistration
           <ZonedTimestamp key="at" at={action.created_at} />,
         ]}
       />
-      {action.reason && <span className={noteCss}>{action.reason}</span>}
+      {action.reason && <span className={metaCss}>{action.reason}</span>}
     </div>
   )
 }
@@ -167,29 +170,31 @@ const CourseCreditRegistrationActionsPanel: React.FC<Props> = ({ courseId }) => 
         const older = actions.slice(ALWAYS_SHOWN_ACTIONS)
         return (
           <div className={listSectionCss}>
-            <div className={sectionHeaderCss}>
-              <h3 className={headingCss}>{t("heading-credit-registration-recent-actions")}</h3>
-              <p className={noteCss}>{t("credit-registration-recent-actions-hint")}</p>
-            </div>
-            <ul className={dividedListCss}>
+            <Stack gap="xs">
+              <h3 className={sectionHeadingCss}>
+                {t("heading-credit-registration-recent-actions")}
+              </h3>
+              <p className={metaCss}>{t("credit-registration-recent-actions-hint")}</p>
+            </Stack>
+            <DividedList>
               {recent.map((action) => (
                 <li key={action.id}>
                   <ActionEntry courseId={courseId} action={action} />
                 </li>
               ))}
-            </ul>
+            </DividedList>
             {older.length > 0 && (
               <Disclosure
                 variant={PLAIN_DISCLOSURE}
                 title={t("credit-registration-older-actions", { count: older.length })}
               >
-                <ul className={dividedListCss}>
+                <DividedList>
                   {older.map((action) => (
                     <li key={action.id}>
                       <ActionEntry courseId={courseId} action={action} />
                     </li>
                   ))}
-                </ul>
+                </DividedList>
               </Disclosure>
             )}
           </div>

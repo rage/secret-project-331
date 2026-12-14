@@ -7,25 +7,20 @@ import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { SuotarApiCallRow, SuotarEndpoint } from "@/generated/api/types.generated"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import {
+  Card,
   Dialog,
   Pagination,
   QueryResult,
   Select,
   Table,
   TextField,
+  Stack,
+  codeValueCss,
+  metaCss,
 } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, DENSITY_COMPACT, QUIET_REFRESH, TABLE_STACK } from "../constants"
-import {
-  controlCss,
-  controlsCss,
-  codeValueCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-} from "../styles"
+import { controlCss, controlsCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useSuotarApiCalls } from "./adminCreditRegistrationHooks"
 import SuotarApiCallDetail, { SuotarApiCallBodies } from "./SuotarApiCallDetail"
@@ -139,10 +134,7 @@ const ApiLogSection: React.FC = () => {
   const linkedCallId = param(PARAM_CALL)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-api-calls")}</h2>
-      </div>
+    <Card title={t("credit-registration-heading-api-calls")}>
       <form
         className={controlsCss}
         onSubmit={handleSubmit((fields) =>
@@ -205,7 +197,7 @@ const ApiLogSection: React.FC = () => {
                 own "showing x of y" states the same total more usefully when it is there. An
                 empty table already says so in its own empty state. */}
             {page.total_pages < 2 && page.total_count > 0 && (
-              <p className={noteCss}>
+              <p className={metaCss}>
                 {t("credit-registration-admin-call-count", { count: page.total_count })}
               </p>
             )}
@@ -235,10 +227,10 @@ const ApiLogSection: React.FC = () => {
                   cell: (row) => {
                     const { task, process } = splitWorkerName(row.worker_name)
                     return (
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <code className={codeValueCss}>{task}</code>
-                        {process && <span className={noteCss}>{process}</span>}
-                      </span>
+                        {process && <span className={metaCss}>{process}</span>}
+                      </Stack>
                     )
                   },
                 },
@@ -275,7 +267,7 @@ const ApiLogSection: React.FC = () => {
       >
         {linkedCallId && <SuotarApiCallBodies suotarApiCallId={linkedCallId} />}
       </Dialog>
-    </section>
+    </Card>
   )
 }
 

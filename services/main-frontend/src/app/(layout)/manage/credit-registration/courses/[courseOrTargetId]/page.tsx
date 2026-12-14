@@ -30,20 +30,6 @@ import {
   TABLE_STACK,
   TITLE_ORDER,
 } from "@/components/credit-registration/constants"
-import {
-  codeValueCss,
-  headingCss,
-  noteCss,
-  pageTitleCss,
-  proseCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-  sectionCss,
-  sectionHeaderCss,
-  spacedRowCss,
-} from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type { AdminCreditUnitCourseCode } from "@/generated/api/types.generated"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
@@ -53,7 +39,21 @@ import {
   creditRegistrationItemRoute,
   manageCourseRoute,
 } from "@/shared-module/common/utils/routes"
-import { Button, Link, Pagination, QueryResult, Table } from "@/shared-module/components"
+import {
+  Card,
+  Button,
+  Link,
+  Pagination,
+  QueryResult,
+  Table,
+  Row,
+  Stack,
+  codeValueCss,
+  metaCss,
+  pageTitleCss,
+  proseCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 25
 
@@ -61,12 +61,12 @@ const ROWS_PER_PAGE = 25
 const CreditUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ units }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (units.length === 0) {
-    return <p className={noteCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
+    return <p className={metaCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
   }
   return (
-    <ul className={cx(noteCss, proseCss)}>
+    <ul className={cx(metaCss, proseCss)}>
       {units.map((unit) => (
-        <li key={unit.credit_unit_id} className={rowCss}>
+        <Row as="li" key={unit.credit_unit_id}>
           {unit.course_module_name && <span>{unit.course_module_name}</span>}
           <span>
             {t("credit-registration-admin-course-code-label")}{" "}
@@ -76,7 +76,7 @@ const CreditUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ unit
               t("credit-registration-reason-missing-uh-course-code")
             )}
           </span>
-        </li>
+        </Row>
       ))}
     </ul>
   )
@@ -91,20 +91,21 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     { paused: true },
   )
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-registrations")}</h2>
+    <Card
+      title={t("credit-registration-heading-registrations")}
+      actions={
         <Link
           href={registrationsListHref({ courseId: courseOrTargetId, includeNotStarted: true })}
           prefetch={false}
         >
           {t("credit-registration-admin-open-in-registrations-tab")}
         </Link>
-      </div>
+      }
+    >
       <QueryResult
         query={registrationsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={sectionCss}
+        contentClassName={stackClassName()}
       >
         {(loaded) => (
           <>
@@ -155,7 +156,7 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 
@@ -169,14 +170,11 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     limit,
   })
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-tab-linking-emails")}</h2>
-      </div>
+    <Card title={t("credit-registration-tab-linking-emails")}>
       <QueryResult
         query={emailsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={sectionCss}
+        contentClassName={stackClassName()}
       >
         {(loaded) => (
           <>
@@ -197,7 +195,7 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 
@@ -208,23 +206,20 @@ const SisuEnrolmentsSection: React.FC<{ courseOrTargetId: string; courseName: st
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const [isOpen, setOpen] = useState(false)
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-admin-course-enrolees-title")}</h2>
-      </div>
-      <div className={spacedRowCss}>
+    <Card title={t("credit-registration-admin-course-enrolees-title")}>
+      <Row justify="between">
         <p className={proseCss}>{t("credit-registration-admin-course-enrolees-description")}</p>
         <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setOpen(true)}>
           {t("button-text-show-sisu-enrolments")}
         </Button>
-      </div>
+      </Row>
       <CourseEnroleesDialog
         isOpen={isOpen}
         onClose={() => setOpen(false)}
         courseOrTargetId={courseOrTargetId}
         courseName={courseName}
       />
-    </section>
+    </Card>
   )
 }
 
@@ -261,10 +256,10 @@ const CreditRegistrationCoursePage: React.FC = () => {
   useRegisterBreadcrumbs({ key: "credit-registration-course", order: 40, crumbs })
 
   return (
-    <div className={sectionCardsCss}>
+    <Stack gap="2xl">
       <QueryResult query={summaryQuery}>
         {(loaded) => (
-          <div className={sectionHeaderCss}>
+          <Stack gap="xs">
             <h1 className={pageTitleCss}>{loaded.course_name}</h1>
             {loaded.course_id && (
               <Link href={manageCourseRoute(loaded.course_id)} prefetch={false}>
@@ -272,7 +267,7 @@ const CreditRegistrationCoursePage: React.FC = () => {
               </Link>
             )}
             <CreditUnitList units={loaded.credit_units} />
-          </div>
+          </Stack>
         )}
       </QueryResult>
       {courseName !== null && (
@@ -280,7 +275,7 @@ const CreditRegistrationCoursePage: React.FC = () => {
       )}
       <RegistrationsSection courseOrTargetId={courseOrTargetId} />
       <LinkingEmailsSection courseOrTargetId={courseOrTargetId} />
-    </div>
+    </Stack>
   )
 }
 

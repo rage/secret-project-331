@@ -41,22 +41,22 @@ import {
   DAY_AND_MONTH_FORMAT,
   QUIET_REFRESH,
 } from "@/components/credit-registration/constants"
-import {
-  controlCss,
-  emptyStateCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-} from "@/components/credit-registration/styles"
+import { controlCss, emptyStateCss } from "@/components/credit-registration/styles"
 import { formatZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   CreditRegistrationHistory,
   CreditRegistrationOverview,
 } from "@/generated/api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
-import { Link, QueryResult, StatTile, StatTileList } from "@/shared-module/components"
+import {
+  Card,
+  Link,
+  QueryResult,
+  StatTile,
+  StatTileList,
+  Stack,
+  metaCss,
+} from "@/shared-module/components"
 
 const TREND_CHART_HEIGHT = 300
 const TILE_COLUMNS = 4
@@ -84,15 +84,15 @@ const ThroughputSection: React.FC = () => {
   const errorsQuery = useCreditRegistrationErrorsByCode(windowSecs)
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-verdicts")}
-        </h2>
+    <Card
+      title={t("credit-registration-heading-verdicts")}
+      headingId={headingId}
+      actions={
         <div className={controlCss}>
           <WindowSecsSelect control={control} includeMonth />
         </div>
-      </div>
+      }
+    >
       <QueryResult query={errorsQuery} refreshIndicator={QUIET_REFRESH}>
         {({ verdicts }) => (
           <StatTileList
@@ -119,7 +119,7 @@ const ThroughputSection: React.FC = () => {
           </StatTileList>
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 
@@ -135,13 +135,8 @@ const WhereRegistrationsStandSection: React.FC<{ overview: CreditRegistrationOve
   const hasRows = overview.where_registrations_stand.some((row) => row.count > 0)
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-states")}
-        </h2>
-      </div>
-      <p className={noteCss}>
+    <Card title={t("credit-registration-heading-states")} headingId={headingId}>
+      <p className={metaCss}>
         {t("credit-registration-admin-where-registrations-stand-note")}{" "}
         <Link href={registrationsListHref({ engagements: ["not_started"] })}>
           {t("credit-registration-admin-show-not-started-link")}
@@ -155,7 +150,7 @@ const WhereRegistrationsStandSection: React.FC<{ overview: CreditRegistrationOve
       ) : (
         <p className={emptyStateCss}>{t("credit-registration-admin-no-registrations")}</p>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -273,15 +268,13 @@ const TrendSection: React.FC = () => {
   )?.next_run_at
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-queue-depth")}
-        </h2>
-        <HistoryRangeChips days={historyDays} onChange={setHistoryDays} />
-      </div>
+    <Card
+      title={t("credit-registration-heading-queue-depth")}
+      headingId={headingId}
+      actions={<HistoryRangeChips days={historyDays} onChange={setHistoryDays} />}
+    >
       {nextSnapshotAt && (
-        <p className={noteCss}>
+        <p className={metaCss}>
           {t("credit-registration-admin-next-snapshot", {
             time: formatZonedTimestamp(new Date(nextSnapshotAt)),
           })}
@@ -303,7 +296,7 @@ const TrendSection: React.FC = () => {
           )
         }}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 
@@ -313,7 +306,7 @@ const OverviewPage: React.FC = () => {
   const reconciliationQuery = useCreditRegistrationReconciliation()
 
   return (
-    <div className={sectionCardsCss}>
+    <Stack gap="2xl">
       <CreditRegistrationAttentionSection />
       <ThroughputSection />
       <QueryResult query={overviewQuery} refreshIndicator={QUIET_REFRESH}>
@@ -323,7 +316,7 @@ const OverviewPage: React.FC = () => {
       <QueryResult query={reconciliationQuery} refreshIndicator={QUIET_REFRESH}>
         {(reconciliation) => <ReconciliationSection reconciliation={reconciliation} />}
       </QueryResult>
-    </div>
+    </Stack>
   )
 }
 

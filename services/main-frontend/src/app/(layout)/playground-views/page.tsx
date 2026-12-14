@@ -9,7 +9,6 @@ import React, { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import type {
   GetPlaygroundViewsWebsocketData,
   ReceivePlaygroundGradingData,
@@ -23,7 +22,14 @@ import { baseTheme, monospaceFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import withNoSsr from "@/shared-module/common/utils/withNoSsr"
-import { Button, Checkbox, QueryResult, TextArea, TextField } from "@/shared-module/components"
+import {
+  Button,
+  Checkbox,
+  QueryResult,
+  TextArea,
+  TextField,
+  pageTitleCss,
+} from "@/shared-module/components"
 import type {
   CurrentStateMessage,
   IframeViewType,

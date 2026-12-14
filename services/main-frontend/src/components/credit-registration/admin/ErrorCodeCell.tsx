@@ -5,9 +5,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CreditRegistrationErrorCode } from "@/generated/api/types.generated"
+import { Stack, codeValueCss, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
-import { codeValueCss, noteCss, stackedCellCss } from "../styles"
 import { adminErrorShortLabel } from "./adminCreditRegistrationCopy"
 
 /**
@@ -19,10 +19,10 @@ import { adminErrorShortLabel } from "./adminCreditRegistrationCopy"
 const ErrorCodeCell: React.FC<{ errorCode: CreditRegistrationErrorCode }> = ({ errorCode }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span>{adminErrorShortLabel(t, errorCode)}</span>
-      <code className={cx(noteCss, codeValueCss)}>{errorCode}</code>
-    </span>
+      <code className={cx(metaCss, codeValueCss)}>{errorCode}</code>
+    </Stack>
   )
 }
 

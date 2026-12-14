@@ -7,7 +7,14 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
-import { Button, Infobox, TextArea } from "@/shared-module/components"
+import {
+  Stack,
+  Button,
+  Infobox,
+  TextArea,
+  Row,
+  sectionHeadingCss,
+} from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, TONE } from "./constants"
 import {
@@ -15,7 +22,6 @@ import {
   setCreditJustification,
   showSavedCreditJustification,
 } from "./creditRegistrationSubject"
-import { bandCss, headingCss, rowCss } from "./styles"
 
 const JUSTIFICATION_FIELD = "justification"
 const JUSTIFICATION_ROWS = 4
@@ -80,8 +86,8 @@ export const CreditJustificationForm: React.FC<CreditJustificationFormProps> = (
   const hasSavedAnswer = Boolean(savedJustification) || save.isSuccess
 
   return (
-    <section className={bandCss}>
-      <h2 className={headingCss}>{t("heading-tell-us-why-you-need-the-credits")}</h2>
+    <Stack as="section" gap="lg">
+      <h2 className={sectionHeadingCss}>{t("heading-tell-us-why-you-need-the-credits")}</h2>
       <p>{t("tell-us-why-you-need-the-credits-instead-of-a-certificate")}</p>
       {/* The mutation does not toast, so without this a failed save looks like a button that did
           nothing. `announce` makes it an alert (assertive), not just news the reveal region would
@@ -111,17 +117,17 @@ export const CreditJustificationForm: React.FC<CreditJustificationFormProps> = (
         />
         {/* Enabled while the field is empty on purpose: a greyed-out button leaves the student
             with nothing to read about why it is greyed out. */}
-        <div className={rowCss}>
+        <Row>
           <Button type="submit" variant={BUTTON_PRIMARY} size="medium" isLoading={save.isPending}>
             {hasSavedAnswer ? t("update-reason") : (saveLabel ?? t("continue"))}
           </Button>
-        </div>
+        </Row>
       </form>
       {save.isSuccess ? (
         <Infobox tone={TONE.SUCCESS} announce>
           {t("your-answer-has-been-saved")}
         </Infobox>
       ) : null}
-    </section>
+    </Stack>
   )
 }

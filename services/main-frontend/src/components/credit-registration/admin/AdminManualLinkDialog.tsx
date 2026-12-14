@@ -1,12 +1,11 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import React, { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
 import InlineParts from "@/components/credit-registration/InlineParts"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
@@ -30,6 +29,13 @@ import {
   Dialog,
   Infobox,
   TextField,
+  DividedList,
+  Row,
+  codeValueCss,
+  metaCss,
+  subheadingCss,
+  EmptyValue,
+  Stack,
 } from "@/shared-module/components"
 
 import {
@@ -41,17 +47,7 @@ import {
   TONE,
 } from "../constants"
 import { validateStudentNumber } from "../studentNumber"
-import {
-  codeValueCss,
-  controlCss,
-  controlsCss,
-  dialogFormCss,
-  dividedListCss,
-  fieldActionCss,
-  noteCss,
-  spacedRowCss,
-  subheadingCss,
-} from "../styles"
+import { controlCss, controlsCss, fieldActionCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { manualLinkOutcomeLabel, sendStatusLabel } from "./adminCreditRegistrationCopy"
@@ -143,7 +139,7 @@ const AccountPicker: React.FC<{
   const hasNoAccounts = accounts?.length === 0 && fuzzyQuery.isSuccess
 
   return (
-    <div className={dialogFormCss}>
+    <Stack>
       <form className={controlsCss} onSubmit={handleSubmit(({ term }) => setQuery(term.trim()))}>
         <TextField
           name="term"
@@ -162,13 +158,13 @@ const AccountPicker: React.FC<{
         </Button>
       </form>
       {hasNoAccounts && (
-        <p className={noteCss}>{t("credit-registration-admin-manual-link-no-accounts")}</p>
+        <p className={metaCss}>{t("credit-registration-admin-manual-link-no-accounts")}</p>
       )}
       {accounts && accounts.length > 0 && (
         // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- list-style: none makes VoiceOver drop the implicit list role
-        <ul className={cx(dividedListCss, accountResultsCss)} role="list">
+        <DividedList className={accountResultsCss} role="list">
           {accounts.map((user) => (
-            <li key={user.user_id} className={spacedRowCss}>
+            <Row as="li" justify="between" key={user.user_id}>
               <StudentCell row={user} />
               <Button
                 variant={BUTTON_TERTIARY}
@@ -183,11 +179,11 @@ const AccountPicker: React.FC<{
               >
                 {t("credit-registration-admin-manual-link-choose-account")}
               </Button>
-            </li>
+            </Row>
           ))}
-        </ul>
+        </DividedList>
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -256,7 +252,7 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
       title={t("credit-registration-admin-manual-link-title")}
       actions={actions}
     >
-      <div className={dialogFormCss}>
+      <Stack>
         <Infobox tone={TONE.WARNING}>{t("credit-registration-admin-manual-link-warning")}</Infobox>
         <div className={controlsCss}>
           <TextField
@@ -291,24 +287,24 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
                 code: preview.lookup_error_code,
               })
             ) : preview.found ? (
-              <div className={dialogFormCss}>
+              <Stack>
                 <div className={identityMatchCss}>
                   <span className={identityCss}>
-                    <span className={noteCss}>
+                    <span className={metaCss}>
                       {t("credit-registration-admin-manual-link-sisu-holds")}
                     </span>
-                    <span>{candidateFullName(preview) || <AbsentValue />}</span>
+                    <span>{candidateFullName(preview) || <EmptyValue />}</span>
                   </span>
                   <span className={identityCss}>
-                    <span className={noteCss}>
+                    <span className={metaCss}>
                       {t("credit-registration-admin-manual-link-account-holds")}
                     </span>
-                    <span>{chosenAccount?.name ?? <AbsentValue />}</span>
-                    <span className={noteCss}>
+                    <span>{chosenAccount?.name ?? <EmptyValue />}</span>
+                    <span className={metaCss}>
                       {chosenAccount?.email ? (
                         <EmailAddress address={chosenAccount.email} />
                       ) : (
-                        <AbsentValue />
+                        <EmptyValue />
                       )}
                     </span>
                   </span>
@@ -320,7 +316,7 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
                       label: t("label-credit-registration-person-id"),
                       value: (
                         <code className={codeValueCss}>
-                          {preview.sisu_person_id ?? <AbsentValue />}
+                          {preview.sisu_person_id ?? <EmptyValue />}
                         </code>
                       ),
                     },
@@ -358,25 +354,25 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
                     },
                   ]}
                 />
-              </div>
+              </Stack>
             ) : (
               t("credit-registration-admin-manual-link-not-found")
             )}
           </Infobox>
         )}
-        <div className={dialogFormCss}>
+        <Stack>
           <h3 className={subheadingCss}>
             {t("credit-registration-admin-manual-link-account-heading")}
           </h3>
           {chosenAccount ? (
-            <span className={spacedRowCss}>
+            <Row as="span" justify="between">
               <span className={identityCss}>
                 <span>{chosenAccount.name}</span>
-                <span className={noteCss}>
+                <span className={metaCss}>
                   {chosenAccount.email ? (
                     <EmailAddress address={chosenAccount.email} />
                   ) : (
-                    <AbsentValue />
+                    <EmptyValue />
                   )}
                 </span>
               </span>
@@ -388,12 +384,12 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
               >
                 {t("credit-registration-admin-manual-link-change-account")}
               </Button>
-            </span>
+            </Row>
           ) : (
             <AccountPicker onChoose={setChosenAccount} isCurrentStep={preview?.found === true} />
           )}
-        </div>
-        <form onSubmit={submit} className={dialogFormCss}>
+        </Stack>
+        <Stack as="form" onSubmit={submit}>
           <Checkbox
             name="resending_cannot_work"
             control={control}
@@ -405,10 +401,10 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
             auditAction={AUDIT_ACTION.MANUAL_LINK_STUDENT_NUMBER}
             description={t("credit-registration-admin-manual-link-reason-description")}
           />
-        </form>
+        </Stack>
         {/* Immediately above the confirm button below, which stays disabled for exactly this. */}
         {!isResolved && (
-          <p className={noteCss}>{t("credit-registration-admin-manual-link-preview-required")}</p>
+          <p className={metaCss}>{t("credit-registration-admin-manual-link-preview-required")}</p>
         )}
         {result && (
           <Infobox tone={result.outcome === LINKED ? TONE.INFO : TONE.WARNING}>
@@ -422,7 +418,7 @@ const AdminManualLinkDialog: React.FC<Props> = ({ isOpen, onClose, studentNumber
             )}
           </Infobox>
         )}
-      </div>
+      </Stack>
     </Dialog>
   )
 }

@@ -24,17 +24,8 @@ import {
   moocfiSubject,
 } from "@/components/credit-registration/creditRegistrationSubject"
 import type { CreditCourse } from "@/components/credit-registration/stepper/stepperView"
-import {
-  bandCss,
-  bandedCardCss,
-  dividedListCss,
-  headingCss,
-  narrowPageCss,
-  noteCss,
-  sectionsCss,
-  subheadingCss,
-} from "@/components/credit-registration/styles"
 import { useIsBefore } from "@/components/credit-registration/useIsBefore"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import { getMyMoocfiCreditRegistrationsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   MoocfiCompletionRegistration,
@@ -48,7 +39,19 @@ import useQueryParameter from "@/shared-module/common/hooks/useQueryParameter"
 import { moocfiCompletionRegistrationRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Infobox, Link, QueryResult, RelativeTime } from "@/shared-module/components"
+import {
+  Card,
+  Stack,
+  Infobox,
+  Link,
+  QueryResult,
+  RelativeTime,
+  DividedList,
+  sectionHeadingCss,
+  metaCss,
+  subheadingCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 const BACK_ARROW_SIZE = 16
 
@@ -66,7 +69,7 @@ const completionRowCss = css`
     margin: 0;
   }
 
-  /* dividedListCss spaces rows for tables; a row here holds a paragraph. */
+  /* DividedList spaces rows for tables; a row here holds a paragraph. */
   && {
     padding-block: var(--space-4-5);
   }
@@ -132,7 +135,11 @@ const MoocfiCompletionRegistrationPage: React.FC = () => {
 
   return (
     <div className={narrowPageCss}>
-      <QueryResult query={query} refreshIndicator={QUIET_REFRESH} contentClassName={sectionsCss}>
+      <QueryResult
+        query={query}
+        refreshIndicator={QUIET_REFRESH}
+        contentClassName={stackClassName("xl")}
+      >
         {(data) => (
           <>
             {data.moocfi_course_url ? (
@@ -219,16 +226,22 @@ const Completions: React.FC<{
     )
   }
   return (
-    <article className={bandedCardCss}>
-      <CardHeading
-        courseName={courseName ?? ""}
-        moduleName={null}
-        ectsCredits={null}
-        signedInEmail={signedInEmail}
-      />
-      <section className={bandCss}>
+    <Card
+      as="article"
+      variant="emphasized"
+      bodyLayout="banded"
+      header={
+        <CardHeading
+          courseName={courseName ?? ""}
+          moduleName={null}
+          ectsCredits={null}
+          signedInEmail={signedInEmail}
+        />
+      }
+    >
+      <Stack as="section" gap="lg">
         {registering.length > 1 ? <p>{t("credit-registration-moocfi-choose-completion")}</p> : null}
-        <ul className={dividedListCss}>
+        <DividedList>
           {completions.map((completion) => (
             <CompletionRow
               key={completion.moocfi_completion_id}
@@ -241,9 +254,9 @@ const Completions: React.FC<{
               }
             />
           ))}
-        </ul>
-      </section>
-    </article>
+        </DividedList>
+      </Stack>
+    </Card>
   )
 }
 
@@ -269,17 +282,17 @@ const CompletionRow: React.FC<{
               completion.student_facing_status ?? STATUS_BEFORE_REGISTRATION,
             )}
       </h2>
-      <p className={noteCss}>
+      <p className={metaCss}>
         {t("label-completed")}{" "}
         <RelativeTime at={completion.completion_date} absoluteTime={TIME_DATE} />
       </p>
       {unitNames.map((name) => (
-        <p key={name} className={noteCss}>
+        <p key={name} className={metaCss}>
           {name}
         </p>
       ))}
       {ectsCredits !== null ? (
-        <p className={noteCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
+        <p className={metaCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
       ) : null}
       {copy ? <p>{copy.body}</p> : null}
       {isBeforeRegistrationStart &&
@@ -363,23 +376,29 @@ const StatusCard: React.FC<{
 }> = ({ courseName, ectsCredits, signedInEmail, heading, body, completionDate }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <article className={bandedCardCss}>
-      <CardHeading
-        courseName={courseName ?? ""}
-        moduleName={null}
-        ectsCredits={ectsCredits}
-        signedInEmail={signedInEmail}
-      />
-      <section className={bandCss}>
-        <h2 className={headingCss}>{heading}</h2>
+    <Card
+      as="article"
+      variant="emphasized"
+      bodyLayout="banded"
+      header={
+        <CardHeading
+          courseName={courseName ?? ""}
+          moduleName={null}
+          ectsCredits={ectsCredits}
+          signedInEmail={signedInEmail}
+        />
+      }
+    >
+      <Stack as="section" gap="lg">
+        <h2 className={sectionHeadingCss}>{heading}</h2>
         <p>{body}</p>
         {completionDate ? (
-          <p className={noteCss}>
+          <p className={metaCss}>
             {t("label-completed")} <RelativeTime at={completionDate} absoluteTime={TIME_DATE} />
           </p>
         ) : null}
-      </section>
-    </article>
+      </Stack>
+    </Card>
   )
 }
 

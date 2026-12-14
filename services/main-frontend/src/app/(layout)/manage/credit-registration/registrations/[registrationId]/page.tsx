@@ -7,7 +7,6 @@ import React, { useId, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import {
   enrolmentRouteLabel,
   notificationKindLabel,
@@ -48,20 +47,6 @@ import type { CreditRegistrationTFunction } from "@/components/credit-registrati
 import { registrationGradeLabel } from "@/components/credit-registration/creditRegistrationCopy"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
 import {
-  breakAnywhereCss,
-  codeValueCss,
-  headingCss,
-  noteCss,
-  pageTitleCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-  sectionHeaderCss,
-  stackedCellCss,
-  subsectionCss,
-} from "@/components/credit-registration/styles"
-import {
   formatZonedTimestamp,
   ZonedTimestamp,
 } from "@/components/credit-registration/ZonedTimestamp"
@@ -87,6 +72,7 @@ import {
 } from "@/shared-module/common/utils/routes"
 import type { DescriptionListItem, TableColumn } from "@/shared-module/components"
 import {
+  Card,
   Badge,
   CopyButton,
   DescriptionList,
@@ -94,6 +80,14 @@ import {
   Link,
   QueryResult,
   Table,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  codeValueCss,
+  sectionHeadingCss,
+  metaCss,
+  pageTitleCss,
+  EmptyValue,
 } from "@/shared-module/components"
 
 /** The actor names the timeline needs; older actions are a click away in the audit log. */
@@ -101,13 +95,6 @@ const AUDIT_ROWS = 25
 
 /** A stable empty page, so the actor lookup below is not rebuilt on every render. */
 const NO_ACTIONS: CreditRegistrationAdminActionRow[] = []
-
-const idRowCss = cx(
-  rowCss,
-  css`
-    gap: var(--space-2);
-  `,
-)
 
 /** Identity and timing side by side once there is room, rather than one column padded with air. */
 const factsGridCss = css`
@@ -146,13 +133,13 @@ const IdentifierList: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
     <Disclosure
       title={t("credit-registration-heading-identifiers")}
       summary={
-        <span className={noteCss}>
+        <span className={metaCss}>
           {t("credit-registration-admin-identifier-count", { count: present.length })}
         </span>
       }
       variant={PLAIN_DISCLOSURE}
     >
-      <div className={subsectionCss}>
+      <Stack gap="sm">
         <CopyButton
           value={present
             .map((identifier) => `${identifier.label}: ${identifier.value}`)
@@ -164,7 +151,7 @@ const IdentifierList: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
           items={present.map((identifier) => ({
             label: identifier.label,
             value: (
-              <span className={rowCss}>
+              <Row as="span">
                 <span className={codeValueCss}>{identifier.value}</span>
                 <CopyButton
                   value={identifier.value}
@@ -172,11 +159,11 @@ const IdentifierList: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
                     label: identifier.label,
                   })}
                 />
-              </span>
+              </Row>
             ),
           }))}
         />
-      </div>
+      </Stack>
     </Disclosure>
   )
 }
@@ -188,9 +175,9 @@ const HeaderSection: React.FC<{
 }> = ({ row, isLive, updatedAt }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <div className={sectionHeaderCss}>
+    <Stack gap="xs">
       <h1 className={pageTitleCss}>{formatUserName(row) || t("missing-name")}</h1>
-      <span className={rowCss}>
+      <Row as="span">
         {row.course_id ? (
           <Link href={manageCourseRoute(row.course_id)} className={breakAnywhereCss}>
             {row.course_name}
@@ -201,13 +188,13 @@ const HeaderSection: React.FC<{
         {row.course_module_name ? (
           <span className={breakAnywhereCss}>{row.course_module_name}</span>
         ) : null}
-      </span>
+      </Row>
       <CourseCodeLine row={row} />
       <Link href={creditRegistrationCourseRoute(row.course_or_target_id)} prefetch={false}>
         {t("credit-registration-admin-open-course-page")}
       </Link>
-      <span className={idRowCss}>
-        <span className={cx(noteCss, codeValueCss)}>{row.id}</span>
+      <Row as="span" gap="xs">
+        <span className={cx(metaCss, codeValueCss)}>{row.id}</span>
         <CopyButton
           value={row.id}
           label={t("credit-registration-admin-copy-identifier", {
@@ -215,18 +202,18 @@ const HeaderSection: React.FC<{
           })}
         />
         {isLive && (
-          <span className={noteCss}>
+          <span className={metaCss}>
             {t("credit-registration-admin-live-updated")}{" "}
             <ZonedTimestamp at={new Date(updatedAt).toISOString()} />
           </span>
         )}
-      </span>
-    </div>
+      </Row>
+    </Stack>
   )
 }
 
 const codeValue = (code: string | null) =>
-  code ? <code className={codeValueCss}>{code}</code> : <AbsentValue />
+  code ? <code className={codeValueCss}>{code}</code> : <EmptyValue />
 
 /**
  * The course code now, and the one sent to Sisu as well when a later edit set them apart: support
@@ -238,7 +225,7 @@ const CourseCodeLine: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
   const submitted = row.uh_course_code?.trim() || null
   const isDifferent = submitted !== null && submitted.toUpperCase() !== current?.toUpperCase()
   return (
-    <span className={rowCss}>
+    <Row as="span">
       <span>
         {isDifferent
           ? t("credit-registration-admin-current-course-code-label")
@@ -250,7 +237,7 @@ const CourseCodeLine: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
           {t("credit-registration-admin-submitted-course-code-label")} {codeValue(submitted)}
         </span>
       )}
-    </span>
+    </Row>
   )
 }
 
@@ -261,25 +248,25 @@ const SupersededCard: React.FC<{ details: AdminCreditRegistrationDetails }> = ({
   const row = details.registration
   const replacement = details.attempts.find((attempt) => attempt.id === row.superseded_by_id)
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
+    <Card as="section" aria-labelledby={headingId}>
+      <Stack gap="xs">
+        <h2 id={headingId} className={sectionHeadingCss}>
           {replacement
             ? t("credit-registration-admin-replaced-by-attempt", { n: replacement.attempt_number })
             : t("credit-registration-admin-replaced")}
         </h2>
-        <p className={noteCss}>
+        <p className={metaCss}>
           {t("credit-registration-admin-superseded-was", {
             state: timelineStepLabel(t, row.timeline_step),
           })}
         </p>
-      </div>
+      </Stack>
       {row.superseded_by_id && (
         <Link href={creditRegistrationItemRoute(row.superseded_by_id)} prefetch={false}>
           {t("credit-registration-admin-open-replacement")}
         </Link>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -292,7 +279,7 @@ const DismissalNote: React.FC<{ attention: AdminCreditRegistrationDetails["atten
     return null
   }
   return (
-    <p className={noteCss}>
+    <p className={metaCss}>
       {t("credit-registration-admin-status-dismissed", {
         name:
           formatUserName({
@@ -311,15 +298,10 @@ const ActionsSection: React.FC<{ details: AdminCreditRegistrationDetails }> = ({
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("label-actions")}
-        </h2>
-      </div>
+    <Card title={t("label-actions")} headingId={headingId}>
       <DismissalNote attention={details.attention} />
       <AdminTransitionBlock registration={details.registration} />
-    </section>
+    </Card>
   )
 }
 
@@ -338,12 +320,12 @@ const FactsSection: React.FC<{
     // The page heading is the student's name, so only the address is news here.
     {
       label: t("label-email"),
-      value: row.email ? <EmailAddress address={row.email} /> : <AbsentValue />,
+      value: row.email ? <EmailAddress address={row.email} /> : <EmptyValue />,
     },
     {
       label: t("label-student-number"),
       value: studentNumber ? (
-        <span className={rowCss}>
+        <Row as="span">
           <span className={codeValueCss}>{studentNumber}</span>
           {row.verified_student_number_via && (
             <LinkingMethodLabel
@@ -351,7 +333,7 @@ const FactsSection: React.FC<{
               linkedAt={row.verified_student_number_at}
             />
           )}
-        </span>
+        </Row>
       ) : (
         t("credit-registration-admin-not-linked")
       ),
@@ -421,7 +403,7 @@ const FactsSection: React.FC<{
           {
             label: t("credit-registration-heading-attempt-chain"),
             value: (
-              <span className={rowCss}>
+              <Row as="span">
                 {details.attempts
                   .toSorted((a, b) => a.attempt_number - b.attempt_number)
                   .map((attempt) =>
@@ -439,7 +421,7 @@ const FactsSection: React.FC<{
                       </Link>
                     ),
                   )}
-              </span>
+              </Row>
             ),
           },
         ]
@@ -447,21 +429,21 @@ const FactsSection: React.FC<{
   ]
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-registration-facts")}
-        </h2>
+    <Card
+      title={t("credit-registration-heading-registration-facts")}
+      headingId={headingId}
+      actions={
         <Link href={auditForStudentHref(row.user_id)} prefetch={false}>
           {t("credit-registration-admin-all-actions-on-student")}
         </Link>
-      </div>
+      }
+    >
       <div className={factsGridCss}>
         <DescriptionList items={identityItems} />
         {registrationItems.length > 0 && <DescriptionList items={registrationItems} />}
       </div>
       <IdentifierList row={row} />
-    </section>
+    </Card>
   )
 }
 
@@ -482,7 +464,7 @@ const MoocfiCompletionSection: React.FC<{ completion: AdminMoocfiCompletion }> =
       value: completion.raw_grade ? (
         <code className={codeValueCss}>{completion.raw_grade}</code>
       ) : (
-        <AbsentValue />
+        <EmptyValue />
       ),
     },
     ...(completion.tier !== null && completion.tier !== undefined
@@ -556,17 +538,12 @@ const MoocfiCompletionSection: React.FC<{ completion: AdminMoocfiCompletion }> =
   ]
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-moocfi-completion")}
-        </h2>
-      </div>
+    <Card title={t("credit-registration-heading-moocfi-completion")} headingId={headingId}>
       <div className={factsGridCss}>
         <DescriptionList items={completionItems} />
         <DescriptionList items={reportItems} />
       </div>
-    </section>
+    </Card>
   )
 }
 
@@ -620,23 +597,23 @@ const CallAnswer: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const { call, event, isSameAsPrevious } = row
   return (
-    <span className={cx(sectionHeaderCss)}>
+    <Stack as="span" gap="xs">
       {event ? (
         <>
           <span>{eventSentence(t, event, context)}</span>
           {event.suotar_code && (
-            <code className={cx(noteCss, codeValueCss, unbrokenCodeCss)}>{event.suotar_code}</code>
+            <code className={cx(metaCss, codeValueCss, unbrokenCodeCss)}>{event.suotar_code}</code>
           )}
         </>
       ) : (
         <CallStatusCell call={call} />
       )}
       {isSameAsPrevious && (
-        <span className={noteCss}>
+        <span className={metaCss}>
           {t("credit-registration-admin-same-answer-as-previous-call")}
         </span>
       )}
-    </span>
+    </Stack>
   )
 }
 
@@ -659,23 +636,16 @@ const ApiCallSection: React.FC<{
   }, [calls, events])
   if (calls.length === 0) {
     return (
-      <section className={sectionCardCss} aria-labelledby={headingId}>
-        <div className={sectionCardHeaderCss}>
-          <h2 id={headingId} className={headingCss}>
-            {t("credit-registration-heading-api-calls")}
-          </h2>
-        </div>
-        <p className={noteCss}>{t("credit-registration-admin-api-calls-none")}</p>
-      </section>
+      <Card title={t("credit-registration-heading-api-calls")} headingId={headingId}>
+        <p className={metaCss}>{t("credit-registration-admin-api-calls-none")}</p>
+      </Card>
     )
   }
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-api-calls-count", { count: calls.length })}
-        </h2>
-      </div>
+    <Card
+      title={t("credit-registration-heading-api-calls-count", { count: calls.length })}
+      headingId={headingId}
+    >
       <Table
         labelledBy={headingId}
         density={DENSITY_COMPACT}
@@ -708,11 +678,11 @@ const ApiCallSection: React.FC<{
             header: t("credit-registration-admin-column-duration-ms"),
             align: ALIGN_END,
             nowrap: true,
-            cell: (row) => row.call.duration_ms ?? <AbsentValue />,
+            cell: (row) => row.call.duration_ms ?? <EmptyValue />,
           },
         ]}
       />
-    </section>
+    </Card>
   )
 }
 
@@ -724,12 +694,12 @@ const sendStatusColumns = <T extends { send_status: AdminLinkingEmail["send_stat
     header: t("credit-registration-admin-send-status-header"),
     minWidth: "10rem",
     cell: (mail) => (
-      <span className={stackedCellCss}>
+      <Stack as="span" gap="none">
         <span>{sendStatusLabel(t, mail.send_status.email_send_status)}</span>
         {mail.send_status.failure_code && (
-          <code className={cx(noteCss, codeValueCss)}>{mail.send_status.failure_code}</code>
+          <code className={cx(metaCss, codeValueCss)}>{mail.send_status.failure_code}</code>
         )}
-      </span>
+      </Stack>
     ),
   },
   {
@@ -767,12 +737,7 @@ const MailTable = <T extends { send_status: AdminLinkingEmail["send_status"] }>(
     return null
   }
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {heading}
-        </h2>
-      </div>
+    <Card title={heading} headingId={headingId}>
       <Table
         labelledBy={headingId}
         density={DENSITY_COMPACT}
@@ -781,7 +746,7 @@ const MailTable = <T extends { send_status: AdminLinkingEmail["send_status"] }>(
         rows={mails}
         columns={[firstColumn, sendStatusColumn, handedOverColumn, retriesColumn, ...extraColumns]}
       />
-    </section>
+    </Card>
   )
 }
 
@@ -907,7 +872,7 @@ const RegistrationDetailPage: React.FC = () => {
       {(loaded) => {
         const problem = phases.find((phase) => phase.problem)?.problem ?? null
         return (
-          <div className={sectionCardsCss}>
+          <Stack gap="2xl">
             <HeaderSection
               row={loaded.registration}
               isLive={!loaded.registration.terminal_at}
@@ -950,7 +915,7 @@ const RegistrationDetailPage: React.FC = () => {
             />
             <LinkingSection mails={loaded.linking_emails} />
             <NotificationSection mails={loaded.notification_emails} />
-          </div>
+          </Stack>
         )
       }}
     </QueryResult>

@@ -6,14 +6,13 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import type { CourseManagementPagesProps } from "@/app/(layout)/manage/courses/[id]/types"
-import { headingCss } from "@/components/credit-registration/styles"
 import { resetExercisesForSelectedUsers } from "@/generated/api/sdk.generated"
 import type { UserDetail } from "@/generated/api/types.generated"
 import { useUsers } from "@/hooks/useUsers"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import { Button, Dialog } from "@/shared-module/components"
+import { Button, Dialog, sectionHeadingCss } from "@/shared-module/components"
 
 import ExerciseList from "./ExerciseList"
 import ResetFilter from "./ResetFilter"
@@ -113,7 +112,7 @@ const ResetExercises: React.FC<CourseManagementPagesProps> = ({ courseId }) => {
     <div>
       <h1
         className={cx(
-          headingCss,
+          sectionHeadingCss,
           css`
             padding-bottom: var(--space-4);
           `,

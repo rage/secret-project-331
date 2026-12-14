@@ -3,13 +3,12 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, Link, useDialog } from "@/shared-module/components"
+import { Stack, Button, Link, useDialog, Row, sectionHeadingCss } from "@/shared-module/components"
 
 import { certificateHref } from "./certificateHref"
 import { BUTTON_PRIMARY } from "./constants"
 import type { ModuleCertificateOffer } from "./creditRegistrationSubject"
 import { useIsDemoMode } from "./demoMode"
-import { bandCss, headingCss, rowCss } from "./styles"
 
 export interface CertificateHandoffProps {
   certificate: ModuleCertificateOffer
@@ -26,10 +25,10 @@ export const CertificateHandoff: React.FC<CertificateHandoffProps> = ({ certific
   const isDemoMode = useIsDemoMode()
   const { alert } = useDialog()
   return (
-    <section className={bandCss}>
-      <h2 className={headingCss}>{t("heading-your-certificate-is-ready")}</h2>
+    <Stack as="section" gap="lg">
+      <h2 className={sectionHeadingCss}>{t("heading-your-certificate-is-ready")}</h2>
       <p>{t("you-can-get-your-certificate-of-completion-right-away")}</p>
-      <div className={rowCss}>
+      <Row>
         {isDemoMode ? (
           <Button
             variant={BUTTON_PRIMARY}
@@ -53,7 +52,7 @@ export const CertificateHandoff: React.FC<CertificateHandoffProps> = ({ certific
             {t("go-to-certificate")}
           </Link>
         )}
-      </div>
-    </section>
+      </Row>
+    </Stack>
   )
 }

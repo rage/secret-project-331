@@ -6,7 +6,7 @@ import { Trans, useTranslation } from "react-i18next"
 import type { MyCreditRegistration } from "@/generated/api/types.generated"
 import { userSettingsStudentNumberRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { TransLink } from "@/shared-module/components"
+import { TransLink, Stack, codeValueCss } from "@/shared-module/components"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
 
 import { CREDIT_REGISTRATION_NS, SISU_URL } from "./constants"
@@ -18,7 +18,7 @@ import {
 } from "./creditRegistrationCopy"
 import { LinkingEmailLine, NotificationEmailLine, sentLinkingEmail } from "./EmailStatusLine"
 import { failureActions } from "./registrationFailures"
-import { codeValueCss, stepsCss, subsectionCss } from "./styles"
+import { stepsCss } from "./styles"
 import { useIsAccountLinkingEnabled } from "./useIsAccountLinkingEnabled"
 
 const sisuLink = <TransLink href={SISU_URL} target="_blank" rel="noopener noreferrer" />
@@ -123,7 +123,7 @@ export const StudentRegistrationExplanation: React.FC<StudentRegistrationExplana
     failureActions(registration.error_code, "student").primary === null
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <MainExplanation registration={registration} />
       {/* Otherwise raising a grade and seeing "registered" unchanged reads as a lost submission. */}
       {registration.registry_already_held_equal_or_better ? (
@@ -134,6 +134,6 @@ export const StudentRegistrationExplanation: React.FC<StudentRegistrationExplana
         <p>{t("credit-registration-no-enrolment-link-available")}</p>
       ) : null}
       <NotificationEmailLine notificationEmail={registration.notification_email} />
-    </div>
+    </Stack>
   )
 }

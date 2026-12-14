@@ -8,10 +8,10 @@ import { useTranslation } from "react-i18next"
 import Echarts from "@/components/charts/Echarts"
 import type { CreditRegistrationHistory } from "@/generated/api/types.generated"
 import { useDebouncedElementWidth } from "@/shared-module/common/hooks/useDebouncedElementWidth"
-import { QueryResult } from "@/shared-module/components"
+import { QueryResult, Stack, metaCss, subheadingCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, DAY_AND_MONTH_FORMAT, QUIET_REFRESH } from "../constants"
-import { emptyStateCss, noteCss, subheadingCss, subsectionCss } from "../styles"
+import { emptyStateCss } from "../styles"
 import { adminLedgerStateLabel } from "./adminCreditRegistrationCopy"
 import { useCreditRegistrationPipelineHistory } from "./adminCreditRegistrationHooks"
 import {
@@ -166,16 +166,16 @@ const QueueSizeByStateSection: React.FC = () => {
   const historyQuery = useCreditRegistrationPipelineHistory(historyDays)
 
   return (
-    <section className={subsectionCss} aria-labelledby={headingId}>
+    <Stack as="section" gap="sm" aria-labelledby={headingId}>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-by-state-trend")}
       </h3>
       <HistoryRangeChips days={historyDays} onChange={setHistoryDays} />
-      <p className={noteCss}>{t("credit-registration-admin-small-multiples-note")}</p>
+      <p className={metaCss}>{t("credit-registration-admin-small-multiples-note")}</p>
       <QueryResult query={historyQuery} refreshIndicator={QUIET_REFRESH}>
         {(history) => <StateSmallMultiples history={history} />}
       </QueryResult>
-    </section>
+    </Stack>
   )
 }
 

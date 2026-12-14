@@ -11,7 +11,6 @@ import { useForm } from "react-hook-form"
 import type { Control } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   getOrganizationOptions,
   getRolesOptions,
@@ -39,7 +38,14 @@ import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { allOrganizationsRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, Checkbox, QueryResult, TextField, useDialog } from "@/shared-module/components"
+import {
+  Button,
+  Checkbox,
+  QueryResult,
+  TextField,
+  useDialog,
+  pageTitleCss,
+} from "@/shared-module/components"
 import { actionButtonStyle, containerBase } from "@/styles/sharedStyles"
 
 import AddUserPopup from "./AddUserPopup"

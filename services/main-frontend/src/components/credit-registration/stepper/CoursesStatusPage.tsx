@@ -5,10 +5,9 @@ import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import type { StudentFacingCreditRegistrationStatus } from "@/generated/api/types.generated"
-import { Infobox, Link, RelativeTime, Spinner } from "@/shared-module/components"
+import { Infobox, Link, RelativeTime, Spinner, formatList } from "@/shared-module/components"
 import { CheckIcon } from "@/shared-module/components/components/primitives/CheckIcon"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
-import { formatConjunctionList } from "@/utils/listFormat"
 
 import {
   BUTTON_PRIMARY,
@@ -89,7 +88,7 @@ export const CoursesStatusPage: React.FC<CoursesStatusPageProps> = ({
   children,
 }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
-  const listNames = (names: string[]) => formatConjunctionList(i18n.language, names)
+  const listNames = (names: string[]) => formatList(names, i18n.language)
   const rows = courses.map((course, index) => ({
     course,
     stage: stages[index] ?? NEEDS_ENROLMENT,

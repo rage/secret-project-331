@@ -4,7 +4,8 @@ import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "./AbsentValue"
+import { EmptyValue } from "@/shared-module/components"
+
 import { CREDIT_REGISTRATION_NS } from "./constants"
 import { formatFutureInWords } from "./durationWords"
 import { formatZonedTimestamp } from "./ZonedTimestamp"
@@ -21,7 +22,7 @@ const nowrapCss = css`
 const ScheduledTime: React.FC<{ at: string | null | undefined }> = ({ at }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   if (!at) {
-    return <AbsentValue />
+    return <EmptyValue />
   }
   const date = new Date(at)
   return (

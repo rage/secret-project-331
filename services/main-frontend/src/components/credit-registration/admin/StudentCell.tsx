@@ -1,15 +1,13 @@
 "use client"
 
-import { cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { formatUserName } from "@/hooks/useUserDetails"
-import { Link } from "@/shared-module/components"
+import { Link, Stack, breakAnywhereCss, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, LINK_QUIET } from "../constants"
 import { EmailAddress } from "../EmailAddress"
-import { breakAnywhereCss, noteCss, stackedCellCss } from "../styles"
 
 /** `Table.columns[].minWidth` for the `label-student` column, decided once for every table that has one. */
 export const STUDENT_COLUMN_MIN_WIDTH = "12rem"
@@ -26,7 +24,7 @@ const StudentCell: React.FC<Props> = ({ row, href }) => {
   // A nameless account still needs link text, or its row has nothing to open it by.
   const name = formatUserName(row) || t("missing-name")
   return (
-    <span className={cx(stackedCellCss, breakAnywhereCss)}>
+    <Stack as="span" gap="none" className={breakAnywhereCss}>
       {href ? (
         <Link href={href} appearance={LINK_QUIET} prefetch={false}>
           {name}
@@ -35,11 +33,11 @@ const StudentCell: React.FC<Props> = ({ row, href }) => {
         <span>{name}</span>
       )}
       {row.email && (
-        <span className={noteCss}>
+        <span className={metaCss}>
           <EmailAddress address={row.email} />
         </span>
       )}
-    </span>
+    </Stack>
   )
 }
 

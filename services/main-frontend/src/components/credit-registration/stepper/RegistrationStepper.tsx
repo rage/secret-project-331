@@ -11,7 +11,7 @@ import type {
   StudentFacingCreditRegistrationStatus,
 } from "@/generated/api/types.generated"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { Button, Infobox } from "@/shared-module/components"
+import { Card, Button, Infobox } from "@/shared-module/components"
 
 import { CardHeading } from "../CardHeading"
 import {
@@ -26,7 +26,6 @@ import type { CertificateOffer, CreditRegistrationSubject } from "../creditRegis
 import { useRecordEnrolmentPageVisitOnce } from "../enrolmentActions"
 import { EnrolmentCheck } from "../EnrolmentCheck"
 import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
-import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
 import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { useIsBefore } from "../useIsBefore"
@@ -355,13 +354,19 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
 
   return (
     <>
-      <article className={bandedCardCss}>
-        <CardHeading
-          courseName={courseName}
-          moduleName={moduleName}
-          ectsCredits={ectsCredits}
-          signedInEmail={signedInEmail}
-        />
+      <Card
+        as="article"
+        variant="emphasized"
+        bodyLayout="banded"
+        header={
+          <CardHeading
+            courseName={courseName}
+            moduleName={moduleName}
+            ectsCredits={ectsCredits}
+            signedInEmail={signedInEmail}
+          />
+        }
+      >
         {step ? (
           <StepIndicator
             steps={stepsFor(hasLinkedStudentNumber)}
@@ -387,7 +392,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
           ) : null}
           {content}
         </section>
-      </article>
+      </Card>
       {children}
       <StepperFaq
         page={faqPageOf(page, courseStages)}

@@ -27,6 +27,7 @@ import {
   Infobox,
   QueryResult,
   TextField,
+  Stack,
 } from "@/shared-module/components"
 
 import {
@@ -35,7 +36,6 @@ import {
   type CreditRegistrationTFunction,
   TONE,
 } from "../constants"
-import { dialogFormCss } from "../styles"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { useInvalidateCourseStats } from "./adminCreditRegistrationHooks"
 import { AUDIT_ACTION } from "./auditActions"
@@ -200,7 +200,7 @@ const ExternalCreditTargetForm: React.FC<
       actions={actions}
     >
       <FormProvider {...form}>
-        <form className={dialogFormCss} onSubmit={submit}>
+        <Stack as="form" onSubmit={submit}>
           {errors.root?.message && <Infobox tone={TONE.DANGER}>{errors.root.message}</Infobox>}
           <div className={fieldRowCss}>
             <TextField
@@ -277,7 +277,7 @@ const ExternalCreditTargetForm: React.FC<
             control={control}
             auditAction={AUDIT_ACTION.CONFIGURE_EXTERNAL_CREDIT_TARGET}
           />
-        </form>
+        </Stack>
       </FormProvider>
     </Dialog>
   )

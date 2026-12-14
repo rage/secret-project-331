@@ -62,16 +62,8 @@ import {
 } from "@/components/credit-registration/constants"
 import { labelFrom } from "@/components/credit-registration/labelFrom"
 import {
-  breakAnywhereCss,
-  codeValueCss,
   controlCss,
   controlsCss,
-  noteCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardsCss,
-  stackedCellCss,
-  subsectionCss,
   toolbarCheckboxCss,
 } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
@@ -85,6 +77,7 @@ import type {
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import {
+  Card,
   Badge,
   Button,
   Checkbox,
@@ -99,6 +92,11 @@ import {
   TextField,
   ToggleButtonGroup,
   ToggleButtonGroupButton,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  codeValueCss,
+  metaCss,
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 50
@@ -400,10 +398,10 @@ const RegistrationsPage: React.FC = () => {
   const hasAdvancedFilters = chosenStates.length > 0 || chosenErrorCodes.length > 0
 
   return (
-    <div className={sectionCardsCss}>
+    <Stack gap="2xl">
       {/* No card header: this page is one card, and the layout's h1 already names it — a title
           here would only repeat it. The table keeps the same string as its caption. */}
-      <section className={sectionCardCss}>
+      <Card as="section">
         <form
           className={controlsCss}
           onSubmit={handleSubmit((fields) => applyParams({ [PARAM.search]: fields.search.trim() }))}
@@ -465,7 +463,7 @@ const RegistrationsPage: React.FC = () => {
         </div>
         <div className={controlsCss}>
           <div className={activityCss}>
-            <span id={activityLabelId} className={noteCss}>
+            <span id={activityLabelId} className={metaCss}>
               {t("credit-registration-admin-student-activity")}
             </span>
             <ToggleButtonGroup
@@ -513,8 +511,8 @@ const RegistrationsPage: React.FC = () => {
           variant={PLAIN_DISCLOSURE}
           defaultExpanded={hasAdvancedFilters}
         >
-          <div className={subsectionCss}>
-            <p className={noteCss}>{t("credit-registration-admin-advanced-filters-note")}</p>
+          <Stack gap="sm">
+            <p className={metaCss}>{t("credit-registration-admin-advanced-filters-note")}</p>
             <div className={controlsCss}>
               <div className={controlCss}>
                 <MultiSelect
@@ -539,10 +537,10 @@ const RegistrationsPage: React.FC = () => {
                 />
               </div>
             </div>
-          </div>
+          </Stack>
         </Disclosure>
         {chipFilters.length > 0 && (
-          <div className={rowCss}>
+          <Row>
             {chipFilters.map(({ name, value }) => (
               <Chip
                 key={`${name}:${value}`}
@@ -557,7 +555,7 @@ const RegistrationsPage: React.FC = () => {
                 {`${labelFrom(t, FILTER_LABEL_KEYS, name, name)}: ${chipText(name, value)}`}
               </Chip>
             ))}
-          </div>
+          </Row>
         )}
         <QueryResult query={registrationsQuery} refreshIndicator={QUIET_REFRESH}>
           {(page) =>
@@ -580,7 +578,7 @@ const RegistrationsPage: React.FC = () => {
             ) : (
               <>
                 {page.total_pages < 2 && (
-                  <p className={noteCss}>
+                  <p className={metaCss}>
                     {t("credit-registration-admin-row-count", { count: page.total_count })}
                   </p>
                 )}
@@ -605,15 +603,15 @@ const RegistrationsPage: React.FC = () => {
                       grow: 1,
                       minWidth: "9rem",
                       cell: (row) => (
-                        <span className={stackedCellCss}>
+                        <Stack as="span" gap="none">
                           <span className={breakAnywhereCss}>{row.course_name}</span>
                           {row.course_id && manyModuleCourseIds.has(row.course_id) && (
-                            <span className={noteCss}>{row.course_module_name}</span>
+                            <span className={metaCss}>{row.course_module_name}</span>
                           )}
                           {row.uh_course_code && (
-                            <span className={cx(noteCss, codeValueCss)}>{row.uh_course_code}</span>
+                            <span className={cx(metaCss, codeValueCss)}>{row.uh_course_code}</span>
                           )}
-                        </span>
+                        </Stack>
                       ),
                     },
                     {
@@ -674,8 +672,8 @@ const RegistrationsPage: React.FC = () => {
             )
           }
         </QueryResult>
-      </section>
-    </div>
+      </Card>
+    </Stack>
   )
 }
 

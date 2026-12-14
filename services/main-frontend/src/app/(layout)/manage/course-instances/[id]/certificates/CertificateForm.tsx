@@ -4,7 +4,6 @@ import { css, cx } from "@emotion/css"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { subheadingCss } from "@/components/credit-registration/styles"
 import type {
   CertificateConfigurationAndRequirements,
   CertificateTextAnchor,
@@ -13,7 +12,14 @@ import type {
 import MaskOverThisInSystemTests from "@/shared-module/common/components/system-tests/MaskOverThisInSystemTests"
 import SetHeightInSystemTests from "@/shared-module/common/components/system-tests/SetHeightInSystemTests"
 import { baseTheme } from "@/shared-module/common/styles"
-import { Button, Checkbox, FileField, Select, TextField } from "@/shared-module/components"
+import {
+  Button,
+  Checkbox,
+  FileField,
+  Select,
+  TextField,
+  subheadingCss,
+} from "@/shared-module/components"
 
 const sectionLabelCss = cx(
   subheadingCss,

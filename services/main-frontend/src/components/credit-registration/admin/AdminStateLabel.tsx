@@ -4,15 +4,15 @@ import { css, cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { RegistrationStatusBadge } from "@/components/credit-registration/registrationStatus/RegistrationStatusBadge"
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import type {
   CreditRegistrationPendingReason,
   CreditRegistrationState,
 } from "@/generated/api/types.generated"
-import type { RegistrationStatusState } from "@/shared-module/components"
-import { RegistrationStatusBadge } from "@/shared-module/components"
+import { Row, codeValueCss, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
-import { codeValueCss, noteCss, rowCss } from "../styles"
 import { adminLedgerStateLabel, stateTone } from "./adminCreditRegistrationCopy"
 import { STATE_ICONS } from "./stateIcons"
 
@@ -91,7 +91,7 @@ const AdminStateLabel: React.FC<Props> = ({
   const StateIcon = STATE_ICONS[state]
 
   return (
-    <span className={rowCss}>
+    <Row as="span">
       <span className={stateCss}>
         <StateIcon
           size={STATE_ICON_SIZE}
@@ -99,7 +99,7 @@ const AdminStateLabel: React.FC<Props> = ({
         />
         {adminLedgerStateLabel(t, state, pendingReason)}
       </span>
-      {showToken && <code className={cx(noteCss, codeValueCss)}>{token}</code>}
+      {showToken && <code className={cx(metaCss, codeValueCss)}>{token}</code>}
       {/* Still a badge: it marks the exception rather than labelling every row, so it is the one
           thing in the column worth a filled shape. */}
       {superseded && (
@@ -108,9 +108,9 @@ const AdminStateLabel: React.FC<Props> = ({
         </RegistrationStatusBadge>
       )}
       {isRetry && (
-        <span className={noteCss}>{t("credit-registration-attempt-n", { n: attemptNumber })}</span>
+        <span className={metaCss}>{t("credit-registration-attempt-n", { n: attemptNumber })}</span>
       )}
-    </span>
+    </Row>
   )
 }
 

@@ -8,7 +8,6 @@ import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
-import { dialogFormCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   createRegradingMutation as createNewRegradingMutationOptions,
   getRegradingsCountOptions,
@@ -25,7 +24,6 @@ import { isUuid } from "@/shared-module/common/utils/fetching"
 import { manageRegradingRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
 import {
-  ABSENT_LABEL,
   Button,
   Dialog,
   Link,
@@ -34,6 +32,9 @@ import {
   Select,
   Table,
   TextArea,
+  pageTitleCss,
+  EmptyValue,
+  Stack,
 } from "@/shared-module/components"
 
 interface Fields {
@@ -59,9 +60,9 @@ const headerCss = css`
   margin-bottom: 1.5rem;
 `
 
-/** A regrading timestamp, or the absent glyph for a step that has not happened yet. */
-const timestampOrAbsent = (timestamp: string | null | undefined): string =>
-  timestamp ? dateToString(timestamp) : ABSENT_LABEL
+/** A regrading timestamp, or the empty-value mark for a step that has not happened yet. */
+const timestampOrAbsent = (timestamp: string | null | undefined): React.ReactNode =>
+  timestamp ? dateToString(timestamp) : <EmptyValue />
 
 const RegradingsPage: React.FC = () => {
   const { t } = useTranslation()
@@ -216,7 +217,7 @@ const RegradingsPage: React.FC = () => {
           },
         ]}
       >
-        <div className={dialogFormCss}>
+        <Stack>
           <Select
             name="idType"
             control={control}
@@ -270,7 +271,7 @@ const RegradingsPage: React.FC = () => {
               },
             ]}
           />
-        </div>
+        </Stack>
       </Dialog>
     </div>
   )

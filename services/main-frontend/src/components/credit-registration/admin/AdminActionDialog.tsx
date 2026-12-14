@@ -5,10 +5,10 @@ import React, { useState } from "react"
 import type { Control, FieldValues } from "react-hook-form"
 
 import type { ButtonVariant, DialogAction } from "@/shared-module/components"
-import { Button, Dialog } from "@/shared-module/components"
+import { Button, Dialog, proseCss, Stack } from "@/shared-module/components"
 
 import { BUTTON_DANGER, BUTTON_PRIMARY } from "../constants"
-import { dialogFormCss, dialogFormStartCss, proseCss } from "../styles"
+import { dialogFormStartCss } from "../styles"
 import { useActionResult } from "../useActionResult"
 import { useReasonRequiredForm } from "./ReasonConfirmDialog"
 import type { WithReason } from "./ReasonConfirmDialog"
@@ -98,17 +98,17 @@ export function AdminActionDialog<Fields extends FieldValues & WithReason, Resul
 
   const dialog = (
     <Dialog open={open} onClose={close} title={dialogTitle} actions={actions}>
-      <form className={dialogFormCss} onSubmit={submit}>
+      <Stack as="form" onSubmit={submit}>
         <div className={cx(proseCss, descriptionCss)}>{description}</div>
         {renderFields(control)}
-      </form>
+      </Stack>
     </Dialog>
   )
   if (openState) {
     return dialog
   }
   return (
-    <div className={dialogFormStartCss}>
+    <Stack className={dialogFormStartCss}>
       <Button
         variant={triggerVariant}
         size="medium"
@@ -119,6 +119,6 @@ export function AdminActionDialog<Fields extends FieldValues & WithReason, Resul
       </Button>
       {result && renderResult?.(result)}
       {dialog}
-    </div>
+    </Stack>
   )
 }

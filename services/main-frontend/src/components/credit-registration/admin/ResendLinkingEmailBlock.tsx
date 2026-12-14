@@ -10,11 +10,11 @@ import type {
   ResendLinkingEmailResult,
 } from "@/generated/api/types.generated"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
-import { Button, Infobox, TextField } from "@/shared-module/components"
+import { Button, Infobox, TextField, Stack } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
 import { RESEND_QUEUED, resendOutcomeLabel } from "../resendOutcome"
-import { controlCss, controlsCss, dialogFormCss, fieldActionCss } from "../styles"
+import { controlCss, controlsCss, fieldActionCss } from "../styles"
 import { linkingEmailSentence } from "../teacherCreditRegistrations"
 
 interface Props {
@@ -50,7 +50,7 @@ const ResendLinkingEmailBlock: React.FC<Props> = ({ registration }) => {
   )
 
   return (
-    <form className={dialogFormCss} onSubmit={handleSubmit((fields) => mutation.mutate(fields))}>
+    <Stack as="form" onSubmit={handleSubmit((fields) => mutation.mutate(fields))}>
       <Infobox>{t("credit-registration-resend-address-they-can-read-hint")}</Infobox>
       <div className={controlsCss}>
         <TextField
@@ -91,7 +91,7 @@ const ResendLinkingEmailBlock: React.FC<Props> = ({ registration }) => {
           </div>
         </Infobox>
       )}
-    </form>
+    </Stack>
   )
 }
 

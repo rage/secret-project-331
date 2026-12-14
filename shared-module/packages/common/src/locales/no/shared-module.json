@@ -88,6 +88,7 @@
   "editable": "Redigerbar",
   "email": "Epost",
   "email-templates": "Epostmaler",
+  "empty-value.none": "Ingen",
   "error-cannot-render-dynamic-content-missing-url": "Kan ikke vise dynamisk innhold fordi URL mangler",
   "error-title": "Feil",
   "essay": "Essay",

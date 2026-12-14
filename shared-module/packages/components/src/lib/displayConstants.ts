@@ -27,6 +27,3 @@ export const LIST_SEPARATOR = ", "
 
 /** Joins capitalised facts shown on one line, e.g. "5 ECTS. Completed 2 days ago". */
 export const SENTENCE_SEPARATOR = ". "
-
-/** The one glyph for a value that does not exist. Drop the segment instead where a list allows it. */
-export const ABSENT_LABEL = "—"

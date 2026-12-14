@@ -5,12 +5,11 @@ import React from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import type { RegistrationStatusState } from "@/shared-module/components"
-import { Link } from "@/shared-module/components"
-import { formatSharePercent } from "@/utils/percent"
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
+import { Link, formatSharePercent, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, LINK_QUIET } from "./constants"
-import { noteCss, statusTriggerCss } from "./styles"
+import { statusTriggerCss } from "./styles"
 
 const FULL_PERCENT = 100
 
@@ -141,7 +140,7 @@ const StatusBreakdown: React.FC<StatusBreakdownProps> = ({ label, segments, tota
   const remainder = whole - counted
 
   if (whole === 0) {
-    return <p className={noteCss}>{t("credit-registration-breakdown-empty")}</p>
+    return <p className={metaCss}>{t("credit-registration-breakdown-empty")}</p>
   }
 
   // One generated class per distinct share; the repo's lint rules out an inline width.
@@ -168,7 +167,7 @@ const StatusBreakdown: React.FC<StatusBreakdownProps> = ({ label, segments, tota
         {remainder > 0 && (
           <li className={legendRowCss}>
             <span className={cx(swatchCss, remainderFillCss)} aria-hidden="true" />
-            <span className={noteCss}>{t("credit-registration-breakdown-remainder")}</span>
+            <span className={metaCss}>{t("credit-registration-breakdown-remainder")}</span>
             <span className={countCss}>{remainder}</span>
           </li>
         )}
@@ -187,7 +186,7 @@ const LegendRow: React.FC<{ segment: StatusBreakdownSegment; whole: number }> = 
       <span className={cx(swatchCss, segmentFillCss[segment.state])} aria-hidden="true" />
       <span>{segment.label}</span>
       <span className={countCss}>{segment.count}</span>
-      <span className={noteCss}>{formatSharePercent(segment.count, whole, i18n.language)}</span>
+      <span className={metaCss}>{formatSharePercent(segment.count, whole, i18n.language)}</span>
     </>
   )
 

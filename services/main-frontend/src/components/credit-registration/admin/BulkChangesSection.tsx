@@ -12,7 +12,18 @@ import type {
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
-import { Button, QueryResult, Select, Table } from "@/shared-module/components"
+import {
+  Button,
+  QueryResult,
+  Select,
+  Table,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  codeValueCss,
+  metaCss,
+  subheadingCss,
+} from "@/shared-module/components"
 
 import {
   BUTTON_TERTIARY,
@@ -21,18 +32,7 @@ import {
   QUIET_REFRESH,
   TABLE_STACK,
 } from "../constants"
-import {
-  breakAnywhereCss,
-  codeValueCss,
-  controlCss,
-  controlsCss,
-  noteCss,
-  rowCss,
-  stackedCellCss,
-  subheadingCss,
-  subsectionCss,
-  toolbarCss,
-} from "../styles"
+import { controlCss, controlsCss, toolbarCss } from "../styles"
 import AdminBulkTransitionDialog from "./AdminBulkTransitionDialog"
 import { adminLedgerStateLabel, ERROR_CODES } from "./adminCreditRegistrationCopy"
 import {
@@ -120,10 +120,10 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
   )
 
   return (
-    <div className={subsectionCss}>
-      <div className={rowCss}>
+    <Stack gap="sm">
+      <Row>
         <AdminRequeueRetryableDialog />
-      </div>
+      </Row>
       <h3 id={headingId} className={subheadingCss}>
         {t("credit-registration-heading-pick-rows")}
       </h3>
@@ -165,13 +165,13 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
         </div>
       </div>
       {!hasFilter ? (
-        <p className={noteCss}>{t("credit-registration-admin-pick-rows-note")}</p>
+        <p className={metaCss}>{t("credit-registration-admin-pick-rows-note")}</p>
       ) : (
         <QueryResult query={rowsQuery} refreshIndicator={QUIET_REFRESH}>
           {(page) => (
             <>
               {page.total_count > rows.length && (
-                <p className={noteCss}>
+                <p className={metaCss}>
                   {t("credit-registration-admin-pick-rows-capped", {
                     shown: rows.length,
                     total: page.total_count,
@@ -180,7 +180,7 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
               )}
               {selectedRows.length > 0 && (
                 <div className={toolbarCss}>
-                  <div className={rowCss}>
+                  <Row>
                     <span>
                       {t("credit-registration-admin-selected-count", {
                         count: selectedRows.length,
@@ -193,7 +193,7 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
                     <Button variant={BUTTON_TERTIARY} size="medium" onClick={clearSelection}>
                       {t("credit-registration-admin-clear-selection")}
                     </Button>
-                  </div>
+                  </Row>
                 </div>
               )}
               <Table
@@ -226,20 +226,20 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
                     grow: 1,
                     minWidth: "11rem",
                     cell: (row) => (
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <span className={breakAnywhereCss}>{row.course_name}</span>
-                        <span className={noteCss}>{row.course_module_name}</span>
-                      </span>
+                        <span className={metaCss}>{row.course_module_name}</span>
+                      </Stack>
                     ),
                   },
                   {
                     header: t("label-state"),
                     minWidth: "12rem",
                     cell: (row) => (
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <AdminStateLabel state={row.state} />
                         {row.error_code && <code className={codeValueCss}>{row.error_code}</code>}
-                      </span>
+                      </Stack>
                     ),
                   },
                   {
@@ -254,7 +254,7 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
           )}
         </QueryResult>
       )}
-    </div>
+    </Stack>
   )
 }
 

@@ -5,7 +5,6 @@ import { ArrowRight } from "@vectopus/atlas-icons-react"
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import {
   actorRoleLabel,
   ADMIN_ACTION_KEYS,
@@ -43,19 +42,7 @@ import {
 } from "@/components/credit-registration/constants"
 import { actionSentence } from "@/components/credit-registration/creditRegistrationRetry"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
-import {
-  breakAnywhereCss,
-  controlCss,
-  controlsCss,
-  headingCss,
-  noteCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCss,
-  stackedCellCss,
-  stateChangeToCss,
-} from "@/components/credit-registration/styles"
+import { controlCss, controlsCss, stateChangeToCss } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   CreditRegistrationAdminAction,
@@ -67,6 +54,7 @@ import { includeIf } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import { formatDateForDateInputs } from "@/shared-module/common/utils/time"
 import {
+  Card,
   Badge,
   Button,
   Chip,
@@ -79,6 +67,12 @@ import {
   Select,
   Table,
   TextField,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  metaCss,
+  EmptyValue,
+  stackClassName,
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 50
@@ -212,15 +206,15 @@ const actorName = (row: CreditRegistrationAdminActionRow): string =>
 const ActorCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span className={breakAnywhereCss}>{actorName(row)}</span>
-      <span className={noteCss}>{actorRoleLabel(t, row.actor_role)}</span>
+      <span className={metaCss}>{actorRoleLabel(t, row.actor_role)}</span>
       {row.actor_email && (
-        <span className={noteCss}>
+        <span className={metaCss}>
           <EmailAddress address={row.actor_email} />
         </span>
       )}
-    </span>
+    </Stack>
   )
 }
 
@@ -237,11 +231,11 @@ const TargetCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }
     row.course_name ??
     (row.target_id ? row.target_id.slice(0, ID_PREFIX_LENGTH) : null)
   const body = (
-    <span className={cx(stackedCellCss, breakAnywhereCss)}>
-      <span>{name ?? <AbsentValue />}</span>
-      <span className={noteCss}>{adminActionTargetLabel(t, row.target_kind)}</span>
-      {student && row.course_name && <span className={noteCss}>{row.course_name}</span>}
-    </span>
+    <Stack as="span" gap="none" className={breakAnywhereCss}>
+      <span>{name ?? <EmptyValue />}</span>
+      <span className={metaCss}>{adminActionTargetLabel(t, row.target_kind)}</span>
+      {student && row.course_name && <span className={metaCss}>{row.course_name}</span>}
+    </Stack>
   )
   return row.target_kind === REGISTRATION_TARGET && row.target_id ? (
     <Link
@@ -262,22 +256,22 @@ const StateChangeCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ 
     return null
   }
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {row.before_state && <AdminStateLabel state={row.before_state} />}
       <span className={stateChangeToCss}>
         {row.before_state && <ArrowRight size={STATE_ICON_SIZE} aria-hidden />}
-        {row.after_state ? <AdminStateLabel state={row.after_state} /> : <AbsentValue />}
+        {row.after_state ? <AdminStateLabel state={row.after_state} /> : <EmptyValue />}
       </span>
-    </span>
+    </Stack>
   )
 }
 
 /** What the action touched, and where it left it: one cell, because they name the same thing. */
 const OnCell: React.FC<{ row: CreditRegistrationAdminActionRow }> = ({ row }) => (
-  <span className={stackedCellCss}>
+  <Stack as="span" gap="none">
     <TargetCell row={row} />
     <StateChangeCell row={row} />
-  </span>
+  </Stack>
 )
 
 /** The target of a `target_id` filter, named from the rows it matched. */
@@ -397,10 +391,7 @@ const AuditPage: React.FC = () => {
   }
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-audit")}</h2>
-      </div>
+    <Card title={t("credit-registration-heading-audit")}>
       <form
         className={filterRowsCss}
         onSubmit={handleSubmit((fields) =>
@@ -498,19 +489,19 @@ const AuditPage: React.FC = () => {
         </div>
       </form>
       {activeFilterCount > 0 && (
-        <div className={rowCss}>
-          <span className={noteCss}>
+        <Row>
+          <span className={metaCss}>
             {t("credit-registration-admin-active-filters", { count: activeFilterCount })}
           </span>
           <Button variant={BUTTON_TERTIARY} size="small" onClick={clearAllFilters}>
             {t("button-text-clear-filters")}
           </Button>
-        </div>
+        </Row>
       )}
       <QueryResult
         query={actionsQuery}
         refreshIndicator={QUIET_REFRESH}
-        contentClassName={sectionCss}
+        contentClassName={stackClassName()}
       >
         {(page) => {
           const beyondRoleCount = page.data.filter(isBeyondActorsRole).length
@@ -521,11 +512,11 @@ const AuditPage: React.FC = () => {
                   {t("credit-registration-admin-beyond-role-count", { count: beyondRoleCount })}
                 </Infobox>
               )}
-              <div className={rowCss}>
+              <Row>
                 {/* `Pagination` renders nothing below 2 pages, and repeats this total at 2 or
                     more: show it only where `Pagination` won't. An empty table says so itself. */}
                 {page.total_pages < 2 && page.total_count > 0 && (
-                  <p className={noteCss}>
+                  <p className={metaCss}>
                     {t("credit-registration-admin-action-count", { count: page.total_count })}
                   </p>
                 )}
@@ -555,7 +546,7 @@ const AuditPage: React.FC = () => {
                     })}
                   </Chip>
                 )}
-              </div>
+              </Row>
               <Table
                 caption={t("credit-registration-heading-audit")}
                 density={DENSITY_COMPACT}
@@ -596,16 +587,16 @@ const AuditPage: React.FC = () => {
                     header: t("credit-registration-admin-column-action"),
                     minWidth: "12rem",
                     cell: (row) => (
-                      <span className={stackedCellCss}>
+                      <Stack as="span" gap="none">
                         <span>{actionSentence(t, row.action, row.affected_row_count)}</span>
                         {isBeyondActorsRole(row) && (
-                          <span className={rowCss}>
+                          <Row as="span">
                             <Badge tone={TONE.DANGER} size={BADGE_COMPACT}>
                               {t("credit-registration-admin-impossible-action")}
                             </Badge>
-                          </span>
+                          </Row>
                         )}
-                      </span>
+                      </Stack>
                     ),
                   },
                   {
@@ -619,7 +610,7 @@ const AuditPage: React.FC = () => {
                       row.reason ? (
                         <span className={breakAnywhereCss}>{row.reason}</span>
                       ) : (
-                        <AbsentValue />
+                        <EmptyValue />
                       ),
                   },
                   {
@@ -643,7 +634,7 @@ const AuditPage: React.FC = () => {
           )
         }}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 

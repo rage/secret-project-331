@@ -4,7 +4,6 @@ import { cx } from "@emotion/css"
 import React, { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import { adminLedgerStateLabel } from "@/components/credit-registration/admin/adminCreditRegistrationCopy"
 import { useCreditRegistrationPhases } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
 import { phaseAnchorId } from "@/components/credit-registration/admin/adminLinks"
@@ -32,21 +31,7 @@ import {
 } from "@/components/credit-registration/constants"
 import { formatIntervalInWords } from "@/components/credit-registration/durationWords"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
-import {
-  headingCss,
-  inlineTooltipTriggerCss,
-  codeValueCss,
-  noteCss,
-  proseCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-  sectionCss,
-  stackedCellCss,
-  subheadingCss,
-  subsectionCss,
-} from "@/components/credit-registration/styles"
+import { inlineTooltipTriggerCss } from "@/components/credit-registration/styles"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   CreditRegistrationErrorCode,
@@ -54,6 +39,7 @@ import type {
   CreditRegistrationPhaseRow,
 } from "@/generated/api/types.generated"
 import {
+  Card,
   Badge,
   Disclosure,
   Link,
@@ -62,6 +48,13 @@ import {
   StatTileList,
   Table,
   Tooltip,
+  Row,
+  Stack,
+  codeValueCss,
+  metaCss,
+  proseCss,
+  subheadingCss,
+  EmptyValue,
 } from "@/shared-module/components"
 
 const SERVER_STATUS_PATH = "/status"
@@ -83,7 +76,7 @@ const PhaseTable: React.FC<{
           header: t("credit-registration-admin-column-phase"),
           minWidth: "12rem",
           cell: (row) => (
-            <span id={phaseAnchorId(row.phase)} className={rowCss}>
+            <Row as="span" id={phaseAnchorId(row.phase)}>
               <code className={codeValueCss}>{row.phase}</code>
               {row.owned_states.length > 0 && (
                 <Tooltip
@@ -92,7 +85,7 @@ const PhaseTable: React.FC<{
                   })}
                   className={inlineTooltipTriggerCss}
                   trigger={
-                    <span className={noteCss}>
+                    <span className={metaCss}>
                       {t("credit-registration-admin-owned-states-trigger", {
                         count: row.owned_states.length,
                       })}
@@ -106,7 +99,7 @@ const PhaseTable: React.FC<{
                   })}
                 </Tooltip>
               )}
-            </span>
+            </Row>
           ),
         },
         {
@@ -118,7 +111,7 @@ const PhaseTable: React.FC<{
             // carries the health label too rather than doubling up on red.
             const failing = health === "failing"
             return (
-              <span className={stackedCellCss}>
+              <Stack as="span" gap="none">
                 {isUnhealthyPhase(health) ? (
                   <Badge tone={TONE.DANGER} size="compact">
                     {failing
@@ -131,17 +124,17 @@ const PhaseTable: React.FC<{
                   <span>{phaseHealthLabel(t, health)}</span>
                 )}
                 {!failing && row.consecutive_failures > 0 && (
-                  <span className={noteCss}>
+                  <span className={metaCss}>
                     {t("credit-registration-admin-consecutive-failures", {
                       count: row.consecutive_failures,
                     })}
                   </span>
                 )}
                 {row.last_error && (
-                  <span className={cx(noteCss, codeValueCss)}>{row.last_error}</span>
+                  <span className={cx(metaCss, codeValueCss)}>{row.last_error}</span>
                 )}
-                {row.pause_reason && <span className={noteCss}>{row.pause_reason}</span>}
-              </span>
+                {row.pause_reason && <span className={metaCss}>{row.pause_reason}</span>}
+              </Stack>
             )
           },
         },
@@ -155,15 +148,15 @@ const PhaseTable: React.FC<{
           header: t("credit-registration-admin-column-due"),
           minWidth: "10rem",
           cell: (row) => (
-            <span className={stackedCellCss}>
+            <Stack as="span" gap="none">
               {/* A paused phase keeps a stale next_run_at; the status column says why it will not run. */}
-              {row.paused_at ? <AbsentValue /> : <ScheduledTime at={row.next_run_at} />}
-              <span className={noteCss}>
+              {row.paused_at ? <EmptyValue /> : <ScheduledTime at={row.next_run_at} />}
+              <span className={metaCss}>
                 {t("credit-registration-admin-phase-interval", {
                   interval: formatIntervalInWords(t, row.expected_interval_secs),
                 })}
               </span>
-            </span>
+            </Stack>
           ),
         },
         {
@@ -171,7 +164,7 @@ const PhaseTable: React.FC<{
           align: ALIGN_END,
           minWidth: "5rem",
           nowrap: true,
-          cell: (row) => row.queue_depth ?? <AbsentValue />,
+          cell: (row) => row.queue_depth ?? <EmptyValue />,
         },
         {
           header: t("label-actions"),
@@ -210,18 +203,15 @@ const PhaseSection: React.FC<{ list: CreditRegistrationPhaseList }> = ({ list })
   const counts = countPhasesByHealth(list.phases)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-phases")}</h2>
-      </div>
-      <p className={cx(noteCss, proseCss)}>
+    <Card title={t("credit-registration-heading-phases")}>
+      <p className={cx(metaCss, proseCss)}>
         {t("credit-registration-admin-phase-late-note", {
           multiplier: list.heartbeat_interval_multiplier,
           limit: list.consecutive_failure_limit,
         })}{" "}
         <Link href={SERVER_STATUS_PATH}>{t("credit-registration-admin-open-pod-status")}</Link>
       </p>
-      <p className={noteCss}>
+      <p className={metaCss}>
         {t("credit-registration-admin-server-build")}{" "}
         <code className={codeValueCss}>{list.server_build_commit}</code>
       </p>
@@ -234,20 +224,20 @@ const PhaseSection: React.FC<{ list: CreditRegistrationPhaseList }> = ({ list })
         )}
       </StatTileList>
       {list.paused_globally && (
-        <div className={rowCss}>
+        <Row>
           <Badge tone={TONE.DANGER}>{t("credit-registration-admin-paused-globally")}</Badge>
-        </div>
+        </Row>
       )}
       {groupByProcess(list.phases).map(([processName, phases]) => (
-        <div key={processName} className={subsectionCss}>
+        <Stack gap="sm" key={processName}>
           <h3 className={subheadingCss}>{processName}</h3>
           <PhaseTable phases={phases} caption={processName} />
-        </div>
+        </Stack>
       ))}
       {list.phases.length === 0 && (
-        <p className={noteCss}>{t("credit-registration-admin-no-phases")}</p>
+        <p className={metaCss}>{t("credit-registration-admin-no-phases")}</p>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -272,20 +262,20 @@ const SystemPage: React.FC = () => {
   }
 
   return (
-    <div className={sectionCardsCss}>
+    <Stack gap="2xl">
       <QueryResult query={phasesQuery} refreshIndicator={QUIET_REFRESH}>
         {(list) => <PhaseSection list={list} />}
       </QueryResult>
-      <section className={sectionCardCss}>
+      <Card as="section">
         {/* Mounted only when opened, so the history is fetched only for a reader who wants it. */}
         <Disclosure title={t("credit-registration-heading-history")} variant={PLAIN_DISCLOSURE}>
-          <div className={sectionCss}>
+          <Stack>
             <ErrorCodeSection onSelectRows={selectRowsWithErrorCode} />
             <QueueSizeByStateSection />
-          </div>
+          </Stack>
         </Disclosure>
-      </section>
-      <section ref={bulkSectionRef} className={sectionCardCss}>
+      </Card>
+      <Card as="section" ref={bulkSectionRef}>
         <Disclosure
           title={t("credit-registration-heading-bulk-changes")}
           variant={PLAIN_DISCLOSURE}
@@ -294,11 +284,11 @@ const SystemPage: React.FC = () => {
         >
           <BulkChangesSection prefilledErrorCode={bulkErrorCode} />
         </Disclosure>
-      </section>
+      </Card>
       <CircuitBreakerSection />
       <EndpointSummarySection />
       <ApiLogSection />
-    </div>
+    </Stack>
   )
 }
 

@@ -7,7 +7,7 @@ import type { ChapterCardText } from "@/components/course-progress/chapterCardTe
 import IllustrationCard from "./IllustrationCard"
 import SimpleCard from "./SimpleCard"
 
-export interface CardExtraProps {
+export interface ChapterCardExtraProps {
   variant: "simple" | "illustration" | "course"
   title: string
   chapterNumber: number
@@ -27,7 +27,7 @@ export interface CardExtraProps {
   badges?: ChapterCardText | null
 }
 
-export type CardProps = React.ButtonHTMLAttributes<HTMLDivElement> & CardExtraProps
+export type ChapterCardProps = React.ButtonHTMLAttributes<HTMLDivElement> & ChapterCardExtraProps
 
 const variantToComponent = {
   simple: SimpleCard,
@@ -35,10 +35,10 @@ const variantToComponent = {
   illustration: IllustrationCard,
 }
 
-const Card: React.FC<React.PropsWithChildren<CardProps>> = (props) => {
+const ChapterCard: React.FC<React.PropsWithChildren<ChapterCardProps>> = (props) => {
   const Component = variantToComponent[props.variant]
 
   return <Component {...props} />
 }
 
-export default Card
+export default ChapterCard

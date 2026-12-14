@@ -1,6 +1,6 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { usePathname } from "next/navigation"
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
@@ -15,7 +15,7 @@ import {
   useHasBlockingProblem,
 } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
 import { CREDIT_REGISTRATION_NS } from "@/components/credit-registration/constants"
-import { flushTabListCss, pageTitleCss, sectionsCss } from "@/components/credit-registration/styles"
+import { flushTabListCss } from "@/components/credit-registration/styles"
 import { ADMINISTRATE_CREDIT_REGISTRATIONS } from "@/components/credit-registration/teacherCreditRegistrations"
 import { cleanTimestampsOnCopy } from "@/components/credit-registration/ZonedTimestamp"
 import { resolveActiveTab } from "@/components/Navigation/RouteTabList/resolveActiveTab"
@@ -36,7 +36,7 @@ import {
   creditRegistrationSystemRoute,
 } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { ErrorNotice, LoadingRegion } from "@/shared-module/components"
+import { ErrorNotice, LoadingRegion, Stack, pageTitleCss } from "@/shared-module/components"
 
 const KEY_OVERVIEW = "overview"
 const KEY_REGISTRATIONS = "registrations"
@@ -146,13 +146,13 @@ const CreditRegistrationSection: React.FC<{ children: React.ReactNode }> = ({ ch
 
   return (
     <BreakFromCentered sidebar={false}>
-      <div className={cx(sectionsCss, wideCss)} onCopy={cleanTimestampsOnCopy}>
+      <Stack gap="xl" className={wideCss} onCopy={cleanTimestampsOnCopy}>
         <BreadcrumbRenderer inPage />
         <RouteTabPageTitle tabs={tabs} entityName={null} order={20} />
         <RouteTabList tabs={tabs} className={flushTabListCss} />
         {showsTabHeading && <h1 className={pageTitleCss}>{activeTab.title}</h1>}
         {children}
-      </div>
+      </Stack>
     </BreakFromCentered>
   )
 }

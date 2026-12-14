@@ -88,6 +88,7 @@
   "editable": "Redigerbar",
   "email": "E-post",
   "email-templates": "E-postmallar",
+  "empty-value.none": "Inga",
   "error-cannot-render-dynamic-content-missing-url": "Innehållet kan inte visas eftersom dess adress saknas.",
   "error-title": "Fel",
   "essay": "Uppsats",

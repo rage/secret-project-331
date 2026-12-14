@@ -1,3 +1,4 @@
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import type {
   CreditRegistrationEnrolmentRoute,
   CreditRegistrationErrorCode,
@@ -7,7 +8,6 @@ import type {
   MoocfiCompletionStatus,
   StudentFacingCreditRegistrationStatus,
 } from "@/generated/api/types.generated"
-import type { RegistrationStatusState } from "@/shared-module/components"
 
 import type { CreditRegistrationTFunction } from "./constants"
 import { labelFrom, translateKey, widenedLookup } from "./labelFrom"

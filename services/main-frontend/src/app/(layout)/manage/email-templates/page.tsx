@@ -7,7 +7,6 @@ import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { LINK_QUIET } from "@/components/credit-registration/constants"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import AddEmailTemplateDialog from "@/components/email-templates/AddEmailTemplateDialog"
 import { getEmailTemplatesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { getCourse as getCourseFromApi } from "@/generated/api/sdk.generated"
@@ -17,7 +16,7 @@ import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { ErrorNotice, Link, LoadingRegion, Table } from "@/shared-module/components"
+import { ErrorNotice, Link, LoadingRegion, Table, pageTitleCss } from "@/shared-module/components"
 
 interface GroupedTemplates {
   templateType: EmailTemplateType

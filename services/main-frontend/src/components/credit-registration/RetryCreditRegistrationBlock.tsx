@@ -8,14 +8,13 @@ import { getCreditRegistrationDetailsQueryKey } from "@/generated/api/@tanstack/
 import { retryCreditRegistration } from "@/generated/api/sdk.generated"
 import type { CourseCreditRegistration } from "@/generated/api/types.generated"
 import { manageCourseModulesRoute } from "@/shared-module/common/utils/routes"
-import { Button, Infobox, Link } from "@/shared-module/components"
+import { Button, Infobox, Link, Stack, Row } from "@/shared-module/components"
 
 import { BUTTON_SECONDARY, CREDIT_REGISTRATION_NS, TONE } from "./constants"
 import { registrationErrorShortLabel } from "./creditRegistrationCopy"
 import type { FailureAction } from "./registrationFailures"
 import { failureActionLabel, failureActions, failureOwnerHeading } from "./registrationFailures"
 import { isUneventfulRefusal, refusalSentence } from "./resubmissionRefusal"
-import { rowCss, subsectionCss } from "./styles"
 import SupportMailLink from "./SupportMailLink"
 import { useInvalidateAfterRetry } from "./teacherCreditRegistrations"
 import { useActionResult } from "./useActionResult"
@@ -56,9 +55,9 @@ const RetryCreditRegistrationBlock: React.FC<Props> = ({ registration }) => {
   const refusal = registration.resubmission_refusal
   if (refusal && !isUneventfulRefusal(refusal)) {
     return (
-      <div className={subsectionCss}>
+      <Stack gap="sm">
         <Infobox tone={TONE.WARNING}>{refusalSentence(t, refusal)}</Infobox>
-      </div>
+      </Stack>
     )
   }
   if (registration.student_facing_status !== FAILED) {
@@ -129,12 +128,12 @@ const RetryCreditRegistrationBlock: React.FC<Props> = ({ registration }) => {
   }
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       {plan.primary === null && <div>{failureOwnerHeading(t, plan.owner)}</div>}
-      <div className={rowCss}>
+      <Row>
         {plan.primary && render(plan.primary, true)}
         {plan.secondary.map((action) => render(action, false))}
-      </div>
+      </Row>
       {result && (
         <Infobox tone={result.refusal ? TONE.WARNING : TONE.SUCCESS}>
           {result.refusal
@@ -142,7 +141,7 @@ const RetryCreditRegistrationBlock: React.FC<Props> = ({ registration }) => {
             : t("credit-registration-retry-retried")}
         </Infobox>
       )}
-    </div>
+    </Stack>
   )
 }
 

@@ -4,7 +4,6 @@ import { css } from "@emotion/css"
 import { useForm, useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import type { TimeGranularity } from "@/generated/api/types.generated"
 import {
   useCourseModuleStatsByCompletionsRegisteredToStudyRegistryQuery,
@@ -16,7 +15,7 @@ import {
 import { withSignedIn } from "@/shared-module/common/contexts/LoginStateContext"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Select } from "@/shared-module/components"
+import { Select, pageTitleCss } from "@/shared-module/components"
 
 import GlobalStatTable from "./GlobalStatTable"
 

@@ -6,10 +6,17 @@ import { useFieldArray, useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import type { ExternalGrading } from "@/generated/api/types.generated"
-import { Button, Chip, NumberField, Select, TextField } from "@/shared-module/components"
+import {
+  Button,
+  Chip,
+  NumberField,
+  Select,
+  TextField,
+  metaCss,
+  subheadingCss,
+} from "@/shared-module/components"
 
 import { BUTTON_SECONDARY, BUTTON_TERTIARY, CREDIT_REGISTRATION_NS } from "../constants"
-import { noteCss, subheadingCss } from "../styles"
 import { emptyCodeFields, NO_PREREQUISITE, withDraftEquivalent } from "./externalCreditTargetCodes"
 import type { CodeFields } from "./externalCreditTargetCodes"
 
@@ -99,7 +106,7 @@ const ExternalCreditTargetCodeRows: React.FC = () => {
     <section className={sectionCss}>
       <div>
         <h3 className={subheadingCss}>{t("credit-registration-admin-codes-heading")}</h3>
-        <p className={noteCss}>{t("credit-registration-admin-codes-description")}</p>
+        <p className={metaCss}>{t("credit-registration-admin-codes-description")}</p>
       </div>
       {fields.map((field, index) => {
         const row = rows[index]
@@ -217,7 +224,7 @@ const ExternalCreditTargetCodeRows: React.FC = () => {
                   }
                 }}
               >
-                <p className={noteCss}>{t("label-equivalent-codes")}</p>
+                <p className={metaCss}>{t("label-equivalent-codes")}</p>
                 {row.equivalent_course_codes.length > 0 && (
                   <div className={chipsCss}>
                     {row.equivalent_course_codes.map((code) => (

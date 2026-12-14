@@ -5,20 +5,22 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { headingCss, noteCss, spacedRowCss } from "@/components/credit-registration/styles"
 import { getMyCertificatesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { UserCertificate } from "@/generated/api/types.generated"
 import { certificateValidateRoute } from "@/shared-module/common/utils/routes"
 import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Link, QueryResult, SENTENCE_SEPARATOR } from "@/shared-module/components"
-
 import {
-  studiesCardBodyCss,
-  studiesCardCss,
-  studiesCardHeaderCss,
-  studiesCardListCss,
-} from "./cardSurface"
+  Card,
+  DividedList,
+  Link,
+  QueryResult,
+  SENTENCE_SEPARATOR,
+  Row,
+  metaCss,
+} from "@/shared-module/components"
+
+import { cardListCss } from "./cardSurface"
 
 const titleCss = css`
   font-weight: 500;
@@ -48,45 +50,40 @@ export const CertificatesList: React.FC<{ certificates: UserCertificate[] }> = (
   const { t } = useTranslation()
 
   return (
-    <section className={studiesCardCss}>
-      <header className={studiesCardHeaderCss}>
-        <h2 className={headingCss}>{t("heading-my-certificates")}</h2>
-      </header>
-      <div className={studiesCardBodyCss}>
-        <ul className={studiesCardListCss}>
-          {certificates.map((certificate) => (
-            <li key={certificate.id} className={spacedRowCss}>
-              <div>
-                <div className={titleCss}>
-                  {certificate.course_module_name ?? certificate.course_name}
-                </div>
-                <div className={noteCss}>
-                  {certificate.course_module_name ? (
-                    <>
-                      {certificate.course_name}
-                      {SENTENCE_SEPARATOR}
-                    </>
-                  ) : null}
-                  {/* The name is fixed at generation time, so a typo is only ever noticed here. */}
-                  {t("certificate-issued-to-name-on-date", {
-                    name: certificate.name_on_certificate,
-                    date: dateToString(certificate.created_at, false),
-                  })}
-                </div>
+    <Card variant="emphasized" title={t("heading-my-certificates")}>
+      <DividedList className={cardListCss}>
+        {certificates.map((certificate) => (
+          <Row as="li" justify="between" key={certificate.id}>
+            <div>
+              <div className={titleCss}>
+                {certificate.course_module_name ?? certificate.course_name}
               </div>
-              <Link
-                href={certificateValidateRoute(certificate.verification_id)}
-                styledAsButton
-                variant="secondary"
-                size="small"
-              >
-                {t("view_certificate")}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
+              <div className={metaCss}>
+                {certificate.course_module_name ? (
+                  <>
+                    {certificate.course_name}
+                    {SENTENCE_SEPARATOR}
+                  </>
+                ) : null}
+                {/* The name is fixed at generation time, so a typo is only ever noticed here. */}
+                {t("certificate-issued-to-name-on-date", {
+                  name: certificate.name_on_certificate,
+                  date: dateToString(certificate.created_at, false),
+                })}
+              </div>
+            </div>
+            <Link
+              href={certificateValidateRoute(certificate.verification_id)}
+              styledAsButton
+              variant="secondary"
+              size="small"
+            >
+              {t("view_certificate")}
+            </Link>
+          </Row>
+        ))}
+      </DividedList>
+    </Card>
   )
 }
 

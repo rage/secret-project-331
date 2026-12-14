@@ -32,9 +32,9 @@ import {
   Link,
   QueryResult,
   TONE,
+  formatPercent,
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
-import { formatPercent } from "@/utils/percent"
 
 import { MODULE_PARAM } from "../students/StudentsContext"
 import type { ModuleCompletionState, ModuleProblem, ModuleStatus } from "./completionProblems"

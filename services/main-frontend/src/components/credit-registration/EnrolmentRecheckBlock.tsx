@@ -7,10 +7,9 @@ import { useTranslation } from "react-i18next"
 import { getCreditRegistrationDetailsQueryKey } from "@/generated/api/@tanstack/react-query.generated"
 import { recheckCreditRegistrationEnrolment } from "@/generated/api/sdk.generated"
 import type { CourseCreditRegistration } from "@/generated/api/types.generated"
-import { Button, Infobox } from "@/shared-module/components"
+import { Button, Infobox, Stack, Row } from "@/shared-module/components"
 
 import { BUTTON_SECONDARY, CREDIT_REGISTRATION_NS, TONE } from "./constants"
-import { rowCss, subsectionCss } from "./styles"
 import { useInvalidateAfterRetry } from "./teacherCreditRegistrations"
 import { useActionResult } from "./useActionResult"
 
@@ -54,9 +53,9 @@ const EnrolmentRecheckBlock: React.FC<Props> = ({ registration }) => {
   }
 
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       {canRecheck && (
-        <div className={rowCss}>
+        <Row>
           <Button
             variant={BUTTON_SECONDARY}
             size="medium"
@@ -67,14 +66,14 @@ const EnrolmentRecheckBlock: React.FC<Props> = ({ registration }) => {
           >
             {t("credit-registration-teacher-action-recheck-enrolment")}
           </Button>
-        </div>
+        </Row>
       )}
       {result?.recheck_started && (
         <Infobox tone={TONE.SUCCESS}>
           {t("credit-registration-teacher-enrolment-recheck-started")}
         </Infobox>
       )}
-    </div>
+    </Stack>
   )
 }
 

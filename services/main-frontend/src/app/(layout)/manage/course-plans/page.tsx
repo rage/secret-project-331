@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query"
 import { useRouter } from "next/navigation"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   createCourseDesignerPlanMutation,
   getCourseDesignerPlansOptions,
@@ -15,7 +14,13 @@ import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { manageCoursePlanRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, Disclosure, QueryResult, useDialog } from "@/shared-module/components"
+import {
+  Button,
+  Disclosure,
+  QueryResult,
+  useDialog,
+  pageTitleCss,
+} from "@/shared-module/components"
 
 import CoursePlanList from "./components/CoursePlanList"
 

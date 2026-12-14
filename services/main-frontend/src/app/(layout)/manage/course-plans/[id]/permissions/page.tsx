@@ -8,7 +8,6 @@ import React, { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   addCoursePlanMemberMutation,
   getCourseDesignerPlanOptions,
@@ -33,6 +32,7 @@ import {
   TONE,
   Tooltip,
   useDialog,
+  pageTitleCss,
 } from "@/shared-module/components"
 
 import WeeklyDigestToggle from "./WeeklyDigestToggle"

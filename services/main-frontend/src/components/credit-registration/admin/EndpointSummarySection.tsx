@@ -3,9 +3,16 @@
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
-import { QueryResult, Table } from "@/shared-module/components"
+import {
+  Card,
+  QueryResult,
+  Table,
+  Stack,
+  codeValueCss,
+  metaCss,
+  EmptyValue,
+} from "@/shared-module/components"
 
 import {
   ALIGN_END,
@@ -14,15 +21,7 @@ import {
   QUIET_REFRESH,
   TABLE_STACK,
 } from "../constants"
-import {
-  controlCss,
-  codeValueCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-} from "../styles"
+import { controlCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useSuotarHealth } from "./adminCreditRegistrationHooks"
 import { DAY_SECS, useWindowSecsParam, WindowSecsSelect } from "./WindowSecsSelect"
@@ -34,13 +33,14 @@ const EndpointSummarySection: React.FC = () => {
   const { control, windowSecs } = useWindowSecsParam(DAY_SECS)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-endpoints")}</h2>
+    <Card
+      title={t("credit-registration-heading-endpoints")}
+      actions={
         <div className={controlCss}>
           <WindowSecsSelect control={control} />
         </div>
-      </div>
+      }
+    >
       <QueryResult query={healthQuery} refreshIndicator={QUIET_REFRESH}>
         {(health) => (
           <Table
@@ -82,29 +82,29 @@ const EndpointSummarySection: React.FC = () => {
                 align: ALIGN_END,
                 minWidth: "5rem",
                 nowrap: true,
-                cell: (row) => row.p95_duration_ms ?? <AbsentValue />,
+                cell: (row) => row.p95_duration_ms ?? <EmptyValue />,
               },
               {
                 header: t("label-credit-registration-last-failure"),
                 grow: true,
                 minWidth: "9rem",
                 cell: (row) => (
-                  <span className={stackedCellCss}>
+                  <Stack as="span" gap="none">
                     <ZonedTimestamp at={row.last_failure_at} />
                     {row.last_request_level_error_code && (
-                      <span className={noteCss}>
+                      <span className={metaCss}>
                         {t("credit-registration-admin-request-error-code-label")}{" "}
                         <code className={codeValueCss}>{row.last_request_level_error_code}</code>
                       </span>
                     )}
-                  </span>
+                  </Stack>
                 ),
               },
             ]}
           />
         )}
       </QueryResult>
-    </section>
+    </Card>
   )
 }
 

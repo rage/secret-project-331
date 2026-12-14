@@ -4,10 +4,10 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AdminManualLinkingEmailSend } from "@/generated/api/types.generated"
+import { Stack, metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
 import { sentenceWithEmailAddress } from "../EmailAddress"
-import { noteCss, stackedCellCss } from "../styles"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { actorName } from "./actorName"
 
@@ -36,7 +36,7 @@ const ManualLinkingEmailSendLines: React.FC<Props> = ({ sends, variant }) => {
   }
   const sentences = SENTENCES[variant]
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {sends.map((send) => {
         const values = {
           name: actorName(t, {
@@ -47,14 +47,14 @@ const ManualLinkingEmailSendLines: React.FC<Props> = ({ sends, variant }) => {
           time: formatZonedTimestamp(new Date(send.sent_at)),
         }
         return (
-          <span key={`${send.sent_at}-${send.sent_by_user_id}`} className={noteCss}>
+          <span key={`${send.sent_at}-${send.sent_by_user_id}`} className={metaCss}>
             {send.emailed_to
               ? sentenceWithEmailAddress(t, sentences.withAddress, send.emailed_to, values)
               : t(sentences.withoutAddress, values)}
           </span>
         )
       })}
-    </span>
+    </Stack>
   )
 }
 

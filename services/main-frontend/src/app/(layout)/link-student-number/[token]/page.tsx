@@ -10,13 +10,7 @@ import { useForm } from "react-hook-form"
 import { Trans, useTranslation } from "react-i18next"
 
 import { CREDIT_REGISTRATION_NS, TONE } from "@/components/credit-registration/constants"
-import {
-  narrowPageCss,
-  noteCss,
-  pageTitleCss,
-  rowCss,
-  sectionsCss,
-} from "@/components/credit-registration/styles"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import {
   getMyCreditRegistrationsQueryKey,
   getMyVerifiedStudentNumberQueryKey,
@@ -43,7 +37,18 @@ import {
 } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import type { InfoboxTone } from "@/shared-module/components"
-import { Button, Infobox, Link, QueryResult, Radio, RadioGroup } from "@/shared-module/components"
+import {
+  Button,
+  Infobox,
+  Link,
+  QueryResult,
+  Radio,
+  RadioGroup,
+  Row,
+  metaCss,
+  pageTitleCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 const wrongAccountActionCss = css`
   color: var(--color-green-700);
@@ -234,14 +239,14 @@ const SignInOrSignUp: React.FC<{ token: string }> = ({ token }) => {
     <>
       <PageHeading />
       <p>{t("link-student-number-sign-in-required")}</p>
-      <div className={rowCss}>
+      <Row>
         <Link href={loginRoute(returnTo)} styledAsButton variant="primary" size="medium">
           {t("login")}
         </Link>
         <Link href={signUpRoute(returnTo)} styledAsButton variant="secondary" size="medium">
           {t("create-an-account")}
         </Link>
-      </div>
+      </Row>
     </>
   )
 }
@@ -267,7 +272,7 @@ const SignedIn: React.FC<{ token: string }> = ({ token }) => {
       <PageHeading courseName={preview.data?.course_name} />
       <QueryResult
         query={preview}
-        contentClassName={sectionsCss}
+        contentClassName={stackClassName("xl")}
         renderBlockingError={() => <DeadEnd reason={DEAD_ENDS.not_found} />}
       >
         {(data) => <Confirmation token={token} preview={data} onClaimed={setResult} />}
@@ -283,7 +288,7 @@ const DeadEnd: React.FC<{ reason: DeadEndReason }> = ({ reason }) => {
   return (
     <>
       <Infobox tone={reason.tone}>{t(reason.messageKey)}</Infobox>
-      <div className={rowCss}>
+      <Row>
         <Link
           href={userSettingsStudentNumberRoute()}
           styledAsButton
@@ -292,7 +297,7 @@ const DeadEnd: React.FC<{ reason: DeadEndReason }> = ({ reason }) => {
         >
           {t("credit-registration-about-your-student-number")}
         </Link>
-      </div>
+      </Row>
     </>
   )
 }
@@ -387,7 +392,7 @@ const Confirmation: React.FC<{
             {t("link-student-number-logged-in-as")}
           </h2>
           <p className={accountEmailCss}>{preview.target_account_email}</p>
-          <p className={noteCss}>
+          <p className={metaCss}>
             <Trans t={t} i18nKey="link-student-number-wrong-account" components={{ logoutLink }} />
           </p>
           {preview.target_account_name ? (
@@ -438,7 +443,7 @@ const Confirmation: React.FC<{
           {t("link-student-number-could-not-link")}
         </Infobox>
       )}
-      <div className={rowCss}>
+      <Row>
         <Button
           variant="primary"
           size="medium"
@@ -453,7 +458,7 @@ const Confirmation: React.FC<{
         <Link href={profileStudiesRoute()} styledAsButton variant="secondary" size="medium">
           {t("link-student-number-not-mine")}
         </Link>
-      </div>
+      </Row>
     </div>
   )
 }
@@ -544,13 +549,13 @@ const ClaimOutcomeBody: React.FC<{
           <p>{t("link-student-number-success-what-next")}</p>
         </>
       ) : null}
-      <div className={rowCss}>
+      <Row>
         <Link href={profileStudiesRoute()} styledAsButton variant="primary" size="medium">
           {hasUnblockedRegistrations
             ? t("link-text-follow-the-registration")
             : t("heading-my-studies")}
         </Link>
-      </div>
+      </Row>
     </>
   )
 }

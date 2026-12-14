@@ -1,6 +1,6 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQuery } from "@tanstack/react-query"
 import { Trash } from "@vectopus/atlas-icons-react"
 import React, { useEffect, useMemo, useRef, useState } from "react"
@@ -13,12 +13,6 @@ import CreditRegistrationConfigCallout, {
 } from "@/components/credit-registration/CreditRegistrationConfigCallout"
 import InlineParts from "@/components/credit-registration/InlineParts"
 import { registersCredits } from "@/components/credit-registration/registersCredits"
-import {
-  cardCss,
-  headingCss,
-  noteCss,
-  subheadingCss,
-} from "@/components/credit-registration/styles"
 import { getCourseExercisesOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type {
   CompletionMethod,
@@ -27,7 +21,18 @@ import type {
   Exercise,
   LinkedExam,
 } from "@/generated/api/types.generated"
-import { Badge, Button, Select, TextField, useToggleFocus } from "@/shared-module/components"
+import {
+  Stack,
+  Badge,
+  Button,
+  Select,
+  TextField,
+  useToggleFocus,
+  Card,
+  sectionHeadingCss,
+  metaCss,
+  subheadingCss,
+} from "@/shared-module/components"
 
 import type { ModuleView } from "./CourseModules"
 import type { ModuleCompletionLinks, ModuleTotals } from "./ModuleCompletionFields"
@@ -66,11 +71,6 @@ interface Props {
 
 /** Flags what is missing as the teacher edits, rather than only on save. */
 const VALIDATE_ON_CHANGE = "onChange" as const
-
-const formCss = css`
-  display: grid;
-  gap: var(--space-4);
-`
 
 const headerCss = css`
   display: flex;
@@ -171,7 +171,7 @@ const CollapsedSummary: React.FC<{ module: ModuleView }> = ({ module }) => {
     parts.push(t("module-summary-no-registration-link"))
   }
   return (
-    <p className={noteCss}>
+    <p className={metaCss}>
       <InlineParts parts={parts} />
     </p>
   )
@@ -261,155 +261,160 @@ const CourseModuleForm: React.FC<Props> = ({
 
   return (
     <FormProvider {...form}>
-      <form
+      <Card
+        as="form"
+        variant="compact"
         ref={formRef}
         aria-label={
           editing ? t("edit-module-named", { name: module.name ?? t("default-module") }) : undefined
         }
         onSubmit={handleSubmit(onSubmitFormWrapper)}
-        className={cx(cardCss, formCss)}
       >
-        <div className={headerCss}>
-          <div className={headerTitleCss}>
-            {editing && nameIsEditable ? (
-              <TextField
-                name="name"
-                control={control}
-                label={isCreate ? t("name-of-module") : t("edit-module")}
-                rules={{ required: t("required-field") }}
-                isRequired
-              />
-            ) : (
-              <span className={headingCss}>
-                {module.name ? `${module.order_number}. ${module.name}` : t("default-module")}
-              </span>
-            )}
-            {hasUnsavedChanges && <Badge tone={TONE.WARNING}>{t("badge-unsaved-changes")}</Badge>}
+        <Stack>
+          <div className={headerCss}>
+            <div className={headerTitleCss}>
+              {editing && nameIsEditable ? (
+                <TextField
+                  name="name"
+                  control={control}
+                  label={isCreate ? t("name-of-module") : t("edit-module")}
+                  rules={{ required: t("required-field") }}
+                  isRequired
+                />
+              ) : (
+                <span className={sectionHeadingCss}>
+                  {module.name ? `${module.order_number}. ${module.name}` : t("default-module")}
+                </span>
+              )}
+              {hasUnsavedChanges && <Badge tone={TONE.WARNING}>{t("badge-unsaved-changes")}</Badge>}
+              {!editing && (
+                <>
+                  {registersCredits(module) && (
+                    <Badge tone={TONE.INFO}>{t("badge-registers-to-study-registry")}</Badge>
+                  )}
+                  {hasConfigProblem && (
+                    <Badge tone={TONE.WARNING}>
+                      {t("badge-credit-registration-config-problem")}
+                    </Badge>
+                  )}
+                </>
+              )}
+            </div>
             {!editing && (
-              <>
-                {registersCredits(module) && (
-                  <Badge tone={TONE.INFO}>{t("badge-registers-to-study-registry")}</Badge>
+              <div className={actionsCss}>
+                <Button
+                  ref={editButtonRef}
+                  variant="secondary"
+                  size="small"
+                  type="button"
+                  aria-label={t("edit-module-named", {
+                    name: module.name ?? t("default-module"),
+                  })}
+                  onClick={() => {
+                    setEditing(true)
+                  }}
+                >
+                  {t("edit")}
+                </Button>
+                {onDeleteModule && module.name !== null && (
+                  <Button
+                    aria-label={t("button-text-delete")}
+                    className={deleteButtonCss}
+                    onClick={() => onDeleteModule(module.id)}
+                    disabled={isSubmitting}
+                    type="button"
+                    variant="icon"
+                    size="small"
+                  >
+                    <Trash size={16} />
+                  </Button>
                 )}
-                {hasConfigProblem && (
-                  <Badge tone={TONE.WARNING}>{t("badge-credit-registration-config-problem")}</Badge>
-                )}
-              </>
+              </div>
             )}
           </div>
+
           {!editing && (
-            <div className={actionsCss}>
-              <Button
-                ref={editButtonRef}
-                variant="secondary"
-                size="small"
-                type="button"
-                aria-label={t("edit-module-named", {
-                  name: module.name ?? t("default-module"),
-                })}
-                onClick={() => {
-                  setEditing(true)
-                }}
-              >
-                {t("edit")}
-              </Button>
-              {onDeleteModule && module.name !== null && (
-                <Button
-                  aria-label={t("button-text-delete")}
-                  className={deleteButtonCss}
-                  onClick={() => onDeleteModule(module.id)}
-                  disabled={isSubmitting}
-                  type="button"
-                  variant="icon"
-                  size="small"
-                >
-                  <Trash size={16} />
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {!editing && (
-          <>
-            <CollapsedSummary module={module} />
-            {/* A course whose credits are failing has to say so without the editor being opened. */}
-            {configCallout}
-            {children}
-          </>
-        )}
-
-        {editing && (
-          <>
-            <fieldset className={groupCss}>
-              <legend className={subheadingCss}>{t("heading-module-chapters")}</legend>
-              <div className={fieldRowCss}>
-                <Select
-                  name="starts"
-                  control={control}
-                  id={isCreate ? "new-module-start" : "editing-module-start"}
-                  label={t("starts")}
-                  options={chapterOptions}
-                />
-                <Select
-                  name="ends"
-                  control={control}
-                  id={isCreate ? "new-module-ends" : "editing-module-ends"}
-                  label={t("ends")}
-                  options={chapterOptions}
-                />
-              </div>
-            </fieldset>
-
-            <div>
-              <ModuleCompletionFields
-                courseId={courseId}
-                chapterUnlockRule={
-                  course.chapter_locking_enabled ? course.chapter_unlock_rule : null
-                }
-                isCourseDraft={course.is_draft}
-                savedUnlockPercentage={isCreate ? null : module.chapter_unlock_points_percentage}
-                linkedExams={linkedExams}
-                hasNoRequirement={hasNoRequirement}
-                moduleTotals={moduleTotals}
-                links={links}
-                canToggleCertificates={canToggleCertificates}
-              />
+            <>
+              <CollapsedSummary module={module} />
+              {/* A course whose credits are failing has to say so without the editor being opened. */}
               {configCallout}
-              {courseCodeFoundInSisu && (
-                <p className={noteCss}>
-                  {t("credit-registration-config-course-code-found", {
-                    courseCode: module.uh_course_code,
-                  })}
-                </p>
-              )}
-            </div>
+              {children}
+            </>
+          )}
 
-            <div className={actionsCss}>
-              <Button
-                variant="secondary"
-                size="medium"
-                type="button"
-                disabled={isSubmitting}
-                onClick={() => {
-                  reset()
-                  setEditing(false)
-                  onCancel?.()
-                }}
-              >
-                {t("button-text-cancel")}
-              </Button>
-              <Button
-                variant="primary"
-                size="medium"
-                disabled={!isValid || hasNoRequirement || isSubmitting}
-                type="submit"
-              >
-                {isCreate ? t("create-module") : t("button-text-done")}
-              </Button>
-            </div>
-          </>
-        )}
-      </form>
+          {editing && (
+            <>
+              <fieldset className={groupCss}>
+                <legend className={subheadingCss}>{t("heading-module-chapters")}</legend>
+                <div className={fieldRowCss}>
+                  <Select
+                    name="starts"
+                    control={control}
+                    id={isCreate ? "new-module-start" : "editing-module-start"}
+                    label={t("starts")}
+                    options={chapterOptions}
+                  />
+                  <Select
+                    name="ends"
+                    control={control}
+                    id={isCreate ? "new-module-ends" : "editing-module-ends"}
+                    label={t("ends")}
+                    options={chapterOptions}
+                  />
+                </div>
+              </fieldset>
+
+              <div>
+                <ModuleCompletionFields
+                  courseId={courseId}
+                  chapterUnlockRule={
+                    course.chapter_locking_enabled ? course.chapter_unlock_rule : null
+                  }
+                  isCourseDraft={course.is_draft}
+                  savedUnlockPercentage={isCreate ? null : module.chapter_unlock_points_percentage}
+                  linkedExams={linkedExams}
+                  hasNoRequirement={hasNoRequirement}
+                  moduleTotals={moduleTotals}
+                  links={links}
+                  canToggleCertificates={canToggleCertificates}
+                />
+                {configCallout}
+                {courseCodeFoundInSisu && (
+                  <p className={metaCss}>
+                    {t("credit-registration-config-course-code-found", {
+                      courseCode: module.uh_course_code,
+                    })}
+                  </p>
+                )}
+              </div>
+
+              <div className={actionsCss}>
+                <Button
+                  variant="secondary"
+                  size="medium"
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    reset()
+                    setEditing(false)
+                    onCancel?.()
+                  }}
+                >
+                  {t("button-text-cancel")}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="medium"
+                  disabled={!isValid || hasNoRequirement || isSubmitting}
+                  type="submit"
+                >
+                  {isCreate ? t("create-module") : t("button-text-done")}
+                </Button>
+              </div>
+            </>
+          )}
+        </Stack>
+      </Card>
     </FormProvider>
   )
 }

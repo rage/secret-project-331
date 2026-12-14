@@ -3,13 +3,13 @@
 import React from "react"
 
 import AttentionQueueSection from "@/components/credit-registration/admin/AttentionQueueSection"
-import { sectionCardsCss } from "@/components/credit-registration/styles"
+import { Stack } from "@/shared-module/components"
 
 /** Everything that needs a person. */
 const ErrorsPage: React.FC = () => (
-  <div className={sectionCardsCss}>
+  <Stack gap="2xl">
     <AttentionQueueSection />
-  </div>
+  </Stack>
 )
 
 export default ErrorsPage

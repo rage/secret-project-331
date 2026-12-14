@@ -10,10 +10,10 @@ import type {
   NotificationEmailStatus,
 } from "@/generated/api/types.generated"
 import { dateToString } from "@/shared-module/common/utils/time"
+import { metaCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "./constants"
 import { translateKey, widenedLookup } from "./labelFrom"
-import { noteCss } from "./styles"
 
 interface EmailStatusLineProps {
   status: { email_send_status: EmailSendStatus; sent_at?: string | null } | null | undefined
@@ -27,12 +27,12 @@ const EmailStatusLine: React.FC<EmailStatusLineProps> = ({ status, sentText, sen
     return null
   }
   if (status.email_send_status === "send_failed") {
-    return <p className={noteCss}>{sendFailedText}</p>
+    return <p className={metaCss}>{sendFailedText}</p>
   }
   if (status.email_send_status !== "sent" || !status.sent_at) {
     return null
   }
-  return <p className={noteCss}>{sentText(dateToString(status.sent_at))}</p>
+  return <p className={metaCss}>{sentText(dateToString(status.sent_at))}</p>
 }
 
 export interface LinkingEmailLineProps {

@@ -8,7 +8,6 @@ import { useTranslation } from "react-i18next"
 
 import { useRegisterBreadcrumbs } from "@/components/breadcrumbs/useRegisterBreadcrumbs"
 import { DENSITY_COMPACT, SORT_ASCENDING } from "@/components/credit-registration/constants"
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   getCourseInstanceOptions,
   getCourseInstancePointsOptions,
@@ -21,7 +20,13 @@ import { roundDown } from "@/shared-module/common/utils/numbers"
 import { joinTitleSegments } from "@/shared-module/common/utils/pageTitle"
 import { courseUserStatusSummaryRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Link, QueryResult, Table, type TableColumn } from "@/shared-module/components"
+import {
+  Link,
+  QueryResult,
+  Table,
+  type TableColumn,
+  pageTitleCss,
+} from "@/shared-module/components"
 
 import ChapterPointsDashboard from "../ChapterPointsDashboard"
 

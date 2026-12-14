@@ -1,3 +1,4 @@
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import type {
   AdminManualLinkOutcome,
   CreditRegistrationAdminAction,
@@ -19,8 +20,8 @@ import type {
   StudentNumberVerificationMethod,
   SuotarEndpoint,
 } from "@/generated/api/types.generated"
-import type { BadgeTone, RegistrationStatusState } from "@/shared-module/components"
-import { formatSharePercent } from "@/utils/percent"
+import type { BadgeTone } from "@/shared-module/components"
+import { formatSharePercent } from "@/shared-module/components"
 
 import { TONE } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"

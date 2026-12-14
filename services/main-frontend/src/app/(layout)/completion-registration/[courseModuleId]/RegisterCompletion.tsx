@@ -12,17 +12,21 @@ import {
 } from "@/components/credit-registration/constants"
 import type { ModuleCertificateOffer } from "@/components/credit-registration/creditRegistrationSubject"
 import { OpenUniversityDetour } from "@/components/credit-registration/OpenUniversityDetour"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import {
-  bandCss,
-  bandedCardCss,
-  cardTitleBandCss,
-  headingCss,
-  narrowPageCss,
-  noteCss,
+  Card,
+  Stack,
+  Disclosure,
+  Infobox,
+  Link,
+  Radio,
+  RadioGroup,
+  TransLink,
+  sectionHeadingCss,
+  metaCss,
   pageTitleCss,
   subheadingCss,
-} from "@/components/credit-registration/styles"
-import { Disclosure, Infobox, Link, Radio, RadioGroup, TransLink } from "@/shared-module/components"
+} from "@/shared-module/components"
 
 const MY_STUDYINFO = "https://opintopolku.fi/oma-opintopolku/"
 
@@ -66,9 +70,9 @@ const RegisterCompletion: React.FC<RegisterCompletionProps> = ({
   const openUniversityDestination = (
     <>
       <OpenUniversityInstructions email={email} registrationFormUrl={registrationFormUrl} />
-      <div className={bandCss}>
+      <Stack gap="lg">
         <ChangedEmailNote email={email} />
-      </div>
+      </Stack>
     </>
   )
 
@@ -79,21 +83,29 @@ const RegisterCompletion: React.FC<RegisterCompletionProps> = ({
        * mounted from first paint, before there is anything to reveal, and a screen reader only picks
        * up a live region's *later* mutations — content arriving inside a region that appears at the
        * same time is easy to miss. A wrapper div would need one, but it would also stand between
-       * every revealed section and `bandedCardCss`'s `> *` banding, which needs them as direct
-       * children to draw the divider between one question and the next.
+       * every revealed section and the banded card body, which needs them as direct children to
+       * draw the divider between one question and the next.
        */}
-      <article className={bandedCardCss} aria-live="polite">
-        <header className={cardTitleBandCss}>
-          <h1 className={pageTitleCss}>{t("register-completion")}</h1>
-          <p className={subheadingCss}>
-            {t("course")}: {courseName}
-          </p>
-          {typeof ectsCredits === "number" ? (
-            <p className={noteCss}>{t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}</p>
-          ) : null}
-        </header>
-
-        <section className={bandCss}>
+      <Card
+        as="article"
+        variant="emphasized"
+        bodyLayout="banded"
+        aria-live="polite"
+        header={
+          <Stack as="header" gap="sm">
+            <h1 className={pageTitleCss}>{t("register-completion")}</h1>
+            <p className={subheadingCss}>
+              {t("course")}: {courseName}
+            </p>
+            {typeof ectsCredits === "number" ? (
+              <p className={metaCss}>
+                {t("credits-n-ects", { count: ectsCredits, n: ectsCredits })}
+              </p>
+            ) : null}
+          </Stack>
+        }
+      >
+        <Stack as="section" gap="lg">
           <RadioGroup
             name={STUDENT_TYPE_FIELD}
             control={control}
@@ -104,12 +116,12 @@ const RegisterCompletion: React.FC<RegisterCompletionProps> = ({
             <Radio value={STUDY_RIGHT_AT_UH} label={t("yes")} />
             <Radio value={OPEN_UNIVERSITY_OR_NEITHER} label={t("no")} />
           </RadioGroup>
-        </section>
+        </Stack>
 
         {studentType === STUDY_RIGHT_AT_UH ? (
           <>
-            <section className={bandCss}>
-              <h2 className={headingCss}>{t("heading-enroll-in-sisu")}</h2>
+            <Stack as="section" gap="lg">
+              <h2 className={sectionHeadingCss}>{t("heading-enroll-in-sisu")}</h2>
               <p>{t("enroll-through-sisu-to-register-credits")}</p>
               <Infobox tone={TONE.INFO}>
                 <Trans t={t} i18nKey="sisu-email-matching-explanation" values={{ email }} />
@@ -127,11 +139,11 @@ const RegisterCompletion: React.FC<RegisterCompletionProps> = ({
                   {t("go-to-sisu")}
                 </Link>
               </div>
-            </section>
-            <div className={bandCss}>
+            </Stack>
+            <Stack gap="lg">
               <ChangedEmailNote email={email} />
               <AlreadyEnrolledNote email={email} />
-            </div>
+            </Stack>
           </>
         ) : null}
 
@@ -145,7 +157,7 @@ const RegisterCompletion: React.FC<RegisterCompletionProps> = ({
             openUniversityDestination
           )
         ) : null}
-      </article>
+      </Card>
     </div>
   )
 }
@@ -168,8 +180,8 @@ const OpenUniversityInstructions: React.FC<{ email: string; registrationFormUrl:
   )
 
   return (
-    <section className={bandCss}>
-      <h2 className={headingCss}>{t("heading-enroll-through-open-university")}</h2>
+    <Stack as="section" gap="lg">
+      <h2 className={sectionHeadingCss}>{t("heading-enroll-through-open-university")}</h2>
       <Infobox tone={TONE.INFO}>
         <Trans
           t={t}
@@ -197,7 +209,7 @@ const OpenUniversityInstructions: React.FC<{ email: string; registrationFormUrl:
           components={{ myStudyInfoLink }}
         />
       </p>
-    </section>
+    </Stack>
   )
 }
 

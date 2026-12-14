@@ -4,11 +4,10 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { retryFailedCreditRegistrationsForCourse } from "@/generated/api/sdk.generated"
-import { Button, Infobox, useDialog } from "@/shared-module/components"
+import { Button, Infobox, useDialog, Stack } from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, CREDIT_REGISTRATION_NS, TONE } from "./constants"
 import { refusalSentence } from "./resubmissionRefusal"
-import { sectionCss } from "./styles"
 import { useInvalidateAfterRetry } from "./teacherCreditRegistrations"
 import { useActionResult } from "./useActionResult"
 
@@ -62,7 +61,7 @@ const RetryFailedCreditRegistrationsBlock: React.FC<Props> = ({
   const hasButton = retryableCount > 0 || result !== null
 
   return (
-    <div className={sectionCss}>
+    <Stack>
       {hasButton && isAnyModulePaused && (
         <Infobox tone={TONE.WARNING}>{t("credit-registration-retry-blocked-by-pause")}</Infobox>
       )}
@@ -79,7 +78,7 @@ const RetryFailedCreditRegistrationsBlock: React.FC<Props> = ({
       )}
       {result && (
         <Infobox tone={result.retried_count > 0 ? TONE.SUCCESS : TONE.WARNING} announce>
-          <div className={sectionCss}>
+          <Stack>
             <div>
               {t("credit-registration-bulk-retry-retried", { count: result.retried_count })}
             </div>
@@ -98,10 +97,10 @@ const RetryFailedCreditRegistrationsBlock: React.FC<Props> = ({
                 })}
               </div>
             )}
-          </div>
+          </Stack>
         </Infobox>
       )}
-    </div>
+    </Stack>
   )
 }
 

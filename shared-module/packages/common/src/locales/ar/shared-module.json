@@ -89,6 +89,7 @@
   "editable": "قابل للتعديل",
   "email": "البريد الإلكتروني",
   "email-templates": "قوالب البريد الإلكتروني",
+  "empty-value.none": "لا شيء",
   "error-cannot-render-dynamic-content-missing-url": "لا يمكن عرض المحتوى الديناميكي: عنوان URL مفقود",
   "error-title": "خطأ",
   "essay": "مقال",

@@ -4,10 +4,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { EmailSendStatus, EmailSendStatusReport } from "@/generated/api/types.generated"
-import { Badge } from "@/shared-module/components"
+import { Badge, Stack, metaCss } from "@/shared-module/components"
 
 import { BADGE_COMPACT, CREDIT_REGISTRATION_NS, SEND_FAILED, TONE } from "../constants"
-import { noteCss, stackedCellCss } from "../styles"
 import { ZonedTimestamp } from "../ZonedTimestamp"
 import { sendStatusLabel } from "./adminCreditRegistrationCopy"
 
@@ -24,20 +23,20 @@ const LinkingEmailSendStatus: React.FC<{ report: EmailSendStatusReport | null | 
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (!report) {
     return (
-      <span className={noteCss}>
+      <span className={metaCss}>
         {t("credit-registration-admin-send-status-waiting-for-link-emails")}
       </span>
     )
   }
   if (report.email_send_status === QUEUED) {
     return (
-      <span className={noteCss}>
+      <span className={metaCss}>
         {t("credit-registration-admin-send-status-waiting-for-email-worker")}
       </span>
     )
   }
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       {report.email_send_status === SEND_FAILED ? (
         <Badge tone={TONE.DANGER} size={BADGE_COMPACT}>
           {sendStatusLabel(t, report.email_send_status)}
@@ -46,7 +45,7 @@ const LinkingEmailSendStatus: React.FC<{ report: EmailSendStatusReport | null | 
         <span>{sendStatusLabel(t, report.email_send_status)}</span>
       )}
       <ZonedTimestamp at={report.sent_at ?? report.last_attempt_at} />
-    </span>
+    </Stack>
   )
 }
 

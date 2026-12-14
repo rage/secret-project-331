@@ -5,9 +5,8 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { BADGE_COMPACT, TONE } from "@/components/credit-registration/constants"
-import { noteCss } from "@/components/credit-registration/styles"
 import type { CourseCreditRegistrationModuleSummary } from "@/generated/api/types.generated"
-import { Badge, Link } from "@/shared-module/components"
+import { Badge, Link, metaCss } from "@/shared-module/components"
 
 interface Props {
   summary: CourseCreditRegistrationModuleSummary
@@ -38,7 +37,7 @@ const ModuleRegistrationStatus: React.FC<Props> = ({ summary, rosterHrefOf }) =>
   }
 
   return (
-    <p className={cx(noteCss, lineCss)}>
+    <p className={cx(metaCss, lineCss)}>
       <Link href={rosterHrefOf()}>
         {t("credit-registration-summary-registered", {
           registered: summary.registered_count,

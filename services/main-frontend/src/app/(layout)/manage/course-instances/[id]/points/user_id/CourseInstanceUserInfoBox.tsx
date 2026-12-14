@@ -1,13 +1,21 @@
 "use client"
 
+import { css } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
 import DeletedUserNotice from "@/components/DeletedUserNotice"
-import KeyValueCard from "@/components/KeyValueCard"
 import useCourseInstancesQuery from "@/hooks/useCourseInstancesQuery"
 import { useCourseQuery } from "@/hooks/useCourseQuery"
 import { extractUserDetail, isUserDetailsNotFound, useUserDetails } from "@/hooks/useUserDetails"
+import { narrowContainerWidthRem } from "@/shared-module/common/styles/constants"
+import { Card, DescriptionList } from "@/shared-module/components"
+
+/** The width and centering the surrounding narrow column uses. */
+const cardCss = css`
+  max-width: ${narrowContainerWidthRem}rem;
+  margin: 0 auto var(--space-5);
+`
 
 interface CourseInstanceUserInfoBoxProps {
   courseId: string
@@ -48,45 +56,30 @@ const CourseInstanceUserInfoBox: React.FC<CourseInstanceUserInfoBoxProps> = ({
 
   const items = [
     {
-      // oxlint-disable-next-line i18next/no-literal-string
-      key: "course",
       label: t("label-course-name"),
       value: courseQuery.data.name,
-      colSpan: 4,
     },
     ...(resolvedCourseInstance
       ? [
           {
-            // oxlint-disable-next-line i18next/no-literal-string
-            key: "instance",
             label: t("course-instance"),
             value: resolvedCourseInstance.name || t("default-instance"),
-            colSpan: 4,
           },
         ]
       : []),
     ...(userDetails
       ? [
           {
-            // oxlint-disable-next-line i18next/no-literal-string
-            key: "first-name",
             label: t("first-name"),
             value: userDetails.first_name,
-            colSpan: 2,
           },
           {
-            // oxlint-disable-next-line i18next/no-literal-string
-            key: "last-name",
             label: t("last-name"),
             value: userDetails.last_name,
-            colSpan: 2,
           },
           {
-            // oxlint-disable-next-line i18next/no-literal-string
-            key: "email",
             label: t("label-email"),
             value: userDetails.email,
-            colSpan: 4,
           },
         ]
       : []),
@@ -95,15 +88,9 @@ const CourseInstanceUserInfoBox: React.FC<CourseInstanceUserInfoBoxProps> = ({
   return (
     <>
       {userDetailsNotFound && <DeletedUserNotice userId={userId} />}
-      <KeyValueCard
-        sections={[
-          {
-            title: t("user-information"),
-            items,
-            gridColumns: 8,
-          },
-        ]}
-      />
+      <Card title={t("user-information")} headingLevel={3} className={cardCss}>
+        <DescriptionList items={items} />
+      </Card>
     </>
   )
 }

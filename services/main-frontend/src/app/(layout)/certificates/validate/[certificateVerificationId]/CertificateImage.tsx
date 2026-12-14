@@ -4,10 +4,15 @@ import { css } from "@emotion/css"
 import React, { useEffect, useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
-import { headingCss, pageTitleCss } from "@/components/credit-registration/styles"
 import type { CertificateDetails } from "@/generated/api/types.generated"
 import { certificateValidateRoute } from "@/shared-module/common/utils/routes"
-import { CopyButton, DescriptionList, Link } from "@/shared-module/components"
+import {
+  CopyButton,
+  DescriptionList,
+  Link,
+  sectionHeadingCss,
+  pageTitleCss,
+} from "@/shared-module/components"
 
 interface CertificateImageProps {
   certificateBlob: Blob
@@ -106,7 +111,7 @@ const CertificateImage: React.FC<CertificateImageProps> = ({ certificateBlob, de
       </Link>
       {details && (
         <>
-          <h2 className={headingCss}>{t("certificate-details-heading")}</h2>
+          <h2 className={sectionHeadingCss}>{t("certificate-details-heading")}</h2>
           <DescriptionList
             items={[
               { label: t("certificate-recipient"), value: details.name_on_certificate },

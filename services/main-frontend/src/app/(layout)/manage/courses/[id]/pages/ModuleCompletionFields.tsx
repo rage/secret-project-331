@@ -36,10 +36,10 @@ import {
   TextField,
   TONE,
   TransLink,
+  PERCENT_UNIT,
 } from "@/shared-module/components"
 import { isOutsidePlatform } from "@/utils/examRequirement"
 import { httpsUrlOrNull } from "@/utils/httpsUrl"
-import { PERCENT_UNIT } from "@/utils/percent"
 import { isWithinPercentageRange, MODULE_CHAPTER_PERCENTAGE_RANGE } from "@/utils/percentageLimits"
 
 import ExamLinkPicker, { useExamDetails } from "./ExamLinkPicker"

@@ -14,12 +14,6 @@ import {
   TABLE_STACK,
 } from "@/components/credit-registration/constants"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
-import {
-  breakAnywhereCss,
-  codeValueCss,
-  noteCss,
-  stackedCellCss,
-} from "@/components/credit-registration/styles"
 import { useIsAccountLinkingEnabled } from "@/components/credit-registration/useIsAccountLinkingEnabled"
 import {
   sentenceWithTimestamp,
@@ -28,7 +22,15 @@ import {
 import type { AccountLinkingEmailRow } from "@/generated/api/types.generated"
 import { manageUserRoute } from "@/shared-module/common/utils/routes"
 import type { TableColumn } from "@/shared-module/components"
-import { Link, Menu, Table } from "@/shared-module/components"
+import {
+  Link,
+  Menu,
+  Table,
+  Stack,
+  breakAnywhereCss,
+  codeValueCss,
+  metaCss,
+} from "@/shared-module/components"
 
 const RESEND_ITEM = "resend"
 const LINK_USED_AT = "credit-registration-admin-link-used-at"
@@ -36,20 +38,20 @@ const LINK_USABLE_UNTIL = "credit-registration-admin-link-usable-until"
 
 /** The student number, with the Sisu name under it when known. */
 const StudentCell: React.FC<{ row: AccountLinkingEmailRow }> = ({ row }) => (
-  <span className={stackedCellCss}>
+  <Stack as="span" gap="none">
     <span className={codeValueCss}>{row.student_number}</span>
     {row.sisu_full_name && <span className={breakAnywhereCss}>{row.sisu_full_name}</span>}
-  </span>
+  </Stack>
 )
 
 /** The send status, with the last error under it when the send failed. */
 const SendCell: React.FC<{ row: AccountLinkingEmailRow }> = ({ row }) => (
-  <span className={stackedCellCss}>
+  <Stack as="span" gap="none">
     <LinkingEmailSendStatus report={row.send_status} />
     {row.last_error_message && (
-      <span className={cx(noteCss, codeValueCss)}>{row.last_error_message}</span>
+      <span className={cx(metaCss, codeValueCss)}>{row.last_error_message}</span>
     )}
-  </span>
+  </Stack>
 )
 
 /** Whether the link still works, and if it was used, when and by which account. */
@@ -57,12 +59,12 @@ const LinkCell: React.FC<{ row: AccountLinkingEmailRow }> = ({ row }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (row.link_state === "used") {
     return (
-      <span className={stackedCellCss}>
+      <Stack as="span" gap="none">
         {row.link_used_at && (
           <span>{sentenceWithTimestamp(t, LINK_USED_AT, row.link_used_at)}</span>
         )}
         {row.claimed_by_user_id && (
-          <span className={noteCss}>
+          <span className={metaCss}>
             <Link
               href={manageUserRoute(row.claimed_by_user_id)}
               appearance={LINK_QUIET}
@@ -74,7 +76,7 @@ const LinkCell: React.FC<{ row: AccountLinkingEmailRow }> = ({ row }) => {
             </Link>
           </span>
         )}
-      </span>
+      </Stack>
     )
   }
   if (row.link_state === "lapsed") {
@@ -83,7 +85,7 @@ const LinkCell: React.FC<{ row: AccountLinkingEmailRow }> = ({ row }) => {
   return row.link_expires_at ? (
     <span>{sentenceWithTimestamp(t, LINK_USABLE_UNTIL, row.link_expires_at)}</span>
   ) : (
-    <span className={noteCss}>{t("credit-registration-admin-link-none")}</span>
+    <span className={metaCss}>{t("credit-registration-admin-link-none")}</span>
   )
 }
 

@@ -13,13 +13,7 @@ import {
   CREDIT_REGISTRATION_NS,
   TONE,
 } from "@/components/credit-registration/constants"
-import {
-  bandCss,
-  bandedCardCss,
-  headingCss,
-  narrowPageCss,
-  rowCss,
-} from "@/components/credit-registration/styles"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import {
   getMoocfiCourseLinkOptions,
   getPendingMoocfiHandoffOptions,
@@ -32,7 +26,17 @@ import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import useQueryParameter from "@/shared-module/common/hooks/useQueryParameter"
 import { loginRoute, moocfiCompletionRegistrationRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Button, DescriptionList, Infobox, Link, Spinner } from "@/shared-module/components"
+import {
+  Card,
+  Stack,
+  Button,
+  DescriptionList,
+  Infobox,
+  Link,
+  Spinner,
+  Row,
+  sectionHeadingCss,
+} from "@/shared-module/components"
 
 /** The account the student must recognise before a sign-in happens on their behalf. */
 const accountBoxCss = css`
@@ -162,10 +166,10 @@ const MoocfiHandoffPage: React.FC = () => {
           ]}
         />
         {continueFailed}
-        <div className={rowCss}>
+        <Row>
           {continueButton(t("credit-registration-handoff-log-out-and-continue"))}
           {backToMoocfi}
-        </div>
+        </Row>
       </LandingCard>
     )
   }
@@ -181,12 +185,12 @@ const MoocfiHandoffPage: React.FC = () => {
           items={[{ label: t("label-handoff-account"), value: <strong>{pending.email}</strong> }]}
         />
         {continueFailed}
-        <div className={rowCss}>
+        <Row>
           {continueButton(t("credit-registration-handoff-continue-with-account"))}
           <Link href={loginRoute(moocfiCompletionRegistrationRoute(moocfiCourseId))}>
             {t("credit-registration-handoff-sign-in-another-account")}
           </Link>
-        </div>
+        </Row>
       </LandingCard>
     )
   }
@@ -203,7 +207,7 @@ const MoocfiHandoffPage: React.FC = () => {
           {t("credit-registration-handoff-different-account-sign-in")}
         </p>
         {signedInNow.length > 0 ? <AccountBox items={signedInNow} /> : null}
-        <div className={rowCss}>
+        <Row>
           <Button
             variant={BUTTON_SECONDARY}
             size="medium"
@@ -213,7 +217,7 @@ const MoocfiHandoffPage: React.FC = () => {
             {t("logout")}
           </Button>
           {backToMoocfi}
-        </div>
+        </Row>
       </LandingCard>
     )
   }
@@ -237,11 +241,11 @@ const MoocfiHandoffPage: React.FC = () => {
     <LandingCard courseName={courseName} heading={deadEnd.heading}>
       <p>{deadEnd.body}</p>
       {moocfiCourseUrl ? (
-        <div className={rowCss}>
+        <Row>
           <Link href={moocfiCourseUrl} styledAsButton variant={BUTTON_PRIMARY} size="medium">
             {t("credit-registration-back-to-moocfi")}
           </Link>
-        </div>
+        </Row>
       ) : null}
     </LandingCard>
   )
@@ -254,13 +258,17 @@ const LandingCard: React.FC<{
   children: React.ReactNode
 }> = ({ courseName, heading, children }) => (
   <div className={narrowPageCss}>
-    <article className={bandedCardCss}>
-      <CardHeading courseName={courseName} moduleName={null} ectsCredits={null} />
-      <section className={bandCss}>
-        {heading ? <h2 className={headingCss}>{heading}</h2> : null}
+    <Card
+      as="article"
+      variant="emphasized"
+      bodyLayout="banded"
+      header={<CardHeading courseName={courseName} moduleName={null} ectsCredits={null} />}
+    >
+      <Stack as="section" gap="lg">
+        {heading ? <h2 className={sectionHeadingCss}>{heading}</h2> : null}
         {children}
-      </section>
-    </article>
+      </Stack>
+    </Card>
   </div>
 )
 

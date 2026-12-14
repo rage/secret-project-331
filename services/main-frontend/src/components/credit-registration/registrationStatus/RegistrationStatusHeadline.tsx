@@ -25,7 +25,7 @@ const rootCss = css`
 `
 
 // The yellow ramp is not contrast-safe as ink, so action-needed states its case with the warning
-// shape and the explanation beside it rather than with colour.
+// shape and the explanation beside it rather than with color.
 const stateCss: Record<RegistrationStatusState, string> = {
   done: css`
     color: var(--color-green-700);

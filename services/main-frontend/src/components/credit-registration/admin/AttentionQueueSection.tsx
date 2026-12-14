@@ -17,7 +17,20 @@ import type {
 import { formatUserName } from "@/hooks/useUserDetails"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
-import { Disclosure, EmptyState, Link, QueryResult, Table } from "@/shared-module/components"
+import {
+  Card,
+  Disclosure,
+  EmptyState,
+  Link,
+  QueryResult,
+  Table,
+  Stack,
+  Row,
+  breakAnywhereCss,
+  metaCss,
+  proseCss,
+  stackClassName,
+} from "@/shared-module/components"
 
 import {
   CREDIT_REGISTRATION_NS,
@@ -26,19 +39,6 @@ import {
   QUIET_REFRESH,
   TABLE_STACK,
 } from "../constants"
-import {
-  breakAnywhereCss,
-  headingCss,
-  noteCss,
-  proseCss,
-  rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCardsCss,
-  sectionCss,
-  stackedCellCss,
-  subsectionCss,
-} from "../styles"
 import { attentionReasonLabel } from "./adminCreditRegistrationCopy"
 import { useCreditRegistrationAttentionItems } from "./adminCreditRegistrationHooks"
 import {
@@ -75,25 +75,25 @@ const StatusCell: React.FC<{ item: CreditRegistrationAttentionItem }> = ({ item 
     item.timeline_step === ANSWER_UNCLEAR ? timelineStepLabel(t, item.timeline_step) : null
   const [lead, ...notes] = [diagnosis, status.next, status.waitsOn].filter(Boolean)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span>{lead}</span>
       {notes.map((line, index) => (
-        <span key={index} className={noteCss}>
+        <span key={index} className={metaCss}>
           {line}
         </span>
       ))}
-    </span>
+    </Stack>
   )
 }
 
 const CourseCell: React.FC<{ item: CreditRegistrationAttentionItem }> = ({ item }) => (
-  <span className={stackedCellCss}>
+  <Stack as="span" gap="none">
     <span className={breakAnywhereCss}>{item.course_name}</span>
     <InlineParts
-      className={noteCss}
+      className={metaCss}
       parts={moduleSubtitleParts(item.course_module_name, item.uh_course_code)}
     />
-  </span>
+  </Stack>
 )
 
 /** The rows of one section, with their actions unless `hasActions` is off. */
@@ -116,7 +116,7 @@ const AttentionItemsTable: React.FC<{
           grow: 1,
           minWidth: STUDENT_COLUMN_MIN_WIDTH,
           cell: (row) => (
-            <span className={stackedCellCss}>
+            <Stack as="span" gap="none">
               <StudentCell
                 row={row}
                 href={creditRegistrationItemRoute(row.credit_registration_id)}
@@ -126,7 +126,7 @@ const AttentionItemsTable: React.FC<{
                 variant="registration"
               />
               <RegistrationNoteLines notes={row.notes} />
-            </span>
+            </Stack>
           ),
         },
         {
@@ -217,7 +217,7 @@ const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemR
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <div className={subsectionCss}>
+    <Stack gap="sm">
       <BlockingProblemLine problem={group.problem} items={group.items} />
       <Disclosure
         title={
@@ -229,7 +229,7 @@ const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemR
       >
         <AttentionItemsTable items={group.items} labelledBy={headingId} hasActions={false} />
       </Disclosure>
-    </div>
+    </Stack>
   )
 }
 
@@ -240,19 +240,14 @@ const BlockingProblemsSection: React.FC<{ groups: CreditRegistrationBlockingProb
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-blocking-problems")}
-        </h2>
-      </div>
+    <Card title={t("credit-registration-heading-blocking-problems")} headingId={headingId}>
       {groups.map((group) => (
         <BlockingProblemGroup
           key={`${group.problem.kind}:${group.problem.subject}`}
           group={group}
         />
       ))}
-    </section>
+    </Card>
   )
 }
 
@@ -260,25 +255,20 @@ const PhaseSection: React.FC<{ rows: CreditRegistrationAttentionPhaseRows }> = (
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section
+    <Card
       id={attentionPhaseAnchorId(rows.phase)}
-      className={sectionCardCss}
-      aria-labelledby={headingId}
+      title={t("credit-registration-admin-phase-with-count", {
+        phase: timelinePhaseLabel(t, rows.phase),
+        count: rows.items.length,
+      })}
+      headingId={headingId}
     >
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-admin-phase-with-count", {
-            phase: timelinePhaseLabel(t, rows.phase),
-            count: rows.items.length,
-          })}
-        </h2>
-      </div>
       {rows.items.length === 0 ? (
         <EmptyState title={t("credit-registration-admin-nothing-needs-a-human")} />
       ) : (
         <AttentionItemsTable items={rows.items} labelledBy={headingId} />
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -290,21 +280,21 @@ const RunningLateSection: React.FC<{
   const headingId = useId()
   const expansion = useOpenedByLink(isOpen)
   return (
-    <section id={RUNNING_LATE_ANCHOR} className={sectionCardCss}>
+    <Card as="section" id={RUNNING_LATE_ANCHOR}>
       <Disclosure
         title={<span id={headingId}>{t("credit-registration-heading-running-late")}</span>}
-        summary={<span className={noteCss}>{items.length}</span>}
+        summary={<span className={metaCss}>{items.length}</span>}
         variant={PLAIN_DISCLOSURE}
         {...expansion}
       >
-        <div className={sectionCss}>
-          <p className={cx(noteCss, proseCss)}>
+        <Stack>
+          <p className={cx(metaCss, proseCss)}>
             {t("credit-registration-admin-running-late-note")}
           </p>
           <AttentionItemsTable items={items} labelledBy={headingId} />
-        </div>
+        </Stack>
       </Disclosure>
-    </section>
+    </Card>
   )
 }
 
@@ -316,10 +306,10 @@ const DismissedRecentlySection: React.FC<{
   const headingId = useId()
   const expansion = useOpenedByLink(isOpen)
   return (
-    <section id={DISMISSED_RECENTLY_ANCHOR} className={sectionCardCss}>
+    <Card as="section" id={DISMISSED_RECENTLY_ANCHOR}>
       <Disclosure
         title={<span id={headingId}>{t("credit-registration-heading-dismissed-recently")}</span>}
-        summary={<span className={noteCss}>{dismissals.length}</span>}
+        summary={<span className={metaCss}>{dismissals.length}</span>}
         variant={PLAIN_DISCLOSURE}
         {...expansion}
       >
@@ -335,24 +325,24 @@ const DismissedRecentlySection: React.FC<{
               grow: 1,
               minWidth: STUDENT_COLUMN_MIN_WIDTH,
               cell: (row) => (
-                <span className={stackedCellCss}>
+                <Stack as="span" gap="none">
                   <StudentCell
                     row={row}
                     href={creditRegistrationItemRoute(row.credit_registration_id)}
                   />
-                  <span className={cx(noteCss, breakAnywhereCss)}>{row.course_name}</span>
-                </span>
+                  <span className={cx(metaCss, breakAnywhereCss)}>{row.course_name}</span>
+                </Stack>
               ),
             },
             {
               header: t("credit-registration-admin-column-dismissed-reasons"),
               minWidth: "10rem",
               cell: (row) => (
-                <span className={stackedCellCss}>
+                <Stack as="span" gap="none">
                   {row.dismissed_reasons.map((reason) => (
                     <span key={reason}>{attentionReasonLabel(t, reason)}</span>
                   ))}
-                </span>
+                </Stack>
               ),
             },
             {
@@ -365,17 +355,17 @@ const DismissedRecentlySection: React.FC<{
               header: t("credit-registration-admin-column-dismissed"),
               minWidth: "10rem",
               cell: (row) => (
-                <span className={stackedCellCss}>
+                <Stack as="span" gap="none">
                   <span>
                     {formatUserName({
                       first_name: row.dismissed_by_first_name,
                       last_name: row.dismissed_by_last_name,
                     })}
                   </span>
-                  <span className={noteCss}>
+                  <span className={metaCss}>
                     <ZonedTimestamp at={row.dismissed_at} />
                   </span>
-                </span>
+                </Stack>
               ),
             },
             {
@@ -390,7 +380,7 @@ const DismissedRecentlySection: React.FC<{
           ]}
         />
       </Disclosure>
-    </section>
+    </Card>
   )
 }
 
@@ -418,17 +408,17 @@ const ReactedFilter: React.FC<{
     />
   )
   return (
-    <div className={stackedCellCss}>
-      <div className={rowCss}>
+    <Stack gap="none">
+      <Row>
         {chip(
           false,
           t("credit-registration-admin-filter-not-reacted-to"),
           counts.not_reacted_count,
         )}
         {chip(true, t("credit-registration-admin-filter-reacted-to"), counts.reacted_count)}
-      </div>
-      <p className={noteCss}>{t("credit-registration-admin-filter-reacted-to-note")}</p>
-    </div>
+      </Row>
+      <p className={metaCss}>{t("credit-registration-admin-filter-reacted-to-note")}</p>
+    </Stack>
   )
 }
 
@@ -447,7 +437,7 @@ const AttentionQueueSection: React.FC = () => {
     <QueryResult
       query={attentionQuery}
       refreshIndicator={QUIET_REFRESH}
-      contentClassName={sectionCardsCss}
+      contentClassName={stackClassName("2xl")}
     >
       {(attention) => {
         // A link to a phase with nothing in it still lands on that phase's heading.
@@ -466,7 +456,7 @@ const AttentionQueueSection: React.FC = () => {
               onSelect={(next) => filters.applyParams({ [REACTED_PARAM]: next?.toString() })}
             />
             {attention.total_count > 0 && (
-              <p className={noteCss}>
+              <p className={metaCss}>
                 <Link
                   href={registrationsListHref({ needsAttention: true, includeNotStarted: true })}
                 >
@@ -480,7 +470,7 @@ const AttentionQueueSection: React.FC = () => {
               <BlockingProblemsSection groups={attention.explained_by_problem} />
             )}
             {phases.length === 0 ? (
-              <section className={sectionCardCss}>
+              <Card as="section">
                 <EmptyState
                   title={t(
                     reacted === undefined
@@ -488,7 +478,7 @@ const AttentionQueueSection: React.FC = () => {
                       : "credit-registration-admin-no-rows-match-filter",
                   )}
                 />
-              </section>
+              </Card>
             ) : (
               phases.map((rows) => <PhaseSection key={rows.phase} rows={rows} />)
             )}

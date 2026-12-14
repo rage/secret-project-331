@@ -16,7 +16,7 @@ import {
   courseModuleSubject,
   moduleCertificateOffer,
 } from "@/components/credit-registration/creditRegistrationSubject"
-import { narrowPageCss } from "@/components/credit-registration/styles"
+import { narrowPageCss } from "@/components/layout/pageShell"
 import { getCourseModuleUserCompletionOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { usePageTitle } from "@/shared-module/common/hooks/usePageTitle"
 import { profileStudiesRoute } from "@/shared-module/common/utils/routes"

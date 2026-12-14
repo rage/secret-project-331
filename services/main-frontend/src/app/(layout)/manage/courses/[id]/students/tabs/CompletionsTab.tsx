@@ -6,7 +6,6 @@ import React, { createContext, useContext, useDeferredValue, useMemo } from "rea
 import { useTranslation } from "react-i18next"
 
 import CourseModuleCompletionNeedsReviewBadge from "@/components/CourseModuleCompletionNeedsReviewBadge"
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import { CREDIT_REGISTRATION_NS, QUIET_REFRESH } from "@/components/credit-registration/constants"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import CourseCreditRegistrationSummaryPanel from "@/components/credit-registration/CourseCreditRegistrationSummaryPanel"
@@ -16,7 +15,6 @@ import CreditRegistrationStatusCell, {
   CREDIT_REGISTRATION_CELL_CHROME_PX,
   creditRegistrationCellText,
 } from "@/components/credit-registration/CreditRegistrationStatusCell"
-import { sectionsCss } from "@/components/credit-registration/styles"
 import type { CreditRegistrationIndex } from "@/components/credit-registration/teacherCreditRegistrations"
 import {
   creditRegistrationKey,
@@ -25,7 +23,7 @@ import {
 import type { CompletionGridRow } from "@/generated/api/types.generated"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import { ABSENT_LABEL, EmptyState, QueryResults, Spinner } from "@/shared-module/components"
+import { EmptyState, QueryResults, Spinner, Stack, EmptyValue } from "@/shared-module/components"
 
 import { useStudentsContext, useStudentsListParams, useStudentsSorting } from "../StudentsContext"
 import {
@@ -130,7 +128,11 @@ const pivotCompletions = (
   return { modulesInOrder, data }
 }
 
-const gradeLabel = (grade: unknown, passed: unknown, t: CreditRegistrationTFunction): string => {
+const gradeLabel = (
+  grade: unknown,
+  passed: unknown,
+  t: CreditRegistrationTFunction,
+): React.ReactNode => {
   if (typeof grade === "number") {
     return String(grade)
   }
@@ -140,7 +142,7 @@ const gradeLabel = (grade: unknown, passed: unknown, t: CreditRegistrationTFunct
   if (passed === false) {
     return t("label-not-passed")
   }
-  return ABSENT_LABEL
+  return <EmptyValue />
 }
 
 /** Width of the review badge, which the plain-text column measurement cannot see. */
@@ -233,7 +235,7 @@ const RegistrationCell: React.FC<{
       </span>
     )
   }
-  return <AbsentValue />
+  return <EmptyValue />
 }
 
 const buildColumns = (
@@ -364,7 +366,7 @@ export const CompletionsTabContent: React.FC = () => {
   const isRosterEmpty = identityRows.length === 0 && !identityQuery.isPending
 
   return (
-    <div className={sectionsCss}>
+    <Stack gap="xl">
       {canSeeCreditRegistrations && (
         <CourseCreditRegistrationSummaryPanel
           courseId={courseId}
@@ -405,6 +407,6 @@ export const CompletionsTabContent: React.FC = () => {
           )}
         />
       )}
-    </div>
+    </Stack>
   )
 }

@@ -6,7 +6,6 @@ import { useParams, useRouter } from "next/navigation"
 import React, { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   getExamExercisesOptions,
   getExamOptions,
@@ -29,6 +28,7 @@ import {
   TONE,
   Table,
   useDialog,
+  pageTitleCss,
 } from "@/shared-module/components"
 
 const GradingPage: React.FC = () => {

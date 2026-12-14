@@ -6,7 +6,7 @@ import React from "react"
 import { Trans, useTranslation } from "react-i18next"
 
 import { dateToString } from "@/shared-module/common/utils/time"
-import { formatConjunctionList } from "@/utils/listFormat"
+import { formatList } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, SUPPORT_EMAIL, SUPPORT_MAIL_INLINE } from "../constants"
 import { SisuCourseCode } from "../SisuCourseCode"
@@ -209,9 +209,7 @@ export const LinkingPage: React.FC<LinkingPageProps> = ({
             i18nKey="credit-registration-linking-wrong-course"
             count={courseCodes.length}
             components={{
-              courseCode: (
-                <SisuCourseCode code={formatConjunctionList(i18n.language, courseCodes)} />
-              ),
+              courseCode: <SisuCourseCode code={formatList(courseCodes, i18n.language)} />,
             }}
           />
         </p>

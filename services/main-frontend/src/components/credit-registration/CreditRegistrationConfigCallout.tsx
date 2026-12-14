@@ -5,11 +5,18 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CourseModuleCreditRegistrationConfig } from "@/generated/api/types.generated"
-import { Disclosure, Infobox, Link } from "@/shared-module/components"
+import {
+  Disclosure,
+  Infobox,
+  Link,
+  DividedList,
+  Stack,
+  codeValueCss,
+  metaCss,
+} from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, TONE } from "./constants"
 import { registersCredits } from "./registersCredits"
-import { dividedListCss, codeValueCss, noteCss, sectionCss } from "./styles"
 
 /** One module's saved credit-registration configuration, named for the callout. */
 export interface CreditRegistrationConfigCalloutModule {
@@ -50,9 +57,9 @@ const CreditRegistrationConfigCallout: React.FC<Props> = ({
 
   return (
     <Infobox tone={TONE.WARNING}>
-      <ul className={dividedListCss}>
+      <DividedList>
         {failing.map(({ moduleName, config }) => (
-          <li key={moduleName} className={sectionCss}>
+          <Stack as="li" key={moduleName}>
             <div>
               {shouldNameModule
                 ? t("heading-credit-registration-config-problem-in-module", { module: moduleName })
@@ -68,13 +75,13 @@ const CreditRegistrationConfigCallout: React.FC<Props> = ({
             )}
             {/* Written for an integrator and stored untranslated; it is what a teacher quotes to support. */}
             <Disclosure title={t("credit-registration-config-diagnostic-for-support")}>
-              <div className={cx(noteCss, codeValueCss)}>
+              <div className={cx(metaCss, codeValueCss)}>
                 {config.credit_registration_config_check_message}
               </div>
             </Disclosure>
-          </li>
+          </Stack>
         ))}
-      </ul>
+      </DividedList>
       {fixHref && <Link href={fixHref}>{t("link-edit-course-modules")}</Link>}
     </Infobox>
   )

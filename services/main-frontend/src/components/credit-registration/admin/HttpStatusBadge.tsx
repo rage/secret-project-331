@@ -4,10 +4,9 @@ import { css, cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { Badge } from "@/shared-module/components"
+import { Badge, codeValueCss } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, TONE } from "../constants"
-import { codeValueCss } from "../styles"
 
 interface Props {
   httpStatus: number | null | undefined

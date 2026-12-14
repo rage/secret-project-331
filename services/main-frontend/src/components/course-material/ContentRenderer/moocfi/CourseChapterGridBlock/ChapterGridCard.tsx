@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration } from "date-fns"
 import { useTranslation } from "react-i18next"
 
-import Card from "@/components/Card"
+import ChapterCard from "@/components/ChapterCard"
 import { describeChapterCard } from "@/components/course-progress/chapterCardText"
 import { CHAPTER_AVAILABILITY } from "@/components/course-progress/chapterRowText"
 import { renderReadOnlyBlockingError } from "@/components/queryResultErrorRenderers"
@@ -139,7 +139,7 @@ const ChapterGridCard: React.FC<React.PropsWithChildren<ChapterProps>> = ({
         const exerciseDeadlinesMultiple = chapter.exercise_deadline_override_distinct_count > 1
 
         return (
-          <Card
+          <ChapterCard
             variant={backgroundImage ? "illustration" : "simple"}
             title={chapter.name}
             chapterNumber={chapter.chapter_number}

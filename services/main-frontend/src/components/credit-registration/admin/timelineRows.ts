@@ -1,9 +1,9 @@
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import type {
   AdminCreditRegistrationEvent,
   CreditRegistrationState,
 } from "@/generated/api/types.generated"
 import { isRecord } from "@/shared-module/common/utils/objects"
-import type { RegistrationStatusState } from "@/shared-module/components"
 
 import type { CreditRegistrationTFunction } from "../constants"
 import {

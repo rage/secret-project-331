@@ -1,22 +1,18 @@
 "use client"
 
-import { cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { includeIf } from "@/shared-module/common/utils/nullability"
-import type { RegistrationStatusState } from "@/shared-module/components"
+import { RegistrationStatusBadge } from "@/components/credit-registration/registrationStatus/RegistrationStatusBadge"
+import { RegistrationStatusHeadline } from "@/components/credit-registration/registrationStatus/RegistrationStatusHeadline"
 import {
-  Button,
-  Infobox,
-  Link,
-  RegistrationStatusBadge,
-  RegistrationStatusHeadline,
+  type RegistrationStatusState,
   registrationStatusTone,
-} from "@/shared-module/components"
+} from "@/components/credit-registration/registrationStatus/registrationStatusState"
+import { includeIf } from "@/shared-module/common/utils/nullability"
+import { Button, Infobox, Link, Row, Stack, subheadingCss } from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CREDIT_REGISTRATION_NS } from "./constants"
-import { rowCss, sectionCss, spacedRowCss, subheadingCss, subsectionCss } from "./styles"
 
 export interface RegistrationCardAction {
   key: string
@@ -45,7 +41,6 @@ export interface RegistrationStatusCardProps {
   secondaryActions?: readonly RegistrationCardAction[]
   /** Facts under the actions: dates, grade, credits, when it was last checked. */
   meta?: React.ReactNode
-  className?: string
 }
 
 const ActionButton: React.FC<{ action: RegistrationCardAction; isPrimary: boolean }> = ({
@@ -92,11 +87,11 @@ export const RegistrationActions: React.FC<RegistrationActionsProps> = ({
     return null
   }
   return (
-    <div className={rowCss}>
+    <Row>
       {actions.map((action) => (
         <ActionButton key={action.key} action={action} isPrimary={action === primaryAction} />
       ))}
-    </div>
+    </Row>
   )
 }
 
@@ -116,7 +111,6 @@ const RegistrationStatusCard: React.FC<RegistrationStatusCardProps> = ({
   primaryAction,
   secondaryActions = [],
   meta,
-  className,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
 
@@ -127,15 +121,15 @@ const RegistrationStatusCard: React.FC<RegistrationStatusCardProps> = ({
         ? t("heading-what-needs-to-happen")
         : null
 
-  const body = <div className={subsectionCss}>{explanation}</div>
+  const body = <Stack gap="sm">{explanation}</Stack>
 
   return (
-    <div className={cx(sectionCss, className)}>
+    <Stack>
       {subject ? (
-        <div className={spacedRowCss}>
+        <Row justify="between">
           <h3 className={subheadingCss}>{subject}</h3>
           <RegistrationStatusBadge state={state}>{headline}</RegistrationStatusBadge>
-        </div>
+        </Row>
       ) : (
         <RegistrationStatusHeadline state={state}>{headline}</RegistrationStatusHeadline>
       )}
@@ -147,8 +141,8 @@ const RegistrationStatusCard: React.FC<RegistrationStatusCardProps> = ({
         </Infobox>
       )}
       <RegistrationActions primaryAction={primaryAction} secondaryActions={secondaryActions} />
-      {meta ? <div className={subsectionCss}>{meta}</div> : null}
-    </div>
+      {meta ? <Stack gap="sm">{meta}</Stack> : null}
+    </Stack>
   )
 }
 

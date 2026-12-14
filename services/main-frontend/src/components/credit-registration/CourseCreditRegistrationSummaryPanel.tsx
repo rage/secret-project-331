@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import type { RegistrationStatusState } from "@/components/credit-registration/registrationStatus/registrationStatusState"
 import {
   getCourseCreditRegistrationModuleConfigsOptions,
   getCourseCreditRegistrationSummaryOptions,
@@ -16,7 +17,6 @@ import type {
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { manageCourseModulesRoute } from "@/shared-module/common/utils/routes"
-import type { RegistrationStatusState } from "@/shared-module/components"
 import {
   Badge,
   Button,
@@ -26,6 +26,12 @@ import {
   QueryResult,
   RelativeTime,
   Table,
+  Stack,
+  DividedList,
+  sectionHeadingCss,
+  metaCss,
+  proseCss,
+  subheadingCss,
 } from "@/shared-module/components"
 
 import {
@@ -52,17 +58,6 @@ import {
 import RetryFailedCreditRegistrationsBlock from "./RetryFailedCreditRegistrationsBlock"
 import type { StatusBreakdownSegment } from "./StatusBreakdown"
 import StatusBreakdown from "./StatusBreakdown"
-import {
-  dividedListCss,
-  headingCss,
-  noteCss,
-  proseCss,
-  sectionCss,
-  sectionHeaderCss,
-  sectionsCss,
-  subheadingCss,
-  subsectionCss,
-} from "./styles"
 import type { CreditRegistrationFailureReason } from "./teacherCreditRegistrations"
 import { useCourseFailureReasons } from "./teacherCreditRegistrations"
 import { useIsAccountLinkingEnabled } from "./useIsAccountLinkingEnabled"
@@ -216,14 +211,14 @@ const PauseNotice: React.FC<{
         </div>
       )}
       {config.credit_registration_paused_at && (
-        <div className={noteCss}>
+        <div className={metaCss}>
           {t("credit-registration-module-paused-since")}{" "}
           <RelativeTime at={config.credit_registration_paused_at} absoluteTime={TIME_COMPACT} />
         </div>
       )}
       {/* Support's own words, so the teacher is told it is a quotation rather than our sentence. */}
       {config.credit_registration_pause_reason && (
-        <div className={noteCss}>
+        <div className={metaCss}>
           {t("credit-registration-pause-reason-given")} {config.credit_registration_pause_reason}
         </div>
       )}
@@ -237,7 +232,7 @@ const ReasonList: React.FC<{ reasons: CreditRegistrationFailureReason[] }> = ({ 
     {reasons.map(({ errorCode, count, label }) => (
       <li key={errorCode} className={reasonRowCss}>
         <span className={reasonCountCss}>{count}</span>
-        <span className={noteCss}>{label}</span>
+        <span className={metaCss}>{label}</span>
       </li>
     ))}
   </ul>
@@ -273,16 +268,16 @@ const FailuresByOwner: React.FC<{
   }
 
   return (
-    <div className={subsectionCss}>
-      <div className={sectionHeaderCss}>
+    <Stack gap="sm">
+      <Stack gap="xs">
         <h3 className={subheadingCss}>
           {t("credit-registration-heading-failures", { count: failedCount })}
         </h3>
         {isCapped && (
-          <p className={noteCss}>{t("credit-registration-failures-by-reason-capped")}</p>
+          <p className={metaCss}>{t("credit-registration-failures-by-reason-capped")}</p>
         )}
-      </div>
-      <ul className={dividedListCss}>
+      </Stack>
+      <DividedList>
         {FAILURE_OWNERS.map((owner) => {
           const group = reasons.filter((reason) => reason.owner === owner)
           if (group.length === 0) {
@@ -296,7 +291,7 @@ const FailuresByOwner: React.FC<{
             ? group.filter((reason) => failureRemedy(reason.errorCode) !== RETRY_REMEDY)
             : []
           return (
-            <li key={owner} className={sectionCss}>
+            <Stack as="li" key={owner}>
               <div className={headerRowCss}>
                 <span className={groupHeadingCss}>{failureOwnerHeading(t, owner)}</span>
                 {owner === COURSE_SETUP_OWNER && (
@@ -321,10 +316,10 @@ const FailuresByOwner: React.FC<{
                   <ReasonList reasons={awaitingCheck} />
                 </>
               )}
-            </li>
+            </Stack>
           )
         })}
-      </ul>
+      </DividedList>
       {onSelectView && (
         <div>
           <Button
@@ -337,7 +332,7 @@ const FailuresByOwner: React.FC<{
           </Button>
         </div>
       )}
-    </div>
+    </Stack>
   )
 }
 
@@ -406,22 +401,22 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
           }))
 
         return (
-          <section className={sectionsCss}>
-            <div className={sectionHeaderCss}>
-              <h2 className={headingCss}>{t("heading-credit-registration")}</h2>
-              <p className={noteCss}>
+          <Stack as="section" gap="xl">
+            <Stack gap="xs">
+              <h2 className={sectionHeadingCss}>{t("heading-credit-registration")}</h2>
+              <p className={metaCss}>
                 {courseInstanceId
                   ? t("credit-registration-counts-this-instance-only")
                   : t("credit-registration-counts-across-the-course")}
               </p>
               {registrationView && registrationView !== DEFAULT_REGISTRATION_STATUS_VIEW && (
-                <p className={noteCss}>
+                <p className={metaCss}>
                   {t("credit-registration-roster-filtered-to", {
                     view: registrationStatusViewLabel(t, registrationView),
                   })}
                 </p>
               )}
-            </div>
+            </Stack>
 
             {shownModules.map((module) => {
               const config = configOf(module.course_module_id)
@@ -445,12 +440,12 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
             />
 
             <div className={breakdownGridCss}>
-              <ul className={dividedListCss}>
+              <DividedList>
                 {shownModules.map((module) => (
-                  <li key={module.course_module_id} className={subsectionCss}>
+                  <Stack as="li" gap="sm" key={module.course_module_id}>
                     <div className={headerRowCss}>
                       <span className={strongLineCss}>{nameOf(module)}</span>
-                      <span className={noteCss}>
+                      <span className={metaCss}>
                         {t("credit-registration-registrations-count", {
                           count: module.registration_count,
                         })}
@@ -478,9 +473,9 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
                       segments={segmentsOf(module)}
                       total={module.registration_count}
                     />
-                  </li>
+                  </Stack>
                 ))}
-              </ul>
+              </DividedList>
 
               <FailuresByOwner
                 courseId={courseId}
@@ -496,20 +491,20 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
             {/* With linking off only hand-picked students use this flow and the rest register
                 through the old one, so a missing number blocks nothing for most of them. */}
             {isAccountLinkingEnabled && summary.unlinked_enrolled_student_count > 0 && (
-              <div className={subsectionCss}>
+              <Stack gap="sm">
                 <p className={proseCss}>
                   {t("credit-registration-unlinked-enrolled-explanation", {
                     count: summary.unlinked_enrolled_student_count,
                   })}
                 </p>
                 {summary.linking_emails_failed_to_send_count > 0 && (
-                  <p className={noteCss}>
+                  <p className={metaCss}>
                     {t("credit-registration-unlinked-emails-failed", {
                       count: summary.linking_emails_failed_to_send_count,
                     })}
                   </p>
                 )}
-              </div>
+              </Stack>
             )}
 
             <Disclosure
@@ -552,7 +547,7 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
             </Disclosure>
 
             <CourseCreditRegistrationActionsPanel courseId={courseId} />
-          </section>
+          </Stack>
         )
       }}
     </QueryResult>

@@ -3,12 +3,11 @@
 import { css } from "@emotion/css"
 import { useTranslation } from "react-i18next"
 
-import { subheadingCss } from "@/components/credit-registration/styles"
 import type { CertificateConfigurationAndRequirements } from "@/generated/api/types.generated"
 import MaskOverThisInSystemTests from "@/shared-module/common/components/system-tests/MaskOverThisInSystemTests"
 import SetHeightInSystemTests from "@/shared-module/common/components/system-tests/SetHeightInSystemTests"
 import { baseTheme } from "@/shared-module/common/styles"
-import { Button, Link } from "@/shared-module/components"
+import { Button, Link, subheadingCss } from "@/shared-module/components"
 
 interface Props {
   configurationAndRequirements: CertificateConfigurationAndRequirements

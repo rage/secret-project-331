@@ -8,7 +8,7 @@ import {
   XmarkCircle,
 } from "@vectopus/atlas-icons-react"
 
-import type { BadgeTone } from "../Badge"
+import type { BadgeTone } from "@/shared-module/components"
 
 /**
  * `action-needed` is something the reader can fix, `failed` is not, and `superseded` is an attempt
@@ -32,7 +32,7 @@ export const registrationStatusTone: Record<RegistrationStatusState, BadgeTone> 
   upcoming: "neutral",
 }
 
-/** Shape as well as colour, so the state survives printing and colour blindness. */
+/** Shape as well as color, so the state survives printing and color blindness. */
 export const registrationStatusIcon: Record<
   RegistrationStatusState,
   ((props: { size?: number }) => React.ReactNode) | null

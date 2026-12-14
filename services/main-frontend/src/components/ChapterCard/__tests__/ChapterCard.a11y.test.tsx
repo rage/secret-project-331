@@ -9,7 +9,7 @@ import { describeChapterCard } from "@/components/course-progress/chapterCardTex
 import type { ChapterAvailability } from "@/components/course-progress/chapterRowText"
 import type { ChapterProgress } from "@/generated/course-material-api/types.generated"
 
-import type { CardExtraProps } from ".."
+import type { ChapterCardExtraProps } from ".."
 import IllustrationCard from "../IllustrationCard"
 import SimpleCard from "../SimpleCard"
 
@@ -80,7 +80,7 @@ const badges = (
     "en",
   )
 
-const baseProps: CardExtraProps = {
+const baseProps: ChapterCardExtraProps = {
   variant: "simple",
   title: "Variables and types",
   chapterNumber: 2,

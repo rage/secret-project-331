@@ -265,6 +265,87 @@ export const tokensGlobal = injectGlobal`
     --gradient-green: linear-gradient(to bottom right, #075854, #4de2c5);
     --gradient-blue: linear-gradient(-70deg, #020344 0%, #28b8d5 100%);
 
+    /* text roles. Anything read as text takes one of these: gray-400 is 4.25:1 on white, under
+       AA, so the quiet role is gray-500. */
+    --text-default: var(--color-gray-700);
+    --text-muted: var(--color-gray-500);
+
+    /* surface roles, each with the border that edges it */
+    --surface-page: var(--color-clear-25);
+    --surface-card: var(--color-clear-50);
+    --surface-raised: var(--color-clear-50);
+    --surface-emphasis: var(--color-green-75);
+    --border-divider: var(--color-clear-300);
+    --border-card: var(--color-clear-300);
+    --border-raised: var(--color-clear-400);
+    --border-emphasis: var(--color-green-100);
+    /* The only neutral border that is 3:1 on the surfaces; the rest are decorative. */
+    --border-indicator: var(--color-gray-400);
+    --elevation-raised: var(--elevation-1);
+
+    /* tone roles. Per tone: -fill is the area, -text is legible on that fill (4.5:1), -border is
+       3:1 on the page and card surfaces so the shape never rests on hue. The text of every tone
+       except progress also passes on those surfaces. No yellow reaches 3:1 on white, so the yellow
+       tones are edged and lettered in gray. */
+    --tone-progress-fill: var(--color-green-600);
+    --tone-progress-border: var(--color-green-700);
+    --tone-progress-text: var(--color-clear-50);
+    --tone-missing-fill: var(--color-yellow-300);
+    --tone-missing-border: var(--color-gray-400);
+    --tone-missing-text: var(--color-gray-700);
+    --tone-success-fill: var(--color-green-75);
+    --tone-success-border: var(--color-green-500);
+    --tone-success-text: var(--color-green-700);
+    --tone-warning-fill: var(--color-yellow-100);
+    --tone-warning-border: var(--color-gray-400);
+    --tone-warning-text: var(--color-gray-800);
+    --tone-danger-fill: var(--color-crimson-75);
+    --tone-danger-border: var(--color-crimson-500);
+    --tone-danger-text: var(--color-crimson-700);
+    --tone-neutral-fill: var(--color-gray-50);
+    --tone-neutral-border: var(--color-gray-400);
+    --tone-neutral-text: var(--color-gray-700);
+    --tone-info-fill: var(--color-blue-50);
+    --tone-info-border: var(--color-blue-500);
+    --tone-info-text: var(--color-blue-700);
+    --tone-muted-fill: var(--color-clear-200);
+    --tone-muted-border: var(--color-gray-400);
+    --tone-muted-text: var(--color-gray-500);
+
+    /* type roles; styles/typography.ts turns them into classes */
+    --type-page-title-size: var(--font-size-5);
+    --type-page-title-weight: 600;
+    --type-page-title-line-height: 1.2;
+    --type-section-heading-size: var(--font-size-3-5);
+    --type-section-heading-weight: 600;
+    --type-section-heading-line-height: 1.3;
+    --type-card-title-size: var(--font-size-3);
+    --type-card-title-weight: 600;
+    --type-card-title-line-height: 1.3;
+    --type-subheading-size: var(--font-size-2);
+    --type-subheading-weight: 600;
+    --type-subheading-line-height: 1.3;
+    --type-label-size: var(--font-size-1);
+    --type-label-weight: 500;
+    --type-body-size: var(--font-size-2);
+    --type-body-weight: 400;
+    --type-meta-size: var(--font-size-1);
+    --type-meta-weight: 400;
+
+    /* spacing roles: inside a card, then between sections */
+    --card-padding: var(--space-4-5);
+    --card-padding-compact: var(--space-4);
+    --card-gap: var(--space-4);
+    --card-gap-compact: var(--space-3);
+    --section-content-gap: var(--space-4);
+    --section-gap: var(--space-5);
+
+    /* layout */
+    --layout-page-max-width: 1440px;
+    --layout-side-column-width: 280px;
+    --layout-column-gap: var(--space-6);
+    --layout-form-max-width: 720px;
+
     /* link. Blue, not the brand green: a green link is read as a status in a table of statuses,
        and every other link in the app is blue. */
     --link-fg: var(--color-blue-700);

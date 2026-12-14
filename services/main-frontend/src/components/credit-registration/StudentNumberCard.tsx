@@ -1,6 +1,6 @@
 "use client"
 
-import { css, cx } from "@emotion/css"
+import { css } from "@emotion/css"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -29,19 +29,16 @@ import {
   DescriptionList,
   Link,
   QueryResult,
+  Stack,
+  sectionHeadingCss,
+  subheadingCss,
+  stackClassName,
 } from "@/shared-module/components"
 import { settingsCardCss } from "@/styles/sharedStyles"
 
 import { BUTTON_TERTIARY, CREDIT_REGISTRATION_NS, TONE } from "./constants"
 import { LinkingEmailLine, sentLinkingEmail } from "./EmailStatusLine"
-import {
-  headingCss,
-  sectionCss,
-  sectionHeaderCss,
-  stepsCss,
-  studentNumberCss,
-  subheadingCss,
-} from "./styles"
+import { stepsCss, studentNumberCss } from "./styles"
 import { useAccountLinkingSetting } from "./useIsAccountLinkingEnabled"
 
 /** A student disputing a wrong number needs to know how the link was proved. */
@@ -84,12 +81,12 @@ const StudentNumberCard: React.FC<StudentNumberCardProps> = ({ showStudiesLink =
     )?.linking_email ?? null
 
   return (
-    <section className={cx(sectionCss, settingsCardCss)}>
-      <h2 className={headingCss}>{t("heading-university-of-helsinki-student-number")}</h2>
+    <Stack as="section" className={settingsCardCss}>
+      <h2 className={sectionHeadingCss}>{t("heading-university-of-helsinki-student-number")}</h2>
       <QueryResult
         query={linkQuery}
         treatNullAsEmpty
-        contentClassName={sectionCss}
+        contentClassName={stackClassName()}
         emptyFallback={
           <NotLinked
             linkingEmail={linkingEmail}
@@ -108,7 +105,7 @@ const StudentNumberCard: React.FC<StudentNumberCardProps> = ({ showStudiesLink =
           ) : null
         }
       </QueryResult>
-    </section>
+    </Stack>
   )
 }
 
@@ -151,9 +148,9 @@ const Linked: React.FC<{
 
   return (
     <>
-      <div className={sectionHeaderCss}>
+      <Stack gap="xs">
         <span className={studentNumberCss}>{link.student_number}</span>
-      </div>
+      </Stack>
       <DescriptionList items={items} />
       {hasRegisteringCourse ? (
         <p>

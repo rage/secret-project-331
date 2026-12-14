@@ -6,7 +6,6 @@ import React, { useEffect, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import {
   deletePlaygroundExampleMutation as deletePlaygroundExampleMutationOptions,
   getPlaygroundExamplesOptions,
@@ -27,6 +26,7 @@ import {
   TextArea,
   TextField,
   useDialog,
+  pageTitleCss,
 } from "@/shared-module/components"
 import MessageChannelIFrame from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 

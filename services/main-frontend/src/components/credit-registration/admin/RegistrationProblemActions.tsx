@@ -4,9 +4,10 @@ import React from "react"
 
 import type { AdminCreditRegistrationRow } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
+import { Row } from "@/shared-module/components"
 
 import { BUTTON_PRIMARY, BUTTON_SECONDARY } from "../constants"
-import { apartCss, rowCss } from "../styles"
+import { apartCss } from "../styles"
 import AdminDismissAttentionButton from "./AdminDismissAttentionButton"
 import AdminLinkingCandidatesButton from "./AdminLinkingCandidatesButton"
 import AdminManualLinkButton from "./AdminManualLinkButton"
@@ -32,7 +33,7 @@ const RegistrationProblemActions: React.FC<{
     return <AdminTransitionBlock registration={registration} isCompact />
   }
   return (
-    <div className={rowCss}>
+    <Row>
       {stuckActions.map((action, index) => {
         const variant = index === 0 ? BUTTON_PRIMARY : BUTTON_SECONDARY
         return action.key === GUESS_FROM_ENROLMENT_LIST ? (
@@ -59,7 +60,7 @@ const RegistrationProblemActions: React.FC<{
           <AdminDismissAttentionButton registrationId={registration.id} />
         </span>
       )}
-    </div>
+    </Row>
   )
 }
 

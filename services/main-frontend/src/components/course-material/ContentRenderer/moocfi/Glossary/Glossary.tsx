@@ -5,9 +5,8 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { pageTitleCss } from "@/components/credit-registration/styles"
 import { getCourseMaterialGlossary } from "@/generated/course-material-api/sdk.generated"
-import { QueryResult, Table } from "@/shared-module/components"
+import { QueryResult, Table, pageTitleCss } from "@/shared-module/components"
 
 interface Props {
   courseId: string

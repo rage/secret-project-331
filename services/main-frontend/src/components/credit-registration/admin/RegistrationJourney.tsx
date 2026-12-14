@@ -6,13 +6,13 @@ import React, { useId, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import { Stack, sectionHeadingCss } from "@/shared-module/components"
 import { ChevronIcon } from "@/shared-module/components/components/primitives/ChevronIcon"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
 import { formatDurationInWords } from "../durationWords"
 import { TextWithEmailAddresses } from "../EmailAddress"
-import { headingCss, sectionCss } from "../styles"
 import {
   formatZonedTimeRange,
   formatZonedTimestamp,
@@ -780,8 +780,8 @@ const RegistrationJourney: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section className={sectionCss} aria-labelledby={headingId}>
-      <h2 id={headingId} className={headingCss}>
+    <Stack as="section" aria-labelledby={headingId}>
+      <h2 id={headingId} className={sectionHeadingCss}>
         {t("credit-registration-heading-timeline")}
       </h2>
       <div className={bodyCss}>
@@ -836,7 +836,7 @@ const RegistrationJourney: React.FC<{
           })}
         </ol>
       </div>
-    </section>
+    </Stack>
   )
 }
 

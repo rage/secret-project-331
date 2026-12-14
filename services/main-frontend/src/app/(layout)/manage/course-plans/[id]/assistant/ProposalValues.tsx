@@ -6,7 +6,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import { baseTheme } from "@/shared-module/common/styles"
-import { formatConjunctionList } from "@/utils/listFormat"
+import { formatList } from "@/shared-module/components"
 
 import { ITEM_FIELD_LABEL_KEYS, labelKeyOf, VALUE_LABEL_KEYS } from "./proposalLabels"
 import type { ListItemDiff } from "./proposalListDiff"
@@ -265,9 +265,9 @@ export const ProposedListChange: React.FC<{
             ? t("course-plans-assistant-list-items-unchanged-count", { count: unchanged.length })
             : t("course-plans-assistant-list-items-unchanged", {
                 count: unchanged.length,
-                items: formatConjunctionList(
-                  i18n.language,
+                items: formatList(
                   unchanged.map((diff) => itemLabel(diff.number)),
+                  i18n.language,
                 ),
               })}
         </p>

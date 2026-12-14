@@ -5,13 +5,12 @@ import { ExclamationTriangle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import AbsentValue from "@/components/credit-registration/AbsentValue"
 import type { SuotarApiCallRow, SuotarEndpoint } from "@/generated/api/types.generated"
 import type { TableColumn } from "@/shared-module/components"
+import { Stack, codeValueCss, metaCss, EmptyValue } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
-import { codeValueCss, noteCss, stackedCellCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { TONE_INK } from "./AdminStateLabel"
 import HttpStatusBadge from "./HttpStatusBadge"
@@ -38,21 +37,21 @@ const failedCountCss = css`
 export const SuotarEndpointCell: React.FC<{ endpoint: SuotarEndpoint }> = ({ endpoint }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
-    <span className={stackedCellCss}>
+    <Stack as="span" gap="none">
       <span>{suotarEndpointLabel(t, endpoint)}</span>
-      <code className={cx(noteCss, codeValueCss)}>{endpoint}</code>
-    </span>
+      <code className={cx(metaCss, codeValueCss)}>{endpoint}</code>
+    </Stack>
   )
 }
 
 /** Whether the request itself went through, with the registry's request-level code under it. */
 export const CallStatusCell: React.FC<{ call: CallOutcome }> = ({ call }) => (
-  <span className={stackedCellCss}>
+  <Stack as="span" gap="none">
     <HttpStatusBadge httpStatus={call.http_status} succeeded={call.succeeded} />
     {call.request_level_error_code && (
-      <code className={cx(noteCss, codeValueCss)}>{call.request_level_error_code}</code>
+      <code className={cx(metaCss, codeValueCss)}>{call.request_level_error_code}</code>
     )}
-  </span>
+  </Stack>
 )
 
 /** How long the call took, in milliseconds. */
@@ -62,7 +61,7 @@ export const tookColumn = <T extends CallOutcome>(
   header: t("credit-registration-admin-column-duration-ms"),
   align: ALIGN_END,
   nowrap: true,
-  cell: (call) => call.duration_ms ?? <AbsentValue />,
+  cell: (call) => call.duration_ms ?? <EmptyValue />,
 })
 
 /** The batch's OK / Waiting / Failed item counts; Failed is tinted only when there are any. */

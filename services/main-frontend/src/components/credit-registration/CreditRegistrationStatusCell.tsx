@@ -4,9 +4,9 @@ import { css } from "@emotion/css"
 import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { RegistrationStatusBadge } from "@/components/credit-registration/registrationStatus/RegistrationStatusBadge"
 import type { CourseCreditRegistration } from "@/generated/api/types.generated"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import { RegistrationStatusBadge } from "@/shared-module/components"
 import { ChevronIcon } from "@/shared-module/components/components/primitives/ChevronIcon"
 
 import { BADGE_COMPACT, CREDIT_REGISTRATION_NS } from "./constants"

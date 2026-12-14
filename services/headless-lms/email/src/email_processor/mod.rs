@@ -766,11 +766,6 @@ pub struct EmailRenderInput<'a> {
     pub replacements: &'a HashMap<String, String>,
 }
 
-pub struct TeacherNewsletterContent {
-    pub html: String,
-    pub text: String,
-}
-
 /// A message ready to hand to the mail relay.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderedEmail {

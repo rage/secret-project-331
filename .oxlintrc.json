@@ -354,6 +354,27 @@
                 "importNames": ["css"],
                 "message": "Use \"@emotion/css\" instead."
               }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "**/shared-module/common/components/Accordion",
+                  "**/shared-module/common/components/Accordion/*",
+                  "**/shared-module/common/components/Button",
+                  "**/shared-module/common/components/DataLoadError",
+                  "**/shared-module/common/components/DropdownMenu",
+                  "**/shared-module/common/components/DropdownMenu/*",
+                  "**/shared-module/common/components/ErrorBanner",
+                  "**/shared-module/common/components/GenericInfobox",
+                  "**/shared-module/common/components/InputFields/*",
+                  "**/shared-module/common/components/Pagination",
+                  "**/shared-module/common/components/SelectMenu",
+                  "**/shared-module/common/components/Spinner",
+                  "**/shared-module/common/components/WarningInfobox",
+                  "**/shared-module/common/components/dialogs/*"
+                ],
+                "message": "This legacy component has a replacement in @/shared-module/components. See docs/ui-guide.md."
+              }
             ]
           }
         ],
@@ -821,6 +842,54 @@
         "typescript/no-non-null-assertion": "off"
       },
       "plugins": ["typescript"]
+    },
+    {
+      "files": [
+        "services/cms/src/styles/LocalStyles.tsx",
+        "services/quizzes/src/components/ComponentPlaceholder.tsx",
+        "services/quizzes/src/components/TextEditor.tsx",
+        "services/quizzes/src/components/exercise-service-views/AnswerExercise/impl-by-quiz-item-type/ClosedEndedQuestion.tsx",
+        "services/quizzes/src/components/exercise-service-views/AnswerExercise/impl-by-quiz-item-type/Essay.tsx",
+        "services/quizzes/src/components/exercise-service-views/AnswerExercise/impl-by-quiz-item-type/Timeline.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizCommonInfo.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/checkbox/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/choose-n/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/closed-ended-question/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/EditorCard.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/FeedbackMessagesEditor.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/MessageDialog.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/MultipleChoiceOption.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/NumericField.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/common/ParsedTextField.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/matrix/MatrixGradingSettings.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/multiple-choice-dropdown/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/multiple-choice/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/scale/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizComponents/timeline/TimelineContent.tsx",
+        "services/quizzes/src/components/exercise-service-views/ExerciseEditor/QuizCreation/index.tsx",
+        "services/quizzes/src/components/exercise-service-views/ViewSubmission/index.tsx",
+        "services/quizzes/src/routes/__root.tsx",
+        "services/tmc/src/routes/__root.tsx",
+        "storybook/stories/common/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "axios",
+                "message": "Use fetch or generated @hey-api/client-fetch clients instead of axios."
+              },
+              {
+                "name": "@emotion/react",
+                "importNames": ["css"],
+                "message": "Use \"@emotion/css\" instead."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

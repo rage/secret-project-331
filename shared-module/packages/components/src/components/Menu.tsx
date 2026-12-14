@@ -221,53 +221,55 @@ export const Menu: React.FC<MenuProps> = ({
           triggerRef={triggerRef}
           placement={placement}
           offset={4}
-          className={panelCss}
-          surfaceProps={{
-            id: contentId,
-            // oxlint-disable-next-line i18next/no-literal-string -- ARIA role, not user-facing text
-            role: "menu",
-            "aria-label": ariaLabel,
-            onKeyDown: onMenuKeyDown,
-          }}
         >
-          {items.map((item, index) => {
-            const itemProps = {
-              ref: (el: HTMLElement | null) => {
-                itemRefs.current[index] = el
-              },
-              tabIndex: focusedIndex === index ? 0 : -1,
-              "data-tone": item.tone,
-              className: itemCss,
-              onClick: () => runAction(item),
-            }
-            return "href" in item && !item.isDisabled ? (
-              <NextLink
-                key={item.key}
-                {...itemProps}
-                role="menuitem"
-                href={item.href}
-                onKeyDown={(event) => {
-                  // A menu item activates on Space as well; an anchor only follows on Enter.
-                  if (event.key === " ") {
-                    event.preventDefault()
-                    event.currentTarget.click()
-                  }
-                }}
-              >
-                {item.label}
-              </NextLink>
-            ) : (
-              <button
-                key={item.key}
-                {...itemProps}
-                type="button"
-                role="menuitem"
-                disabled={item.isDisabled}
-              >
-                {item.label}
-              </button>
-            )
-          })}
+          {/* The role sits inside the popover: its dismiss buttons are not menu items. */}
+          <div
+            id={contentId}
+            role="menu"
+            tabIndex={-1}
+            aria-label={ariaLabel}
+            className={panelCss}
+            onKeyDown={onMenuKeyDown}
+          >
+            {items.map((item, index) => {
+              const itemProps = {
+                ref: (el: HTMLElement | null) => {
+                  itemRefs.current[index] = el
+                },
+                tabIndex: focusedIndex === index ? 0 : -1,
+                "data-tone": item.tone,
+                className: itemCss,
+                onClick: () => runAction(item),
+              }
+              return "href" in item && !item.isDisabled ? (
+                <NextLink
+                  key={item.key}
+                  {...itemProps}
+                  role="menuitem"
+                  href={item.href}
+                  onKeyDown={(event) => {
+                    // A menu item activates on Space as well; an anchor only follows on Enter.
+                    if (event.key === " ") {
+                      event.preventDefault()
+                      event.currentTarget.click()
+                    }
+                  }}
+                >
+                  {item.label}
+                </NextLink>
+              ) : (
+                <button
+                  key={item.key}
+                  {...itemProps}
+                  type="button"
+                  role="menuitem"
+                  disabled={item.isDisabled}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
         </Popover>
       ) : null}
     </>

@@ -6,6 +6,7 @@
   "author": "Henrik Nygren <nygrenh@gmail.com>",
   "main": "index.js",
   "scripts": {
+    "export-tokens-css": "tsx packages/components/scripts/export-tokens-css.ts",
     "sync": "tsx sync.ts",
     "sync-once": "tsx sync.ts --once"
   },

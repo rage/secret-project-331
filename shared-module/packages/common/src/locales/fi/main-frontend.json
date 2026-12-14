@@ -1839,6 +1839,7 @@
   "exams-on-this-platform_one": "{{count}} tällä alustalla",
   "exams-on-this-platform_other": "{{count}} tällä alustalla",
   "exercise": "Tehtävä",
+  "exercise-answer-not-prepared": "Vastaustasi ei voitu valmistella lähetettäväksi. Yritä uudelleen.",
   "exercise-answerable-when-chapter-opens": "Voit vastata tähän tehtävään, kun tämä luku on avattu.",
   "exercise-deadline": "Tehtävän deadline: ",
   "exercise-deadline-short": "Tehtävä määräaika",

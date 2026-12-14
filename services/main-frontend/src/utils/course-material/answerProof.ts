@@ -267,23 +267,19 @@ async function retryOnRefusedProof<T>(
   nextProof: () => Promise<string | null>,
   attempt: (proof: string | null) => Promise<T>,
 ): Promise<{ result: T; proof: string | null }> {
-  const firstProof = await nextProof()
-  try {
-    return { result: await attempt(firstProof), proof: firstProof }
-  } catch (error) {
-    if (!solver || !isRefusedProof(error)) {
-      throw error
+  for (let attemptCount = 1; ; attemptCount++) {
+    const proof = await nextProof()
+    try {
+      return { result: await attempt(proof), proof }
+    } catch (error) {
+      if (!solver || !isRefusedProof(error)) {
+        throw error
+      }
+      solver.spend(proof)
+      if (attemptCount === 2) {
+        throw error
+      }
     }
-    solver.spend(firstProof)
-  }
-  const secondProof = await nextProof()
-  try {
-    return { result: await attempt(secondProof), proof: secondProof }
-  } catch (error) {
-    if (isRefusedProof(error)) {
-      solver.spend(secondProof)
-    }
-    throw error
   }
 }
 

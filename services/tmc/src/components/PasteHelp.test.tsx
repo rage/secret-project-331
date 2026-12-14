@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 import { usePasteLink } from "@/hooks/usePasteLink"
 import { PasteError, type PasteLink } from "@/util/paste"
 
-import PasteHelp, { type PasteHelpProps } from "./PasteHelp"
+import PasteHelp from "./PasteHelp"
 
 const LINK: PasteLink = { url: "https://courses.example/shared-submissions/abc", pasteId: "abc" }
 
@@ -13,29 +13,24 @@ const open = () => fireEvent.click(screen.getByRole("button", { name: "need-help
 const createLink = () => fireEvent.click(screen.getByRole("button", { name: "paste-create-link" }))
 
 interface HarnessProps {
-  answerSaveStatus: PasteHelpProps["answerSaveStatus"]
+  hasLoadFailed: boolean
   createPaste: () => Promise<PasteLink>
   removePaste: (pasteId: string) => Promise<void>
   isShown: boolean
 }
 
 /** Owns the link above PasteHelp, as the exercise view does, so PasteHelp can come and go. */
-const Harness: React.FC<HarnessProps> = ({
-  answerSaveStatus,
-  createPaste,
-  removePaste,
-  isShown,
-}) => {
+const Harness: React.FC<HarnessProps> = ({ hasLoadFailed, createPaste, removePaste, isShown }) => {
   const pasteLink = usePasteLink(createPaste, removePaste)
-  return isShown ? <PasteHelp answerSaveStatus={answerSaveStatus} pasteLink={pasteLink} /> : null
+  return isShown ? <PasteHelp hasLoadFailed={hasLoadFailed} pasteLink={pasteLink} /> : null
 }
 
 const renderHelp = ({
-  answerSaveStatus = "saved",
+  hasLoadFailed = false,
   createPaste = vi.fn(() => Promise.resolve(LINK)),
   removePaste = vi.fn(() => Promise.resolve()),
 }: Partial<Omit<HarnessProps, "isShown">> = {}) => {
-  const props = { answerSaveStatus, createPaste, removePaste }
+  const props = { hasLoadFailed, createPaste, removePaste }
   const utils = render(<Harness {...props} isShown />)
   return {
     ...utils,
@@ -132,42 +127,20 @@ describe("<PasteHelp />", () => {
     expect(screen.getByText(LINK.url)).toBeInTheDocument()
   })
 
-  it("waits for the answer to be stored before it asks for anything", () => {
-    const createPaste = vi.fn()
-    renderHelp({ answerSaveStatus: "saving", createPaste })
+  it("asks the parent for a link to an answer that is not uploaded yet", () => {
+    const createPaste = vi.fn(() => new Promise<PasteLink>(() => {}))
+    renderHelp({ createPaste })
     open()
     createLink()
-    expect(createPaste).not.toHaveBeenCalled()
-    expect(screen.getAllByText("paste-saving-code").length).toBeGreaterThan(0)
-  })
-
-  it("asks for an edit or a test run when the answer is still the stub", () => {
-    const createPaste = vi.fn()
-    renderHelp({ answerSaveStatus: "unchanged", createPaste })
-    open()
-    createLink()
-    expect(createPaste).not.toHaveBeenCalled()
-    expect(screen.getAllByText("paste-edit-or-test-code").length).toBeGreaterThan(0)
-    expect(screen.queryByText("paste-saving-code")).toBeNull()
-  })
-
-  it("asks for the answer to be saved again when saving failed", () => {
-    const createPaste = vi.fn()
-    renderHelp({ answerSaveStatus: "failed", createPaste })
-    open()
-    createLink()
-    expect(createPaste).not.toHaveBeenCalled()
-    expect(screen.getAllByText("paste-save-failed").length).toBeGreaterThan(0)
-    expect(screen.queryByText("paste-saving-code")).toBeNull()
+    expect(createPaste).toHaveBeenCalledTimes(1)
   })
 
   it("asks for the files to be loaded again when they failed to load", () => {
     const createPaste = vi.fn()
-    renderHelp({ answerSaveStatus: "load-failed", createPaste })
+    renderHelp({ hasLoadFailed: true, createPaste })
     open()
     createLink()
     expect(createPaste).not.toHaveBeenCalled()
     expect(screen.getAllByText("paste-load-failed").length).toBeGreaterThan(0)
-    expect(screen.queryByText("paste-saving-code")).toBeNull()
   })
 })

@@ -32,6 +32,8 @@ pub struct ExerciseServiceInfo {
     pub answer_archive_endpoint_path: Option<String>,
     /// See [`ExerciseServiceInfoApi::submission_cost`]; stored clamped to [`SUBMISSION_COST_RANGE`].
     pub submission_cost: f64,
+    /// See [`ExerciseServiceInfoApi::prepares_answers`].
+    pub prepares_answers: bool,
 }
 
 /// The submission costs a service may declare; others are clamped into it.
@@ -106,6 +108,10 @@ pub struct ExerciseServiceInfoApi {
     /// [`SUBMISSION_COST_RANGE`] (0.1–16) are clamped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub submission_cost: Option<f64>,
+    /// Whether the course material must send the iframe `prepare-answer` right before submitting
+    /// or pasting. Only such an iframe may upload answer files, and only while preparing.
+    #[serde(default)]
+    pub prepares_answers: bool,
 }
 
 /// `declared` clamped into [`SUBMISSION_COST_RANGE`], 1 when absent or not a number.
@@ -245,9 +251,10 @@ INSERT INTO exercise_service_info(
     repository_preparation_endpoint_path,
     private_spec_schema_endpoint_path,
     answer_archive_endpoint_path,
-    submission_cost
+    submission_cost,
+    prepares_answers
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 ON CONFLICT(exercise_service_id) DO UPDATE
 SET user_interface_iframe_path = $2,
   grade_endpoint_path = $3,
@@ -262,7 +269,8 @@ SET user_interface_iframe_path = $2,
   repository_preparation_endpoint_path = $12,
   private_spec_schema_endpoint_path = $13,
   answer_archive_endpoint_path = $14,
-  submission_cost = $15
+  submission_cost = $15,
+  prepares_answers = $16
 RETURNING *
     "#,
         exercise_service_id,
@@ -279,7 +287,8 @@ RETURNING *
         update.repository_preparation_endpoint_path.as_deref(),
         update.private_spec_schema_endpoint_path.as_deref(),
         update.answer_archive_endpoint_path.as_deref(),
-        clamped_submission_cost(&update.service_name, update.submission_cost)
+        clamped_submission_cost(&update.service_name, update.submission_cost),
+        update.prepares_answers
     )
     .fetch_one(conn)
     .await?;
@@ -521,6 +530,53 @@ mod test {
         let declared: ExerciseServiceInfoApi =
             serde_json::from_value(service_info_body(Some(true))).unwrap();
         assert!(declared.produces_file_answers);
+    }
+
+    #[test]
+    fn a_service_info_body_declares_preparing_answers_or_defaults_to_not_preparing_them() {
+        let omitted: ExerciseServiceInfoApi =
+            serde_json::from_value(service_info_body(None)).unwrap();
+        assert!(!omitted.prepares_answers);
+
+        let mut body = service_info_body(None);
+        body["prepares_answers"] = serde_json::json!(true);
+        let declared: ExerciseServiceInfoApi = serde_json::from_value(body).unwrap();
+        assert!(declared.prepares_answers);
+    }
+
+    #[tokio::test]
+    async fn a_declared_answer_preparation_is_stored_and_updated() {
+        insert_data!(:tx);
+        let slug = format!("prepares-answers-{}", Uuid::new_v4());
+        let service = insert_exercise_service(
+            tx.as_mut(),
+            &ExerciseServiceNewOrUpdate {
+                name: slug.clone(),
+                slug: slug.clone(),
+                public_url: "http://example.com/api/service".to_string(),
+                internal_url: None,
+                max_reprocessing_submissions_at_once: 1,
+                is_global_admin_only: false,
+                is_experimental: false,
+            },
+        )
+        .await
+        .unwrap();
+        let mut info: ExerciseServiceInfoApi =
+            serde_json::from_value(service_info_body(None)).unwrap();
+        info.prepares_answers = true;
+
+        let stored = upsert_service_info(tx.as_mut(), service.id, &info)
+            .await
+            .unwrap();
+        assert!(stored.prepares_answers);
+
+        info.prepares_answers = false;
+        let updated = upsert_service_info(tx.as_mut(), service.id, &info)
+            .await
+            .unwrap();
+        assert!(!updated.prepares_answers);
+        tx.rollback().await;
     }
 
     /// What a service declares is what the teacher UI offers an answer-file download for, and the

@@ -17,6 +17,7 @@ import type {
   ExtendedIframeState,
   FocusFirstInvalidMessage,
   MessageFromIframe,
+  MessageToIframe,
   SetLanguageMessage,
   SetStateMessage,
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
@@ -84,6 +85,8 @@ export interface MessageChannelIFrameHandle {
    * field. While the load has failed, focuses the reload button instead. Does not scroll.
    */
   focusFirstInvalid: () => void
+  /** Posts `message` to the iframe; false when it has not connected, so nothing was sent. */
+  postMessage: (message: MessageToIframe) => boolean
 }
 
 interface MessageChannelIFrameProps {
@@ -692,6 +695,13 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
           const message: FocusFirstInvalidMessage = { message: "focus-first-invalid" }
           messageChannel.port1.postMessage(message)
         }
+      },
+      postMessage: (message) => {
+        if (!isConnectedRef.current || !messageChannel) {
+          return false
+        }
+        messageChannel.port1.postMessage(message)
+        return true
       },
     }),
     [messageChannel],

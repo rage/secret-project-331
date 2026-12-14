@@ -1,6 +1,9 @@
 ALTER TABLE exercise_service_info
 ADD COLUMN submission_cost DOUBLE PRECISION NOT NULL DEFAULT 1;
 COMMENT ON COLUMN exercise_service_info.submission_cost IS 'Roughly how expensive grading one submission is for the platform, as the service declares it: 1 is typical, well below 1 trivially cheap (a quiz checked in-process), about 4 runs code or tests in a container (tmc), up to 16 very heavy. Clamped to 0.1-16; 1 when the service declares nothing.';
+ALTER TABLE exercise_service_info
+ADD COLUMN prepares_answers BOOLEAN NOT NULL DEFAULT FALSE;
+COMMENT ON COLUMN exercise_service_info.prepares_answers IS 'Whether the course material must ask the service''s iframe to prepare its answer right before submitting or pasting it. Only such an iframe may upload answer files, and only while it prepares.';
 ALTER TABLE exercise_answer_uploads
 ADD COLUMN awaiting_answer_proof_digest BYTEA,
   ADD COLUMN awaiting_answer_proof_expires_at TIMESTAMPTZ,

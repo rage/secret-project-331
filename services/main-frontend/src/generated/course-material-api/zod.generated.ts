@@ -803,6 +803,7 @@ export const zCourseMaterialExerciseTask = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  prepares_answers: z.boolean(),
   previous_submission: zExerciseTaskSubmission.nullish(),
   previous_submission_grading: zExerciseTaskGrading.nullish(),
   pseudonumous_user_id: z.uuid().nullish(),

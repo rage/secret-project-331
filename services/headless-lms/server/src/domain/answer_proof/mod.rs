@@ -2,12 +2,12 @@
 //! browser and from native clients, and the uploads they name.
 //!
 //! A client fetches a challenge bound to the user and the exercise from [`AnswerProofs::issue`],
-//! solves it, and sends the solution in [`ANSWER_PROOF_HEADER`]. The code that stores the answer
-//! checks it with [`AnswerProofs::verify`] before its transaction, spends it with
-//! [`VerifiedProof::spend`] inside the transaction once the cheap checks have passed, and counts the
-//! stored answer with [`VerifiedProof::record`] after the commit. Spent challenges live in Postgres;
-//! the counts that set the difficulty live in Redis, per user and exercise service and globally per
-//! service, see [`difficulty`].
+//! solves it, and sends the solution in [`ANSWER_PROOF_HEADER`]. A route storing an answer takes an
+//! [`AnswerGate`], which checks the solution and the route's [`HardLimit`] before the answer's
+//! transaction. The answer spends the challenge with [`VerifiedProof::spend`] inside the
+//! transaction once the cheap checks have passed, and [`VerifiedProof::finish`] counts it after the
+//! commit. Spent challenges live in Postgres; the counts that set the difficulty live in Redis, per
+//! user and exercise service and globally per service, see [`difficulty`].
 //!
 //! An upload names a solved challenge too, and stays unusable until a stored answer spends that
 //! challenge: the answer that spends it, or any later one once it has been spent or has expired.
@@ -16,6 +16,8 @@ pub mod difficulty;
 
 use std::cell::Cell;
 use std::collections::{BTreeMap, HashMap};
+use std::marker::PhantomData;
+use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -34,7 +36,7 @@ use self::difficulty::{
 };
 use crate::domain::proof_of_work;
 use crate::domain::rate_limit_middleware_builder::{EndpointLimiters, RateLimitConfig};
-use crate::domain::redis_windows::{self, Window};
+use crate::domain::redis_windows::{self, Limit, Shape, Window};
 use crate::prelude::*;
 
 /// Shorter than the account forms' ten minutes: a client solves right before it sends.
@@ -47,11 +49,22 @@ const ISSUE_LIMIT: HardLimit = HardLimit {
 /// Unspent challenges a user may hold per exercise service: at least this, or the service's free
 /// allowance if larger, so a page of quizzes can hold one per quiz.
 const MIN_OUTSTANDING_PER_SERVICE: u64 = 10;
-/// How long the free answer [`AnswerProofs::grant_free_answer`] grants waits to be fetched.
+/// How long the free answer a server-side failure grants waits to be fetched.
 const FREE_ANSWER_LIFETIME: Duration = Duration::from_secs(15 * 60);
 const KEY_PREFIX: &str = "answers";
+const RATE_LIMITED_MESSAGE: &str = "Too many requests; try again later.";
 
-/// A per-user cap on a costly request, checked by [`AnswerProofs::enforce_limit`].
+/// The 422 causes an answer-storing route's OpenAPI description lists for its proof.
+pub const PROOF_REFUSED_422: &str = "the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)";
+
+/// An answer-storing route's OpenAPI description of its 409, e.g. `("pasting", "paste")`.
+pub fn stale_proof_409(doing: &str, verb: &str) -> String {
+    format!(
+        "The challenge was issued at a lower difficulty than {doing} now takes (`answer_proof_stale`); fetch a new one and {verb} again"
+    )
+}
+
+/// A per-user cap on a costly request, enforced by a route's [`AnswerGate`].
 #[derive(Debug)]
 pub struct HardLimit {
     pub name: &'static str,
@@ -114,11 +127,59 @@ struct OpenedProof {
     solve_ms: Option<f64>,
 }
 
-/// An exercise service an answer goes to.
+/// An exercise service an answer to an exercise goes to, from [`AnswerProofs::answered_services`].
 #[derive(Debug, Clone)]
-struct AnsweredService {
+pub struct AnsweredService {
     slug: String,
     policy: ServicePolicy,
+}
+
+/// The answer a proof must have been issued for.
+#[derive(Debug, Clone, Copy)]
+pub struct ProofTarget {
+    pub user_id: Uuid,
+    pub exercise_id: Uuid,
+    pub is_exam: bool,
+    pub kind: AnswerChallengeKind,
+}
+
+/// Why an answer's proof was refused: 409 when stale, 422 otherwise.
+#[derive(Debug, Clone, Copy)]
+enum ProofRefusal {
+    Missing,
+    Invalid,
+    Stale,
+    UploadAwaitsProof,
+}
+
+impl From<ProofRefusal> for ControllerError {
+    fn from(refusal: ProofRefusal) -> Self {
+        let (error_type, key, message) = match refusal {
+            ProofRefusal::Missing => (
+                ControllerErrorType::BadRequest,
+                MessageKey::AnswerProofMissing,
+                format!(
+                    "Storing an answer needs a solved challenge in the {ANSWER_PROOF_HEADER} header."
+                ),
+            ),
+            ProofRefusal::Invalid => (
+                ControllerErrorType::BadRequest,
+                MessageKey::AnswerProofInvalid,
+                "The answer's challenge solution was not accepted. Fetch a new challenge.".to_string(),
+            ),
+            ProofRefusal::Stale => (
+                ControllerErrorType::Conflict,
+                MessageKey::AnswerProofStale,
+                "Sending answers takes more work than when the challenge was issued. Fetch a new challenge and send the answer again.".to_string(),
+            ),
+            ProofRefusal::UploadAwaitsProof => (
+                ControllerErrorType::BadRequest,
+                MessageKey::UploadAwaitsAnswerProof,
+                "The answer names an upload whose challenge has not been spent. Upload the files again with this answer's challenge.".to_string(),
+            ),
+        };
+        ControllerError::new(error_type, message, None).with_message_key(key)
+    }
 }
 
 fn answers_key(user_id: Uuid, slug: &str) -> String {
@@ -153,20 +214,20 @@ fn counted_windows<'a>(
     slugs: impl IntoIterator<Item = &'a str>,
     kind: AnswerChallengeKind,
 ) -> Vec<Window> {
-    let counting = |key, length| Window {
-        key,
-        length,
-        limit: None,
-    };
+    let counting = |key, length, shape| Window { key, length, shape };
     slugs
         .into_iter()
         .flat_map(|slug| match kind {
             AnswerChallengeKind::Answer => vec![
-                counting(answers_key(user_id, slug), USER_WINDOW),
-                counting(surge_key(slug), SURGE_WINDOW),
+                counting(answers_key(user_id, slug), USER_WINDOW, Shape::Sliding),
+                counting(surge_key(slug), SURGE_WINDOW, Shape::Bucketed),
             ],
             AnswerChallengeKind::Backup => {
-                vec![counting(backups_key(user_id, slug), USER_WINDOW)]
+                vec![counting(
+                    backups_key(user_id, slug),
+                    USER_WINDOW,
+                    Shape::Sliding,
+                )]
             }
         })
         .collect()
@@ -203,45 +264,6 @@ fn apply_override(
     policy
 }
 
-fn too_many_requests(retry_after: Duration) -> ControllerError {
-    controller_err!(
-        TooManyRequests(Some(retry_after)),
-        "Too many requests; try again later.".to_string()
-    )
-}
-
-fn missing_proof() -> ControllerError {
-    controller_err!(
-        BadRequest,
-        format!("Storing an answer needs a solved challenge in the {ANSWER_PROOF_HEADER} header.")
-    )
-    .with_message_key(MessageKey::AnswerProofMissing)
-}
-
-fn invalid_proof() -> ControllerError {
-    controller_err!(
-        BadRequest,
-        "The answer's challenge solution was not accepted. Fetch a new challenge.".to_string()
-    )
-    .with_message_key(MessageKey::AnswerProofInvalid)
-}
-
-fn stale_proof() -> ControllerError {
-    controller_err!(
-        Conflict,
-        "Sending answers takes more work than when the challenge was issued. Fetch a new challenge and send the answer again.".to_string()
-    )
-    .with_message_key(MessageKey::AnswerProofStale)
-}
-
-fn upload_awaits_proof() -> ControllerError {
-    controller_err!(
-        BadRequest,
-        "The answer names an upload whose challenge has not been spent. Upload the files again with this answer's challenge.".to_string()
-    )
-    .with_message_key(MessageKey::UploadAwaitsAnswerProof)
-}
-
 impl AnswerProofs {
     /// `secret` signs the challenges; `test_mode` accepts answers without a proof, which the
     /// plain-HTTP development host needs because browsers refuse to solve there.
@@ -276,7 +298,8 @@ impl AnswerProofs {
         }
     }
 
-    async fn answered_services(
+    /// The exercise services an answer to the exercise goes to, for [`Self::issue`].
+    pub async fn answered_services(
         &self,
         conn: &mut PgConnection,
         exercise_id: Uuid,
@@ -297,20 +320,29 @@ impl AnswerProofs {
             .collect())
     }
 
-    /// What the work depends on now; [`Conditions::Uncounted`] when Redis cannot say.
+    /// What the work depends on now: [`Conditions::Free`] if `free_answer_key` names a set flag,
+    /// which this clears, and [`Conditions::Uncounted`] when Redis cannot say.
     async fn conditions(
         &self,
         user_id: Uuid,
         services: &[AnsweredService],
         kind: AnswerChallengeKind,
+        free_answer_key: Option<&str>,
     ) -> Conditions {
         let windows = counted_windows(
             user_id,
             services.iter().map(|service| service.slug.as_str()),
             kind,
         );
-        let counts = match redis_windows::count(&self.cache, &windows).await {
-            Ok(counts) if counts.len() == windows.len() => counts,
+        let counts = match redis_windows::count_and_take_flag(
+            &self.cache,
+            &windows,
+            free_answer_key,
+        )
+        .await
+        {
+            Ok((_, true)) => return Conditions::Free,
+            Ok((counts, false)) if counts.len() == windows.len() => counts,
             Ok(_) | Err(_) => {
                 warn!(
                     "Cannot count answers in Redis; issuing answer challenges at the raised fixed difficulty"
@@ -359,60 +391,24 @@ impl AnswerProofs {
         )
     }
 
-    /// A fresh challenge for the user's next answer of `kind` to the exercise. Refused with 429
-    /// when the user fetches challenges too fast or holds too many unspent ones for a service.
+    /// A fresh challenge for the user's next answer of `kind` to the exercise, whose `services`
+    /// come from [`Self::answered_services`]. Refused with 429 when the user fetches challenges too
+    /// fast or holds too many unspent ones for a service.
     pub async fn issue(
         &self,
-        conn: &mut PgConnection,
         user_id: Uuid,
         exercise: &models::exercises::Exercise,
         kind: AnswerChallengeKind,
+        services: &[AnsweredService],
     ) -> Result<AnswerChallenge, ControllerError> {
-        let services = self.answered_services(conn, exercise.id).await?;
         let challenge_id = Uuid::new_v4();
-        let mut admission = hard_limit_windows(&ISSUE_LIMIT, user_id);
-        admission.extend(services.iter().map(|service| {
-            Window {
-                key: outstanding_key(user_id, &service.slug),
-                length: CHALLENGE_LIFETIME,
-                limit: Some(
-                    service
-                        .policy
-                        .free_answers_per_window
-                        .max(MIN_OUTSTANDING_PER_SERVICE),
-                ),
-            }
-        }));
-        match redis_windows::admit(&self.cache, &admission, &challenge_id.to_string()).await {
-            Ok(Ok(())) => {}
-            Ok(Err(refusal)) => {
-                return Err(controller_err!(
-                    TooManyRequests(Some(refusal.retry_after)),
-                    "Too many answer challenges requested; send the answers you have challenges for, or wait.".to_string()
-                ));
-            }
-            Err(error) => {
-                warn!(
-                    "Cannot limit answer challenge issuance in Redis, limiting it per process: {error}"
-                );
-                self.enforce_in_process(&ISSUE_LIMIT, user_id)?;
-            }
-        }
-        let is_free = kind == AnswerChallengeKind::Answer
-            && redis_windows::take_flag(&self.cache, &free_answer_key(user_id, exercise.id))
-                .await
-                .unwrap_or(false);
-        let conditions = if is_free {
-            Conditions::Free
-        } else {
-            self.conditions(user_id, &services, kind).await
-        };
+        self.admit_issue(user_id, services, challenge_id).await?;
+        let free_answer_key =
+            (kind == AnswerChallengeKind::Answer).then(|| free_answer_key(user_id, exercise.id));
+        let conditions = self
+            .conditions(user_id, services, kind, free_answer_key.as_deref())
+            .await;
         let requirement = self.requirement(&conditions, exercise.exam_id.is_some());
-        let issued_at = Utc::now();
-        // The signature covers whole seconds, so the advertised expiry must too.
-        let expires_at = (issued_at
-            + chrono::Duration::from_std(CHALLENGE_LIFETIME).unwrap_or(chrono::Duration::zero()))
-        .trunc_subsecs(0);
         let terms = SignedTerms {
             kind,
             challenge_id,
@@ -425,21 +421,9 @@ impl AnswerProofs {
                 .zip(requirement.user_counts.iter().copied())
                 .collect(),
             surge_factor_permille: permille(requirement.surge_factor),
-            is_free,
+            is_free: matches!(conditions, Conditions::Free),
         };
-        let data: BTreeMap<String, serde_json::Value> =
-            match serde_json::to_value(&terms).map_err(anyhow::Error::from)? {
-                serde_json::Value::Object(map) => map.into_iter().collect(),
-                _ => BTreeMap::new(),
-            };
-        let secret = self.secret.expose_secret().to_string();
-        let cost = self.cost();
-        let counter = rand::rng().random_range(difficulty::counter_range(requirement.work));
-        let challenge = web::block(move || {
-            proof_of_work::sign_challenge(&secret, cost, counter, data, expires_at)
-        })
-        .await
-        .map_err(anyhow::Error::from)??;
+        let challenge = self.sign(&terms, &requirement).await?;
         info!(
             target: "answer_proof",
             event = "issued",
@@ -464,6 +448,69 @@ impl AnswerProofs {
                 "Answer challenge past the strong slowdown"
             );
         }
+        Ok(challenge)
+    }
+
+    /// Counts the challenge `challenge_id` against [`ISSUE_LIMIT`] and the user's unspent ones per
+    /// service, or refuses it with 429. Only [`ISSUE_LIMIT`] holds, per process, while Redis cannot
+    /// count.
+    async fn admit_issue(
+        &self,
+        user_id: Uuid,
+        services: &[AnsweredService],
+        challenge_id: Uuid,
+    ) -> Result<(), ControllerError> {
+        let mut limits = hard_limit_windows(&ISSUE_LIMIT, user_id);
+        limits.extend(services.iter().map(|service| {
+            Limit {
+                key: outstanding_key(user_id, &service.slug),
+                length: CHALLENGE_LIFETIME,
+                max: service
+                    .policy
+                    .free_answers_per_window
+                    .max(MIN_OUTSTANDING_PER_SERVICE),
+            }
+        }));
+        match redis_windows::admit(&self.cache, &limits, &challenge_id.to_string()).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(refusal)) => Err(ControllerError::too_many_requests(
+                refusal.retry_after,
+                "Too many answer challenges requested; send the answers you have challenges for, or wait.",
+            )),
+            Err(error) => {
+                warn!(
+                    "Cannot limit answer challenge issuance in Redis, limiting it per process: {error}"
+                );
+                self.enforce_in_process(&ISSUE_LIMIT, user_id)
+            }
+        }
+    }
+
+    /// Signs `terms` into a challenge demanding `requirement`'s work, expiring after
+    /// [`CHALLENGE_LIFETIME`].
+    async fn sign(
+        &self,
+        terms: &SignedTerms,
+        requirement: &Requirement,
+    ) -> Result<AnswerChallenge, ControllerError> {
+        let issued_at = Utc::now();
+        // The signature covers whole seconds, so the advertised expiry must too.
+        let expires_at = (issued_at
+            + chrono::Duration::from_std(CHALLENGE_LIFETIME).unwrap_or(chrono::Duration::zero()))
+        .trunc_subsecs(0);
+        let data: BTreeMap<String, serde_json::Value> =
+            match serde_json::to_value(terms).map_err(anyhow::Error::from)? {
+                serde_json::Value::Object(map) => map.into_iter().collect(),
+                _ => BTreeMap::new(),
+            };
+        let secret = self.secret.expose_secret().to_string();
+        let cost = self.cost();
+        let counter = rand::rng().random_range(difficulty::counter_range(requirement.work));
+        let challenge = web::block(move || {
+            proof_of_work::sign_challenge(&secret, cost, counter, data, expires_at)
+        })
+        .await
+        .map_err(anyhow::Error::from)??;
         Ok(AnswerChallenge {
             challenge: serde_json::to_value(challenge).map_err(anyhow::Error::from)?,
             expected_work: requirement.work,
@@ -475,20 +522,15 @@ impl AnswerProofs {
         })
     }
 
-    /// Checks `header`, the solution sent with an answer of `kind` to the exercise: signature,
-    /// expiry, solution, user, exercise, kind, unspent, not stale, and that the named uploads were
-    /// made with it or with a no longer pending challenge. Spends nothing, except a stale
-    /// challenge, so the retry can name the uploads made with it. Errors with 422
-    /// `answer_proof_missing`, `answer_proof_invalid` or `upload_awaits_answer_proof`, or 409
+    /// Checks `header` for `target`'s answer: signature, expiry, solution, user, exercise, kind,
+    /// unspent, not stale, and that the named uploads await no other pending challenge. Spends
+    /// nothing except a stale challenge, so the retry can name the uploads made with it. Errors with
+    /// 422 `answer_proof_missing`, `answer_proof_invalid` or `upload_awaits_answer_proof`, or 409
     /// `answer_proof_stale`.
-    #[allow(clippy::too_many_arguments)]
-    pub async fn verify(
+    async fn verify(
         &self,
         conn: &mut PgConnection,
-        user_id: Uuid,
-        exercise_id: Uuid,
-        is_exam: bool,
-        kind: AnswerChallengeKind,
+        target: ProofTarget,
         header: Option<&str>,
         file_upload_ids: &[Uuid],
     ) -> Result<VerifiedProof, ControllerError> {
@@ -496,34 +538,36 @@ impl AnswerProofs {
         if let Err(error) = proof_of_work::delete_expired_occasionally(conn).await {
             warn!("Cannot delete expired spent answer challenges: {error}");
         }
-        let opened = self.open(conn, user_id, exercise_id, header).await?;
+        let opened = self
+            .open(conn, target.user_id, target.exercise_id, header)
+            .await?;
         if opened
             .as_ref()
-            .is_some_and(|opened| opened.terms.kind != kind)
+            .is_some_and(|opened| opened.terms.kind != target.kind)
         {
-            return Err(invalid_proof());
+            return Err(ProofRefusal::Invalid.into());
         }
-        let services = self.answered_services(conn, exercise_id).await?;
+        let services = self.answered_services(conn, target.exercise_id).await?;
         let proof = VerifiedProof {
             opened,
-            user_id,
-            exercise_id,
-            kind,
+            target,
             slugs: services
                 .iter()
                 .map(|service| service.slug.clone())
                 .collect(),
             is_spent: Cell::new(false),
+            cache: self.cache.clone(),
         };
         let Some(opened) = &proof.opened else {
             return Ok(proof);
         };
         let terms = &opened.terms;
         if !terms.is_free
-            && let conditions @ Conditions::Counted(_) =
-                self.conditions(user_id, &services, kind).await
+            && let conditions @ Conditions::Counted(_) = self
+                .conditions(target.user_id, &services, target.kind, None)
+                .await
         {
-            let now = self.requirement(&conditions, is_exam);
+            let now = self.requirement(&conditions, target.is_exam);
             let issued = IssuedTerms {
                 work: terms.work,
                 user_counts: services
@@ -536,8 +580,8 @@ impl AnswerProofs {
                 info!(
                     target: "answer_proof",
                     event = "stale",
-                    %user_id,
-                    %exercise_id,
+                    user_id = %target.user_id,
+                    exercise_id = %target.exercise_id,
                     issued_work = issued.work,
                     work = now.work,
                     "Refused a stale answer challenge"
@@ -545,8 +589,8 @@ impl AnswerProofs {
                 let mut tx = conn.begin().await?;
                 proof.spend(&mut tx, &[]).await?;
                 tx.commit().await?;
-                proof.release_outstanding(self).await;
-                return Err(stale_proof());
+                proof.release_outstanding().await;
+                return Err(ProofRefusal::Stale.into());
             }
         }
         proof
@@ -558,7 +602,7 @@ impl AnswerProofs {
     /// Checks `header` on an upload for the exercise and returns the challenge to bind the uploads
     /// to, or `None` for an upload without a proof in test mode. Accepts either kind, and does not
     /// check staleness: the answer naming the uploads does.
-    pub async fn verify_for_upload(
+    async fn verify_for_upload(
         &self,
         conn: &mut PgConnection,
         user_id: Uuid,
@@ -587,36 +631,36 @@ impl AnswerProofs {
             if self.test_mode {
                 return Ok(None);
             }
-            return Err(missing_proof());
+            return Err(ProofRefusal::Missing.into());
         };
         let opened = self.decode(payload)?;
         if opened.terms.user_id != user_id || opened.terms.exercise_id != exercise_id {
-            return Err(invalid_proof());
+            return Err(ProofRefusal::Invalid.into());
         }
         if altcha_spent_challenges::is_spent(conn, &opened.signature).await? {
-            return Err(invalid_proof());
+            return Err(ProofRefusal::Invalid.into());
         }
         Ok(Some(opened))
     }
 
-    fn decode(&self, payload: &str) -> Result<OpenedProof, ControllerError> {
+    fn decode(&self, payload: &str) -> Result<OpenedProof, ProofRefusal> {
         let (challenge, solution) =
             proof_of_work::decode_and_verify(payload, self.secret.expose_secret())
-                .ok_or_else(invalid_proof)?;
-        let signature = challenge.signature.clone().ok_or_else(invalid_proof)?;
+                .ok_or(ProofRefusal::Invalid)?;
+        let signature = challenge.signature.clone().ok_or(ProofRefusal::Invalid)?;
         let data = challenge
             .parameters
             .data
             .clone()
-            .ok_or_else(invalid_proof)?;
+            .ok_or(ProofRefusal::Invalid)?;
         let terms: SignedTerms =
             serde_json::from_value(serde_json::Value::Object(data.into_iter().collect()))
-                .map_err(|_| invalid_proof())?;
+                .map_err(|_| ProofRefusal::Invalid)?;
         let expires_at = challenge
             .parameters
             .expires_at
             .and_then(|timestamp| DateTime::from_timestamp(timestamp, 0))
-            .ok_or_else(invalid_proof)?;
+            .ok_or(ProofRefusal::Invalid)?;
         Ok(OpenedProof {
             signature,
             terms,
@@ -625,31 +669,16 @@ impl AnswerProofs {
         })
     }
 
-    /// Makes the user's next answer challenge for the exercise free, after an answer failed on the
-    /// server's side. Best effort.
-    pub async fn grant_free_answer(&self, user_id: Uuid, exercise_id: Uuid) {
-        if let Err(error) = redis_windows::set_flag(
-            &self.cache,
-            &free_answer_key(user_id, exercise_id),
-            FREE_ANSWER_LIFETIME,
-        )
-        .await
-        {
-            warn!("Cannot grant a free answer challenge: {error}");
-        }
-    }
-
     /// Refuses a request past `limit` for the user with 429 `rate_limited`, counting in this
     /// process alone while Redis cannot count.
-    pub async fn enforce_limit(
-        &self,
-        limit: &HardLimit,
-        user_id: Uuid,
-    ) -> Result<(), ControllerError> {
+    async fn enforce_limit(&self, limit: &HardLimit, user_id: Uuid) -> Result<(), ControllerError> {
         let windows = hard_limit_windows(limit, user_id);
         match redis_windows::admit(&self.cache, &windows, &Uuid::new_v4().to_string()).await {
             Ok(Ok(())) => Ok(()),
-            Ok(Err(refusal)) => Err(too_many_requests(refusal.retry_after)),
+            Ok(Err(refusal)) => Err(ControllerError::too_many_requests(
+                refusal.retry_after,
+                RATE_LIMITED_MESSAGE,
+            )),
             Err(error) => {
                 warn!(
                     "Cannot enforce the {} limit in Redis, enforcing it per process: {error}",
@@ -663,7 +692,9 @@ impl AnswerProofs {
     fn enforce_in_process(&self, limit: &HardLimit, user_id: Uuid) -> Result<(), ControllerError> {
         self.fallback_limiters(limit)
             .check_key(user_id.to_string())
-            .map_err(too_many_requests)
+            .map_err(|retry_after| {
+                ControllerError::too_many_requests(retry_after, RATE_LIMITED_MESSAGE)
+            })
     }
 
     fn fallback_limiters(&self, limit: &HardLimit) -> Arc<EndpointLimiters> {
@@ -700,19 +731,120 @@ fn fallback_config(limit: &HardLimit) -> RateLimitConfig {
     config
 }
 
-fn hard_limit_windows(limit: &HardLimit, user_id: Uuid) -> Vec<Window> {
+fn hard_limit_windows(limit: &HardLimit, user_id: Uuid) -> Vec<Limit> {
     limit
         .windows
         .iter()
-        .map(|(length, max)| Window {
+        .map(|(length, max)| Limit {
             key: limit_key(user_id, limit.name, *length),
             length: *length,
-            limit: Some(*max),
+            max: *max,
         })
         .collect()
 }
 
-/// A solved challenge an upload sent, from [`AnswerProofs::verify_for_upload`].
+/// Names the [`HardLimit`] a route's [`AnswerGate`] enforces.
+pub trait GateLimit {
+    const LIMIT: Option<&'static HardLimit>;
+}
+
+/// For a route whose answers need a proof but have no hard limit.
+pub struct Unlimited;
+
+impl GateLimit for Unlimited {
+    const LIMIT: Option<&'static HardLimit> = None;
+}
+
+/// What a request storing an answer or its files must pass: the solved challenge it carries in
+/// [`ANSWER_PROOF_HEADER`], and its route's [`HardLimit`]. Handlers extract it as [`AnswerGate`].
+pub struct ProofGate {
+    proofs: web::Data<AnswerProofs>,
+    header: Option<String>,
+    limit: Option<&'static HardLimit>,
+}
+
+impl ProofGate {
+    /// Enforces the route's limit, then checks the proof for `target`'s answer naming
+    /// `file_upload_ids`. 429 past the limit; see [`AnswerProofs::verify`] for the proof's errors.
+    pub async fn verify(
+        &self,
+        conn: &mut PgConnection,
+        target: ProofTarget,
+        file_upload_ids: &[Uuid],
+    ) -> Result<VerifiedProof, ControllerError> {
+        self.enforce_limit(target.user_id).await?;
+        self.proofs
+            .verify(conn, target, self.header.as_deref(), file_upload_ids)
+            .await
+    }
+
+    /// Checks the proof an upload for the exercise carries, then enforces the route's limit.
+    /// Returns the challenge to bind the uploads to, or `None` without a proof in test mode; see
+    /// [`AnswerProofs::verify_for_upload`].
+    pub async fn verify_upload(
+        &self,
+        conn: &mut PgConnection,
+        user_id: Uuid,
+        exercise_id: Uuid,
+    ) -> Result<Option<UploadProof>, ControllerError> {
+        let proof = self
+            .proofs
+            .verify_for_upload(conn, user_id, exercise_id, self.header.as_deref())
+            .await?;
+        self.enforce_limit(user_id).await?;
+        Ok(proof)
+    }
+
+    async fn enforce_limit(&self, user_id: Uuid) -> Result<(), ControllerError> {
+        match self.limit {
+            Some(limit) => self.proofs.enforce_limit(limit, user_id).await,
+            None => Ok(()),
+        }
+    }
+}
+
+/// Extracts the [`ProofGate`] of a route limited by `L`.
+pub struct AnswerGate<L: GateLimit = Unlimited> {
+    gate: ProofGate,
+    _limit: PhantomData<L>,
+}
+
+impl<L: GateLimit> Deref for AnswerGate<L> {
+    type Target = ProofGate;
+
+    fn deref(&self) -> &ProofGate {
+        &self.gate
+    }
+}
+
+impl<L: GateLimit> FromRequest for AnswerGate<L> {
+    type Error = ControllerError;
+    type Future = Ready<Result<Self, ControllerError>>;
+
+    fn from_request(req: &HttpRequest, _payload: &mut actix_http::Payload) -> Self::Future {
+        let Some(proofs) = req.app_data::<web::Data<AnswerProofs>>().cloned() else {
+            return ready(Err(controller_err!(
+                InternalServerError,
+                "Answer proofs are not configured".to_string()
+            )));
+        };
+        let header = req
+            .headers()
+            .get(ANSWER_PROOF_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_string);
+        ready(Ok(Self {
+            gate: ProofGate {
+                proofs,
+                header,
+                limit: L::LIMIT,
+            },
+            _limit: PhantomData,
+        }))
+    }
+}
+
+/// A solved challenge an upload sent, from [`ProofGate::verify_upload`].
 #[derive(Debug)]
 pub struct UploadProof {
     digest: Vec<u8>,
@@ -733,16 +865,25 @@ impl UploadProof {
     }
 }
 
-/// A solved challenge that passed [`AnswerProofs::verify`], to be spent by the answer.
+/// How storing the answer a [`VerifiedProof`] was for ended, for [`VerifiedProof::finish`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnswerOutcome {
+    /// Its transaction committed.
+    Stored,
+    /// It failed, and its transaction was committed anyway to keep a record of the failure.
+    /// `is_server_side` when the answer cannot have caused the failure.
+    Failed { is_server_side: bool },
+}
+
+/// A solved challenge that passed [`ProofGate::verify`], to be spent by the answer.
 #[derive(Debug)]
 pub struct VerifiedProof {
     /// `None` for an answer without a proof in test mode.
     opened: Option<OpenedProof>,
-    user_id: Uuid,
-    exercise_id: Uuid,
-    kind: AnswerChallengeKind,
+    target: ProofTarget,
     slugs: Vec<String>,
     is_spent: Cell<bool>,
+    cache: Cache,
 }
 
 impl VerifiedProof {
@@ -767,7 +908,7 @@ impl VerifiedProof {
         )
         .await?
         {
-            return Err(upload_awaits_proof());
+            return Err(ProofRefusal::UploadAwaitsProof.into());
         }
         Ok(())
     }
@@ -787,10 +928,10 @@ impl VerifiedProof {
         self.verify_uploads_are_paid_for(conn, file_upload_ids)
             .await?;
         if opened.expires_at <= Utc::now() {
-            return Err(invalid_proof());
+            return Err(ProofRefusal::Invalid.into());
         }
         if !altcha_spent_challenges::try_spend(conn, &opened.signature, opened.expires_at).await? {
-            return Err(invalid_proof());
+            return Err(ProofRefusal::Invalid.into());
         }
         self.is_spent.set(true);
         // Only the named uploads, which the caller holds locks on: the spent row already frees the
@@ -804,9 +945,29 @@ impl VerifiedProof {
         Ok(())
     }
 
+    /// Counts the answer after its transaction's commit. A failed answer counts only if the spend
+    /// survived the commit, and a server-side failure then makes the user's next challenge for the
+    /// exercise free, unless this one was. Best effort.
+    pub async fn finish(self, conn: &mut PgConnection, outcome: AnswerOutcome) {
+        let is_server_side = match outcome {
+            AnswerOutcome::Stored => false,
+            AnswerOutcome::Failed { is_server_side } => {
+                if !self.is_spend_committed(conn).await {
+                    return;
+                }
+                is_server_side
+            }
+        };
+        self.record().await;
+        // Never after a free answer, or one failing payload would grade free forever.
+        if is_server_side && !self.is_free() {
+            self.grant_free_answer().await;
+        }
+    }
+
     /// Whether the spend survived its transaction's commit, which rolls back instead when an error
-    /// aborted the transaction. Then the answer counts even if storing it failed after the spend.
-    pub async fn is_spend_committed(&self, conn: &mut PgConnection) -> bool {
+    /// aborted the transaction.
+    async fn is_spend_committed(&self, conn: &mut PgConnection) -> bool {
         if !self.is_spent.get() {
             return false;
         }
@@ -821,8 +982,7 @@ impl VerifiedProof {
             })
     }
 
-    /// Whether the challenge was a free one from [`AnswerProofs::grant_free_answer`].
-    pub fn is_free(&self) -> bool {
+    fn is_free(&self) -> bool {
         self.opened
             .as_ref()
             .is_some_and(|opened| opened.terms.is_free)
@@ -837,67 +997,60 @@ impl VerifiedProof {
             .to_string()
     }
 
-    /// Frees the challenge's slot among the user's unspent ones, once its spend committed.
-    async fn release_outstanding(&self, proofs: &AnswerProofs) {
-        let outstanding: Vec<String> = self
-            .slugs
+    /// The keys holding the challenge's slot among the user's unspent ones.
+    fn outstanding_keys(&self) -> Vec<String> {
+        self.slugs
             .iter()
-            .map(|slug| outstanding_key(self.user_id, slug))
-            .collect();
-        if let Err(error) = redis_windows::remove(&proofs.cache, &outstanding, &self.member()).await
+            .map(|slug| outstanding_key(self.target.user_id, slug))
+            .collect()
+    }
+
+    /// Frees the challenge's slot among the user's unspent ones, once its spend committed.
+    async fn release_outstanding(&self) {
+        if let Err(error) =
+            redis_windows::remove(&self.cache, &self.outstanding_keys(), &self.member()).await
         {
             warn!("Cannot release a spent answer challenge in Redis: {error}");
         }
     }
 
-    /// Counts the stored answer, after its transaction committed. Best effort.
-    pub async fn record(&self, proofs: &AnswerProofs) {
+    async fn record(&self) {
         let member = self.member();
         let windows = counted_windows(
-            self.user_id,
+            self.target.user_id,
             self.slugs.iter().map(String::as_str),
-            self.kind,
+            self.target.kind,
         );
-        if let Err(error) = redis_windows::admit(&proofs.cache, &windows, &member).await {
+        // Releasing the challenge's slot rides along, saving a round trip on every stored answer.
+        if let Err(error) =
+            redis_windows::record(&self.cache, &windows, &member, &self.outstanding_keys()).await
+        {
             warn!("Cannot count a stored answer in Redis: {error}");
         }
-        self.release_outstanding(proofs).await;
         if let Some(opened) = &self.opened {
             info!(
                 target: "answer_proof",
                 event = "spent",
-                user_id = %self.user_id,
-                exercise_id = %self.exercise_id,
-                kind = ?self.kind,
+                user_id = %self.target.user_id,
+                exercise_id = %self.target.exercise_id,
+                kind = ?self.target.kind,
                 work = opened.terms.work,
                 solve_ms = opened.solve_ms,
                 "Stored an answer with a spent challenge"
             );
         }
     }
-}
 
-/// The solved challenge an answer request carries in [`ANSWER_PROOF_HEADER`], if any.
-#[derive(Debug, Default)]
-pub struct AnswerProofHeader(pub Option<String>);
-
-impl AnswerProofHeader {
-    pub fn as_deref(&self) -> Option<&str> {
-        self.0.as_deref()
-    }
-}
-
-impl FromRequest for AnswerProofHeader {
-    type Error = ControllerError;
-    type Future = Ready<Result<Self, ControllerError>>;
-
-    fn from_request(req: &HttpRequest, _payload: &mut actix_http::Payload) -> Self::Future {
-        ready(Ok(Self(
-            req.headers()
-                .get(ANSWER_PROOF_HEADER)
-                .and_then(|value| value.to_str().ok())
-                .map(str::to_string),
-        )))
+    async fn grant_free_answer(&self) {
+        if let Err(error) = redis_windows::set_flag(
+            &self.cache,
+            &free_answer_key(self.target.user_id, self.target.exercise_id),
+            FREE_ANSWER_LIFETIME,
+        )
+        .await
+        {
+            warn!("Cannot grant a free answer challenge: {error}");
+        }
     }
 }
 
@@ -916,6 +1069,37 @@ pub(crate) mod test_support {
             AnswerProofSettings::default(),
             test_mode,
         )
+    }
+
+    /// An unlimited gate over test-mode [`proofs`], for a request without a proof.
+    pub fn gate() -> ProofGate {
+        ProofGate {
+            proofs: web::Data::new(proofs(true)),
+            header: None,
+            limit: None,
+        }
+    }
+
+    pub fn target(user_id: Uuid, exercise_id: Uuid, kind: AnswerChallengeKind) -> ProofTarget {
+        ProofTarget {
+            user_id,
+            exercise_id,
+            is_exam: false,
+            kind,
+        }
+    }
+
+    /// Issues an answer challenge for the user's answer to the exercise.
+    pub async fn issue(
+        proofs: &AnswerProofs,
+        conn: &mut PgConnection,
+        user_id: Uuid,
+        exercise: &models::exercises::Exercise,
+    ) -> Result<AnswerChallenge, ControllerError> {
+        let services = proofs.answered_services(conn, exercise.id).await?;
+        proofs
+            .issue(user_id, exercise, AnswerChallengeKind::Answer, &services)
+            .await
     }
 
     /// Solves `challenge` the way a client would and encodes the header value.
@@ -1081,10 +1265,7 @@ mod tests {
         let error = proofs(false)
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 None,
                 &[],
             )
@@ -1095,10 +1276,7 @@ mod tests {
             proofs(true)
                 .verify(
                     tx.as_mut(),
-                    user,
-                    exercise,
-                    false,
-                    AnswerChallengeKind::Answer,
+                    target(user, exercise, AnswerChallengeKind::Answer),
                     None,
                     &[]
                 )
@@ -1115,13 +1293,7 @@ mod tests {
         let exercise_row = models::exercises::get_by_id(tx.as_mut(), exercise)
             .await
             .unwrap();
-        let challenge = proofs
-            .issue(
-                tx.as_mut(),
-                user,
-                &exercise_row,
-                AnswerChallengeKind::Answer,
-            )
+        let challenge = issue(&proofs, tx.as_mut(), user, &exercise_row)
             .await
             .unwrap();
         assert_eq!(challenge.reason, None, "uncounted challenges blame nobody");
@@ -1135,10 +1307,7 @@ mod tests {
             let error = proofs
                 .verify(
                     tx.as_mut(),
-                    user_id,
-                    exercise_id,
-                    false,
-                    kind,
+                    target(user_id, exercise_id, kind),
                     Some(&header),
                     &[],
                 )
@@ -1149,10 +1318,7 @@ mod tests {
         let error = proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some("not base64"),
                 &[],
             )
@@ -1163,10 +1329,7 @@ mod tests {
         let proof = proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&header),
                 &[],
             )
@@ -1176,10 +1339,7 @@ mod tests {
         let error = proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&header),
                 &[],
             )
@@ -1202,13 +1362,7 @@ mod tests {
             .await
             .unwrap();
         let upload_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
@@ -1224,23 +1378,14 @@ mod tests {
             .unwrap();
 
         let other_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
         let other_answer = proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&other_challenge),
                 &[],
             )
@@ -1255,10 +1400,7 @@ mod tests {
         let own_answer = proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&upload_challenge),
                 &[],
             )
@@ -1283,13 +1425,7 @@ mod tests {
             .await
             .unwrap();
         let upload_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
@@ -1306,23 +1442,14 @@ mod tests {
             .unwrap();
 
         let other_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
         proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&other_challenge),
                 &[],
             )
@@ -1342,13 +1469,7 @@ mod tests {
             .await
             .unwrap();
         let upload_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
@@ -1360,10 +1481,7 @@ mod tests {
         proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&upload_challenge),
                 &[],
             )
@@ -1379,23 +1497,14 @@ mod tests {
             .unwrap();
 
         let other_challenge = solve(
-            &proofs
-                .issue(
-                    tx.as_mut(),
-                    user,
-                    &exercise_row,
-                    AnswerChallengeKind::Answer,
-                )
+            &issue(&proofs, tx.as_mut(), user, &exercise_row)
                 .await
                 .unwrap(),
         );
         proofs
             .verify(
                 tx.as_mut(),
-                user,
-                exercise,
-                false,
-                AnswerChallengeKind::Answer,
+                target(user, exercise, AnswerChallengeKind::Answer),
                 Some(&other_challenge),
                 &[],
             )
@@ -1415,24 +1524,12 @@ mod tests {
         let mut exercise_row = models::exercises::get_by_id(tx.as_mut(), exercise)
             .await
             .unwrap();
-        let course_work = proofs
-            .issue(
-                tx.as_mut(),
-                user,
-                &exercise_row,
-                AnswerChallengeKind::Answer,
-            )
+        let course_work = issue(&proofs, tx.as_mut(), user, &exercise_row)
             .await
             .unwrap()
             .expected_work;
         exercise_row.exam_id = Some(Uuid::new_v4());
-        let exam_work = proofs
-            .issue(
-                tx.as_mut(),
-                user,
-                &exercise_row,
-                AnswerChallengeKind::Answer,
-            )
+        let exam_work = issue(&proofs, tx.as_mut(), user, &exercise_row)
             .await
             .unwrap()
             .expected_work;

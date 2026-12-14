@@ -1138,6 +1138,7 @@ async fn offer_repacking(fixture: &Fixture, service_url: &str) {
             private_spec_schema_endpoint_path: None,
             answer_archive_endpoint_path: Some("/answer-archive".to_string()),
             submission_cost: None,
+            prepares_answers: false,
         },
     )
     .await

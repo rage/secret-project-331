@@ -68,6 +68,7 @@ import { QueryResult, ErrorNotice } from "@/shared-module/components"
 import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
+import { prepareSlideAnswers } from "@/utils/course-material/answerPreparation"
 import {
   AnswerProofOutOfTimeError,
   answerProofSolverFor,
@@ -368,8 +369,9 @@ const ExerciseBlock: React.FC<
   }, [answerProof, isSignedIn, hasExercise])
 
   const postSubmissionMutation = useToastMutation(
-    (submission: StudentExerciseSlideSubmission) =>
-      sendWithAnswerProof(answerProof, (headers) =>
+    async (prepareSubmission: () => Promise<StudentExerciseSlideSubmission>) => {
+      const submission = await prepareSubmission()
+      return sendWithAnswerProof(answerProof, (headers) =>
         postSubmission({
           path: {
             exercise_id: id,
@@ -377,7 +379,8 @@ const ExerciseBlock: React.FC<
           body: submission,
           headers,
         }),
-      ),
+      )
+    },
     {
       notify: false,
     },
@@ -672,12 +675,30 @@ const ExerciseBlock: React.FC<
         const uploadForSnapshot =
           !courseMaterialExercise.can_post_submission ||
           Boolean(exerciseDeadline && exerciseDeadline.getTime() < Date.now())
+        const preparedAnswers = () =>
+          prepareSlideAnswers(
+            sortedTasks,
+            (taskId) => taskHandlesRef.current.get(taskId),
+            () => latestAnswersRef.current,
+            () => new Error(t("exercise-answer-not-prepared")),
+          )
         const createPaste = async (exerciseTaskId: string): Promise<PasteOutcome> => {
+          let answersToPaste = latestAnswersRef.current
+          if (!inSubmissionView) {
+            try {
+              answersToPaste = await preparedAnswers()
+            } catch (error) {
+              return {
+                success: false,
+                error: error instanceof Error ? error.message : t("exercise-answer-not-prepared"),
+              }
+            }
+          }
           const request = pasteRequestFor(
             postThisStateToIFrame?.find((state) => state.exercise_task_id === exerciseTaskId),
             courseMaterialExercise.current_exercise_slide.id,
             sortedTasks.map((task) => task.id),
-            latestAnswersRef.current,
+            answersToPaste,
             viewedSlideSubmissionId,
           )
           if (request === null) {
@@ -1000,13 +1021,26 @@ const ExerciseBlock: React.FC<
                         return
                       }
                       postSubmissionMutation.mutate(
-                        {
-                          exercise_slide_id: courseMaterialExercise.current_exercise_slide.id,
-                          exercise_task_submissions:
-                            courseMaterialExercise.current_exercise_slide.exercise_tasks.map(
-                              (task) =>
-                                capturedAnswerToTaskSubmission(task.id, answers.get(task.id)),
-                            ),
+                        async () => {
+                          const prepared = await preparedAnswers()
+                          // The student may have changed an answer while the others prepared.
+                          const invalid = sortedTasks
+                            .map((task) => prepared.get(task.id))
+                            .filter((answer) => !answer?.valid)
+                          if (invalid.length > 0) {
+                            throw new Error(
+                              invalid[0]?.validityMessages?.[0] ??
+                                t("answer-the-exercise-before-submitting"),
+                            )
+                          }
+                          return {
+                            exercise_slide_id: courseMaterialExercise.current_exercise_slide.id,
+                            exercise_task_submissions:
+                              courseMaterialExercise.current_exercise_slide.exercise_tasks.map(
+                                (task) =>
+                                  capturedAnswerToTaskSubmission(task.id, prepared.get(task.id)),
+                              ),
+                          }
                         },
                         {
                           onSuccess: (res) => {

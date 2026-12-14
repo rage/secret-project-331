@@ -5123,6 +5123,7 @@
           "id",
           "exercise_service_slug",
           "exercise_slide_id",
+          "prepares_answers",
           "assignment",
           "order_number"
         ],
@@ -5151,6 +5152,10 @@
           "order_number": {
             "type": "integer",
             "format": "int32"
+          },
+          "prepares_answers": {
+            "type": "boolean",
+            "description": "Whether the iframe must prepare its answer before it is submitted or pasted; see\n`ExerciseServiceInfoApi::prepares_answers`."
           },
           "previous_submission": {
             "oneOf": [

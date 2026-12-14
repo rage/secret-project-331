@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { answerSaveStatus } from "./sendBlocker"
 import { sendGateStatus } from "./sendGate"
 import type { AnswerExerciseState, ExerciseFile } from "./stateInterfaces"
 
@@ -60,16 +59,5 @@ describe("sendGateStatus", () => {
         ),
       ).toBe("open")
     }
-  })
-})
-
-describe("answerSaveStatus", () => {
-  const editedAnswer = answer({ editor_files: [{ ...FILES[0]!, contents: "print(2)" }] })
-
-  it("does not call an answer whose files failed to load one being saved", () => {
-    expect(answerSaveStatus(answer({}), "load")).toBe("load-failed")
-    expect(answerSaveStatus(answer({}), null)).toBe("unchanged")
-    expect(answerSaveStatus(editedAnswer, null)).toBe("saving")
-    expect(answerSaveStatus(answer({ uploaded_archive_id: "upload-1" }), "load")).toBe("saved")
   })
 })

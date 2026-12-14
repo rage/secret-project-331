@@ -1,27 +1,46 @@
-//! Sliding-window event counts kept in Redis, so every server process sees the same counts.
+//! Event counts over time windows, kept in Redis so every server process sees the same counts.
 //!
-//! Each window is a sorted set of events scored by Redis's own clock, trimmed and given a TTL by the
-//! same script that reads or writes it, so no key outlives its window. Every call fails with
-//! `Unavailable` after [`REDIS_TIMEOUT`]; callers decide what an uncountable request gets.
+//! Plain commands only, no scripts: an admission adds its event first and counts after, in one
+//! `MULTI`, so concurrent admissions never exceed a limit. Timestamps come from the server's clock.
+//! Every call fails with `Unavailable` after [`REDIS_TIMEOUT`]; callers decide what an uncountable
+//! request gets.
 
-use std::sync::LazyLock;
 use std::time::Duration;
 
 use headless_lms_utils::cache::Cache;
-use redis::Script;
+use redis::Value;
 
 use crate::prelude::*;
 
 /// Short, because these calls sit in front of every stored answer.
 const REDIS_TIMEOUT: Duration = Duration::from_millis(100);
+/// The granularity of a [`Shape::Bucketed`] window.
+const BUCKET: Duration = Duration::from_secs(10);
 
-/// One sliding window of `length`, refusing events past `limit`.
+/// How a window keeps its events.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    /// Every event, scored by its time, so counts are exact. Memory grows with one key's events.
+    Sliding,
+    /// A counter per [`BUCKET`], for windows every user adds to: memory stays fixed however fast
+    /// events come. Counts the current bucket and enough before it to span the window.
+    Bucketed,
+}
+
+/// A window that counts events, for [`count`] and [`record`].
 #[derive(Debug, Clone)]
 pub struct Window {
     pub key: String,
     pub length: Duration,
-    /// `None` only counts.
-    pub limit: Option<u64>,
+    pub shape: Shape,
+}
+
+/// A sliding window refusing events past `max`, for [`admit`].
+#[derive(Debug, Clone)]
+pub struct Limit {
+    pub key: String,
+    pub length: Duration,
+    pub max: u64,
 }
 
 /// Why [`admit`] refused an event.
@@ -31,155 +50,242 @@ pub struct Refusal {
     pub retry_after: Duration,
 }
 
-static COUNT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
-    Script::new(
-        r"
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
-local counts = {}
-for i, key in ipairs(KEYS) do
-  redis.call('ZREMRANGEBYSCORE', key, '-inf', now - tonumber(ARGV[i]))
-  counts[i] = redis.call('ZCARD', key)
-end
-return counts
-",
-    )
-});
-
-static ADMIT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
-    Script::new(
-        r"
-local time = redis.call('TIME')
-local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
-local member = ARGV[1]
-local full = 0
-local wait = 0
-for i, key in ipairs(KEYS) do
-  local length = tonumber(ARGV[2 * i])
-  local limit = tonumber(ARGV[2 * i + 1])
-  redis.call('ZREMRANGEBYSCORE', key, '-inf', now - length)
-  if limit > 0 then
-    local count = redis.call('ZCARD', key)
-    if count >= limit then
-      local freeing = redis.call('ZRANGE', key, count - limit, count - limit, 'WITHSCORES')
-      full = i
-      wait = math.max(wait, tonumber(freeing[2]) + length - now)
-    end
-  end
-end
-if full > 0 then
-  return {full, wait}
-end
-for i, key in ipairs(KEYS) do
-  redis.call('ZADD', key, now, member)
-  redis.call('PEXPIRE', key, tonumber(ARGV[2 * i]))
-end
-return {0, 0}
-",
-    )
-});
-
-static REMOVE_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
-    Script::new(
-        r"
-for _, key in ipairs(KEYS) do
-  redis.call('ZREM', key, ARGV[1])
-end
-return 0
-",
-    )
-});
-
-static SET_FLAG_SCRIPT: LazyLock<Script> =
-    LazyLock::new(|| Script::new("return redis.call('SET', KEYS[1], '1', 'PX', ARGV[1])"));
-
-static TAKE_FLAG_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
-    Script::new(
-        r"
-local value = redis.call('GET', KEYS[1])
-if value then
-  redis.call('DEL', KEYS[1])
-  return 1
-end
-return 0
-",
-    )
-});
-
-fn millis(duration: Duration) -> String {
-    duration.as_millis().max(1).to_string()
+fn now_ms() -> i64 {
+    Utc::now().timestamp_millis()
 }
 
-/// How many events each of `windows` holds now, whatever its limit.
+fn millis(duration: Duration) -> i64 {
+    i64::try_from(duration.as_millis())
+        .unwrap_or(i64::MAX)
+        .max(1)
+}
+
+/// The keys of the buckets spanning `window` at `now_ms`, newest first.
+fn bucket_keys(window: &Window, now_ms: i64) -> Vec<String> {
+    let bucket_ms = millis(BUCKET);
+    let current = now_ms.div_euclid(bucket_ms);
+    let span = i64::try_from(window.length.as_millis().div_ceil(BUCKET.as_millis()))
+        .unwrap_or(i64::MAX)
+        .max(1);
+    (0..span)
+        .map(|age| format!("{}:{}", window.key, current - age))
+        .collect()
+}
+
+fn parse<T: redis::FromRedisValue>(value: Value) -> UtilResult<T> {
+    redis::from_redis_value(value).map_err(|error| {
+        UtilError::new(
+            UtilErrorType::Unavailable,
+            format!("Unexpected reply from Redis: {error}"),
+            None,
+        )
+    })
+}
+
+/// How many events each of `windows` holds now.
 pub async fn count(cache: &Cache, windows: &[Window]) -> UtilResult<Vec<u64>> {
-    if windows.is_empty() {
-        return Ok(Vec::new());
-    }
-    let keys: Vec<String> = windows.iter().map(|window| window.key.clone()).collect();
-    let args: Vec<String> = windows.iter().map(|window| millis(window.length)).collect();
-    cache
-        .run_script(&COUNT_SCRIPT, &keys, &args, REDIS_TIMEOUT)
-        .await
+    Ok(count_and_take_flag(cache, windows, None).await?.0)
 }
 
-/// Records the event `member` in every window if each has room under its limit, otherwise records
-/// nothing. `member` must be unique per event.
-pub async fn admit(
+/// [`count`], and in the same round trip clears the flag at `flag_key`, if given, returning whether
+/// it was set.
+pub async fn count_and_take_flag(
+    cache: &Cache,
+    windows: &[Window],
+    flag_key: Option<&str>,
+) -> UtilResult<(Vec<u64>, bool)> {
+    if windows.is_empty() && flag_key.is_none() {
+        return Ok((Vec::new(), false));
+    }
+    let now = now_ms();
+    let mut pipeline = redis::pipe();
+    for window in windows {
+        match window.shape {
+            Shape::Sliding => {
+                pipeline
+                    .cmd("ZCOUNT")
+                    .arg(&window.key)
+                    .arg(format!("({}", now - millis(window.length)))
+                    .arg("+inf");
+            }
+            Shape::Bucketed => {
+                pipeline.cmd("MGET").arg(bucket_keys(window, now));
+            }
+        }
+    }
+    if let Some(flag_key) = flag_key {
+        pipeline.cmd("GETDEL").arg(flag_key);
+    }
+    let mut replies: Vec<Value> = cache.run_pipeline(&pipeline, REDIS_TIMEOUT).await?;
+    let was_flag_set = match flag_key {
+        Some(_) => parse::<Option<String>>(replies.pop().unwrap_or(Value::Nil))?.is_some(),
+        None => false,
+    };
+    let counts = windows
+        .iter()
+        .zip(replies)
+        .map(|(window, reply)| match window.shape {
+            Shape::Sliding => parse::<u64>(reply),
+            Shape::Bucketed => Ok(parse::<Vec<Option<u64>>>(reply)?
+                .into_iter()
+                .flatten()
+                .sum()),
+        })
+        .collect::<UtilResult<_>>()?;
+    Ok((counts, was_flag_set))
+}
+
+/// Counts the event `member` in every window, and in the same round trip removes it from the
+/// windows at `removed_keys`, like [`remove`]. `member` must be unique per event; recording the same
+/// one again counts it once in a sliding window.
+pub async fn record(
     cache: &Cache,
     windows: &[Window],
     member: &str,
-) -> UtilResult<Result<(), Refusal>> {
-    if windows.is_empty() {
-        return Ok(Ok(()));
+    removed_keys: &[String],
+) -> UtilResult<()> {
+    if windows.is_empty() && removed_keys.is_empty() {
+        return Ok(());
     }
-    let keys: Vec<String> = windows.iter().map(|window| window.key.clone()).collect();
-    let mut args = vec![member.to_string()];
+    let now = now_ms();
+    let mut pipeline = redis::pipe();
+    for key in removed_keys {
+        pipeline.cmd("ZREM").arg(key).arg(member).ignore();
+    }
     for window in windows {
-        args.push(millis(window.length));
-        args.push(window.limit.unwrap_or(0).to_string());
+        let length = millis(window.length);
+        match window.shape {
+            Shape::Sliding => {
+                pipeline
+                    .cmd("ZREMRANGEBYSCORE")
+                    .arg(&window.key)
+                    .arg("-inf")
+                    .arg(now - length)
+                    .ignore()
+                    .cmd("ZADD")
+                    .arg(&window.key)
+                    .arg(now)
+                    .arg(member)
+                    .ignore()
+                    .cmd("PEXPIRE")
+                    .arg(&window.key)
+                    .arg(length)
+                    .ignore();
+            }
+            Shape::Bucketed => {
+                let bucket = bucket_keys(window, now).swap_remove(0);
+                pipeline
+                    .cmd("INCR")
+                    .arg(&bucket)
+                    .ignore()
+                    .cmd("PEXPIRE")
+                    .arg(&bucket)
+                    .arg(length + millis(BUCKET))
+                    .ignore();
+            }
+        }
     }
-    let (index, retry_after_ms): (i64, i64) = cache
-        .run_script(&ADMIT_SCRIPT, &keys, &args, REDIS_TIMEOUT)
-        .await?;
-    if index <= 0 {
+    cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
+}
+
+/// Records the event `member` in every limit's window if each has room, otherwise records nothing.
+/// `member` must be unique per event.
+pub async fn admit(
+    cache: &Cache,
+    limits: &[Limit],
+    member: &str,
+) -> UtilResult<Result<(), Refusal>> {
+    if limits.is_empty() {
         return Ok(Ok(()));
     }
-    let retry_after_ms = u64::try_from(retry_after_ms).unwrap_or(0);
+    let now = now_ms();
+    let mut transaction = redis::pipe();
+    transaction.atomic();
+    for limit in limits {
+        let length = millis(limit.length);
+        // The entry at this rank from the newest is the one whose expiry makes room for this event.
+        let freeing_rank = -i64::try_from(limit.max).unwrap_or(i64::MAX - 1) - 1;
+        transaction
+            .cmd("ZREMRANGEBYSCORE")
+            .arg(&limit.key)
+            .arg("-inf")
+            .arg(now - length)
+            .ignore()
+            .cmd("ZADD")
+            .arg(&limit.key)
+            .arg(now)
+            .arg(member)
+            .ignore()
+            .cmd("ZCARD")
+            .arg(&limit.key)
+            .cmd("ZRANGE")
+            .arg(&limit.key)
+            .arg(freeing_rank)
+            .arg(freeing_rank)
+            .arg("WITHSCORES")
+            .cmd("PEXPIRE")
+            .arg(&limit.key)
+            .arg(length)
+            .ignore();
+    }
+    let replies: Vec<Value> = cache.run_pipeline(&transaction, REDIS_TIMEOUT).await?;
+    if replies.len() != limits.len() * 2 {
+        return Err(UtilError::new(
+            UtilErrorType::Unavailable,
+            "Unexpected reply from Redis to an admission".to_string(),
+            None,
+        ));
+    }
+    let mut replies = replies.into_iter();
+    let mut wait_ms: Option<i64> = None;
+    for limit in limits {
+        let (Some(held), Some(freeing)) = (replies.next(), replies.next()) else {
+            unreachable!("the reply length was checked");
+        };
+        if parse::<u64>(held)? > limit.max {
+            let freed_at = parse::<Vec<(String, f64)>>(freeing)?
+                .first()
+                .map_or(now, |(_, score)| *score as i64)
+                + millis(limit.length);
+            wait_ms = Some(wait_ms.unwrap_or(0).max(freed_at - now));
+        }
+    }
+    let Some(wait_ms) = wait_ms else {
+        return Ok(Ok(()));
+    };
+    let keys: Vec<String> = limits.iter().map(|limit| limit.key.clone()).collect();
+    if let Err(error) = remove(cache, &keys, member).await {
+        warn!("Cannot take a refused event back out of its windows: {error}");
+    }
+    let wait_ms = u64::try_from(wait_ms).unwrap_or(0);
     Ok(Err(Refusal {
-        retry_after: Duration::from_secs(retry_after_ms.div_ceil(1000).max(1)),
+        retry_after: Duration::from_secs(wait_ms.div_ceil(1000).max(1)),
     }))
 }
 
-/// Takes the event `member` back out of the windows at `keys`.
+/// Takes the event `member` back out of the sliding windows at `keys`.
 pub async fn remove(cache: &Cache, keys: &[String], member: &str) -> UtilResult<()> {
     if keys.is_empty() {
         return Ok(());
     }
-    cache
-        .run_script::<i64>(&REMOVE_SCRIPT, keys, &[member.to_string()], REDIS_TIMEOUT)
-        .await?;
-    Ok(())
+    let mut pipeline = redis::pipe();
+    for key in keys {
+        pipeline.cmd("ZREM").arg(key).arg(member).ignore();
+    }
+    cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
 }
 
 /// Sets a flag at `key` that expires after `lifetime`.
 pub async fn set_flag(cache: &Cache, key: &str, lifetime: Duration) -> UtilResult<()> {
-    cache
-        .run_script::<redis::Value>(
-            &SET_FLAG_SCRIPT,
-            &[key.to_string()],
-            &[millis(lifetime)],
-            REDIS_TIMEOUT,
-        )
-        .await?;
-    Ok(())
-}
-
-/// Clears the flag at `key`, returning whether it was set.
-pub async fn take_flag(cache: &Cache, key: &str) -> UtilResult<bool> {
-    let taken: i64 = cache
-        .run_script(&TAKE_FLAG_SCRIPT, &[key.to_string()], &[], REDIS_TIMEOUT)
-        .await?;
-    Ok(taken == 1)
+    let mut pipeline = redis::pipe();
+    pipeline
+        .cmd("SET")
+        .arg(key)
+        .arg(1)
+        .arg("PX")
+        .arg(millis(lifetime))
+        .ignore();
+    cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
 }
 
 #[cfg(test)]
@@ -200,62 +306,69 @@ mod tests {
         panic!("REDIS_URL is set but Redis cannot be reached");
     }
 
+    fn sliding(key: &str) -> Window {
+        Window {
+            key: key.to_string(),
+            length: Duration::from_secs(60),
+            shape: Shape::Sliding,
+        }
+    }
+
     #[tokio::test]
     async fn an_unreachable_redis_is_reported_rather_than_counted_as_zero() {
         let cache = Cache::new("redis://127.0.0.1:1").expect("cache");
-        let window = Window {
+        assert!(count(&cache, &[sliding("key")]).await.is_err());
+        let limit = Limit {
             key: "key".to_string(),
             length: Duration::from_secs(60),
-            limit: Some(1),
+            max: 1,
         };
-        let result = count(&cache, std::slice::from_ref(&window)).await;
-        assert!(result.is_err());
-        let result = admit(&cache, std::slice::from_ref(&window), "member").await;
-        assert!(result.is_err());
+        assert!(admit(&cache, &[limit], "member").await.is_err());
     }
 
     /// Needs `REDIS_URL`; passes vacuously without it.
     #[tokio::test]
-    async fn a_window_admits_up_to_its_limit_and_then_says_when_it_frees() {
+    async fn a_limit_admits_up_to_its_max_and_then_says_when_it_frees() {
         let Some(cache) = connected_cache().await else {
             return;
         };
         let key = format!("redis-windows-test:{}", Uuid::new_v4());
-        let window = Window {
+        let limit = Limit {
             key: key.clone(),
             length: Duration::from_secs(60),
-            limit: Some(2),
+            max: 2,
         };
         for member in ["a", "b"] {
             assert_eq!(
-                admit(&cache, std::slice::from_ref(&window), member)
+                admit(&cache, std::slice::from_ref(&limit), member)
                     .await
                     .unwrap(),
                 Ok(())
             );
         }
-        let refusal = admit(&cache, std::slice::from_ref(&window), "c")
+        let refusal = admit(&cache, std::slice::from_ref(&limit), "c")
             .await
             .unwrap()
             .expect_err("the window is full");
+        assert!(refusal.retry_after > Duration::from_secs(55));
         assert!(refusal.retry_after <= Duration::from_secs(60));
-        assert_eq!(
-            count(&cache, std::slice::from_ref(&window)).await.unwrap(),
-            vec![2]
-        );
+        assert_eq!(count(&cache, &[sliding(&key)]).await.unwrap(), vec![2]);
         remove(&cache, std::slice::from_ref(&key), "a")
             .await
             .unwrap();
-        assert_eq!(
-            count(&cache, std::slice::from_ref(&window)).await.unwrap(),
-            vec![1]
-        );
-        assert!(!take_flag(&cache, &format!("{key}:flag")).await.unwrap());
-        set_flag(&cache, &format!("{key}:flag"), Duration::from_secs(60))
+        assert_eq!(count(&cache, &[sliding(&key)]).await.unwrap(), vec![1]);
+        let flag = format!("{key}:flag");
+        let take_flag = || async {
+            count_and_take_flag(&cache, &[sliding(&key)], Some(&flag))
+                .await
+                .unwrap()
+        };
+        assert_eq!(take_flag().await, (vec![1], false));
+        set_flag(&cache, &flag, Duration::from_secs(60))
             .await
             .unwrap();
-        assert!(take_flag(&cache, &format!("{key}:flag")).await.unwrap());
-        assert!(!take_flag(&cache, &format!("{key}:flag")).await.unwrap());
+        assert_eq!(take_flag().await, (vec![1], true));
+        assert_eq!(take_flag().await, (vec![1], false));
         cache.invalidate(&key).await;
     }
 
@@ -266,26 +379,84 @@ mod tests {
             return;
         };
         let prefix = format!("redis-windows-test:{}", Uuid::new_v4());
-        let windows = [
-            Window {
+        let limits = [
+            Limit {
                 key: format!("{prefix}:short"),
                 length: Duration::from_secs(2),
-                limit: Some(1),
+                max: 1,
             },
-            Window {
+            Limit {
                 key: format!("{prefix}:long"),
                 length: Duration::from_secs(600),
-                limit: Some(1),
+                max: 1,
             },
         ];
-        assert_eq!(admit(&cache, &windows, "a").await.unwrap(), Ok(()));
-        let refusal = admit(&cache, &windows, "b")
+        assert_eq!(admit(&cache, &limits, "a").await.unwrap(), Ok(()));
+        let refusal = admit(&cache, &limits, "b")
             .await
             .unwrap()
             .expect_err("both windows are full");
         assert!(refusal.retry_after > Duration::from_secs(500));
-        for window in &windows {
-            cache.invalidate(&window.key).await;
+        for limit in &limits {
+            cache.invalidate(&limit.key).await;
         }
+    }
+
+    /// Needs `REDIS_URL`; passes vacuously without it.
+    #[tokio::test]
+    async fn concurrent_admissions_never_exceed_the_max() {
+        let Some(cache) = connected_cache().await else {
+            return;
+        };
+        let limit = Limit {
+            key: format!("redis-windows-test:{}", Uuid::new_v4()),
+            length: Duration::from_secs(60),
+            max: 5,
+        };
+        let admissions = futures_util::future::join_all((0..40).map(|i| {
+            let cache = cache.clone();
+            let limit = limit.clone();
+            async move {
+                admit(&cache, std::slice::from_ref(&limit), &i.to_string())
+                    .await
+                    .unwrap()
+            }
+        }))
+        .await;
+        let admitted = admissions
+            .iter()
+            .filter(|admission| admission.is_ok())
+            .count();
+        assert!((1..=5).contains(&admitted), "admitted {admitted}");
+        assert_eq!(
+            count(&cache, &[sliding(&limit.key)]).await.unwrap(),
+            vec![u64::try_from(admitted).unwrap()]
+        );
+        cache.invalidate(&limit.key).await;
+    }
+
+    /// Needs `REDIS_URL`; passes vacuously without it.
+    #[tokio::test]
+    async fn a_bucketed_window_counts_every_recorded_event() {
+        let Some(cache) = connected_cache().await else {
+            return;
+        };
+        let window = Window {
+            key: format!("redis-windows-test:{}", Uuid::new_v4()),
+            length: Duration::from_secs(60),
+            shape: Shape::Bucketed,
+        };
+        for _ in 0..3 {
+            record(&cache, std::slice::from_ref(&window), "same", &[])
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            count(&cache, std::slice::from_ref(&window)).await.unwrap(),
+            vec![3]
+        );
+        cache
+            .invalidate_matching(&format!("{}:*", window.key))
+            .await;
     }
 }

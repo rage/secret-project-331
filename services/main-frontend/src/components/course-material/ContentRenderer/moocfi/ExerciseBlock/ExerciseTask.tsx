@@ -9,10 +9,7 @@ import type { CourseMaterialExerciseTask } from "@/generated/course-material-api
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { baseTheme, headingFont } from "@/shared-module/common/styles"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import type {
-  IframeConnectionState,
-  MessageChannelIFrameHandle,
-} from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
+import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import type { ExerciseIframeState } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import type { Block } from "@/types/courseMaterialBlock"
 import type { AnswerProofSolver } from "@/utils/course-material/answerProof"
@@ -20,7 +17,7 @@ import type { PasteOutcome } from "@/utils/course-material/exercisePaste"
 import type { CapturedExerciseTaskAnswer } from "@/utils/course-material/exerciseTaskAnswer"
 
 import ContentRenderer from "../.."
-import ExerciseTaskIframe from "./ExerciseTaskIframe"
+import ExerciseTaskIframe, { type ExerciseTaskIframeHandle } from "./ExerciseTaskIframe"
 
 /** Imperative API of `ExerciseTask`, passed through its `ref` prop. */
 export interface ExerciseTaskHandle {
@@ -29,6 +26,8 @@ export interface ExerciseTaskHandle {
    * when the iframe supports it, else the iframe, its reload button or the task itself.
    */
   focusFirstInvalid: () => void
+  /** See `ExerciseTaskIframeHandle.prepareAnswer`; rejects when the task shows no iframe. */
+  prepareAnswer: () => Promise<CapturedExerciseTaskAnswer | null>
 }
 
 interface ExerciseTaskProps {
@@ -105,7 +104,7 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
   )
 
   const containerRef = useRef<HTMLDivElement>(null)
-  const iframeRef = useRef<MessageChannelIFrameHandle>(null)
+  const iframeRef = useRef<ExerciseTaskIframeHandle>(null)
   useImperativeHandle(
     ref,
     () => ({
@@ -118,8 +117,11 @@ const ExerciseTask: React.FC<React.PropsWithChildren<ExerciseTaskProps>> = ({
           containerRef.current?.focus({ preventScroll: true })
         }
       },
+      prepareAnswer: () =>
+        iframeRef.current?.prepareAnswer() ??
+        Promise.reject(new Error(t("exercise-answer-not-prepared"))),
     }),
-    [],
+    [t],
   )
 
   if (!postThisStateToIFrame) {

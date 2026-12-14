@@ -495,6 +495,16 @@ impl ControllerError {
             ..self
         }
     }
+
+    /// A 429 telling the client to retry after `retry_after`, sent as `Retry-After`.
+    #[track_caller]
+    pub fn too_many_requests(retry_after: std::time::Duration, message: impl Into<String>) -> Self {
+        Self::new(
+            ControllerErrorType::TooManyRequests(Some(retry_after)),
+            message.into(),
+            None,
+        )
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]

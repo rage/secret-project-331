@@ -189,6 +189,17 @@
             "name": "submission_cost"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "prepares_answers",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercise_service_info",
+            "name": "prepares_answers"
+          }
+        }
       }
     ],
     "parameters": {
@@ -213,6 +224,7 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },

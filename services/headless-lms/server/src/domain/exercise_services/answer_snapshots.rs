@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use crate::domain::answer_proof::{AnswerProofs, VerifiedProof};
+use crate::domain::answer_proof::{AnswerOutcome, ProofGate, ProofTarget, VerifiedProof};
 use crate::domain::authorization::{AuthorizationToken, authorize_access_to_course_exercise};
 use crate::domain::exercise_services::{answer_uploads, submission_sharing};
 use crate::prelude::*;
@@ -226,27 +226,22 @@ pub async fn verify_slide_answer(
     Ok(answer)
 }
 
-/// Checks the snapshot's proof of work before its transaction; see [`AnswerProofs::verify`].
+/// Checks the snapshot's proof of work before its transaction; see [`ProofGate::verify`].
 async fn verify_proof(
     conn: &mut PgConnection,
     owner: SnapshotOwner,
     answer: &VerifiedSlideAnswer,
-    proofs: &AnswerProofs,
-    proof_header: Option<&str>,
+    gate: &ProofGate,
     kind: AnswerChallengeKind,
 ) -> Result<VerifiedProof, ControllerError> {
-    // Only course exercises are snapshotted, so never an exam's.
-    proofs
-        .verify(
-            conn,
-            owner.user_id,
-            owner.exercise_id,
-            false,
-            kind,
-            proof_header,
-            &answer.named_upload_ids(),
-        )
-        .await
+    let target = ProofTarget {
+        user_id: owner.user_id,
+        exercise_id: owner.exercise_id,
+        // Only course exercises are snapshotted.
+        is_exam: false,
+        kind,
+    };
+    gate.verify(conn, target, &answer.named_upload_ids()).await
 }
 
 /// Inserts the snapshot after locking and re-checking its uploads, and spends its proof.
@@ -283,25 +278,16 @@ async fn insert_snapshot(
 }
 
 /// Stores a backup, then trims the user's backups of the exercise to
-/// [`MAX_BACKUPS_PER_USER_AND_EXERCISE`]. `proof_header` must carry a solved backup challenge.
+/// [`MAX_BACKUPS_PER_USER_AND_EXERCISE`]. `gate` must carry a solved backup challenge.
 ///
 /// No deadline, try limit or chapter lock applies, because a snapshot is never graded.
 pub async fn store_backup(
     conn: &mut PgConnection,
     owner: SnapshotOwner,
     answer: VerifiedSlideAnswer,
-    proofs: &AnswerProofs,
-    proof_header: Option<&str>,
+    gate: &ProofGate,
 ) -> Result<ExerciseAnswerSnapshot, ControllerError> {
-    let proof = verify_proof(
-        conn,
-        owner,
-        &answer,
-        proofs,
-        proof_header,
-        AnswerChallengeKind::Backup,
-    )
-    .await?;
+    let proof = verify_proof(conn, owner, &answer, gate, AnswerChallengeKind::Backup).await?;
     let mut tx = conn.begin().await?;
     let snapshot = insert_snapshot(&mut tx, owner, answer, SnapshotPurpose::Backup, &proof).await?;
     models::exercise_answer_snapshots::delete_backups_beyond(
@@ -312,12 +298,12 @@ pub async fn store_backup(
     )
     .await?;
     tx.commit().await?;
-    proof.record(proofs).await;
+    proof.finish(conn, AnswerOutcome::Stored).await;
     Ok(snapshot)
 }
 
 /// Stores a paste and its share link in one transaction, so a failure leaves no paste without a
-/// link. `proof_header` must carry a solved answer challenge.
+/// link. `gate` must carry a solved answer challenge.
 ///
 /// Refused with 429: `paste_limit_reached` at [`MAX_PASTES_PER_USER_AND_EXERCISE`] live pastes of
 /// the exercise, `paste_rate_limited` past the per-exercise rate, `share_rate_limited` past the
@@ -326,18 +312,9 @@ pub async fn create_paste(
     conn: &mut PgConnection,
     owner: SnapshotOwner,
     answer: VerifiedSlideAnswer,
-    proofs: &AnswerProofs,
-    proof_header: Option<&str>,
+    gate: &ProofGate,
 ) -> Result<ExerciseSlideSubmissionShare, ControllerError> {
-    let proof = verify_proof(
-        conn,
-        owner,
-        &answer,
-        proofs,
-        proof_header,
-        AnswerChallengeKind::Answer,
-    )
-    .await?;
+    let proof = verify_proof(conn, owner, &answer, gate, AnswerChallengeKind::Answer).await?;
     let mut tx = conn.begin().await?;
     models::exercise_answer_snapshots::lock_pastes_of_user_and_exercise(
         &mut tx,
@@ -364,9 +341,9 @@ pub async fn create_paste(
     )
     .await?;
     if let Some(wait) = retry_after(&recent, now, PASTE_LIMITS) {
-        return Err(controller_err!(
-            TooManyRequests(Some(wait)),
-            "Too many pastes of this exercise; try again later.".to_string()
+        return Err(ControllerError::too_many_requests(
+            wait,
+            "Too many pastes of this exercise; try again later.",
         )
         .with_message_key(MessageKey::PasteRateLimited));
     }
@@ -380,7 +357,7 @@ pub async fn create_paste(
     )
     .await?;
     tx.commit().await?;
-    proof.record(proofs).await;
+    proof.finish(conn, AnswerOutcome::Stored).await;
     Ok(share)
 }
 

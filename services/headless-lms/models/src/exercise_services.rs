@@ -467,6 +467,7 @@ mod test {
                 private_spec_schema_endpoint_path: None,
                 answer_archive_endpoint_path: None,
                 submission_cost: None,
+                prepares_answers: false,
                 supports_native_client: true,
                 produces_file_answers: false,
                 declares_spec_files: false,

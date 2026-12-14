@@ -2,7 +2,7 @@
 
 use crate::{
     domain::{
-        answer_proof::{AnswerProofHeader, AnswerProofs},
+        answer_proof::{self, AnswerGate, AnswerProofs},
         authorization::{AuthorizationToken, authorize_access_to_course_exercise, skip_authorize},
         exercise_services::{answer_snapshots, submission_sharing},
         exercises::process_submission,
@@ -208,12 +208,14 @@ async fn get_answer_challenge(
     let mut conn = pool.acquire().await?;
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
+    let services = proofs.answered_services(&mut conn, exercise.id).await?;
+    drop(conn);
     let challenge = proofs
         .issue(
-            &mut conn,
             user.id,
             &exercise,
             exercise_services_api::AnswerChallengeKind::Answer,
+            &services,
         )
         .await?;
     token.authorized_ok(
@@ -364,8 +366,8 @@ Content-Type: application/json
             description = "Submission result",
             body = StudentExerciseSlideSubmissionResult
         ),
-        (status = 409, description = "The challenge was issued at a lower difficulty than submitting now takes (`answer_proof_stale`); fetch a new one and submit again", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "Among others: the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`), or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)", body = crate::domain::error::ApiErrorResponse)
+        (status = 409, description = answer_proof::stale_proof_409("submitting", "submit"), body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("Among others: {}, or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[allow(clippy::too_many_arguments)]
@@ -374,8 +376,7 @@ async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
     jwt_key: web::Data<JwtKey>,
-    proofs: web::Data<AnswerProofs>,
-    proof_header: AnswerProofHeader,
+    gate: AnswerGate,
     exercise_id: web::Path<Uuid>,
     payload: web::Json<StudentExerciseSlideSubmission>,
     user: AuthUser,
@@ -391,8 +392,7 @@ async fn post_submission(
         user.id,
         exercise,
         &submission,
-        &proofs,
-        proof_header.as_deref(),
+        &gate,
         jwt_key.into_inner(),
         file_store.as_ref(),
         app_conf.as_ref(),
@@ -676,19 +676,18 @@ the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
     request_body = StudentExerciseSlideSubmission,
     responses(
         (status = 200, description = "Link to the paste", body = AnswerShareLink),
-        (status = 409, description = "The challenge was issued at a lower difficulty than pasting now takes (`answer_proof_stale`); fetch a new one and paste again", body = crate::domain::error::ApiErrorResponse),
+        (status = 409, description = answer_proof::stale_proof_409("pasting", "paste"), body = crate::domain::error::ApiErrorResponse),
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The course material or the exercise's chapter is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
         (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_answer_paste(
     pool: web::Data<PgPool>,
-    proofs: web::Data<AnswerProofs>,
-    proof_header: AnswerProofHeader,
+    gate: AnswerGate,
     exercise_id: web::Path<Uuid>,
     payload: web::Json<StudentExerciseSlideSubmission>,
     user: AuthUser,
@@ -729,8 +728,7 @@ async fn post_answer_paste(
             exercise_id: exercise.id,
         },
         verified,
-        &proofs,
-        proof_header.as_deref(),
+        &gate,
     )
     .await?;
     token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))

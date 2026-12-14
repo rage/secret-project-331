@@ -1839,6 +1839,7 @@
   "exams-on-this-platform_one": "{{count}} on this platform",
   "exams-on-this-platform_other": "{{count}} on this platform",
   "exercise": "Exercise",
+  "exercise-answer-not-prepared": "Your answer could not be prepared for sending. Try again.",
   "exercise-answerable-when-chapter-opens": "You can answer this exercise when this chapter is open.",
   "exercise-deadline": "Exercise deadline: ",
   "exercise-deadline-short": "Deadline",

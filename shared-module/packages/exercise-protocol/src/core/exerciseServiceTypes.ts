@@ -67,6 +67,12 @@ export interface ExerciseServiceInfoApi {
    * 0.1–16.
    */
   submission_cost?: number
+  /**
+   * Whether the course material must send the iframe `PrepareAnswerMessage` right before
+   * submitting or pasting. An `answer-exercise` iframe may upload files only while preparing, so a
+   * service that uploads from the browser must declare this, or every upload is refused.
+   */
+  prepares_answers?: boolean
 }
 
 /** Request of `answer_archive_endpoint_path`. */

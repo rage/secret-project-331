@@ -7,7 +7,6 @@ import { Button } from "@/shared-module/components/components/Button"
 import { CopyButton } from "@/shared-module/components/components/CopyButton"
 import { Disclosure } from "@/shared-module/components/components/Disclosure"
 import { Infobox } from "@/shared-module/components/components/Infobox"
-import type { AnswerSaveStatus } from "@/util/sendBlocker"
 
 import { infoboxParagraphCss, stateHintCss } from "./AnswerBrowserExercise/styles"
 
@@ -48,32 +47,24 @@ const linkCss = css`
 `
 
 export interface PasteHelpProps {
-  /** Until the latest answer is stored, a paste would miss it. */
-  answerSaveStatus: AnswerSaveStatus
+  /** The exercise files did not load, so there is no answer to link to until they do. */
+  hasLoadFailed?: boolean
   pasteLink: PasteLinkControls
   /** False where a new link would not match what is on screen; an existing link stays removable. */
   canCreate?: boolean
 }
-
-const UNSAVED_REASON_KEYS = {
-  saving: "paste-saving-code",
-  unchanged: "paste-edit-or-test-code",
-  failed: "paste-save-failed",
-  "load-failed": "paste-load-failed",
-} as const satisfies Record<Exclude<AnswerSaveStatus, "saved">, string>
 
 /**
  * "Need help?" for an answer that did not pass: makes a link the student can share with course
  * staff, and removes it again.
  */
 const PasteHelp: React.FC<PasteHelpProps> = ({
-  answerSaveStatus,
+  hasLoadFailed = false,
   pasteLink: { link, isBusy, wasRemoved, failure, create, remove },
   canCreate = true,
 }) => {
   const { t } = useTranslation()
-  const isAnswerSaved = answerSaveStatus === "saved"
-  const unsavedReason = isAnswerSaved ? "" : t(UNSAVED_REASON_KEYS[answerSaveStatus])
+  const loadFailedReason = t("paste-load-failed")
   const showsCreate = canCreate && link === null
 
   return (
@@ -97,9 +88,9 @@ const PasteHelp: React.FC<PasteHelpProps> = ({
             size="medium"
             isLoading={isBusy}
             loadingLabel={t("paste-creating-link")}
-            disabledReason={isAnswerSaved ? undefined : unsavedReason}
+            disabledReason={hasLoadFailed ? loadFailedReason : undefined}
             onPress={() => {
-              if (isAnswerSaved) {
+              if (!hasLoadFailed) {
                 void create()
               }
             }}
@@ -107,7 +98,7 @@ const PasteHelp: React.FC<PasteHelpProps> = ({
             {t("paste-create-link")}
           </Button>
         )}
-        {!isAnswerSaved && showsCreate && <p className={stateHintCss}>{unsavedReason}</p>}
+        {hasLoadFailed && showsCreate && <p className={stateHintCss}>{loadFailedReason}</p>}
         {failure !== null && (
           // oxlint-disable-next-line i18next/no-literal-string -- tone name
           <Infobox tone="warning" announce className={linkRowCss}>

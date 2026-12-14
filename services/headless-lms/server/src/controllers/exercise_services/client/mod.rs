@@ -11,7 +11,9 @@ declares `supports_native_client` in its service info. The course/exercise queri
 capability, and submit rejects a task whose service lacks it.
 */
 use crate::controllers::helpers::file_uploading;
-use crate::domain::answer_proof::{AnswerProofHeader, AnswerProofs, HardLimit, UploadProof};
+use crate::domain::answer_proof::{
+    self, AnswerGate, AnswerProofs, GateLimit, HardLimit, UploadProof,
+};
 use crate::domain::exercise_services::token::UserFromOAuthToken;
 use crate::domain::models_requests::{self, JwtKey};
 use crate::prelude::*;
@@ -101,6 +103,12 @@ const SUBMIT_LIMIT: HardLimit = HardLimit {
     ],
 };
 
+struct SubmitLimit;
+
+impl GateLimit for SubmitLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&SUBMIT_LIMIT);
+}
+
 /// File uploads per user, each up to the upload size limit; a challenge stays usable for uploads
 /// until an answer spends it, so the proof alone does not bound them.
 const UPLOAD_LIMIT: HardLimit = HardLimit {
@@ -110,6 +118,12 @@ const UPLOAD_LIMIT: HardLimit = HardLimit {
         (Duration::from_secs(60 * 60), 400),
     ],
 };
+
+struct UploadLimit;
+
+impl GateLimit for UploadLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&UPLOAD_LIMIT);
+}
 
 /// The oldest client that solves answer challenges; older ones cannot store answers at all, so
 /// they get 426 whatever `EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION` says.

@@ -733,6 +733,11 @@ export type CourseMaterialExerciseTask = {
   id: string
   model_solution_spec?: unknown
   order_number: number
+  /**
+   * Whether the iframe must prepare its answer before it is submitted or pasted; see
+   * `ExerciseServiceInfoApi::prepares_answers`.
+   */
+  prepares_answers: boolean
   previous_submission?: ExerciseTaskSubmission | null
   previous_submission_grading?: ExerciseTaskGrading | null
   /**

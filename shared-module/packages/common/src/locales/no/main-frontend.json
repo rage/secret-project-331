@@ -1827,6 +1827,7 @@
   "exams-on-this-platform_one": "{{count}} på denne plattformen",
   "exams-on-this-platform_other": "{{count}} på denne plattformen",
   "exercise": "Oppgave",
+  "exercise-answer-not-prepared": "Svaret ditt kunne ikke klargjøres for sending. Prøv igjen.",
   "exercise-answerable-when-chapter-opens": "Du kan svare på denne oppgaven når kapittelet er åpent.",
   "exercise-deadline": "Innleveringsfrist for oppgave: ",
   "exercise-deadline-short": "Frist",

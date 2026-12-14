@@ -3,7 +3,7 @@ Handlers for HTTP requests to `/api/v0/files`.
 
 */
 use super::helpers::file_uploading;
-use crate::domain::answer_proof::{AnswerProofHeader, AnswerProofs, HardLimit, UploadProof};
+use crate::domain::answer_proof::{self, AnswerGate, GateLimit, HardLimit, UploadProof};
 use crate::domain::models_requests::{
     AnswerArchiveFile, AnswerArchiveFormat, AnswerArchiveRequest, DownloadClaim, JwtKey,
 };
@@ -399,15 +399,14 @@ An ordered list of `file_uploads` ids and stored URLs, in the order the parts we
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise task, or `?for=snapshot` for an exam exercise", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)", body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
         (status = 429, description = "The user has uploaded too many files recently (message_key `rate_limited`)", body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[allow(clippy::too_many_arguments)]
 async fn upload_answer_files(
     pool: web::Data<PgPool>,
-    proofs: web::Data<AnswerProofs>,
-    proof_header: AnswerProofHeader,
+    gate: AnswerGate<AnswerUploadLimit>,
     exercise_task_id: web::Path<Uuid>,
     query: web::Query<AnswerUploadQuery>,
     payload: Multipart,
@@ -443,10 +442,7 @@ async fn upload_answer_files(
         )
         .await?;
     }
-    let upload_proof = proofs
-        .verify_for_upload(&mut conn, user.id, exercise.id, proof_header.as_deref())
-        .await?;
-    proofs.enforce_limit(&ANSWER_UPLOAD_LIMIT, user.id).await?;
+    let upload_proof = gate.verify_upload(&mut conn, user.id, exercise.id).await?;
 
     let mut cleanup = file_uploading::UploadCleanup::new(file_store.clone());
     let stored = store_answer_uploads(
@@ -569,15 +565,20 @@ fn deserialize_flag<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result
 }
 
 /// Answer uploads per user; a challenge stays usable for uploads until an answer spends it, so the
-/// proof alone does not bound them. Sized for a browser editor that uploads the answer after every
-/// pause in typing.
+/// proof alone does not bound them. The course material uploads only when it submits or pastes.
 const ANSWER_UPLOAD_LIMIT: HardLimit = HardLimit {
     name: "answer-upload",
     windows: &[
-        (Duration::from_secs(60), 80),
-        (Duration::from_secs(60 * 60), 1500),
+        (Duration::from_secs(60), 20),
+        (Duration::from_secs(60 * 60), 300),
     ],
 };
+
+struct AnswerUploadLimit;
+
+impl GateLimit for AnswerUploadLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&ANSWER_UPLOAD_LIMIT);
+}
 
 /// Repacked answer downloads per user. Each holds one of the exercise service's few repacking
 /// slots for up to its timeout.
@@ -628,10 +629,9 @@ async fn redirect_answer_file(
             ));
         };
         if let Err(retry_after) = ANSWER_ARCHIVE_LIMITS.check_key(viewer.to_string()) {
-            return Err(ControllerError::new(
-                ControllerErrorType::TooManyRequests(Some(retry_after)),
-                "Too many repacked downloads, try again in a minute.".to_string(),
-                None,
+            return Err(ControllerError::too_many_requests(
+                retry_after,
+                "Too many repacked downloads, try again in a minute.",
             ));
         }
         let (url, request) = answer_archive_request(

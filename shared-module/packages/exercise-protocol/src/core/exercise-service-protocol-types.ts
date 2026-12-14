@@ -22,6 +22,7 @@ export type MessageFromIframe =
   | OpenDialogMessage
   | CreatePasteMessage
   | RemovePasteMessage
+  | AnswerPreparedMessage
 
 export interface CurrentStateMessage {
   message: "current-state"
@@ -122,9 +123,14 @@ export interface DownloadFileMessage {
  * Asks the parent to upload files on the exercise's behalf (plugins never store data themselves —
  * the host owns storage). The parent answers with an `UploadResultMessage` carrying the same
  * `requestId`; the exercise then names the returned ids in `CurrentStateMessage.files`. This mirrors
- * the `OpenDialogMessage`/`DialogResponseMessage` request/response pattern, so several uploads can
- * be in flight at once. Prefer the `ParentUploadClient` engine (`exercise-client`) or the `useFileUpload`
- * hook (`exercise-react`) over hand-rolling it.
+ * the `OpenDialogMessage`/`DialogResponseMessage` request/response pattern. Prefer the
+ * `ParentUploadClient` engine (`exercise-client`) or the `useFileUpload` hook (`exercise-react`)
+ * over hand-rolling it.
+ *
+ * From `answer-exercise` the parent accepts one of these messages, with any number of files, per
+ * `PrepareAnswerMessage` while it awaits the reply. Every other one, including a retry after a
+ * failed upload, gets `success: false` with an unlocalized reason meant for logs, not for students:
+ * every stored file costs storage and the student proof of work. Other views are not limited.
  *
  * Note: unrelated to `SpecRequest.upload_url`, which is a server-side upload URL used by the
  * spec-generator endpoints, not this client-side message flow.
@@ -180,10 +186,11 @@ export interface OpenDialogMessage {
  * Asks the parent for a link the student can share with course staff or other students, for help.
  * The parent answers with a `PasteResultMessage` carrying the same `requestId`.
  *
- * From `answer-exercise` the parent stores the answer this exercise and the slide's other tasks last
- * reported in `current-state`, whatever its shape and whether or not it is `valid`, as a paste: an
- * ungraded copy that uses no try and awards no points. From `view-submission` it shares the
- * submission on screen instead. Files the answer names must already be uploaded.
+ * From `answer-exercise` the parent stores the slide's answers, whatever their shape and whether or
+ * not they are `valid`, as a paste: an ungraded copy that uses no try and awards no points. Each is
+ * the one its task last reported in `current-state`, or, for a service that declares
+ * `prepares_answers`, the one it prepared: the parent sends `PrepareAnswerMessage` first. From
+ * `view-submission` it shares the submission on screen instead.
  *
  * Only an exercise whose state said `can_create_paste` may send it; the parent refuses it otherwise.
  */
@@ -205,6 +212,25 @@ export interface RemovePasteMessage {
   pasteId: string
 }
 
+/** The reply to a `PrepareAnswerMessage`, correlated by `requestId`. */
+export type AnswerPreparedMessage = {
+  message: "answer-prepared"
+  /** Matches the `requestId` of the `PrepareAnswerMessage` this responds to. */
+  requestId: string
+} & (
+  | {
+      success: true
+    }
+  | {
+      success: false
+      /**
+       * Why, already localized by the exercise; shown to the student as is. The exercise may also
+       * show it itself. On a slide of several tasks the parent shows only the first failure.
+       */
+      error: string
+    }
+)
+
 /**
  * from: Parent
  *
@@ -220,6 +246,7 @@ export type MessageToIframe =
   | PasteResultMessage
   | RemovePasteResultMessage
   | FocusFirstInvalidMessage
+  | PrepareAnswerMessage
 
 export interface SetLanguageMessage {
   message: "set-language"
@@ -314,6 +341,26 @@ export type RemovePasteResultMessage = {
  */
 export interface FocusFirstInvalidMessage {
   message: "focus-first-invalid"
+}
+
+/**
+ * Asks an `answer-exercise` view to make its answer ready to store, right before the parent submits
+ * or pastes it. Sent only when the service info declares `prepares_answers`, one at a time: the
+ * parent sends no other until this one is answered, failed or given up.
+ *
+ * While preparing, the exercise may send one `FileUploadMessage`; the parent accepts answer uploads
+ * only then. Before replying with `AnswerPreparedMessage` (same `requestId`), it posts a
+ * `current-state` with the prepared answer, unless its last one already is. The parent stores the
+ * last `current-state` it received before the reply, even if the student edits afterwards, and
+ * submits it only if it is `valid`; a paste stores it either way.
+ *
+ * The parent gives up after two minutes, and as soon as the iframe reloads; a reply after that is
+ * ignored, and files uploaded meanwhile are never named by an answer.
+ */
+export interface PrepareAnswerMessage {
+  message: "prepare-answer"
+  /** Correlation id the exercise echoes back in its `AnswerPreparedMessage`. */
+  requestId: string
 }
 
 /**

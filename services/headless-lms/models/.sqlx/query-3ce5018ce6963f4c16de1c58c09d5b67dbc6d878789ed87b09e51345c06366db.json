@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nINSERT INTO exercise_service_info(\n    exercise_service_id,\n    user_interface_iframe_path,\n    grade_endpoint_path,\n    public_spec_endpoint_path,\n    model_solution_spec_endpoint_path,\n    has_custom_view,\n    csv_export_definitions_endpoint_path,\n    csv_export_answers_endpoint_path,\n    supports_native_client,\n    produces_file_answers,\n    declares_spec_files,\n    repository_preparation_endpoint_path,\n    private_spec_schema_endpoint_path,\n    answer_archive_endpoint_path,\n    submission_cost\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)\nON CONFLICT(exercise_service_id) DO UPDATE\nSET user_interface_iframe_path = $2,\n  grade_endpoint_path = $3,\n  public_spec_endpoint_path = $4,\n  model_solution_spec_endpoint_path = $5,\n  has_custom_view = $6,\n  csv_export_definitions_endpoint_path = $7,\n  csv_export_answers_endpoint_path = $8,\n  supports_native_client = $9,\n  produces_file_answers = $10,\n  declares_spec_files = $11,\n  repository_preparation_endpoint_path = $12,\n  private_spec_schema_endpoint_path = $13,\n  answer_archive_endpoint_path = $14,\n  submission_cost = $15\nRETURNING *\n    ",
+  "query": "\nINSERT INTO exercise_service_info(\n    exercise_service_id,\n    user_interface_iframe_path,\n    grade_endpoint_path,\n    public_spec_endpoint_path,\n    model_solution_spec_endpoint_path,\n    has_custom_view,\n    csv_export_definitions_endpoint_path,\n    csv_export_answers_endpoint_path,\n    supports_native_client,\n    produces_file_answers,\n    declares_spec_files,\n    repository_preparation_endpoint_path,\n    private_spec_schema_endpoint_path,\n    answer_archive_endpoint_path,\n    submission_cost,\n    prepares_answers\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)\nON CONFLICT(exercise_service_id) DO UPDATE\nSET user_interface_iframe_path = $2,\n  grade_endpoint_path = $3,\n  public_spec_endpoint_path = $4,\n  model_solution_spec_endpoint_path = $5,\n  has_custom_view = $6,\n  csv_export_definitions_endpoint_path = $7,\n  csv_export_answers_endpoint_path = $8,\n  supports_native_client = $9,\n  produces_file_answers = $10,\n  declares_spec_files = $11,\n  repository_preparation_endpoint_path = $12,\n  private_spec_schema_endpoint_path = $13,\n  answer_archive_endpoint_path = $14,\n  submission_cost = $15,\n  prepares_answers = $16\nRETURNING *\n    ",
   "describe": {
     "columns": [
       {
@@ -189,6 +189,17 @@
             "name": "submission_cost"
           }
         }
+      },
+      {
+        "ordinal": 17,
+        "name": "prepares_answers",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercise_service_info",
+            "name": "prepares_answers"
+          }
+        }
       }
     ],
     "parameters": {
@@ -207,7 +218,8 @@
         "Text",
         "Text",
         "Text",
-        "Float8"
+        "Float8",
+        "Bool"
       ]
     },
     "nullable": [
@@ -227,8 +239,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "23c052a4c0ebdb8fdbbe6b3613384d1fe842a8720f9bf541f31fb70e3fd5b35f"
+  "hash": "3ce5018ce6963f4c16de1c58c09d5b67dbc6d878789ed87b09e51345c06366db"
 }

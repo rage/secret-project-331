@@ -32,6 +32,8 @@
 'credit_registration_error_code' = "crate::credit_registrations::CreditRegistrationErrorCode"
 'credit_registration_event_kind' = "crate::credit_registration_events::CreditRegistrationEventKind"
 'credit_registration_state' = "crate::credit_registrations::CreditRegistrationState"
+'credit_registration_student_facing_status' = "crate::library::credit_registration::student_facing_status::StudentFacingCreditRegistrationStatus"
+'credit_registration_student_facing_status[]' = "Vec<crate::library::credit_registration::student_facing_status::StudentFacingCreditRegistrationStatus>"
 'device_code_status' = "crate::oauth_device_codes::DeviceCodeStatus"
 'email_template_type' = "crate::email_templates::EmailTemplateType"
 'enrolment_check_group' = "crate::library::credit_registration::enrolment_check_schedule::EnrolmentCheckGroup"

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT n.id,\n  n.student_facing_statuses AS \"statuses: Vec<StudentFacingCreditRegistrationStatus>\",\n  n.course_id,\n  n.course_module_id,\n  t.language_code,\n  t.content\nFROM credit_registration_notices n\n  JOIN credit_registration_notice_translations t ON t.credit_registration_notice_id = n.id\n  AND t.deleted_at IS NULL\nWHERE n.deleted_at IS NULL\n  AND (\n    n.starts_at IS NULL\n    OR n.starts_at <= now()\n  )\n  AND (\n    n.ends_at IS NULL\n    OR n.ends_at > now()\n  )\nORDER BY n.created_at,\n  n.id,\n  t.language_code\n        ",
+  "query": "\nSELECT n.id,\n  n.student_facing_statuses,\n  n.course_id,\n  n.course_module_id,\n  t.language_code,\n  t.content\nFROM credit_registration_notices n\n  JOIN credit_registration_notice_translations t ON t.credit_registration_notice_id = n.id\n  AND t.deleted_at IS NULL\nWHERE n.deleted_at IS NULL\n  AND (\n    n.starts_at IS NULL\n    OR n.starts_at <= now()\n  )\n  AND (\n    n.ends_at IS NULL\n    OR n.ends_at > now()\n  )\nORDER BY n.created_at,\n  n.id,\n  t.language_code\n        ",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "statuses: Vec<StudentFacingCreditRegistrationStatus>",
+        "name": "student_facing_statuses",
         "type_info": {
           "Custom": {
             "name": "credit_registration_student_facing_status[]",
@@ -108,5 +108,5 @@
       false
     ]
   },
-  "hash": "f5c4725a3a139c71cc60a817bbe4d145a1d8dcae9dbfcd610712a4ca283ccbd1"
+  "hash": "d020ce751b666c901351b76220a24877792a5ebdd901d24f98371befee6f3046"
 }

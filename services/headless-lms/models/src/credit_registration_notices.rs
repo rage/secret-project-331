@@ -46,7 +46,7 @@ pub async fn get_active(conn: &mut PgConnection) -> ModelResult<Vec<CreditRegist
     let rows = sqlx::query!(
         r#"
 SELECT n.id,
-  n.student_facing_statuses AS "statuses: Vec<StudentFacingCreditRegistrationStatus>",
+  n.student_facing_statuses,
   n.course_id,
   n.course_module_id,
   t.language_code,
@@ -81,7 +81,7 @@ ORDER BY n.created_at,
             Some(notice) if notice.id == row.id => notice.translations.push(translation),
             _ => notices.push(CreditRegistrationNotice {
                 id: row.id,
-                student_facing_statuses: row.statuses,
+                student_facing_statuses: row.student_facing_statuses,
                 course_id: row.course_id,
                 course_module_id: row.course_module_id,
                 translations: vec![translation],

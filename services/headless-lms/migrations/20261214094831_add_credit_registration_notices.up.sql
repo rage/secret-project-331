@@ -50,8 +50,7 @@ CREATE TABLE credit_registration_notice_translations (
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   deleted_at TIMESTAMP WITH TIME ZONE
 );
-CREATE UNIQUE INDEX credit_registration_notice_translations_notice_language_uniqueness ON credit_registration_notice_translations (credit_registration_notice_id, language_code)
-WHERE deleted_at IS NULL;
+CREATE UNIQUE INDEX credit_registration_notice_translations_language_uniqueness ON credit_registration_notice_translations (credit_registration_notice_id, language_code, deleted_at) NULLS NOT DISTINCT;
 CREATE TRIGGER set_timestamp BEFORE
 UPDATE ON credit_registration_notice_translations FOR EACH ROW EXECUTE PROCEDURE trigger_set_timestamp();
 COMMENT ON TABLE credit_registration_notice_translations IS 'The text of a credit registration notice in one language. Students whose UI language has no translation see the English one, or else any one.';

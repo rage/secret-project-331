@@ -64,8 +64,16 @@ WHERE id = $1
         snapshot.credits,
         snapshot.selected_enrolment_realisation_name,
     )
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
+    if let Some(realisation_id) = &snapshot.selected_enrolment_realisation_id {
+        crate::sisu_tracked_realisations::record_registration_seen(
+            conn,
+            &snapshot.uh_course_code,
+            realisation_id,
+        )
+        .await?;
+    }
     Ok(())
 }
 

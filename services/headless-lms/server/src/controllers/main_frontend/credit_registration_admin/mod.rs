@@ -18,6 +18,7 @@ mod ledger;
 mod materialize;
 mod phases;
 mod reconciliation;
+mod sisu_catalog;
 mod student_numbers;
 
 use std::collections::HashMap;
@@ -88,7 +89,12 @@ use secrecy::ExposeSecret;
     courses::get_credit_registration_course_summary,
     student_numbers::list_verified_student_numbers_for_admin,
     student_numbers::admin_unlink_student_number,
-    materialize::admin_materialize_credit_registrations
+    materialize::admin_materialize_credit_registrations,
+    sisu_catalog::get_sisu_code_setup,
+    sisu_catalog::get_sisu_code_documents,
+    sisu_catalog::get_sisu_document,
+    sisu_catalog::admin_set_sisu_finding_reported,
+    sisu_catalog::get_sisu_catalog_system
 ), components(schemas(
     // Only a query parameter names it, and utoipa takes schemas from bodies alone.
     headless_lms_models::credit_registration_account_linking_emails::LinkingEmailListStatus
@@ -258,6 +264,7 @@ async fn build_linking_emails(
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     dashboard::_add_routes(cfg);
+    sisu_catalog::_add_routes(cfg);
     ledger::_add_routes(cfg);
     errors::_add_routes(cfg);
     phases::_add_routes(cfg);

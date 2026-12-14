@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE sisu_catalog_documents\nSET linked_ids = $3,\n  linked_ids_fetched_at = $4\nWHERE kind = $1\n  AND sisu_id = $2\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "sisu_document_kind",
+            "kind": {
+              "Enum": [
+                "course_unit",
+                "assessment_item",
+                "course_unit_realisation",
+                "open_university_product",
+                "person",
+                "organisation"
+              ]
+            }
+          }
+        },
+        "Text",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30466405f53eba25d222a0f9e20f0611925cd5f48d84175e16b0d86ead3b50cd"
+}

@@ -39,6 +39,7 @@ import {
   adminResumePhase,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
+  adminSetSisuFindingReported,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -225,6 +226,7 @@ import {
   getCourseProgressForUser,
   getCourseReferences,
   getCoursesForAuditing,
+  getCourseSisuSetupProblems,
   getCourseStructure,
   getCourseStudentChapterLockingStatuses,
   getCourseStudentsCertificates,
@@ -336,7 +338,11 @@ import {
   getResetPasswordTokenStatus,
   getRoles,
   getSharedSubmissionInfo,
+  getSisuCatalogSystem,
+  getSisuCodeDocuments,
+  getSisuCodeSetup,
   getSisuCourseLlmDescriptions,
+  getSisuDocument,
   getStatusCronjobs,
   getStatusDeployments,
   getStatusEvents,
@@ -536,6 +542,8 @@ import type {
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
+  AdminSetSisuFindingReportedData,
+  AdminSetSisuFindingReportedResponse,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -873,6 +881,8 @@ import type {
   GetCourseResponse,
   GetCoursesForAuditingData,
   GetCoursesForAuditingResponse,
+  GetCourseSisuSetupProblemsData,
+  GetCourseSisuSetupProblemsResponse,
   GetCourseStructureData,
   GetCourseStructureResponse,
   GetCourseStudentChapterLockingStatusesData,
@@ -1092,8 +1102,16 @@ import type {
   GetSharedSubmissionInfoData,
   GetSharedSubmissionInfoError,
   GetSharedSubmissionInfoResponse,
+  GetSisuCatalogSystemData,
+  GetSisuCatalogSystemResponse,
+  GetSisuCodeDocumentsData,
+  GetSisuCodeDocumentsResponse,
+  GetSisuCodeSetupData,
+  GetSisuCodeSetupResponse,
   GetSisuCourseLlmDescriptionsData,
   GetSisuCourseLlmDescriptionsResponse,
+  GetSisuDocumentData,
+  GetSisuDocumentResponse,
   GetStatusCronjobsData,
   GetStatusCronjobsResponse,
   GetStatusDeploymentsData,
@@ -2777,6 +2795,34 @@ export const retryFailedCreditRegistrationsForCourseMutation = (
   }
   return mutationOptions
 }
+
+export const getCourseSisuSetupProblemsQueryKey = (
+  options: Options<GetCourseSisuSetupProblemsData>,
+) => createQueryKey("getCourseSisuSetupProblems", options)
+
+/**
+ * GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
+ * The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
+ * without one are left out.
+ */
+export const getCourseSisuSetupProblemsOptions = (
+  options: Options<GetCourseSisuSetupProblemsData>,
+) =>
+  queryOptions<
+    GetCourseSisuSetupProblemsResponse,
+    DefaultError,
+    GetCourseSisuSetupProblemsResponse,
+    ReturnType<typeof getCourseSisuSetupProblemsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCourseSisuSetupProblems({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCourseSisuSetupProblemsQueryKey(options),
+  })
 
 export const getCourseCreditRegistrationSummaryQueryKey = (
   options: Options<GetCourseCreditRegistrationSummaryData>,
@@ -8826,6 +8872,129 @@ export const adminTransitionCreditRegistrationMutation = (
   }
   return mutationOptions
 }
+
+export const getSisuCodeSetupQueryKey = (options: Options<GetSisuCodeSetupData>) =>
+  createQueryKey("getSisuCodeSetup", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}` - One course
+ * code's Sisu setup: the last check, its open findings, tracked realisations and stored versions.
+ */
+export const getSisuCodeSetupOptions = (options: Options<GetSisuCodeSetupData>) =>
+  queryOptions<
+    GetSisuCodeSetupResponse,
+    DefaultError,
+    GetSisuCodeSetupResponse,
+    ReturnType<typeof getSisuCodeSetupQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCodeSetup({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCodeSetupQueryKey(options),
+  })
+
+export const getSisuCodeDocumentsQueryKey = (options: Options<GetSisuCodeDocumentsData>) =>
+  createQueryKey("getSisuCodeDocuments", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents` -
+ * Every stored Sisu document the code's last check used.
+ */
+export const getSisuCodeDocumentsOptions = (options: Options<GetSisuCodeDocumentsData>) =>
+  queryOptions<
+    GetSisuCodeDocumentsResponse,
+    DefaultError,
+    GetSisuCodeDocumentsResponse,
+    ReturnType<typeof getSisuCodeDocumentsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCodeDocuments({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCodeDocumentsQueryKey(options),
+  })
+
+export const getSisuDocumentQueryKey = (options: Options<GetSisuDocumentData>) =>
+  createQueryKey("getSisuDocument", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}` - One
+ * stored Sisu document.
+ */
+export const getSisuDocumentOptions = (options: Options<GetSisuDocumentData>) =>
+  queryOptions<
+    GetSisuDocumentResponse,
+    DefaultError,
+    GetSisuDocumentResponse,
+    ReturnType<typeof getSisuDocumentQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuDocument({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuDocumentQueryKey(options),
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -
+ * Marks a finding as reported to study services, or takes the mark off. A reported finding stays
+ * listed but stops counting toward the course configuration alert.
+ */
+export const adminSetSisuFindingReportedMutation = (
+  options?: Partial<Options<AdminSetSisuFindingReportedData>>,
+): UseMutationOptions<
+  AdminSetSisuFindingReportedResponse,
+  DefaultError,
+  Options<AdminSetSisuFindingReportedData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminSetSisuFindingReportedResponse,
+    DefaultError,
+    Options<AdminSetSisuFindingReportedData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminSetSisuFindingReported({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const getSisuCatalogSystemQueryKey = (options: Options<GetSisuCatalogSystemData>) =>
+  createQueryKey("getSisuCatalogSystem", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and
+ * caller, the daily cap, how the codes' last checks went, and how often each check fires.
+ */
+export const getSisuCatalogSystemOptions = (options: Options<GetSisuCatalogSystemData>) =>
+  queryOptions<
+    GetSisuCatalogSystemResponse,
+    DefaultError,
+    GetSisuCatalogSystemResponse,
+    ReturnType<typeof getSisuCatalogSystemQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCatalogSystem({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCatalogSystemQueryKey(options),
+  })
 
 export const listVerifiedStudentNumbersForAdminQueryKey = (
   options?: Options<ListVerifiedStudentNumbersForAdminData>,

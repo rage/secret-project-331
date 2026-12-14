@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT cm.id,\n  cm.ects_credits,\n  COUNT(cmc.id) > 0 AS \"has_recent_completions!\",\n  COALESCE(bool_or(cmc.grade IS NOT NULL), FALSE) AS \"has_numeric_grades!\",\n  COALESCE(\n    array_agg(DISTINCT cmc.completion_language) FILTER (WHERE cmc.completion_language IS NOT NULL),\n    '{}'\n  ) AS \"completion_languages!\"\nFROM course_modules cm\n  LEFT JOIN course_module_completions cmc ON cmc.course_module_id = cm.id\n  AND cmc.completion_date > now() - INTERVAL '365 days'\n  AND cmc.passed\n  AND cmc.deleted_at IS NULL\nWHERE UPPER(TRIM(cm.uh_course_code)) = $1\n  AND cm.deleted_at IS NULL\nGROUP BY cm.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "ects_credits",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "ects_credits"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_recent_completions!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "has_numeric_grades!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "completion_languages!",
+        "type_info": "VarcharArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "871f3b3b325309d6f6ef7a04afd317ea9dc1f8d2291e5e465d724004582d4fa6"
+}

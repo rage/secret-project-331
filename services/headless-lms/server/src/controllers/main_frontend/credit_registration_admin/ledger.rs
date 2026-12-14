@@ -32,6 +32,7 @@ use headless_lms_models::library::credit_registration::student_notifications::{
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
+use headless_lms_models::library::sisu_catalog::checks::SisuRowCause;
 use headless_lms_models::suotar_api_calls;
 use headless_lms_models::verified_student_numbers::{self, StudentNumberVerificationMethod};
 use std::collections::{HashMap, HashSet};
@@ -41,6 +42,7 @@ use crate::prelude::*;
 use headless_lms_utils::secret_string::expose_option;
 use secrecy::{ExposeSecret, SecretString};
 
+use super::errors::SisuRowFacts;
 use super::{
     AdminLinkingEmail, AdminManualLinkingEmailSend, attention_rules,
     authorize_credit_registration_admin, build_linking_emails, insert_admin_action_event,
@@ -123,6 +125,9 @@ pub struct AdminCreditRegistrationRow {
     /// edit.
     pub current_uh_course_code: Option<String>,
     pub selected_enrolment_id: Option<String>,
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
     pub grade_scale_id: Option<String>,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
@@ -257,6 +262,8 @@ pub struct AdminRegistrationAttention {
     pub reasons: Vec<AttentionReason>,
     pub standing: AttentionStanding,
     pub blocking_problem: Option<BlockingProblem>,
+    /// Set when the row is partly registered for too long.
+    pub sisu_cause: Option<SisuRowCause>,
     /// The dismissal in force, if any; a row whose reasons all fall under it is `dismissed`.
     pub dismissed_reasons: Option<Vec<AttentionReason>>,
     pub dismissed_at: Option<DateTime<Utc>>,
@@ -822,6 +829,7 @@ pub async fn get_credit_registration_for_admin(
             reasons: row.reasons.clone(),
             standing: row.standing,
             blocking_problem: row.blocking_problem.clone(),
+            sisu_cause: row.sisu_cause.clone(),
             dismissed_reasons: row.dismissed_reasons.clone(),
             dismissed_at: row.dismissed_at,
             dismissed_by_user_id: row.dismissed_by_user_id,
@@ -1255,6 +1263,7 @@ struct AttentionLookupRow {
     reasons: Vec<AttentionReason>,
     standing: AttentionStanding,
     blocking_problem: Option<BlockingProblem>,
+    sisu_cause: Option<SisuRowCause>,
     dismissed_reasons: Option<Vec<AttentionReason>>,
     dismissed_at: Option<DateTime<Utc>>,
     dismissed_by_user_id: Option<Uuid>,
@@ -1271,12 +1280,14 @@ impl AttentionLookup {
         only_ids: Option<&[Uuid]>,
     ) -> Result<Self, ControllerError> {
         let rules = attention_rules(conn, app_conf).await?;
-        let rows = credit_registrations::get_attention_items(conn, &rules, only_ids)
-            .await?
+        let rows = credit_registrations::get_attention_items(conn, &rules, only_ids).await?;
+        let sisu_facts = SisuRowFacts::load(conn, &rows).await?;
+        let rows = rows
             .into_iter()
             .map(|row| {
                 let standing = row.standing(&rules.blocking);
                 AttentionLookupRow {
+                    sisu_cause: sisu_facts.cause(&row),
                     id: row.id,
                     standing,
                     blocking_problem: (standing == AttentionStanding::ExplainedByProblem)
@@ -1423,6 +1434,8 @@ fn to_admin_row(
         uh_course_code: row.uh_course_code,
         current_uh_course_code: row.current_uh_course_code,
         selected_enrolment_id: row.selected_enrolment_id,
+        selected_enrolment_realisation_id: row.selected_enrolment_realisation_id,
+        selected_enrolment_kind: row.selected_enrolment_kind,
         grade_scale_id: row.grade_scale_id,
         grade_id: row.grade_id,
         credits: row.credits,

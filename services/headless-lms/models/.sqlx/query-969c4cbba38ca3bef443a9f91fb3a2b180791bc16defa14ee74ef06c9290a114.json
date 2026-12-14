@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE sisu_tracked_realisations\nSET last_listed_enrolment_count = 0,\n  last_listed_at = now()\nWHERE course_code = $1\n  AND NOT realisation_id = ANY($2)\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "969c4cbba38ca3bef443a9f91fb3a2b180791bc16defa14ee74ef06c9290a114"
+}

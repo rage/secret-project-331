@@ -38,6 +38,7 @@ const course = { id: "course-1", is_draft: false } as Course
 const moduleWith = (
   overrides: Partial<CourseModuleCompletionOverview>,
 ): CourseModuleCompletionOverview => ({
+  sisu_setup_problems: [],
   course_module_id: "module-1",
   name: null,
   order_number: 0,

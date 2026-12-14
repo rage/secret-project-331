@@ -15,7 +15,9 @@ use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_models::credit_registration_phase_state::{
     self, CreditRegistrationPhaseState, set_next_run_at,
 };
+use headless_lms_models::sisu_api_calls::PgSisuCallLog;
 use headless_lms_models::suotar_api_calls::PgSuotarCallAudit;
+use headless_lms_utils::services::sisu::kori::KoriClient;
 use headless_lms_utils::services::suotar::SuotarClient;
 use tokio_util::sync::CancellationToken;
 
@@ -52,6 +54,10 @@ pub async fn run(
         &app_configuration.suotar_configuration,
         Arc::new(PgSuotarCallAudit::new(db_pool.clone(), is_waiting_item)),
     );
+    let kori_client = KoriClient::new(
+        &app_configuration.base_url,
+        Arc::new(PgSisuCallLog::new(db_pool.clone())),
+    );
     let shutdown = CancellationToken::new();
     tokio::spawn(cancel_on_termination_signal(shutdown.clone()));
     let ctx = PhaseContext {
@@ -59,6 +65,7 @@ pub async fn run(
         ..PhaseContext::from_app(
             &db_pool,
             &suotar_client,
+            &kori_client,
             &app_configuration,
             Runner::Worker(process),
         )

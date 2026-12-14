@@ -36,6 +36,7 @@ export const CREDIT_REGISTRATION_PHASES = [
   "config-validation",
   "retention-sweep",
   "ledger-snapshot",
+  "sisu-catalog",
 ] as const
 
 export type CreditRegistrationPhase = (typeof CREDIT_REGISTRATION_PHASES)[number]

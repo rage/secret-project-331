@@ -45,6 +45,9 @@ pub enum CreditRegistrationAdminAction {
     ConfigureExternalCreditTarget,
     PauseExternalCreditTarget,
     ResumeExternalCreditTarget,
+    /// Marked a Sisu catalog finding as reported to study services.
+    MarkSisuFindingReported,
+    ClearSisuFindingReported,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]
@@ -63,6 +66,7 @@ pub enum CreditRegistrationAdminActionTarget {
     RosterSchedule,
     StudyRegistryStudentNumberConflict,
     ExternalCreditTarget,
+    SisuCatalogFinding,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]

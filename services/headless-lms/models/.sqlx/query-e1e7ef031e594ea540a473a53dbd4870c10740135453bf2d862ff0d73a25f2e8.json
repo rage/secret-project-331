@@ -77,7 +77,9 @@
                 "add_note",
                 "configure_external_credit_target",
                 "pause_external_credit_target",
-                "resume_external_credit_target"
+                "resume_external_credit_target",
+                "mark_sisu_finding_reported",
+                "clear_sisu_finding_reported"
               ]
             }
           }
@@ -105,7 +107,8 @@
                 "student_number_verification_token",
                 "roster_schedule",
                 "study_registry_student_number_conflict",
-                "external_credit_target"
+                "external_credit_target",
+                "sisu_catalog_finding"
               ]
             }
           }
@@ -395,7 +398,9 @@
                       "add_note",
                       "configure_external_credit_target",
                       "pause_external_credit_target",
-                      "resume_external_credit_target"
+                      "resume_external_credit_target",
+                      "mark_sisu_finding_reported",
+                      "clear_sisu_finding_reported"
                     ]
                   }
                 }
@@ -418,7 +423,8 @@
                 "student_number_verification_token",
                 "roster_schedule",
                 "study_registry_student_number_conflict",
-                "external_credit_target"
+                "external_credit_target",
+                "sisu_catalog_finding"
               ]
             }
           }

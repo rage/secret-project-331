@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE sisu_catalog_codes\nSET last_attempted_at = now()\nWHERE course_code = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f9c1eb90cdc2f8f4e56cdf9e4a4c7c2b6c086e86275c244a7910e520db698b1b"
+}

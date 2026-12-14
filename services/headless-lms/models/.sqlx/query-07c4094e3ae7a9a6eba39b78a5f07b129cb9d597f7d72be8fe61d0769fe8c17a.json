@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE sisu_catalog_codes\nSET last_outcome = $2,\n  checked_at = now(),\n  course_unit_group_id = $3,\n  group_resolved_at = COALESCE($4, group_resolved_at),\n  course_unit_ids = $5,\n  documents_fetched_last_check = $6,\n  documents_reused_last_check = $7,\n  course_unit_group_count = $8,\n  last_error = NULL,\n  consecutive_failures = 0,\n  retry_not_before = NULL,\n  check_requested_at = NULL\nWHERE course_code = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        {
+          "Custom": {
+            "name": "sisu_catalog_check_outcome",
+            "kind": {
+              "Enum": [
+                "checked",
+                "not_in_sisu",
+                "could_not_check"
+              ]
+            }
+          }
+        },
+        "Varchar",
+        "Timestamptz",
+        "TextArray",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07c4094e3ae7a9a6eba39b78a5f07b129cb9d597f7d72be8fe61d0769fe8c17a"
+}

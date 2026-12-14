@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH codes AS (\n  SELECT DISTINCT course_code\n  FROM sisu_catalog_findings\n  WHERE resolved_at IS NULL\n    AND reported_at IS NULL\n    AND check_id = ANY($1::sisu_catalog_check [])\n    AND deleted_at IS NULL\n)\nSELECT cm.id AS \"id!\"\nFROM course_modules cm\n  JOIN codes ON codes.course_code = UPPER(TRIM(cm.uh_course_code))\nWHERE cm.credit_registration_route = 'platform'\n  AND cm.deleted_at IS NULL\nUNION\nSELECT code.id AS \"id!\"\nFROM external_credit_target_codes code\n  JOIN external_credit_targets t ON t.id = code.external_credit_target_id\n  JOIN codes ON codes.course_code = UPPER(TRIM(code.uh_course_code))\nWHERE t.enabled_at IS NOT NULL\n  AND t.deleted_at IS NULL\n  AND code.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "sisu_catalog_check[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "sisu_catalog_check",
+                  "kind": {
+                    "Enum": [
+                      "open_university_method_not_automatic",
+                      "degree_method_not_automatic",
+                      "no_responsible_teacher",
+                      "course_unit_not_active",
+                      "assessment_item_not_active",
+                      "no_live_realisation",
+                      "tracked_realisation_ended",
+                      "product_on_other_version",
+                      "module_grade_scale_mismatch",
+                      "method_credits_mismatch",
+                      "open_university_method_without_product",
+                      "product_excludes_live_realisation",
+                      "product_validity_ends_soon",
+                      "course_unit_not_approved",
+                      "borrowed_assessment_item",
+                      "grade_scale_differs",
+                      "study_field_count",
+                      "no_responsible_organisation",
+                      "assessment_item_in_several_versions",
+                      "live_versions_differ",
+                      "realisation_on_old_version",
+                      "several_course_unit_groups",
+                      "realisation_coverage_gap",
+                      "no_continuous_enrolment",
+                      "enrolment_ends_early",
+                      "realisation_without_teacher",
+                      "realisation_shared",
+                      "cooperation_network",
+                      "study_group_required",
+                      "unexpected_realisation",
+                      "module_credits_outside_assessment_item",
+                      "attainment_language_not_allowed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6fca88a59c519136235d23a5bc95ab2cf37c1e84c2206de1cd776ffa9cc693fb"
+}

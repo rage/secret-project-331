@@ -1805,6 +1805,40 @@
         }
       }
     },
+    "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems": {
+      "get": {
+        "tags": ["course-credit-registrations"],
+        "summary": "GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -\nThe confirmed problems the Sisu catalog checks found with the course's module codes. Modules\nwithout one are left out.",
+        "operationId": "getCourseSisuSetupProblems",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "description": "Course id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problems per module",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModuleSisuSetupProblems"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/summary": {
       "get": {
         "tags": ["course-credit-registrations"],
@@ -10612,6 +10646,186 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}` - One course\ncode's Sisu setup: the last check, its open findings, tracked realisations and stored versions.",
+        "operationId": "getSisuCodeSetup",
+        "parameters": [
+          {
+            "name": "course_code",
+            "in": "path",
+            "description": "The course code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The code's Sisu setup",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisuCodeSetup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents` -\nEvery stored Sisu document the code's last check used.",
+        "operationId": "getSisuCodeDocuments",
+        "parameters": [
+          {
+            "name": "course_code",
+            "in": "path",
+            "description": "The course code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisuRawDocument"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}` - One\nstored Sisu document.",
+        "operationId": "getSisuDocument",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "What the document is",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SisuDocumentKind"
+            }
+          },
+          {
+            "name": "sisu_id",
+            "in": "path",
+            "description": "Sisu's id for it",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The stored document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisuRawDocument"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing stored under that id"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -\nMarks a finding as reported to study services, or takes the mark off. A reported finding stays\nlisted but stops counting toward the course configuration alert.",
+        "operationId": "adminSetSisuFindingReported",
+        "parameters": [
+          {
+            "name": "finding_id",
+            "in": "path",
+            "description": "The finding's id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetSisuFindingReportedPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisuCatalogFinding"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such finding"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and\ncaller, the daily cap, how the codes' last checks went, and how often each check fires.",
+        "operationId": "getSisuCatalogSystem",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "path",
+            "description": "How many Helsinki days of calls to return, today included. Default 30.",
+            "required": true,
+            "schema": {
+              "type": ["integer", "null"],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The checks' health",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SisuCatalogSystem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/student-numbers": {
       "get": {
         "tags": ["credit-registration-admin"],
@@ -19017,6 +19231,13 @@
           "selected_enrolment_id": {
             "type": ["string", "null"]
           },
+          "selected_enrolment_kind": {
+            "type": ["string", "null"],
+            "description": "`degree` or `openUniversity`."
+          },
+          "selected_enrolment_realisation_id": {
+            "type": ["string", "null"]
+          },
           "sisu_attainment_id": {
             "type": ["string", "null"]
           },
@@ -19746,6 +19967,17 @@
               "$ref": "#/components/schemas/CreditRegistrationAttentionReason"
             }
           },
+          "sisu_cause": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuRowCause",
+                "description": "Set when the row is partly registered for too long."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "standing": {
             "$ref": "#/components/schemas/AttentionStanding"
           }
@@ -19957,6 +20189,15 @@
           }
         }
       },
+      "AdminSetSisuFindingReportedPayload": {
+        "type": "object",
+        "required": ["is_reported"],
+        "properties": {
+          "is_reported": {
+            "type": "boolean"
+          }
+        }
+      },
       "AdminSuotarApiCall": {
         "type": "object",
         "required": ["id", "endpoint", "started_at", "succeeded", "worker_name"],
@@ -20134,6 +20375,11 @@
             "description": "The registry-held address the proof rests on, in full. `None` for an admin-established link."
           }
         }
+      },
+      "AffectedStudents": {
+        "type": "string",
+        "description": "Which students a finding holds up.",
+        "enum": ["all", "degree", "open_university"]
       },
       "AgentChangeset": {
         "type": "object",
@@ -20698,7 +20944,12 @@
       "BlockingProblemKind": {
         "type": "string",
         "description": "What kind of thing a [`BlockingProblem`] is, which decides what its `subject` names.",
-        "enum": ["processing_phase_stopped", "course_code_failing", "module_misconfigured"]
+        "enum": [
+          "processing_phase_stopped",
+          "course_code_failing",
+          "module_misconfigured",
+          "sisu_course_setup"
+        ]
       },
       "BreakerTarget": {
         "type": "string",
@@ -22355,6 +22606,26 @@
         "type": "string",
         "description": "What checking a row now brings forward.",
         "enum": ["attainment", "enrolment", "next_attempt"]
+      },
+      "CheckSpec": {
+        "type": "object",
+        "required": ["tier", "fixed_by", "affects"],
+        "properties": {
+          "affects": {
+            "$ref": "#/components/schemas/AffectedStudents"
+          },
+          "fixed_by": {
+            "$ref": "#/components/schemas/FixedBy"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/CheckTier"
+          }
+        }
+      },
+      "CheckTier": {
+        "type": "string",
+        "description": "Whether a check is backed by a documented failure reason seen in real data, or only worth\nwatching. Only confirmed findings reach Needs attention, alerts and teachers.",
+        "enum": ["confirmed", "informational"]
       },
       "CircuitBreakerStatus": {
         "type": "string",
@@ -25285,7 +25556,8 @@
           "certification_enabled",
           "has_registration_link",
           "has_completions",
-          "not_yet_registered_count"
+          "not_yet_registered_count",
+          "sisu_setup_problems"
         ],
         "properties": {
           "certification_enabled": {
@@ -25368,6 +25640,13 @@
             "type": ["integer", "null"],
             "format": "int32",
             "description": "By requirements, the points needed to pass; by an exam, to take the exam."
+          },
+          "sisu_setup_problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuSetupProblem"
+            },
+            "description": "Confirmed problems with the code's setup in Sisu, which study services fix."
           },
           "uh_course_code": {
             "type": ["string", "null"]
@@ -26017,7 +26296,9 @@
           "add_note",
           "configure_external_credit_target",
           "pause_external_credit_target",
-          "resume_external_credit_target"
+          "resume_external_credit_target",
+          "mark_sisu_finding_reported",
+          "clear_sisu_finding_reported"
         ]
       },
       "CreditRegistrationAdminActionRecord": {
@@ -26210,7 +26491,8 @@
           "student_number_verification_token",
           "roster_schedule",
           "study_registry_student_number_conflict",
-          "external_credit_target"
+          "external_credit_target",
+          "sisu_catalog_finding"
         ]
       },
       "CreditRegistrationAlert": {
@@ -26268,7 +26550,8 @@
           "confirmation_latency_regressed",
           "pipeline_paused_globally",
           "study_registry_student_number_conflicts",
-          "roster_course_code_failing"
+          "roster_course_code_failing",
+          "sisu_catalog_daily_cap_reached"
         ]
       },
       "CreditRegistrationAlertSeverity": {
@@ -26500,6 +26783,28 @@
               "$ref": "#/components/schemas/CreditRegistrationAttentionReason"
             },
             "description": "Every reason that picked this row."
+          },
+          "selected_enrolment_kind": {
+            "type": ["string", "null"],
+            "description": "`degree` or `openUniversity`."
+          },
+          "selected_enrolment_realisation_id": {
+            "type": ["string", "null"]
+          },
+          "sisu_cause": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuRowCause",
+                "description": "Set on rows partly registered for too long."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sisu_person_id": {
+            "type": ["string", "null"],
+            "description": "For the Sisu links. `None` until the row resolves a Sisu person."
           },
           "sisu_rejection_reasons": {
             "type": "array",
@@ -26753,7 +27058,8 @@
           "in_flight_count",
           "failed_count",
           "needs_attention_count",
-          "where_registrations_stand"
+          "where_registrations_stand",
+          "sisu_setup_problems"
         ],
         "properties": {
           "already_in_sisu_count": {
@@ -26868,6 +27174,13 @@
           "registration_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "sisu_setup_problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuSetupProblem"
+            },
+            "description": "Confirmed problems the Sisu catalog checks found with the code's setup."
           },
           "stored_config_check_message": {
             "type": ["string", "null"],
@@ -27747,7 +28060,7 @@
           "misconfigured_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Modules and mooc.fi codes whose current facts fail the check, which is the tab badge."
+            "description": "Modules and mooc.fi codes whose current facts fail the check or whose code has an\nunreported Sisu problem, which is the tab badge."
           }
         }
       },
@@ -27962,6 +28275,21 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "DegreeMethodSelection": {
+        "type": "object",
+        "description": "How Sisu chooses a method for a degree student on one version, shown as a fact rather than a\nfinding: it held on every version we sampled.",
+        "required": ["degree_method_count", "has_unambiguous_degree_method"],
+        "properties": {
+          "degree_method_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "has_unambiguous_degree_method": {
+            "type": "boolean",
+            "description": "Some degree method can be told apart from every other method by its items, so Sisu can\ncompose the attainment without the student's plan picking it."
           }
         }
       },
@@ -31049,6 +31377,11 @@
         ],
         "description": "A field's value, typed for display."
       },
+      "FixedBy": {
+        "type": "string",
+        "description": "Who can fix what a check finds.",
+        "enum": ["study_services", "course_module_settings"]
+      },
       "FlaggedAnswer": {
         "type": "object",
         "required": [
@@ -32972,6 +33305,23 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          }
+        }
+      },
+      "ModuleSisuSetupProblems": {
+        "type": "object",
+        "description": "One module's confirmed problems with its course code's setup in Sisu.",
+        "required": ["course_module_id", "problems"],
+        "properties": {
+          "course_module_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuSetupProblem"
             }
           }
         }
@@ -35749,6 +36099,13 @@
                   "description": "Suotar's `retryAfter` for a pending submission: resending earlier may duplicate it."
                 },
                 "selected_enrolment_id": {
+                  "type": ["string", "null"]
+                },
+                "selected_enrolment_kind": {
+                  "type": ["string", "null"],
+                  "description": "`degree` or `openUniversity`."
+                },
+                "selected_enrolment_realisation_id": {
                   "type": ["string", "null"]
                 },
                 "sisu_attainment_id": {
@@ -38572,6 +38929,332 @@
         "type": "string",
         "enum": ["same", "different", "none"]
       },
+      "SisuCaller": {
+        "type": "string",
+        "description": "What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.",
+        "enum": ["background", "course_descriptions", "chatbot"]
+      },
+      "SisuCatalogCheck": {
+        "type": "string",
+        "description": "One Sisu catalog check. Its rules are [`SisuCatalogCheck::spec`]; its wording is in the\nfrontend's translations, keyed by the snake_case name.",
+        "enum": [
+          "open_university_method_not_automatic",
+          "degree_method_not_automatic",
+          "no_responsible_teacher",
+          "course_unit_not_active",
+          "assessment_item_not_active",
+          "no_live_realisation",
+          "tracked_realisation_ended",
+          "product_on_other_version",
+          "module_grade_scale_mismatch",
+          "method_credits_mismatch",
+          "open_university_method_without_product",
+          "product_excludes_live_realisation",
+          "product_validity_ends_soon",
+          "course_unit_not_approved",
+          "borrowed_assessment_item",
+          "grade_scale_differs",
+          "study_field_count",
+          "no_responsible_organisation",
+          "assessment_item_in_several_versions",
+          "live_versions_differ",
+          "realisation_on_old_version",
+          "several_course_unit_groups",
+          "realisation_coverage_gap",
+          "no_continuous_enrolment",
+          "enrolment_ends_early",
+          "realisation_without_teacher",
+          "realisation_shared",
+          "cooperation_network",
+          "study_group_required",
+          "unexpected_realisation",
+          "module_credits_outside_assessment_item",
+          "attainment_language_not_allowed"
+        ]
+      },
+      "SisuCatalogCheckOutcome": {
+        "type": "string",
+        "enum": ["checked", "not_in_sisu", "could_not_check"]
+      },
+      "SisuCatalogCode": {
+        "type": "object",
+        "required": [
+          "course_code",
+          "course_unit_group_count",
+          "course_unit_ids",
+          "consecutive_failures",
+          "documents_fetched_last_check",
+          "documents_reused_last_check",
+          "is_busy"
+        ],
+        "properties": {
+          "check_requested_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "checked_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "consecutive_failures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "course_code": {
+            "type": "string"
+          },
+          "course_unit_group_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "course_unit_group_id": {
+            "type": ["string", "null"]
+          },
+          "course_unit_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "documents_fetched_last_check": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "documents_reused_last_check": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "group_resolved_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "is_busy": {
+            "type": "boolean",
+            "description": "Something is happening on the code: rows moving or needing attention, an open confirmed\nfinding, or a realisation in use. Such codes are checked daily."
+          },
+          "last_attempted_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "last_error": {
+            "type": ["string", "null"]
+          },
+          "last_outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuCatalogCheckOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_not_before": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
+      "SisuCatalogFinding": {
+        "type": "object",
+        "required": [
+          "id",
+          "course_code",
+          "check_id",
+          "subject_id",
+          "evidence",
+          "first_seen_at",
+          "last_seen_at"
+        ],
+        "properties": {
+          "check_id": {
+            "$ref": "#/components/schemas/SisuCatalogCheck"
+          },
+          "course_code": {
+            "type": "string"
+          },
+          "evidence": {},
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "reported_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "reported_by_user_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "resolved_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "subject_id": {
+            "type": "string"
+          }
+        }
+      },
+      "SisuCatalogSystem": {
+        "type": "object",
+        "description": "The Sisu catalog checks' own health.",
+        "required": [
+          "daily_calls",
+          "background_calls_today",
+          "daily_background_cap",
+          "is_disabled",
+          "checked_code_count",
+          "not_in_sisu_code_count",
+          "could_not_check_code_count",
+          "never_checked_code_count",
+          "documents_fetched",
+          "documents_reused",
+          "check_counts"
+        ],
+        "properties": {
+          "background_calls_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "check_counts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuCheckCounts"
+            }
+          },
+          "checked_code_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "could_not_check_code_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "daily_background_cap": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "daily_calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuDailyCalls"
+            }
+          },
+          "documents_fetched": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Over every code's last check."
+          },
+          "documents_reused": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_disabled": {
+            "type": "boolean",
+            "description": "`SISU_CALLS_DISABLED` is set."
+          },
+          "never_checked_code_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "not_in_sisu_code_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SisuCheckCounts": {
+        "type": "object",
+        "description": "How often one check has fired, for judging whether it matters.",
+        "required": ["check_id", "open_code_count", "ever_code_count"],
+        "properties": {
+          "check_id": {
+            "$ref": "#/components/schemas/SisuCatalogCheck"
+          },
+          "ever_code_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_code_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SisuCodeSetup": {
+        "type": "object",
+        "description": "One course code's Sisu setup, as the last check stored it.",
+        "required": ["course_code", "findings", "tracked_realisations", "versions"],
+        "properties": {
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuCatalogCode",
+                "description": "`None` when no module or mooc.fi code with this code has been checked yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "course_code": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuFindingView"
+            },
+            "description": "Open findings, confirmed and informational."
+          },
+          "next_check_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "tracked_realisations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackedRealisation"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuVersionSummary"
+            }
+          }
+        }
+      },
+      "SisuDailyCalls": {
+        "type": "object",
+        "description": "One caller's calls on one Helsinki day.",
+        "required": ["day", "caller", "call_count", "failed_count"],
+        "properties": {
+          "call_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "caller": {
+            "$ref": "#/components/schemas/SisuCaller"
+          },
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "failed_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "SisuDescriptionResponse": {
         "type": "object",
         "required": ["course_description", "audience", "modules"],
@@ -38590,6 +39273,52 @@
             "items": {
               "$ref": "#/components/schemas/Module"
             }
+          }
+        }
+      },
+      "SisuDocumentKind": {
+        "type": "string",
+        "enum": [
+          "course_unit",
+          "assessment_item",
+          "course_unit_realisation",
+          "open_university_product",
+          "person",
+          "organisation"
+        ]
+      },
+      "SisuFindingView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SisuCatalogFinding"
+          },
+          {
+            "type": "object",
+            "required": ["spec"],
+            "properties": {
+              "spec": {
+                "$ref": "#/components/schemas/CheckSpec"
+              }
+            }
+          }
+        ],
+        "description": "A finding with what its check means."
+      },
+      "SisuRawDocument": {
+        "type": "object",
+        "description": "A stored Sisu document, `None` in `document` when Sisu did not have it.",
+        "required": ["kind", "sisu_id", "fetched_at"],
+        "properties": {
+          "document": {},
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SisuDocumentKind"
+          },
+          "sisu_id": {
+            "type": "string"
           }
         }
       },
@@ -38777,6 +39506,111 @@
           }
         ],
         "description": "One thing Sisu objected to in an attainment we sent. The meanings are Sisu's validator\ndescriptions in its Ori API documentation."
+      },
+      "SisuRowCause": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Open confirmed findings on the row's code that affect students of the row's kind.",
+            "required": ["check_ids", "cause"],
+            "properties": {
+              "cause": {
+                "type": "string",
+                "enum": ["known_problem"]
+              },
+              "check_ids": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SisuCatalogCheck"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A degree row on a code whose current version has no degree method Sisu picks by itself:\nthe course unit waits for the student's study plan.",
+            "required": ["cause"],
+            "properties": {
+              "cause": {
+                "type": "string",
+                "enum": ["awaiting_study_plan"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["cause"],
+            "properties": {
+              "cause": {
+                "type": "string",
+                "enum": ["unknown"]
+              }
+            }
+          }
+        ],
+        "description": "Why a partly registered row may be stuck, as far as the stored catalog tells."
+      },
+      "SisuSetupProblem": {
+        "type": "object",
+        "description": "A confirmed Sisu setup problem as a teacher sees it: which check, never raw evidence or ids.",
+        "required": ["check_id", "spec", "is_reported"],
+        "properties": {
+          "check_id": {
+            "$ref": "#/components/schemas/SisuCatalogCheck"
+          },
+          "is_reported": {
+            "type": "boolean",
+            "description": "Someone has told study services about it."
+          },
+          "spec": {
+            "$ref": "#/components/schemas/CheckSpec"
+          }
+        }
+      },
+      "SisuVersionSummary": {
+        "type": "object",
+        "description": "One course unit version as the stored copy has it.",
+        "required": ["id"],
+        "properties": {
+          "code": {
+            "type": ["string", "null"]
+          },
+          "degree_method_selection": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DegreeMethodSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "document_state": {
+            "type": ["string", "null"],
+            "description": "Kori's `documentState`, e.g. `ACTIVE` or `DRAFT`."
+          },
+          "first_curriculum_period_id": {
+            "type": ["string", "null"],
+            "description": "For the staff link, which needs a curriculum period."
+          },
+          "group_id": {
+            "type": ["string", "null"]
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "validity_end": {
+            "type": ["string", "null"],
+            "description": "`YYYY-MM-DD`, exclusive; `None` is open-ended."
+          },
+          "validity_start": {
+            "type": ["string", "null"],
+            "description": "`YYYY-MM-DD`; `None` is open-ended."
+          }
+        }
       },
       "SplitLanguageVersionPreview": {
         "type": "object",
@@ -40205,6 +41039,68 @@
         "type": "string",
         "description": "Who answers a tool call, which decides what happens to a call that has no output yet.",
         "enum": ["function", "azure_ai_search", "client_tool"]
+      },
+      "TrackedRealisation": {
+        "type": "object",
+        "description": "A tracked realisation with how our registrations on it have gone.",
+        "required": [
+          "course_code",
+          "realisation_id",
+          "first_seen_at",
+          "last_seen_at",
+          "degree_row_count",
+          "open_university_row_count",
+          "registered_row_count",
+          "partial_overdue_row_count",
+          "refused_row_count"
+        ],
+        "properties": {
+          "course_code": {
+            "type": "string"
+          },
+          "degree_row_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "last_listed_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "last_listed_enrolment_count": {
+            "type": ["integer", "null"],
+            "format": "int32"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "open_university_row_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "partial_overdue_row_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows with only the assessment item attainment for longer than the admin threshold."
+          },
+          "realisation_id": {
+            "type": "string"
+          },
+          "refused_row_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows Sisu or Suotar refused for good, or that landed wrong."
+          },
+          "registered_row_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Rows with a full course unit attainment."
+          }
+        }
       },
       "UnlinkMyStudentNumberResult": {
         "type": "object",

@@ -1,7 +1,7 @@
 //! What one code's roster does to the modules and mooc.fi targets on it: waking linked students'
 //! registrations and claiming linking mails for everybody else.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use headless_lms_models::course_module_suotar_configurations::mark_listing_succeeded;
 use headless_lms_models::course_modules::course_code_match_key;
@@ -17,6 +17,7 @@ use headless_lms_models::library::credit_registration::enrolment_checks::{
     RosterEnrolee, wake_for_roster_listing,
 };
 use headless_lms_models::library::credit_registration::study_registry::RosterPerson;
+use headless_lms_models::sisu_tracked_realisations::{ListedRealisation, record_listing};
 use headless_lms_models::verified_student_numbers::{self, VerifiedStudentNumber};
 use headless_lms_utils::prelude::{DateTime, Utc};
 use headless_lms_utils::secret_string::expose_option;
@@ -87,7 +88,38 @@ pub(super) async fn reconcile_roster(
     for unit in &listing.units {
         mark_listing_succeeded(conn, unit.credit_unit_id, account_linking_since.is_some()).await?;
     }
+    record_listing(
+        conn,
+        listing.code.course_code.as_str(),
+        &listed_realisations(people),
+    )
+    .await?;
     Ok(mailed_count)
+}
+
+/// How many distinct people the roster lists on each realisation.
+fn listed_realisations(people: &[RosterPerson]) -> Vec<ListedRealisation> {
+    let mut people_by_realisation: BTreeMap<&str, HashSet<&str>> = BTreeMap::new();
+    for person in people {
+        if let Some(realisation_id) = person
+            .enrolment
+            .as_ref()
+            .and_then(|enrolment| enrolment.course_unit_realisation_id.as_deref())
+            .filter(|id| !id.trim().is_empty())
+        {
+            people_by_realisation
+                .entry(realisation_id)
+                .or_default()
+                .insert(person.person_id.expose_secret());
+        }
+    }
+    people_by_realisation
+        .into_iter()
+        .map(|(realisation_id, people)| ListedRealisation {
+            realisation_id: realisation_id.to_string(),
+            enrolment_count: i32::try_from(people.len()).unwrap_or(i32::MAX),
+        })
+        .collect()
 }
 
 /// A person enrolled on several realisations of the code is listed once per realisation; keeps the

@@ -24,10 +24,7 @@ use headless_lms_server::{
     domain::models_requests::JwtKey,
     setup_tracing,
 };
-use headless_lms_utils::{
-    file_store::local_file_store::LocalFileStore, services::sisu::SisuClient,
-    services::tmc::TmcClient,
-};
+use headless_lms_utils::{file_store::local_file_store::LocalFileStore, services::tmc::TmcClient};
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, migrate::MigrateDatabase};
 use tokio::sync::Mutex;
@@ -134,7 +131,6 @@ pub async fn test_config() -> ServerConfig {
         redis_url: runtime_config.redis_url.clone(),
         mock_suotar_redis_db_index: runtime_config.mock_suotar_redis_db_index,
         tmc_client: TmcClient::mock_for_test(),
-        sisu_client: SisuClient::mock_for_test(),
     }
     .build()
     .await

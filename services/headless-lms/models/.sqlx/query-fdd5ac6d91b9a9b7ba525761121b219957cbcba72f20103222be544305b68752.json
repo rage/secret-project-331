@@ -1,0 +1,176 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT id,\n  course_code,\n  check_id AS \"check_id: SisuCatalogCheck\",\n  subject_id,\n  evidence,\n  first_seen_at,\n  last_seen_at,\n  resolved_at,\n  reported_at,\n  reported_by_user_id\nFROM sisu_catalog_findings\nWHERE resolved_at IS NULL\n  AND (\n    $1::text [] IS NULL\n    OR course_code = ANY($1)\n  )\n  AND deleted_at IS NULL\nORDER BY course_code,\n  check_id,\n  subject_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "course_code"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "check_id: SisuCatalogCheck",
+        "type_info": {
+          "Custom": {
+            "name": "sisu_catalog_check",
+            "kind": {
+              "Enum": [
+                "open_university_method_not_automatic",
+                "degree_method_not_automatic",
+                "no_responsible_teacher",
+                "course_unit_not_active",
+                "assessment_item_not_active",
+                "no_live_realisation",
+                "tracked_realisation_ended",
+                "product_on_other_version",
+                "module_grade_scale_mismatch",
+                "method_credits_mismatch",
+                "open_university_method_without_product",
+                "product_excludes_live_realisation",
+                "product_validity_ends_soon",
+                "course_unit_not_approved",
+                "borrowed_assessment_item",
+                "grade_scale_differs",
+                "study_field_count",
+                "no_responsible_organisation",
+                "assessment_item_in_several_versions",
+                "live_versions_differ",
+                "realisation_on_old_version",
+                "several_course_unit_groups",
+                "realisation_coverage_gap",
+                "no_continuous_enrolment",
+                "enrolment_ends_early",
+                "realisation_without_teacher",
+                "realisation_shared",
+                "cooperation_network",
+                "study_group_required",
+                "unexpected_realisation",
+                "module_credits_outside_assessment_item",
+                "attainment_language_not_allowed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "check_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "subject_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "subject_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "evidence",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "evidence"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "first_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "first_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "resolved_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "resolved_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "reported_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "reported_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "reported_by_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "reported_by_user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "fdd5ac6d91b9a9b7ba525761121b219957cbcba72f20103222be544305b68752"
+}

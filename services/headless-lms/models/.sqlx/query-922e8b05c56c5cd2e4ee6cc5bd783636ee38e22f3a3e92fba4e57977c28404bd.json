@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM sisu_api_calls\nWHERE id IN (\n    SELECT id\n    FROM sisu_api_calls\n    WHERE started_at < $1\n    ORDER BY started_at\n    LIMIT $2\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "922e8b05c56c5cd2e4ee6cc5bd783636ee38e22f3a3e92fba4e57977c28404bd"
+}

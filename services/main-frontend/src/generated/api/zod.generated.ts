@@ -567,6 +567,10 @@ export const zAdminResumeCourseModulePayload = z.object({
   reason: z.string().nullish(),
 })
 
+export const zAdminSetSisuFindingReportedPayload = z.object({
+  is_reported: z.boolean(),
+})
+
 export const zAdminTransitionCreditRegistrationPayload = z.object({
   action: zAdminCreditRegistrationAction,
   reason: z.string(),
@@ -588,6 +592,11 @@ export const zAdminUnlinkStudentNumberResult = z.object({
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
 })
+
+/**
+ * Which students a finding holds up.
+ */
+export const zAffectedStudents = z.enum(["all", "degree", "open_university"])
 
 /**
  * A call as the review page lists it, without its operations and snapshots.
@@ -768,6 +777,7 @@ export const zBlockingProblemKind = z.enum([
   "processing_phase_stopped",
   "course_code_failing",
   "module_misconfigured",
+  "sisu_course_setup",
 ])
 
 /**
@@ -1123,6 +1133,12 @@ export const zChatbotConversationSuggestedMessage = z.object({
  * What checking a row now brings forward.
  */
 export const zCheckNowTarget = z.enum(["attainment", "enrolment", "next_attempt"])
+
+/**
+ * Whether a check is backed by a documented failure reason seen in real data, or only worth
+ * watching. Only confirmed findings reach Needs attention, alerts and teachers.
+ */
+export const zCheckTier = z.enum(["confirmed", "informational"])
 
 /**
  * Where one circuit breaker stands, as its worker last reported it.
@@ -2160,6 +2176,8 @@ export const zCreditRegistrationAdminAction = z.enum([
   "configure_external_credit_target",
   "pause_external_credit_target",
   "resume_external_credit_target",
+  "mark_sisu_finding_reported",
+  "clear_sisu_finding_reported",
 ])
 
 export const zCreditRegistrationAdminActionTarget = z.enum([
@@ -2172,6 +2190,7 @@ export const zCreditRegistrationAdminActionTarget = z.enum([
   "roster_schedule",
   "study_registry_student_number_conflict",
   "external_credit_target",
+  "sisu_catalog_finding",
 ])
 
 export const zCreditRegistrationAlertId = z.enum([
@@ -2192,6 +2211,7 @@ export const zCreditRegistrationAlertId = z.enum([
   "pipeline_paused_globally",
   "study_registry_student_number_conflicts",
   "roster_course_code_failing",
+  "sisu_catalog_daily_cap_reached",
 ])
 
 export const zCreditRegistrationAlertSeverity = z.enum(["info", "warning", "critical"])
@@ -2272,21 +2292,6 @@ export const zCreditRegistrationAttentionReason = z.enum([
 
 export const zAdminDismissAttentionResult = z.object({
   dismissed_reasons: z.array(zCreditRegistrationAttentionReason),
-})
-
-/**
- * The row's standing on the Needs attention queue.
- */
-export const zAdminRegistrationAttention = z.object({
-  blocking_problem: zBlockingProblem.nullish(),
-  dismissal_reason: z.string().nullish(),
-  dismissed_at: z.iso.datetime().nullish(),
-  dismissed_by_first_name: z.string().nullish(),
-  dismissed_by_last_name: z.string().nullish(),
-  dismissed_by_user_id: z.uuid().nullish(),
-  dismissed_reasons: z.array(zCreditRegistrationAttentionReason).nullish(),
-  reasons: z.array(zCreditRegistrationAttentionReason),
-  standing: zAttentionStanding,
 })
 
 /**
@@ -3038,6 +3043,15 @@ export const zCourseStudentsProgressStructure = z.object({
   chapter_unlock_rule: zChapterUnlockRule,
   chapters: z.array(zDatabaseChapter),
   chapters_open_by_points: z.boolean(),
+})
+
+/**
+ * How Sisu chooses a method for a degree student on one version, shown as a fact rather than a
+ * finding: it held on every version we sampled.
+ */
+export const zDegreeMethodSelection = z.object({
+  degree_method_count: z.int().gte(0),
+  has_unambiguous_degree_method: z.boolean(),
 })
 
 export const zDeploymentInfo = z.object({
@@ -3831,70 +3845,6 @@ export const zCourseAuditingData = z.object({
   updated_at: z.iso.datetime(),
 })
 
-/**
- * One module's completion and credit settings with the facts that tell whether they work.
- */
-export const zCourseModuleCompletionOverview = z.object({
-  certification_enabled: z.boolean(),
-  chapter_unlock_points_percentage: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  chapters_with_exercises: z.coerce
-    .bigint()
-    .min(BigInt("-9223372036854775808"), {
-      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
-    })
-    .max(BigInt("9223372036854775807"), {
-      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
-    }),
-  completion_method: zCompletionMethod,
-  course_code_allowed: z.boolean().nullish(),
-  course_module_id: z.uuid(),
-  credit_registration_pause_reason: z.string().nullish(),
-  credit_registration_paused_at: z.iso.datetime().nullish(),
-  credit_registration_route: zCreditRegistrationRoute,
-  ects_credits: z.number().nullish(),
-  exam_requirement: zExamRequirement,
-  exercises_attempted_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  has_completions: z.boolean(),
-  has_registration_link: z.boolean(),
-  name: z.string().nullish(),
-  not_yet_registered_count: z.coerce
-    .bigint()
-    .min(BigInt("-9223372036854775808"), {
-      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
-    })
-    .max(BigInt("9223372036854775807"), {
-      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
-    }),
-  order_number: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  per_chapter: zChapterRequirements.nullish(),
-  points_threshold: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullish(),
-  uh_course_code: z.string().nullish(),
-})
-
-/**
- * How students complete a course and get its credits, for the course Overview tab.
- */
-export const zCourseCompletionOverview = z.object({
-  can_view_registrations: z.boolean(),
-  exams: zCourseExamsOverview,
-  modules: z.array(zCourseModuleCompletionOverview),
-})
-
 export const zExercise = z.object({
   chapter_id: z.uuid().nullish(),
   copied_from: z.uuid().nullish(),
@@ -4419,6 +4369,17 @@ export const zFeedbackEditProposalCounts = z.object({
     .int()
     .gte(0)
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+/**
+ * Who can fix what a check finds.
+ */
+export const zFixedBy = z.enum(["study_services", "course_module_settings"])
+
+export const zCheckSpec = z.object({
+  affects: zAffectedStudents,
+  fixed_by: zFixedBy,
+  tier: zCheckTier,
 })
 
 export const zGeneratedCertificate = z.object({
@@ -7413,10 +7374,247 @@ export const zPendingMoocfiHandoff = z.object({
   signed_in_account: zSignedInAccount,
 })
 
+/**
+ * What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.
+ */
+export const zSisuCaller = z.enum(["background", "course_descriptions", "chatbot"])
+
+/**
+ * One Sisu catalog check. Its rules are [`SisuCatalogCheck::spec`]; its wording is in the
+ * frontend's translations, keyed by the snake_case name.
+ */
+export const zSisuCatalogCheck = z.enum([
+  "open_university_method_not_automatic",
+  "degree_method_not_automatic",
+  "no_responsible_teacher",
+  "course_unit_not_active",
+  "assessment_item_not_active",
+  "no_live_realisation",
+  "tracked_realisation_ended",
+  "product_on_other_version",
+  "module_grade_scale_mismatch",
+  "method_credits_mismatch",
+  "open_university_method_without_product",
+  "product_excludes_live_realisation",
+  "product_validity_ends_soon",
+  "course_unit_not_approved",
+  "borrowed_assessment_item",
+  "grade_scale_differs",
+  "study_field_count",
+  "no_responsible_organisation",
+  "assessment_item_in_several_versions",
+  "live_versions_differ",
+  "realisation_on_old_version",
+  "several_course_unit_groups",
+  "realisation_coverage_gap",
+  "no_continuous_enrolment",
+  "enrolment_ends_early",
+  "realisation_without_teacher",
+  "realisation_shared",
+  "cooperation_network",
+  "study_group_required",
+  "unexpected_realisation",
+  "module_credits_outside_assessment_item",
+  "attainment_language_not_allowed",
+])
+
+export const zSisuCatalogCheckOutcome = z.enum(["checked", "not_in_sisu", "could_not_check"])
+
+export const zSisuCatalogCode = z.object({
+  check_requested_at: z.iso.datetime().nullish(),
+  checked_at: z.iso.datetime().nullish(),
+  consecutive_failures: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  course_code: z.string(),
+  course_unit_group_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  course_unit_group_id: z.string().nullish(),
+  course_unit_ids: z.array(z.string()),
+  documents_fetched_last_check: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  documents_reused_last_check: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  group_resolved_at: z.iso.datetime().nullish(),
+  is_busy: z.boolean(),
+  last_attempted_at: z.iso.datetime().nullish(),
+  last_error: z.string().nullish(),
+  last_outcome: zSisuCatalogCheckOutcome.nullish(),
+  retry_not_before: z.iso.datetime().nullish(),
+})
+
+export const zSisuCatalogFinding = z.object({
+  check_id: zSisuCatalogCheck,
+  course_code: z.string(),
+  evidence: z.unknown(),
+  first_seen_at: z.iso.datetime(),
+  id: z.uuid(),
+  last_seen_at: z.iso.datetime(),
+  reported_at: z.iso.datetime().nullish(),
+  reported_by_user_id: z.uuid().nullish(),
+  resolved_at: z.iso.datetime().nullish(),
+  subject_id: z.string(),
+})
+
+/**
+ * How often one check has fired, for judging whether it matters.
+ */
+export const zSisuCheckCounts = z.object({
+  check_id: zSisuCatalogCheck,
+  ever_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  open_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
+/**
+ * One caller's calls on one Helsinki day.
+ */
+export const zSisuDailyCalls = z.object({
+  call_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  caller: zSisuCaller,
+  day: z.iso.date(),
+  failed_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
+/**
+ * The Sisu catalog checks' own health.
+ */
+export const zSisuCatalogSystem = z.object({
+  background_calls_today: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  check_counts: z.array(zSisuCheckCounts),
+  checked_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  could_not_check_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  daily_background_cap: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  daily_calls: z.array(zSisuDailyCalls),
+  documents_fetched: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  documents_reused: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  is_disabled: z.boolean(),
+  never_checked_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  not_in_sisu_code_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
 export const zSisuDescriptionResponse = z.object({
   audience: z.array(z.string()),
   course_description: z.string(),
   modules: z.array(zModule),
+})
+
+export const zSisuDocumentKind = z.enum([
+  "course_unit",
+  "assessment_item",
+  "course_unit_realisation",
+  "open_university_product",
+  "person",
+  "organisation",
+])
+
+/**
+ * A finding with what its check means.
+ */
+export const zSisuFindingView = zSisuCatalogFinding.and(
+  z.object({
+    spec: zCheckSpec,
+  }),
+)
+
+/**
+ * A stored Sisu document, `None` in `document` when Sisu did not have it.
+ */
+export const zSisuRawDocument = z.object({
+  document: z.unknown().optional(),
+  fetched_at: z.iso.datetime(),
+  kind: zSisuDocumentKind,
+  sisu_id: z.string(),
 })
 
 /**
@@ -7477,6 +7675,135 @@ export const zSisuRejectionReason = z.union([
     text: z.string(),
   }),
 ])
+
+/**
+ * Why a partly registered row may be stuck, as far as the stored catalog tells.
+ */
+export const zSisuRowCause = z.union([
+  z.object({
+    cause: z.enum(["known_problem"]),
+    check_ids: z.array(zSisuCatalogCheck),
+  }),
+  z.object({
+    cause: z.enum(["awaiting_study_plan"]),
+  }),
+  z.object({
+    cause: z.enum(["unknown"]),
+  }),
+])
+
+/**
+ * The row's standing on the Needs attention queue.
+ */
+export const zAdminRegistrationAttention = z.object({
+  blocking_problem: zBlockingProblem.nullish(),
+  dismissal_reason: z.string().nullish(),
+  dismissed_at: z.iso.datetime().nullish(),
+  dismissed_by_first_name: z.string().nullish(),
+  dismissed_by_last_name: z.string().nullish(),
+  dismissed_by_user_id: z.uuid().nullish(),
+  dismissed_reasons: z.array(zCreditRegistrationAttentionReason).nullish(),
+  reasons: z.array(zCreditRegistrationAttentionReason),
+  sisu_cause: zSisuRowCause.nullish(),
+  standing: zAttentionStanding,
+})
+
+/**
+ * A confirmed Sisu setup problem as a teacher sees it: which check, never raw evidence or ids.
+ */
+export const zSisuSetupProblem = z.object({
+  check_id: zSisuCatalogCheck,
+  is_reported: z.boolean(),
+  spec: zCheckSpec,
+})
+
+/**
+ * One module's completion and credit settings with the facts that tell whether they work.
+ */
+export const zCourseModuleCompletionOverview = z.object({
+  certification_enabled: z.boolean(),
+  chapter_unlock_points_percentage: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  chapters_with_exercises: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  completion_method: zCompletionMethod,
+  course_code_allowed: z.boolean().nullish(),
+  course_module_id: z.uuid(),
+  credit_registration_pause_reason: z.string().nullish(),
+  credit_registration_paused_at: z.iso.datetime().nullish(),
+  credit_registration_route: zCreditRegistrationRoute,
+  ects_credits: z.number().nullish(),
+  exam_requirement: zExamRequirement,
+  exercises_attempted_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  has_completions: z.boolean(),
+  has_registration_link: z.boolean(),
+  name: z.string().nullish(),
+  not_yet_registered_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  order_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  per_chapter: zChapterRequirements.nullish(),
+  points_threshold: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  sisu_setup_problems: z.array(zSisuSetupProblem),
+  uh_course_code: z.string().nullish(),
+})
+
+/**
+ * How students complete a course and get its credits, for the course Overview tab.
+ */
+export const zCourseCompletionOverview = z.object({
+  can_view_registrations: z.boolean(),
+  exams: zCourseExamsOverview,
+  modules: z.array(zCourseModuleCompletionOverview),
+})
+
+/**
+ * One module's confirmed problems with its course code's setup in Sisu.
+ */
+export const zModuleSisuSetupProblems = z.object({
+  course_module_id: z.uuid(),
+  problems: z.array(zSisuSetupProblem),
+})
+
+/**
+ * One course unit version as the stored copy has it.
+ */
+export const zSisuVersionSummary = z.object({
+  code: z.string().nullish(),
+  degree_method_selection: zDegreeMethodSelection.nullish(),
+  document_state: z.string().nullish(),
+  first_curriculum_period_id: z.string().nullish(),
+  group_id: z.string().nullish(),
+  id: z.string(),
+  name: z.string().nullish(),
+  validity_end: z.string().nullish(),
+  validity_start: z.string().nullish(),
+})
 
 /**
  * Body of POST /split.
@@ -9181,6 +9508,7 @@ export const zCreditRegistrationCourseStats = z.object({
     .max(BigInt("9223372036854775807"), {
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
+  sisu_setup_problems: z.array(zSisuSetupProblem),
   stored_config_check_message: z.string().nullish(),
   success_count: z.coerce
     .bigint()
@@ -9365,6 +9693,74 @@ export const zChatbotConversationInfo = z.object({
   current_conversation_messages: z.array(zChatbotConversationMessage).nullish(),
   hide_citations: z.boolean(),
   suggested_messages: z.array(zChatbotConversationSuggestedMessage).nullish(),
+})
+
+/**
+ * A tracked realisation with how our registrations on it have gone.
+ */
+export const zTrackedRealisation = z.object({
+  course_code: z.string(),
+  degree_row_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  first_seen_at: z.iso.datetime(),
+  last_listed_at: z.iso.datetime().nullish(),
+  last_listed_enrolment_count: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullish(),
+  last_seen_at: z.iso.datetime(),
+  open_university_row_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  partial_overdue_row_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  realisation_id: z.string(),
+  refused_row_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  registered_row_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+})
+
+/**
+ * One course code's Sisu setup, as the last check stored it.
+ */
+export const zSisuCodeSetup = z.object({
+  check: zSisuCatalogCode.nullish(),
+  course_code: z.string(),
+  findings: z.array(zSisuFindingView),
+  next_check_at: z.iso.datetime().nullish(),
+  tracked_realisations: z.array(zTrackedRealisation),
+  versions: z.array(zSisuVersionSummary),
 })
 
 export const zUnlinkMyStudentNumberResult = z.object({
@@ -10083,6 +10479,8 @@ export const zAdminCreditRegistrationRow = z.object({
   registered_at: z.iso.datetime().nullish(),
   resubmit_not_before: z.iso.datetime().nullish(),
   selected_enrolment_id: z.string().nullish(),
+  selected_enrolment_kind: z.string().nullish(),
+  selected_enrolment_realisation_id: z.string().nullish(),
   sisu_attainment_id: z.string().nullish(),
   sisu_person_id: z.string().nullish(),
   sisu_rejection_reasons: z.array(zSisuRejectionReason),
@@ -10158,6 +10556,10 @@ export const zCreditRegistrationAttentionItem = z.object({
   phase_started_at: z.iso.datetime(),
   pressed_at: z.iso.datetime().nullish(),
   reasons: z.array(zCreditRegistrationAttentionReason),
+  selected_enrolment_kind: z.string().nullish(),
+  selected_enrolment_realisation_id: z.string().nullish(),
+  sisu_cause: zSisuRowCause.nullish(),
+  sisu_person_id: z.string().nullish(),
   sisu_rejection_reasons: z.array(zSisuRejectionReason),
   standing: zAttentionStanding,
   state: zCreditRegistrationState,
@@ -10255,6 +10657,8 @@ export const zPageAdminCreditRegistrationRow = z.object({
       registered_at: z.iso.datetime().nullish(),
       resubmit_not_before: z.iso.datetime().nullish(),
       selected_enrolment_id: z.string().nullish(),
+      selected_enrolment_kind: z.string().nullish(),
+      selected_enrolment_realisation_id: z.string().nullish(),
       sisu_attainment_id: z.string().nullish(),
       sisu_person_id: z.string().nullish(),
       sisu_rejection_reasons: z.array(zSisuRejectionReason),
@@ -10757,6 +11161,15 @@ export const zRetryFailedCreditRegistrationsForCoursePath = z.object({
  */
 export const zRetryFailedCreditRegistrationsForCourseResponse =
   zRetryFailedCreditRegistrationsResult
+
+export const zGetCourseSisuSetupProblemsPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * Problems per module
+ */
+export const zGetCourseSisuSetupProblemsResponse = z.array(zModuleSisuSetupProblems)
 
 export const zGetCourseCreditRegistrationSummaryPath = z.object({
   course_id: z.uuid(),
@@ -13008,6 +13421,58 @@ export const zAdminTransitionCreditRegistrationPath = z.object({
  * What the transition did
  */
 export const zAdminTransitionCreditRegistrationResponse = zAdminTransitionCreditRegistrationResult
+
+export const zGetSisuCodeSetupPath = z.object({
+  course_code: z.string(),
+})
+
+/**
+ * The code's Sisu setup
+ */
+export const zGetSisuCodeSetupResponse = zSisuCodeSetup
+
+export const zGetSisuCodeDocumentsPath = z.object({
+  course_code: z.string(),
+})
+
+/**
+ * The stored documents
+ */
+export const zGetSisuCodeDocumentsResponse = z.array(zSisuRawDocument)
+
+export const zGetSisuDocumentPath = z.object({
+  kind: zSisuDocumentKind,
+  sisu_id: z.string(),
+})
+
+/**
+ * The stored document
+ */
+export const zGetSisuDocumentResponse = zSisuRawDocument
+
+export const zAdminSetSisuFindingReportedBody = zAdminSetSisuFindingReportedPayload
+
+export const zAdminSetSisuFindingReportedPath = z.object({
+  finding_id: z.uuid(),
+})
+
+/**
+ * Saved
+ */
+export const zAdminSetSisuFindingReportedResponse = zSisuCatalogFinding
+
+export const zGetSisuCatalogSystemPath = z.object({
+  days: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
+    .nullable(),
+})
+
+/**
+ * The checks' health
+ */
+export const zGetSisuCatalogSystemResponse = zSisuCatalogSystem
 
 export const zListVerifiedStudentNumbersForAdminQuery = z.object({
   page: z

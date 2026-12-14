@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM sisu_catalog_documents\nWHERE id IN (\n    SELECT id\n    FROM sisu_catalog_documents\n    WHERE fetched_at < $1\n    ORDER BY fetched_at\n    LIMIT $2\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a02d588411dfacf60defbb16ae3d454a1afad49ce5f3bf360b92ea35458a532f"
+}

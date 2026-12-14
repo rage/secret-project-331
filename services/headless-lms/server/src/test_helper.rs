@@ -5,10 +5,7 @@ use crate::{
 use headless_lms_base::config::ApplicationConfiguration;
 pub use headless_lms_models::test_helper::init_file_store;
 
-use headless_lms_utils::{
-    file_store::local_file_store::LocalFileStore, services::sisu::SisuClient,
-    services::tmc::TmcClient,
-};
+use headless_lms_utils::{file_store::local_file_store::LocalFileStore, services::tmc::TmcClient};
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use std::{env, sync::Arc};
@@ -37,7 +34,6 @@ pub async fn test_config() -> ServerConfig {
         redis_url: SecretString::new("redis://example.com".into()),
         mock_suotar_redis_db_index: 2,
         tmc_client: TmcClient::mock_for_test(),
-        sisu_client: SisuClient::mock_for_test(),
     }
     .build()
     .await

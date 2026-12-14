@@ -106,6 +106,9 @@ pub enum BlockingProblemKind {
     CourseCodeFailing,
     /// The module or mooc.fi code fails its configuration check. The subject is its id.
     ModuleMisconfigured,
+    /// Sisu's catalog has a confirmed problem with the course code's setup. The subject is the
+    /// course code.
+    SisuCourseSetup,
 }
 
 /// A problem that holds up many registrations at once.
@@ -134,6 +137,8 @@ pub struct BlockingProblems {
     pub failing_course_codes: Vec<String>,
     /// Modules and mooc.fi targets.
     pub misconfigured_module_ids: Vec<Uuid>,
+    /// Course codes with an open confirmed Sisu catalog finding.
+    pub sisu_setup_problem_codes: Vec<String>,
 }
 
 /// Whether what stopped a row carrying `error_code` is the module's configuration rather than
@@ -171,6 +176,12 @@ pub struct AttentionRegistration {
     pub credit_unit_id: Uuid,
     /// The module's or target's code now, trimmed; not the one frozen on the row.
     pub uh_course_code: Option<String>,
+    /// `None` until the row resolves a Sisu person, and on study-registry-verified rows.
+    pub sisu_person_id: Option<DbSecret>,
+    /// The realisation of the enrolment the row picked.
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
     pub course_module_completion_id: Option<Uuid>,
     pub external_completion_id: Option<Uuid>,
     /// The completion, whichever kind it is.
@@ -293,6 +304,21 @@ impl AttentionRegistration {
                 subject: self.credit_unit_id.to_string(),
             });
         }
+        if let Some(code) = self.uh_course_code.as_ref().filter(|code| {
+            problems
+                .sisu_setup_problem_codes
+                .contains(&crate::course_modules::course_code_match_key(code))
+        }) && explains_all(&|reason| {
+            matches!(
+                reason,
+                AttentionReason::PermanentError | AttentionReason::FlaggedByPipeline
+            )
+        }) {
+            return Some(BlockingProblem {
+                kind: BlockingProblemKind::SisuCourseSetup,
+                subject: code.clone(),
+            });
+        }
         None
     }
 
@@ -341,6 +367,9 @@ SELECT cr.id,
   COALESCE(cr.course_id, cr.external_credit_target_id) AS "course_or_target_id!",
   cr.credit_unit_id,
   NULLIF(TRIM(subj.uh_course_code), '') AS uh_course_code,
+  cr.sisu_person_id,
+  cr.selected_enrolment_realisation_id,
+  cr.selected_enrolment_kind,
   cr.course_module_completion_id,
   cr.external_completion_id,
   cr.subject_id,

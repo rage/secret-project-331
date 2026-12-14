@@ -16,6 +16,7 @@ use headless_lms_models::credit_registrations::RegistrationScope;
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::{
     EnrolmentCheckGroup, EnrolmentCheckSource,
 };
+use headless_lms_utils::services::sisu::kori::KoriClient;
 use headless_lms_utils::services::suotar::SuotarClient;
 use sqlx::PgPool;
 
@@ -113,6 +114,7 @@ async fn run_tick(
     app_conf: web::Data<ApplicationConfiguration>,
     pool: web::Data<PgPool>,
     suotar_client: web::Data<SuotarClient>,
+    kori_client: web::Data<KoriClient>,
     query: web::Query<RunTickQuery>,
 ) -> ControllerResult<HttpResponse> {
     super::assert_enabled(&app_conf);
@@ -150,7 +152,7 @@ async fn run_tick(
             Some(false) => None,
             None => app_conf.suotar_configuration.account_linking_since,
         },
-        ..tick_context(&app_conf, &pool, &suotar_client)
+        ..tick_context(&app_conf, &pool, &suotar_client, &kori_client)
     };
     debug!(phase = phase.as_str(), ?scope, "run-tick requested");
     let result = PhaseTickResult::of(phase, run_phase_once(&ctx, phase, &scope).await?);
@@ -182,12 +184,13 @@ async fn run_registrar_tick(
     app_conf: web::Data<ApplicationConfiguration>,
     pool: web::Data<PgPool>,
     suotar_client: web::Data<SuotarClient>,
+    kori_client: web::Data<KoriClient>,
 ) -> ControllerResult<HttpResponse> {
     super::assert_enabled(&app_conf);
     let token = skip_authorize();
 
     let scope = RegistrationScope::default();
-    let ctx = tick_context(&app_conf, &pool, &suotar_client);
+    let ctx = tick_context(&app_conf, &pool, &suotar_client, &kori_client);
     debug!("run-registrar-tick requested");
     let mut phases = Vec::new();
     for phase in REGISTRAR_TICK_SEQUENCE {
@@ -558,8 +561,15 @@ fn tick_context<'a>(
     app_conf: &'a ApplicationConfiguration,
     pool: &'a PgPool,
     suotar_client: &'a SuotarClient,
+    kori_client: &'a KoriClient,
 ) -> PhaseContext<'a> {
-    PhaseContext::from_app(pool, suotar_client, app_conf, Runner::Other("run-tick"))
+    PhaseContext::from_app(
+        pool,
+        suotar_client,
+        kori_client,
+        app_conf,
+        Runner::Other("run-tick"),
+    )
 }
 
 /// The outer error is a real failure; the inner one is a scope half that names nothing.

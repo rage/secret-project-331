@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE sisu_catalog_codes\nSET last_outcome = 'could_not_check',\n  last_error = $2,\n  consecutive_failures = consecutive_failures + 1,\n  retry_not_before = now() + (\n    ($3::bigint [])[LEAST(consecutive_failures + 1, CARDINALITY($3::bigint []))] * INTERVAL '1 second'\n  )\nWHERE course_code = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a58e19106bdf25465d1c2921c01f7248b50bd82e275d12fba4092944ae7ccbd8"
+}

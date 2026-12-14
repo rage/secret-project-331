@@ -16,7 +16,10 @@ import type {
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
+import {
+  creditRegistrationCoursesRoute,
+  creditRegistrationItemRoute,
+} from "@/shared-module/common/utils/routes"
 import { Disclosure, EmptyState, Link, QueryResult, Table } from "@/shared-module/components"
 
 import {
@@ -208,6 +211,15 @@ const BlockingProblemLine: React.FC<{
         </p>
       )
     }
+    case "sisu_course_setup":
+      return (
+        <p className={proseCss}>
+          {t("credit-registration-admin-problem-sisu-course-setup", { code: problem.subject })}{" "}
+          <Link href={creditRegistrationCoursesRoute()}>
+            {t("credit-registration-admin-problem-see-courses")}
+          </Link>
+        </p>
+      )
   }
 }
 

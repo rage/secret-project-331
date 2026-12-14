@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT check_id AS \"check_id: SisuCatalogCheck\",\n  COUNT(DISTINCT course_code) FILTER (WHERE resolved_at IS NULL) AS \"open_code_count!\",\n  COUNT(DISTINCT course_code) AS \"ever_code_count!\"\nFROM sisu_catalog_findings\nWHERE deleted_at IS NULL\nGROUP BY check_id\nORDER BY check_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "check_id: SisuCatalogCheck",
+        "type_info": {
+          "Custom": {
+            "name": "sisu_catalog_check",
+            "kind": {
+              "Enum": [
+                "open_university_method_not_automatic",
+                "degree_method_not_automatic",
+                "no_responsible_teacher",
+                "course_unit_not_active",
+                "assessment_item_not_active",
+                "no_live_realisation",
+                "tracked_realisation_ended",
+                "product_on_other_version",
+                "module_grade_scale_mismatch",
+                "method_credits_mismatch",
+                "open_university_method_without_product",
+                "product_excludes_live_realisation",
+                "product_validity_ends_soon",
+                "course_unit_not_approved",
+                "borrowed_assessment_item",
+                "grade_scale_differs",
+                "study_field_count",
+                "no_responsible_organisation",
+                "assessment_item_in_several_versions",
+                "live_versions_differ",
+                "realisation_on_old_version",
+                "several_course_unit_groups",
+                "realisation_coverage_gap",
+                "no_continuous_enrolment",
+                "enrolment_ends_early",
+                "realisation_without_teacher",
+                "realisation_shared",
+                "cooperation_network",
+                "study_group_required",
+                "unexpected_realisation",
+                "module_credits_outside_assessment_item",
+                "attainment_language_not_allowed"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_findings",
+            "name": "check_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "open_code_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "ever_code_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "2ed25b4b484a71fe921cbdc6019d0c7efaec5fd5f936d55b2e67c7aa27d20436"
+}

@@ -19,7 +19,9 @@ mod enrolment_recheck;
 mod export;
 mod retry;
 
-use headless_lms_models::course_modules::CourseModuleCreditRegistrationConfig;
+use headless_lms_models::course_modules::{
+    CourseModuleCreditRegistrationConfig, CreditRegistrationRoute, course_code_match_key,
+};
 use headless_lms_models::credit_registration_account_linking_emails::LinkingMailSource;
 use headless_lms_models::credit_registration_admin_actions::{
     COURSE_TEACHER_ROLE, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget,
@@ -40,6 +42,7 @@ use headless_lms_models::library::credit_registration::student_notifications;
 use headless_lms_models::library::credit_registration::{
     PendingPreconditions, StudentFacingCreditRegistrationStatus,
 };
+use headless_lms_models::sisu_catalog_findings::{self, SisuSetupProblem};
 use headless_lms_models::verified_student_numbers::StudentNumberVerificationMethod;
 use headless_lms_models::{
     credit_registration_account_linking_emails::{self, CreditRegistrationAccountLinkingEmail},
@@ -98,6 +101,7 @@ const MAX_ROWS_PER_REQUEST: i64 = 2_000;
 #[derive(OpenApi)]
 #[openapi(paths(
     get_course_credit_registration_module_configs,
+    get_course_sisu_setup_problems,
     get_course_credit_registration_summary,
     get_course_credit_registrations_for_users,
     get_course_credit_registrations,
@@ -311,6 +315,68 @@ pub async fn get_course_credit_registration_module_configs(
         models::course_modules::get_credit_registration_configs_by_course_id(&mut conn, *course_id)
             .await?;
     token.authorized_ok(web::Json(modules))
+}
+
+/// One module's confirmed problems with its course code's setup in Sisu.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct ModuleSisuSetupProblems {
+    pub course_module_id: Uuid,
+    pub problems: Vec<SisuSetupProblem>,
+}
+
+/**
+GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
+The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
+without one are left out.
+*/
+#[instrument(skip_all, fields(course_id = ?course_id))]
+#[utoipa::path(
+    get,
+    path = "/courses/{course_id}/sisu-setup-problems",
+    operation_id = "getCourseSisuSetupProblems",
+    tag = "course-credit-registrations",
+    params(("course_id" = Uuid, Path, description = "Course id")),
+    responses(
+        (status = 200, description = "Problems per module", body = Vec<ModuleSisuSetupProblems>)
+    )
+)]
+pub async fn get_course_sisu_setup_problems(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    course_id: web::Path<Uuid>,
+) -> ControllerResult<web::Json<Vec<ModuleSisuSetupProblems>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize(
+        &mut conn,
+        Act::ViewInternalCourseStructure,
+        Some(user.id),
+        Res::Course(*course_id),
+    )
+    .await?;
+
+    let modules =
+        models::course_modules::get_credit_registration_configs_by_course_id(&mut conn, *course_id)
+            .await?;
+    let codes: Vec<String> = modules
+        .iter()
+        .filter_map(|module| module.uh_course_code.as_deref())
+        .map(course_code_match_key)
+        .collect();
+    let by_code = sisu_catalog_findings::get_setup_problems_by_code(&mut conn, &codes).await?;
+    let problems = modules
+        .into_iter()
+        .filter(|module| module.credit_registration_route == CreditRegistrationRoute::Platform)
+        .filter_map(|module| {
+            let problems = by_code
+                .get(&course_code_match_key(module.uh_course_code.as_deref()?))?
+                .clone();
+            Some(ModuleSisuSetupProblems {
+                course_module_id: module.course_module_id,
+                problems,
+            })
+        })
+        .collect();
+    token.authorized_ok(web::Json(problems))
 }
 
 /// One count group's stage, the same classification the group's own rows carry.
@@ -1063,6 +1129,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route(
         "/courses/{course_id}/module-configs",
         web::get().to(get_course_credit_registration_module_configs),
+    )
+    .route(
+        "/courses/{course_id}/sisu-setup-problems",
+        web::get().to(get_course_sisu_setup_problems),
     )
     .route(
         "/courses/{course_id}/summary",

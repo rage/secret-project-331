@@ -59,6 +59,8 @@ use crate::programs::seed::builder::{
 use crate::programs::seed::seed_courses::CommonCourseData;
 use crate::programs::seed::seed_helpers::enroll;
 use crate::programs::seed::seed_helpers::paragraph;
+use headless_lms_models::library::sisu_catalog::fixtures::{FIXTURES, HEALTHY_CODE};
+use headless_lms_models::sisu_tracked_realisations::{self, ListedRealisation};
 
 /// The certificate detour's own course. Not in `mock_suotar::fixtures` with the others: this one
 /// never reaches Suotar, so the mock registry knows nothing about it.
@@ -274,6 +276,7 @@ pub async fn seed_credit_registration(
     .await?;
     seed_states_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
     seed_retry_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
+    seed_sisu_setup_course(&mut conn, app_config, org, teacher_user_id).await?;
 
     info!("inserting credit registration completions");
     for lane in &LANE_COMPLETIONS {
@@ -955,6 +958,54 @@ async fn seed_frozen_registration(
         },
     )
     .await?;
+    Ok(())
+}
+
+/// A sound Sisu code and one whose open university method is manual, each with the realisations
+/// enrolment discovery would have recorded, so a `sisu-catalog` tick has something to find.
+async fn seed_sisu_setup_course(
+    conn: &mut PgConnection,
+    app_config: &ApplicationConfiguration,
+    org: Uuid,
+    teacher_user_id: Uuid,
+) -> Result<()> {
+    let cx = SeedContext {
+        teacher: teacher_user_id,
+        org,
+        base_course_ns: SISU_SETUP_COURSE_ID,
+    };
+    let codes = [HEALTHY_CODE, "MOCK101"];
+    let mut course = CourseBuilder::new("Credit registration Sisu setup", SISU_SETUP_COURSE_SLUG)
+        .desc("Fixture course whose modules use the mock Sisu catalog's codes.")
+        .course_id(SISU_SETUP_COURSE_ID)
+        .role(cx.teacher, UserRole::Teacher)
+        .instance(instance_config(cx.v5(b"instance:sisu-setup")));
+    for (order, course_code) in codes.iter().enumerate() {
+        let mut module = ModuleBuilder::new()
+            .order(order as i32)
+            .ects(5.0)
+            .uh_course_code(course_code.to_string())
+            .credit_registration(credit_registration_config(course_code));
+        if order > 0 {
+            module = module.name(format!("Module {course_code}"));
+        }
+        course = course.module(module);
+    }
+    course.seed(conn, app_config, &cx).await?;
+    for course_code in codes {
+        let fixture = FIXTURES
+            .code(course_code)
+            .ok_or_else(|| anyhow::anyhow!("the mock Sisu catalog has no code {course_code}"))?;
+        let listed: Vec<ListedRealisation> = fixture
+            .tracked_realisation_ids
+            .iter()
+            .map(|id| ListedRealisation {
+                realisation_id: id.clone(),
+                enrolment_count: 1,
+            })
+            .collect();
+        sisu_tracked_realisations::record_listing(conn, course_code, &listed).await?;
+    }
     Ok(())
 }
 

@@ -314,6 +314,7 @@ const ALERT_KEYS = {
   study_registry_student_number_conflicts:
     "credit-registration-alert-study-registry-student-number-conflicts",
   roster_course_code_failing: "credit-registration-alert-roster-course-code-failing",
+  sisu_catalog_daily_cap_reached: "credit-registration-alert-sisu-catalog-daily-cap-reached",
 } as const satisfies Record<CreditRegistrationAlertId, string>
 
 const GENERIC_ALERT_KEY = "credit-registration-alert-generic"
@@ -455,6 +456,8 @@ export const ADMIN_ACTION_KEYS = {
     "credit-registration-admin-action-configure-external-credit-target",
   pause_external_credit_target: "credit-registration-admin-action-pause-external-credit-target",
   resume_external_credit_target: "credit-registration-admin-action-resume-external-credit-target",
+  mark_sisu_finding_reported: "credit-registration-admin-action-mark-sisu-finding-reported",
+  clear_sisu_finding_reported: "credit-registration-admin-action-clear-sisu-finding-reported",
 } as const satisfies Record<CreditRegistrationAdminAction, string>
 
 const ADMIN_ACTION_UNKNOWN_KEY = "credit-registration-admin-action-unknown"
@@ -475,6 +478,7 @@ export const ADMIN_TARGET_KEYS = {
   study_registry_student_number_conflict:
     "credit-registration-admin-action-target-study-registry-conflict",
   external_credit_target: "credit-registration-admin-action-target-external-credit-target",
+  sisu_catalog_finding: "credit-registration-admin-action-target-sisu-catalog-finding",
 } as const satisfies Record<CreditRegistrationAdminActionTarget, string>
 
 const ADMIN_TARGET_UNKNOWN_KEY = "credit-registration-admin-action-target-unknown"

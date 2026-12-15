@@ -401,7 +401,8 @@ impl error::ResponseError for ControllerError {
         if let ControllerErrorType::TooManyRequests(Some(retry_after)) = self.error_type {
             response.append_header((
                 actix_web::http::header::RETRY_AFTER,
-                retry_after.as_secs().max(1),
+                // Rounded up: a client retrying early is refused again.
+                (retry_after.as_secs() + u64::from(retry_after.subsec_nanos() > 0)).max(1),
             ));
         }
         response

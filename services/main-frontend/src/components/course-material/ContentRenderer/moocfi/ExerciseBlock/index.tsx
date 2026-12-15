@@ -351,22 +351,6 @@ const ExerciseBlock: React.FC<
   ])
 
   const answerProof = useMemo(() => answerProofSolverFor(id), [id])
-  const isSignedIn = Boolean(loginState.signedIn)
-  const hasExercise = Boolean(getCourseMaterialExercise.data)
-  useEffect(() => {
-    const section = sectionRef.current
-    if (!isSignedIn || !hasExercise || !section) {
-      return
-    }
-    // Solving starts on the first interaction, so a page of exercises costs nothing to view.
-    const prepare = () => answerProof.prepare()
-    section.addEventListener("focusin", prepare, { once: true })
-    section.addEventListener("pointerdown", prepare, { once: true })
-    return () => {
-      section.removeEventListener("focusin", prepare)
-      section.removeEventListener("pointerdown", prepare)
-    }
-  }, [answerProof, isSignedIn, hasExercise])
 
   const postSubmissionMutation = useToastMutation(
     async (prepareSubmission: () => Promise<StudentExerciseSlideSubmission>) => {

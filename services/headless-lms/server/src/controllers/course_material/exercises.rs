@@ -195,7 +195,7 @@ solution in the `X-Answer-Proof` header of those requests.
         (status = 200, description = "A challenge bound to the user and the exercise", body = exercise_services_api::AnswerChallenge),
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "The user has fetched too many challenges recently or holds too many unspent ones, with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+        (status = 429, description = format!("The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
@@ -367,7 +367,8 @@ Content-Type: application/json
             body = StudentExerciseSlideSubmissionResult
         ),
         (status = 409, description = answer_proof::stale_proof_409("submitting", "submit"), body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = format!("Among others: {}, or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse)
+        (status = 422, description = format!("Among others: {}, or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("Refused because {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[allow(clippy::too_many_arguments)]
@@ -681,7 +682,7 @@ the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
         (status = 403, description = "The course material or the exercise's chapter is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
         (status = 422, description = format!("The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+        (status = 429, description = format!("The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]

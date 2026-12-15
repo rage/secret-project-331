@@ -14,17 +14,16 @@ use crate::prelude::*;
 
 /// Short, because these calls sit in front of every stored answer.
 const REDIS_TIMEOUT: Duration = Duration::from_millis(100);
-/// The granularity of a [`Shape::Bucketed`] window.
-const BUCKET: Duration = Duration::from_secs(10);
 
 /// How a window keeps its events.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Shape {
     /// Every event, scored by its time, so counts are exact. Memory grows with one key's events.
     Sliding,
-    /// A counter per [`BUCKET`], for windows every user adds to: memory stays fixed however fast
-    /// events come. Counts the current bucket and enough before it to span the window.
-    Bucketed,
+    /// A counter per bucket of the given length: memory stays fixed however many events come.
+    /// Counts the current bucket and enough before it to span the window, so a count may include
+    /// events up to one bucket older than the window.
+    Bucketed(Duration),
 }
 
 /// A window that counts events, for [`count`] and [`record`].
@@ -60,15 +59,34 @@ fn millis(duration: Duration) -> i64 {
         .max(1)
 }
 
-/// The keys of the buckets spanning `window` at `now_ms`, newest first.
-fn bucket_keys(window: &Window, now_ms: i64) -> Vec<String> {
-    let bucket_ms = millis(BUCKET);
+/// The buckets spanning `window` at `now_ms`, newest first, with the time each stops counting.
+fn buckets(window: &Window, bucket: Duration, now_ms: i64) -> Vec<(String, i64)> {
+    let bucket_ms = millis(bucket);
     let current = now_ms.div_euclid(bucket_ms);
-    let span = i64::try_from(window.length.as_millis().div_ceil(BUCKET.as_millis()))
-        .unwrap_or(i64::MAX)
-        .max(1);
+    let span = i64::try_from(
+        window
+            .length
+            .as_millis()
+            .div_ceil(bucket.as_millis().max(1)),
+    )
+    .unwrap_or(i64::MAX)
+    .max(1);
     (0..span)
-        .map(|age| format!("{}:{}", window.key, current - age))
+        .map(|age| {
+            let index = current - age;
+            (bucket_key(window, index), (index + span) * bucket_ms)
+        })
+        .collect()
+}
+
+fn bucket_key(window: &Window, index: i64) -> String {
+    format!("{}:{}", window.key, index)
+}
+
+fn bucket_keys(window: &Window, bucket: Duration, now_ms: i64) -> Vec<String> {
+    buckets(window, bucket, now_ms)
+        .into_iter()
+        .map(|(key, _)| key)
         .collect()
 }
 
@@ -82,20 +100,36 @@ fn parse<T: redis::FromRedisValue>(value: Value) -> UtilResult<T> {
     })
 }
 
-/// How many events each of `windows` holds now.
-pub async fn count(cache: &Cache, windows: &[Window]) -> UtilResult<Vec<u64>> {
-    Ok(count_and_take_flag(cache, windows, None).await?.0)
+/// What [`read`] found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reading {
+    /// Events per window, in the order given.
+    pub counts: Vec<u64>,
+    /// Time left on each key given for its expiry, `None` for a key that is not set.
+    pub expiries: Vec<Option<Duration>>,
+    /// Whether the flag given was set; reading clears it.
+    pub was_flag_set: bool,
 }
 
-/// [`count`], and in the same round trip clears the flag at `flag_key`, if given, returning whether
-/// it was set.
-pub async fn count_and_take_flag(
+#[cfg(test)]
+async fn count(cache: &Cache, windows: &[Window]) -> UtilResult<Vec<u64>> {
+    Ok(read(cache, windows, &[], None).await?.counts)
+}
+
+/// Counts `windows`, reads how long each key in `expiring_keys` has left, and clears the flag at
+/// `flag_key`, all in one round trip.
+pub async fn read(
     cache: &Cache,
     windows: &[Window],
+    expiring_keys: &[String],
     flag_key: Option<&str>,
-) -> UtilResult<(Vec<u64>, bool)> {
-    if windows.is_empty() && flag_key.is_none() {
-        return Ok((Vec::new(), false));
+) -> UtilResult<Reading> {
+    if windows.is_empty() && expiring_keys.is_empty() && flag_key.is_none() {
+        return Ok(Reading {
+            counts: Vec::new(),
+            expiries: Vec::new(),
+            was_flag_set: false,
+        });
     }
     let now = now_ms();
     let mut pipeline = redis::pipe();
@@ -108,49 +142,121 @@ pub async fn count_and_take_flag(
                     .arg(format!("({}", now - millis(window.length)))
                     .arg("+inf");
             }
-            Shape::Bucketed => {
-                pipeline.cmd("MGET").arg(bucket_keys(window, now));
+            Shape::Bucketed(bucket) => {
+                pipeline.cmd("MGET").arg(bucket_keys(window, bucket, now));
             }
         }
+    }
+    for key in expiring_keys {
+        pipeline.cmd("PTTL").arg(key);
     }
     if let Some(flag_key) = flag_key {
         pipeline.cmd("GETDEL").arg(flag_key);
     }
-    let mut replies: Vec<Value> = cache.run_pipeline(&pipeline, REDIS_TIMEOUT).await?;
-    let was_flag_set = match flag_key {
-        Some(_) => parse::<Option<String>>(replies.pop().unwrap_or(Value::Nil))?.is_some(),
-        None => false,
-    };
+    let replies: Vec<Value> = cache.run_pipeline(&pipeline, REDIS_TIMEOUT).await?;
+    if replies.len() != windows.len() + expiring_keys.len() + usize::from(flag_key.is_some()) {
+        return Err(UtilError::new(
+            UtilErrorType::Unavailable,
+            "Unexpected reply length from Redis to a count".to_string(),
+            None,
+        ));
+    }
+    let mut replies = replies.into_iter();
     let counts = windows
         .iter()
-        .zip(replies)
+        .zip(replies.by_ref())
         .map(|(window, reply)| match window.shape {
             Shape::Sliding => parse::<u64>(reply),
-            Shape::Bucketed => Ok(parse::<Vec<Option<u64>>>(reply)?
+            Shape::Bucketed(_) => Ok(parse::<Vec<Option<u64>>>(reply)?
                 .into_iter()
                 .flatten()
                 .sum()),
         })
         .collect::<UtilResult<_>>()?;
-    Ok((counts, was_flag_set))
+    let expiries = replies
+        .by_ref()
+        .take(expiring_keys.len())
+        .map(|reply| {
+            // Negative for a missing key or one without an expiry.
+            let left_ms = parse::<i64>(reply)?;
+            Ok(u64::try_from(left_ms).ok().map(Duration::from_millis))
+        })
+        .collect::<UtilResult<_>>()?;
+    let was_flag_set = match replies.next() {
+        Some(reply) => parse::<Option<String>>(reply)?.is_some(),
+        None => false,
+    };
+    Ok(Reading {
+        counts,
+        expiries,
+        was_flag_set,
+    })
+}
+
+/// How long until `window` holds fewer than `limit` events, zero if it already does.
+pub async fn time_until_below(cache: &Cache, window: &Window, limit: u64) -> UtilResult<Duration> {
+    let now = now_ms();
+    let limit_ms = millis(window.length);
+    let freed_at = match window.shape {
+        Shape::Sliding => {
+            // The window drops below the limit when its limit-th newest event expires.
+            let offset = limit.saturating_sub(1);
+            let mut pipeline = redis::pipe();
+            pipeline
+                .cmd("ZREVRANGEBYSCORE")
+                .arg(&window.key)
+                .arg("+inf")
+                .arg(format!("({}", now - limit_ms))
+                .arg("WITHSCORES")
+                .arg("LIMIT")
+                .arg(offset)
+                .arg(1);
+            let mut replies: Vec<Value> = cache.run_pipeline(&pipeline, REDIS_TIMEOUT).await?;
+            parse::<Vec<(String, f64)>>(replies.pop().unwrap_or(Value::Nil))?
+                .first()
+                .map(|(_, score)| *score as i64 + limit_ms)
+        }
+        Shape::Bucketed(bucket) => {
+            let buckets = buckets(window, bucket, now);
+            let mut pipeline = redis::pipe();
+            pipeline
+                .cmd("MGET")
+                .arg(buckets.iter().map(|(key, _)| key).collect::<Vec<_>>());
+            let mut replies: Vec<Value> = cache.run_pipeline(&pipeline, REDIS_TIMEOUT).await?;
+            let counts = parse::<Vec<Option<u64>>>(replies.pop().unwrap_or(Value::Nil))?;
+            let mut newer = 0;
+            buckets
+                .iter()
+                .zip(counts)
+                .find_map(|((_, stops_counting_at), count)| {
+                    newer += count.unwrap_or(0);
+                    (newer >= limit).then_some(*stops_counting_at)
+                })
+        }
+    };
+    let wait_ms = freed_at.map_or(0, |freed_at| freed_at - now);
+    Ok(Duration::from_millis(u64::try_from(wait_ms).unwrap_or(0)))
 }
 
 /// Counts the event `member` in every window, and in the same round trip removes it from the
-/// windows at `removed_keys`, like [`remove`]. `member` must be unique per event; recording the same
-/// one again counts it once in a sliding window.
+/// windows at `removed_keys`, like [`remove`], and sets each flag in `flags` for its lifetime.
+/// `member` must be unique per event; recording the same one again counts it once in a sliding
+/// window.
 pub async fn record(
     cache: &Cache,
     windows: &[Window],
     member: &str,
     removed_keys: &[String],
+    flags: &[(String, Duration)],
 ) -> UtilResult<()> {
-    if windows.is_empty() && removed_keys.is_empty() {
+    if windows.is_empty() && removed_keys.is_empty() && flags.is_empty() {
         return Ok(());
     }
     let now = now_ms();
     let mut pipeline = redis::pipe();
-    for key in removed_keys {
-        pipeline.cmd("ZREM").arg(key).arg(member).ignore();
+    push_remove(&mut pipeline, removed_keys, member);
+    for (key, lifetime) in flags {
+        push_set_flag(&mut pipeline, key, *lifetime);
     }
     for window in windows {
         let length = millis(window.length);
@@ -172,15 +278,15 @@ pub async fn record(
                     .arg(length)
                     .ignore();
             }
-            Shape::Bucketed => {
-                let bucket = bucket_keys(window, now).swap_remove(0);
+            Shape::Bucketed(bucket) => {
+                let key = bucket_key(window, now.div_euclid(millis(bucket)));
                 pipeline
                     .cmd("INCR")
-                    .arg(&bucket)
+                    .arg(&key)
                     .ignore()
                     .cmd("PEXPIRE")
-                    .arg(&bucket)
-                    .arg(length + millis(BUCKET))
+                    .arg(&key)
+                    .arg(length + millis(bucket))
                     .ignore();
             }
         }
@@ -259,7 +365,7 @@ pub async fn admit(
     }
     let wait_ms = u64::try_from(wait_ms).unwrap_or(0);
     Ok(Err(Refusal {
-        retry_after: Duration::from_secs(wait_ms.div_ceil(1000).max(1)),
+        retry_after: Duration::from_millis(wait_ms),
     }))
 }
 
@@ -269,15 +375,24 @@ pub async fn remove(cache: &Cache, keys: &[String], member: &str) -> UtilResult<
         return Ok(());
     }
     let mut pipeline = redis::pipe();
-    for key in keys {
-        pipeline.cmd("ZREM").arg(key).arg(member).ignore();
-    }
+    push_remove(&mut pipeline, keys, member);
     cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
 }
 
-/// Sets a flag at `key` that expires after `lifetime`.
-pub async fn set_flag(cache: &Cache, key: &str, lifetime: Duration) -> UtilResult<()> {
+#[cfg(test)]
+async fn set_flag(cache: &Cache, key: &str, lifetime: Duration) -> UtilResult<()> {
     let mut pipeline = redis::pipe();
+    push_set_flag(&mut pipeline, key, lifetime);
+    cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
+}
+
+fn push_remove(pipeline: &mut redis::Pipeline, keys: &[String], member: &str) {
+    for key in keys {
+        pipeline.cmd("ZREM").arg(key).arg(member).ignore();
+    }
+}
+
+fn push_set_flag(pipeline: &mut redis::Pipeline, key: &str, lifetime: Duration) {
     pipeline
         .cmd("SET")
         .arg(key)
@@ -285,7 +400,6 @@ pub async fn set_flag(cache: &Cache, key: &str, lifetime: Duration) -> UtilResul
         .arg("PX")
         .arg(millis(lifetime))
         .ignore();
-    cache.run_pipeline::<()>(&pipeline, REDIS_TIMEOUT).await
 }
 
 #[cfg(test)]
@@ -359,9 +473,10 @@ mod tests {
         assert_eq!(count(&cache, &[sliding(&key)]).await.unwrap(), vec![1]);
         let flag = format!("{key}:flag");
         let take_flag = || async {
-            count_and_take_flag(&cache, &[sliding(&key)], Some(&flag))
+            let reading = read(&cache, &[sliding(&key)], &[], Some(&flag))
                 .await
-                .unwrap()
+                .unwrap();
+            (reading.counts, reading.was_flag_set)
         };
         assert_eq!(take_flag().await, (vec![1], false));
         set_flag(&cache, &flag, Duration::from_secs(60))
@@ -444,10 +559,10 @@ mod tests {
         let window = Window {
             key: format!("redis-windows-test:{}", Uuid::new_v4()),
             length: Duration::from_secs(60),
-            shape: Shape::Bucketed,
+            shape: Shape::Bucketed(Duration::from_secs(10)),
         };
         for _ in 0..3 {
-            record(&cache, std::slice::from_ref(&window), "same", &[])
+            record(&cache, std::slice::from_ref(&window), "same", &[], &[])
                 .await
                 .unwrap();
         }
@@ -455,8 +570,68 @@ mod tests {
             count(&cache, std::slice::from_ref(&window)).await.unwrap(),
             vec![3]
         );
+        let wait = time_until_below(&cache, &window, 3).await.unwrap();
+        assert!(wait > Duration::from_secs(50) && wait <= Duration::from_secs(70));
+        assert_eq!(
+            time_until_below(&cache, &window, 4).await.unwrap(),
+            Duration::ZERO
+        );
         cache
             .invalidate_matching(&format!("{}:*", window.key))
             .await;
+    }
+
+    /// Needs `REDIS_URL`; passes vacuously without it.
+    #[tokio::test]
+    async fn a_full_sliding_window_frees_when_its_limit_th_newest_event_expires() {
+        let Some(cache) = connected_cache().await else {
+            return;
+        };
+        let window = sliding(&format!("redis-windows-test:{}", Uuid::new_v4()));
+        for member in ["a", "b"] {
+            record(&cache, std::slice::from_ref(&window), member, &[], &[])
+                .await
+                .unwrap();
+        }
+        let wait = time_until_below(&cache, &window, 2).await.unwrap();
+        assert!(wait > Duration::from_secs(55) && wait <= Duration::from_secs(60));
+        assert_eq!(
+            time_until_below(&cache, &window, 3).await.unwrap(),
+            Duration::ZERO
+        );
+        cache.invalidate(&window.key).await;
+    }
+
+    /// Needs `REDIS_URL`; passes vacuously without it.
+    #[tokio::test]
+    async fn a_flag_set_while_recording_reads_back_with_its_expiry() {
+        let Some(cache) = connected_cache().await else {
+            return;
+        };
+        let window = sliding(&format!("redis-windows-test:{}", Uuid::new_v4()));
+        let flag = format!("{}:flag", window.key);
+        let missing = format!("{}:missing", window.key);
+        record(
+            &cache,
+            std::slice::from_ref(&window),
+            "a",
+            &[],
+            &[(flag.clone(), Duration::from_secs(300))],
+        )
+        .await
+        .unwrap();
+        let reading = read(
+            &cache,
+            std::slice::from_ref(&window),
+            &[flag.clone(), missing],
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(reading.counts, vec![1]);
+        assert!(reading.expiries[0].is_some_and(|left| left > Duration::from_secs(290)));
+        assert_eq!(reading.expiries[1], None);
+        cache.invalidate(&window.key).await;
+        cache.invalidate(&flag).await;
     }
 }

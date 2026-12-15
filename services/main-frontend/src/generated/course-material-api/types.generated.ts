@@ -3440,7 +3440,7 @@ export type GetCourseMaterialAnswerChallengeErrors = {
    */
   403: ApiErrorResponse
   /**
-   * The user has fetched too many challenges recently or holds too many unspent ones, with `Retry-After`
+   * The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
    */
   429: ApiErrorResponse
 }
@@ -3546,7 +3546,7 @@ export type PostAnswerPasteErrors = {
    */
   422: ApiErrorResponse
   /**
-   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`
+   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
    */
   429: ApiErrorResponse
 }
@@ -3655,6 +3655,10 @@ export type PostSubmissionErrors = {
    * Among others: the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`), or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)
    */
   422: ApiErrorResponse
+  /**
+   * Refused because the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
+   */
+  429: ApiErrorResponse
 }
 
 export type PostSubmissionError = PostSubmissionErrors[keyof PostSubmissionErrors]

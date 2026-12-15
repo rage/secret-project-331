@@ -31,8 +31,7 @@ use secrecy::{ExposeSecret, SecretString};
 use std::future::{Ready, ready};
 
 use self::difficulty::{
-    BACKUP_COST, BACKUP_FREE_PER_WINDOW, Conditions, IssuedTerms, Requirement, SURGE_WINDOW,
-    ServiceLoad, ServicePolicy, USER_WINDOW, permille,
+    Conditions, Refusal, Requirement, SURGE_WINDOW, ServiceLoad, ServicePolicy, WINDOWS, WindowRule,
 };
 use crate::domain::proof_of_work;
 use crate::domain::rate_limit_middleware_builder::{EndpointLimiters, RateLimitConfig};
@@ -46,9 +45,8 @@ const ISSUE_LIMIT: HardLimit = HardLimit {
     name: "answer_challenges",
     windows: &[(Duration::from_secs(60), 120)],
 };
-/// Unspent challenges a user may hold per exercise service: at least this, or the service's free
-/// allowance if larger, so a page of quizzes can hold one per quiz.
-const MIN_OUTSTANDING_PER_SERVICE: u64 = 10;
+/// Coarse buckets suffice for the day window and keep a heavy user's Redis memory fixed.
+const DAY_WINDOW_BUCKET: Duration = Duration::from_secs(15 * 60);
 /// How long the free answer a server-side failure grants waits to be fetched.
 const FREE_ANSWER_LIFETIME: Duration = Duration::from_secs(15 * 60);
 const KEY_PREFIX: &str = "answers";
@@ -56,6 +54,10 @@ const RATE_LIMITED_MESSAGE: &str = "Too many requests; try again later.";
 
 /// The 422 causes an answer-storing route's OpenAPI description lists for its proof.
 pub const PROOF_REFUSED_422: &str = "the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)";
+
+/// Why an answer-storing or challenge route answers 429 past the user's answer budget, for its
+/// OpenAPI description.
+pub const ANSWERS_REFUSED_429: &str = "the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)";
 
 /// An answer-storing route's OpenAPI description of its 409, e.g. `("pasting", "paste")`.
 pub fn stale_proof_409(doing: &str, verb: &str) -> String {
@@ -86,8 +88,80 @@ pub struct AnswerProofSettings {
 #[serde(deny_unknown_fields)]
 pub struct ServicePolicyOverride {
     pub submission_cost: Option<f64>,
-    pub free_answers_per_10_minutes: Option<u64>,
+    pub work_cap_factor: Option<f64>,
+    pub max_unspent_challenges: Option<u64>,
     pub surge_threshold_per_minute: Option<u64>,
+    #[serde(default)]
+    pub answer_windows: BTreeMap<WindowName, WindowRuleOverride>,
+}
+
+impl ServicePolicyOverride {
+    /// Why the override cannot apply, if it cannot.
+    pub fn validate(&self) -> Result<(), String> {
+        let cost_range = models::exercise_service_info::SUBMISSION_COST_RANGE;
+        if let Some(cost) = self.submission_cost
+            && !cost_range.contains(&cost)
+        {
+            return Err(format!(
+                "submission_cost is {cost}, outside {}-{}",
+                cost_range.start(),
+                cost_range.end()
+            ));
+        }
+        if let Some(cap) = self.work_cap_factor
+            && !(cap >= 1.0 && cap.is_finite())
+        {
+            return Err(format!("work_cap_factor is {cap}, below 1"));
+        }
+        for (name, rule) in &self.answer_windows {
+            if !WindowRule::from(*rule).is_valid() {
+                return Err(format!(
+                    "answer_windows.{name:?} needs free < full <= refuse_at"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// One of [`difficulty::WINDOWS`], as an override names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+pub enum WindowName {
+    #[serde(rename = "1m")]
+    Minute,
+    #[serde(rename = "15m")]
+    FifteenMinutes,
+    #[serde(rename = "1h")]
+    Hour,
+    #[serde(rename = "24h")]
+    Day,
+}
+
+impl WindowName {
+    fn index(self) -> usize {
+        match self {
+            Self::Minute => 0,
+            Self::FifteenMinutes => 1,
+            Self::Hour => 2,
+            Self::Day => 3,
+        }
+    }
+}
+
+/// A whole [`WindowRule`], as an override gives it.
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct WindowRuleOverride {
+    pub free: u64,
+    pub full: u64,
+    pub refuse_at: u64,
+    pub lock_seconds: u64,
+}
+
+impl From<WindowRuleOverride> for WindowRule {
+    fn from(rule: WindowRuleOverride) -> Self {
+        WindowRule::new(rule.free, rule.full, rule.refuse_at, rule.lock_seconds)
+    }
 }
 
 /// Issues, verifies and counts answer proofs. One per server, as app data.
@@ -111,9 +185,6 @@ struct SignedTerms {
     user_id: Uuid,
     exercise_id: Uuid,
     work: u32,
-    /// By service slug.
-    user_counts: BTreeMap<String, u64>,
-    surge_factor_permille: u64,
     is_free: bool,
 }
 
@@ -182,16 +253,30 @@ impl From<ProofRefusal> for ControllerError {
     }
 }
 
-fn answers_key(user_id: Uuid, slug: &str) -> String {
-    format!("{KEY_PREFIX}:{user_id}:answers:{slug}")
+fn kind_name(kind: AnswerChallengeKind) -> &'static str {
+    match kind {
+        AnswerChallengeKind::Answer => "answers",
+        AnswerChallengeKind::Backup => "backups",
+    }
 }
 
-fn backups_key(user_id: Uuid, slug: &str) -> String {
-    format!("{KEY_PREFIX}:{user_id}:backups:{slug}")
+fn count_key(user_id: Uuid, kind: AnswerChallengeKind, slug: &str, length: Duration) -> String {
+    format!(
+        "{KEY_PREFIX}:{user_id}:{}:{slug}:{}",
+        kind_name(kind),
+        length.as_secs()
+    )
 }
 
-fn outstanding_key(user_id: Uuid, slug: &str) -> String {
-    format!("{KEY_PREFIX}:{user_id}:outstanding:{slug}")
+fn outstanding_key(user_id: Uuid, kind: AnswerChallengeKind, slug: &str) -> String {
+    format!(
+        "{KEY_PREFIX}:{user_id}:outstanding:{}:{slug}",
+        kind_name(kind)
+    )
+}
+
+fn lock_key(user_id: Uuid, slug: &str) -> String {
+    format!("{KEY_PREFIX}:{user_id}:lock:{slug}")
 }
 
 fn free_answer_key(user_id: Uuid, exercise_id: Uuid) -> String {
@@ -206,45 +291,93 @@ fn surge_key(slug: &str) -> String {
     format!("{KEY_PREFIX}:surge:{slug}")
 }
 
-/// The windows an answer of `kind` to the services counts in: per service, the user's and the
-/// surge window for an answer, the user's backup window for a backup. [`AnswerProofs::conditions`]
-/// reads the counts back in this order.
+/// How many windows [`counted_windows`] gives per service for `kind`.
+fn windows_per_service(kind: AnswerChallengeKind) -> usize {
+    match kind {
+        AnswerChallengeKind::Answer => WINDOWS.len() + 1,
+        AnswerChallengeKind::Backup => WINDOWS.len(),
+    }
+}
+
+/// The user's windows of `kind` for one service, in the order of [`WINDOWS`].
+fn user_windows(user_id: Uuid, kind: AnswerChallengeKind, slug: &str) -> [Window; 4] {
+    WINDOWS.map(|length| Window {
+        key: count_key(user_id, kind, slug, length),
+        length,
+        shape: if length == WINDOWS[WINDOWS.len() - 1] {
+            Shape::Bucketed(DAY_WINDOW_BUCKET)
+        } else {
+            Shape::Sliding
+        },
+    })
+}
+
+/// The windows an answer of `kind` to the services counts in: per service, the user's windows, and
+/// for an answer the surge window after them. [`AnswerProofs::conditions`] reads the counts back in
+/// this order.
 fn counted_windows<'a>(
     user_id: Uuid,
     slugs: impl IntoIterator<Item = &'a str>,
     kind: AnswerChallengeKind,
 ) -> Vec<Window> {
-    let counting = |key, length, shape| Window { key, length, shape };
     slugs
         .into_iter()
-        .flat_map(|slug| match kind {
-            AnswerChallengeKind::Answer => vec![
-                counting(answers_key(user_id, slug), USER_WINDOW, Shape::Sliding),
-                counting(surge_key(slug), SURGE_WINDOW, Shape::Bucketed),
-            ],
-            AnswerChallengeKind::Backup => {
-                vec![counting(
-                    backups_key(user_id, slug),
-                    USER_WINDOW,
-                    Shape::Sliding,
-                )]
-            }
+        .flat_map(|slug| {
+            let surge = (kind == AnswerChallengeKind::Answer).then(|| Window {
+                key: surge_key(slug),
+                length: SURGE_WINDOW,
+                shape: Shape::Bucketed(Duration::from_secs(10)),
+            });
+            user_windows(user_id, kind, slug).into_iter().chain(surge)
         })
         .collect()
 }
 
 /// The policy a service gets before overrides: quizzes are answered many to a page, tmc answers
-/// are costly to grade.
+/// are costly to grade and come from desktops only.
 fn default_policy(slug: &str, declared_cost: f64) -> ServicePolicy {
-    let (free_answers_per_window, surge_threshold_per_minute) = match slug {
-        "quizzes" => (150, 3000),
-        "tmc" => (20, 300),
-        _ => (30, 600),
+    let rules = |minute: (u64, u64, u64),
+                 quarter: (u64, u64, u64),
+                 hour: (u64, u64, u64),
+                 day: (u64, u64, u64)| {
+        [
+            WindowRule::new(minute.0, minute.1, minute.2, 5 * 60),
+            WindowRule::new(quarter.0, quarter.1, quarter.2, 30 * 60),
+            WindowRule::new(hour.0, hour.1, hour.2, 2 * 60 * 60),
+            WindowRule::new(day.0, day.1, day.2, 0),
+        ]
+    };
+    let (cap, windows, surge_threshold_per_minute, max_unspent_challenges) = match slug {
+        "quizzes" => (
+            8192.0,
+            rules(
+                (30, 50, 100),
+                (120, 200, 400),
+                (300, 500, 1000),
+                (1500, 3000, 6000),
+            ),
+            3000,
+            60,
+        ),
+        "tmc" => (
+            4096.0,
+            rules((2, 4, 8), (10, 18, 36), (30, 50, 100), (150, 250, 500)),
+            300,
+            3,
+        ),
+        _ => (
+            2048.0,
+            rules((4, 6, 12), (25, 35, 70), (60, 90, 180), (300, 450, 900)),
+            600,
+            8,
+        ),
     };
     ServicePolicy {
         cost: declared_cost,
-        free_answers_per_window,
+        cap,
+        windows,
         surge_threshold_per_minute,
+        max_unspent_challenges,
     }
 }
 
@@ -255,11 +388,17 @@ fn apply_override(
     if let Some(cost) = policy_override.submission_cost {
         policy.cost = cost;
     }
-    if let Some(free) = policy_override.free_answers_per_10_minutes {
-        policy.free_answers_per_window = free;
+    if let Some(cap) = policy_override.work_cap_factor {
+        policy.cap = cap;
+    }
+    if let Some(max) = policy_override.max_unspent_challenges {
+        policy.max_unspent_challenges = max;
     }
     if let Some(threshold) = policy_override.surge_threshold_per_minute {
         policy.surge_threshold_per_minute = threshold;
+    }
+    for (name, rule) in &policy_override.answer_windows {
+        policy.windows[name.index()] = (*rule).into();
     }
     policy
 }
@@ -320,6 +459,14 @@ impl AnswerProofs {
             .collect())
     }
 
+    /// The policy an answer of `kind` to `service` is judged by.
+    fn policy_for(service: &AnsweredService, kind: AnswerChallengeKind) -> ServicePolicy {
+        match kind {
+            AnswerChallengeKind::Answer => service.policy.clone(),
+            AnswerChallengeKind::Backup => difficulty::backup_policy(),
+        }
+    }
+
     /// What the work depends on now: [`Conditions::Free`] if `free_answer_key` names a set flag,
     /// which this clears, and [`Conditions::Uncounted`] when Redis cannot say.
     async fn conditions(
@@ -334,60 +481,92 @@ impl AnswerProofs {
             services.iter().map(|service| service.slug.as_str()),
             kind,
         );
-        let counts = match redis_windows::count_and_take_flag(
-            &self.cache,
-            &windows,
-            free_answer_key,
-        )
-        .await
-        {
-            Ok((_, true)) => return Conditions::Free,
-            Ok((counts, false)) if counts.len() == windows.len() => counts,
-            Ok(_) | Err(_) => {
-                warn!(
-                    "Cannot count answers in Redis; issuing answer challenges at the raised fixed difficulty"
-                );
-                let cost = match kind {
-                    AnswerChallengeKind::Answer => {
-                        difficulty::highest_cost(services.iter().map(|service| service.policy.cost))
-                    }
-                    AnswerChallengeKind::Backup => BACKUP_COST,
-                };
-                return Conditions::Uncounted { cost };
-            }
-        };
-        let loads = match kind {
+        let lock_keys: Vec<String> = match kind {
             AnswerChallengeKind::Answer => services
                 .iter()
-                .zip(counts.chunks(2))
-                .map(|(service, counts)| ServiceLoad {
-                    policy: service.policy.clone(),
-                    user_count: counts[0],
-                    surge_count: counts[1],
-                })
+                .map(|service| lock_key(user_id, &service.slug))
                 .collect(),
-            AnswerChallengeKind::Backup => counts
-                .into_iter()
-                .map(|user_count| ServiceLoad {
-                    policy: ServicePolicy {
-                        cost: BACKUP_COST,
-                        free_answers_per_window: BACKUP_FREE_PER_WINDOW,
-                        surge_threshold_per_minute: 0,
-                    },
-                    user_count,
-                    surge_count: 0,
-                })
-                .collect(),
+            AnswerChallengeKind::Backup => Vec::new(),
         };
+        let reading = match redis_windows::read(&self.cache, &windows, &lock_keys, free_answer_key)
+            .await
+        {
+            Ok(reading) if reading.was_flag_set => return Conditions::Free,
+            Ok(reading) => reading,
+            Err(error) => {
+                warn!(
+                    "Cannot count answers in Redis; issuing answer challenges at the raised fixed difficulty: {error}"
+                );
+                let (cost, cap) = difficulty::costliest(services.iter().map(|service| {
+                    let policy = Self::policy_for(service, kind);
+                    (policy.cost, policy.cap)
+                }));
+                return Conditions::Uncounted { cost, cap };
+            }
+        };
+        let loads = services
+            .iter()
+            .zip(reading.counts.chunks(windows_per_service(kind)))
+            .enumerate()
+            .map(|(index, (service, counts))| ServiceLoad {
+                policy: Self::policy_for(service, kind),
+                counts: [counts[0], counts[1], counts[2], counts[3]],
+                lock_left: reading.expiries.get(index).copied().flatten(),
+                surge_count: counts.get(WINDOWS.len()).copied().unwrap_or(0),
+            })
+            .collect();
         Conditions::Counted(loads)
     }
 
-    fn requirement(&self, conditions: &Conditions, is_exam: bool) -> Requirement {
+    fn requirement(&self, conditions: &Conditions, is_exam: bool) -> Result<Requirement, Refusal> {
         difficulty::requirement(
             self.base_work(),
             conditions,
             is_exam,
             self.settings.is_ramping_disabled,
+        )
+    }
+
+    /// The 429 for an answer of `kind` refused by `refusal`, telling when to try again: once the
+    /// lock ends and every full window has room.
+    async fn refused(
+        &self,
+        user_id: Uuid,
+        services: &[AnsweredService],
+        kind: AnswerChallengeKind,
+        refusal: &Refusal,
+    ) -> ControllerError {
+        let window_waits = refusal
+            .full_windows
+            .iter()
+            .filter_map(|&(service, window)| {
+                let service = services.get(service)?;
+                let rule = Self::policy_for(service, kind).windows[window];
+                let counted = user_windows(user_id, kind, &service.slug)[window].clone();
+                Some(async move {
+                    redis_windows::time_until_below(&self.cache, &counted, rule.refuse_at)
+                        .await
+                        .unwrap_or_else(|error| {
+                            warn!("Cannot tell when a full answer window frees: {error}");
+                            counted.length
+                        })
+                })
+            });
+        let wait = futures::future::join_all(window_waits)
+            .await
+            .into_iter()
+            .fold(refusal.lock_left, Duration::max);
+        info!(
+            target: "answer_proof",
+            event = "refused",
+            %user_id,
+            ?kind,
+            wait_seconds = wait.as_secs(),
+            "Refused an answer past its budget"
+        );
+        ControllerError::too_many_requests(
+            wait,
+            "You have sent a lot of answers recently. Wait a while before sending more.",
         )
     }
 
@@ -402,25 +581,35 @@ impl AnswerProofs {
         services: &[AnsweredService],
     ) -> Result<AnswerChallenge, ControllerError> {
         let challenge_id = Uuid::new_v4();
-        self.admit_issue(user_id, services, challenge_id).await?;
+        self.admit_issue(user_id, services, kind, challenge_id)
+            .await?;
         let free_answer_key =
             (kind == AnswerChallengeKind::Answer).then(|| free_answer_key(user_id, exercise.id));
         let conditions = self
             .conditions(user_id, services, kind, free_answer_key.as_deref())
             .await;
-        let requirement = self.requirement(&conditions, exercise.exam_id.is_some());
+        let requirement = match self.requirement(&conditions, exercise.exam_id.is_some()) {
+            Ok(requirement) => requirement,
+            Err(refusal) => {
+                let outstanding: Vec<String> = services
+                    .iter()
+                    .map(|service| outstanding_key(user_id, kind, &service.slug))
+                    .collect();
+                if let Err(error) =
+                    redis_windows::remove(&self.cache, &outstanding, &challenge_id.to_string())
+                        .await
+                {
+                    warn!("Cannot release a refused answer challenge in Redis: {error}");
+                }
+                return Err(self.refused(user_id, services, kind, &refusal).await);
+            }
+        };
         let terms = SignedTerms {
             kind,
             challenge_id,
             user_id,
             exercise_id: exercise.id,
             work: requirement.work,
-            user_counts: services
-                .iter()
-                .map(|service| service.slug.clone())
-                .zip(requirement.user_counts.iter().copied())
-                .collect(),
-            surge_factor_permille: permille(requirement.surge_factor),
             is_free: matches!(conditions, Conditions::Free),
         };
         let challenge = self.sign(&terms, &requirement).await?;
@@ -458,18 +647,14 @@ impl AnswerProofs {
         &self,
         user_id: Uuid,
         services: &[AnsweredService],
+        kind: AnswerChallengeKind,
         challenge_id: Uuid,
     ) -> Result<(), ControllerError> {
         let mut limits = hard_limit_windows(&ISSUE_LIMIT, user_id);
-        limits.extend(services.iter().map(|service| {
-            Limit {
-                key: outstanding_key(user_id, &service.slug),
-                length: CHALLENGE_LIFETIME,
-                max: service
-                    .policy
-                    .free_answers_per_window
-                    .max(MIN_OUTSTANDING_PER_SERVICE),
-            }
+        limits.extend(services.iter().map(|service| Limit {
+            key: outstanding_key(user_id, kind, &service.slug),
+            length: CHALLENGE_LIFETIME,
+            max: Self::policy_for(service, kind).max_unspent_challenges,
         }));
         match redis_windows::admit(&self.cache, &limits, &challenge_id.to_string()).await {
             Ok(Ok(())) => Ok(()),
@@ -548,41 +733,41 @@ impl AnswerProofs {
             return Err(ProofRefusal::Invalid.into());
         }
         let services = self.answered_services(conn, target.exercise_id).await?;
-        let proof = VerifiedProof {
+        let mut proof = VerifiedProof {
             opened,
             target,
             slugs: services
                 .iter()
                 .map(|service| service.slug.clone())
                 .collect(),
+            locks: Vec::new(),
             is_spent: Cell::new(false),
             cache: self.cache.clone(),
         };
         let Some(opened) = &proof.opened else {
             return Ok(proof);
         };
-        let terms = &opened.terms;
-        if !terms.is_free
+        let issued_work = opened.terms.work;
+        if !opened.terms.is_free
             && let conditions @ Conditions::Counted(_) = self
                 .conditions(target.user_id, &services, target.kind, None)
                 .await
         {
-            let now = self.requirement(&conditions, target.is_exam);
-            let issued = IssuedTerms {
-                work: terms.work,
-                user_counts: services
-                    .iter()
-                    .map(|service| terms.user_counts.get(&service.slug).copied().unwrap_or(0))
-                    .collect(),
-                surge_factor_permille: terms.surge_factor_permille,
+            let now = match self.requirement(&conditions, target.is_exam) {
+                Ok(now) => now,
+                Err(refusal) => {
+                    return Err(self
+                        .refused(target.user_id, &services, target.kind, &refusal)
+                        .await);
+                }
             };
-            if difficulty::is_stale(&issued, &now) {
+            if difficulty::is_stale(issued_work, now.work) {
                 info!(
                     target: "answer_proof",
                     event = "stale",
                     user_id = %target.user_id,
                     exercise_id = %target.exercise_id,
-                    issued_work = issued.work,
+                    issued_work,
                     work = now.work,
                     "Refused a stale answer challenge"
                 );
@@ -592,6 +777,12 @@ impl AnswerProofs {
                 proof.release_outstanding().await;
                 return Err(ProofRefusal::Stale.into());
             }
+            proof.locks = services
+                .iter()
+                .zip(&now.locks)
+                .filter(|(_, lock)| !lock.is_zero())
+                .map(|(service, lock)| (lock_key(target.user_id, &service.slug), *lock))
+                .collect();
         }
         proof
             .verify_uploads_are_paid_for(conn, file_upload_ids)
@@ -882,6 +1073,8 @@ pub struct VerifiedProof {
     opened: Option<OpenedProof>,
     target: ProofTarget,
     slugs: Vec<String>,
+    /// The lock keys storing this answer sets, with their lifetimes.
+    locks: Vec<(String, Duration)>,
     is_spent: Cell<bool>,
     cache: Cache,
 }
@@ -958,11 +1151,8 @@ impl VerifiedProof {
                 is_server_side
             }
         };
-        self.record().await;
         // Never after a free answer, or one failing payload would grade free forever.
-        if is_server_side && !self.is_free() {
-            self.grant_free_answer().await;
-        }
+        self.record(is_server_side && !self.is_free()).await;
     }
 
     /// Whether the spend survived its transaction's commit, which rolls back instead when an error
@@ -1001,7 +1191,7 @@ impl VerifiedProof {
     fn outstanding_keys(&self) -> Vec<String> {
         self.slugs
             .iter()
-            .map(|slug| outstanding_key(self.target.user_id, slug))
+            .map(|slug| outstanding_key(self.target.user_id, self.target.kind, slug))
             .collect()
     }
 
@@ -1014,16 +1204,29 @@ impl VerifiedProof {
         }
     }
 
-    async fn record(&self) {
+    async fn record(&self, grants_free_answer: bool) {
         let member = self.member();
         let windows = counted_windows(
             self.target.user_id,
             self.slugs.iter().map(String::as_str),
             self.target.kind,
         );
-        // Releasing the challenge's slot rides along, saving a round trip on every stored answer.
-        if let Err(error) =
-            redis_windows::record(&self.cache, &windows, &member, &self.outstanding_keys()).await
+        let mut flags = self.locks.clone();
+        if grants_free_answer {
+            flags.push((
+                free_answer_key(self.target.user_id, self.target.exercise_id),
+                FREE_ANSWER_LIFETIME,
+            ));
+        }
+        // Slot release and flags share this round trip.
+        if let Err(error) = redis_windows::record(
+            &self.cache,
+            &windows,
+            &member,
+            &self.outstanding_keys(),
+            &flags,
+        )
+        .await
         {
             warn!("Cannot count a stored answer in Redis: {error}");
         }
@@ -1038,18 +1241,6 @@ impl VerifiedProof {
                 solve_ms = opened.solve_ms,
                 "Stored an answer with a spent challenge"
             );
-        }
-    }
-
-    async fn grant_free_answer(&self) {
-        if let Err(error) = redis_windows::set_flag(
-            &self.cache,
-            &free_answer_key(self.target.user_id, self.target.exercise_id),
-            FREE_ANSWER_LIFETIME,
-        )
-        .await
-        {
-            warn!("Cannot grant a free answer challenge: {error}");
         }
     }
 }
@@ -1128,8 +1319,6 @@ mod tests {
             user_id: Uuid::new_v4(),
             exercise_id: Uuid::new_v4(),
             work,
-            user_counts: BTreeMap::from([("tmc".to_string(), 3)]),
-            surge_factor_permille: 2500,
             is_free: false,
         }
     }
@@ -1140,7 +1329,6 @@ mod tests {
         let encoded = serde_json::to_string(&terms).unwrap();
         let decoded: SignedTerms = serde_json::from_str(&encoded).unwrap();
         assert_eq!(decoded.work, 1600);
-        assert_eq!(decoded.surge_factor_permille, 2500);
         assert!(
             !encoded.contains('.'),
             "floats could come back spelled differently: {encoded}"
@@ -1149,23 +1337,79 @@ mod tests {
 
     #[test]
     fn an_override_replaces_only_what_it_names() {
+        let rule = WindowRuleOverride {
+            free: 20,
+            full: 30,
+            refuse_at: 60,
+            lock_seconds: 600,
+        };
         let policy = apply_override(
             default_policy("tmc", 4.0),
             &ServicePolicyOverride {
-                free_answers_per_10_minutes: Some(50),
+                work_cap_factor: Some(256.0),
+                answer_windows: BTreeMap::from([(WindowName::FifteenMinutes, rule)]),
                 ..Default::default()
             },
         );
+        let defaults = default_policy("tmc", 4.0);
         assert_eq!(policy.cost, 4.0);
-        assert_eq!(policy.free_answers_per_window, 50);
+        assert_eq!(policy.cap, 256.0);
+        assert_eq!(policy.windows[1], WindowRule::new(20, 30, 60, 600));
+        assert_eq!(policy.windows[0], defaults.windows[0]);
         assert_eq!(policy.surge_threshold_per_minute, 300);
     }
 
     #[test]
-    fn quizzes_get_a_far_larger_allowance_than_tmc() {
+    fn an_override_with_a_window_out_of_order_is_invalid() {
+        let rule = WindowRuleOverride {
+            free: 5,
+            full: 5,
+            refuse_at: 10,
+            lock_seconds: 0,
+        };
+        let invalid = ServicePolicyOverride {
+            answer_windows: BTreeMap::from([(WindowName::Minute, rule)]),
+            ..Default::default()
+        };
+        assert!(invalid.validate().is_err());
+        assert!(ServicePolicyOverride::default().validate().is_ok());
+    }
+
+    #[test]
+    fn every_default_policy_is_valid_and_quizzes_get_a_far_larger_allowance_than_tmc() {
+        for slug in ["quizzes", "tmc", "example-exercise"] {
+            assert!(
+                default_policy(slug, 1.0)
+                    .windows
+                    .iter()
+                    .all(WindowRule::is_valid)
+            );
+        }
         assert!(
-            default_policy("quizzes", 1.0).free_answers_per_window
-                > 5 * default_policy("tmc", 1.0).free_answers_per_window
+            default_policy("quizzes", 1.0).windows[0].free
+                > 5 * default_policy("tmc", 1.0).windows[0].free
+        );
+    }
+
+    #[test]
+    fn only_the_day_window_counts_in_buckets() {
+        let user = Uuid::new_v4();
+        let shapes: Vec<Shape> = user_windows(user, AnswerChallengeKind::Answer, "tmc")
+            .iter()
+            .map(|window| window.shape)
+            .collect();
+        assert_eq!(
+            shapes,
+            vec![
+                Shape::Sliding,
+                Shape::Sliding,
+                Shape::Sliding,
+                Shape::Bucketed(DAY_WINDOW_BUCKET)
+            ]
+        );
+        assert_eq!(
+            counted_windows(user, ["tmc", "quizzes"], AnswerChallengeKind::Answer).len(),
+            2 * windows_per_service(AnswerChallengeKind::Answer)
         );
     }
 
@@ -1534,6 +1778,102 @@ mod tests {
             .unwrap()
             .expected_work;
         assert!(exam_work * 2 <= course_work, "{exam_work} vs {course_work}");
+        tx.rollback().await;
+    }
+
+    fn retry_after_of(error: &ControllerError) -> u64 {
+        use actix_web::ResponseError;
+        let response = error.error_response();
+        assert_eq!(
+            response.status(),
+            actix_web::http::StatusCode::TOO_MANY_REQUESTS
+        );
+        response
+            .headers()
+            .get(actix_web::http::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok())
+            .expect("a Retry-After in seconds")
+    }
+
+    /// Needs `REDIS_URL`; passes vacuously without it.
+    #[tokio::test]
+    async fn a_full_window_or_a_lock_refuses_until_it_frees_and_the_last_answer_locks() {
+        let Some(url) = test_redis_url() else {
+            return;
+        };
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module, :chapter, :page, :exercise);
+        let cache = Cache::new(&url).expect("cache");
+        for _ in 0..50 {
+            if cache.initial_connection_successful() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let proofs = AnswerProofs::new(
+            SecretString::new(TEST_SECRET.into()),
+            cache.clone(),
+            AnswerProofSettings::default(),
+            true,
+        );
+        add_task_of_new_service(tx.as_mut(), exercise).await;
+        let exercise_row = models::exercises::get_by_id(tx.as_mut(), exercise)
+            .await
+            .unwrap();
+        let services = proofs
+            .answered_services(tx.as_mut(), exercise)
+            .await
+            .unwrap();
+        let slug = services[0].slug.clone();
+        let minute = user_windows(user, AnswerChallengeKind::Answer, &slug)[0].clone();
+        let refuse_at = services[0].policy.windows[0].refuse_at;
+
+        for i in 0..refuse_at - 1 {
+            redis_windows::record(
+                &cache,
+                std::slice::from_ref(&minute),
+                &format!("old-{i}"),
+                &[],
+                &[],
+            )
+            .await
+            .unwrap();
+        }
+        let last = issue(&proofs, tx.as_mut(), user, &exercise_row)
+            .await
+            .expect("one answer is left in the minute");
+        let proof = proofs
+            .verify(
+                tx.as_mut(),
+                target(user, exercise, AnswerChallengeKind::Answer),
+                Some(&solve(&last)),
+                &[],
+            )
+            .await
+            .unwrap();
+        proof.finish(tx.as_mut(), AnswerOutcome::Stored).await;
+        let reading = redis_windows::read(&cache, &[], &[lock_key(user, &slug)], None)
+            .await
+            .unwrap();
+        assert!(
+            reading.expiries[0].is_some_and(|left| left > Duration::from_secs(290)),
+            "the answer filling the minute locks the service for five minutes"
+        );
+
+        let locked = issue(&proofs, tx.as_mut(), user, &exercise_row)
+            .await
+            .expect_err("locked and full");
+        assert!((290..=300).contains(&retry_after_of(&locked)));
+
+        cache.invalidate(&lock_key(user, &slug)).await;
+        let full = issue(&proofs, tx.as_mut(), user, &exercise_row)
+            .await
+            .expect_err("the minute is still full");
+        assert!((55..=60).contains(&retry_after_of(&full)));
+
+        cache
+            .invalidate_matching(&format!("{KEY_PREFIX}:{user}:*"))
+            .await;
         tx.rollback().await;
     }
 }

@@ -83,13 +83,6 @@ export class AnswerProofSolver {
     this.fetchChallenge = fetchChallenge
   }
 
-  /** Starts solving in the background if no solution is ready or in progress. */
-  public prepare(): void {
-    void this.use().catch(() => {
-      // use() tries again when an answer needs it.
-    })
-  }
-
   /**
    * The solution for the next answer, solving first if needed. Resolves to null on a plain-HTTP
    * development host, where browsers cannot solve and the host needs no proof.

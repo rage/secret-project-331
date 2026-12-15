@@ -197,7 +197,7 @@ impl ServerRuntimeConfig {
 
 /// Reads the answer proof-of-work switches: `ANSWER_PROOF_RAMPING_DISABLED`, the kill switch, and
 /// `ANSWER_PROOF_SERVICE_OVERRIDES`, a JSON object of [`ServicePolicyOverride`]s by service slug,
-/// e.g. `{"tmc": {"free_answers_per_10_minutes": 40}}`.
+/// e.g. `{"tmc": {"answer_windows": {"15m": {"free": 15, "full": 25, "refuse_at": 50, "lock_seconds": 1800}}}}`.
 fn answer_proof_settings_from_env() -> anyhow::Result<AnswerProofSettings> {
     let service_overrides = match env::var("ANSWER_PROOF_SERVICE_OVERRIDES") {
         Ok(value) if !value.trim().is_empty() => parse_service_overrides(&value)?,
@@ -213,16 +213,9 @@ fn parse_service_overrides(value: &str) -> anyhow::Result<HashMap<String, Servic
     let overrides = serde_json::from_str::<HashMap<String, ServicePolicyOverride>>(value).context(
         "ANSWER_PROOF_SERVICE_OVERRIDES must be a JSON object of overrides by service slug",
     )?;
-    let range = headless_lms_models::exercise_service_info::SUBMISSION_COST_RANGE;
     for (slug, service_override) in &overrides {
-        if let Some(cost) = service_override.submission_cost
-            && !range.contains(&cost)
-        {
-            anyhow::bail!(
-                "ANSWER_PROOF_SERVICE_OVERRIDES: {slug}.submission_cost is {cost}, outside {}-{}",
-                range.start(),
-                range.end()
-            );
+        if let Err(problem) = service_override.validate() {
+            anyhow::bail!("ANSWER_PROOF_SERVICE_OVERRIDES: {slug}: {problem}");
         }
     }
     Ok(overrides)
@@ -489,10 +482,29 @@ mod answer_proof_settings_tests {
         assert!(parse_service_overrides(r#"{"tmc": {"submission_cost": -1}}"#).is_err());
         assert!(parse_service_overrides(r#"{"tmc": {"submission_cost": 17}}"#).is_err());
         let overrides = parse_service_overrides(
-            r#"{"tmc": {"submission_cost": 8}, "quizzes": {"free_answers_per_10_minutes": 300}}"#,
+            r#"{"tmc": {"submission_cost": 8}, "quizzes": {"answer_windows": {"1m": {"free": 40, "full": 60, "refuse_at": 120, "lock_seconds": 300}}}}"#,
         )
         .unwrap();
         assert_eq!(overrides["tmc"].submission_cost, Some(8.0));
         assert_eq!(overrides["quizzes"].submission_cost, None);
+    }
+
+    #[test]
+    fn an_override_window_out_of_order_or_unknown_is_refused() {
+        assert!(
+            parse_service_overrides(
+                r#"{"tmc": {"answer_windows": {"1m": {"free": 4, "full": 2, "refuse_at": 8, "lock_seconds": 0}}}}"#
+            )
+            .is_err()
+        );
+        assert!(
+            parse_service_overrides(
+                r#"{"tmc": {"answer_windows": {"2m": {"free": 1, "full": 2, "refuse_at": 3, "lock_seconds": 0}}}}"#
+            )
+            .is_err()
+        );
+        assert!(
+            parse_service_overrides(r#"{"tmc": {"free_answers_per_10_minutes": 40}}"#).is_err()
+        );
     }
 }

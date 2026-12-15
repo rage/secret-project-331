@@ -7,6 +7,9 @@ use crate::setup_tracing;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use futures::{FutureExt, StreamExt};
+use headless_lms_email::email_processor::{
+    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail,
+};
 use headless_lms_models::email_deliveries::{
     Email, EmailDeliveryErrorInsert, FETCH_LIMIT, RETRY_WINDOW_SECS, fetch_emails,
     increment_retry_and_mark_non_retryable, increment_retry_and_schedule,
@@ -17,9 +20,6 @@ use headless_lms_models::email_templates::EmailTemplateType;
 use headless_lms_models::user_email_codes::UserEmailCodePurpose;
 use headless_lms_models::user_passwords::get_unused_reset_password_token_with_user_id;
 use headless_lms_utils::backoff;
-use headless_lms_utils::email_processor::{
-    self, EmailGutenbergBlock, EmailRenderInput, RenderedEmail,
-};
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{
@@ -210,14 +210,21 @@ pub async fn send_message(
         HashMap::new()
     };
 
-    let rendered = email_processor::render_email(EmailRenderInput {
-        layout_html: layout.html,
-        theme: layout.theme,
-        subject,
-        body: blocks,
-        language: email.language.as_deref().unwrap_or_default(),
-        replacements: &replacements,
-    });
+    let rendered = email_processor::render_email(
+        EmailRenderInput {
+            layout_html: layout.html,
+            theme: layout.theme,
+            subject,
+            body: blocks,
+            language: email.language.as_deref().unwrap_or_default(),
+            replacements: &replacements,
+        },
+        email.id,
+        email.user_id,
+        BASE_URL.trim_end_matches('/').to_owned(),
+        &mut conn,
+    )
+    .await?;
     if !rendered.unfilled_placeholders.is_empty() {
         tracing::warn!(
             "Email {} has placeholders with no value, sent as typed: {:?}",
@@ -320,6 +327,10 @@ async fn template_replacements(
         return Ok(TemplateReplacements::Ready(replacements));
     }
 
+    if template_type == EmailTemplateType::TeacherNewsletter {
+        return Ok(TemplateReplacements::Ready(replacements));
+    }
+
     if template_type.uses_placeholder_bag() {
         return Ok(TemplateReplacements::Ready(placeholder_bag_replacements(
             placeholders,
@@ -363,6 +374,7 @@ async fn template_replacements(
         EmailTemplateType::VerifyNetwork => Some(UserEmailCodePurpose::NetworkVerification),
         // Handled above. Listed rather than caught by `_` so a new template type is a compile error.
         EmailTemplateType::Generic
+        | EmailTemplateType::TeacherNewsletter
         | EmailTemplateType::CreditRegistrationAccountLinking
         | EmailTemplateType::CreditRegistrationActionNeeded
         | EmailTemplateType::CreditRegistrationRegistered

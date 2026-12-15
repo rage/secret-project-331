@@ -172,7 +172,7 @@ pub struct CourseCreditRegistration {
     /// The terminal-state mail this row's status has, if one has been queued. Same derivation the
     /// student sees, so a teacher answering "did they hear from you" cannot be told something else.
     pub notification_email: Option<NotificationEmailStatus>,
-    /// Support checked Sisu by hand after the student's "Yes, I have enrolled" and found no
+    /// Support checked Sisu by hand after the student's "I have enrolled" and found no
     /// enrollment, or one on the wrong course. Gone once the student presses again.
     pub enrolment_verdict: Option<TeacherEnrolmentVerdict>,
     /// Canceled by support because the credits are handled another way.

@@ -180,7 +180,7 @@ pub struct MyCreditRegistration {
     pub linking_email: Option<LinkingEmailStatus>,
     /// The terminal-state mail this row's status has, if one has been queued.
     pub notification_email: Option<NotificationEmailStatus>,
-    /// Our team checked Sisu by hand after the student's "Yes, I have enrolled" and found no
+    /// Our team checked Sisu by hand after the student's "I have enrolled" and found no
     /// enrollment, or one on the wrong course. Gone once the student presses again or the
     /// enrollment is found.
     pub enrolment_verdict: Option<MyEnrolmentVerdict>,
@@ -1324,7 +1324,7 @@ pub struct MyEnrolmentRoute {
     pub need: Option<CreditRegistrationNeed>,
     pub identification: Option<CreditRegistrationIdentification>,
     pub need_after_reconsider: Option<CreditRegistrationNeed>,
-    /// The standing "Yes, I have enrolled" press; `None` while our team's verdict answers it.
+    /// The standing "I have enrolled" press; `None` while our team's verdict answers it.
     pub enrolment_confirmed_at: Option<DateTime<Utc>>,
     pub certificate_chosen_at: Option<DateTime<Utc>>,
     /// False once a usable enrolment has been found: the answer only picks which enrolment

@@ -25375,7 +25375,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/TeacherEnrolmentVerdict",
-                "description": "Support checked Sisu by hand after the student's \"Yes, I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again."
+                "description": "Support checked Sisu by hand after the student's \"I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again."
               },
               {
                 "type": "null"
@@ -35286,7 +35286,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/MyEnrolmentVerdict",
-                "description": "Our team checked Sisu by hand after the student's \"Yes, I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again or the\nenrollment is found."
+                "description": "Our team checked Sisu by hand after the student's \"I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again or the\nenrollment is found."
               },
               {
                 "type": "null"
@@ -35465,7 +35465,7 @@
           "enrolment_confirmed_at": {
             "type": ["string", "null"],
             "format": "date-time",
-            "description": "The standing \"Yes, I have enrolled\" press; `None` while our team's verdict answers it."
+            "description": "The standing \"I have enrolled\" press; `None` while our team's verdict answers it."
           },
           "has_finnish_personal_identity_code": {
             "type": ["boolean", "null"]

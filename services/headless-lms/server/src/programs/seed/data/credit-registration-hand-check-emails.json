@@ -66,7 +66,7 @@
             "isValid": true,
             "clientId": "2a34adf0-d42f-5762-bf7a-64b4378f1ade",
             "attributes": {
-              "content": "Press “Yes, I have enrolled” again."
+              "content": "Press “I have enrolled” again."
             },
             "innerBlocks": []
           }
@@ -199,7 +199,7 @@
             "isValid": true,
             "clientId": "b538a2f3-361f-5e16-80dc-e7f298a7e14c",
             "attributes": {
-              "content": "Paina uudelleen ”Kyllä, olen ilmoittautunut”."
+              "content": "Paina uudelleen ”Olen ilmoittautunut”."
             },
             "innerBlocks": []
           }
@@ -465,7 +465,7 @@
             "isValid": true,
             "clientId": "cfa1f854-3077-5d7a-95c0-81fef71b0547",
             "attributes": {
-              "content": "Press “Yes, I have enrolled” again."
+              "content": "Press “I have enrolled” again."
             },
             "innerBlocks": []
           }
@@ -598,7 +598,7 @@
             "isValid": true,
             "clientId": "9b97573c-e912-5601-9dc8-9af506ca6a29",
             "attributes": {
-              "content": "Paina uudelleen ”Kyllä, olen ilmoittautunut”."
+              "content": "Paina uudelleen ”Olen ilmoittautunut”."
             },
             "innerBlocks": []
           }

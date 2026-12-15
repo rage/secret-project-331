@@ -357,7 +357,7 @@ async fn a_transition_expecting_a_stale_prior_state_is_refused() {
     );
 }
 
-/// The student's "Yes, I have enrolled" press on the registration's completion.
+/// The student's "I have enrolled" press on the registration's completion.
 async fn press_enrolled(conn: &mut PgConnection, user: Uuid, registration_id: Uuid) -> SubjectId {
     let registration = get_by_id(conn, registration_id).await.unwrap();
     let subject = SubjectId::CourseModuleCompletion(registration.subject_id);

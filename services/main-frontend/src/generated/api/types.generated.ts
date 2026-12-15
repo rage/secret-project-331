@@ -7487,7 +7487,7 @@ export type MyEnrolmentRoute = {
   can_change: boolean
   certificate_chosen_at?: string | null
   /**
-   * The standing "Yes, I have enrolled" press; `None` while our team's verdict answers it.
+   * The standing "I have enrolled" press; `None` while our team's verdict answers it.
    */
   enrolment_confirmed_at?: string | null
   has_finnish_personal_identity_code?: boolean | null

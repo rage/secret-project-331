@@ -1,6 +1,6 @@
 //! What an admin found when checking a student's enrollment in Sisu by hand.
 //!
-//! A `not_enrolled` or `wrong_course` verdict answers a student's "Yes, I have enrolled" press
+//! A `not_enrolled` or `wrong_course` verdict answers a student's "I have enrolled" press
 //! without clearing it: the press is per completion, and the verdict is per course code. While the
 //! verdict stands, the press does not count anywhere, the row is off the Needs attention queue and
 //! the student sees a notice. It ends when the student presses again, when an admin withdraws it,

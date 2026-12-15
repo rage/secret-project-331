@@ -13,8 +13,8 @@ import { EmailAddress } from "../EmailAddress"
 import { useSisuCodeSetup } from "../sisu/sisuHooks"
 import SisuLinks from "../sisu/SisuLinks"
 import {
-  sisuCourseUnitStaffUrl,
-  sisuCourseUnitStudentUrl,
+  courseUnitVersionUrls,
+  currentSisuVersion,
   sisuRealisationStaffUrl,
   studiesServiceRealisationUrl,
 } from "../sisu/sisuUrls"
@@ -42,13 +42,12 @@ export interface CourseSisuUrls {
 export const useCourseSisuUrls = (item: CreditRegistrationAttentionItem): CourseSisuUrls => {
   const { i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const setup = useSisuCodeSetup(item.uh_course_code ?? "", Boolean(item.uh_course_code))
-  const version = setup.data?.versions.find((candidate) => candidate.is_current)
+  const version = currentSisuVersion(setup.data?.versions ?? [])
+  const versionUrls = version ? courseUnitVersionUrls(version) : null
   const realisationId = item.selected_enrolment_realisation_id
   return {
-    courseUnitStaff: version
-      ? sisuCourseUnitStaffUrl(version.id, version.first_curriculum_period_id)
-      : null,
-    courseUnitStudent: version ? sisuCourseUnitStudentUrl(version.id) : null,
+    courseUnitStaff: versionUrls?.staffUrl ?? null,
+    courseUnitStudent: versionUrls?.studentUrl ?? null,
     enrollments: realisationId ? sisuRealisationStaffUrl(realisationId) : null,
     studiesService: realisationId
       ? studiesServiceRealisationUrl(realisationId, i18n.language)

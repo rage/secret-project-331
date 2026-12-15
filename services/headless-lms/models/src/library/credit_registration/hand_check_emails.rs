@@ -49,21 +49,20 @@ FROM credit_registrations cr
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
   LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id
 WHERE cr.id = $1
+  AND cr.deleted_at IS NULL
         "#,
         credit_registration_id,
         checked_at,
     )
     .fetch_one(conn)
     .await?;
-    let status_page = match (row.course_module_id, row.moocfi_course_id) {
-        (Some(course_module_id), _) => RegistrationStatusPage::CourseModule { course_module_id },
-        (None, Some(moocfi_course_id)) => RegistrationStatusPage::Moocfi { moocfi_course_id },
-        (None, None) => {
-            return Err(model_err!(
-                PreconditionFailed,
-                "The registration has no page to link to.".to_string()
-            ));
-        }
+    let Some(status_page) =
+        RegistrationStatusPage::from_ids(row.course_module_id, row.moocfi_course_id)
+    else {
+        return Err(model_err!(
+            PreconditionFailed,
+            "The registration has no page to link to.".to_string()
+        ));
     };
     Ok(RegistrationEmailFacts {
         user_id: row.user_id,

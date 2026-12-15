@@ -80,7 +80,7 @@ pub fn same_person_reason(facts: &SamePersonFacts<'_>) -> SamePersonReason {
     }
 }
 
-/// `m*****n@gmail.com` for `maija.meikalainen@gmail.com`: the first and last letter of the local
+/// `m*****n@example.com` for `maija.meikalainen@example.com`: the first and last letter of the local
 /// part and the domain. The run of asterisks is always five, so it does not give away the length.
 pub fn mask_email(address: &str) -> String {
     let address = address.trim();

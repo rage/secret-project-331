@@ -28,7 +28,10 @@ use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_models::credit_registration_account_linking_emails::{
     self, CreditRegistrationAccountLinkingEmail,
 };
-use headless_lms_models::credit_registration_admin_actions::{self, ManualLinkingEmailSend};
+use headless_lms_models::credit_registration_admin_actions::{
+    self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
+    ManualLinkingEmailSend, NewCreditRegistrationAdminAction,
+};
 use headless_lms_models::credit_registration_events::{
     self, CreditRegistrationEventKind, NewCreditRegistrationEvent,
 };
@@ -176,6 +179,34 @@ async fn insert_admin_action_event(
         },
     )
     .await?;
+    Ok(())
+}
+
+/// Adds an admin note to the row's timeline and audit log in one transaction.
+async fn add_admin_note(
+    conn: &mut PgConnection,
+    id: Uuid,
+    actor_user_id: Uuid,
+    note: &str,
+) -> Result<(), ControllerError> {
+    let mut tx = conn.begin().await?;
+    insert_admin_action_event(&mut tx, id, actor_user_id, note).await?;
+    credit_registration_admin_actions::record(
+        &mut tx,
+        &NewCreditRegistrationAdminAction {
+            target_id: Some(id),
+            reason: Some(note.to_string()),
+            affected_row_count: Some(1),
+            ..NewCreditRegistrationAdminAction::new(
+                CreditRegistrationAdminAction::AddNote,
+                CreditRegistrationAdminActionTarget::CreditRegistration,
+                actor_user_id,
+                GLOBAL_ADMIN_ROLE,
+            )
+        },
+    )
+    .await?;
+    tx.commit().await?;
     Ok(())
 }
 

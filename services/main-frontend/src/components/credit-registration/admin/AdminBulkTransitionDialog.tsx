@@ -13,6 +13,7 @@ import type {
   CreditRegistrationAdminAction,
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import type { DialogAction } from "@/shared-module/components"
 import {
@@ -357,7 +358,7 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({
           action: bulkAction(choice, fields),
           credit_registration_ids: batchIds,
           dry_run: isDryRun,
-          ...(requiresReason(choice) ? { reason: fields.reason } : {}),
+          ...includeIf(requiresReason(choice), { reason: fields.reason }),
         },
       })
     },

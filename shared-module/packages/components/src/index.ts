@@ -24,7 +24,7 @@ export {
 export type { OneTimeCodeFormProps, OneTimeCodeResendProps } from "./components/OneTimeCodeForm"
 export { FormSection, formSectionTitleCss } from "./components/FormSection"
 export type { FormSectionHeadingLevel, FormSectionProps } from "./components/FormSection"
-export { Radio } from "./components/Radio"
+export { RADIO_LABEL_INSET, Radio } from "./components/Radio"
 export type { RadioNestedContentVariant, RadioProps } from "./components/Radio"
 export { RadioGroup, questionLegendCss, radioListRevealCss } from "./components/RadioGroup"
 export type { RadioGroupProps, RadioGroupVariant } from "./components/RadioGroup"

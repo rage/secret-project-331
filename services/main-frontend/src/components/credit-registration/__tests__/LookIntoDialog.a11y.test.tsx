@@ -237,7 +237,7 @@ describe("EmailRecipientsTable", () => {
         emails={[
           {
             kind: "old_account_sisu_address",
-            to: "m.meikalainen@example.fi",
+            to: "m.meikalainen@example.com",
             reveals: [
               { kind: "course_name" },
               { kind: "old_address_in_full" },
@@ -247,7 +247,7 @@ describe("EmailRecipientsTable", () => {
           {
             kind: "old_account_unconfirmed",
             to: "maija.meikalainen@example.com",
-            reveals: [{ kind: "old_address_masked", masked: "m*****n@gmail.com" }],
+            reveals: [{ kind: "old_address_masked", masked: "m*****n@example.com" }],
           },
         ]}
       />,
@@ -262,7 +262,7 @@ describe("EmailRecipientsTable", () => {
       ),
     ).toBeVisible()
     expect(rows[2]).toHaveTextContent("maija.meikalainen@example.com")
-    expect(rows[2]).toHaveTextContent("Old address masked: m*****n@gmail.com")
+    expect(rows[2]).toHaveTextContent("Old address masked: m*****n@example.com")
     expect(await axe(container)).toHaveNoViolations()
   })
 })

@@ -28,7 +28,9 @@ use headless_lms_models::credit_registration_admin_actions::{
 use headless_lms_models::credit_registration_events::{
     CreditRegistrationEventKind, NotImprovedAttainment,
 };
-use headless_lms_models::credit_registration_verdicts::{self, CreditRegistrationVerdictKind};
+use headless_lms_models::credit_registration_verdicts::{
+    self, CreditRegistrationVerdictKind, StandingVerdictNotice,
+};
 use headless_lms_models::credit_registrations::{
     CourseModuleStateCount, CreditRegistrationErrorCode, CreditRegistrationState,
     ResubmissionRefusal, ResubmissionStrictness, TeacherCreditRegistration,
@@ -185,6 +187,17 @@ pub struct TeacherEnrolmentVerdict {
     /// To the student, as written.
     pub message: Option<String>,
     pub wrong_course: Option<String>,
+}
+
+impl From<StandingVerdictNotice> for TeacherEnrolmentVerdict {
+    fn from(verdict: StandingVerdictNotice) -> Self {
+        Self {
+            kind: verdict.kind,
+            checked_at: verdict.created_at,
+            message: verdict.message,
+            wrong_course: verdict.wrong_course,
+        }
+    }
 }
 
 /// One module's live registrations, split so a teacher can add the columns up.
@@ -1042,17 +1055,7 @@ pub(crate) async fn build_teacher_registrations(
         credit_registration_verdicts::get_standing_notices_by_registration_ids(conn, &ids)
             .await?
             .into_iter()
-            .map(|verdict| {
-                (
-                    verdict.credit_registration_id,
-                    TeacherEnrolmentVerdict {
-                        kind: verdict.kind,
-                        checked_at: verdict.created_at,
-                        message: verdict.message,
-                        wrong_course: verdict.wrong_course,
-                    },
-                )
-            })
+            .map(|verdict| (verdict.credit_registration_id, verdict.into()))
             .collect();
     let handled_another_way: HashSet<Uuid> = if rows
         .iter()

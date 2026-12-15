@@ -37,7 +37,7 @@ const candidate = (overrides: Partial<AdminLinkingCandidate> = {}): AdminLinking
 
 const OTHER_ACCOUNT = {
   user_id: "old",
-  email: "mmeikalainen@gmail.com",
+  email: "mmeikalainen@example.com",
   first_name: "Maija",
   last_name: "Meikäläinen",
   is_this_account: false,

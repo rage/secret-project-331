@@ -49,7 +49,7 @@ use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_credit_registration::CreditRegistrationPhase;
 use headless_lms_credit_registration::account_linking::{
     EnroleeListing, ListedEnrolee, ManualActionContext, PersonLookupError, RateCapOverride,
-    RegistryPerson, ResendAttempt, is_enrolled_before, list_enrolees,
+    RegistryPerson, ResendAttempt, is_enrolled_before, list_code_enrolees, list_enrolees,
     list_unlinked_on_course_rosters, look_up_person, resend_linking_mail_for_target,
 };
 
@@ -60,7 +60,6 @@ use super::{
     required_student_number,
 };
 use crate::controllers::helpers::non_empty;
-use headless_lms_models::course_modules::course_code_match_key;
 
 const STALE_UNCLAIMED_LIMIT: i64 = 200;
 const STUDY_REGISTRY_CONFLICT_LIMIT: i64 = 200;
@@ -1210,7 +1209,7 @@ pub async fn get_credit_registration_linking_candidates(
     // Released so the Suotar call does not pin a pool connection for its whole timeout.
     drop(conn);
     info!(actor = %user.id, credit_registration_id = %row.id, "Admin listing linking candidates");
-    let roster = code_roster(&ctx, &row).await?;
+    let roster = list_code_enrolees(&ctx, &row.course_code).await?;
     let mut conn = pool.acquire().await?;
 
     let study_registry_unavailable = roster.is_none();
@@ -1271,7 +1270,6 @@ pub(super) struct LookIntoRow {
     pub course_or_target_id: Uuid,
     pub course_name: String,
     pub course_code: String,
-    pub source: LinkingMailSource,
     /// The module or mooc.fi target, which a completion of the other account is matched by too.
     pub credit_unit_id: Uuid,
     pub has_student_number: bool,
@@ -1300,16 +1298,6 @@ pub(super) async fn look_into_row(
             "This registration has no course code, so it has no enrollment list.".to_string()
         ));
     };
-    let source = match (row.course_id, row.external_credit_target_id) {
-        (Some(course_id), _) => LinkingMailSource::Course(course_id),
-        (None, Some(target_id)) => LinkingMailSource::ExternalCreditTarget(target_id),
-        (None, None) => {
-            return Err(controller_err!(
-                BadRequest,
-                "The registration is on no course.".to_string()
-            ));
-        }
-    };
     Ok(LookIntoRow {
         id: row.id,
         user_id: row.user_id,
@@ -1319,27 +1307,8 @@ pub(super) async fn look_into_row(
         course_or_target_id: row.course_or_target_id,
         course_name: row.course_name,
         course_code,
-        source,
         credit_unit_id: row.course_module_id.unwrap_or(row.course_or_target_id),
         has_student_number: row.has_verified_student_number,
-    })
-}
-
-/// Everyone on the roster of `row`'s code, with the account linked to each. `None` when the study
-/// registry gave no usable answer.
-pub(super) async fn code_roster(
-    ctx: &ManualActionContext<'_>,
-    row: &LookIntoRow,
-) -> Result<Option<Vec<ListedEnrolee>>, ControllerError> {
-    let code_key = course_code_match_key(&row.course_code);
-    Ok(match list_enrolees(ctx, row.source).await? {
-        EnroleeListing::NoCourseCodes | EnroleeListing::StudyRegistryUnavailable => None,
-        EnroleeListing::Listed(listed) => Some(
-            listed
-                .into_iter()
-                .filter(|enrolee| enrolee.course_codes.contains(&code_key))
-                .collect(),
-        ),
     })
 }
 

@@ -44,6 +44,7 @@ import type {
   ListVerifiedStudentNumbersForAdminData,
 } from "@/generated/api/types.generated"
 import { useIsDocumentHidden } from "@/shared-module/common/hooks/useIsDocumentHidden"
+import { includeIf } from "@/shared-module/common/utils/nullability"
 
 /** Group-bys over the ledger, so not a cheap read. */
 const OVERVIEW_REFETCH_INTERVAL_MS = 30_000
@@ -144,7 +145,7 @@ export const linkingCandidatesRequest = (
   isGuessableOnly: boolean,
 ) => ({
   path: { credit_registration_id: creditRegistrationId },
-  ...(isGuessableOnly ? { query: { guessable: true } } : {}),
+  ...includeIf(isGuessableOnly, { query: { guessable: true } }),
 })
 
 /**

@@ -21,7 +21,7 @@ use headless_lms_models::{
     credit_registration_events::{self, CreditRegistrationEventKind},
     credit_registration_notices::{self, CreditRegistrationNoticeTranslation},
     credit_registration_old_account_cases,
-    credit_registration_verdicts::{self, CreditRegistrationVerdictKind},
+    credit_registration_verdicts::{self, CreditRegistrationVerdictKind, StandingVerdictNotice},
     credit_registrations::{
         CreditRegistrationErrorCode, CreditRegistrationState, StudentCreditRegistration,
         StudentRegistrationFilter, SubjectId,
@@ -200,6 +200,17 @@ pub struct MyEnrolmentVerdict {
     pub message: Option<String>,
     /// On `wrong_course`: the course the student enrolled on, as our team wrote it.
     pub wrong_course: Option<String>,
+}
+
+impl From<StandingVerdictNotice> for MyEnrolmentVerdict {
+    fn from(verdict: StandingVerdictNotice) -> Self {
+        Self {
+            kind: verdict.kind,
+            checked_at: verdict.created_at,
+            message: verdict.message,
+            wrong_course: verdict.wrong_course,
+        }
+    }
 }
 
 /// The live registration for one course module or mooc.fi completion, with the attempts a newer one
@@ -962,17 +973,7 @@ async fn build_my_credit_registrations(
         credit_registration_verdicts::get_standing_notices_by_registration_ids(conn, &ids)
             .await?
             .into_iter()
-            .map(|verdict| {
-                (
-                    verdict.credit_registration_id,
-                    MyEnrolmentVerdict {
-                        kind: verdict.kind,
-                        checked_at: verdict.created_at,
-                        message: verdict.message,
-                        wrong_course: verdict.wrong_course,
-                    },
-                )
-            })
+            .map(|verdict| (verdict.credit_registration_id, verdict.into()))
             .collect();
     let handled_another_way: HashSet<Uuid> = if rows
         .iter()

@@ -65,6 +65,7 @@ import {
   PLAIN_DISCLOSURE,
   QUIET_REFRESH,
   SEND_FAILED,
+  SINGLE_SELECTION,
   TABLE_STACK,
   TONE,
 } from "../constants"
@@ -1335,7 +1336,7 @@ const RecentLinksSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats })
     <SectionCard title={t("credit-registration-heading-recent-claims")} titleId={headingId}>
       <FilterChipGroup
         label={t("credit-registration-heading-recent-claims")}
-        selectionMode="single"
+        selectionMode={SINGLE_SELECTION}
         value={method}
         onChange={(value) =>
           setMethod(RECENT_LINK_METHODS.find((via) => via === value) ?? RECENT_LINK_METHODS[0])

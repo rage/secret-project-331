@@ -34,8 +34,9 @@ use crate::prelude::*;
 use headless_lms_utils::secret_string::expose_option;
 
 use super::{
-    AdminManualLinkingEmailSend, attention_rules, authorize_credit_registration_admin,
-    insert_admin_action_event, manual_linking_email_sends_by_registration, required_reason,
+    AdminManualLinkingEmailSend, add_admin_note, attention_rules,
+    authorize_credit_registration_admin, insert_admin_action_event,
+    manual_linking_email_sends_by_registration, required_reason,
 };
 
 const RECENT_DISMISSAL_DAYS: i64 = 14;
@@ -537,24 +538,7 @@ pub async fn admin_add_credit_registration_note(
     // Refuses an unknown id with a 404 rather than an orphan audit row.
     credit_registrations::get_by_id(&mut conn, id).await?;
 
-    let mut tx = conn.begin().await?;
-    insert_admin_action_event(&mut tx, id, user.id, note).await?;
-    models::credit_registration_admin_actions::record(
-        &mut tx,
-        &NewCreditRegistrationAdminAction {
-            target_id: Some(id),
-            reason: Some(note.to_string()),
-            affected_row_count: Some(1),
-            ..NewCreditRegistrationAdminAction::new(
-                CreditRegistrationAdminAction::AddNote,
-                CreditRegistrationAdminActionTarget::CreditRegistration,
-                user.id,
-                GLOBAL_ADMIN_ROLE,
-            )
-        },
-    )
-    .await?;
-    tx.commit().await?;
+    add_admin_note(&mut conn, id, user.id, note).await?;
 
     token.authorized_ok(web::Json(()))
 }

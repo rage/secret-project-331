@@ -14,7 +14,7 @@ import {
 } from "@/shared-module/components"
 
 import { COLUMN_ID } from "../columnIds"
-import { CREDIT_REGISTRATION_NS } from "../constants"
+import { CREDIT_REGISTRATION_NS, SINGLE_SELECTION } from "../constants"
 import ProblemIcon from "./ProblemIcon"
 import { sisuCheckMeaning, sisuCheckName } from "./sisuCopy"
 import { EMPTY_INLINE, PASSED_GROUP } from "./sisuDisplay"
@@ -171,7 +171,7 @@ export function ChecksTable<Row extends ChecksTableRow>({
           {headingAside}
         </div>
         <FilterChipGroup
-          selectionMode="single"
+          selectionMode={SINGLE_SELECTION}
           label={t("credit-registration-sisu-checks-filter-label")}
           value={filter}
           onChange={(value) => setFilter(value as ChecksFilter)}

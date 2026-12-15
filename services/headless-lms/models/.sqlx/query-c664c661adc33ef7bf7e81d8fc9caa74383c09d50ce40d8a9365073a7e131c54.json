@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cr.user_id,\n  cr.course_module_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\",\n  COALESCE(c.name, code.name, t.name) AS \"course_name!\",\n  COALESCE(c.language_code, t.language_code) AS \"language_code!\",\n  NULLIF(TRIM(subj.uh_course_code), '') AS course_code,\n  ($2::timestamptz AT TIME ZONE 'Europe/Helsinki')::date AS checked_on\nFROM credit_registrations cr\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id\nWHERE cr.id = $1\n        ",
+  "query": "\nSELECT cr.user_id,\n  cr.course_module_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\",\n  COALESCE(c.name, code.name, t.name) AS \"course_name!\",\n  COALESCE(c.language_code, t.language_code) AS \"language_code!\",\n  NULLIF(TRIM(subj.uh_course_code), '') AS course_code,\n  ($2::timestamptz AT TIME ZONE 'Europe/Helsinki')::date AS checked_on\nFROM credit_registrations cr\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id\nWHERE cr.id = $1\n  AND cr.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -70,12 +70,12 @@
     "nullable": [
       false,
       true,
-      false,
+      true,
       null,
       null,
       null,
       null
     ]
   },
-  "hash": "72325351d6716011580ee1afe211dae59d89ba985043885b9d59a21fa0b1f3ef"
+  "hash": "c664c661adc33ef7bf7e81d8fc9caa74383c09d50ce40d8a9365073a7e131c54"
 }

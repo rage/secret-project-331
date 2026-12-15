@@ -95,6 +95,7 @@ RETURNING id
     get_by_id(conn, id).await
 }
 
+/// The verdict with `id`, with the recorder's name.
 pub async fn get_by_id(
     conn: &mut PgConnection,
     id: Uuid,
@@ -127,6 +128,7 @@ WHERE v.id = $1
     Ok(res)
 }
 
+/// Links the email that told the student to the verdict.
 pub async fn set_email_delivery_id(
     conn: &mut PgConnection,
     id: Uuid,
@@ -137,6 +139,7 @@ pub async fn set_email_delivery_id(
 UPDATE credit_registration_verdicts
 SET email_delivery_id = $2
 WHERE id = $1
+  AND deleted_at IS NULL
         "#,
         id,
         email_delivery_id,

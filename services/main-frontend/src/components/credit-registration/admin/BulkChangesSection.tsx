@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useId, useMemo, useState } from "react"
+import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import AbsentValue from "@/components/credit-registration/AbsentValue"
@@ -178,10 +178,14 @@ const BulkChangesSection: React.FC = () => {
     setSelectedKeys(new Set())
     setAllMatchingRows(null)
   }
+  // A "Select all matching" fetch still running when the filter changes must not land its rows.
+  const latestFilterKey = useRef(filterKey)
   useEffect(() => {
+    latestFilterKey.current = filterKey
     setSelectedKeys(new Set())
     setAllMatchingRows(null)
     setFetchError(null)
+    setFetchProgress(null)
   }, [filterKey])
 
   const rowsQuery = useAdminCreditRegistrations(bulkListQuery(filter, LISTED_ROWS), {
@@ -195,19 +199,29 @@ const BulkChangesSection: React.FC = () => {
   )
   const selectedRows = allMatchingRows ?? rows.filter((row) => selectedKeys.has(row.id))
 
+  // True while the filter is still the one this render saw.
+  const isStillCurrent = () => latestFilterKey.current === filterKey
   const selectAllMatching = async () => {
     setFetchError(null)
     setFetchProgress({ fetched: 0, total: rowsQuery.data?.total_count ?? 0 })
     try {
-      const all = await fetchAllMatchingRows(filter, (fetched, total) =>
-        setFetchProgress({ fetched, total }),
-      )
-      setAllMatchingRows(all)
-      setSelectedKeys(new Set(rows.map((row) => row.id)))
+      const all = await fetchAllMatchingRows(filter, (fetched, total) => {
+        if (isStillCurrent()) {
+          setFetchProgress({ fetched, total })
+        }
+      })
+      if (isStillCurrent()) {
+        setAllMatchingRows(all)
+        setSelectedKeys(new Set(rows.map((row) => row.id)))
+      }
     } catch (error) {
-      setFetchError(error)
+      if (isStillCurrent()) {
+        setFetchError(error)
+      }
     } finally {
-      setFetchProgress(null)
+      if (isStillCurrent()) {
+        setFetchProgress(null)
+      }
     }
   }
 

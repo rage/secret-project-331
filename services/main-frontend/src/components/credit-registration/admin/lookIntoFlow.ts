@@ -20,7 +20,7 @@ export const STEP = {
 
 export type Step = (typeof STEP)[keyof typeof STEP]
 
-export const STEP_ORDER: readonly Step[] = [
+const STEP_ORDER: readonly Step[] = [
   STEP.findPerson,
   STEP.checkEnrollment,
   STEP.checkAccount,
@@ -28,7 +28,7 @@ export const STEP_ORDER: readonly Step[] = [
 ]
 
 /** Step 2's five answers. */
-export const ENROLLMENT_ANSWERS = [
+const ENROLLMENT_ANSWERS = [
   "enrolled",
   "not_enrolled",
   "wrong_course",
@@ -36,7 +36,7 @@ export const ENROLLMENT_ANSWERS = [
   "unsure",
 ] as const
 
-export type EnrollmentAnswer = (typeof ENROLLMENT_ANSWERS)[number]
+type EnrollmentAnswer = (typeof ENROLLMENT_ANSWERS)[number]
 
 /** Step 1: someone on the enrollment list, or nobody there. */
 export type PersonAnswer =
@@ -44,7 +44,7 @@ export type PersonAnswer =
   | { kind: "nobody" }
 
 /** Step 3: an account found by the search, with its comparison once loaded, or none of them. */
-export type AccountAnswer =
+type AccountAnswer =
   | {
       kind: "account"
       account: AdminAccountSearchResult
@@ -84,7 +84,7 @@ export type NextBlocker =
   | "check_the_box"
 
 /** Which ending the summary offers. */
-export type SummaryKind =
+type SummaryKind =
   | "send_linking_email"
   | "old_account_instructions"
   | "not_enrolled"
@@ -117,14 +117,14 @@ const isTypedNumberFree = (answers: LookIntoAnswers) =>
   !answers.typedLookup?.holder
 
 /** Whether step 2 applies: only when step 1 found nobody on the list. */
-export const isEnrollmentStepNeeded = (answers: LookIntoAnswers): boolean =>
+const isEnrollmentStepNeeded = (answers: LookIntoAnswers): boolean =>
   answers.person?.kind === "nobody"
 
 /**
  * Whether step 3 applies: a person on the list whose number another account holds, or an enrolled
  * student found some other way, unless their typed number is already known to be free.
  */
-export const isAccountStepNeeded = (answers: LookIntoAnswers): boolean => {
+const isAccountStepNeeded = (answers: LookIntoAnswers): boolean => {
   const { person } = answers
   if (person === null) {
     return false

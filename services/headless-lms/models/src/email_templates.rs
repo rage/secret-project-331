@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::library::credit_registration::account_linking::link_student_number_url;
+use crate::library::credit_registration::hand_check_emails::student_number_settings_url;
 use crate::prelude::*;
 use utoipa::ToSchema;
 
@@ -106,12 +107,9 @@ impl EmailTemplateType {
             | Self::CreditRegistrationOldAccountConfirmed
             | Self::CreditRegistrationOldAccountUnconfirmed => vec![
                 ("COURSE_NAME", "Introduction to Programming".to_string()),
-                ("OLD_ADDRESS", "m*****n@gmail.com".to_string()),
+                ("OLD_ADDRESS", "m*****n@example.com".to_string()),
                 ("NEW_ADDRESS", "m*****n@example.com".to_string()),
-                (
-                    "SETTINGS_LINK",
-                    format!("{base_url}/user-settings/student-number"),
-                ),
+                ("SETTINGS_LINK", student_number_settings_url(base_url)),
             ],
             Self::CourseDesignerWeeklyDigest => vec![
                 ("PLAN_NAME", "Introduction to Programming".to_string()),

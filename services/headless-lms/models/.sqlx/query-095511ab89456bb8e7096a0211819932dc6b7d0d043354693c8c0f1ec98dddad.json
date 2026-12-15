@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cr.id,\n  cr.user_id,\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  ud.email AS \"email?\",\n  cr.course_id,\n  cr.external_credit_target_id,\n  COALESCE(cr.course_id, cr.external_credit_target_id) AS \"course_or_target_id!\",\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  cr.course_module_id,\n  cr.uh_course_code,\n  s.uh_course_code AS \"current_uh_course_code?\",\n  cr.superseded_by_id,\n  EXISTS (\n    SELECT 1\n    FROM verified_student_numbers vsn\n    WHERE vsn.user_id = cr.user_id\n      AND vsn.deleted_at IS NULL\n  ) AS \"has_verified_student_number!\"\nFROM credit_registrations cr\n  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\nWHERE cr.id = $1\n  AND cr.deleted_at IS NULL\n        ",
+  "query": "\nSELECT cr.id,\n  cr.user_id,\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  ud.email AS \"email?\",\n  COALESCE(cr.course_id, cr.external_credit_target_id) AS \"course_or_target_id!\",\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  cr.course_module_id,\n  cr.uh_course_code,\n  s.uh_course_code AS \"current_uh_course_code?\",\n  cr.superseded_by_id,\n  EXISTS (\n    SELECT 1\n    FROM verified_student_numbers vsn\n    WHERE vsn.user_id = cr.user_id\n      AND vsn.deleted_at IS NULL\n  ) AS \"has_verified_student_number!\"\nFROM credit_registrations cr\n  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\nWHERE cr.id = $1\n  AND cr.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -60,40 +60,18 @@
       },
       {
         "ordinal": 5,
-        "name": "course_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registrations",
-            "name": "course_id"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
-        "name": "external_credit_target_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registrations",
-            "name": "external_credit_target_id"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
         "name": "course_or_target_id!",
         "type_info": "Uuid",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 6,
         "name": "course_name!",
         "type_info": "Varchar",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 7,
         "name": "course_module_id",
         "type_info": "Uuid",
         "origin": {
@@ -104,7 +82,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 8,
         "name": "uh_course_code",
         "type_info": "Varchar",
         "origin": {
@@ -115,7 +93,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 9,
         "name": "current_uh_course_code?",
         "type_info": "Varchar",
         "origin": {
@@ -126,7 +104,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 10,
         "name": "superseded_by_id",
         "type_info": "Uuid",
         "origin": {
@@ -137,7 +115,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 11,
         "name": "has_verified_student_number!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -154,8 +132,6 @@
       true,
       true,
       true,
-      true,
-      true,
       null,
       null,
       true,
@@ -165,5 +141,5 @@
       null
     ]
   },
-  "hash": "8d53a0d2b625ebc772a841305b9ed3cc11628fed7083118bf6fdfe28865c38f2"
+  "hash": "095511ab89456bb8e7096a0211819932dc6b7d0d043354693c8c0f1ec98dddad"
 }

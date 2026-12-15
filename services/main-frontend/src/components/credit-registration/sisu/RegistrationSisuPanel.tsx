@@ -29,9 +29,9 @@ import SisuLinks from "./SisuLinks"
 import { sisuBlockCss, sisuHeadingCss } from "./sisuStyles"
 import {
   courseSisuSetupHref,
+  courseUnitVersionUrls,
+  currentSisuVersion,
   koriDocumentUrl,
-  sisuCourseUnitStaffUrl,
-  sisuCourseUnitStudentUrl,
   sisuRealisationStaffUrl,
   sisuStudentStaffUrl,
 } from "./sisuUrls"
@@ -96,7 +96,7 @@ const ProblemsHeadingText: React.FC<{ setup: RegistrationSisuSetup; problemCount
 /** The version holding the registration's assessment item, else the one valid today. */
 const versionOf = (setup: RegistrationSisuSetup): SisuVersionSummary | undefined =>
   setup.versions.find((version) => version.id === setup.assessment_item_course_unit_id) ??
-  setup.versions.find((version) => version.is_current)
+  currentSisuVersion(setup.versions)
 
 /**
  * One registration's place in its course code's Sisu setup: the Sisu ids it rests on with links
@@ -187,8 +187,7 @@ const RegistrationSisuPanel: React.FC<{
       ),
       aside: version ? (
         <SisuLinks
-          staffUrl={sisuCourseUnitStaffUrl(version.id, version.first_curriculum_period_id)}
-          studentUrl={sisuCourseUnitStudentUrl(version.id)}
+          {...courseUnitVersionUrls(version)}
           koriUrl={koriDocumentUrl(SISU_DOCUMENT.courseUnit, version.id)}
         />
       ) : null,

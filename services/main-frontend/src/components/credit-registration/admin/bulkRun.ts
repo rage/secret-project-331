@@ -5,7 +5,7 @@ import type {
   AdminBulkTransitionSkipCount,
 } from "@/generated/api/types.generated"
 
-/** The bulk endpoint's cap on ids per call. */
+/** The server's cap on ids per bulk transition call, also how many rows load by id per request. */
 export const BULK_BATCH_SIZE = 500
 
 /** What every batch of one run did, summed. */
@@ -48,12 +48,12 @@ export const addBatchResult = (
 }
 
 /** How a run of batches ended. */
-export type BulkRunOutcome =
+type BulkRunOutcome =
   | { kind: "finished"; totals: BulkRunTotals; sentIds: string[] }
   /** A batch failed; `sentIds` are those of the batches before it, which went through. */
   | { kind: "failed"; totals: BulkRunTotals; sentIds: string[]; error: unknown }
 
-export interface RunInBatchesOptions {
+interface RunInBatchesOptions {
   ids: readonly string[]
   /** Ids an earlier, stopped run already sent: skipped, so Continue never sends a row twice. */
   alreadySentIds?: ReadonlySet<string>

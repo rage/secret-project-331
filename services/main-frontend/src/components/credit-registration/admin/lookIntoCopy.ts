@@ -63,6 +63,7 @@ const CONFIDENCE_KEYS = {
   unknown: CONFIDENCE_UNKNOWN_KEY,
 } as const satisfies Record<SamePersonConfidence | "unknown", string>
 
+/** The label for how sure the same-person check is. */
 export const confidenceLabel = (
   t: CreditRegistrationTFunction,
   confidence: SamePersonConfidence,

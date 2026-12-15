@@ -7,7 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_credit_registration::account_linking::{
-    ListedEnrolee, ManualActionContext, PersonLookupError, RegistryPerson, look_up_person,
+    ListedEnrolee, ManualActionContext, PersonLookupError, RegistryPerson, list_code_enrolees,
+    look_up_person,
 };
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
@@ -33,14 +34,13 @@ use utoipa::ToSchema;
 
 use super::account_linking::{
     AdminResendAccountLinkingEmailPayload, AdminResendAccountLinkingEmailResult, LookIntoRow,
-    admin_resend_account_linking_email, code_roster, look_into_row,
+    admin_resend_account_linking_email, look_into_row,
 };
 use super::ledger::{
     AdminCreditRegistrationAction, AdminTransitionCreditRegistrationResult, transition_one,
 };
 use super::{
-    authorize_credit_registration_admin, insert_admin_action_event, required_reason,
-    required_student_number,
+    add_admin_note, authorize_credit_registration_admin, required_reason, required_student_number,
 };
 use crate::prelude::*;
 
@@ -126,16 +126,18 @@ pub async fn admin_search_accounts_for_look_into(
 
     let mut accounts =
         user_details::search_for_user_details_exact(&mut conn, &query.query, true).await?;
-    let mut seen: HashSet<Uuid> = accounts.iter().map(|details| details.user_id).collect();
-    for details in user_details::search_for_user_details_fuzzy(&mut conn, &query.query)
-        .await?
-        .users
-    {
-        if accounts.len() >= MAX_ACCOUNT_SEARCH_RESULTS {
-            break;
-        }
-        if seen.insert(details.user_id) {
-            accounts.push(details);
+    if accounts.len() < MAX_ACCOUNT_SEARCH_RESULTS {
+        let mut seen: HashSet<Uuid> = accounts.iter().map(|details| details.user_id).collect();
+        for details in user_details::search_for_user_details_fuzzy(&mut conn, &query.query)
+            .await?
+            .users
+        {
+            if accounts.len() >= MAX_ACCOUNT_SEARCH_RESULTS {
+                break;
+            }
+            if seen.insert(details.user_id) {
+                accounts.push(details);
+            }
         }
     }
     let user_ids: Vec<Uuid> = accounts.iter().map(|details| details.user_id).collect();
@@ -277,12 +279,12 @@ pub async fn admin_check_same_person_for_look_into(
     let ctx = ManualActionContext::new(&pool, &suotar_client, SAME_PERSON_CALLER);
     info!(actor = %user.id, credit_registration_id = %row.id, "Admin checking a student number for a duplicate account");
     let check = check_same_person(&pool, &ctx, &row, &payload.student_number).await?;
-    token.authorized_ok(web::Json(check.public))
+    token.authorized_ok(web::Json(check.check))
 }
 
 /// [`AdminSamePersonCheck`] with the Sisu address the instruction emails would use.
 struct SamePersonFindings {
-    public: AdminSamePersonCheck,
+    check: AdminSamePersonCheck,
     sisu_address: Option<String>,
 }
 
@@ -293,7 +295,7 @@ async fn check_same_person(
     choice: &AdminStudentNumberChoice,
 ) -> Result<SamePersonFindings, ControllerError> {
     let student_number = required_student_number(&choice.student_number)?.to_owned();
-    let roster = code_roster(ctx, row).await?;
+    let roster = list_code_enrolees(ctx, &row.course_code).await?;
     let listed: Option<ListedEnrolee> = roster.as_ref().and_then(|roster| {
         roster
             .iter()
@@ -321,18 +323,14 @@ async fn check_same_person(
     };
 
     let mut conn = pool.acquire().await?;
-    let link = match verified_student_numbers::get_by_student_number(&mut conn, &student_number)
-        .await?
+    let mut link =
+        verified_student_numbers::get_by_student_number(&mut conn, &student_number).await?;
+    if link.is_none()
+        && let Some(person) = &sisu_person
     {
-        Some(link) => Some(link),
-        None => match &sisu_person {
-            Some(person) => {
-                verified_student_numbers::get_by_sisu_person_id(&mut conn, &person.sisu_person_id)
-                    .await?
-            }
-            None => None,
-        },
-    };
+        link = verified_student_numbers::get_by_sisu_person_id(&mut conn, &person.sisu_person_id)
+            .await?;
+    }
     let this_details = user_details::get_user_details_by_user_id(&mut conn, row.user_id).await?;
     let holder = match link {
         Some(link) => {
@@ -376,7 +374,7 @@ async fn check_same_person(
     };
 
     Ok(SamePersonFindings {
-        public: AdminSamePersonCheck {
+        check: AdminSamePersonCheck {
             student_number,
             study_registry_unavailable,
             sisu_person,
@@ -600,24 +598,7 @@ pub async fn admin_look_into_credit_registration(
         AdminLookIntoOutcome::Note { note } => {
             let note = required_reason(note)?;
             if !dry_run {
-                let mut tx = conn.begin().await?;
-                insert_admin_action_event(&mut tx, id, user.id, note).await?;
-                credit_registration_admin_actions::record(
-                    &mut tx,
-                    &NewCreditRegistrationAdminAction {
-                        target_id: Some(id),
-                        reason: Some(note.to_string()),
-                        affected_row_count: Some(1),
-                        ..NewCreditRegistrationAdminAction::new(
-                            CreditRegistrationAdminAction::AddNote,
-                            CreditRegistrationAdminActionTarget::CreditRegistration,
-                            user.id,
-                            GLOBAL_ADMIN_ROLE,
-                        )
-                    },
-                )
-                .await?;
-                tx.commit().await?;
+                add_admin_note(&mut conn, id, user.id, note).await?;
             }
             return token
                 .authorized_ok(web::Json(AdminLookIntoResult::planned(dry_run, Vec::new())));
@@ -715,7 +696,7 @@ async fn send_linking_email(
     dry_run: bool,
 ) -> Result<AdminLookIntoResult, ControllerError> {
     let ctx = ManualActionContext::new(pool, suotar_client, LINKING_PREVIEW_CALLER);
-    let Some(roster) = code_roster(&ctx, row).await? else {
+    let Some(roster) = list_code_enrolees(&ctx, &row.course_code).await? else {
         return Ok(AdminLookIntoResult::refused(
             dry_run,
             AdminLookIntoRefusal::StudyRegistryUnavailable,
@@ -792,34 +773,39 @@ async fn send_old_account_instructions(
     }
     let ctx = ManualActionContext::new(pool, suotar_client, OLD_ACCOUNT_CALLER);
     let findings = check_same_person(pool, &ctx, row, choice).await?;
-    let check = &findings.public;
-    let refusal = match (&check.holder, check.confidence) {
-        (None, _) => Some(AdminLookIntoRefusal::StudentNumberNotLinked),
+    let check = &findings.check;
+    let (holder, confidence) = match (&check.holder, check.confidence) {
+        (None, _) => {
+            return Ok(AdminLookIntoResult::refused(
+                dry_run,
+                AdminLookIntoRefusal::StudentNumberNotLinked,
+            ));
+        }
         (Some(holder), _) if holder.account.is_this_account => {
-            Some(AdminLookIntoRefusal::StudentNumberOnThisAccount)
+            return Ok(AdminLookIntoResult::refused(
+                dry_run,
+                AdminLookIntoRefusal::StudentNumberOnThisAccount,
+            ));
         }
         _ if check.other_account_has_completion => {
-            Some(AdminLookIntoRefusal::OtherAccountHasCompletion)
+            return Ok(AdminLookIntoResult::refused(
+                dry_run,
+                AdminLookIntoRefusal::OtherAccountHasCompletion,
+            ));
         }
         (_, Some(SamePersonConfidence::StaffJudgment)) if !is_judged_same_person => {
-            Some(AdminLookIntoRefusal::JudgmentRequired)
+            return Ok(AdminLookIntoResult::refused(
+                dry_run,
+                AdminLookIntoRefusal::JudgmentRequired,
+            ));
         }
-        _ => None,
-    };
-    if let Some(refusal) = refusal {
-        return Ok(AdminLookIntoResult::refused(dry_run, refusal));
-    }
-    let Some(holder) = &check.holder else {
-        return Ok(AdminLookIntoResult::refused(
-            dry_run,
-            AdminLookIntoRefusal::StudentNumberNotLinked,
-        ));
-    };
-    let Some(confidence) = check.confidence else {
-        return Ok(AdminLookIntoResult::refused(
-            dry_run,
-            AdminLookIntoRefusal::StudentNumberOnThisAccount,
-        ));
+        (Some(holder), Some(confidence)) => (holder, confidence),
+        (Some(_), None) => {
+            return Ok(AdminLookIntoResult::refused(
+                dry_run,
+                AdminLookIntoRefusal::StudentNumberOnThisAccount,
+            ));
+        }
     };
     let planned = plan_instruction_emails(
         findings.sisu_address.as_deref(),

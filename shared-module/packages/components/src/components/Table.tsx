@@ -73,6 +73,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { useControllableState } from "../lib/utils/controllable"
+import { includeIf } from "../lib/utils/nullability"
 import { Pagination } from "./Pagination"
 import {
   checkableInputCss,
@@ -516,7 +517,9 @@ type KeyboardHandler = (event: React.KeyboardEvent) => void
 /**
  * Renders a column's `cell` through one component per column id that calls the newest `cell`
  * function. TanStack mounts a `cell` function as a component of its own, so a `columns` array
- * built anew on every render would otherwise remount every cell and lose its state.
+ * built anew on every render would otherwise remount every cell and lose its state. So a `cell`
+ * that calls hooks itself must call the same ones whatever function a column passes later; put
+ * mode-dependent state in a component the cell returns.
  */
 function useStableCellRenderer() {
   const latestRenderers = useRef(new Map<string, (context: unknown) => React.ReactNode>())
@@ -1392,10 +1395,10 @@ export function Table<Row extends RowData>({
     }
     rowViews.set(row.id, {
       kind: ROW_DATA,
-      ...(expandOnRowPress && hasExpandToggle && canExpand
-        ? { toggleExpanded: () => row.toggleExpanded() }
-        : {}),
-      ...(isSingleSelection && row.getCanSelect() ? { isPickable: true } : {}),
+      ...includeIf(expandOnRowPress && hasExpandToggle && canExpand, {
+        toggleExpanded: () => row.toggleExpanded(),
+      }),
+      ...includeIf(isSingleSelection && row.getCanSelect(), { isPickable: true }),
     })
     ariaRows.push(
       <AriaRow key={row.id} textValue="">

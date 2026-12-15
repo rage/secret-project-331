@@ -14,9 +14,11 @@ import type {
   TimelinePhase,
 } from "@/generated/api/types.generated"
 import { zSisuCatalogCheck, zTimelinePhase } from "@/generated/api/zod.generated"
+import { includeIf, omitUndefined } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationSystemRoute } from "@/shared-module/common/utils/routes"
 
 import type { CreditRegistrationTFunction } from "../constants"
+import { BULK_BATCH_SIZE } from "./bulkRun"
 
 /**
  * The System tab's query parameters for the bulk picker. Prefixed, so they never collide with
@@ -91,6 +93,7 @@ const isTimelinePhase = (value: string | undefined): value is TimelinePhase =>
 const isSisuCheck = (value: string | undefined): value is SisuCatalogCheck =>
   zSisuCatalogCheck.safeParse(value).success
 
+/** Narrows a URL parameter to a verdict the picker can filter by. */
 export const isPickableVerdict = (value: string | undefined): value is PickableVerdict =>
   PICKABLE_VERDICTS.some((verdict) => verdict === value)
 
@@ -151,15 +154,15 @@ type ListQuery = NonNullable<ListCreditRegistrationsForAdminData["query"]>
 
 /**
  * The part of the list query that `needsAttention` with a phase, or with a Sisu problem on a code,
- * turns into one Needs attention section, as the server places rows in it. A section can hold a
- * replaced attempt whose report to mooc.fi is late, so those are let in.
+ * turns into one Needs attention section, as the server places rows in it. Replaced attempts with a
+ * late mooc.fi report can sit in a section, so they are let in.
  */
 const attentionQuery = (filter: BulkPickerFilter): ListQuery => {
   const base: ListQuery = {
-    ...(filter.phase ? { phase: [filter.phase] } : {}),
-    ...(filter.needsAttention ? { needs_attention: true } : {}),
-    ...(filter.sisuCheck ? { sisu_check: filter.sisuCheck } : {}),
-    ...(filter.sisuCourseCode ? { sisu_course_code: filter.sisuCourseCode } : {}),
+    ...includeIf(filter.phase, { phase: filter.phase && [filter.phase] }),
+    ...includeIf(filter.needsAttention, { needs_attention: true }),
+    ...includeIf(filter.sisuCheck, { sisu_check: filter.sisuCheck }),
+    ...includeIf(filter.sisuCourseCode, { sisu_course_code: filter.sisuCourseCode }),
   }
   if (filter.needsAttention && filter.sisuCheck && filter.sisuCourseCode) {
     return {
@@ -184,12 +187,12 @@ const bulkMatchQuery = (filter: BulkPickerFilter): ListQuery => ({
   include_not_started: true,
   // A stable order, so paging through every match for a large run neither skips nor repeats rows.
   sort: "created",
-  ...(filter.state ? { state: [filter.state] } : {}),
-  ...(filter.errorCode ? { error_code: [filter.errorCode] } : {}),
-  ...(filter.courseId ? { course_id: filter.courseId } : {}),
+  ...includeIf(filter.state, { state: filter.state && [filter.state] }),
+  ...includeIf(filter.errorCode, { error_code: filter.errorCode && [filter.errorCode] }),
+  ...includeIf(filter.courseId, { course_id: filter.courseId }),
   ...attentionQuery(filter),
-  ...(filter.verdict ? { enrolment_verdict: [filter.verdict] } : {}),
-  ...(filter.reacted !== undefined ? { attention_reacted: filter.reacted } : {}),
+  ...includeIf(filter.verdict, { enrolment_verdict: filter.verdict && [filter.verdict] }),
+  ...omitUndefined({ attention_reacted: filter.reacted }),
 })
 
 /** The list query for a page of the picker's rows. */
@@ -199,13 +202,10 @@ export const bulkListQuery = (filter: BulkPickerFilter, limit: number, page = 1)
   ...bulkMatchQuery(filter),
 })
 
-/** Rows per request when loading every match. */
-const FETCH_PAGE_SIZE = 500
-
 /**
- * Every row the filter matches, in the list's stable order. The matching ids are resolved in one
- * request and the rows loaded by id, so the Needs attention queue is read once rather than once a
- * page. A row gone by the time it is loaded is left out.
+ * Every row the filter matches, in the list's stable order. Ids are resolved in one request and the
+ * rows loaded by id, so the Needs attention queue is read once, not per page. Rows gone by load
+ * time are left out.
  */
 export const fetchAllMatchingRows = async (
   filter: BulkPickerFilter,
@@ -213,7 +213,7 @@ export const fetchAllMatchingRows = async (
 ): Promise<AdminCreditRegistrationRow[]> => {
   const ids = await listCreditRegistrationIdsForAdmin({ query: bulkMatchQuery(filter) })
   const rows: AdminCreditRegistrationRow[] = []
-  for (const batch of chunk(ids, FETCH_PAGE_SIZE)) {
+  for (const batch of chunk(ids, BULK_BATCH_SIZE)) {
     const loaded = await getCreditRegistrationsForAdminByIds({
       body: { credit_registration_ids: batch },
     })

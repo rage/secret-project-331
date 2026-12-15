@@ -1,4 +1,4 @@
-import type { SisuDocumentKind } from "@/generated/api/types.generated"
+import type { SisuDocumentKind, SisuVersionSummary } from "@/generated/api/types.generated"
 import {
   creditRegistrationCourseRoute,
   creditRegistrationCoursesRoute,
@@ -32,6 +32,19 @@ export const sisuCourseUnitStaffUrl = (
 /** A course unit version as students see it in Sisu. */
 export const sisuCourseUnitStudentUrl = (courseUnitId: string): string =>
   `${SISU_ORIGIN}/student/courseunit/${segment(courseUnitId)}/brochure`
+
+/** The version of a course unit that is valid today. */
+export const currentSisuVersion = (
+  versions: readonly SisuVersionSummary[],
+): SisuVersionSummary | undefined => versions.find((version) => version.is_current)
+
+/** A version's course unit links, as staff and as students see it. */
+export const courseUnitVersionUrls = (
+  version: SisuVersionSummary,
+): { staffUrl: string | null; studentUrl: string } => ({
+  staffUrl: sisuCourseUnitStaffUrl(version.id, version.first_curriculum_period_id),
+  studentUrl: sisuCourseUnitStudentUrl(version.id),
+})
 
 /** A student's basic information in Sisu's staff view. */
 export const sisuStudentStaffUrl = (sisuPersonId: string): string =>

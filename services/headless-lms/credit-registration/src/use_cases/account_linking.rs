@@ -240,6 +240,24 @@ pub(crate) async fn unlinked_on_course_rosters<R: InteractiveStudyRegistry>(
     )
 }
 
+/// [`crate::account_linking::list_code_enrolees`] through `registry`.
+pub(crate) async fn enrolees_of_code<R: InteractiveStudyRegistry>(
+    pool: &PgPool,
+    registry: &R,
+    course_code: &str,
+) -> CreditRegistrationResult<Option<Vec<ListedEnrolee>>> {
+    let Some(code) = CourseCode::parse(course_code) else {
+        return Ok(Some(Vec::new()));
+    };
+    let Some(listed) = registry.fetch_course_roster(&code).await else {
+        return Ok(None);
+    };
+    let mut conn = pool.acquire().await?;
+    Ok(Some(
+        list_with_linked_accounts(&mut conn, &[(code.as_str().to_owned(), listed)]).await?,
+    ))
+}
+
 /// [`crate::account_linking::list_enrolees`] through `registry`.
 pub(crate) async fn enrolees_of_source<R: InteractiveStudyRegistry>(
     pool: &PgPool,

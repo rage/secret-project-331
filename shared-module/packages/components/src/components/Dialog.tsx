@@ -17,6 +17,8 @@ export type DialogSize = "small" | "normal" | "wide"
 export type DialogPadding = "normal" | "none"
 export type DialogRole = "dialog" | "alertdialog"
 export type DialogExit = "fade" | "handoff"
+/** Where the surface sits on the screen; see `DialogProps.placement`. */
+export type DialogPlacement = "center" | "top"
 
 export type DialogLabelling =
   | {
@@ -71,6 +73,16 @@ export type DialogProps = DialogLabelling &
     children: React.ReactNode
     /** Width cap: `small` 480px, `normal` 700px (default), `wide` 1200px; never over 95vw. */
     size?: DialogSize
+    /**
+     * `"top"` pins the surface's top edge near the top of the screen, so a dialog whose height
+     * changes, such as a flow of steps, grows downward instead of jumping. Defaults to `"center"`.
+     */
+    placement?: DialogPlacement
+    /**
+     * Footer content set apart at the start of the row, such as Close beside Back and Next at the
+     * end. Works with `footer` and `actions`; with it, `actions` keep their own widths.
+     */
+    footerStart?: React.ReactNode
     /**
      * Space between the surface's edge and the body, set via `--dialog-padding`. `"none"` lets
      * children run flush to the edge (a toolbar, a table, an editor); the header and footer keep
@@ -140,6 +152,11 @@ const underlayCss = css`
   justify-content: center;
 `
 
+const underlayTopCss = css`
+  align-items: flex-start;
+  padding-top: var(--space-7);
+`
+
 const surfaceCss = css`
   position: relative;
   display: flex;
@@ -156,6 +173,10 @@ const surfaceCss = css`
   @media (forced-colors: active) {
     border: 1px solid CanvasText;
   }
+`
+
+const surfaceTopCss = css`
+  max-height: calc(100vh - var(--space-7) * 2);
 `
 
 const sizeCss: Record<DialogSize, string> = {
@@ -302,12 +323,28 @@ const footerCss = css`
   flex: none;
   display: flex;
   justify-content: flex-end;
+  align-items: center;
   gap: var(--space-3);
   padding: var(--space-4) var(--dialog-edge-padding) var(--dialog-edge-padding);
   border-top: 1px solid var(--dialog-rule);
 
   ${below("xs")} {
     flex-direction: column;
+
+    & > * {
+      width: 100%;
+    }
+  }
+`
+
+const footerStartCss = css`
+  display: flex;
+  gap: var(--space-3);
+  margin-inline-end: auto;
+
+  ${below("xs")} {
+    flex-direction: column;
+    margin-inline-end: 0;
 
     & > * {
       width: 100%;
@@ -344,6 +381,17 @@ const actionCss = css`
  * <Dialog open={open} onClose={close} title="Import log" description="14 entries" size="wide">
  *   <DocumentBrowser />
  * </Dialog>
+ * <Dialog
+ *   open={open}
+ *   onClose={close}
+ *   title={t("look-into-this")}
+ *   size="wide"
+ *   placement="top"
+ *   footerStart={<Button variant="secondary" onPress={close}>{t("close")}</Button>}
+ *   footer={<Button onPress={next}>{t("next")}</Button>}
+ * >
+ *   <Stepper steps={steps} currentStep={step} />
+ * </Dialog>
  */
 export const Dialog: React.FC<DialogProps> = (props) => (
   // AnimatePresence keeps the outgoing dialog mounted through its exit animation, which is why
@@ -365,6 +413,7 @@ const OpenDialog: React.FC<DialogProps> = ({
   onClose,
   children,
   size = "normal",
+  placement = "center",
   padding = "normal",
   role = "dialog",
   hasDescription = true,
@@ -373,6 +422,7 @@ const OpenDialog: React.FC<DialogProps> = ({
   isKeyboardDismissDisabled = false,
   showCloseButton = true,
   footer,
+  footerStart,
   actions,
   className,
   lang,
@@ -455,7 +505,7 @@ const OpenDialog: React.FC<DialogProps> = ({
     <Overlay isExiting={isExiting} shouldContainFocus>
       <motion.div
         {...motionSafeUnderlayProps}
-        className={underlayCss}
+        className={cx(underlayCss, placement === "top" && underlayTopCss)}
         initial={shouldReduceMotion ? false : { opacity: 0 }}
         animate={{
           opacity: 1,
@@ -472,7 +522,14 @@ const OpenDialog: React.FC<DialogProps> = ({
           ref={ref}
           lang={lang}
           data-testid={dataTestId}
-          className={cx(surfaceCss, sizeCss[size], edgePaddingCss, paddingCss[padding], className)}
+          className={cx(
+            surfaceCss,
+            placement === "top" && surfaceTopCss,
+            sizeCss[size],
+            edgePaddingCss,
+            paddingCss[padding],
+            className,
+          )}
           initial={shouldReduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
           animate={
             shouldReduceMotion
@@ -528,21 +585,22 @@ const OpenDialog: React.FC<DialogProps> = ({
           >
             {children}
           </div>
-          {actions !== undefined && (
+          {(actions !== undefined || footer !== undefined || footerStart !== undefined) && (
             <div className={footerCss}>
-              {actions.map(({ label, ...buttonProps }, index) => (
+              {footerStart !== undefined && <div className={footerStartCss}>{footerStart}</div>}
+              {actions?.map(({ label, ...buttonProps }, index) => (
                 <Button
                   key={index}
                   {...buttonProps}
                   size="medium"
-                  className={cx(actions.length > 1 && actionCss)}
+                  className={cx(actions.length > 1 && footerStart === undefined && actionCss)}
                 >
                   {label}
                 </Button>
               ))}
+              {footer}
             </div>
           )}
-          {footer !== undefined && <div className={footerCss}>{footer}</div>}
         </motion.div>
       </motion.div>
     </Overlay>

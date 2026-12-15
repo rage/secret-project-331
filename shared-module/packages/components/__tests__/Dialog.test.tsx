@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
 import React from "react"
 
+import { Button } from "../src/components/Button"
 import { Dialog } from "../src/components/Dialog"
 import { testI18n } from "../tests/test-i18n"
 import { domClick, renderUi } from "./testUtils"
@@ -49,6 +50,9 @@ function clickUnderlay() {
   fireEvent.mouseUp(underlay)
   fireEvent.click(underlay)
 }
+
+const underlayAlignment = () =>
+  getComputedStyle(screen.getByRole("dialog").parentElement!).alignItems
 
 describe("Dialog", () => {
   test("renders nothing when closed", () => {
@@ -243,6 +247,76 @@ describe("Dialog", () => {
       </Dialog>,
     )
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
+  })
+
+  test("placement top aligns the surface to the top and leaves center as the default", () => {
+    const { rerender } = renderUi(
+      <Dialog open onClose={jest.fn()} title="Steps">
+        <p>Content</p>
+      </Dialog>,
+    )
+    expect(underlayAlignment()).toBe("center")
+    rerender(
+      <Dialog open onClose={jest.fn()} title="Steps" placement="top">
+        <p>Content</p>
+      </Dialog>,
+    )
+    expect(underlayAlignment()).toBe("flex-start")
+    expect(getComputedStyle(screen.getByRole("dialog")).maxHeight).toBe(
+      "calc(100vh - var(--space-7) * 2)",
+    )
+  })
+
+  test("footerStart sits first in the footer, before the footer content", async () => {
+    const onClose = jest.fn()
+    const { baseElement } = renderUi(
+      <Dialog
+        open
+        onClose={onClose}
+        title="Look into this"
+        footerStart={
+          <Button variant="secondary" onPress={onClose}>
+            Close the flow
+          </Button>
+        }
+        footer={
+          <>
+            <Button variant="secondary">Back</Button>
+            <Button disabledReason="Check the box to continue." disabledReasonDisplay="beside">
+              Next
+            </Button>
+          </>
+        }
+      >
+        <p>Content</p>
+      </Dialog>,
+    )
+    const close = screen.getByRole("button", { name: "Close the flow" })
+    const back = screen.getByRole("button", { name: "Back" })
+    expect(close.parentElement!.parentElement).toBe(back.parentElement)
+    expect(close.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(getComputedStyle(close.parentElement!).marginInlineEnd).toBe("auto")
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(await axe(baseElement)).toHaveNoViolations()
+  })
+
+  test("footerStart works with actions, which then keep their own widths", () => {
+    renderUi(
+      <Dialog
+        open
+        onClose={jest.fn()}
+        title="Steps"
+        footerStart={<Button variant="secondary">Close the flow</Button>}
+        actions={[{ label: "Back", variant: "secondary" }, { label: "Next" }]}
+      >
+        <p>Content</p>
+      </Dialog>,
+    )
+    const close = screen.getByRole("button", { name: "Close the flow" })
+    const next = screen.getByRole("button", { name: "Next" })
+    expect(close.parentElement!.parentElement).toBe(next.parentElement)
+    expect(getComputedStyle(next).flexGrow).not.toBe("1")
   })
 
   test("padding defaults to normal", () => {

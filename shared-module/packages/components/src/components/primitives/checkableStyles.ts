@@ -93,19 +93,12 @@ export const switchTrackCss = css`
   }
 
   &[data-focus-visible="true"] {
-    box-shadow:
-      0 0 0 var(--focus-ring-width) var(--switch-focus-ring),
-      inset 0 0 0 1px rgba(10, 15, 23, 0.12);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 
   &[data-invalid="true"] {
     box-shadow: inset 0 0 0 1px var(--field-error-border);
-  }
-
-  &[data-invalid="true"][data-focus-visible="true"] {
-    box-shadow:
-      0 0 0 var(--focus-ring-width) var(--switch-focus-ring),
-      inset 0 0 0 1px var(--field-error-border);
   }
 
   &[data-disabled="true"] {
@@ -162,7 +155,8 @@ export const choiceIndicatorCss = css`
   }
 
   &[data-focus-visible="true"] {
-    box-shadow: 0 0 0 var(--focus-ring-width) rgba(8, 69, 122, 0.18);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: var(--focus-ring-offset);
   }
 
   &[data-invalid="true"] {
@@ -170,9 +164,7 @@ export const choiceIndicatorCss = css`
   }
 
   &[data-invalid="true"][data-focus-visible="true"] {
-    box-shadow:
-      0 0 0 var(--focus-ring-width) rgba(8, 69, 122, 0.18),
-      inset 0 0 0 1px var(--field-error-border);
+    box-shadow: inset 0 0 0 1px var(--field-error-border);
     border-color: var(--field-error-border);
   }
 

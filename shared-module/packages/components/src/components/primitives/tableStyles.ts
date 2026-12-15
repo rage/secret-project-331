@@ -281,6 +281,13 @@ export const detailCellCss = css`
   background: var(--table-detail-surface);
 `
 
+/** Starts a detail row's content at the first data column, past `columns` control columns. */
+export function detailCellInsetCss(columns: number) {
+  return css`
+    padding-inline-start: calc(${CONTROL_COLUMN_WIDTH} * ${columns} + var(--table-cell-padding-x));
+  `
+}
+
 /** A row group's heading row: spans the table and introduces the rows under it. */
 export const groupHeaderCellCss = css`
   padding: var(--space-4) var(--table-cell-padding-x) var(--space-2);

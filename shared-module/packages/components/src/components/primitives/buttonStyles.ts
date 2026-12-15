@@ -255,6 +255,21 @@ const dangerCss = css`
 // long as the pointer stays on it.
 const selectedCss = variantCss("primary", "var(--btn-primary-bg)", "resting")
 
+/**
+ * A filled button that cannot be pressed: a gray fill instead of a faded variant color, so its text
+ * keeps 4.5:1. A loading button keeps its variant's colors under the spinner. `:where` keeps the
+ * selector as weak as `:disabled` alone, so a caller's own disabled rule still wins.
+ */
+const filledDisabledCss = css`
+  &[aria-disabled="true"],
+  &:disabled:where(:not([aria-busy="true"])) {
+    opacity: 1;
+    background: var(--btn-disabled-surface);
+    border-color: var(--btn-disabled-surface);
+    color: var(--btn-disabled-fg);
+  }
+`
+
 const iconCss = css`
   background: var(--btn-icon-bg);
   color: var(--btn-icon-fg);
@@ -339,6 +354,13 @@ const iconSizeStyles: Record<ButtonSize, string> = {
   large: iconSizeLgCss,
 }
 
+const FILLED_VARIANTS: ReadonlySet<ButtonVariant> = new Set([
+  "primary",
+  "secondary",
+  "danger",
+  "selected",
+])
+
 function resolveVariantCss(variant: ButtonVariant): string {
   return variantStyles[variant]
 }
@@ -349,6 +371,7 @@ export function resolveButtonRootCss(input: ResolveStylesInput): string {
     input.variant === "link" ? undefined : sizeStyles[input.size],
     resolveVariantCss(input.variant),
     input.variant === "icon" ? iconSizeStyles[input.size] : undefined,
+    FILLED_VARIANTS.has(input.variant) ? filledDisabledCss : undefined,
     input.variant === "link" && input.linkAppearance === "quiet" ? linkQuietCss : undefined,
     input.isFullWidth && input.variant !== "link" ? fullWidthCss : undefined,
   )

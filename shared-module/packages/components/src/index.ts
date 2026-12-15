@@ -1,5 +1,5 @@
 export { Button } from "./components/Button"
-export type { ButtonProps } from "./components/Button"
+export type { ButtonDisabledReasonDisplay, ButtonProps } from "./components/Button"
 export { Checkbox } from "./components/Checkbox"
 export type { CheckboxProps } from "./components/Checkbox"
 export { ComboBox } from "./components/ComboBox"
@@ -89,6 +89,7 @@ export type {
   DialogAction,
   DialogExit,
   DialogPadding,
+  DialogPlacement,
   DialogProps,
   DialogRole,
   DialogSize,

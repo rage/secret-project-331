@@ -306,7 +306,7 @@ fn has_received_full_points(score_given: Option<f32>, score_maximum: i32) -> boo
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Course id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The user's per-exercise progress for the course's open chapters", body = api::CourseProgress),

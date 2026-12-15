@@ -7,7 +7,16 @@ import { CheckCircle, Padlock } from "@vectopus/atlas-icons-react"
 import { useAtomValue } from "jotai"
 import { uniqBy } from "lodash"
 import { usePathname, useSearchParams } from "next/navigation"
-import { useCallback, useContext, useEffect, useId, useReducer, useRef, useState } from "react"
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react"
 import { useTranslation } from "react-i18next"
 
 import UserOnWrongCourseNotification from "@/components/course-material/notifications/UserOnWrongCourseNotification"
@@ -59,6 +68,12 @@ import { QueryResult, ErrorNotice } from "@/shared-module/components"
 import { Spinner } from "@/shared-module/components/components/Spinner"
 import type { IframeConnectionState } from "@/shared-module/exercise-iframe-host/MessageChannelIFrame"
 import { courseMaterialAtom } from "@/state/course-material"
+import { prepareSlideAnswers } from "@/utils/course-material/answerPreparation"
+import {
+  AnswerProofOutOfTimeError,
+  answerProofSolverFor,
+  sendWithAnswerProof,
+} from "@/utils/course-material/answerProof"
 import {
   type PasteOutcome,
   type PasteRequest,
@@ -71,6 +86,7 @@ import {
 } from "@/utils/course-material/exerciseTaskAnswer"
 
 import type { BlockRendererProps } from "../.."
+import AnswerProofStatusLine from "./AnswerProofStatusLine"
 import ExerciseStatusMessage from "./ExerciseStatusMessage"
 import ExerciseSubmitButton, { type SubmissionBlocker } from "./ExerciseSubmitButton"
 import ExerciseTask, { type ExerciseTaskHandle, showsExerciseTaskIframe } from "./ExerciseTask"
@@ -334,14 +350,21 @@ const ExerciseBlock: React.FC<
     setAnswers,
   ])
 
+  const answerProof = useMemo(() => answerProofSolverFor(id), [id])
+
   const postSubmissionMutation = useToastMutation(
-    (submission: StudentExerciseSlideSubmission) =>
-      postSubmission({
-        path: {
-          exercise_id: id,
-        },
-        body: submission,
-      }),
+    async (prepareSubmission: () => Promise<StudentExerciseSlideSubmission>) => {
+      const submission = await prepareSubmission()
+      return sendWithAnswerProof(answerProof, (headers) =>
+        postSubmission({
+          path: {
+            exercise_id: id,
+          },
+          body: submission,
+          headers,
+        }),
+      )
+    },
     {
       notify: false,
     },
@@ -464,7 +487,9 @@ const ExerciseBlock: React.FC<
   const pasteLinkMutation = useToastMutation(
     (request: PasteRequest) =>
       request.kind === "paste"
-        ? postAnswerPaste({ path: { exercise_id: id }, body: request.body })
+        ? sendWithAnswerProof(answerProof, (headers) =>
+            postAnswerPaste({ path: { exercise_id: id }, body: request.body, headers }),
+          )
         : postSubmissionShare({
             path: {
               exercise_id: id,
@@ -634,12 +659,30 @@ const ExerciseBlock: React.FC<
         const uploadForSnapshot =
           !courseMaterialExercise.can_post_submission ||
           Boolean(exerciseDeadline && exerciseDeadline.getTime() < Date.now())
+        const preparedAnswers = () =>
+          prepareSlideAnswers(
+            sortedTasks,
+            (taskId) => taskHandlesRef.current.get(taskId),
+            () => latestAnswersRef.current,
+            () => new Error(t("exercise-answer-not-prepared")),
+          )
         const createPaste = async (exerciseTaskId: string): Promise<PasteOutcome> => {
+          let answersToPaste = latestAnswersRef.current
+          if (!inSubmissionView) {
+            try {
+              answersToPaste = await preparedAnswers()
+            } catch (error) {
+              return {
+                success: false,
+                error: error instanceof Error ? error.message : t("exercise-answer-not-prepared"),
+              }
+            }
+          }
           const request = pasteRequestFor(
             postThisStateToIFrame?.find((state) => state.exercise_task_id === exerciseTaskId),
             courseMaterialExercise.current_exercise_slide.id,
             sortedTasks.map((task) => task.id),
-            latestAnswersRef.current,
+            answersToPaste,
             viewedSlideSubmissionId,
           )
           if (request === null) {
@@ -863,6 +906,7 @@ const ExerciseBlock: React.FC<
                     )}
                     canPostSubmission={courseMaterialExercise.can_post_submission}
                     uploadForSnapshot={uploadForSnapshot}
+                    answerProof={answerProof}
                     onCreatePaste={() => createPaste(task.id)}
                     onRemovePaste={removePaste}
                     exerciseNumber={courseMaterialExercise.exercise.order_number ?? 0}
@@ -943,6 +987,10 @@ const ExerciseBlock: React.FC<
                 reviewingStage={reviewingStage}
               />
               <div>
+                <AnswerProofStatusLine
+                  solver={answerProof}
+                  isAnswerWaiting={postSubmissionMutation.isPending || pasteLinkMutation.isPending}
+                />
                 {!inSubmissionView && !isChapterLocked && (
                   <ExerciseSubmitButton
                     isPending={postSubmissionMutation.isPending}
@@ -957,13 +1005,26 @@ const ExerciseBlock: React.FC<
                         return
                       }
                       postSubmissionMutation.mutate(
-                        {
-                          exercise_slide_id: courseMaterialExercise.current_exercise_slide.id,
-                          exercise_task_submissions:
-                            courseMaterialExercise.current_exercise_slide.exercise_tasks.map(
-                              (task) =>
-                                capturedAnswerToTaskSubmission(task.id, answers.get(task.id)),
-                            ),
+                        async () => {
+                          const prepared = await preparedAnswers()
+                          // The student may have changed an answer while the others prepared.
+                          const invalid = sortedTasks
+                            .map((task) => prepared.get(task.id))
+                            .filter((answer) => !answer?.valid)
+                          if (invalid.length > 0) {
+                            throw new Error(
+                              invalid[0]?.validityMessages?.[0] ??
+                                t("answer-the-exercise-before-submitting"),
+                            )
+                          }
+                          return {
+                            exercise_slide_id: courseMaterialExercise.current_exercise_slide.id,
+                            exercise_task_submissions:
+                              courseMaterialExercise.current_exercise_slide.exercise_tasks.map(
+                                (task) =>
+                                  capturedAnswerToTaskSubmission(task.id, prepared.get(task.id)),
+                              ),
+                          }
                         },
                         {
                           onSuccess: (res) => {
@@ -1070,9 +1131,11 @@ const ExerciseBlock: React.FC<
                       </div>
                     </div>
                   )}
-                {postSubmissionMutation.isError && (
-                  <ErrorNotice error={postSubmissionMutation.error} />
-                )}
+                {postSubmissionMutation.isError &&
+                  // The answer proof status line already explains this one.
+                  !(postSubmissionMutation.error instanceof AnswerProofOutOfTimeError) && (
+                    <ErrorNotice error={postSubmissionMutation.error} />
+                  )}
               </div>
             </div>
           </ExerciseCardWrapper>

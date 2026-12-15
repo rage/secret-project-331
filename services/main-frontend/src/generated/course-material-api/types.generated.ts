@@ -15,6 +15,35 @@ export type ClientOptions = {
 export type ActivityProgress = "Initialized" | "Started" | "InProgress" | "Submitted" | "Completed"
 
 /**
+ * A proof-of-work challenge to solve before storing an answer to one exercise. One solution is
+ * accepted once, by the user it was issued to, for that exercise, until `expires_at`.
+ */
+export type AnswerChallenge = {
+  /**
+   * An ALTCHA v2 challenge, `{ "parameters": { "algorithm", "cost", "nonce", "salt", ... },
+   * "signature" }`; send it back unchanged inside the solution.
+   */
+  challenge: unknown
+  /**
+   * Expected key derivations the solve takes, each `challenge.parameters.cost` iterations.
+   * Multiply by the client's own time per derivation for the expected wait; solve only when
+   * that is within `expires_in_seconds`.
+   */
+  expected_work: number
+  expires_at: string
+  /**
+   * Seconds from issue to `expires_at`. Time the solve by this, not by `expires_at`, which a
+   * client whose clock disagrees with the server's misreads.
+   */
+  expires_in_seconds: number
+  reason?: SlowdownReason | null
+  /**
+   * How much slower than usual this answer is to send, for what the client shows.
+   */
+  slowdown: Slowdown
+}
+
+/**
  * One host-stored file that an answer consists of.
  */
 export type AnswerFile = {
@@ -704,6 +733,11 @@ export type CourseMaterialExerciseTask = {
   id: string
   model_solution_spec?: unknown
   order_number: number
+  /**
+   * Whether the iframe must prepare its answer before it is submitted or pasted; see
+   * `ExerciseServiceInfoApi::prepares_answers`.
+   */
+  prepares_answers: boolean
   previous_submission?: ExerciseTaskSubmission | null
   previous_submission_grading?: ExerciseTaskGrading | null
   /**
@@ -1172,6 +1206,7 @@ export type MessageKey =
   | "validation_error"
   | "obsolete_client"
   | "not_found"
+  | "conflict"
   | "rate_limited"
   | "unauthorized"
   | "forbidden"
@@ -1211,6 +1246,10 @@ export type MessageKey =
   | "external_credit_target_code_prerequisites_circular"
   | "stale_version"
   | "form_verification_failed"
+  | "answer_proof_missing"
+  | "answer_proof_invalid"
+  | "answer_proof_stale"
+  | "upload_awaits_answer_proof"
   | "course_drafting_failed"
   | "authentication_required_for_exam_exercise"
   | "response_validation_error"
@@ -1562,6 +1601,16 @@ export type SendChatbotMessage = {
 export type ShowExerciseAnswers = {
   show_exercise_answers: boolean
 }
+
+/**
+ * How much slower than usual an answer is to send.
+ */
+export type Slowdown = "none" | "mild" | "strong"
+
+/**
+ * Why sending an answer is slower than usual.
+ */
+export type SlowdownReason = "user" | "surge"
 
 export type StreamEventError = {
   details?: string | null
@@ -3369,6 +3418,46 @@ export type GetCourseMaterialExerciseResponses = {
 export type GetCourseMaterialExerciseResponse =
   GetCourseMaterialExerciseResponses[keyof GetCourseMaterialExerciseResponses]
 
+export type GetCourseMaterialAnswerChallengeData = {
+  body?: never
+  path: {
+    /**
+     * Exercise id
+     */
+    exercise_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/exercises/{exercise_id}/answer-challenge"
+}
+
+export type GetCourseMaterialAnswerChallengeErrors = {
+  /**
+   * No user is signed in
+   */
+  401: ApiErrorResponse
+  /**
+   * The exercise is not open to the user
+   */
+  403: ApiErrorResponse
+  /**
+   * The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
+   */
+  429: ApiErrorResponse
+}
+
+export type GetCourseMaterialAnswerChallengeError =
+  GetCourseMaterialAnswerChallengeErrors[keyof GetCourseMaterialAnswerChallengeErrors]
+
+export type GetCourseMaterialAnswerChallengeResponses = {
+  /**
+   * A challenge bound to the user and the exercise
+   */
+  200: AnswerChallenge
+}
+
+export type GetCourseMaterialAnswerChallengeResponse =
+  GetCourseMaterialAnswerChallengeResponses[keyof GetCourseMaterialAnswerChallengeResponses]
+
 export type FetchPeerReviewDataReceivedByExerciseIdData = {
   body?: never
   path: {
@@ -3419,6 +3508,12 @@ export type PostFlagAnswerInPeerReviewResponse =
 
 export type PostAnswerPasteData = {
   body: StudentExerciseSlideSubmission
+  headers?: {
+    /**
+     * The solved challenge from `answer-challenge`; required outside test mode
+     */
+    "X-Answer-Proof"?: string | null
+  }
   path: {
     /**
      * Exercise id
@@ -3443,11 +3538,15 @@ export type PostAnswerPasteErrors = {
    */
   404: ApiErrorResponse
   /**
-   * The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)
+   * The challenge was issued at a lower difficulty than pasting now takes (`answer_proof_stale`); fetch a new one and paste again
+   */
+  409: ApiErrorResponse
+  /**
+   * The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)
    */
   422: ApiErrorResponse
   /**
-   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`
+   * The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
    */
   429: ApiErrorResponse
 }
@@ -3531,6 +3630,12 @@ export type FetchPeerOrSelfReviewDataByExerciseIdResponse =
 
 export type PostSubmissionData = {
   body: StudentExerciseSlideSubmission
+  headers?: {
+    /**
+     * The solved challenge from `answer-challenge`; required outside test mode
+     */
+    "X-Answer-Proof"?: string | null
+  }
   path: {
     /**
      * Exercise id
@@ -3540,6 +3645,23 @@ export type PostSubmissionData = {
   query?: never
   url: "/api/v0/course-material/exercises/{exercise_id}/submissions"
 }
+
+export type PostSubmissionErrors = {
+  /**
+   * The challenge was issued at a lower difficulty than submitting now takes (`answer_proof_stale`); fetch a new one and submit again
+   */
+  409: ApiErrorResponse
+  /**
+   * Among others: the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`), or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)
+   */
+  422: ApiErrorResponse
+  /**
+   * Refused because the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)
+   */
+  429: ApiErrorResponse
+}
+
+export type PostSubmissionError = PostSubmissionErrors[keyof PostSubmissionErrors]
 
 export type PostSubmissionResponses = {
   /**

@@ -11,9 +11,11 @@ declares `supports_native_client` in its service info. The course/exercise queri
 capability, and submit rejects a task whose service lacks it.
 */
 use crate::controllers::helpers::file_uploading;
+use crate::domain::answer_proof::{
+    self, AnswerGate, AnswerProofs, GateLimit, HardLimit, UploadProof,
+};
 use crate::domain::exercise_services::token::UserFromOAuthToken;
 use crate::domain::models_requests::{self, JwtKey};
-use crate::domain::rate_limit_middleware_builder::{EndpointLimiters, RateLimitConfig};
 use crate::prelude::*;
 use actix_web::FromRequest;
 use exercise_services_api as api;
@@ -31,7 +33,7 @@ use models::exercise_task_submissions::AnswerKind;
 use models::library::grading::{StudentExerciseSlideSubmission, StudentExerciseTaskSubmission};
 use std::collections::{HashMap, HashSet};
 use std::future::{Ready, ready};
-use std::sync::LazyLock;
+use std::time::Duration;
 use utoipa::{IntoParams, OpenApi};
 
 mod access;
@@ -55,6 +57,7 @@ use submissions::*;
         get_exams,
         get_exam_exercises,
         get_exercise,
+        get_answer_challenge,
         upload_exercise_files,
         submit_exercise,
         create_answer_paste,
@@ -82,55 +85,59 @@ use submissions::*;
         api::TeacherReview,
         api::TeacherDecision,
         api::PasteResult,
+        api::AnswerChallenge,
+        api::AnswerChallengeKind,
+        api::Slowdown,
+        api::SlowdownReason,
         crate::domain::error::ApiErrorResponse
     ))
 )]
 pub(crate) struct ExerciseServicesClientRoutesApiDoc;
 
 /// Graded submits per user: each starts a grading run in a sandbox.
-static SUBMIT_LIMITS: LazyLock<EndpointLimiters> = LazyLock::new(|| {
-    EndpointLimiters::from_config(&RateLimitConfig {
-        per_minute: Some(10),
-        per_hour: Some(200),
-        ..Default::default()
-    })
-});
+const SUBMIT_LIMIT: HardLimit = HardLimit {
+    name: "client-submit",
+    windows: &[
+        (Duration::from_secs(60), 10),
+        (Duration::from_secs(60 * 60), 200),
+    ],
+};
 
-/// File uploads per user, each up to the upload size limit.
-static UPLOAD_LIMITS: LazyLock<EndpointLimiters> = LazyLock::new(|| {
-    EndpointLimiters::from_config(&RateLimitConfig {
-        per_minute: Some(20),
-        per_hour: Some(400),
-        ..Default::default()
-    })
-});
+struct SubmitLimit;
 
-/// Refuses a request over the user's quota with 429 `rate_limited`. The quota is counted per server
-/// process, so with several replicas a user gets that many times the quota at most.
-fn check_user_quota(limits: &EndpointLimiters, user_id: Uuid) -> Result<(), ControllerError> {
-    limits
-        .check_key(user_id.to_string())
-        .map_err(|retry_after| {
-            controller_err!(
-                TooManyRequests(Some(retry_after)),
-                "Too many requests; try again later.".to_string()
-            )
-        })
+impl GateLimit for SubmitLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&SUBMIT_LIMIT);
 }
+
+/// File uploads per user, each up to the upload size limit; a challenge stays usable for uploads
+/// until an answer spends it, so the proof alone does not bound them.
+const UPLOAD_LIMIT: HardLimit = HardLimit {
+    name: "client-upload",
+    windows: &[
+        (Duration::from_secs(60), 20),
+        (Duration::from_secs(60 * 60), 400),
+    ],
+};
+
+struct UploadLimit;
+
+impl GateLimit for UploadLimit {
+    const LIMIT: Option<&'static HardLimit> = Some(&UPLOAD_LIMIT);
+}
+
+/// The oldest client that solves answer challenges; older ones cannot store answers at all, so
+/// they get 426 whatever `EXERCISE_SERVICES_CLIENT_MINIMUM_VERSION` says.
+const MINIMUM_ANSWER_PROOF_CLIENT_VERSION: Version = Version(0, 47, 0);
 
 /// Header a client sends to advertise its version, e.g. `0.39.4`.
 const CLIENT_VERSION_HEADER: &str = "X-Client-Version";
 
-/// Rejects clients older than `minimum` with `426 Upgrade Required`; a `None` minimum
-/// passes everything. When a minimum is set, a missing or unparseable client version
-/// counts as obsolete.
+/// Rejects clients older than `minimum` with `426 Upgrade Required`. A missing or unparseable
+/// client version counts as obsolete.
 fn check_client_version(
     client_version: Option<&str>,
-    minimum: Option<Version>,
+    minimum: Version,
 ) -> Result<(), ControllerError> {
-    let Some(minimum) = minimum else {
-        return Ok(());
-    };
     if client_version
         .and_then(Version::parse)
         .is_some_and(|client| client >= minimum)
@@ -139,13 +146,14 @@ fn check_client_version(
     }
     Err(controller_err!(
         UpgradeRequired,
-        format!("This client is obsolete; the minimum supported version is {minimum}.")
+        format!("This client is obsolete; update it to version {minimum} or newer.")
     ))
 }
 
 /// Extractor guarding every client route: reads `X-Client-Version` and rejects clients older than
-/// [`ApplicationConfiguration::exercise_services_client_minimum_version`] before the handler runs.
-/// Yields no data; its presence applies the check.
+/// [`ApplicationConfiguration::exercise_services_client_minimum_version`] or
+/// [`MINIMUM_ANSWER_PROOF_CLIENT_VERSION`], whichever is newer, before the handler runs. Yields no
+/// data; its presence applies the check.
 #[derive(Debug)]
 pub struct SupportedClient;
 
@@ -164,13 +172,12 @@ impl FromRequest for SupportedClient {
             .headers()
             .get(CLIENT_VERSION_HEADER)
             .and_then(|value| value.to_str().ok());
-        ready(
-            check_client_version(
-                client_version,
-                app_conf.exercise_services_client_minimum_version,
-            )
-            .map(|()| Self),
-        )
+        let minimum = app_conf
+            .exercise_services_client_minimum_version
+            .map_or(MINIMUM_ANSWER_PROOF_CLIENT_VERSION, |configured| {
+                configured.max(MINIMUM_ANSWER_PROOF_CLIENT_VERSION)
+            });
+        ready(check_client_version(client_version, minimum).map(|()| Self))
     }
 }
 
@@ -186,7 +193,7 @@ impl FromRequest for SupportedClient {
     tag = "exercise-services-client",
     security(("bearer_auth" = [])),
     params(
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The user the token acts for", body = api::CurrentUser),
@@ -230,7 +237,7 @@ async fn get_current_user(
     tag = "exercise-services-client",
     security(("bearer_auth" = [])),
     params(
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The courses the user is enrolled on or teaches that contain client-servable exercises", body = Vec<api::Course>),
@@ -297,7 +304,7 @@ fn to_api_course(course: models::courses::ClientCourse, base_url: &str) -> api::
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Course id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The requested course", body = api::Course),
@@ -398,7 +405,7 @@ fn to_api_exercise_numbering(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Course id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The user's client-servable exercise slides for open chapters", body = Vec<api::ExerciseSlide>),
@@ -732,7 +739,7 @@ fn sort_in_material_order(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exercise id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "An exercise slide for the user, carrying only the tasks whose exercise service can serve this client", body = api::ExerciseSlide),
@@ -753,15 +760,6 @@ async fn get_exercise(
     _client: SupportedClient,
 ) -> ControllerResult<web::Json<api::ExerciseSlide>> {
     let mut conn = pool.acquire().await?;
-    let token = authorize(
-        &mut conn,
-        Act::View,
-        Some(user.id),
-        Res::Exercise(*exercise_id),
-    )
-    .await
-    .map_err(keyed_no_access)?;
-
     let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
     if let Some(exam_id) = exercise.exam_id {
         // Checked before selecting a slide, which would be stored for the user.
@@ -783,12 +781,9 @@ async fn get_exercise(
                 "This exercise has a task this client cannot answer, so it must be answered in the exam".to_string()
             )
         })?;
-        return token.authorized_ok(web::Json(slide));
+        return skip_authorize().authorized_ok(web::Json(slide));
     }
-    if let Some(course_id) = exercise.course_id {
-        authorize_access_to_exercise_chapter(&mut conn, user.id, course_id, exercise.chapter_id)
-            .await?;
-    }
+    let token = authorize_exercise_access(&mut conn, user.id, &exercise).await?;
     let (exercise_slide, course_or_exam_id) = models::exercises::get_or_select_exercise_slide(
         &mut conn,
         Some(user.id),
@@ -912,6 +907,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route("/exams", web::get().to(get_exams))
         .route("/exams/{id}/exercises", web::get().to(get_exam_exercises))
         .route("/exercises/{id}", web::get().to(get_exercise))
+        .route(
+            "/exercises/{id}/answer-challenge",
+            web::get().to(get_answer_challenge),
+        )
         .route(
             "/exercises/{id}/files",
             web::post().to(upload_exercise_files),

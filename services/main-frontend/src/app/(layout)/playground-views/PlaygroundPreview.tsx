@@ -6,7 +6,7 @@ import { css } from "@emotion/css"
 import styled from "@emotion/styled"
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query"
 import { isServer } from "@tanstack/react-query"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useForm, type UseFormReturn } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +26,10 @@ import type { PlaygroundUploadedFiles } from "@/utils/playgroundUploadedFiles"
 import { playgroundSubmissionFiles, recordPlaygroundUploads } from "@/utils/playgroundUploadedFiles"
 
 import PlaygroundExerciseEditorIframe from "./PlaygroundExerciseEditorIframe"
-import PlaygroundExerciseIframe from "./PlaygroundExerciseIframe"
+import PlaygroundExerciseIframe, {
+  type PlaygroundExerciseIframeHandle,
+  playgroundAnswerToGrade,
+} from "./PlaygroundExerciseIframe"
 import PlaygroundViewSubmissionIframe from "./PlaygroundViewSubmissionIframe"
 
 const PUBLIC_ADDRESS = isServer ? "https://courses.mooc.fi" : new URL(window.location.href).origin
@@ -99,7 +102,9 @@ const PlaygroundPreview: React.FC<PlaygroundPreviewProps> = ({
   const [refreshKey, setRefreshKey] = useState(0)
   const [currentStateReceivedFromIframe, setCurrentStateReceivedFromIframe] =
     useState<CurrentStateMessage | null>(null)
-  const [uploadedFiles, setUploadedFiles] = useState<PlaygroundUploadedFiles>({})
+  // A ref, not state: files uploaded while preparing an answer must be known to that same submit.
+  const uploadedFilesRef = useRef<PlaygroundUploadedFiles>({})
+  const answerIframeRef = useRef<PlaygroundExerciseIframeHandle>(null)
   const { control: previewOptionsControl, watch: watchPreviewOptions } = useForm<{
     sendPreviousSubmission: boolean
     sendModelSolutionSpec: boolean
@@ -261,9 +266,14 @@ const PlaygroundPreview: React.FC<PlaygroundPreviewProps> = ({
                       disableSandbox={disableSandbox}
                       userInformation={userInformation}
                       userAnswer={answerExerciseViewSendPreviousSubmission ? userAnswer : null}
-                      onFilesUploaded={(files, entries) =>
-                        setUploadedFiles((known) => recordPlaygroundUploads(known, files, entries))
-                      }
+                      handleRef={answerIframeRef}
+                      onFilesUploaded={(files, entries) => {
+                        uploadedFilesRef.current = recordPlaygroundUploads(
+                          uploadedFilesRef.current,
+                          files,
+                          entries,
+                        )
+                      }}
                     />
                     <Button
                       variant={"primary"}
@@ -272,16 +282,22 @@ const PlaygroundPreview: React.FC<PlaygroundPreviewProps> = ({
                         currentStateReceivedFromIframe === null || submitAnswerMutation.isPending
                       }
                       onClick={() => {
-                        if (!currentStateReceivedFromIframe) {
-                          throw new Error("No current state received from the iframe")
-                        }
                         submitAnswerMutation.mutate({
                           type: "submit",
-                          data: currentStateReceivedFromIframe.data,
-                          files: playgroundSubmissionFiles(
-                            currentStateReceivedFromIframe.files,
-                            uploadedFiles,
-                          ),
+                          answer: async () => {
+                            const state = await playgroundAnswerToGrade(
+                              answerIframeRef.current,
+                              serviceInfoQuery.data?.prepares_answers === true,
+                              currentStateReceivedFromIframe,
+                            )
+                            return {
+                              data: state.data,
+                              files: playgroundSubmissionFiles(
+                                state.files,
+                                uploadedFilesRef.current,
+                              ),
+                            }
+                          },
                         })
                       }}
                     >

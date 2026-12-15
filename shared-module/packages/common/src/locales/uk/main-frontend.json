@@ -1970,6 +1970,7 @@
   "exams-on-this-platform_one": "{{count}} на цій платформі",
   "exams-on-this-platform_other": "{{count}} на цій платформі",
   "exercise": "Вправи",
+  "exercise-answer-not-prepared": "Не вдалося підготувати вашу відповідь до надсилання. Спробуйте ще раз.",
   "exercise-answerable-when-chapter-opens": "Ви зможете відповісти на цю вправу, коли розділ буде відкрито.",
   "exercise-deadline": "Кінцевий термін вправи:",
   "exercise-deadline-short": "До вправи",

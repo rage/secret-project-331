@@ -1469,6 +1469,10 @@ export type Options<
  * `?for=snapshot`: files only a paste will name, which needs the course material open and an
  * enrollment that once existed, but no deadline or try left.
  *
+ * Needs a solved answer challenge in `X-Answer-Proof`, from
+ * `GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only
+ * by the answer that spends that challenge, or by any answer once it has been spent or has expired.
+ *
  * # Returns
  * An ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.
  */

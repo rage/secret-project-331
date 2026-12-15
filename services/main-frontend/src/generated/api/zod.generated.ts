@@ -4531,6 +4531,7 @@ export const zCourseMaterialExerciseTask = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  prepares_answers: z.boolean(),
   previous_submission: zExerciseTaskSubmission.nullish(),
   previous_submission_grading: zExerciseTaskGrading.nullish(),
   pseudonumous_user_id: z.uuid().nullish(),
@@ -5043,6 +5044,7 @@ export const zMessageKey = z.union([
   z.enum(["validation_error"]),
   z.enum(["obsolete_client"]),
   z.enum(["not_found"]),
+  z.enum(["conflict"]),
   z.enum(["rate_limited"]),
   z.enum(["unauthorized"]),
   z.enum(["forbidden"]),
@@ -5082,6 +5084,10 @@ export const zMessageKey = z.union([
   z.enum(["external_credit_target_code_prerequisites_circular"]),
   z.enum(["stale_version"]),
   z.enum(["form_verification_failed"]),
+  z.enum(["answer_proof_missing"]),
+  z.enum(["answer_proof_invalid"]),
+  z.enum(["answer_proof_stale"]),
+  z.enum(["upload_awaits_answer_proof"]),
   z.enum(["course_drafting_failed"]),
   z.enum(["authentication_required_for_exam_exercise"]),
   z.enum(["response_validation_error"]),
@@ -10299,6 +10305,10 @@ export const zPageAdminCreditRegistrationRow = z.object({
 })
 
 export const zUploadFilesForExerciseAnswerBody = z.record(z.string(), z.string())
+
+export const zUploadFilesForExerciseAnswerHeaders = z.object({
+  "X-Answer-Proof": z.string().nullish(),
+})
 
 export const zUploadFilesForExerciseAnswerPath = z.object({
   exercise_task_id: z.uuid(),

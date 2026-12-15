@@ -79,13 +79,19 @@ describe("currentStateMessage", () => {
     })
   })
 
-  // Nothing to submit until the edited files have been packed and stored.
-  it("reports an answer with no uploaded archive as invalid", () => {
+  // The archive is uploaded when the parent prepares the answer, not before.
+  it("reports an edited answer with no archive yet as valid, naming no files", () => {
     expect(currentStateMessage(answerState(null), t)).toEqual({
       message: "current-state",
       data: null,
-      valid: false,
-      validityMessages: ["send-blocked-saving"],
+      valid: true,
+    })
+  })
+
+  it("lets the untouched stub be sent", () => {
+    const stub = answerState(null).starting_files ?? []
+    expect(currentStateMessage({ ...answerState(null), editor_files: stub }, t)).toMatchObject({
+      valid: true,
     })
   })
 
@@ -161,14 +167,6 @@ describe("currentStateMessage", () => {
       const passed = tested({ browser_test_run: { files, outcome: "passed" } })
       expect(currentStateMessage({ ...passed, activity: "running" }, t)).toMatchObject({
         valid: true,
-      })
-    })
-
-    it("asks for the answer to be saved again after a failed save", () => {
-      const passed = tested({ browser_test_run: { files, outcome: "passed" } })
-      expect(currentStateMessage(passed, t, "save")).toMatchObject({
-        valid: false,
-        validityMessages: ["send-blocked-save-failed"],
       })
     })
 
@@ -350,6 +348,12 @@ const PREVIOUS_ARCHIVE: AnswerFileRef = {
   name: "submission.tar.zst",
   mime: "application/x-zstd-compressed-tar",
 }
+
+const uploadRequests = (host: { received: unknown[] }) =>
+  host.received.filter((m) => (m as { message?: string }).message === "file-upload") as {
+    requestId: string
+    files: File[]
+  }[]
 
 const sentRequest = (host: { received: unknown[] }, kind = "create-paste") =>
   host.received.find((message) => (message as { message?: string }).message === kind) as
@@ -578,6 +582,201 @@ async function serveArchive(stub = "print('submitted')\n") {
   )
 }
 
+const messagesOf = (host: { received: unknown[] }) =>
+  host.received as { message: string; requestId?: string; files?: string[] }[]
+
+const prepare = (host: ReturnType<typeof connectAsHost>, requestId: string) =>
+  act(() => host.postAndSettle({ message: "prepare-answer", requestId }))
+
+const replyTo = (host: ReturnType<typeof connectAsHost>, requestId: string) =>
+  messagesOf(host).find((m) => m.message === "answer-prepared" && m.requestId === requestId)
+
+describe("useIframeProtocol prepare-answer", () => {
+  const BROWSER_SPEC: PublicSpec = {
+    ...PUBLIC_SPEC,
+    student_file_paths: ["src/main.py"],
+    main_file: "src/main.py",
+    archive_prefix: "ex01",
+  }
+  const EDITED = [{ filepath: "src/main.py", contents: "print('edited')\n" }]
+  const UPLOADED_ID = "5b1f8d3e-2c4a-4e6b-8a7d-9c0e1f2a3b04"
+
+  afterEach(() => {
+    window.localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  /** Opens the browser editor on the previous submission and waits until it is on screen. */
+  async function openOnPreviousSubmission() {
+    await serveArchive()
+    const rendered = renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
+    await waitFor(() =>
+      expect(rendered.result.current.state).toMatchObject({
+        uploaded_archive_id: PREVIOUS_ARCHIVE.id,
+      }),
+    )
+    return { ...rendered, host }
+  }
+
+  it("replies at once, uploading nothing, while the answer is still the submission it opened", async () => {
+    const { host } = await openOnPreviousSubmission()
+
+    await prepare(host, "prepare-1")
+
+    expect(replyTo(host, "prepare-1")).toEqual({
+      message: "answer-prepared",
+      requestId: "prepare-1",
+      success: true,
+    })
+    expect(uploadRequests(host)).toEqual([])
+  })
+
+  it("uploads an edited answer once, and posts the answer naming it before replying", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+    expect(uploadRequests(host)).toEqual([])
+
+    await prepare(host, "prepare-1")
+    await waitFor(() => expect(uploadRequests(host)).toHaveLength(1))
+    const [upload] = uploadRequests(host)
+    expect(upload?.files).toHaveLength(1)
+    expect(replyTo(host, "prepare-1")).toBeUndefined()
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: upload?.requestId,
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: UPLOADED_ID }],
+      }),
+    )
+
+    await waitFor(() => expect(replyTo(host, "prepare-1")).toMatchObject({ success: true }))
+    const messages = messagesOf(host)
+    const replyIndex = messages.findIndex((m) => m.message === "answer-prepared")
+    expect(messages.slice(0, replyIndex).findLast((m) => m.message === "current-state")).toEqual(
+      expect.objectContaining({ files: [UPLOADED_ID], valid: true }),
+    )
+    expect(result.current.state).toMatchObject({ uploaded_archive_id: UPLOADED_ID })
+
+    await prepare(host, "prepare-2")
+    expect(replyTo(host, "prepare-2")).toMatchObject({ success: true })
+    expect(uploadRequests(host)).toHaveLength(1)
+  })
+
+  it("reports a failed upload, and uploads again on the next prepare", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+
+    await prepare(host, "prepare-1")
+    await waitFor(() => expect(uploadRequests(host)).toHaveLength(1))
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: uploadRequests(host)[0]?.requestId,
+        success: false,
+        error: "storage full",
+      }),
+    )
+
+    await waitFor(() => expect(replyTo(host, "prepare-1")).toMatchObject({ success: false }))
+    expect(messagesOf(host).some((m) => m.files?.includes(UPLOADED_ID))).toBe(false)
+    expect(result.current.state).toMatchObject({ uploaded_archive_id: null })
+
+    await prepare(host, "prepare-2")
+    await waitFor(() => expect(uploadRequests(host)).toHaveLength(2))
+  })
+
+  it("reports a failed pack without uploading", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+    vi.mocked(packAnswerArchive).mockRejectedValueOnce(new Error("pack failed"))
+
+    await prepare(host, "prepare-1")
+
+    await waitFor(() => expect(replyTo(host, "prepare-1")).toMatchObject({ success: false }))
+    expect(uploadRequests(host)).toEqual([])
+  })
+
+  it("sends what was on screen when sending began, and keeps a later edit unsent", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+    await prepare(host, "prepare-1")
+    await waitFor(() => expect(uploadRequests(host)).toHaveLength(1))
+    const later = [{ filepath: "src/main.py", contents: "print('later')\n" }]
+    act(() => result.current.setAnswerFiles(later))
+
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: uploadRequests(host)[0]?.requestId,
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: UPLOADED_ID }],
+      }),
+    )
+
+    await waitFor(() => expect(replyTo(host, "prepare-1")).toMatchObject({ success: true }))
+    expect(result.current.state).toMatchObject({ editor_files: later, uploaded_archive_id: null })
+    const messages = messagesOf(host)
+    const replyIndex = messages.findIndex((m) => m.message === "answer-prepared")
+    expect(messages[replyIndex - 1]).toMatchObject({ files: [UPLOADED_ID] })
+    // Afterwards the parent learns the later edit is not uploaded, and is not left sending it.
+    expect(messages[replyIndex + 1]).toMatchObject({ message: "current-state" })
+    expect(messages[replyIndex + 1]?.files).toBeUndefined()
+  })
+
+  it("runs a second prepare after the first, uploading only what changed", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+
+    await prepare(host, "prepare-1")
+    await prepare(host, "prepare-2")
+    await waitFor(() => expect(uploadRequests(host)).toHaveLength(1))
+    expect(replyTo(host, "prepare-2")).toBeUndefined()
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: uploadRequests(host)[0]?.requestId,
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: UPLOADED_ID }],
+      }),
+    )
+
+    await waitFor(() => expect(replyTo(host, "prepare-2")).toMatchObject({ success: true }))
+    expect(replyTo(host, "prepare-1")).toMatchObject({ success: true })
+    expect(uploadRequests(host)).toHaveLength(1)
+  })
+
+  it("ignores an upload result it did not ask for", async () => {
+    const { result, host } = await openOnPreviousSubmission()
+    act(() => result.current.setAnswerFiles(EDITED))
+
+    await act(() =>
+      host.postAndSettle({
+        message: "upload-result",
+        requestId: "not-asked",
+        success: true,
+        files: [{ ...PREVIOUS_ARCHIVE, id: UPLOADED_ID }],
+      }),
+    )
+
+    expect(messagesOf(host).some((m) => m.files?.includes(UPLOADED_ID))).toBe(false)
+    expect(result.current.state).toMatchObject({ uploaded_archive_id: null })
+  })
+
+  it("replies without uploading for a Visual Studio Code answer", async () => {
+    renderHook(() => useIframeProtocol())
+    const host = connectAsHost()
+    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE])))
+
+    await prepare(host, "prepare-1")
+
+    expect(replyTo(host, "prepare-1")).toMatchObject({ success: true })
+    expect(uploadRequests(host)).toEqual([])
+  })
+})
+
 describe("useIframeProtocol drafts", () => {
   const BROWSER_SPEC: PublicSpec = {
     ...PUBLIC_SPEC,
@@ -593,7 +792,7 @@ describe("useIframeProtocol drafts", () => {
     vi.unstubAllGlobals()
   })
 
-  it("restores a draft edited from the submission the editor opens, and uploads it", async () => {
+  it("restores a draft edited from the submission the editor opens, without uploading it", async () => {
     await serveArchive()
     saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, PREVIOUS_ARCHIVE.id))
     const { result } = renderHook(() => useIframeProtocol())
@@ -607,45 +806,24 @@ describe("useIframeProtocol drafts", () => {
         uploaded_archive_id: null,
       }),
     )
-    await waitFor(
-      () =>
-        expect(
-          host.received.some((m) => (m as { message?: string }).message === "file-upload"),
-        ).toBe(true),
-      { timeout: 3000 },
-    )
+    expect(uploadRequests(host)).toEqual([])
   })
 
-  it("posts only the valid state when an upload succeeds while a save error is showing", async () => {
+  it("saves an edit as a draft at once, uploading nothing", async () => {
     await serveArchive()
-    saveDraft(KEY, DRAFT, draftBasis(BROWSER_SPEC.checksum, PREVIOUS_ARCHIVE.id))
     const { result } = renderHook(() => useIframeProtocol())
     const host = connectAsHost()
     await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
-    const uploads = () =>
-      host.received.filter((m) => (m as { message?: string }).message === "file-upload") as {
-        requestId: string
-      }[]
-    await waitFor(() => expect(uploads()).toHaveLength(1), { timeout: 3000 })
-    vi.mocked(packAnswerArchive).mockRejectedValueOnce(new Error("pack failed"))
-    act(() => result.current.retryArchiveOperation())
-    await waitFor(() => expect(result.current.archiveError).toBe("save"))
-
-    const postedBefore = host.received.length
-    await act(() =>
-      host.postAndSettle({
-        message: "upload-result",
-        requestId: uploads()[0]?.requestId,
-        success: true,
-        files: [{ ...PREVIOUS_ARCHIVE, id: "5b1f8d3e-2c4a-4e6b-8a7d-9c0e1f2a3b04" }],
-      }),
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({ uploaded_archive_id: PREVIOUS_ARCHIVE.id }),
     )
 
-    const posted = host.received.slice(postedBefore) as { message: string; valid?: boolean }[]
-    expect(result.current.archiveError).toBeNull()
-    expect(posted.filter((m) => m.message === "current-state")).toEqual([
-      expect.objectContaining({ valid: true }),
-    ])
+    act(() => {
+      result.current.setAnswerFiles(DRAFT)
+    })
+
+    expect(loadDraft(KEY)?.files).toEqual(DRAFT)
+    expect(uploadRequests(host)).toEqual([])
   })
 
   it("keeps a reset to the stub after a submission as a draft", async () => {
@@ -663,25 +841,6 @@ describe("useIframeProtocol drafts", () => {
     })
 
     await waitFor(() => expect(loadDraft(KEY)?.files).toEqual(stub), { timeout: 3000 })
-  })
-
-  it("saves an edit as a draft at once, without waiting for the upload debounce", async () => {
-    await serveArchive()
-    const { result } = renderHook(() => useIframeProtocol())
-    const host = connectAsHost()
-    await act(() => host.postAndSettle(setStateMessage([PREVIOUS_ARCHIVE], BROWSER_SPEC)))
-    await waitFor(() =>
-      expect(result.current.state).toMatchObject({ uploaded_archive_id: PREVIOUS_ARCHIVE.id }),
-    )
-
-    act(() => {
-      result.current.setAnswerFiles(DRAFT)
-    })
-
-    expect(loadDraft(KEY)?.files).toEqual(DRAFT)
-    expect(host.received.some((m) => (m as { message?: string }).message === "file-upload")).toBe(
-      false,
-    )
   })
 
   it("keeps a newer submission and forgets a draft edited from an older starting point", async () => {

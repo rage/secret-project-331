@@ -1073,6 +1073,7 @@ pub async fn get_exercise_task_submission_info_by_exercise_slide_submission_id(
             exercise_service_slug: task.exercise_type.clone(),
             exercise_slide_id: task.exercise_slide_id,
             exercise_iframe_url: Some(exercise_iframe_url.to_string()),
+            prepares_answers: service_info.prepares_answers,
             pseudonumous_user_id: Some(Uuid::new_v5(
                 &service_info.exercise_service_id,
                 viewer_user_id.as_bytes(),

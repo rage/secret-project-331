@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { Checkbox } from "@/utils/components/Checkbox"
+import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
 
@@ -22,10 +23,7 @@ test("Limited tries work", async ({ page }) => {
     "http://project-331.local/manage/courses/9da60c66-9517-46e4-b351-07d0f7aa6cd4/pages",
   )
 
-  await page
-    .getByRole("row", { name: "Page 6 /chapter-1/page-6 Edit" })
-    .getByRole("link", { name: "Edit page" })
-    .click()
+  await openCoursePageInEditor(page, "Page 6", { chapterNumber: 1 })
 
   await page.getByLabel("Max points", { exact: true }).click()
   await page.getByLabel("Max points", { exact: true }).fill("8")

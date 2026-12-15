@@ -172,3 +172,82 @@ describe("button transitions", () => {
     },
   )
 })
+
+/** A custom property's value with every `var(--x)` reference followed down to a literal color. */
+function resolveColor(name: string): string {
+  const root = rootDeclarations()
+  let value = root.getPropertyValue(name).trim()
+  for (let depth = 0; depth < 10; depth++) {
+    const reference = /^var\((--[\w-]+)\)$/.exec(value)
+    if (!reference) {
+      return value
+    }
+    value = root.getPropertyValue(reference[1]!).trim()
+  }
+  throw new Error(`${name} does not resolve to a color`)
+}
+
+describe("role contrast", () => {
+  const TEXT_SURFACES = [
+    "--surface-page",
+    "--surface-raised",
+    "--surface-subtle",
+    "--surface-hover",
+    "--surface-pressed",
+  ]
+
+  test.each([
+    ["--text-primary", [...TEXT_SURFACES, "--surface-selected"]],
+    ["--text-secondary", [...TEXT_SURFACES, "--surface-selected"]],
+    ["--icon-default", TEXT_SURFACES],
+    ["--link-fg", TEXT_SURFACES],
+    ["--text-selected", ["--surface-selected"]],
+    ["--text-on-strong", ["--surface-strong"]],
+    ["--status-success-fg", ["--surface-raised", "--surface-pressed", "--status-success-surface"]],
+    ["--status-danger-fg", ["--surface-raised", "--surface-pressed", "--status-danger-surface"]],
+    ["--status-warning-fg", ["--surface-raised", "--status-warning-surface"]],
+    ["--status-info-fg", ["--surface-raised", "--status-info-surface"]],
+    ["--status-neutral-fg", ["--status-neutral-surface"]],
+    [
+      "--text-primary",
+      ["--status-warning-surface", "--status-danger-surface", "--status-info-surface"],
+    ],
+    ["--code-fg", ["--code-surface"]],
+    ["--code-key", ["--code-surface"]],
+    ["--code-string", ["--code-surface"]],
+    ["--code-number", ["--code-surface"]],
+    ["--code-literal", ["--code-surface"]],
+    ["--code-punctuation", ["--code-surface"]],
+  ])("%s keeps 4.5:1 on %j", (foreground, surfaces) => {
+    for (const surface of surfaces) {
+      const ratio = contrastRatio(resolveColor(foreground), resolveColor(surface))
+      expect({ surface, ratio }).toEqual({ surface, ratio: expect.any(Number) })
+      expect(ratio).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  test("component tokens map only to roles", () => {
+    const root = rootDeclarations()
+    const prefixes = [
+      "--badge-",
+      "--copy-button-",
+      "--description-list-",
+      "--dialog-",
+      "--empty-state-",
+      "--filter-chip-",
+      "--json-viewer-",
+      "--notice-",
+      "--section-card-",
+      "--status-text-",
+      "--btn-link-",
+    ]
+    const names = Array.from(root).filter((name) => prefixes.some((p) => name.startsWith(p)))
+    expect(names.length).toBeGreaterThan(0)
+    for (const name of names) {
+      expect({ name, value: root.getPropertyValue(name) }).toEqual({
+        name,
+        value: expect.not.stringMatching(/--color-|#|rgb/),
+      })
+    }
+  })
+})

@@ -587,6 +587,7 @@ export type AdminCreditRegistrationDetails = {
    */
   notification_emails: Array<AdminNotificationEmail>
   registration: AdminCreditRegistrationRow
+  sisu_setup?: RegistrationSisuSetup | null
   /**
    * The calls the timeline refers to, newest first.
    */
@@ -749,6 +750,11 @@ export type AdminCreditRegistrationRow = {
    */
   resubmit_not_before?: string | null
   selected_enrolment_id?: string | null
+  /**
+   * `degree` or `openUniversity`.
+   */
+  selected_enrolment_kind?: string | null
+  selected_enrolment_realisation_id?: string | null
   sisu_attainment_id?: string | null
   sisu_person_id?: string | null
   /**
@@ -1163,6 +1169,7 @@ export type AdminRegistrationAttention = {
    */
   dismissed_reasons?: Array<CreditRegistrationAttentionReason> | null
   reasons: Array<CreditRegistrationAttentionReason>
+  sisu_cause?: SisuRowCause | null
   standing: AttentionStanding
 }
 
@@ -1335,6 +1342,11 @@ export type AdminVerifiedStudentNumberRow = {
    */
   verified_via_email?: string | null
 }
+
+/**
+ * Which students a finding holds up.
+ */
+export type AffectedStudents = "all" | "degree" | "open_university"
 
 export type AgentChangeset = {
   course_id: string
@@ -1578,6 +1590,7 @@ export type BlockProposalInfo = {
  */
 export type BlockingProblem = {
   kind: BlockingProblemKind
+  sisu_setup_problem?: SisuSetupProblem | null
   subject: string
 }
 
@@ -1588,6 +1601,7 @@ export type BlockingProblemKind =
   | "processing_phase_stopped"
   | "course_code_failing"
   | "module_misconfigured"
+  | "sisu_course_setup"
 
 /**
  * Which phases one circuit breaker pauses.
@@ -2203,6 +2217,22 @@ export type ChatbotToolResponse = {
  * What checking a row now brings forward.
  */
 export type CheckNowTarget = "attainment" | "enrolment" | "next_attempt"
+
+/**
+ * How a check is handled: who sees it, who fixes it, whom it holds up and what it is about.
+ */
+export type CheckSpec = {
+  affects: AffectedStudents
+  fixed_by: FixedBy
+  subject_kind: SisuSubjectKind
+  tier: CheckTier
+}
+
+/**
+ * Whether a check is backed by a documented failure reason seen in real data, or only worth
+ * watching. Only confirmed findings reach Needs attention, alerts and teachers.
+ */
+export type CheckTier = "confirmed" | "informational"
 
 /**
  * Where one circuit breaker stands, as its worker last reported it.
@@ -3389,6 +3419,10 @@ export type CourseModuleCompletionOverview = {
    * By requirements, the points needed to pass; by an exam, to take the exam.
    */
   points_threshold?: number | null
+  /**
+   * Confirmed problems with the code's setup in Sisu, which study services fix.
+   */
+  sisu_setup_problems: Array<SisuSetupProblem>
   uh_course_code?: string | null
 }
 
@@ -3865,6 +3899,7 @@ export type CreditRegistrationAlertId =
   | "pipeline_paused_globally"
   | "study_registry_student_number_conflicts"
   | "roster_course_code_failing"
+  | "sisu_catalog_daily_cap_reached"
 
 export type CreditRegistrationAlertSeverity = "info" | "warning" | "critical"
 
@@ -3950,6 +3985,16 @@ export type CreditRegistrationAttentionItem = {
    * Every reason that picked this row.
    */
   reasons: Array<CreditRegistrationAttentionReason>
+  /**
+   * `degree` or `openUniversity`.
+   */
+  selected_enrolment_kind?: string | null
+  selected_enrolment_realisation_id?: string | null
+  sisu_cause?: SisuRowCause | null
+  /**
+   * For the Sisu links. `None` until the row resolves a Sisu person.
+   */
+  sisu_person_id?: string | null
   /**
    * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
    */
@@ -4164,6 +4209,12 @@ export type CreditRegistrationCourseStats = {
    */
   registered_count: number
   registration_count: number
+  sisu_check_outcome?: SisuCatalogCheckOutcome | null
+  /**
+   * Confirmed problems the Sisu catalog checks found with the code's setup; always empty for a
+   * disabled mooc.fi target, which registers nothing.
+   */
+  sisu_setup_problems: Array<SisuSetupProblem>
   /**
    * The verdict as the phase stored it, which may be older than `check`.
    */
@@ -4627,7 +4678,8 @@ export type CreditRegistrationStatsByCourse = {
    */
   credit_units: Array<CreditRegistrationCourseStats>
   /**
-   * Modules and mooc.fi codes whose current facts fail the check, which is the tab badge.
+   * Modules and mooc.fi codes whose current facts fail the check or whose code has a Sisu setup
+   * problem, which is the tab badge.
    */
   misconfigured_count: number
 }
@@ -4719,6 +4771,19 @@ export type DatabaseChapter = {
    */
   unlock_points_percentage_override?: number | null
   updated_at: string
+}
+
+/**
+ * How Sisu chooses a method for a degree student on one version, shown as a fact rather than a
+ * finding: it held on every version we sampled.
+ */
+export type DegreeMethodSelection = {
+  degree_method_count: number
+  /**
+   * Some degree method can be told apart from every other method by its items, so Sisu can
+   * compose the attainment without the student's plan picking it.
+   */
+  has_unambiguous_degree_method: boolean
 }
 
 export type DeploymentInfo = {
@@ -5945,6 +6010,11 @@ export type FieldValue =
       value: ReviewConfigKind
     }
 
+/**
+ * Who can fix what a check finds.
+ */
+export type FixedBy = "study_services" | "course_module_settings"
+
 export type FlaggedAnswer = {
   created_at: string
   deleted_at?: string | null
@@ -6693,6 +6763,14 @@ export type Module = {
   course_code: string
   description: string
   prerequisites: Array<string>
+}
+
+/**
+ * One module's open confirmed problems with its course code's setup in Sisu.
+ */
+export type ModuleSisuSetupProblems = {
+  course_module_id: string
+  problems: Array<SisuSetupProblem>
 }
 
 export type ModuleUpdates = {
@@ -7885,6 +7963,11 @@ export type PageAdminCreditRegistrationRow = {
      */
     resubmit_not_before?: string | null
     selected_enrolment_id?: string | null
+    /**
+     * `degree` or `openUniversity`.
+     */
+    selected_enrolment_kind?: string | null
+    selected_enrolment_realisation_id?: string | null
     sisu_attainment_id?: string | null
     sisu_person_id?: string | null
     /**
@@ -8468,6 +8551,44 @@ export type ReconciliationRegistration = {
   user_id: string
 }
 
+/**
+ * An open confirmed finding on a registration's course code, and how it bears on the registration.
+ */
+export type RegistrationSisuFinding = SisuFindingView & {
+  /**
+   * It affects students of the registration's enrolment kind, or the kind is not known.
+   */
+  affects_student: boolean
+  /**
+   * It accounts for where the registration is stuck: the missing course unit attainment of a
+   * partly registered row, or the error of a failed one.
+   */
+  holds_up_registration: boolean
+}
+
+/**
+ * The Sisu setup of a registration's course code, for the registration's Sisu panel.
+ */
+export type RegistrationSisuSetup = {
+  /**
+   * The version holding `assessment_item_id`, the one valid today when several do.
+   */
+  assessment_item_course_unit_id?: string | null
+  /**
+   * The assessment item of the registration's realisation that one of `versions` holds.
+   * `None` without a realisation, or when no stored copy says.
+   */
+  assessment_item_id?: string | null
+  check?: SisuCatalogCode | null
+  course_code: string
+  /**
+   * Open confirmed findings only; informational ones stay on the course page.
+   */
+  findings: Array<RegistrationSisuFinding>
+  next_check_at?: string | null
+  versions: Array<SisuVersionSummary>
+}
+
 export type Regrading = {
   created_at: string
   deleted_at?: string | null
@@ -8935,10 +9056,183 @@ export type SharedSubmissionInfo = {
 
 export type SignedInAccount = "same" | "different" | "none"
 
+/**
+ * What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.
+ */
+export type SisuCaller = "background" | "course_descriptions" | "chatbot"
+
+/**
+ * One Sisu catalog check. Its rules are [`SisuCatalogCheck::spec`]; its wording is in the
+ * frontend's translations, keyed by the snake_case name.
+ */
+export type SisuCatalogCheck =
+  | "open_university_method_not_automatic"
+  | "degree_method_not_automatic"
+  | "no_responsible_teacher"
+  | "course_unit_not_active"
+  | "assessment_item_not_active"
+  | "no_live_realisation"
+  | "tracked_realisation_ended"
+  | "product_on_other_version"
+  | "module_grade_scale_mismatch"
+  | "method_credits_mismatch"
+  | "open_university_method_without_product"
+  | "product_excludes_live_realisation"
+  | "product_validity_ends_soon"
+  | "course_unit_not_approved"
+  | "borrowed_assessment_item"
+  | "grade_scale_differs"
+  | "study_field_count"
+  | "no_responsible_organisation"
+  | "assessment_item_in_several_versions"
+  | "live_versions_differ"
+  | "realisation_on_old_version"
+  | "several_course_unit_groups"
+  | "realisation_coverage_gap"
+  | "no_continuous_enrolment"
+  | "enrolment_ends_early"
+  | "realisation_without_teacher"
+  | "realisation_shared"
+  | "course_unit_in_cooperation_network"
+  | "realisation_in_cooperation_network"
+  | "study_group_required"
+  | "unexpected_realisation"
+  | "module_credits_outside_assessment_item"
+  | "attainment_language_not_allowed"
+
+export type SisuCatalogCheckOutcome = "checked" | "not_in_sisu" | "could_not_check"
+
+export type SisuCatalogCode = {
+  check_requested_at?: string | null
+  checked_at?: string | null
+  consecutive_failures: number
+  course_code: string
+  course_unit_group_count: number
+  course_unit_group_id?: string | null
+  course_unit_ids: Array<string>
+  documents_fetched_last_check: number
+  documents_reused_last_check: number
+  group_resolved_at?: string | null
+  /**
+   * Something is happening on the code: rows moving or needing attention, an open confirmed
+   * finding, or a realisation in use. Such codes are checked daily.
+   */
+  is_busy: boolean
+  last_attempted_at?: string | null
+  last_error?: string | null
+  last_outcome?: SisuCatalogCheckOutcome | null
+  retry_not_before?: string | null
+}
+
+/**
+ * One stored finding: a check that found a problem with one subject of a course code.
+ */
+export type SisuCatalogFinding = {
+  check_id: SisuCatalogCheck
+  course_code: string
+  evidence: unknown
+  first_seen_at: string
+  id: string
+  last_seen_at: string
+  resolved_at?: string | null
+  subject_id: string
+}
+
+/**
+ * The Sisu catalog checks' own health.
+ */
+export type SisuCatalogSystem = {
+  background_calls_today: number
+  check_counts: Array<SisuCheckCounts>
+  checked_code_count: number
+  could_not_check_code_count: number
+  daily_background_cap: number
+  daily_calls: Array<SisuDailyCalls>
+  /**
+   * Over every code's last check.
+   */
+  documents_fetched: number
+  documents_reused: number
+  /**
+   * `SISU_CALLS_DISABLED` is set.
+   */
+  is_disabled: boolean
+  never_checked_code_count: number
+  not_in_sisu_code_count: number
+}
+
+/**
+ * How often one check has fired, for judging whether it matters.
+ */
+export type SisuCheckCounts = {
+  check_id: SisuCatalogCheck
+  ever_code_count: number
+  open_code_count: number
+}
+
+/**
+ * One Sisu catalog check and how it is handled. Its wording is in the frontend's translations.
+ */
+export type SisuCheckDefinition = {
+  check_id: SisuCatalogCheck
+  spec: CheckSpec
+}
+
+/**
+ * One course code's Sisu setup, as the last check stored it.
+ */
+export type SisuCodeSetup = {
+  check?: SisuCatalogCode | null
+  course_code: string
+  /**
+   * Open findings, confirmed and informational.
+   */
+  findings: Array<SisuFindingView>
+  next_check_at?: string | null
+  tracked_realisations: Array<TrackedRealisation>
+  versions: Array<SisuVersionSummary>
+}
+
+/**
+ * One caller's calls on one Helsinki day.
+ */
+export type SisuDailyCalls = {
+  call_count: number
+  caller: SisuCaller
+  day: string
+  failed_count: number
+}
+
 export type SisuDescriptionResponse = {
   audience: Array<string>
   course_description: string
   modules: Array<Module>
+}
+
+export type SisuDocumentKind =
+  | "course_unit"
+  | "assessment_item"
+  | "course_unit_realisation"
+  | "open_university_product"
+  | "person"
+  | "organisation"
+
+/**
+ * A finding with how its check is handled.
+ */
+export type SisuFindingView = SisuCatalogFinding & {
+  spec: CheckSpec
+  subject_validity?: SisuValidityPeriod | null
+}
+
+/**
+ * A stored Sisu document, `None` in `document` when Sisu did not have it.
+ */
+export type SisuRawDocument = {
+  document?: unknown
+  fetched_at: string
+  kind: SisuDocumentKind
+  sisu_id: string
 }
 
 /**
@@ -8998,6 +9292,81 @@ export type SisuRejectionReason =
       kind: "unrecognized"
       text: string
     }
+
+/**
+ * Why a partly registered row may be stuck, as far as the stored catalog tells.
+ */
+export type SisuRowCause =
+  | {
+      cause: "known_problem"
+      check_ids: Array<SisuCatalogCheck>
+    }
+  | {
+      cause: "awaiting_study_plan"
+    }
+  | {
+      cause: "unknown"
+    }
+
+/**
+ * A confirmed check with open findings on a course code: a Sisu setup problem that may hold up
+ * registrations. Carries no evidence or Sisu ids, so teachers can be shown it.
+ */
+export type SisuSetupProblem = {
+  check_id: SisuCatalogCheck
+  /**
+   * When the earliest of the check's open findings on the code was first seen.
+   */
+  first_seen_at: string
+  spec: CheckSpec
+}
+
+/**
+ * What a finding's `subject_id` names. Each check has one kind of subject.
+ */
+export type SisuSubjectKind =
+  | "course_code"
+  | "course_unit_version"
+  | "completion_method"
+  | "assessment_item"
+  | "realisation"
+  | "open_university_product"
+  | "credit_unit"
+
+/**
+ * A Kori validity period, `YYYY-MM-DD` dates as Kori gives them; a missing date is open-ended.
+ */
+export type SisuValidityPeriod = {
+  /**
+   * Exclusive.
+   */
+  end_date?: string | null
+  start_date?: string | null
+}
+
+/**
+ * One course unit version as the stored copy has it.
+ */
+export type SisuVersionSummary = {
+  code?: string | null
+  degree_method_selection?: DegreeMethodSelection | null
+  /**
+   * Kori's `documentState`, e.g. `ACTIVE` or `DRAFT`.
+   */
+  document_state?: string | null
+  /**
+   * For the staff link, which needs a curriculum period.
+   */
+  first_curriculum_period_id?: string | null
+  group_id?: string | null
+  id: string
+  /**
+   * Valid today in Helsinki.
+   */
+  is_current: boolean
+  name?: string | null
+  validity: SisuValidityPeriod
+}
 
 /**
  * What removing a course from the language versions would change
@@ -9671,6 +10040,32 @@ export type ToolCategory =
  * Who answers a tool call, which decides what happens to a call that has no output yet.
  */
 export type ToolKind = "function" | "azure_ai_search" | "client_tool"
+
+/**
+ * A tracked realisation with how our registrations on it have gone.
+ */
+export type TrackedRealisation = {
+  course_code: string
+  degree_row_count: number
+  first_seen_at: string
+  last_listed_at?: string | null
+  last_listed_enrolment_count?: number | null
+  last_seen_at: string
+  open_university_row_count: number
+  /**
+   * Rows with only the assessment item attainment for longer than the admin threshold.
+   */
+  partial_overdue_row_count: number
+  realisation_id: string
+  /**
+   * Rows Sisu or Suotar refused for good, or that landed wrong.
+   */
+  refused_row_count: number
+  /**
+   * Rows with a full course unit attainment.
+   */
+  registered_row_count: number
+}
 
 export type UnlinkMyStudentNumberResult = {
   /**
@@ -11131,6 +11526,28 @@ export type RetryFailedCreditRegistrationsForCourseResponses = {
 
 export type RetryFailedCreditRegistrationsForCourseResponse =
   RetryFailedCreditRegistrationsForCourseResponses[keyof RetryFailedCreditRegistrationsForCourseResponses]
+
+export type GetCourseSisuSetupProblemsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems"
+}
+
+export type GetCourseSisuSetupProblemsResponses = {
+  /**
+   * Problems per module
+   */
+  200: Array<ModuleSisuSetupProblems>
+}
+
+export type GetCourseSisuSetupProblemsResponse =
+  GetCourseSisuSetupProblemsResponses[keyof GetCourseSisuSetupProblemsResponses]
 
 export type GetCourseCreditRegistrationSummaryData = {
   body?: never
@@ -16622,6 +17039,120 @@ export type AdminTransitionCreditRegistrationResponses = {
 
 export type AdminTransitionCreditRegistrationResponse =
   AdminTransitionCreditRegistrationResponses[keyof AdminTransitionCreditRegistrationResponses]
+
+export type GetSisuCatalogChecksData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks"
+}
+
+export type GetSisuCatalogChecksResponses = {
+  /**
+   * Every check
+   */
+  200: Array<SisuCheckDefinition>
+}
+
+export type GetSisuCatalogChecksResponse =
+  GetSisuCatalogChecksResponses[keyof GetSisuCatalogChecksResponses]
+
+export type GetSisuCodeSetupData = {
+  body?: never
+  path: {
+    /**
+     * The course code
+     */
+    course_code: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}"
+}
+
+export type GetSisuCodeSetupResponses = {
+  /**
+   * The code's Sisu setup
+   */
+  200: SisuCodeSetup
+}
+
+export type GetSisuCodeSetupResponse = GetSisuCodeSetupResponses[keyof GetSisuCodeSetupResponses]
+
+export type GetSisuCodeDocumentsData = {
+  body?: never
+  path: {
+    /**
+     * The course code
+     */
+    course_code: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents"
+}
+
+export type GetSisuCodeDocumentsResponses = {
+  /**
+   * The stored documents
+   */
+  200: Array<SisuRawDocument>
+}
+
+export type GetSisuCodeDocumentsResponse =
+  GetSisuCodeDocumentsResponses[keyof GetSisuCodeDocumentsResponses]
+
+export type GetSisuDocumentData = {
+  body?: never
+  path: {
+    /**
+     * What the document is
+     */
+    kind: SisuDocumentKind
+    /**
+     * Sisu's id for it
+     */
+    sisu_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}"
+}
+
+export type GetSisuDocumentErrors = {
+  /**
+   * Nothing stored under that id
+   */
+  404: unknown
+}
+
+export type GetSisuDocumentResponses = {
+  /**
+   * The stored document
+   */
+  200: SisuRawDocument
+}
+
+export type GetSisuDocumentResponse = GetSisuDocumentResponses[keyof GetSisuDocumentResponses]
+
+export type GetSisuCatalogSystemData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * How many Helsinki days of calls to return, today included. Default 30.
+     */
+    days?: number
+  }
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system"
+}
+
+export type GetSisuCatalogSystemResponses = {
+  /**
+   * The checks' health
+   */
+  200: SisuCatalogSystem
+}
+
+export type GetSisuCatalogSystemResponse =
+  GetSisuCatalogSystemResponses[keyof GetSisuCatalogSystemResponses]
 
 export type ListVerifiedStudentNumbersForAdminData = {
   body?: never

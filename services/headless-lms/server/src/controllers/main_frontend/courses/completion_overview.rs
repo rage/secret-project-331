@@ -9,6 +9,7 @@ use headless_lms_models::course_modules::{
     ChapterRequirements, CompletionMethod, CreditRegistrationRoute, ExamRequirement, is_non_blank,
 };
 use headless_lms_models::library::credit_registration::StudentFacingCreditRegistrationStatus;
+use headless_lms_models::sisu_catalog_findings::{self, SisuSetupProblem};
 use utoipa::{OpenApi, ToSchema};
 
 #[derive(OpenApi)]
@@ -61,6 +62,8 @@ pub struct CourseModuleCompletionOverview {
     pub course_code_allowed: Option<bool>,
     pub credit_registration_paused_at: Option<DateTime<Utc>>,
     pub credit_registration_pause_reason: Option<String>,
+    /// Confirmed problems with the code's setup in Sisu, which study services fix.
+    pub sisu_setup_problems: Vec<SisuSetupProblem>,
 }
 
 /// When the course's linked exams are held and whether they can pass anyone automatically.
@@ -134,6 +137,12 @@ async fn get_completion_overview(
         }
     }
     let exams = models::exams::get_summaries_by_course_id(&mut conn, *course_id).await?;
+    let mut sisu_setup_problems: HashMap<Uuid, Vec<SisuSetupProblem>> =
+        sisu_catalog_findings::get_setup_problems_for_course_modules(&mut conn, *course_id)
+            .await?
+            .into_iter()
+            .map(|module| (module.course_module_id, module.problems))
+            .collect();
 
     let modules = setups
         .into_iter()
@@ -171,6 +180,7 @@ async fn get_completion_overview(
                 credit_registration_pause_reason: setup
                     .credit_registration_pause_reason
                     .filter(|_| can_view_registrations),
+                sisu_setup_problems: sisu_setup_problems.remove(&setup.id).unwrap_or_default(),
                 name: setup.name,
                 uh_course_code: setup.uh_course_code,
                 ects_credits: setup.ects_credits,

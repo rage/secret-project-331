@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH upserted AS (\n  INSERT INTO sisu_tracked_realisations (\n      course_code,\n      realisation_id,\n      last_listed_enrolment_count,\n      last_listed_at\n    )\n  SELECT $1,\n    input.realisation_id,\n    input.enrolment_count,\n    now()\n  FROM UNNEST($2::text [], $3::int []) AS input(realisation_id, enrolment_count) ON CONFLICT (course_code, realisation_id, deleted_at) DO\n  UPDATE\n  SET last_seen_at = now(),\n    last_listed_enrolment_count = EXCLUDED.last_listed_enrolment_count,\n    last_listed_at = EXCLUDED.last_listed_at\n  RETURNING (xmax = 0) AS inserted\n)\nSELECT COUNT(*) FILTER (WHERE inserted) AS \"count!\"\nFROM upserted\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "TextArray",
+        "Int4Array"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2a7ed89f865b519bf3ede8339c8b366ed6259ab9b18a6064afd98c03f05a8dc4"
+}

@@ -314,6 +314,7 @@ const ALERT_KEYS = {
   study_registry_student_number_conflicts:
     "credit-registration-alert-study-registry-student-number-conflicts",
   roster_course_code_failing: "credit-registration-alert-roster-course-code-failing",
+  sisu_catalog_daily_cap_reached: "credit-registration-alert-sisu-catalog-daily-cap-reached",
 } as const satisfies Record<CreditRegistrationAlertId, string>
 
 const GENERIC_ALERT_KEY = "credit-registration-alert-generic"

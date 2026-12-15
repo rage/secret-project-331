@@ -22,7 +22,7 @@ import type {
 } from "@/generated/api/types.generated"
 import { baseTheme, fontWeights } from "@/shared-module/common/styles"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { ABSENT_LABEL, Table } from "@/shared-module/components"
+import { ABSENT_LABEL, Table, type TableColumnDef } from "@/shared-module/components"
 import type { Block } from "@/types/courseMaterialBlock"
 import { formatPercent } from "@/utils/percent"
 
@@ -31,6 +31,12 @@ import BlockChanges from "./BlockChanges"
 import { DIFF_SIDE, type DiffSide } from "./blockDiff"
 import { StagedBlocks } from "./StagedPageContent"
 import { useEntityName } from "./useEntityName"
+
+const COLUMN_ID = {
+  FIELD: "field",
+  BEFORE: "before",
+  AFTER: "after",
+} as const
 
 function fieldLabels(t: TFunction): Record<EntityField, string> {
   return {
@@ -309,19 +315,20 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
     }
   }
   const valueColumn = (
+    id: string,
     header: string,
     valueOf: (change: FieldChange) => FieldValue | null | undefined,
-  ) => ({
+  ): TableColumnDef<FieldChange> => ({
+    id,
     header,
-    grow: true,
-    breakAnywhere: true,
-    cell: (change: FieldChange) => (
+    meta: { grow: true, breakAnywhere: true },
+    cell: ({ row }) => (
       <span
         className={css`
           white-space: pre-wrap;
         `}
       >
-        {valueText(valueOf(change))}
+        {valueText(valueOf(row.original))}
       </span>
     ),
   })
@@ -330,25 +337,24 @@ const FieldChanges: React.FC<FieldChangesProps> = ({ changes, caption }) => {
       caption={caption}
       data-testid="agent-field-changes"
       // oxlint-disable-next-line i18next/no-literal-string
-      density="compact"
-      // oxlint-disable-next-line i18next/no-literal-string
       responsive="stack"
       rows={tableChanges}
       rowKey={changeKey}
       columns={[
         {
+          id: COLUMN_ID.FIELD,
           header: t("agent-field"),
-          cell: (change) =>
+          cell: ({ row: { original: change } }) =>
             change.exercise
               ? t("agent-exercise-field-label", {
                   exercise: change.exercise.exercise_name,
                   field: labels[change.field],
                 })
               : labels[change.field],
-          nowrap: true,
+          meta: { nowrap: true },
         },
-        valueColumn(t("agent-before"), (change) => change.before),
-        valueColumn(t("agent-after"), (change) => change.after),
+        valueColumn(COLUMN_ID.BEFORE, t("agent-before"), (change) => change.before),
+        valueColumn(COLUMN_ID.AFTER, t("agent-after"), (change) => change.after),
       ]}
     />
   )

@@ -23,10 +23,11 @@ use actix_web::{
 use anyhow::Context;
 use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
 use headless_lms_credit_registration::is_waiting_item;
+use headless_lms_models::sisu_api_calls::PgSisuCallLog;
 use headless_lms_models::suotar_api_calls::PgSuotarCallAudit;
 use headless_lms_utils::{
     cache::Cache, file_store::FileStore, icu4x::Icu4xBlob, ip_to_country::IpToCountryMapper,
-    services::sisu::SisuClient, services::suotar::SuotarClient, services::tmc::TmcClient,
+    services::sisu::kori::KoriClient, services::suotar::SuotarClient, services::tmc::TmcClient,
 };
 use oauth2::{AuthUrl, ClientId, ClientSecret, TokenUrl, basic::BasicClient};
 use secrecy::{ExposeSecret, SecretString};
@@ -262,7 +263,6 @@ pub struct ServerConfigBuilder {
     pub redis_url: SecretString,
     pub mock_suotar_redis_db_index: i64,
     pub tmc_client: TmcClient,
-    pub sisu_client: SisuClient,
     /// Signs answer challenges, as it signs the forms' ones.
     pub altcha_hmac_secret: SecretString,
     pub answer_proof_settings: AnswerProofSettings,
@@ -293,7 +293,6 @@ impl ServerConfigBuilder {
                 runtime_config.app_conf.tmc_admin_access_token.clone(),
                 runtime_config.ratelimit_protection_safe_api_key.clone(),
             )?,
-            sisu_client: SisuClient::new(runtime_config.app_conf.base_url.clone())?,
             altcha_hmac_secret: runtime_config.altcha_hmac_secret.clone(),
             answer_proof_settings: runtime_config.answer_proof_settings.clone(),
         })
@@ -369,7 +368,10 @@ impl ServerConfigBuilder {
 
         let tmc_client = Data::new(self.tmc_client);
 
-        let sisu_client = Data::new(self.sisu_client);
+        let kori_client = Data::new(KoriClient::new(
+            &app_conf.base_url,
+            Arc::new(PgSisuCallLog::new(db_pool.as_ref().clone())),
+        ));
 
         // Built here rather than in `from_runtime_config` because auditing every call needs the pool.
         let suotar_client = Data::new(SuotarClient::new(
@@ -393,7 +395,7 @@ impl ServerConfigBuilder {
             answer_proofs,
             payload_config,
             tmc_client,
-            sisu_client,
+            kori_client,
             suotar_client,
             mock_suotar_store,
             mcp_endpoint,
@@ -416,7 +418,7 @@ pub struct ServerConfig {
     pub answer_proofs: Data<AnswerProofs>,
     pub jwt_key: Data<JwtKey>,
     pub tmc_client: Data<TmcClient>,
-    pub sisu_client: Data<SisuClient>,
+    pub kori_client: Data<KoriClient>,
     pub suotar_client: Data<SuotarClient>,
     pub mock_suotar_store: Option<Data<MockSuotarStore>>,
     pub mcp_endpoint: Data<headless_lms_mcp::http::McpEndpoint>,
@@ -437,7 +439,7 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         answer_proofs,
         payload_config,
         tmc_client,
-        sisu_client,
+        kori_client,
         suotar_client,
         mock_suotar_store,
         mcp_endpoint,
@@ -462,7 +464,7 @@ pub fn configure(config: &mut ServiceConfig, server_config: ServerConfig) {
         .app_data(cache)
         .app_data(answer_proofs)
         .app_data(tmc_client)
-        .app_data(sisu_client)
+        .app_data(kori_client)
         .app_data(suotar_client)
         .app_data(mcp_endpoint)
         .service(web::scope("/.well-known").configure(crate::controllers::well_known::_add_routes))

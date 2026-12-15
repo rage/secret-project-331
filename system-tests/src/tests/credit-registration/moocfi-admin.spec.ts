@@ -52,7 +52,7 @@ interface SisuCourseFields {
   minimumTier: number
 }
 
-const coursesTable = (page: Page): Locator => page.getByRole("table", { name: COURSES_TABLE })
+const coursesTable = (page: Page): Locator => page.getByRole("grid", { name: COURSES_TABLE })
 
 /** Every row of the target, one per Sisu course code. */
 const targetRows = (page: Page, name: string): Locator =>
@@ -311,7 +311,7 @@ test("A mooc.fi registration is listed in the Registrations tab and its detail s
     `${REGISTRATIONS_URL}?course_id=${MOOCFI_PAUSED_TARGET_ID}&include_not_started=true`,
   )
   const row = page
-    .getByRole("table", { name: "Registrations" })
+    .getByRole("grid", { name: "Registrations" })
     .getByRole("row")
     .filter({ hasText: MOOCFI_STUDENT_3.email })
   await expect(row).toBeVisible()

@@ -1,11 +1,14 @@
 "use client"
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { axe, toHaveNoViolations } from "jest-axe"
 import React from "react"
 
 import { Dialog } from "../src/components/Dialog"
 import { testI18n } from "../tests/test-i18n"
 import { domClick, renderUi } from "./testUtils"
+
+expect.extend(toHaveNoViolations)
 
 // The real key lives in the canonical shared-module locale files.
 testI18n.addResource("en", "shared-module", "close", "Close")
@@ -292,5 +295,45 @@ describe("Dialog", () => {
     const description = describedBy ? document.querySelector(`[id="${describedBy}"]`) : null
     expect(description).not.toBeNull()
     expect(description).toHaveTextContent("This cannot be undone.")
+  })
+})
+
+describe("Dialog description", () => {
+  test("renders under the title and describes the dialog", async () => {
+    const { baseElement } = render(
+      <Dialog
+        open
+        onClose={() => {}}
+        title="Raw Sisu data: AYTKT21018"
+        description="14 documents, 3 fetched at the last check"
+        size="wide"
+        padding="none"
+      >
+        <div>
+          <ul aria-label="Documents">
+            <li>Course unit</li>
+          </ul>
+          <pre>{"{}"}</pre>
+        </div>
+      </Dialog>,
+    )
+    const dialog = screen.getByRole("dialog", { name: "Raw Sisu data: AYTKT21018" })
+    expect(dialog).toHaveAccessibleDescription("14 documents, 3 fetched at the last check")
+    expect(await axe(baseElement)).toHaveNoViolations()
+  })
+
+  test("an alertdialog with a description is described by it, not by its body", () => {
+    render(
+      <Dialog
+        open
+        onClose={() => {}}
+        title="Delete"
+        description="This removes 3 rows."
+        role="alertdialog"
+      >
+        <p>Body text</p>
+      </Dialog>,
+    )
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription("This removes 3 rows.")
   })
 })

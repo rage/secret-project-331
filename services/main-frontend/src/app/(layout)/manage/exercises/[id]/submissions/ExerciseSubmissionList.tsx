@@ -11,6 +11,14 @@ import { formatUserName, useUserDetailsLookup } from "@/hooks/useUserDetails"
 import { dateToString } from "@/shared-module/common/utils/time"
 import { EmptyState, Link, Table } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  LINK: "link",
+  SUBMISSION_TIME: "submissionTime",
+  FIRST_NAME: "firstName",
+  LAST_NAME: "lastName",
+  EMAIL: "email",
+} as const
+
 interface Props {
   exerciseSubmissions: ExerciseSlideSubmission[]
   courseId: string
@@ -45,9 +53,10 @@ const ExerciseSubmissionList: React.FC<React.PropsWithChildren<Props>> = ({
       rowKey={(submission) => submission.id}
       columns={[
         {
+          id: COLUMN_ID.LINK,
           header: t("label-link"),
-          align: ALIGN_CENTER,
-          cell: (submission) => (
+          meta: { align: ALIGN_CENTER },
+          cell: ({ row: { original: submission } }) => (
             <Link
               href={`/submissions/${submission.id}`}
               aria-label={t("view-submission-by", {
@@ -66,15 +75,26 @@ const ExerciseSubmissionList: React.FC<React.PropsWithChildren<Props>> = ({
           ),
         },
         {
+          id: COLUMN_ID.SUBMISSION_TIME,
           header: t("label-submission-time"),
-          cell: (submission) => dateToString(submission.created_at),
+          cell: ({ row: { original: submission } }) => dateToString(submission.created_at),
         },
-        { header: t("first-name"), cell: (submission) => userOf(submission)?.first_name || "" },
-        { header: t("last-name"), cell: (submission) => userOf(submission)?.last_name || "" },
         {
+          id: COLUMN_ID.FIRST_NAME,
+          header: t("first-name"),
+          cell: ({ row: { original: submission } }) => userOf(submission)?.first_name || "",
+        },
+        {
+          id: COLUMN_ID.LAST_NAME,
+          header: t("last-name"),
+          cell: ({ row: { original: submission } }) => userOf(submission)?.last_name || "",
+        },
+        {
+          id: COLUMN_ID.EMAIL,
           header: t("label-email"),
           // Falls back to the user ID while details are missing.
-          cell: (submission) => userOf(submission)?.email || submission.user_id,
+          cell: ({ row: { original: submission } }) =>
+            userOf(submission)?.email || submission.user_id,
         },
       ]}
     />

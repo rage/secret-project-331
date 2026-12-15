@@ -3,6 +3,8 @@
 
 use crate::prelude::*;
 
+use headless_lms_models::library::sisu_catalog::fixtures::FIXTURES;
+
 use super::world::RealisationKind;
 
 /// Namespaces every derived id, so the same inputs reproduce the same id across restarts and CI runs.
@@ -22,7 +24,19 @@ pub fn assessment_item_id(course_code: &str, kind: RealisationKind) -> String {
 
 /// Per (course, kind) rather than per student: a realisation is a shared teaching event whose roster
 /// `list-by-course` returns.
+///
+/// A code in the mock Sisu catalog gets that catalog's realisations, so the Sisu catalog checks see
+/// the realisations its enrolment lists show.
 pub fn realisation_id(course_code: &str, kind: RealisationKind) -> String {
+    if let Some(code) = FIXTURES.code(course_code) {
+        let index = match kind {
+            RealisationKind::Degree => 0,
+            RealisationKind::OpenUniversity => 1,
+        };
+        if let Some(id) = code.tracked_realisation_ids.get(index) {
+            return id.clone();
+        }
+    }
     format!(
         "hy-opt-cur-{}-{}",
         course_code.to_lowercase(),

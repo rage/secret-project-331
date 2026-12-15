@@ -24,6 +24,7 @@ pub enum CreditRegistrationPhase {
     ConfigValidation,
     RetentionSweep,
     LedgerSnapshot,
+    SisuCatalog,
 }
 
 /// The worker process that runs a phase's loop. The two are separate OS processes, each with its
@@ -220,9 +221,17 @@ const LEDGER_SNAPSHOT: PhaseSpec = PhaseSpec {
     ..DEFAULTS
 };
 
+const SISU_CATALOG: PhaseSpec = PhaseSpec {
+    name: "sisu-catalog",
+    process: WorkerProcess::SuotarSyncer,
+    scope: CREDIT_UNITS,
+    // Calls Sisu's public catalog, not Suotar, so no Suotar breaker or outage holds it back.
+    ..DEFAULTS
+};
+
 impl CreditRegistrationPhase {
     /// Every phase, in pipeline order.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Materialize,
         Self::Preconditions,
         Self::ResolveEnrolments,
@@ -237,6 +246,7 @@ impl CreditRegistrationPhase {
         Self::ConfigValidation,
         Self::RetentionSweep,
         Self::LedgerSnapshot,
+        Self::SisuCatalog,
     ];
 
     /// Everything fixed about the phase.
@@ -256,6 +266,7 @@ impl CreditRegistrationPhase {
             Self::ConfigValidation => &CONFIG_VALIDATION,
             Self::RetentionSweep => &RETENTION_SWEEP,
             Self::LedgerSnapshot => &LEDGER_SNAPSHOT,
+            Self::SisuCatalog => &SISU_CATALOG,
         }
     }
 
@@ -360,7 +371,7 @@ mod tests {
             .map(|phase| phase.as_str())
             .collect();
         assert_eq!(from_enum, PHASES);
-        assert_eq!(from_enum.len(), 14);
+        assert_eq!(from_enum.len(), 15);
     }
 
     /// A phase that cannot honour the narrowing it was handed has to say so, or a caller that

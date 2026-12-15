@@ -25,14 +25,11 @@ export const ID_PREFIX_LENGTH = 8
 
 export const STACKED = "stacked" as const
 
-/** `TableColumn.align` for numeric columns. */
+/** `TableColumnMeta.align` for numeric columns. */
 export const ALIGN_END = "end" as const
 
-/** `TableColumn.align` for a column of icons or short controls. */
+/** `TableColumnMeta.align` for a column of icons or short controls. */
 export const ALIGN_CENTER = "center" as const
-
-/** `TableColumn.sortDirection` for the column a table is currently sorted by. */
-export const SORT_ASCENDING = "ascending" as const
 
 /** `QueryResult.refreshIndicator` for polled views: a poll must not blank or freeze the page. */
 export const QUIET_REFRESH = "quiet" as const
@@ -51,9 +48,6 @@ export const TIME_DURATION = "duration" as const
 
 /** `SupportMailLink.appearance` for one inside a sentence rather than beside the buttons. */
 export const SUPPORT_MAIL_INLINE = "link" as const
-
-/** `Table.density` for the operator tables: logs and queues, where rows matter more than air. */
-export const DENSITY_COMPACT = "compact" as const
 
 /** `Link.appearance` for a link that is the whole content of a table cell. */
 export const LINK_QUIET = "quiet" as const

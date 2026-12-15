@@ -104,7 +104,7 @@ fn clamp_credits(credits: f32, enrolment: Option<&RegistryEnrolment>) -> (f32, O
 }
 
 /// The two-letter code the registry's examples use; our column holds forms like `fi-FI`.
-fn attainment_language(completion_language: &str) -> String {
+pub fn attainment_language(completion_language: &str) -> String {
     completion_language
         .chars()
         .take_while(|c| c.is_ascii_alphabetic())

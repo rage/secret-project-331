@@ -13,7 +13,13 @@ import type {
 } from "@/generated/api/types.generated"
 import { courseStatsRoute } from "@/shared-module/common/utils/routes"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
-import { Link, QueryResult, Table, type TableColumn } from "@/shared-module/components"
+import { Link, QueryResult, Table, type TableColumnDef } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  ORGANIZATION: "organization",
+  COURSE: "course",
+  STATS: "stats",
+} as const
 
 interface RegularStatTableProps {
   query: UseQueryResult<GlobalStatEntry[]>
@@ -179,12 +185,17 @@ const GlobalStatTable: React.FC<GlobalStatTableProps> = ({ query, moduleStats, g
     [data],
   )
 
-  const columns: TableColumn<StatRow>[] = [
-    { header: t("organization"), cell: (row) => row.organizationName },
-    { header: t("course"), cell: (row) => row.courseName },
-    ...timeColumns.map((column): TableColumn<StatRow> => ({
+  const columns: TableColumnDef<StatRow>[] = [
+    {
+      id: COLUMN_ID.ORGANIZATION,
+      header: t("organization"),
+      cell: ({ row }) => row.original.organizationName,
+    },
+    { id: COLUMN_ID.COURSE, header: t("course"), cell: ({ row }) => row.original.courseName },
+    ...timeColumns.map((column): TableColumnDef<StatRow> => ({
+      id: column.key,
       header: column.label,
-      cell: (row) => {
+      cell: ({ row: { original: row } }) => {
         let entry
         if (column.isYear) {
           entry = row.entries.find((candidate) => candidate.year === Number(column.key))
@@ -200,8 +211,9 @@ const GlobalStatTable: React.FC<GlobalStatTableProps> = ({ query, moduleStats, g
       },
     })),
     {
-      header: <VisuallyHidden>{t("stats")}</VisuallyHidden>,
-      cell: (row) => (
+      id: COLUMN_ID.STATS,
+      header: () => <VisuallyHidden>{t("stats")}</VisuallyHidden>,
+      cell: ({ row: { original: row } }) => (
         <Link href={courseStatsRoute(row.courseId)} styledAsButton variant="tertiary" size="small">
           {t("stats")}
         </Link>

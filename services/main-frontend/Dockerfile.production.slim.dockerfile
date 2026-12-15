@@ -10,6 +10,7 @@ WORKDIR /app/source
 COPY --chown=node package.json /app/source/
 COPY --chown=node pnpm-lock.yaml /app/source/
 COPY --chown=node pnpm-workspace.yaml /app/source/
+COPY --chown=node patches /app/source/patches
 
 RUN pnpm install --frozen-lockfile
 

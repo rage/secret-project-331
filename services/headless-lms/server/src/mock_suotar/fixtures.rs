@@ -41,6 +41,9 @@ pub const ADMIN_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0006_4a5e_9e6e_c0de
 pub const STATES_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0007_4a5e_9e6e_c0de00000007);
 /// Owned by `suotar-teacher-views.spec.ts`'s retry half, and swept by its bulk retry.
 pub const RETRY_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0009_4a5e_9e6e_c0de00000009);
+/// Owned by `sisu-course-setup.spec.ts`: one module on a sound Sisu code and one on a broken one.
+pub const SISU_SETUP_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0015_4a5e_9e6e_c0de00000015);
+pub const SISU_SETUP_COURSE_SLUG: &str = "credit-registration-sisu-setup";
 
 pub const CRS_101: &str = "CRS-101";
 pub const CRS_B_101: &str = "CRS-B-101";

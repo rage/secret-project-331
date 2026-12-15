@@ -58,6 +58,7 @@ const ALERT_ROUTES = {
   pipeline_paused_globally: creditRegistrationSystemRoute(),
   study_registry_student_number_conflicts: creditRegistrationLinkingRoute(),
   roster_course_code_failing: creditRegistrationEnrolmentChecksRoute(),
+  sisu_catalog_daily_cap_reached: creditRegistrationSystemRoute(),
 } as const satisfies Record<CreditRegistrationAlertId, string>
 
 const bannerCss = css`

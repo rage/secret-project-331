@@ -71,9 +71,15 @@ export type { ChipProps } from "./components/Chip"
 export { LanguageChip } from "./components/LanguageChip"
 export type { LanguageChipProps } from "./components/LanguageChip"
 export { CopyButton } from "./components/CopyButton"
-export type { CopyButtonProps } from "./components/CopyButton"
+export type { CopyButtonAppearance, CopyButtonProps, CopyButtonSize } from "./components/CopyButton"
 export { DescriptionList } from "./components/DescriptionList"
-export type { DescriptionListItem, DescriptionListProps } from "./components/DescriptionList"
+export type {
+  DescriptionListItem,
+  DescriptionListLayout,
+  DescriptionListProps,
+  DescriptionListSection,
+  DescriptionListSize,
+} from "./components/DescriptionList"
 export { ToggleGroup } from "./components/ToggleGroup/ToggleGroup"
 export type { ToggleInfo } from "./components/ToggleGroup/ToggleGroup"
 export { ConfirmDialog } from "./components/ConfirmDialog"
@@ -94,7 +100,21 @@ export type { RevealProps } from "./components/Reveal"
 export { Disclosure } from "./components/Disclosure"
 export type { DisclosureProps, DisclosureVariant } from "./components/Disclosure"
 export { EmptyState } from "./components/EmptyState"
-export type { EmptyStateProps } from "./components/EmptyState"
+export type { EmptyStateLayout, EmptyStateProps } from "./components/EmptyState"
+export { FilterChip, FilterChipGroup } from "./components/FilterChipGroup"
+export type {
+  FilterChipGroupProps,
+  FilterChipOption,
+  FilterChipProps,
+} from "./components/FilterChipGroup"
+export { JsonViewer, tokenizeJson } from "./components/JsonViewer"
+export type { JsonToken, JsonTokenKind, JsonViewerProps } from "./components/JsonViewer"
+export { Notice } from "./components/Notice"
+export type { NoticeProps, NoticeTone } from "./components/Notice"
+export { SectionCard } from "./components/SectionCard"
+export type { SectionCardHeadingLevel, SectionCardProps } from "./components/SectionCard"
+export { StatusText } from "./components/StatusText"
+export type { StatusTextProps, StatusTextTone } from "./components/StatusText"
 export { ErrorNotice, ErrorNoticeTitleContext } from "./components/ErrorNotice"
 export type {
   ErrorNoticeAnnouncement,
@@ -157,21 +177,28 @@ export { StatTileList } from "./components/StatTileList"
 export type { StatTileListProps, StatTileListSize } from "./components/StatTileList"
 export { ScrollRegion } from "./components/ScrollRegion"
 export type { ScrollOverflow, ScrollRegionProps } from "./components/ScrollRegion"
-export { Table } from "./components/Table"
+export { createTableColumnHelper, Table } from "./components/Table"
 export type {
   TableAlign,
-  TableColumn,
-  TableDensity,
+  TableColumnDef,
+  TableColumnFiltersState,
+  TableColumnMeta,
+  TableColumnVisibilityState,
+  TableFeatures,
+  TableName,
+  TableOptions,
+  TablePagination,
   TableProps,
   TableResponsive,
   TableRowGroup,
   TableSelection,
-  TableSortDirection,
+  TableSortingState,
 } from "./components/Table"
 export type ButtonRef = HTMLButtonElement
 export type LinkRef = HTMLAnchorElement
 export type RadioRef = HTMLInputElement
 export type {
+  ButtonLinkAppearance,
   ButtonSize,
   ButtonVariant,
   IconPosition,

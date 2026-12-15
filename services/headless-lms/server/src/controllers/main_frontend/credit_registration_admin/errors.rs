@@ -1,6 +1,7 @@
 //! The Needs attention tab, and the error codes the System tab shows.
 
 use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget,
     CreditRegistrationNote, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
@@ -19,8 +20,12 @@ use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejec
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
+use headless_lms_models::library::sisu_catalog::checks::{
+    SisuCatalogCheck, SisuRowCause, row_cause,
+};
 use headless_lms_models::suotar_api_calls::SuotarEndpoint;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use headless_lms_models::{sisu_catalog_codes, sisu_catalog_findings};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use utoipa::ToSchema;
 
 use crate::domain::credit_registration::health::stuck_thresholds;
@@ -87,6 +92,13 @@ pub struct CreditRegistrationAttentionItem {
     pub manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     /// Newest first.
     pub notes: Vec<CreditRegistrationNote>,
+    /// For the Sisu links. `None` until the row resolves a Sisu person.
+    pub sisu_person_id: Option<String>,
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
+    /// Set on rows partly registered for too long.
+    pub sisu_cause: Option<SisuRowCause>,
 }
 
 impl CreditRegistrationAttentionItem {
@@ -342,10 +354,11 @@ pub async fn get_credit_registration_attention_items(
         reacted_count: 0,
         not_reacted_count: 0,
     };
+    let sisu_facts = SisuRowFacts::load(&mut conn, &rows).await?;
     for item in rows.into_iter().map(|row| {
         let row_sends = sends.remove(&row.id).unwrap_or_default();
         let row_notes = notes.remove(&row.id).unwrap_or_default();
-        to_attention_item(row, &rules.blocking, row_sends, row_notes)
+        to_attention_item(row, &rules.blocking, &sisu_facts, row_sends, row_notes)
     }) {
         if item.standing != AttentionStanding::Dismissed {
             if item.is_reacted_to() {
@@ -610,9 +623,72 @@ pub async fn get_credit_registration_errors_by_code(
     }))
 }
 
+/// What the stored Sisu catalog says about the codes of partly registered rows.
+#[derive(Default)]
+pub(super) struct SisuRowFacts {
+    open_confirmed_checks_by_code: HashMap<String, Vec<SisuCatalogCheck>>,
+    codes_needing_study_plan: HashSet<String>,
+}
+
+impl SisuRowFacts {
+    pub(super) async fn load(
+        conn: &mut PgConnection,
+        rows: &[AttentionRegistration],
+    ) -> ModelResult<Self> {
+        let codes: Vec<String> = rows
+            .iter()
+            .filter(|row| {
+                row.reasons
+                    .contains(&AttentionReason::PartlyRegisteredOverdue)
+            })
+            .filter_map(|row| row.uh_course_code.as_deref().map(course_code_match_key))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if codes.is_empty() {
+            return Ok(Self::default());
+        }
+        let open_confirmed_checks_by_code =
+            sisu_catalog_findings::get_setup_problems_by_code(conn, Some(&codes))
+                .await?
+                .into_iter()
+                .map(|(code, problems)| {
+                    let checks = problems.iter().map(|problem| problem.check_id).collect();
+                    (code, checks)
+                })
+                .collect();
+        Ok(Self {
+            open_confirmed_checks_by_code,
+            codes_needing_study_plan: sisu_catalog_codes::get_codes_needing_study_plan(
+                conn, &codes,
+            )
+            .await?,
+        })
+    }
+
+    pub(super) fn cause(&self, row: &AttentionRegistration) -> Option<SisuRowCause> {
+        if !row
+            .reasons
+            .contains(&AttentionReason::PartlyRegisteredOverdue)
+        {
+            return None;
+        }
+        let code = course_code_match_key(row.uh_course_code.as_deref()?);
+        Some(row_cause(
+            row.selected_enrolment_kind.as_deref(),
+            self.open_confirmed_checks_by_code
+                .get(&code)
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
+            self.codes_needing_study_plan.contains(&code),
+        ))
+    }
+}
+
 pub(super) fn to_attention_item(
     row: AttentionRegistration,
     problems: &BlockingProblems,
+    sisu_facts: &SisuRowFacts,
     manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     notes: Vec<CreditRegistrationNote>,
 ) -> CreditRegistrationAttentionItem {
@@ -625,7 +701,12 @@ pub(super) fn to_attention_item(
         standing == AttentionStanding::NeedsAttention,
         row.needs_course_setup(),
     );
+    let sisu_cause = sisu_facts.cause(&row);
     CreditRegistrationAttentionItem {
+        sisu_cause,
+        sisu_person_id: expose_option(&row.sisu_person_id).map(str::to_owned),
+        selected_enrolment_realisation_id: row.selected_enrolment_realisation_id.clone(),
+        selected_enrolment_kind: row.selected_enrolment_kind.clone(),
         blocking_problem: (standing == AttentionStanding::ExplainedByProblem)
             .then(|| row.blocking_problem(problems))
             .flatten(),

@@ -4,6 +4,7 @@ import React, { useEffect, useId, useMemo, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   CreditRegistrationErrorCode,
@@ -14,13 +15,7 @@ import { formatUserName } from "@/hooks/useUserDetails"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import { Button, QueryResult, Select, Table } from "@/shared-module/components"
 
-import {
-  BUTTON_TERTIARY,
-  CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
-  QUIET_REFRESH,
-  TABLE_STACK,
-} from "../constants"
+import { BUTTON_TERTIARY, CREDIT_REGISTRATION_NS, QUIET_REFRESH, TABLE_STACK } from "../constants"
 import {
   breakAnywhereCss,
   codeValueCss,
@@ -198,7 +193,6 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
               )}
               <Table
                 labelledBy={headingId}
-                density={DENSITY_COMPACT}
                 responsive={TABLE_STACK}
                 rowKey={(row) => row.id}
                 rows={rows}
@@ -214,18 +208,18 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
                 }}
                 columns={[
                   {
+                    id: COLUMN_ID.student,
                     header: t("label-student"),
-                    grow: 1,
-                    minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                    cell: (row) => (
+                    meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+                    cell: ({ row: { original: row } }) => (
                       <StudentCell row={row} href={creditRegistrationItemRoute(row.id)} />
                     ),
                   },
                   {
+                    id: COLUMN_ID.course,
                     header: t("label-course"),
-                    grow: 1,
-                    minWidth: "11rem",
-                    cell: (row) => (
+                    meta: { grow: 1, minWidth: "11rem" },
+                    cell: ({ row: { original: row } }) => (
                       <span className={stackedCellCss}>
                         <span className={breakAnywhereCss}>{row.course_name}</span>
                         <span className={noteCss}>{row.course_module_name}</span>
@@ -233,9 +227,10 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
                     ),
                   },
                   {
+                    id: COLUMN_ID.state,
                     header: t("label-state"),
-                    minWidth: "12rem",
-                    cell: (row) => (
+                    meta: { minWidth: "12rem" },
+                    cell: ({ row: { original: row } }) => (
                       <span className={stackedCellCss}>
                         <AdminStateLabel state={row.state} />
                         {row.error_code && <code className={codeValueCss}>{row.error_code}</code>}
@@ -243,10 +238,12 @@ const BulkChangesSection: React.FC<{ prefilledErrorCode: CreditRegistrationError
                     ),
                   },
                   {
+                    id: COLUMN_ID.creditRegistrationTimeInState,
                     header: t("label-credit-registration-time-in-state"),
-                    minWidth: "7rem",
-                    nowrap: true,
-                    cell: (row) => <ZonedTimestamp at={row.state_changed_at} />,
+                    meta: { minWidth: "7rem", nowrap: true },
+                    cell: ({ row: { original: row } }) => (
+                      <ZonedTimestamp at={row.state_changed_at} />
+                    ),
                   },
                 ]}
               />

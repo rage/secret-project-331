@@ -1,10 +1,13 @@
 "use client"
 
 import { fireEvent, screen } from "@testing-library/react"
+import { axe, toHaveNoViolations } from "jest-axe"
 
 import { Button } from "../src/components/Button"
 import { spinnerGlyphCss } from "../src/components/primitives/spinnerStyles"
 import { pressEnter, pressSpace, renderUi } from "./testUtils"
+
+expect.extend(toHaveNoViolations)
 
 type Variant = "primary" | "secondary" | "tertiary" | "icon" | "danger"
 type Size = "small" | "medium" | "large"
@@ -288,5 +291,34 @@ describe("Button variants and sizes", () => {
     )
     const button = screen.getByRole("button", { name: "Label" })
     expect(button.querySelectorAll(`.${spinnerGlyphCss("sm", "current")}`).length).toBe(1)
+  })
+})
+
+describe("Button link variant", () => {
+  test("the quiet appearance stays a pressable button with no extra semantics", async () => {
+    const onPress = jest.fn()
+    const { container } = renderUi(
+      <Button variant="link" appearance="quiet" onPress={onPress}>
+        Show all 32 checks
+      </Button>,
+    )
+    const button = screen.getByRole("button", { name: "Show all 32 checks" })
+    pressEnter(button)
+    expect(onPress).toHaveBeenCalledTimes(1)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test("quiet and text appearances resolve to different classes", () => {
+    renderUi(
+      <>
+        <Button variant="link">Text</Button>
+        <Button variant="link" appearance="quiet">
+          Quiet
+        </Button>
+      </>,
+    )
+    expect(screen.getByRole("button", { name: "Text" }).className).not.toBe(
+      screen.getByRole("button", { name: "Quiet" }).className,
+    )
   })
 })

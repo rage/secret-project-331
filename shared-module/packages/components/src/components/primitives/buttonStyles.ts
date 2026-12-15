@@ -5,6 +5,12 @@ export type ButtonSize = "small" | "medium" | "large"
 export type IconPosition = "start" | "end"
 
 /**
+ * How the `link` variant is drawn: `text` underlined like a link in running text, `quiet`
+ * underlined only on hover and focus, for an action that sits among other links in a dense row.
+ */
+export type ButtonLinkAppearance = "text" | "quiet"
+
+/**
  * `selected` is a toggle that is on: `primary` that keeps its fill while hovered or focused.
  * `link` looks like a link in running text, for an action that changes what is on screen rather
  * than going anywhere; it ignores `size` and takes the surrounding font.
@@ -30,6 +36,7 @@ interface ResolveStylesInput {
   size: ButtonSize
   variant: ButtonVariant
   isFullWidth?: boolean | undefined
+  linkAppearance?: ButtonLinkAppearance | undefined
 }
 
 /** Used for non-React/CSS-only screen-reader text; prefer `VisuallyHidden` in components. */
@@ -279,7 +286,7 @@ const linkCss = css`
   height: auto;
   padding: 0;
   border: 0;
-  color: var(--link-fg);
+  color: var(--btn-link-fg);
   font: inherit;
   line-height: inherit;
   text-align: start;
@@ -293,11 +300,20 @@ const linkCss = css`
   }
 
   &:hover:not(:disabled):not([aria-disabled="true"]) {
-    color: var(--link-fg-hover);
+    color: var(--btn-link-fg-hover);
   }
 
   &[data-pressed="true"] {
     transform: none;
+  }
+`
+
+const linkQuietCss = css`
+  text-decoration: none;
+
+  &:hover:not(:disabled):not([aria-disabled="true"]),
+  &:focus-visible {
+    text-decoration: underline;
   }
 `
 
@@ -333,6 +349,7 @@ export function resolveButtonRootCss(input: ResolveStylesInput): string {
     input.variant === "link" ? undefined : sizeStyles[input.size],
     resolveVariantCss(input.variant),
     input.variant === "icon" ? iconSizeStyles[input.size] : undefined,
+    input.variant === "link" && input.linkAppearance === "quiet" ? linkQuietCss : undefined,
     input.isFullWidth && input.variant !== "link" ? fullWidthCss : undefined,
   )
 }

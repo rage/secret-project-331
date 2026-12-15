@@ -37,6 +37,7 @@ import { useReasonConfirmAction } from "./useReasonConfirmAction"
 const EMAIL_STUDENT: RemedyOffer = "email_student"
 const FETCH_NOW = "fetch_enrolment_list_now"
 const CANCEL = "cancel"
+const SISU_DATA = "sisu_data"
 const DESTRUCTIVE = "destructive" as const
 
 /** Running late rows only get the actions that push them along. */
@@ -65,7 +66,10 @@ type RowAction = {
  * More menu, and Dismiss last. A stuck presser gets the linking actions; every other row its
  * remedies, and Cancel once Sisu has stopped accepting retries.
  */
-const AttentionRowActions: React.FC<{ item: CreditRegistrationAttentionItem }> = ({ item }) => {
+const AttentionRowActions: React.FC<{
+  item: CreditRegistrationAttentionItem
+  onOpenSisuData: () => void
+}> = ({ item, onOpenSisuData }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const stuckActions = useStudentNumberStuckActions()
@@ -281,7 +285,16 @@ const AttentionRowActions: React.FC<{ item: CreditRegistrationAttentionItem }> =
       ...("href" in action ? { href: action.href } : { onAction: run(action) }),
       ...(action.isDestructive ? { tone: DESTRUCTIVE } : {}),
     })),
-    // Never the row's button: a note is beside the remedies, not one of them.
+    // Never the row's button: these are beside the remedies, not one of them.
+    ...(item.uh_course_code
+      ? [
+          {
+            key: SISU_DATA,
+            label: t("credit-registration-sisu-data"),
+            onAction: onOpenSisuData,
+          },
+        ]
+      : []),
     addNote.item,
   ]
 

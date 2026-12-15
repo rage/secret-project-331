@@ -2,6 +2,7 @@
 import { expect, test } from "@playwright/test"
 
 import accessibilityCheck, { NO_H1 } from "@/utils/accessibilityCheck"
+import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
 import { selectTab } from "@/utils/selectTab"
@@ -108,10 +109,7 @@ test("material reference tests", async ({ page, headless }, testInfo) => {
 
   await page.getByRole("tab", { name: "Pages" }).click()
 
-  await page
-    .getByRole("row", { name: "Page One /chapter-1/page-1" })
-    .getByRole("link", { name: "Edit page" })
-    .click()
+  await openCoursePageInEditor(page, "Page One", { chapterNumber: 1 })
 
   await page.locator('[aria-label="Add block"]').click()
 

@@ -6,8 +6,9 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import AbsentValue from "@/components/credit-registration/AbsentValue"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import type { SuotarApiCallRow, SuotarEndpoint } from "@/generated/api/types.generated"
-import type { TableColumn } from "@/shared-module/components"
+import type { TableColumnDef } from "@/shared-module/components"
 
 import { ALIGN_END, CREDIT_REGISTRATION_NS } from "../constants"
 import type { CreditRegistrationTFunction } from "../constants"
@@ -58,34 +59,34 @@ export const CallStatusCell: React.FC<{ call: CallOutcome }> = ({ call }) => (
 /** How long the call took, in milliseconds. */
 export const tookColumn = <T extends CallOutcome>(
   t: CreditRegistrationTFunction,
-): TableColumn<T> => ({
+): TableColumnDef<T> => ({
+  id: COLUMN_ID.duration,
   header: t("credit-registration-admin-column-duration-ms"),
-  align: ALIGN_END,
-  nowrap: true,
-  cell: (call) => call.duration_ms ?? <AbsentValue />,
+  meta: { align: ALIGN_END, nowrap: true },
+  cell: ({ row: { original: call } }) => call.duration_ms ?? <AbsentValue />,
 })
 
 /** The batch's OK / Waiting / Failed item counts; Failed is tinted only when there are any. */
 export const itemCountColumns = <T extends ItemCounts>(
   t: CreditRegistrationTFunction,
-): TableColumn<T>[] => [
+): TableColumnDef<T>[] => [
   {
+    id: COLUMN_ID.ok,
     header: t("credit-registration-admin-column-ok"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) => call.ok_item_count,
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) => call.ok_item_count,
   },
   {
+    id: COLUMN_ID.waiting,
     header: t("credit-registration-admin-column-waiting"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) => call.pending_item_count,
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) => call.pending_item_count,
   },
   {
+    id: COLUMN_ID.failed,
     header: t("credit-registration-admin-column-failed"),
-    align: ALIGN_END,
-    nowrap: true,
-    cell: (call) =>
+    meta: { align: ALIGN_END, nowrap: true },
+    cell: ({ row: { original: call } }) =>
       call.error_item_count > 0 ? (
         <span className={failedCountCss}>
           <ExclamationTriangle size={FAILED_ICON_SIZE} className={TONE_INK.failed} aria-hidden />

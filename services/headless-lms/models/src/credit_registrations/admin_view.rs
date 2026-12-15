@@ -69,6 +69,9 @@ pub struct AdminCreditRegistration {
     /// `uh_course_code`.
     pub current_uh_course_code: Option<String>,
     pub selected_enrolment_id: Option<String>,
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
     pub grade_scale_id: Option<String>,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
@@ -283,6 +286,8 @@ SELECT cr.id,
   cr.uh_course_code,
   s.uh_course_code AS current_uh_course_code,
   cr.selected_enrolment_id,
+  cr.selected_enrolment_realisation_id,
+  cr.selected_enrolment_kind,
   cr.grade_scale_id,
   cr.grade_id,
   cr.credits,

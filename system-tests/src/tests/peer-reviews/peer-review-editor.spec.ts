@@ -3,6 +3,7 @@ import { type Page, test } from "@playwright/test"
 import { NO_H1 } from "@/utils/accessibilityCheck"
 import { Checkbox } from "@/utils/components/Checkbox"
 import { Select } from "@/utils/components/Select"
+import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
 
@@ -22,10 +23,7 @@ async function openPeerReviewConfig(page: Page) {
 
   await page.getByRole("tab", { name: "Pages" }).click()
 
-  await page
-    .getByRole("row", { name: "Page One /chapter-1/page-1" })
-    .getByRole("link", { name: "Edit page" })
-    .click()
+  await openCoursePageInEditor(page, "Page One", { chapterNumber: 1 })
 
   await page.getByText("Peer and self review configuration").click()
   // Wait out the editor's async QueryResult frames so checkbox clicks aren't lost to a re-render.

@@ -41,6 +41,11 @@ const LINKING_SINCE = "credit-registration-admin-course-enrolees-linking-since"
 interface Props extends DialogOpenState {
   courseOrTargetId: string
   courseName: string
+  /**
+   * Pick mode: each row gets a Pick button, which hands its student number here and closes the
+   * dialog, instead of the linking email actions.
+   */
+  onPick?: (studentNumber: string) => void
 }
 
 const NO_ENROLEES: AdminCourseEnrolee[] = []
@@ -156,17 +161,19 @@ const LinkingEmailsCell: React.FC<{ enrolee: AdminCourseEnrolee }> = ({ enrolee 
 
 /**
  * Everyone on a course's or mooc.fi target's Sisu enrolment lists, loaded live while open, with the
- * account each is linked to and the linking emails they have had.
+ * account each is linked to and the linking emails they have had. With `onPick`, a way to pick one
+ * of them by student number.
  */
 const CourseEnroleesDialog: React.FC<Props> = ({
   isOpen,
   onClose,
   courseOrTargetId,
   courseName,
+  onPick,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const queryClient = useQueryClient()
-  const canSend = useIsAccountLinkingEnabled()
+  const canSend = useIsAccountLinkingEnabled() && onPick === undefined
   const [sendTo, setSendTo] = useState<string | null>(null)
   const enroleesQuery = useCourseEnrolees(courseOrTargetId, isOpen)
   const enroleesQueryKey = getAccountLinkingCourseEnroleesQueryKey({
@@ -248,6 +255,30 @@ const CourseEnroleesDialog: React.FC<Props> = ({
                   {t("button-text-send-linking-email")}
                 </Button>
               ),
+          },
+        ] satisfies TableColumnDef<AdminCourseEnrolee>[])
+      : []),
+    ...(onPick
+      ? ([
+          {
+            id: COLUMN_ID.actions,
+            header: t("label-actions"),
+            meta: { minWidth: "6rem" },
+            cell: ({ row: { original: enrolee } }) => (
+              <Button
+                variant={BUTTON_SECONDARY}
+                size={BUTTON_SMALL}
+                aria-label={t("credit-registration-admin-course-enrolees-pick-person", {
+                  name: candidateName(t, enrolee),
+                })}
+                onClick={() => {
+                  onPick(enrolee.student_number)
+                  closeDialog()
+                }}
+              >
+                {t("credit-registration-admin-course-enrolees-pick")}
+              </Button>
+            ),
           },
         ] satisfies TableColumnDef<AdminCourseEnrolee>[])
       : []),

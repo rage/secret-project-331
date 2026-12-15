@@ -544,6 +544,11 @@ export type EmailTemplateType =
   | "teacher_newsletter"
   | "verify_network"
   | "course_designer_weekly_digest"
+  | "credit_registration_not_enrolled"
+  | "credit_registration_wrong_course"
+  | "credit_registration_old_account_sisu_address"
+  | "credit_registration_old_account_confirmed"
+  | "credit_registration_old_account_unconfirmed"
 
 export type EmailTemplateUpdate = {
   content: unknown

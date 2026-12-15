@@ -146,7 +146,7 @@ const RealisationsSection: React.FC<{ realisations: TrackedRealisation[]; code: 
         meta: { align: ALIGN_END, nowrap: true },
         cell: ({ row: { original } }) => (
           <SisuLinks
-            staffUrl={sisuRealisationStaffUrl(original.realisation_id)}
+            enrollmentsUrl={sisuRealisationStaffUrl(original.realisation_id)}
             studiesServiceUrl={studiesServiceRealisationUrl(original.realisation_id, i18n.language)}
           />
         ),

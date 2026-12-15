@@ -36,6 +36,15 @@ const MainExplanation: React.FC<{ registration: MyCreditRegistration }> = ({ reg
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const status = registration.student_facing_status
 
+  // The general sentence sends the student to support; this one was canceled on purpose.
+  if (registration.is_handled_another_way) {
+    return <p>{t("credit-registration-handled-another-way-line")}</p>
+  }
+
+  if (status === "needs_student_number" && registration.is_student_number_on_other_account) {
+    return <p>{t("credit-registration-student-number-on-other-account")}</p>
+  }
+
   if (status === "needs_student_number") {
     const sent = sentLinkingEmail(registration.linking_email)
     if (!sent) {

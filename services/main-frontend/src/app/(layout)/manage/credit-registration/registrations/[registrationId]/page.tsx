@@ -19,6 +19,7 @@ import {
 } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
 import { auditForStudentHref } from "@/components/credit-registration/admin/adminLinks"
 import AdminTransitionBlock from "@/components/credit-registration/admin/AdminTransitionBlock"
+import EnrolmentVerdictsSection from "@/components/credit-registration/admin/EnrolmentVerdictsSection"
 import { buildJourney } from "@/components/credit-registration/admin/journeyPhases"
 import LinkingMethodLabel from "@/components/credit-registration/admin/LinkingMethodLabel"
 import ManualLinkingEmailSendLines from "@/components/credit-registration/admin/ManualLinkingEmailSendLines"
@@ -923,6 +924,10 @@ const RegistrationDetailPage: React.FC = () => {
               }
             />
             {!problem && !loaded.registration.superseded && <ActionsSection details={loaded} />}
+            <EnrolmentVerdictsSection
+              registration={loaded.registration}
+              verdicts={loaded.verdicts}
+            />
             {loaded.sisu_setup && (
               <RegistrationSisuCard details={loaded} setup={loaded.sisu_setup} />
             )}

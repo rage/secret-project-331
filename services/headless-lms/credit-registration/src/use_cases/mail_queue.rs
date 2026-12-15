@@ -2,6 +2,7 @@
 //! queued and skipped.
 
 use headless_lms_base::error::backend_error::BackendError;
+pub(super) use headless_lms_models::email_templates::template_language;
 use headless_lms_models::email_templates::{
     EmailTemplateType, get_generic_email_template_by_type_and_language,
 };
@@ -108,28 +109,5 @@ impl MailQueueSummary {
             i32::try_from(skipped).unwrap_or(i32::MAX),
         )
         .with_finding(finding)
-    }
-}
-
-/// Templates are stored per language and courses carry a locale. The course's language, not the
-/// recipient's: the linking mail's recipient may have no account here, and an account records no UI
-/// language to prefer.
-pub(super) fn template_language(course_language_code: &str) -> String {
-    course_language_code
-        .split(['-', '_'])
-        .next()
-        .unwrap_or(course_language_code)
-        .to_lowercase()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_locale_narrows_to_the_language_the_templates_are_stored_under() {
-        assert_eq!(template_language("fi-FI"), "fi");
-        assert_eq!(template_language("en_US"), "en");
-        assert_eq!(template_language("en"), "en");
     }
 }

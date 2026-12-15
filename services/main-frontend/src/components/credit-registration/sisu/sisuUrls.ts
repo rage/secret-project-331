@@ -41,6 +41,9 @@ export const sisuStudentStaffUrl = (sisuPersonId: string): string =>
 export const sisuRealisationStaffUrl = (realisationId: string): string =>
   `${SISU_ORIGIN}/teacher/role/staff/teaching/course-unit-realisations/view/${segment(realisationId)}/enrolment/enrolled`
 
+/** Sisu's staff search for students by name or number. */
+export const sisuStudentSearchUrl = (): string => `${SISU_ORIGIN}/tutor/role/staff/search/students`
+
 // Only the forms confirmed to render; Swedish readers get the English page.
 const STUDIES_SERVICE_REALISATION_PATHS: Record<string, string> = {
   fi: "kurssit/toteutus",

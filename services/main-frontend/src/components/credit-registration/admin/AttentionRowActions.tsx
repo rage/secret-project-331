@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { adminAddCreditRegistrationNote } from "@/generated/api/sdk.generated"
 import type { CreditRegistrationAttentionItem } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
+import { showSuccessNotification } from "@/shared-module/common/components/Notifications/notificationHelpers"
 import type { MenuItemDescriptor } from "@/shared-module/components"
 import { Button, Link, Menu } from "@/shared-module/components"
 
@@ -24,9 +25,12 @@ import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import type { ActionResult } from "./AdminTransitionBlock"
 import { CHECK_NOW_COPY, TransitionAction } from "./AdminTransitionBlock"
 import { AUDIT_ACTION } from "./auditActions"
+import EnrollmentVerdictDialog from "./EnrollmentVerdictDialog"
+import { VERDICT_KIND } from "./enrollmentVerdicts"
 import { useFetchEnrolmentListNow } from "./FetchEnrolmentListNowButton"
 import type { HandActionOffer, RemedyOffer } from "./handActionOffers"
 import { CHECK_NOW_OFFER, handActionOffers, renderableRemedies, RESUBMIT } from "./handActionOffers"
+import LookIntoDialog from "./LookIntoDialog"
 import {
   GUESS_FROM_ENROLMENT_LIST,
   useStudentNumberStuckActions,
@@ -38,6 +42,9 @@ const EMAIL_STUDENT: RemedyOffer = "email_student"
 const FETCH_NOW = "fetch_enrolment_list_now"
 const CANCEL = "cancel"
 const SISU_DATA = "sisu_data"
+const LOOK_INTO = "look_into"
+const MARK_NOT_ENROLLED = "mark_not_enrolled"
+const MARK_WRONG_COURSE = "mark_wrong_course"
 const DESTRUCTIVE = "destructive" as const
 
 /** Running late rows only get the actions that push them along. */
@@ -64,7 +71,9 @@ type RowAction = {
 /**
  * A Needs attention row's actions: its best remedy as a button, the others and Add a note in a
  * More menu, and Dismiss last. A stuck presser gets the linking actions; every other row its
- * remedies, and Cancel once Sisu has stopped accepting retries.
+ * remedies, and Cancel once Sisu has stopped accepting retries. A row stuck on a student number or
+ * standing on an "I have enrolled" press leads with "Look into this" instead, and keeps the rest
+ * in More for an admin who already knows the answer.
  */
 const AttentionRowActions: React.FC<{
   item: CreditRegistrationAttentionItem
@@ -74,6 +83,14 @@ const AttentionRowActions: React.FC<{
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const stuckActions = useStudentNumberStuckActions()
   const [lastResult, setLastResult] = useState<ActionResult | null>(null)
+  // A verdict or a look-into outcome takes the row off the list, and the message beside it with it.
+  const reportLeavingResult = (result: ActionResult) => {
+    if (result.isApplied) {
+      showSuccessNotification({ message: result.message })
+    } else {
+      setLastResult(result)
+    }
+  }
   const [openDialog, setOpenDialog] = useState<string | null>(null)
   const fetchNow = useFetchEnrolmentListNow(item.uh_course_code ?? "")
   const invalidateAttentionItems = useInvalidateAttentionItems()
@@ -91,6 +108,8 @@ const AttentionRowActions: React.FC<{
   })
   const isRunningLate = item.standing === "running_late"
   const isStudentNumberStuck = item.reasons.includes("student_number_stuck")
+  const hasPress = Boolean(item.pressed_at)
+  const hasLookInto = isStudentNumberStuck || hasPress
   const studentName = formatUserName(item)
   const dialogOpenState = (key: string): DialogOpenState => ({
     isOpen: openDialog === key,
@@ -216,32 +235,35 @@ const AttentionRowActions: React.FC<{
   const actions: RowAction[] = (
     isStudentNumberStuck
       ? [
-          ...stuckActions.map((action): RowAction => ({
-            ...action,
-            dialog: (openState) =>
-              action.key === GUESS_FROM_ENROLMENT_LIST ? (
-                <AdminLinkingCandidatesDialog
-                  {...openState}
-                  registrationId={item.credit_registration_id}
-                />
-              ) : (
-                openState.isOpen && (
-                  <AdminManualLinkDialog
+          ...stuckActions
+            // "Look into this" starts from the same guess, with more around it.
+            .filter((action) => !hasLookInto || action.key !== GUESS_FROM_ENROLMENT_LIST)
+            .map((action): RowAction => ({
+              ...action,
+              dialog: (openState) =>
+                action.key === GUESS_FROM_ENROLMENT_LIST ? (
+                  <AdminLinkingCandidatesDialog
                     {...openState}
-                    account={{
-                      userId: item.user_id,
-                      name: studentName,
-                      email: item.email ?? null,
-                    }}
+                    registrationId={item.credit_registration_id}
                   />
-                )
-              ),
-          })),
+                ) : (
+                  openState.isOpen && (
+                    <AdminManualLinkDialog
+                      {...openState}
+                      account={{
+                        userId: item.user_id,
+                        name: studentName,
+                        email: item.email ?? null,
+                      }}
+                    />
+                  )
+                ),
+            })),
           emailAction,
           item.uh_course_code
             ? {
                 key: FETCH_NOW,
-                label: t("button-text-fetch-enrolment-list-now"),
+                label: t("credit-registration-look-into-fetch-enrollment-list-now"),
                 onRun: () => void fetchNow.run(),
               }
             : null,
@@ -275,9 +297,57 @@ const AttentionRowActions: React.FC<{
         ]
   ).filter((action): action is RowAction => action !== null)
 
+  const verdictAction = (
+    key: typeof MARK_NOT_ENROLLED | typeof MARK_WRONG_COURSE,
+    label: string,
+  ): RowAction => ({
+    key,
+    label,
+    dialog: (openState) =>
+      openState.isOpen && (
+        <EnrollmentVerdictDialog
+          {...openState}
+          kind={key === MARK_NOT_ENROLLED ? VERDICT_KIND.notEnrolled : VERDICT_KIND.wrongCourse}
+          registrationId={item.credit_registration_id}
+          courseCode={item.uh_course_code}
+          onResult={reportLeavingResult}
+        />
+      ),
+  })
+  // The verdicts follow Email the student, the other way of telling the student what is missing.
+  const withVerdictActions = (others: RowAction[]): RowAction[] => {
+    if (!hasPress) {
+      return others
+    }
+    const verdicts = [
+      verdictAction(MARK_NOT_ENROLLED, t("credit-registration-look-into-not-enrolled-in-sisu")),
+      verdictAction(MARK_WRONG_COURSE, t("credit-registration-look-into-enrolled-on-wrong-course")),
+    ]
+    const at = others.findIndex((action) => action.key === EMAIL_STUDENT) + 1
+    return at === 0 ? [...others, ...verdicts] : others.toSpliced(at, 0, ...verdicts)
+  }
+  const rowActions: RowAction[] = hasLookInto
+    ? [
+        {
+          key: LOOK_INTO,
+          label: t("credit-registration-look-into-this"),
+          dialog: (openState) =>
+            openState.isOpen && (
+              <LookIntoDialog
+                item={item}
+                isOpen={openState.isOpen}
+                onClose={openState.onClose}
+                onDone={(message) => reportLeavingResult({ isApplied: true, message })}
+              />
+            ),
+        },
+        ...withVerdictActions(actions),
+      ]
+    : actions
+
   const run = (action: RowAction) =>
     "onRun" in action ? action.onRun : () => setOpenDialog(action.key)
-  const [main, ...rest] = actions
+  const [main, ...rest] = rowActions
   const menuItems = [
     ...rest.map((action): MenuItemDescriptor => ({
       key: action.key,
@@ -323,7 +393,7 @@ const AttentionRowActions: React.FC<{
       </span>
       {lastResult && <span className={noteCss}>{lastResult.message}</span>}
       {addNote.dialog}
-      {actions.map(
+      {rowActions.map(
         (action) =>
           "dialog" in action && (
             <React.Fragment key={action.key}>

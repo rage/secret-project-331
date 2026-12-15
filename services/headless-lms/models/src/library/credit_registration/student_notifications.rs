@@ -57,6 +57,21 @@ pub enum RegistrationStatusPage {
     Moocfi { moocfi_course_id: Uuid },
 }
 
+impl RegistrationStatusPage {
+    /// The page's absolute address under `base_url`, which is where every next step already lives.
+    pub fn url(self, base_url: &str) -> String {
+        let base_url = base_url.trim_end_matches('/');
+        match self {
+            Self::CourseModule { course_module_id } => {
+                format!("{base_url}/completion-registration/{course_module_id}")
+            }
+            Self::Moocfi { moocfi_course_id } => {
+                format!("{base_url}/completion-registration/mooc-fi/{moocfi_course_id}")
+            }
+        }
+    }
+}
+
 /// One row owed a mail, with everything the message renders.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StudentNotificationToQueue {

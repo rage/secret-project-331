@@ -8,8 +8,6 @@ import { FilterChipGroup } from "@/shared-module/components"
 import { CREDIT_REGISTRATION_NS } from "../constants"
 import { HISTORY_RANGES } from "./historyChart"
 
-const SINGLE_SELECTION = "single"
-
 /** How many days of daily snapshots a history chart covers. */
 const HistoryRangeChips: React.FC<{ days: number; onChange: (days: number) => void }> = ({
   days,
@@ -20,7 +18,7 @@ const HistoryRangeChips: React.FC<{ days: number; onChange: (days: number) => vo
   return (
     <FilterChipGroup
       label={t("credit-registration-admin-history-length")}
-      selectionMode={SINGLE_SELECTION}
+      selectionMode="single"
       value={String(days)}
       onChange={(value) => onChange(Number(value))}
       options={HISTORY_RANGES.map((range) => ({

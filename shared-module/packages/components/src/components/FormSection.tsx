@@ -69,7 +69,9 @@ const titleInRowCss = css`
 `
 
 /**
- * One band of a long form, set off from the previous band by a hairline.
+ * One band of a long form, set off from the previous band by a hairline. A group named by its
+ * title, not a landmark: a table inside usually carries the same name, and two regions with one
+ * name fail landmark-unique.
  *
  * @example
  * <FormSection
@@ -94,6 +96,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
 
   return (
     <section
+      role="group"
       className={cx(rootCss, className)}
       aria-labelledby={title ? titleId : undefined}
       data-testid={dataTestId}

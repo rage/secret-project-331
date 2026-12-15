@@ -10,8 +10,9 @@ import { includeIf } from "@/shared-module/common/utils/nullability"
 import { ConfirmDialog, Select, TextArea } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
-import { useEarlierReasons } from "./adminCreditRegistrationHooks"
 import { AUDIT_ACTION } from "./auditActions"
+import type { EarlierEntriesSource } from "./lookIntoHooks"
+import { useEarlierEntries } from "./lookIntoHooks"
 
 export interface WithReason {
   reason: string
@@ -39,19 +40,24 @@ const useReasonLabels = (auditAction: CreditRegistrationAdminAction) => {
   }
 }
 
-interface EarlierReasonPick {
+interface EarlierEntryPick {
   earlier: string
 }
 
-/** Offers the reasons given before for `auditAction`; picking one hands its text to `onPick`. */
-const EarlierReasonPicker: React.FC<{
-  auditAction: CreditRegistrationAdminAction
-  onPick: (reason: string) => void
-}> = ({ auditAction, onPick }) => {
+/**
+ * Offers text written before, such as earlier reasons for an action or earlier messages to
+ * students; picking one hands its text to `onPick`. Renders nothing until there is something to
+ * offer.
+ */
+export const EarlierReasonPicker: React.FC<{
+  source: EarlierEntriesSource
+  /** Names what is offered, e.g. "Earlier messages". */
+  label: string
+  onPick: (text: string) => void
+}> = ({ source, label, onPick }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const labels = useReasonLabels(auditAction)
-  const earlierReasons = useEarlierReasons(auditAction).data ?? []
-  const picker = useForm<EarlierReasonPick>({ defaultValues: { earlier: "" } })
+  const earlierEntries = useEarlierEntries(source).data ?? []
+  const picker = useForm<EarlierEntryPick>({ defaultValues: { earlier: "" } })
   const earlier = picker.watch("earlier")
 
   useEffect(() => {
@@ -62,17 +68,17 @@ const EarlierReasonPicker: React.FC<{
     }
   }, [earlier, onPick, picker])
 
-  if (earlierReasons.length === 0) {
+  if (earlierEntries.length === 0) {
     return null
   }
   return (
-    <Select<EarlierReasonPick>
+    <Select<EarlierEntryPick>
       name="earlier"
       control={picker.control}
-      label={labels.earlier}
+      label={label}
       description={t("credit-registration-admin-earlier-reasons-description")}
       placeholder={t("credit-registration-admin-earlier-reasons-placeholder")}
-      options={earlierReasons.map((reason) => ({ value: reason, label: reason }))}
+      options={earlierEntries.map((entry) => ({ value: entry, label: entry }))}
       searchEnabled
     />
   )
@@ -90,8 +96,8 @@ interface ReasonFieldProps<T extends FieldValues & WithReason> {
 /**
  * The reason an audited admin action is recorded with, in a form that has other fields too.
  *
- * Marks itself required rather than letting the caller disable its submit button: a greyed-out
- * button says nothing about what is missing.
+ * Marks itself required. A caller that disables its submit button until the reason is written
+ * should say why beside it, with the button's `disabledReason` and `disabledReasonDisplay="beside"`.
  */
 export function ReasonField<T extends FieldValues & WithReason>({
   control,
@@ -109,7 +115,7 @@ export function ReasonField<T extends FieldValues & WithReason>({
 
   return (
     <>
-      <EarlierReasonPicker auditAction={auditAction} onPick={setReason} />
+      <EarlierReasonPicker source={{ auditAction }} label={labels.earlier} onPick={setReason} />
       <TextArea
         name={name}
         control={control}
@@ -172,7 +178,7 @@ export const ReasonConfirmDialog: React.FC<ReasonConfirmDialogProps> = ({
         label: labels.field,
         hint: reasonHint ?? t("credit-registration-admin-reason-audit-hint"),
         renderAbove: (setReason) => (
-          <EarlierReasonPicker auditAction={auditAction} onPick={setReason} />
+          <EarlierReasonPicker source={{ auditAction }} label={labels.earlier} onPick={setReason} />
         ),
       }}
       onConfirm={(reason) => onConfirm(reason ?? "")}

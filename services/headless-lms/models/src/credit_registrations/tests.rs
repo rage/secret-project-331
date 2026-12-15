@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use super::*;
 use crate::course_module_completions::{CourseModuleCompletionGranter, NewCourseModuleCompletion};
 use crate::credit_registration_events::CreditRegistrationEventKind;
@@ -352,5 +354,376 @@ async fn a_transition_expecting_a_stale_prior_state_is_refused() {
     assert_eq!(
         get_by_id(tx.as_mut(), id).await.unwrap().state,
         CreditRegistrationState::Blocked
+    );
+}
+
+/// The student's "Yes, I have enrolled" press on the registration's completion.
+async fn press_enrolled(conn: &mut PgConnection, user: Uuid, registration_id: Uuid) -> SubjectId {
+    let registration = get_by_id(conn, registration_id).await.unwrap();
+    let subject = SubjectId::CourseModuleCompletion(registration.subject_id);
+    crate::credit_registration_enrolment_routes::set_answers(
+        conn,
+        subject,
+        user,
+        &crate::credit_registration_enrolment_routes::EnrolmentAnswers {
+            route: crate::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute::UniversityOfHelsinki,
+            has_finnish_personal_identity_code: None,
+            need: None,
+            identification: None,
+            need_after_reconsider: None,
+        },
+    )
+    .await
+    .unwrap();
+    crate::credit_registration_enrolment_routes::set_enrolment_confirmed(
+        conn,
+        subject,
+        Some(Utc::now()),
+    )
+    .await
+    .unwrap();
+    subject
+}
+
+#[tokio::test]
+async fn a_verdict_answers_the_press_until_the_student_presses_again() {
+    use crate::credit_registration_verdicts::{
+        self as verdicts, CreditRegistrationVerdictKind, NewCreditRegistrationVerdict,
+    };
+    insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+    let id = insert_registration(tx.as_mut(), user, course, instance.id, course_module.id).await;
+    let subject = press_enrolled(tx.as_mut(), user, id).await;
+    assert_eq!(
+        verdicts::get_standing_press_registration_ids(tx.as_mut(), &[id])
+            .await
+            .unwrap(),
+        vec![id]
+    );
+
+    verdicts::insert(
+        tx.as_mut(),
+        &NewCreditRegistrationVerdict {
+            credit_registration_id: id,
+            kind: CreditRegistrationVerdictKind::NotEnrolled,
+            recorded_by_user_id: user,
+            message: Some("  "),
+            wrong_course: None,
+        },
+    )
+    .await
+    .unwrap();
+    let standing = verdicts::get_standing_by_registration_ids(tx.as_mut(), &[id])
+        .await
+        .unwrap();
+    assert_eq!(standing.len(), 1);
+    assert_eq!(standing[0].message, None);
+    assert!(
+        verdicts::has_standing_by_subject(tx.as_mut(), subject)
+            .await
+            .unwrap()
+    );
+    assert!(
+        verdicts::get_standing_press_registration_ids(tx.as_mut(), &[id])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    assert_eq!(
+        verdicts::clear_standing_by_subject(tx.as_mut(), subject)
+            .await
+            .unwrap(),
+        1
+    );
+    assert!(
+        !verdicts::has_standing_by_subject(tx.as_mut(), subject)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        verdicts::get_standing_press_registration_ids(tx.as_mut(), &[id])
+            .await
+            .unwrap(),
+        vec![id]
+    );
+    // The history keeps the cleared verdict.
+    assert_eq!(
+        verdicts::get_by_registration_ids(tx.as_mut(), &[id])
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_withdrawn_verdict_stops_standing_and_a_second_withdraw_finds_nothing() {
+    use crate::credit_registration_verdicts::{
+        self as verdicts, CreditRegistrationVerdictKind, NewCreditRegistrationVerdict,
+    };
+    insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+    let id = insert_registration(tx.as_mut(), user, course, instance.id, course_module.id).await;
+    press_enrolled(tx.as_mut(), user, id).await;
+    verdicts::insert(
+        tx.as_mut(),
+        &NewCreditRegistrationVerdict {
+            credit_registration_id: id,
+            kind: CreditRegistrationVerdictKind::WrongCourse,
+            recorded_by_user_id: user,
+            message: None,
+            wrong_course: Some("TKT10002"),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        verdicts::get_standing_registration_ids(
+            tx.as_mut(),
+            &[CreditRegistrationVerdictKind::WrongCourse]
+        )
+        .await
+        .unwrap(),
+        vec![id]
+    );
+
+    let withdrawn = verdicts::withdraw_standing(tx.as_mut(), id, user)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(withdrawn.withdrawn_by_user_id, Some(user));
+    assert!(
+        verdicts::get_standing_by_registration_ids(tx.as_mut(), &[id])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        verdicts::withdraw_standing(tx.as_mut(), id, user)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn an_old_account_case_stands_until_the_waiting_account_links_a_number() {
+    use crate::credit_registration_old_account_cases::{
+        self as cases, NewOldAccountCase, SamePersonConfidence,
+    };
+    use crate::verified_student_numbers::{
+        NewVerifiedStudentNumber, StudentNumberVerificationMethod,
+    };
+    insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+    let id = insert_registration(tx.as_mut(), user, course, instance.id, course_module.id).await;
+    let old_user = crate::users::insert(
+        tx.as_mut(),
+        PKeyPolicy::Generate,
+        "old-account@example.com",
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    let before = cases::count_standing_accounts(tx.as_mut()).await.unwrap();
+    cases::insert(
+        tx.as_mut(),
+        &NewOldAccountCase {
+            credit_registration_id: id,
+            user_id: user,
+            old_user_id: old_user,
+            course_code: " TKT10001 ",
+            confidence: SamePersonConfidence::StaffJudgment,
+            sent_by_user_id: user,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        cases::count_standing_accounts(tx.as_mut()).await.unwrap(),
+        before + 1
+    );
+    assert_eq!(
+        cases::get_standing_course_codes_by_old_user(tx.as_mut(), old_user)
+            .await
+            .unwrap(),
+        vec!["TKT10001".to_string()]
+    );
+
+    crate::verified_student_numbers::insert(
+        tx.as_mut(),
+        PKeyPolicy::Generate,
+        &NewVerifiedStudentNumber {
+            user_id: user,
+            student_number: DbSecret::new("012345678"),
+            sisu_person_id: DbSecret::new("hy-hlo-old-account-test"),
+            first_names: None,
+            last_name: None,
+            verified_via: StudentNumberVerificationMethod::EmailedLink,
+            verified_via_email: Some(DbSecret::new("student@helsinki.example.com")),
+            linked_by_user_id: None,
+            link_reason: None,
+            verified_from_course_id: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(
+        cases::get_standing_by_user_ids(tx.as_mut(), &[user])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        cases::count_standing_accounts(tx.as_mut()).await.unwrap(),
+        before
+    );
+}
+
+#[tokio::test]
+async fn a_phase_section_and_the_list_narrowed_to_it_hold_the_same_rows() {
+    insert_data!(:tx, :user, :org, :course, :instance, :course_module);
+    let misconfigured_module = crate::course_modules::insert(
+        tx.as_mut(),
+        PKeyPolicy::Generate,
+        &crate::course_modules::NewCourseModule::new(
+            course,
+            Some("misconfigured".to_string()),
+            998,
+        ),
+    )
+    .await
+    .unwrap();
+    let needing =
+        insert_registration(tx.as_mut(), user, course, instance.id, course_module.id).await;
+    let explained = insert_registration(
+        tx.as_mut(),
+        user,
+        course,
+        instance.id,
+        misconfigured_module.id,
+    )
+    .await;
+    for id in [needing, explained] {
+        transition(
+            tx.as_mut(),
+            id,
+            &Transition {
+                error_code: Some(CreditRegistrationErrorCode::CourseCodeNotFound),
+                needs_admin_attention: Some(AdminAttention::Raise),
+                ..Transition::planted(CreditRegistrationState::FailedPermanent)
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let rules = AttentionRules {
+        thresholds: StuckThresholds::CURRENT,
+        account_linking_since: None,
+        blocking: BlockingProblems {
+            misconfigured_module_ids: vec![misconfigured_module.id],
+            ..BlockingProblems::default()
+        },
+    };
+
+    let rows = get_attention_items(tx.as_mut(), &rules, Some(&[needing, explained]))
+        .await
+        .unwrap();
+    let explained_row = rows.iter().find(|row| row.id == explained).unwrap();
+    let phase = explained_row.position().step.phase();
+    assert!(matches!(
+        explained_row.section(&rules.blocking),
+        AttentionSection::Problem(_)
+    ));
+    let section_ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|row| row.section(&rules.blocking) == AttentionSection::Phase(phase))
+        .map(|row| row.id)
+        .collect();
+    assert_eq!(section_ids, vec![needing]);
+
+    let selected_ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|row| {
+            row.section(&rules.blocking)
+                .is_selected_by(AttentionSectionSelector::Phase(phase))
+        })
+        .map(|row| row.id)
+        .collect();
+    let listed = get_admin_facing(
+        tx.as_mut(),
+        &AdminCreditRegistrationFilters {
+            credit_registration_ids: Some(&selected_ids),
+            include_superseded: true,
+            ..AdminCreditRegistrationFilters::default()
+        },
+        AdminCreditRegistrationSort::Created,
+        100,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(listed.len(), section_ids.len());
+    assert_eq!(listed.first().map(|row| row.total_count), Some(1));
+    assert_eq!(listed[0].id, needing);
+
+    let reacted_section_ids =
+        |rows: &[AttentionRegistration], reacted_ids: &HashSet<Uuid>, reacted| {
+            rows.iter()
+                .filter(|row| {
+                    row.section(&rules.blocking)
+                        .is_selected_by(AttentionSectionSelector::Phase(phase))
+                        && reacted_ids.contains(&row.id) == reacted
+                })
+                .map(|row| row.id)
+                .collect::<Vec<Uuid>>()
+        };
+    let reacted_ids = get_reacted_ids(tx.as_mut(), &rows).await.unwrap();
+    assert_eq!(
+        reacted_section_ids(&rows, &reacted_ids, false),
+        vec![needing]
+    );
+    assert!(reacted_section_ids(&rows, &reacted_ids, true).is_empty());
+
+    crate::credit_registration_admin_actions::record(
+        tx.as_mut(),
+        &crate::credit_registration_admin_actions::NewCreditRegistrationAdminAction {
+            target_id: Some(needing),
+            reason: Some("Asked the teacher.".to_string()),
+            ..crate::credit_registration_admin_actions::NewCreditRegistrationAdminAction::new(
+                crate::credit_registration_admin_actions::CreditRegistrationAdminAction::AddNote,
+                crate::credit_registration_admin_actions::CreditRegistrationAdminActionTarget::CreditRegistration,
+                user,
+                crate::credit_registration_admin_actions::GLOBAL_ADMIN_ROLE,
+            )
+        },
+    )
+    .await
+    .unwrap();
+    // The note's created_at is the transaction's now(), which precedes the phase start the
+    // transition took from clock_timestamp().
+    let mut rows = rows;
+    for row in &mut rows {
+        row.phase_started_at -= chrono::TimeDelta::days(1);
+    }
+    let reacted_ids = get_reacted_ids(tx.as_mut(), &rows).await.unwrap();
+    let reacted = reacted_section_ids(&rows, &reacted_ids, true);
+    assert_eq!(reacted, vec![needing]);
+    assert!(reacted_section_ids(&rows, &reacted_ids, false).is_empty());
+    let listed = get_admin_facing(
+        tx.as_mut(),
+        &AdminCreditRegistrationFilters {
+            credit_registration_ids: Some(&reacted),
+            include_superseded: true,
+            ..AdminCreditRegistrationFilters::default()
+        },
+        AdminCreditRegistrationSort::Created,
+        100,
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        listed.iter().map(|row| row.id).collect::<Vec<_>>(),
+        vec![needing]
     );
 }

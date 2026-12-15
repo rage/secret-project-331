@@ -31,6 +31,16 @@ const columns: TableColumnDef<Row>[] = [
   columnHelper.accessor("credits", { header: "Credits", meta: { align: "end" } }),
 ]
 
+/** A fresh columns array with an uncontrolled input per row, as a parent rebuilding it would pass. */
+const noteColumns = (): TableColumnDef<Row>[] => [
+  columnHelper.accessor("module", { header: "Module" }),
+  columnHelper.display({
+    id: "note",
+    header: "Note",
+    cell: ({ row }) => <input aria-label={`Note for ${row.original.module}`} />,
+  }),
+]
+
 type RenderTableProps = Partial<Omit<TableProps<Row>, "caption" | "labelledBy" | "showCaption">> & {
   showCaption?: boolean
 }
@@ -383,6 +393,30 @@ describe("Table", () => {
       await user.keyboard("{ArrowLeft}{ArrowDown}")
 
       expect(input).toHaveFocus()
+    })
+
+    test("keeps a cell's state when the columns array is rebuilt", async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderUi(
+        <Table
+          caption="Completions"
+          columns={noteColumns()}
+          rowKey={(row) => row.id}
+          rows={rows}
+        />,
+      )
+      await user.type(screen.getByRole("textbox", { name: "Note for Part 1" }), "typed")
+
+      rerender(
+        <Table
+          caption="Completions"
+          columns={noteColumns()}
+          rowKey={(row) => row.id}
+          rows={rows}
+        />,
+      )
+
+      expect(screen.getByRole("textbox", { name: "Note for Part 1" })).toHaveValue("typed")
     })
   })
 

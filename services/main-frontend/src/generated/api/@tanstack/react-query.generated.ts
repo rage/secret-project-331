@@ -20,11 +20,13 @@ import {
   adjustCourseDesignerSchedule,
   adminAddCreditRegistrationNote,
   adminBulkTransitionCreditRegistrations,
+  adminCheckSamePersonForLookInto,
   adminCreateExternalCreditTarget,
   adminDeleteExternalCreditTarget,
   adminDismissCreditRegistrationAttention,
   adminDismissStudyRegistryConflict,
   adminGetExternalCreditTargetCodes,
+  adminLookIntoCreditRegistration,
   adminManuallyLinkStudentNumber,
   adminMaterializeCreditRegistrations,
   adminPauseCourseModuleCreditRegistration,
@@ -39,6 +41,7 @@ import {
   adminResumePhase,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
+  adminSearchAccountsForLookInto,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -242,6 +245,7 @@ import {
   getCreditRegistrationAttentionItems,
   getCreditRegistrationCourseSummary,
   getCreditRegistrationDetails,
+  getCreditRegistrationEarlierEntries,
   getCreditRegistrationEarlierReasons,
   getCreditRegistrationEnrolmentChecks,
   getCreditRegistrationErrorsByCode,
@@ -251,6 +255,7 @@ import {
   getCreditRegistrationPipelineHistory,
   getCreditRegistrationReconciliation,
   getCreditRegistrationSettings,
+  getCreditRegistrationsForAdminByIds,
   getCreditRegistrationStatsByCourse,
   getCreditRegistrationThresholds,
   getCurrentCourseDesignerAssistantConversation,
@@ -394,6 +399,7 @@ import {
   joinCourseWithJoinCode,
   listAccountLinkingEmails,
   listCreditRegistrationAdminActions,
+  listCreditRegistrationIdsForAdmin,
   listCreditRegistrationPhases,
   listCreditRegistrationsForAdmin,
   listOwnSubmissionShares,
@@ -511,6 +517,8 @@ import type {
   AdminAddCreditRegistrationNoteData,
   AdminBulkTransitionCreditRegistrationsData,
   AdminBulkTransitionCreditRegistrationsResponse,
+  AdminCheckSamePersonForLookIntoData,
+  AdminCheckSamePersonForLookIntoResponse,
   AdminCreateExternalCreditTargetData,
   AdminCreateExternalCreditTargetResponse,
   AdminDeleteExternalCreditTargetData,
@@ -519,6 +527,8 @@ import type {
   AdminDismissStudyRegistryConflictData,
   AdminGetExternalCreditTargetCodesData,
   AdminGetExternalCreditTargetCodesResponse,
+  AdminLookIntoCreditRegistrationData,
+  AdminLookIntoCreditRegistrationResponse,
   AdminManuallyLinkStudentNumberData,
   AdminManuallyLinkStudentNumberResponse,
   AdminMaterializeCreditRegistrationsData,
@@ -542,6 +552,8 @@ import type {
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
+  AdminSearchAccountsForLookIntoData,
+  AdminSearchAccountsForLookIntoResponse,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -913,6 +925,8 @@ import type {
   GetCreditRegistrationCourseSummaryResponse,
   GetCreditRegistrationDetailsData,
   GetCreditRegistrationDetailsResponse,
+  GetCreditRegistrationEarlierEntriesData,
+  GetCreditRegistrationEarlierEntriesResponse,
   GetCreditRegistrationEarlierReasonsData,
   GetCreditRegistrationEarlierReasonsResponse,
   GetCreditRegistrationEnrolmentChecksData,
@@ -931,6 +945,8 @@ import type {
   GetCreditRegistrationReconciliationResponse,
   GetCreditRegistrationSettingsData,
   GetCreditRegistrationSettingsResponse,
+  GetCreditRegistrationsForAdminByIdsData,
+  GetCreditRegistrationsForAdminByIdsResponse,
   GetCreditRegistrationStatsByCourseData,
   GetCreditRegistrationStatsByCourseResponse,
   GetCreditRegistrationThresholdsData,
@@ -1212,6 +1228,8 @@ import type {
   ListAccountLinkingEmailsResponse,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponse,
+  ListCreditRegistrationIdsForAdminData,
+  ListCreditRegistrationIdsForAdminResponse,
   ListCreditRegistrationPhasesData,
   ListCreditRegistrationPhasesResponse,
   ListCreditRegistrationsForAdminData,
@@ -8028,6 +8046,36 @@ export const listCreditRegistrationAdminActionsInfiniteOptions = (
   return opts as Omit<typeof opts, "initialData">
 }
 
+export const getCreditRegistrationEarlierEntriesQueryKey = (
+  options: Options<GetCreditRegistrationEarlierEntriesData>,
+) => createQueryKey("getCreditRegistrationEarlierEntries", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries` - Free text written before
+ * in a verdict, to pick from instead of typing the same one again.
+ *
+ * Distinct after trimming, most recently used first, at most 20. Audit reasons and notes come from
+ * `/audit/earlier-reasons` instead.
+ */
+export const getCreditRegistrationEarlierEntriesOptions = (
+  options: Options<GetCreditRegistrationEarlierEntriesData>,
+) =>
+  queryOptions<
+    GetCreditRegistrationEarlierEntriesResponse,
+    DefaultError,
+    GetCreditRegistrationEarlierEntriesResponse,
+    ReturnType<typeof getCreditRegistrationEarlierEntriesQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getCreditRegistrationEarlierEntries({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getCreditRegistrationEarlierEntriesQueryKey(options),
+  })
+
 export const getCreditRegistrationEarlierReasonsQueryKey = (
   options: Options<GetCreditRegistrationEarlierReasonsData>,
 ) => createQueryKey("getCreditRegistrationEarlierReasons", options)
@@ -8706,6 +8754,60 @@ export const adminBulkTransitionCreditRegistrationsMutation = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/by-ids` - The ledger rows with
+ * these ids, replaced attempts included, oldest first. Ids naming no live row are left out.
+ */
+export const getCreditRegistrationsForAdminByIdsMutation = (
+  options?: Partial<Options<GetCreditRegistrationsForAdminByIdsData>>,
+): UseMutationOptions<
+  GetCreditRegistrationsForAdminByIdsResponse,
+  DefaultError,
+  Options<GetCreditRegistrationsForAdminByIdsData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    GetCreditRegistrationsForAdminByIdsResponse,
+    DefaultError,
+    Options<GetCreditRegistrationsForAdminByIdsData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await getCreditRegistrationsForAdminByIds({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+export const listCreditRegistrationIdsForAdminQueryKey = (
+  options?: Options<ListCreditRegistrationIdsForAdminData>,
+) => createQueryKey("listCreditRegistrationIdsForAdmin", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids` - The ids of every
+ * row the list query matches, in the list's order: a selection resolved in one go rather than page
+ * by page. Ignores `page` and `limit`.
+ */
+export const listCreditRegistrationIdsForAdminOptions = (
+  options?: Options<ListCreditRegistrationIdsForAdminData>,
+) =>
+  queryOptions<
+    ListCreditRegistrationIdsForAdminResponse,
+    DefaultError,
+    ListCreditRegistrationIdsForAdminResponse,
+    ReturnType<typeof listCreditRegistrationIdsForAdminQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await listCreditRegistrationIdsForAdmin({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: listCreditRegistrationIdsForAdminQueryKey(options),
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/requeue-retryable` - Makes every
  * `failed_retryable` row waiting out a backoff due now.
  *
@@ -8762,6 +8864,36 @@ export const getCreditRegistrationForAdminOptions = (
     queryKey: getCreditRegistrationForAdminQueryKey(options),
   })
 
+export const adminSearchAccountsForLookIntoQueryKey = (
+  options: Options<AdminSearchAccountsForLookIntoData>,
+) => createQueryKey("adminSearchAccountsForLookInto", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search`
+ * - Accounts matching a student number, an email address or a name, each with the number linked to
+ * it.
+ *
+ * Exact matches (number, address, user id) first, then names and addresses that resemble the query.
+ */
+export const adminSearchAccountsForLookIntoOptions = (
+  options: Options<AdminSearchAccountsForLookIntoData>,
+) =>
+  queryOptions<
+    AdminSearchAccountsForLookIntoResponse,
+    DefaultError,
+    AdminSearchAccountsForLookIntoResponse,
+    ReturnType<typeof adminSearchAccountsForLookIntoQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await adminSearchAccountsForLookInto({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: adminSearchAccountsForLookIntoQueryKey(options),
+  })
+
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/dismiss-attention`
  * - Takes a row off the Needs attention queue.
@@ -8797,11 +8929,11 @@ export const getCreditRegistrationLinkingCandidatesQueryKey = (
 
 /**
  * GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`
- * - Who on the code's enrolment list a student stuck waiting for a student number may be.
+ * - Who on the code's enrollment list the registration's student may be.
  *
- * Lists the roster live and keeps the people no account is linked to who enrolled before account
- * linking began, whom no linking email went to. Ranked by resemblance to the student's account, which
- * is only a hint. Stores nothing beyond the call log row every study registry call writes.
+ * Lists the roster live: everyone on it, linked or not, each with the account linked to them. Ranked by
+ * resemblance to the student's account, which is only a hint. Stores nothing beyond the call log row
+ * every study registry call writes.
  */
 export const getCreditRegistrationLinkingCandidatesOptions = (
   options: Options<GetCreditRegistrationLinkingCandidatesData>,
@@ -8823,6 +8955,36 @@ export const getCreditRegistrationLinkingCandidatesOptions = (
   })
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into`
+ * - Takes the outcome the "Look into this" dialog settled on, or with `dry_run` only says what it
+ * would do and send.
+ *
+ * Each outcome is audited as its own action; the lookups before it are not. A refused outcome changes
+ * nothing.
+ */
+export const adminLookIntoCreditRegistrationMutation = (
+  options?: Partial<Options<AdminLookIntoCreditRegistrationData>>,
+): UseMutationOptions<
+  AdminLookIntoCreditRegistrationResponse,
+  DefaultError,
+  Options<AdminLookIntoCreditRegistrationData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminLookIntoCreditRegistrationResponse,
+    DefaultError,
+    Options<AdminLookIntoCreditRegistrationData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminLookIntoCreditRegistration({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/notes`
  * - Leaves a note on a registration for whoever handles it next.
  *
@@ -8838,6 +9000,36 @@ export const adminAddCreditRegistrationNoteMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await adminAddCreditRegistrationNote({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check`
+ * - Who a student number belongs to in Sisu and here, and how sure it is that the account holding it
+ * is the registration's student.
+ *
+ * Lists the code's enrollment list live, and looks the number up in Sisu when the list does not have
+ * it. Stores nothing beyond the call log rows every study registry call writes.
+ */
+export const adminCheckSamePersonForLookIntoMutation = (
+  options?: Partial<Options<AdminCheckSamePersonForLookIntoData>>,
+): UseMutationOptions<
+  AdminCheckSamePersonForLookIntoResponse,
+  DefaultError,
+  Options<AdminCheckSamePersonForLookIntoData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminCheckSamePersonForLookIntoResponse,
+    DefaultError,
+    Options<AdminCheckSamePersonForLookIntoData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminCheckSamePersonForLookInto({
         ...options,
         ...fnOptions,
         throwOnError: true,

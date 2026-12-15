@@ -597,6 +597,13 @@ pub enum ResubmissionRefusal {
     AlreadyCancelled,
     /// Checking now only: no phase looks the row up sooner for being due.
     NothingToCheck,
+    /// An enrollment verdict only: the student has no "I have enrolled" press a verdict could
+    /// answer, or one already answers it.
+    NoStandingPress,
+    /// An enrollment verdict only: the row has already found its enrollment.
+    EnrolmentFound,
+    /// Withdrawing a verdict only: no verdict stands on the row.
+    NoStandingVerdict,
 }
 
 /// How a resend [`ResubmissionFacts::resubmission_refusal`] allows may go wrong, which the admin

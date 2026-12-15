@@ -514,6 +514,31 @@ const NAVIGATION_KEY_HANDLERS = ["onKeyDown", "onKeyDownCapture"] as const
 type KeyboardHandler = (event: React.KeyboardEvent) => void
 
 /**
+ * Renders a column's `cell` through one component per column id that calls the newest `cell`
+ * function. TanStack mounts a `cell` function as a component of its own, so a `columns` array
+ * built anew on every render would otherwise remount every cell and lose its state.
+ */
+function useStableCellRenderer() {
+  const latestRenderers = useRef(new Map<string, (context: unknown) => React.ReactNode>())
+  const components = useRef(new Map<string, React.FC<{ context: unknown }>>())
+  return (columnId: string, renderer: unknown, context: unknown): React.ReactNode => {
+    if (typeof renderer !== "function") {
+      // oxlint-disable-next-line typescript/no-explicit-any -- a string or nothing, rendered as is
+      return flexRender(renderer as any, context as any)
+    }
+    latestRenderers.current.set(columnId, renderer as (context: unknown) => React.ReactNode)
+    let Cell = components.current.get(columnId)
+    if (Cell === undefined) {
+      Cell = function ColumnCell({ context: cellContext }) {
+        return latestRenderers.current.get(columnId)?.(cellContext) ?? null
+      }
+      components.current.set(columnId, Cell)
+    }
+    return <Cell context={context} />
+  }
+}
+
+/**
  * Drops React Aria's press-to-select from a row or cell: only the checkbox picks a row, so a
  * press on a link or button in a cell must not toggle the row as well.
  */
@@ -1062,6 +1087,8 @@ export function Table<Row extends RowData>({
     ],
   )
 
+  const renderCell = useStableCellRenderer()
+
   const table = useTanStackTable({
     features,
     columns: allColumns,
@@ -1321,7 +1348,7 @@ export function Table<Row extends RowData>({
       )
     }
     row.getVisibleCells().forEach((cell, cellIndex) => {
-      let content = flexRender(cell.column.columnDef.cell, cell.getContext())
+      let content = renderCell(cell.column.id, cell.column.columnDef.cell, cell.getContext())
       if (cellIndex === 0 && rowStatusIcon !== undefined) {
         content = (
           <span className={statusCellContentCss}>

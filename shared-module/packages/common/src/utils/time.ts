@@ -132,6 +132,16 @@ export const humanReadableDate = (
  * @param date - The date to compute the time zone offset for.
  * @returns A string representing the time zone offset in the format "UTC+3", "UTC-5:30", etc.
  */
+/** What a system test screenshot shows for a masked timestamp, so seeded times never shift its pixels. */
+export const SYSTEM_TEST_TIMESTAMP = "2026-01-01T10:00:00Z"
+
+/**
+ * `at`, or `SYSTEM_TEST_TIMESTAMP` while a system test takes a screenshot. Pass
+ * `useShouldHideStuffFromSystemTestScreenshots()` as `shouldHide`.
+ */
+export const maskedTimestamp = (at: string, shouldHide: boolean): string =>
+  shouldHide ? SYSTEM_TEST_TIMESTAMP : at
+
 export const timeZoneOffsetString = (date: Date): string => {
   const offsetMin = -date.getTimezoneOffset()
   const sign = offsetMin >= 0 ? "+" : "-"

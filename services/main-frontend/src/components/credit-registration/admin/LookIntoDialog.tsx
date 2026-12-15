@@ -1,0 +1,950 @@
+"use client"
+
+import { css } from "@emotion/css"
+import React, { useEffect, useReducer, useState } from "react"
+import { useForm } from "react-hook-form"
+import { useTranslation } from "react-i18next"
+
+import { adminLookIntoCreditRegistration } from "@/generated/api/sdk.generated"
+import type {
+  AdminAccountSearchResult,
+  AdminLookIntoOutcome,
+  AdminLookIntoResult,
+  AdminSamePersonCheck,
+  CreditRegistrationAttentionItem,
+} from "@/generated/api/types.generated"
+import { formatUserName } from "@/hooks/useUserDetails"
+import type { DescriptionListItem, DialogAction } from "@/shared-module/components"
+import {
+  Button,
+  DescriptionList,
+  Dialog,
+  ErrorNotice,
+  FormSection,
+  Infobox,
+  Link,
+  Notice,
+  Radio,
+  RadioGroup,
+  Stepper,
+  TextField,
+  questionLegendCss,
+} from "@/shared-module/components"
+
+import {
+  BUTTON_DANGER,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  CREDIT_REGISTRATION_NS,
+  DENSITY_COMPACT,
+  LINK_QUIET,
+  REASON_BESIDE,
+  TONE,
+  VALIDATE_ON_CHANGE,
+} from "../constants"
+import { EmailAddress } from "../EmailAddress"
+import SisuLinks from "../sisu/SisuLinks"
+import {
+  EXTERNAL_REL,
+  EXTERNAL_TARGET,
+  sisuStudentSearchUrl,
+  sisuStudentStaffUrl,
+} from "../sisu/sisuUrls"
+import { validateStudentNumber } from "../studentNumber"
+import { controlCss, controlsCss, fieldActionCss, noteCss, stepsCss } from "../styles"
+import { useActionResult } from "../useActionResult"
+import AccountPicker, { NONE_PICK } from "./AccountPicker"
+import { resendOutcomeLabel } from "./adminCreditRegistrationCopy"
+import { useInvalidateAttentionItems, useLinkingCandidates } from "./adminCreditRegistrationHooks"
+import AttentionContextFacts, { useCourseSisuUrls } from "./AttentionContextFacts"
+import { AUDIT_ACTION } from "./auditActions"
+import EmailRecipientsTable from "./EmailRecipientsTable"
+import EnrollmentListPicker from "./EnrollmentListPicker"
+import { candidateFullName, candidateName } from "./linkingCandidate"
+import {
+  blockerLabel,
+  confidenceLabel,
+  lookIntoRefusalSentence,
+  samePersonReasonSentence,
+  stepAnswerLabel,
+} from "./lookIntoCopy"
+import type { LookIntoAnswers, LookIntoFormFields, PersonAnswer, Step } from "./lookIntoFlow"
+import {
+  accountAnswer,
+  actionBlocker,
+  canPreview,
+  isTypedChoice,
+  NOBODY,
+  isBlockedByOtherCompletion,
+  lookIntoOutcome,
+  nextBlocker,
+  nextStep,
+  offeredSummaryKind,
+  previousStep,
+  settledAccount,
+  settledStudentNumber,
+  STEP,
+  stepAnswer,
+  TYPED_NUMBER_FIELD,
+  stepStates,
+  summaryKind,
+} from "./lookIntoFlow"
+import { useLookIntoAccountSearch, useLookIntoPreview, useSamePersonCheck } from "./lookIntoHooks"
+import { fieldWithActionsCss, lookIntoProseCss, lookIntoStepCss } from "./lookIntoStyles"
+import PickFromEnrollmentsButton from "./PickFromEnrollmentsButton"
+import { ReasonField } from "./ReasonConfirmDialog"
+import SamePersonCheck from "./SamePersonCheck"
+import { VerdictMessageFields, WrongCourseField } from "./VerdictMessageFields"
+
+const introCss = css`
+  display: grid;
+  gap: var(--space-5);
+  padding-bottom: var(--space-5);
+`
+
+const howToItemCss = css`
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+`
+
+const DEFAULT_FIELDS: LookIntoFormFields = {
+  typedNumber: "",
+  enrollment: "",
+  searchQuery: "",
+  isJudgedSamePerson: false,
+  emailStudent: true,
+  message: "",
+  wrongCourse: "",
+  reason: "",
+}
+
+interface FlowState {
+  step: Step
+  person: PersonAnswer | null
+  /** The typed number "Check in Sisu" last ran for. */
+  checkedNumber: string | null
+  /** The search step 3 last ran, and the term it was seeded with on the way in. */
+  searchedQuery: string
+  searchSeed: string
+  /** The picked account's user id, `NONE_PICK`, or `null`. */
+  accountPick: string | null
+}
+
+type FlowEvent =
+  | { type: "go"; step: Step }
+  | { type: "pickPerson"; person: PersonAnswer }
+  | { type: "checkNumber"; number: string }
+  | { type: "search"; query: string; seed?: string }
+  | { type: "pickAccount"; pick: string }
+  | { type: "clearAccountPick" }
+  | { type: "reset" }
+
+const INITIAL_FLOW: FlowState = {
+  step: STEP.findPerson,
+  person: null,
+  checkedNumber: null,
+  searchedQuery: "",
+  searchSeed: "",
+  accountPick: null,
+}
+
+const flowReducer = (state: FlowState, event: FlowEvent): FlowState => {
+  switch (event.type) {
+    case "go":
+      return { ...state, step: event.step }
+    case "pickPerson":
+      return { ...state, person: event.person, accountPick: null }
+    case "checkNumber":
+      return { ...state, checkedNumber: event.number }
+    case "search":
+      return {
+        ...state,
+        searchedQuery: event.query,
+        searchSeed: event.seed ?? state.searchSeed,
+        accountPick: null,
+      }
+    case "pickAccount":
+      return { ...state, accountPick: event.pick }
+    case "clearAccountPick":
+      return { ...state, accountPick: null }
+    case "reset":
+      return INITIAL_FLOW
+  }
+}
+
+const isPickableAccount = (result: AdminAccountSearchResult) => !result.account.is_this_account
+
+/** A Sisu person's name and number, as the summary and the typed lookup name them. */
+const personLine = (name: string, studentNumber: string) =>
+  name ? `${name}, ${studentNumber}` : studentNumber
+
+/** Another account holding the number, named by its address. */
+const HolderAccount: React.FC<{ email: string }> = ({ email }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  return (
+    <>
+      {t("credit-registration-look-into-another-account")} <EmailAddress address={email} />
+    </>
+  )
+}
+
+/** What a typed number turned out to be: the Sisu person and the account holding it, if any. */
+const TypedNumberResult: React.FC<{ check: AdminSamePersonCheck }> = ({ check }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  const person = check.sisu_person
+  const name = person ? candidateFullName(person) : ""
+  const holder = check.holder?.account
+  return (
+    <DescriptionList
+      items={[
+        {
+          label: t("credit-registration-look-into-in-sisu"),
+          value: person
+            ? personLine(name, check.student_number)
+            : check.study_registry_unavailable
+              ? t("credit-registration-admin-linking-candidates-unavailable")
+              : t("credit-registration-look-into-not-in-sisu"),
+          aside: person ? (
+            <SisuLinks
+              staffUrl={sisuStudentStaffUrl(person.sisu_person_id)}
+              subject={name || check.student_number}
+            />
+          ) : undefined,
+        },
+        {
+          label: t("credit-registration-look-into-linked-to"),
+          value: holder ? (
+            holder.is_this_account ? (
+              t("credit-registration-look-into-linked-to-this-account")
+            ) : (
+              <HolderAccount email={holder.email} />
+            )
+          ) : (
+            t("credit-registration-look-into-no-account")
+          ),
+        },
+      ]}
+    />
+  )
+}
+
+interface Props {
+  item: CreditRegistrationAttentionItem
+  isOpen: boolean
+  onClose: () => void
+  /** Called after the action succeeds, with a line naming what was done. */
+  onDone: (message: string) => void
+}
+
+/**
+ * Walks an admin through a row stuck on a student number or an "I have enrolled" press: find the
+ * person on the enrollment list, check Sisu when they aren't there, look for another account holding
+ * their number, and end on the one fitting action. Nothing is saved until then.
+ */
+const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  const registrationId = item.credit_registration_id
+  const courseCode = item.uh_course_code ?? ""
+  const studentName = formatUserName(item)
+  const urls = useCourseSisuUrls(item)
+  const invalidate = useInvalidateAttentionItems({ registrationId })
+
+  const [flow, dispatch] = useReducer(flowReducer, INITIAL_FLOW)
+  const [submitRefusal, setSubmitRefusal] = useState<AdminLookIntoResult["refusal"]>(null)
+  const { control, watch, setValue, getValues, reset, trigger } = useForm<LookIntoFormFields>({
+    defaultValues: DEFAULT_FIELDS,
+    mode: VALIDATE_ON_CHANGE,
+  })
+  const fields = watch()
+  const enrollment = fields.enrollment
+
+  // A pick made under another step 2 answer was judged for a path the admin has left.
+  useEffect(() => {
+    dispatch({ type: "clearAccountPick" })
+    setValue("isJudgedSamePerson", false)
+  }, [enrollment, setValue])
+
+  const candidatesQuery = useLinkingCandidates(registrationId, isOpen)
+  const candidates = candidatesQuery.data?.candidates ?? []
+  const typedLookupQuery = useSamePersonCheck(
+    registrationId,
+    flow.checkedNumber === null ? null : { student_number: flow.checkedNumber, is_typed: true },
+  )
+  const searchQuery = useLookIntoAccountSearch(registrationId, flow.searchedQuery)
+  const accounts = (searchQuery.data ?? []).filter((result) => isPickableAccount(result))
+  const pickedAccount =
+    flow.accountPick !== null && flow.accountPick !== NONE_PICK
+      ? accounts.find((result) => result.account.user_id === flow.accountPick)
+      : undefined
+  const typedNumber = fields.typedNumber.trim()
+  const pickedNumber = pickedAccount?.student_number ?? null
+  const accountCheckQuery = useSamePersonCheck(
+    registrationId,
+    pickedNumber === null
+      ? null
+      : {
+          student_number: pickedNumber,
+          is_typed: isTypedChoice(flow, pickedNumber, typedNumber),
+        },
+  )
+
+  const account = accountAnswer(
+    flow.accountPick === NONE_PICK,
+    pickedAccount,
+    accountCheckQuery.data ?? null,
+  )
+  const answers: LookIntoAnswers = {
+    person: flow.person,
+    typedNumber: flow.person === NOBODY ? typedNumber : "",
+    typedLookup: typedLookupQuery.data ?? null,
+    enrollment: fields.enrollment === "" ? null : fields.enrollment,
+    account,
+    isJudgedSamePerson: fields.isJudgedSamePerson,
+  }
+
+  const kind = summaryKind(answers)
+  const isOnSummary = flow.step === STEP.summary
+  const previewOutcome =
+    isOnSummary && canPreview(kind, fields) ? lookIntoOutcome(answers, fields) : null
+  const previewQuery = useLookIntoPreview(registrationId, previewOutcome)
+  const refusal = previewQuery.data?.refusal ?? submitRefusal ?? null
+  const effectiveKind = offeredSummaryKind(kind, refusal !== null)
+
+  const { mutation } = useActionResult(
+    (outcome: AdminLookIntoOutcome) =>
+      adminLookIntoCreditRegistration({
+        path: { credit_registration_id: registrationId },
+        body: { outcome },
+      }),
+    (result, outcome) => {
+      if (result.refusal) {
+        setSubmitRefusal(result.refusal)
+        return
+      }
+      onDone(doneMessage(outcome, result))
+      close()
+      void invalidate()
+    },
+  )
+
+  const doneMessage = (outcome: AdminLookIntoOutcome, result: AdminLookIntoResult): string => {
+    switch (outcome.kind) {
+      case "send_linking_email":
+        return result.linking_email
+          ? resendOutcomeLabel(t, result.linking_email.outcome)
+          : t("credit-registration-look-into-done-linking-email")
+      case "old_account_instructions":
+        return t("credit-registration-look-into-done-instructions", {
+          count: result.emails.length,
+        })
+      case "not_enrolled":
+        return t("credit-registration-look-into-done-not-enrolled")
+      case "wrong_course":
+        return t("credit-registration-look-into-done-wrong-course")
+      case "handled_another_way":
+        return t("credit-registration-look-into-done-handled-another-way")
+      case "note":
+        return t("credit-registration-look-into-done-note")
+    }
+  }
+
+  const close = () => {
+    onClose()
+    dispatch({ type: "reset" })
+    reset(DEFAULT_FIELDS)
+    setSubmitRefusal(null)
+  }
+
+  /** What step 3's search starts from: the number in question, else the student's name. */
+  const searchSeed = (): string => {
+    if (flow.person?.kind === "candidate") {
+      return flow.person.candidate.student_number
+    }
+    return typedNumber || studentName
+  }
+
+  const goNext = () => {
+    const next = nextStep(answers, flow.step)
+    if (next === STEP.checkAccount) {
+      const seed = searchSeed()
+      if (seed !== flow.searchSeed) {
+        setValue("searchQuery", seed)
+        setValue("isJudgedSamePerson", false)
+        dispatch({ type: "search", query: seed, seed })
+      }
+    }
+    setSubmitRefusal(null)
+    dispatch({ type: "go", step: next })
+  }
+
+  const goBack = () => {
+    setSubmitRefusal(null)
+    dispatch({ type: "go", step: previousStep(answers, flow.step) })
+  }
+
+  const checkTypedNumber = async () => {
+    if (typedNumber !== "" && (await trigger(TYPED_NUMBER_FIELD))) {
+      dispatch({ type: "checkNumber", number: typedNumber })
+    }
+  }
+
+  const fillTypedNumber = (studentNumber: string) => {
+    setValue("typedNumber", studentNumber, { shouldValidate: true })
+    dispatch({ type: "checkNumber", number: studentNumber })
+  }
+
+  const runSearch = (query: string) => {
+    setValue("isJudgedSamePerson", false)
+    dispatch({ type: "search", query: query.trim() })
+  }
+
+  const submit = () => {
+    setSubmitRefusal(null)
+    mutation.mutate(lookIntoOutcome(answers, fields, effectiveKind))
+  }
+
+  const typedNumberControls = (
+    <div className={lookIntoProseCss}>
+      <div className={controlsCss}>
+        <div className={controlCss}>
+          <TextField
+            name="typedNumber"
+            control={control}
+            label={t("credit-registration-look-into-student-number-optional")}
+            description={t("credit-registration-look-into-student-number-description")}
+            inputMode="numeric"
+            rules={{ validate: validateStudentNumber(t) }}
+          />
+        </div>
+        <span className={fieldWithActionsCss}>
+          <Button
+            variant={BUTTON_SECONDARY}
+            size="medium"
+            className={fieldActionCss}
+            onPress={() => void checkTypedNumber()}
+          >
+            {t("credit-registration-look-into-check-in-sisu")}
+          </Button>
+          <PickFromEnrollmentsButton
+            courseOrTargetId={item.course_or_target_id}
+            courseName={item.course_name}
+            onPick={fillTypedNumber}
+          />
+        </span>
+      </div>
+      {typedLookupQuery.isFetching && (
+        <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
+      )}
+      {typedLookupQuery.isError && (
+        <ErrorNotice error={typedLookupQuery.error} density={DENSITY_COMPACT} />
+      )}
+      {answers.typedLookup && answers.typedLookup.student_number === typedNumber && (
+        <TypedNumberResult check={answers.typedLookup} />
+      )}
+    </div>
+  )
+
+  const enrollmentsCaption = t("credit-registration-look-into-people-on-the-list", {
+    code: courseCode,
+  })
+  const enrollmentsLink = <SisuLinks enrollmentsUrl={urls.enrollments} subject={courseCode} />
+
+  const findPersonStep = (
+    <FormSection
+      title={enrollmentsCaption}
+      aside={enrollmentsLink}
+      description={
+        candidates.some((candidate) => candidate.similarities.length > 0)
+          ? t("credit-registration-look-into-people-description", { count: candidates.length })
+          : undefined
+      }
+    >
+      <div className={lookIntoStepCss}>
+        {candidatesQuery.isPending && (
+          <p className={noteCss}>{t("credit-registration-admin-linking-candidates-loading")}</p>
+        )}
+        {candidatesQuery.isError && (
+          <ErrorNotice error={candidatesQuery.error} density={DENSITY_COMPACT} />
+        )}
+        {candidatesQuery.data?.study_registry_unavailable && (
+          <Infobox tone={TONE.WARNING}>
+            {t("credit-registration-admin-linking-candidates-unavailable")}
+          </Infobox>
+        )}
+        {!candidatesQuery.isPending && (
+          <EnrollmentListPicker
+            candidates={candidates}
+            value={flow.person}
+            onChange={(person) => dispatch({ type: "pickPerson", person })}
+            caption={enrollmentsCaption}
+            nobodyContent={typedNumberControls}
+          />
+        )}
+      </div>
+    </FormSection>
+  )
+
+  const checkEnrollmentStep = (
+    <>
+      <FormSection title={t("credit-registration-look-into-check-enrollment-title")}>
+        <ol className={stepsCss}>
+          <li>
+            <span className={howToItemCss}>
+              <span>{t("credit-registration-look-into-how-to-enrollments")}</span>
+              {enrollmentsLink}
+            </span>
+          </li>
+          <li>
+            <span className={howToItemCss}>
+              <span>{t("credit-registration-look-into-how-to-search")}</span>
+              <Link
+                href={sisuStudentSearchUrl()}
+                target={EXTERNAL_TARGET}
+                rel={EXTERNAL_REL}
+                appearance={LINK_QUIET}
+              >
+                {t("credit-registration-look-into-student-search")}
+              </Link>
+            </span>
+          </li>
+        </ol>
+      </FormSection>
+      <FormSection>
+        <RadioGroup<LookIntoFormFields>
+          name="enrollment"
+          control={control}
+          label={
+            <span className={questionLegendCss}>
+              {t("credit-registration-look-into-enrollment-question")}
+            </span>
+          }
+        >
+          <Radio
+            value="enrolled"
+            label={t("credit-registration-look-into-option-enrolled")}
+            description={t("credit-registration-look-into-option-enrolled-description")}
+            nestedContent={typedNumberControls}
+            nestedContentVariant="indent"
+          />
+          <Radio
+            value="not_enrolled"
+            label={t("credit-registration-look-into-option-not-enrolled")}
+            description={t("credit-registration-look-into-option-not-enrolled-description")}
+          />
+          <Radio
+            value="wrong_course"
+            label={t("credit-registration-look-into-option-wrong-course")}
+            description={t("credit-registration-look-into-option-wrong-course-description")}
+          />
+          <Radio
+            value="handled_another_way"
+            label={t("credit-registration-look-into-option-handled-another-way")}
+            description={t("credit-registration-look-into-option-handled-another-way-description")}
+          />
+          <Radio
+            value="unsure"
+            label={t("credit-registration-look-into-option-unsure")}
+            description={t("credit-registration-look-into-option-unsure-description")}
+          />
+        </RadioGroup>
+      </FormSection>
+    </>
+  )
+
+  const resultsTitle = t("credit-registration-look-into-accounts-for", {
+    query: flow.searchedQuery,
+  })
+  const checkAccountStep = (
+    <>
+      <FormSection title={t("credit-registration-look-into-find-another-account")}>
+        <form
+          className={controlsCss}
+          onSubmit={(event) => {
+            event.preventDefault()
+            runSearch(getValues("searchQuery"))
+          }}
+        >
+          <div className={controlCss}>
+            <TextField
+              name="searchQuery"
+              control={control}
+              label={t("credit-registration-look-into-search-label")}
+            />
+          </div>
+          <span className={fieldWithActionsCss}>
+            <Button
+              type="submit"
+              variant={BUTTON_SECONDARY}
+              size="medium"
+              className={fieldActionCss}
+            >
+              {t("credit-registration-look-into-search")}
+            </Button>
+            <PickFromEnrollmentsButton
+              courseOrTargetId={item.course_or_target_id}
+              courseName={item.course_name}
+              onPick={(studentNumber) => {
+                setValue("searchQuery", studentNumber)
+                runSearch(studentNumber)
+              }}
+            />
+          </span>
+        </form>
+      </FormSection>
+      {flow.searchedQuery !== "" && (
+        <FormSection
+          title={resultsTitle}
+          description={
+            searchQuery.data
+              ? t("credit-registration-look-into-accounts-description", {
+                  count: accounts.length,
+                })
+              : undefined
+          }
+        >
+          {searchQuery.isFetching && !searchQuery.data && (
+            <p className={noteCss}>{t("credit-registration-look-into-searching")}</p>
+          )}
+          {searchQuery.isError && (
+            <ErrorNotice error={searchQuery.error} density={DENSITY_COMPACT} />
+          )}
+          <AccountPicker
+            accounts={accounts}
+            value={flow.accountPick}
+            caption={resultsTitle}
+            onPick={(result) => {
+              setValue("isJudgedSamePerson", false)
+              dispatch({ type: "pickAccount", pick: result.account.user_id })
+            }}
+            onPickNone={() => dispatch({ type: "pickAccount", pick: NONE_PICK })}
+            renderDetail={() =>
+              accountCheckQuery.data ? (
+                <SamePersonCheck
+                  check={accountCheckQuery.data}
+                  courseCode={courseCode}
+                  control={control}
+                />
+              ) : accountCheckQuery.isError ? (
+                <ErrorNotice error={accountCheckQuery.error} density={DENSITY_COMPACT} />
+              ) : (
+                <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
+              )
+            }
+            noneDescription={
+              flow.person?.kind === "candidate"
+                ? t("credit-registration-look-into-none-then-linking-email")
+                : t("credit-registration-look-into-none-then-note")
+            }
+          />
+        </FormSection>
+      )}
+    </>
+  )
+
+  const summaryFacts = (): DescriptionListItem[] => {
+    const facts: DescriptionListItem[] = []
+    const person = flow.person
+    const settled = settledAccount(answers)
+    const sisuPerson =
+      settled?.kind === "account"
+        ? (settled.check?.sisu_person ?? null)
+        : (answers.typedLookup?.sisu_person ?? null)
+    const studentNumber = settledStudentNumber(answers)
+    const found = (() => {
+      if (person?.kind === "candidate") {
+        const name = candidateName(t, person.candidate)
+        return {
+          name,
+          studentNumber: person.candidate.student_number,
+          sisuPersonId: person.candidate.sisu_person_id,
+          subject: name,
+        }
+      }
+      if (sisuPerson && studentNumber && kind !== "note") {
+        const name = candidateFullName(sisuPerson)
+        return {
+          name,
+          studentNumber,
+          sisuPersonId: sisuPerson.sisu_person_id,
+          subject: name || studentNumber,
+        }
+      }
+      return null
+    })()
+    facts.push(
+      found
+        ? {
+            label: t("credit-registration-look-into-person"),
+            value: personLine(found.name, found.studentNumber),
+            aside: (
+              <SisuLinks
+                staffUrl={sisuStudentStaffUrl(found.sisuPersonId)}
+                subject={found.subject}
+              />
+            ),
+          }
+        : {
+            label: t("credit-registration-look-into-person"),
+            value: t("credit-registration-look-into-not-on-the-list", { code: courseCode }),
+          },
+      {
+        label: t("credit-registration-look-into-enrollment"),
+        value:
+          person?.kind === "candidate"
+            ? t("credit-registration-look-into-on-the-list-of", { code: courseCode })
+            : enrollmentFact(),
+      },
+    )
+    if (kind === "send_linking_email") {
+      const sisuEmail =
+        person?.kind === "candidate"
+          ? person.candidate.email
+          : (sisuPerson?.primary_email ?? sisuPerson?.secondary_email)
+      if (sisuEmail) {
+        facts.push({
+          label: t("credit-registration-look-into-email-in-sisu"),
+          value: <EmailAddress address={sisuEmail} />,
+        })
+      }
+      facts.push({
+        label: t("credit-registration-look-into-number-linked-to"),
+        value: t("credit-registration-look-into-no-account"),
+      })
+    }
+    if (settled?.kind === "account" && settled.check) {
+      const check = settled.check
+      const holder = check.holder?.account
+      if (holder) {
+        facts.push({
+          label: t("credit-registration-look-into-number-linked-to"),
+          value: <HolderAccount email={holder.email} />,
+        })
+      }
+      if (check.confidence) {
+        facts.push({
+          label: t("credit-registration-look-into-same-person"),
+          value: confidenceLabel(t, check.confidence),
+          secondary: check.reason ? samePersonReasonSentence(t, check.reason) : undefined,
+        })
+      }
+      if (isBlockedByOtherCompletion(answers)) {
+        facts.push({
+          label: t("credit-registration-look-into-send-instructions"),
+          value: t("credit-registration-look-into-not-offered", { code: courseCode }),
+        })
+      }
+    }
+    if (settled?.kind === "none") {
+      facts.push({
+        label: t("credit-registration-look-into-other-account"),
+        value: t("credit-registration-look-into-answer-none-found"),
+      })
+    }
+    if (kind === "handled_another_way") {
+      facts.push(
+        {
+          label: t("credit-registration-look-into-student-sees"),
+          value: t("credit-registration-look-into-handled-another-way-line"),
+        },
+        {
+          label: t("label-email"),
+          value: t("credit-registration-look-into-none"),
+        },
+      )
+    }
+    return facts
+  }
+
+  const enrollmentFact = (): string => {
+    switch (answers.enrollment) {
+      case "enrolled":
+        return t("credit-registration-look-into-fact-enrolled")
+      case "not_enrolled":
+        return t("credit-registration-look-into-fact-not-enrolled")
+      case "wrong_course":
+        return t("credit-registration-look-into-fact-wrong-course")
+      case "handled_another_way":
+        return t("credit-registration-look-into-fact-handled-another-way")
+      case "unsure":
+      case null:
+        return t("credit-registration-look-into-answer-unsure")
+    }
+  }
+
+  const previewEmails =
+    previewQuery.data && !previewQuery.data.refusal ? previewQuery.data.emails : null
+  const recipients = (note?: React.ReactNode) =>
+    previewEmails ? (
+      <EmailRecipientsTable emails={previewEmails} note={note} />
+    ) : previewQuery.isFetching ? (
+      <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
+    ) : previewQuery.isError ? (
+      <ErrorNotice error={previewQuery.error} density={DENSITY_COMPACT} />
+    ) : null
+
+  const summaryAction = () => {
+    switch (effectiveKind) {
+      case "send_linking_email":
+        return recipients(t("credit-registration-look-into-linking-email-note"))
+      case "old_account_instructions":
+        return recipients(
+          previewEmails?.length === 1
+            ? t("credit-registration-look-into-one-email-note")
+            : undefined,
+        )
+      case "not_enrolled":
+        return (
+          <div className={lookIntoStepCss}>
+            <div className={lookIntoProseCss}>
+              <VerdictMessageFields control={control} />
+            </div>
+            {recipients()}
+          </div>
+        )
+      case "wrong_course":
+        return (
+          <div className={lookIntoProseCss}>
+            <WrongCourseField control={control} />
+            <VerdictMessageFields control={control} />
+            {recipients()}
+          </div>
+        )
+      case "handled_another_way":
+        return (
+          <div className={lookIntoProseCss}>
+            <ReasonField control={control} auditAction={AUDIT_ACTION.CANCEL_HANDLED_ANOTHER_WAY} />
+          </div>
+        )
+      case "note":
+        return (
+          <div className={lookIntoProseCss}>
+            {refusal && (
+              <Notice tone={TONE.WARNING} title={lookIntoRefusalSentence(t, refusal, courseCode)}>
+                <p>{t("credit-registration-look-into-refusal-then-note")}</p>
+              </Notice>
+            )}
+            <ReasonField
+              control={control}
+              auditAction={AUDIT_ACTION.ADD_NOTE}
+              description={t("credit-registration-look-into-note-description")}
+            />
+          </div>
+        )
+    }
+  }
+
+  const summaryStep = (
+    <>
+      <FormSection title={t("credit-registration-look-into-what-was-found")}>
+        <DescriptionList items={summaryFacts()} />
+      </FormSection>
+      <FormSection title={t("credit-registration-look-into-action")}>
+        <div className={lookIntoStepCss}>
+          {mutation.isError && <ErrorNotice error={mutation.error} density={DENSITY_COMPACT} />}
+          {summaryAction()}
+        </div>
+      </FormSection>
+    </>
+  )
+
+  const actionLabel = (): string => {
+    switch (effectiveKind) {
+      case "send_linking_email":
+        return t("button-text-send-linking-email")
+      case "old_account_instructions":
+        return t("credit-registration-look-into-send-instructions")
+      case "not_enrolled":
+        return t("credit-registration-look-into-mark-not-enrolled")
+      case "wrong_course":
+        return t("credit-registration-look-into-mark-wrong-course")
+      case "handled_another_way":
+        return t("credit-registration-look-into-cancel-registration")
+      case "note":
+        return t("credit-registration-look-into-save-note")
+    }
+  }
+
+  const blocker = isOnSummary
+    ? actionBlocker(effectiveKind, fields)
+    : nextBlocker(answers, flow.step)
+  const primary: DialogAction = isOnSummary
+    ? {
+        label: actionLabel(),
+        variant: effectiveKind === "handled_another_way" ? BUTTON_DANGER : BUTTON_PRIMARY,
+        isLoading: mutation.isPending,
+        disabledReason: blocker ? blockerLabel(t, blocker) : undefined,
+        disabledReasonDisplay: REASON_BESIDE,
+        onPress: submit,
+      }
+    : {
+        label: t("credit-registration-look-into-next"),
+        variant: BUTTON_PRIMARY,
+        disabledReason: blocker ? blockerLabel(t, blocker) : undefined,
+        disabledReasonDisplay: REASON_BESIDE,
+        onPress: goNext,
+      }
+  const actions: readonly [DialogAction, ...DialogAction[]] =
+    flow.step === STEP.findPerson
+      ? [primary]
+      : [
+          {
+            label: t("credit-registration-look-into-back"),
+            variant: BUTTON_SECONDARY,
+            onPress: goBack,
+          },
+          primary,
+        ]
+
+  const stepLabels: Record<Step, string> = {
+    [STEP.findPerson]: t("credit-registration-look-into-step-find-person"),
+    [STEP.checkEnrollment]: t("credit-registration-look-into-step-check-enrollment"),
+    [STEP.checkAccount]: t("credit-registration-look-into-step-check-account"),
+    [STEP.summary]: t("credit-registration-look-into-step-summary"),
+  }
+  const steps = stepStates(answers, flow.step).map(({ step, state }) => {
+    const answer = stepAnswer(answers, step)
+    return {
+      label: stepLabels[step],
+      state,
+      answer:
+        state === "skipped"
+          ? t("credit-registration-look-into-answer-not-needed")
+          : answer
+            ? stepAnswerLabel(t, answer)
+            : undefined,
+    }
+  })
+
+  return (
+    <Dialog
+      open={isOpen}
+      onClose={close}
+      size="wide"
+      placement="top"
+      title={t("credit-registration-look-into-title", { name: studentName || item.email })}
+      footerStart={
+        <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>
+          {t("credit-registration-look-into-close")}
+        </Button>
+      }
+      actions={actions}
+    >
+      <div className={introCss}>
+        <AttentionContextFacts item={item} urls={urls} />
+        <Stepper
+          aria-label={t("credit-registration-look-into-steps")}
+          currentStep={flow.step}
+          steps={steps}
+        />
+      </div>
+      {flow.step === STEP.findPerson && findPersonStep}
+      {flow.step === STEP.checkEnrollment && checkEnrollmentStep}
+      {flow.step === STEP.checkAccount && checkAccountStep}
+      {flow.step === STEP.summary && summaryStep}
+    </Dialog>
+  )
+}
+
+export default LookIntoDialog

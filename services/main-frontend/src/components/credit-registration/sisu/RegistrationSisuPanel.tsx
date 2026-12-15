@@ -217,7 +217,7 @@ const RegistrationSisuPanel: React.FC<{
       ),
       aside: realisationId ? (
         <SisuLinks
-          staffUrl={sisuRealisationStaffUrl(realisationId)}
+          enrollmentsUrl={sisuRealisationStaffUrl(realisationId)}
           koriUrl={koriDocumentUrl(SISU_DOCUMENT.realisation, realisationId)}
         />
       ) : null,

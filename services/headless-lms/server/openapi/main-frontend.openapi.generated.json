@@ -9483,6 +9483,39 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries` - Free text written before\nin a verdict, to pick from instead of typing the same one again.\n\nDistinct after trimming, most recently used first, at most 20. Audit reasons and notes come from\n`/audit/earlier-reasons` instead.",
+        "operationId": "getCreditRegistrationEarlierEntries",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Which entries to list",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/EarlierEntrySource"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Earlier entries, most recently used first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/audit/earlier-reasons": {
       "get": {
         "tags": ["credit-registration-admin"],
@@ -10302,6 +10335,18 @@
             }
           },
           {
+            "name": "phase",
+            "in": "query",
+            "description": "Timeline phases; repeat for several. With `step`, only the steps in these phases",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TimelinePhase"
+              }
+            }
+          },
+          {
             "name": "engagement",
             "in": "query",
             "description": "Only rows at a step that waits on the student whose student did this; repeat for several",
@@ -10340,6 +10385,72 @@
               "type": "array",
               "items": {
                 "$ref": "#/components/schemas/CreditRegistrationAttentionReason"
+              }
+            }
+          },
+          {
+            "name": "sisu_check",
+            "in": "query",
+            "description": "Only rows a Sisu setup problem of this check accounts for; with `sisu_course_code`, only on that code",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SisuCatalogCheck"
+            }
+          },
+          {
+            "name": "sisu_course_code",
+            "in": "query",
+            "description": "Only rows a Sisu setup problem on this course code accounts for, matched as course codes are",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attention_phase",
+            "in": "query",
+            "description": "Only the rows the Needs attention tab lists under this phase",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TimelinePhase"
+            }
+          },
+          {
+            "name": "attention_sisu_check",
+            "in": "query",
+            "description": "With `attention_sisu_course_code`: only the rows the Needs attention tab lists in this Sisu problem's group",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SisuCatalogCheck"
+            }
+          },
+          {
+            "name": "attention_sisu_course_code",
+            "in": "query",
+            "description": "With `attention_sisu_check`: the group's course code exactly as the Needs attention tab gives it",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attention_reacted",
+            "in": "query",
+            "description": "Only Needs attention rows someone has, or has not, reacted to, as the Needs attention tab's `reacted` filter decides it",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "enrolment_verdict",
+            "in": "query",
+            "description": "Only rows with a standing verdict of one of these kinds (not_enrolled, wrong_course); repeat for several",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CreditRegistrationVerdictKind"
               }
             }
           },
@@ -10437,6 +10548,308 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/registrations/by-ids": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/by-ids` - The ledger rows with\nthese ids, replaced attempts included, oldest first. Ids naming no live row are left out.",
+        "operationId": "getCreditRegistrationsForAdminByIds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreditRegistrationsByIdsPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The rows",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminCreditRegistrationRow"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "More ids than one call may take"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids` - The ids of every\nrow the list query matches, in the list's order: a selection resolved in one go rather than page\nby page. Ignores `page` and `limit`.",
+        "operationId": "listCreditRegistrationIdsForAdmin",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CreditRegistrationState"
+              }
+            }
+          },
+          {
+            "name": "error_code",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CreditRegistrationErrorCode"
+              }
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "course_module_id",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "student_number",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TimelineStep"
+              }
+            }
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/TimelinePhase"
+              }
+            }
+          },
+          {
+            "name": "engagement",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Engagement"
+              }
+            }
+          },
+          {
+            "name": "include_not_started",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "needs_attention",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "attention_reason",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CreditRegistrationAttentionReason"
+              }
+            }
+          },
+          {
+            "name": "sisu_check",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SisuCatalogCheck"
+            }
+          },
+          {
+            "name": "sisu_course_code",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attention_phase",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TimelinePhase"
+            }
+          },
+          {
+            "name": "attention_sisu_check",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/SisuCatalogCheck"
+            }
+          },
+          {
+            "name": "attention_sisu_course_code",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "attention_reacted",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "enrolment_verdict",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/CreditRegistrationVerdictKind"
+              }
+            }
+          },
+          {
+            "name": "submitted_after",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "submitted_before",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_superseded",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "As in `listCreditRegistrationsForAdmin`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every matching id, in list order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/registrations/requeue-retryable": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -10503,6 +10916,52 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search`\n- Accounts matching a student number, an email address or a name, each with the number linked to\nit.\n\nExact matches (number, address, user id) first, then names and addresses that resemble the query.",
+        "operationId": "adminSearchAccountsForLookInto",
+        "parameters": [
+          {
+            "name": "credit_registration_id",
+            "in": "path",
+            "description": "Credit registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "description": "A student number, an email address or a name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exact matches first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminAccountSearchResult"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such registration"
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/dismiss-attention": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -10550,7 +11009,7 @@
     "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates": {
       "get": {
         "tags": ["credit-registration-admin"],
-        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`\n- Who on the code's enrolment list a student stuck waiting for a student number may be.\n\nLists the roster live and keeps the people no account is linked to who enrolled before account\nlinking began, whom no linking email went to. Ranked by resemblance to the student's account, which\nis only a hint. Stores nothing beyond the call log row every study registry call writes.",
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`\n- Who on the code's enrollment list the registration's student may be.\n\nLists the roster live: everyone on it, linked or not, each with the account linked to them. Ranked by\nresemblance to the student's account, which is only a hint. Stores nothing beyond the call log row\nevery study registry call writes.",
         "operationId": "getCreditRegistrationLinkingCandidates",
         "parameters": [
           {
@@ -10561,6 +11020,15 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "guessable",
+            "in": "query",
+            "description": "Only the people a linking email can still help: not linked, and enrolled before account linking began",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           }
         ],
@@ -10576,7 +11044,57 @@
             }
           },
           "400": {
-            "description": "Account linking is off, or the row is not stuck waiting for a student number"
+            "description": "The registration has no course code, or a later attempt replaced it"
+          },
+          "404": {
+            "description": "No such registration"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into`\n- Takes the outcome the \"Look into this\" dialog settled on, or with `dry_run` only says what it\nwould do and send.\n\nEach outcome is audited as its own action; the lookups before it are not. A refused outcome changes\nnothing.",
+        "operationId": "adminLookIntoCreditRegistration",
+        "parameters": [
+          {
+            "name": "credit_registration_id",
+            "in": "path",
+            "description": "Credit registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLookIntoPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What the outcome did or would do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLookIntoResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No course code, a replaced attempt, or a required text left empty"
+          },
+          "404": {
+            "description": "No such registration"
           }
         }
       }
@@ -10614,6 +11132,53 @@
           },
           "400": {
             "description": "The note is empty"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check`\n- Who a student number belongs to in Sisu and here, and how sure it is that the account holding it\nis the registration's student.\n\nLists the code's enrollment list live, and looks the number up in Sisu when the list does not have\nit. Stores nothing beyond the call log rows every study registry call writes.",
+        "operationId": "adminCheckSamePersonForLookInto",
+        "parameters": [
+          {
+            "name": "credit_registration_id",
+            "in": "path",
+            "description": "Credit registration id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSamePersonCheckPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The comparison",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSamePersonCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No course code, a replaced attempt, or no student number given"
+          },
+          "404": {
+            "description": "No such registration"
           }
         }
       }
@@ -18193,6 +18758,7 @@
           "links_total_by_method",
           "links_in_window_by_method",
           "waiting_for_student_number_count",
+          "waiting_on_old_account_count",
           "waiting_students",
           "waiting_students_total",
           "max_mails_per_person_and_course",
@@ -18307,6 +18873,11 @@
             "type": "integer",
             "format": "int64",
             "description": "Accounts with an eligible completion still waiting for a student number."
+          },
+          "waiting_on_old_account_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Waiting accounts that were sent the steps for freeing their number from an older account,\nand have not linked it since."
           },
           "waiting_students": {
             "type": "array",
@@ -18458,6 +19029,23 @@
           }
         }
       },
+      "AdminAccountSearchResult": {
+        "type": "object",
+        "description": "One account the search found, with the student number linked to it.",
+        "required": ["account"],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdminLookIntoAccount"
+          },
+          "student_number": {
+            "type": ["string", "null"]
+          },
+          "student_number_linked_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          }
+        }
+      },
       "AdminAddCreditRegistrationNotePayload": {
         "type": "object",
         "description": "The body of `POST /registrations/{credit_registration_id}/notes`.",
@@ -18498,7 +19086,7 @@
       },
       "AdminBulkTransitionPayload": {
         "type": "object",
-        "required": ["action", "credit_registration_ids", "reason"],
+        "required": ["action", "credit_registration_ids"],
         "properties": {
           "action": {
             "$ref": "#/components/schemas/AdminCreditRegistrationAction"
@@ -18510,18 +19098,41 @@
               "format": "uuid"
             }
           },
+          "dry_run": {
+            "type": "boolean",
+            "description": "Judges every row as the real run would and changes nothing: the preview."
+          },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for every action but the verdicts and withdrawing one."
           }
         }
       },
       "AdminBulkTransitionResult": {
         "type": "object",
-        "required": ["applied_count", "skipped", "not_found_count", "max_rows_per_call"],
+        "required": [
+          "applied_count",
+          "applied_credit_registration_ids",
+          "skipped",
+          "not_found_count",
+          "max_rows_per_call",
+          "is_dry_run"
+        ],
         "properties": {
           "applied_count": {
             "type": "integer",
-            "format": "int64"
+            "format": "int64",
+            "description": "On a dry run, how many the real run would apply."
+          },
+          "applied_credit_registration_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "is_dry_run": {
+            "type": "boolean"
           },
           "max_rows_per_call": {
             "type": "integer",
@@ -18536,17 +19147,25 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AdminBulkTransitionSkipCount"
-            }
+            },
+            "description": "Most skipped first."
           }
         }
       },
       "AdminBulkTransitionSkipCount": {
         "type": "object",
-        "required": ["refusal", "count"],
+        "required": ["refusal", "count", "credit_registration_ids"],
         "properties": {
           "count": {
             "type": "integer",
             "format": "int64"
+          },
+          "credit_registration_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "refusal": {
             "$ref": "#/components/schemas/ResubmissionRefusal"
@@ -18669,9 +19288,70 @@
                 "enum": ["check_now"]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "Sisu shows no enrollment behind the student's \"I have enrolled\" press. Takes the row off\nNeeds attention and shows the student a notice until they press again or the enrollment is\nfound. Needs no reason.",
+            "required": ["email_student", "kind"],
+            "properties": {
+              "email_student": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["mark_not_enrolled"]
+              },
+              "message": {
+                "type": ["string", "null"],
+                "description": "To the student, shown and emailed exactly as written."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Like `mark_not_enrolled`, for a student who enrolled on another course.",
+            "required": ["wrong_course", "email_student", "kind"],
+            "properties": {
+              "email_student": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["mark_wrong_course"]
+              },
+              "message": {
+                "type": ["string", "null"]
+              },
+              "wrong_course": {
+                "type": "string",
+                "description": "The course they enrolled on, shown to the student as written."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Ends the row's standing verdict, which makes the press count again. Tells the student nothing.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["withdraw_enrolment_verdict"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Cancels the row because the credits come some other way; the student's page says so. Sends\nno email.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["cancel_handled_another_way"]
+              }
+            }
           }
         ],
-        "description": "What one hand action does to a row: either a state move, or something that leaves the state\nalone. Kept apart because only the first is a transition, and only the first is refusable."
+        "description": "What one hand action does to a row: a state move, an enrollment verdict, or something that leaves\nthe state alone."
       },
       "AdminCreditRegistrationCourseSummary": {
         "type": "object",
@@ -18708,7 +19388,8 @@
           "actions",
           "linking_emails",
           "manual_linking_email_sends",
-          "notification_emails"
+          "notification_emails",
+          "verdicts"
         ],
         "properties": {
           "actions": {
@@ -18824,6 +19505,13 @@
               "$ref": "#/components/schemas/AdminSuotarApiCall"
             },
             "description": "The calls the timeline refers to, newest first."
+          },
+          "verdicts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditRegistrationVerdict"
+            },
+            "description": "Every verdict on any attempt, withdrawn and lapsed ones too, newest first."
           }
         }
       },
@@ -19050,6 +19738,17 @@
               }
             ]
           },
+          "blocking_problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BlockingProblem",
+                "description": "The problem the row is grouped under when `attention_standing` is `explained_by_problem`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "completion_date": {
             "type": "string",
             "format": "date-time"
@@ -19132,6 +19831,17 @@
               }
             ]
           },
+          "enrolment_verdict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditRegistrationVerdict",
+                "description": "The standing not-enrolled or wrong-course verdict."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "error_code": {
             "oneOf": [
               {
@@ -19163,6 +19873,17 @@
           "hand_actions": {
             "$ref": "#/components/schemas/HandActionAvailability",
             "description": "What the single-row hand transition would allow: what the row's action controls render from."
+          },
+          "handled_another_way": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditRegistrationVerdict",
+                "description": "Set when an admin canceled the row because the credits come some other way."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -19198,6 +19919,17 @@
             "format": "int32",
             "description": "How many times Suotar has lost the submission and it was sent again."
           },
+          "old_account_case": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OldAccountCase",
+                "description": "The student's standing old-account case, on any course."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "partially_registered_at": {
             "type": ["string", "null"],
             "format": "date-time",
@@ -19225,7 +19957,7 @@
           "pressed_at": {
             "type": ["string", "null"],
             "format": "date-time",
-            "description": "The student's latest \"I have enrolled\" press for the completion."
+            "description": "The student's standing \"I have enrolled\" press for the completion; `None` while a verdict\nanswers it."
           },
           "registered_at": {
             "type": ["string", "null"],
@@ -19248,6 +19980,17 @@
           },
           "sisu_attainment_id": {
             "type": ["string", "null"]
+          },
+          "sisu_cause": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuRowCause",
+                "description": "Why Sisu holds the row partly registered, when it is picked for that."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sisu_person_id": {
             "type": ["string", "null"]
@@ -19341,6 +20084,20 @@
         "type": "string",
         "description": "The states an admin may move a row to; everything else is the pipeline's to decide.",
         "enum": ["ready_to_submit", "cancelled"]
+      },
+      "AdminCreditRegistrationsByIdsPayload": {
+        "type": "object",
+        "required": ["credit_registration_ids"],
+        "properties": {
+          "credit_registration_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "At most one bulk call's worth."
+          }
+        }
       },
       "AdminCreditUnitCourseCode": {
         "type": "object",
@@ -19505,25 +20262,72 @@
           }
         }
       },
-      "AdminLinkingCandidate": {
+      "AdminLinkedAccount": {
         "type": "object",
-        "description": "A person on a course's enrolment list whom no account is linked to, whom support can send a\nlinking email.",
-        "required": ["student_number", "linking_emails_for_course", "manual_sends", "similarities"],
+        "description": "An account a student number is linked to.",
+        "required": ["user_id", "is_this_account"],
         "properties": {
           "email": {
             "type": ["string", "null"],
-            "description": "In full: support has to tell the candidates apart before mailing one of them."
+            "description": "In full."
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "is_this_account": {
+            "type": "boolean",
+            "description": "The registration's own student: their number is linked already."
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AdminLinkingCandidate": {
+        "type": "object",
+        "description": "A person on a course's enrollment list, whom support can send a linking email unless an account\nis linked to them.",
+        "required": [
+          "student_number",
+          "sisu_person_id",
+          "enrolled_before_account_linking",
+          "linking_emails_for_course",
+          "manual_sends",
+          "similarities"
+        ],
+        "properties": {
+          "email": {
+            "type": ["string", "null"],
+            "description": "The address a linking email goes to. In full: support has to tell the candidates apart\nbefore mailing one of them."
           },
           "enrolled_at": {
             "type": ["string", "null"],
             "format": "date-time",
             "description": "`None` when the study registry gave no enrolment time."
           },
+          "enrolled_before_account_linking": {
+            "type": "boolean",
+            "description": "Enrolled before account linking began, or at no known time, so no linking email went to them\nautomatically. Always false while account linking is off."
+          },
           "first_names": {
             "type": ["string", "null"]
           },
           "last_name": {
             "type": ["string", "null"]
+          },
+          "linked_account": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminLinkedAccount",
+                "description": "The account linked to them by Sisu person id or student number; always `None` in\n[`AdminUnlinkedEnrolees`]."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "linking_emails_for_course": {
             "type": "integer",
@@ -19537,12 +20341,22 @@
             },
             "description": "Every linking email someone sent by hand for the course, newest first. Unlike\n`linking_emails_for_course`, keeps those a rate cap override has since retired."
           },
+          "primary_email": {
+            "type": ["string", "null"]
+          },
+          "secondary_email": {
+            "type": ["string", "null"]
+          },
           "similarities": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/LinkingCandidateSimilarity"
             },
             "description": "What they share with the waiting student's account, by which the linking candidates are\nordered. Always empty in [`AdminUnlinkedEnrolees`]."
+          },
+          "sisu_person_id": {
+            "type": "string",
+            "description": "For the link to the person in Sisu."
           },
           "student_number": {
             "type": "string",
@@ -19556,14 +20370,14 @@
           "course_or_target_id",
           "course_name",
           "course_code",
-          "account_linking_since",
           "study_registry_unavailable",
           "candidates"
         ],
         "properties": {
           "account_linking_since": {
-            "type": "string",
-            "format": "date-time"
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "`None` while account linking is off."
           },
           "candidates": {
             "type": "array",
@@ -19707,6 +20521,353 @@
           "next_fetch_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AdminLookIntoAccount": {
+        "type": "object",
+        "description": "An account as the dialog lists and compares it.",
+        "required": ["user_id", "email", "created_at", "is_this_account"],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string",
+            "description": "In full."
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "is_this_account": {
+            "type": "boolean",
+            "description": "The registration's own student."
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AdminLookIntoEmail": {
+        "type": "object",
+        "description": "One row of the recipients table.",
+        "required": ["kind", "to", "reveals"],
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AdminLookIntoEmailKind"
+          },
+          "reveals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailRevelation"
+            }
+          },
+          "to": {
+            "type": "string",
+            "description": "In full."
+          }
+        }
+      },
+      "AdminLookIntoEmailKind": {
+        "type": "string",
+        "description": "Which email an outcome sends.",
+        "enum": [
+          "linking_email",
+          "not_enrolled",
+          "wrong_course",
+          "old_account_sisu_address",
+          "old_account_confirmed",
+          "old_account_unconfirmed"
+        ]
+      },
+      "AdminLookIntoOutcome": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Through the ordinary resend path, with its caps.",
+            "required": ["student_number", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["send_linking_email"]
+              },
+              "student_number": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Emails the steps for freeing the number from the account holding it, and marks the student\nas waiting on that.",
+            "required": ["student_number", "is_judged_same_person", "kind"],
+            "properties": {
+              "is_judged_same_person": {
+                "type": "boolean",
+                "description": "Required under staff judgment: the admin's word that the accounts are one person."
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["old_account_instructions"]
+              },
+              "student_number": {
+                "$ref": "#/components/schemas/AdminStudentNumberChoice"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["email_student", "kind"],
+            "properties": {
+              "email_student": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["not_enrolled"]
+              },
+              "message": {
+                "type": ["string", "null"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["wrong_course", "email_student", "kind"],
+            "properties": {
+              "email_student": {
+                "type": "boolean"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["wrong_course"]
+              },
+              "message": {
+                "type": ["string", "null"]
+              },
+              "wrong_course": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Cancels the registration; sends no email.",
+            "required": ["reason", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["handled_another_way"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["note", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["note"]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "How the dialog ends."
+      },
+      "AdminLookIntoPayload": {
+        "type": "object",
+        "required": ["outcome"],
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "description": "Plans the outcome and changes nothing: the summary step."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AdminLookIntoOutcome"
+          }
+        }
+      },
+      "AdminLookIntoRefusal": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A verdict or a cancel the row cannot take.",
+            "required": ["refusal", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["transition"]
+              },
+              "refusal": {
+                "$ref": "#/components/schemas/ResubmissionRefusal"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["study_registry_unavailable"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The number is not on the code's enrollment list, so there is no Sisu address to mail.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["not_on_enrollment_list"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["no_sisu_address"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The number is linked to an account already, so a linking email cannot be used.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["student_number_already_linked"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "No account holds the number.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["student_number_not_linked"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["student_number_on_this_account"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The registration's account has a student number of its own.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["this_account_has_student_number"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["other_account_has_completion"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Staff judgment without the admin's word.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["judgment_required"]
+              }
+            }
+          }
+        ],
+        "description": "Why an outcome cannot be taken."
+      },
+      "AdminLookIntoResult": {
+        "type": "object",
+        "required": ["is_dry_run", "emails"],
+        "properties": {
+          "confidence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SamePersonConfidence",
+                "description": "On the old-account outcome, the level the emails were written for."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "emails": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLookIntoEmail"
+            },
+            "description": "What the outcome sends, or on a real run what it queued."
+          },
+          "is_dry_run": {
+            "type": "boolean"
+          },
+          "linking_email": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminResendAccountLinkingEmailResult",
+                "description": "A real run of `send_linking_email`: the resend's own answer."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refusal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminLookIntoRefusal",
+                "description": "Set when the outcome cannot be taken; nothing was changed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transition": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminTransitionCreditRegistrationResult",
+                "description": "A real run of a verdict or cancel: what it did to the row."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -20197,6 +21358,141 @@
           }
         }
       },
+      "AdminSamePersonCheck": {
+        "type": "object",
+        "description": "Whether the registration's account and the account holding the number are one person, with\neverything the comparison rests on, in full.",
+        "required": [
+          "student_number",
+          "study_registry_unavailable",
+          "this_account",
+          "other_account_has_completion"
+        ],
+        "properties": {
+          "confidence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SamePersonConfidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminStudentNumberHolder",
+                "description": "`None` when no account holds the number."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "other_account_has_completion": {
+            "type": "boolean",
+            "description": "The other account has its own completion of the course: the instruction emails are\nrefused, and the case is for a human."
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SamePersonReason",
+                "description": "Set when another account holds the number."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sisu_person": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminSisuPerson",
+                "description": "`None` when Sisu knows no one by the number."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "student_number": {
+            "type": "string"
+          },
+          "study_registry_unavailable": {
+            "type": "boolean",
+            "description": "The study registry gave no usable answer, so `sisu_person` says nothing."
+          },
+          "this_account": {
+            "$ref": "#/components/schemas/AdminLookIntoAccount"
+          }
+        }
+      },
+      "AdminSamePersonCheckPayload": {
+        "type": "object",
+        "required": ["student_number"],
+        "properties": {
+          "student_number": {
+            "$ref": "#/components/schemas/AdminStudentNumberChoice"
+          }
+        }
+      },
+      "AdminSisuPerson": {
+        "type": "object",
+        "description": "The Sisu person a student number belongs to.",
+        "required": ["sisu_person_id", "is_on_enrollment_list"],
+        "properties": {
+          "first_names": {
+            "type": ["string", "null"]
+          },
+          "is_on_enrollment_list": {
+            "type": "boolean"
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "primary_email": {
+            "type": ["string", "null"],
+            "description": "Only for someone on the code's enrollment list: a lookup by number gives no addresses."
+          },
+          "secondary_email": {
+            "type": ["string", "null"]
+          },
+          "sisu_person_id": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminStudentNumberChoice": {
+        "type": "object",
+        "description": "A student number to check, and how the admin came by it.",
+        "required": ["student_number", "is_typed"],
+        "properties": {
+          "is_typed": {
+            "type": "boolean",
+            "description": "Typed by the admin rather than picked from the enrollment list or an account's link: never\nproof that the accounts are one person."
+          },
+          "student_number": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminStudentNumberHolder": {
+        "type": "object",
+        "description": "The account a student number is linked to.",
+        "required": ["account", "linked_at", "verified_via"],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AdminLookIntoAccount"
+          },
+          "linked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "verified_via": {
+            "$ref": "#/components/schemas/StudentNumberVerificationMethod"
+          }
+        }
+      },
       "AdminSuotarApiCall": {
         "type": "object",
         "required": ["id", "endpoint", "started_at", "succeeded", "worker_name"],
@@ -20233,13 +21529,14 @@
       },
       "AdminTransitionCreditRegistrationPayload": {
         "type": "object",
-        "required": ["action", "reason"],
+        "required": ["action"],
         "properties": {
           "action": {
             "$ref": "#/components/schemas/AdminCreditRegistrationAction"
           },
           "reason": {
-            "type": "string"
+            "type": "string",
+            "description": "Required for every action but the verdicts and withdrawing one."
           }
         }
       },
@@ -24029,7 +25326,8 @@
           "next_attempt_at",
           "attempt_number",
           "superseded",
-          "can_request_enrolment_recheck"
+          "can_request_enrolment_recheck",
+          "is_handled_another_way"
         ],
         "properties": {
           "attempt_number": {
@@ -24073,6 +25371,17 @@
           "enrolment_realisation_name": {
             "type": ["string", "null"]
           },
+          "enrolment_verdict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TeacherEnrolmentVerdict",
+                "description": "Support checked Sisu by hand after the student's \"Yes, I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "error_code": {
             "oneOf": [
               {
@@ -24092,6 +25401,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_handled_another_way": {
+            "type": "boolean",
+            "description": "Canceled by support because the credits are handled another way."
           },
           "last_name": {
             "type": ["string", "null"]
@@ -26315,7 +27628,12 @@
           "add_note",
           "configure_external_credit_target",
           "pause_external_credit_target",
-          "resume_external_credit_target"
+          "resume_external_credit_target",
+          "mark_not_enrolled",
+          "mark_wrong_course",
+          "withdraw_enrolment_verdict",
+          "cancel_handled_another_way",
+          "send_old_account_instructions"
         ]
       },
       "CreditRegistrationAdminActionRecord": {
@@ -28198,6 +29516,67 @@
           }
         }
       },
+      "CreditRegistrationVerdict": {
+        "type": "object",
+        "required": ["id", "credit_registration_id", "kind", "created_at", "recorded_by_user_id"],
+        "properties": {
+          "cleared_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the student pressed again."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the admin checked; the date the student is told."
+          },
+          "credit_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email_delivery_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditRegistrationVerdictKind"
+          },
+          "message": {
+            "type": ["string", "null"],
+            "description": "To the student, exactly as written."
+          },
+          "recorded_by_first_name": {
+            "type": ["string", "null"]
+          },
+          "recorded_by_last_name": {
+            "type": ["string", "null"]
+          },
+          "recorded_by_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "withdrawn_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "withdrawn_by_user_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "wrong_course": {
+            "type": ["string", "null"],
+            "description": "On `wrong_course` only: the course the student enrolled on, as the admin wrote it."
+          }
+        }
+      },
+      "CreditRegistrationVerdictKind": {
+        "type": "string",
+        "enum": ["not_enrolled", "wrong_course", "handled_another_way"]
+      },
       "CronJobInfo": {
         "type": "object",
         "required": ["name", "schedule"],
@@ -28860,6 +30239,11 @@
           }
         }
       },
+      "EarlierEntrySource": {
+        "type": "string",
+        "description": "Which free text written before to offer again.",
+        "enum": ["verdict_messages", "wrong_courses"]
+      },
       "EditCourseAudience": {
         "type": "object",
         "required": ["id", "course_id", "audience"],
@@ -28982,6 +30366,99 @@
           }
         }
       },
+      "EmailRevelation": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["course_name"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["old_address_in_full"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["masked", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["old_address_masked"]
+              },
+              "masked": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["new_address_in_full"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["masked", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["new_address_masked"]
+              },
+              "masked": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["student_number"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The admin's message, if one was written.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["team_message"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The course the student enrolled on, as the admin wrote it.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["wrong_course"]
+              }
+            }
+          }
+        ],
+        "description": "Something an email tells its reader, for the recipients table."
+      },
       "EmailSendStatus": {
         "type": "string",
         "description": "What we can honestly say about an email we queued.\n\nWe only hand messages to an SMTP relay, so copy rendering this must never say \"delivered\" or\n\"received\".",
@@ -29092,7 +30569,12 @@
           "credit_registration_registered",
           "teacher_newsletter",
           "verify_network",
-          "course_designer_weekly_digest"
+          "course_designer_weekly_digest",
+          "credit_registration_not_enrolled",
+          "credit_registration_wrong_course",
+          "credit_registration_old_account_sisu_address",
+          "credit_registration_old_account_confirmed",
+          "credit_registration_old_account_unconfirmed"
         ]
       },
       "EmailVerificationEmailInfo": {
@@ -33741,7 +35223,9 @@
           "superseded",
           "can_request_enrolment_recheck",
           "enrolment_found",
-          "is_processing_in_sisu"
+          "is_processing_in_sisu",
+          "is_handled_another_way",
+          "is_student_number_on_other_account"
         ],
         "properties": {
           "attempt_number": {
@@ -33798,6 +35282,17 @@
           "enrolment_realisation_name": {
             "type": ["string", "null"]
           },
+          "enrolment_verdict": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MyEnrolmentVerdict",
+                "description": "Our team checked Sisu by hand after the student's \"Yes, I have enrolled\" and found no\nenrollment, or one on the wrong course. Gone once the student presses again or the\nenrollment is found."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "error_code": {
             "oneOf": [
               {
@@ -33824,9 +35319,17 @@
             "type": "string",
             "format": "uuid"
           },
+          "is_handled_another_way": {
+            "type": "boolean",
+            "description": "Canceled because the credits for the course are handled another way."
+          },
           "is_processing_in_sisu": {
             "type": "boolean",
             "description": "A `waiting_for_sisu` row Sisu has received but not finished processing into credits."
+          },
+          "is_student_number_on_other_account": {
+            "type": "boolean",
+            "description": "The student's number may be linked to another account of theirs, and they were emailed the\nsteps to free it."
           },
           "linking_email": {
             "oneOf": [
@@ -33961,7 +35464,8 @@
           },
           "enrolment_confirmed_at": {
             "type": ["string", "null"],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "The standing \"Yes, I have enrolled\" press; `None` while our team's verdict answers it."
           },
           "has_finnish_personal_identity_code": {
             "type": ["boolean", "null"]
@@ -34011,6 +35515,28 @@
             "type": "string",
             "format": "uuid",
             "description": "The course module completion or mooc.fi completion the answer is for."
+          }
+        }
+      },
+      "MyEnrolmentVerdict": {
+        "type": "object",
+        "description": "What our team found when checking the student's Sisu enrollment by hand.",
+        "required": ["kind", "checked_at"],
+        "properties": {
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditRegistrationVerdictKind"
+          },
+          "message": {
+            "type": ["string", "null"],
+            "description": "Shown under \"Message from our team\" exactly as written."
+          },
+          "wrong_course": {
+            "type": ["string", "null"],
+            "description": "On `wrong_course`: the course the student enrolled on, as our team wrote it."
           }
         }
       },
@@ -35071,6 +36597,54 @@
           }
         }
       },
+      "OldAccountCase": {
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "credit_registration_id",
+          "user_id",
+          "old_user_id",
+          "course_code",
+          "confidence",
+          "sent_by_user_id"
+        ],
+        "properties": {
+          "confidence": {
+            "$ref": "#/components/schemas/SamePersonConfidence"
+          },
+          "course_code": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the instructions were sent."
+          },
+          "credit_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "old_user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The account the student number is linked to."
+          },
+          "sent_by_user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The waiting account."
+          }
+        }
+      },
       "OldVersionProgress": {
         "type": "object",
         "description": "The user's courses on the old version of the platform. Every course appears once: a tmc.mooc.fi\ncourse that reports to an old mooc.fi course is listed under that mooc.fi course.",
@@ -35964,6 +37538,17 @@
                     }
                   ]
                 },
+                "blocking_problem": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/BlockingProblem",
+                      "description": "The problem the row is grouped under when `attention_standing` is `explained_by_problem`."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "completion_date": {
                   "type": "string",
                   "format": "date-time"
@@ -36046,6 +37631,17 @@
                     }
                   ]
                 },
+                "enrolment_verdict": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CreditRegistrationVerdict",
+                      "description": "The standing not-enrolled or wrong-course verdict."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "error_code": {
                   "oneOf": [
                     {
@@ -36077,6 +37673,17 @@
                 "hand_actions": {
                   "$ref": "#/components/schemas/HandActionAvailability",
                   "description": "What the single-row hand transition would allow: what the row's action controls render from."
+                },
+                "handled_another_way": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CreditRegistrationVerdict",
+                      "description": "Set when an admin canceled the row because the credits come some other way."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "id": {
                   "type": "string",
@@ -36112,6 +37719,17 @@
                   "format": "int32",
                   "description": "How many times Suotar has lost the submission and it was sent again."
                 },
+                "old_account_case": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/OldAccountCase",
+                      "description": "The student's standing old-account case, on any course."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "partially_registered_at": {
                   "type": ["string", "null"],
                   "format": "date-time",
@@ -36139,7 +37757,7 @@
                 "pressed_at": {
                   "type": ["string", "null"],
                   "format": "date-time",
-                  "description": "The student's latest \"I have enrolled\" press for the completion."
+                  "description": "The student's standing \"I have enrolled\" press for the completion; `None` while a verdict\nanswers it."
                 },
                 "registered_at": {
                   "type": ["string", "null"],
@@ -36162,6 +37780,17 @@
                 },
                 "sisu_attainment_id": {
                   "type": ["string", "null"]
+                },
+                "sisu_cause": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/SisuRowCause",
+                      "description": "Why Sisu holds the row partly registered, when it is picked for that."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "sisu_person_id": {
                   "type": ["string", "null"]
@@ -38263,7 +39892,10 @@
           "already_submitted",
           "awaiting_confirmation",
           "already_cancelled",
-          "nothing_to_check"
+          "nothing_to_check",
+          "no_standing_press",
+          "enrolment_found",
+          "no_standing_verdict"
         ]
       },
       "ResubmissionRisk": {
@@ -38857,6 +40489,23 @@
             "format": "uuid"
           }
         }
+      },
+      "SamePersonConfidence": {
+        "type": "string",
+        "description": "How sure it is that two accounts belong to one person, which decides what the instruction\nemails may reveal.",
+        "enum": ["confirmed", "staff_judgment"]
+      },
+      "SamePersonReason": {
+        "type": "string",
+        "description": "Why the two accounts count as one person, or why only an admin's judgment can say so.",
+        "enum": [
+          "primary_sisu_address_is_this_accounts",
+          "secondary_sisu_address_is_this_accounts",
+          "primary_sisu_address_is_other_accounts",
+          "secondary_sisu_address_is_other_accounts",
+          "typed_student_number",
+          "no_address_matches"
+        ]
       },
       "SaveCourseDesignerScheduleRequest": {
         "type": "object",
@@ -40956,6 +42605,27 @@
           "BadAnswer",
           "Other"
         ]
+      },
+      "TeacherEnrolmentVerdict": {
+        "type": "object",
+        "description": "What support found when checking the student's Sisu enrollment by hand.",
+        "required": ["kind", "checked_at"],
+        "properties": {
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CreditRegistrationVerdictKind"
+          },
+          "message": {
+            "type": ["string", "null"],
+            "description": "To the student, as written."
+          },
+          "wrong_course": {
+            "type": ["string", "null"]
+          }
+        }
       },
       "TeacherGradingDecision": {
         "type": "object",

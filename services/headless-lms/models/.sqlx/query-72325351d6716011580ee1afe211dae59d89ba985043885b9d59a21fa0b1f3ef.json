@@ -1,0 +1,81 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT cr.user_id,\n  cr.course_module_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\",\n  COALESCE(c.name, code.name, t.name) AS \"course_name!\",\n  COALESCE(c.language_code, t.language_code) AS \"language_code!\",\n  NULLIF(TRIM(subj.uh_course_code), '') AS course_code,\n  ($2::timestamptz AT TIME ZONE 'Europe/Helsinki')::date AS checked_on\nFROM credit_registrations cr\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN external_credit_target_codes code ON code.id = cr.external_credit_target_code_id\nWHERE cr.id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "moocfi_course_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "external_credit_targets",
+            "name": "moocfi_course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "course_name!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "language_code!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "course_code",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "checked_on",
+        "type_info": "Date",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "72325351d6716011580ee1afe211dae59d89ba985043885b9d59a21fa0b1f3ef"
+}

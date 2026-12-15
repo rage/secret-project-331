@@ -12,6 +12,7 @@ use headless_lms_models::credit_registration_admin_actions::{
     NewCreditRegistrationAdminAction,
 };
 use headless_lms_models::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute;
+use headless_lms_models::credit_registration_old_account_cases;
 use headless_lms_models::credit_registration_phase_state;
 use headless_lms_models::credit_registration_roster_schedules::{
     self, AccountLinkingCodeCounters, RosterSchedule, ScheduleSelection,
@@ -49,15 +50,17 @@ use headless_lms_credit_registration::CreditRegistrationPhase;
 use headless_lms_credit_registration::account_linking::{
     EnroleeListing, ListedEnrolee, ManualActionContext, PersonLookupError, RateCapOverride,
     RegistryPerson, ResendAttempt, is_enrolled_before, list_enrolees,
-    list_unlinked_enrolled_before, list_unlinked_on_course_rosters, look_up_person,
-    resend_linking_mail_for_target,
+    list_unlinked_on_course_rosters, look_up_person, resend_linking_mail_for_target,
 };
 
 use super::dashboard::{CreditRegistrationPhaseStatus, to_phase_status};
 use super::{
     AdminLinkingEmail, AdminManualLinkingEmailSend, attention_rules,
     authorize_credit_registration_admin, build_linking_emails, required_reason,
+    required_student_number,
 };
+use crate::controllers::helpers::non_empty;
+use headless_lms_models::course_modules::course_code_match_key;
 
 const STALE_UNCLAIMED_LIMIT: i64 = 200;
 const STUDY_REGISTRY_CONFLICT_LIMIT: i64 = 200;
@@ -356,6 +359,9 @@ pub struct AccountLinkingStats {
     pub links_in_window_by_method: Vec<VerifiedStudentNumberMethodTotal>,
     /// Accounts with an eligible completion still waiting for a student number.
     pub waiting_for_student_number_count: i64,
+    /// Waiting accounts that were sent the steps for freeing their number from an older account,
+    /// and have not linked it since.
+    pub waiting_on_old_account_count: i64,
     /// Of those, the ones completed since `account_linking_since`, longest waiting first, capped.
     pub waiting_students: Vec<AccountLinkingWaitingStudent>,
     /// `waiting_students` before the cap.
@@ -425,16 +431,27 @@ pub struct AdminResendAccountLinkingEmailResult {
     pub manual_send: Option<AdminManualLinkingEmailSend>,
 }
 
-/// A person on a course's enrolment list whom no account is linked to, whom support can send a
-/// linking email.
+/// A person on a course's enrollment list, whom support can send a linking email unless an account
+/// is linked to them.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct AdminLinkingCandidate {
     /// Echoed back to the resend endpoint to mail them.
     pub student_number: String,
+    /// For the link to the person in Sisu.
+    pub sisu_person_id: String,
     pub first_names: Option<String>,
     pub last_name: Option<String>,
-    /// In full: support has to tell the candidates apart before mailing one of them.
+    /// The address a linking email goes to. In full: support has to tell the candidates apart
+    /// before mailing one of them.
     pub email: Option<String>,
+    pub primary_email: Option<String>,
+    pub secondary_email: Option<String>,
+    /// The account linked to them by Sisu person id or student number; always `None` in
+    /// [`AdminUnlinkedEnrolees`].
+    pub linked_account: Option<AdminLinkedAccount>,
+    /// Enrolled before account linking began, or at no known time, so no linking email went to them
+    /// automatically. Always false while account linking is off.
+    pub enrolled_before_account_linking: bool,
     /// `None` when the study registry gave no enrolment time.
     pub enrolled_at: Option<DateTime<Utc>>,
     /// Linking emails for the course that count toward its cap: replaced ones included, those a
@@ -448,6 +465,18 @@ pub struct AdminLinkingCandidate {
     pub similarities: Vec<LinkingCandidateSimilarity>,
 }
 
+/// An account a student number is linked to.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct AdminLinkedAccount {
+    pub user_id: Uuid,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    /// In full.
+    pub email: Option<String>,
+    /// The registration's own student: their number is linked already.
+    pub is_this_account: bool,
+}
+
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct AdminLinkingCandidates {
     /// The registration's course or mooc.fi target, which mails to a candidate are sent for.
@@ -455,7 +484,8 @@ pub struct AdminLinkingCandidates {
     /// The course's name, or "mooc.fi: " and the target's name.
     pub course_name: String,
     pub course_code: String,
-    pub account_linking_since: DateTime<Utc>,
+    /// `None` while account linking is off.
+    pub account_linking_since: Option<DateTime<Utc>>,
     /// The study registry gave no usable answer, so an empty `candidates` says nothing.
     pub study_registry_unavailable: bool,
     /// Most like the student's account first.
@@ -908,6 +938,8 @@ pub async fn get_account_linking_stats(
         links_total_by_method,
         links_in_window_by_method,
         waiting_for_student_number_count,
+        waiting_on_old_account_count:
+            credit_registration_old_account_cases::count_standing_accounts(&mut conn).await?,
         waiting_students,
         waiting_students_total,
         max_mails_per_person_and_course: MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
@@ -1078,7 +1110,9 @@ pub async fn admin_resend_account_linking_email(
     let source = resolve_linking_mail_source(&mut conn, payload.course_or_target_id).await?;
     ensure_resend_possible(&mut conn, &app_conf, source).await?;
 
-    let student_number = required_student_number(&payload.student_number)?;
+    let student_number = SecretString::from(required_student_number(
+        payload.student_number.expose_secret(),
+    )?);
     let override_reason = if payload.override_rate_caps {
         Some(required_reason(payload.reason.as_deref().unwrap_or(""))?.to_string())
     } else {
@@ -1129,13 +1163,19 @@ pub async fn admin_resend_account_linking_email(
     .await
 }
 
+#[derive(Debug, Deserialize)]
+pub struct LinkingCandidatesQuery {
+    #[serde(default)]
+    guessable: bool,
+}
+
 /**
 GET `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates`
-- Who on the code's enrolment list a student stuck waiting for a student number may be.
+- Who on the code's enrollment list the registration's student may be.
 
-Lists the roster live and keeps the people no account is linked to who enrolled before account
-linking began, whom no linking email went to. Ranked by resemblance to the student's account, which
-is only a hint. Stores nothing beyond the call log row every study registry call writes.
+Lists the roster live: everyone on it, linked or not, each with the account linked to them. Ranked by
+resemblance to the student's account, which is only a hint. Stores nothing beyond the call log row
+every study registry call writes.
 */
 #[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
@@ -1143,69 +1183,62 @@ is only a hint. Stores nothing beyond the call log row every study registry call
     path = "/registrations/{credit_registration_id}/linking-candidates",
     operation_id = "getCreditRegistrationLinkingCandidates",
     tag = "credit-registration-admin",
-    params(("credit_registration_id" = Uuid, Path, description = "Credit registration id")),
+    params(
+        ("credit_registration_id" = Uuid, Path, description = "Credit registration id"),
+        ("guessable" = Option<bool>, Query, description = "Only the people a linking email can still help: not linked, and enrolled before account linking began")
+    ),
     responses(
         (status = 200, description = "The candidates", body = AdminLinkingCandidates),
-        (status = 400, description = "Account linking is off, or the row is not stuck waiting for a student number")
+        (status = 400, description = "The registration has no course code, or a later attempt replaced it"),
+        (status = 404, description = "No such registration")
     )
 )]
 pub async fn get_credit_registration_linking_candidates(
     user: AuthUser,
     pool: web::Data<PgPool>,
     credit_registration_id: web::Path<Uuid>,
+    query: web::Query<LinkingCandidatesQuery>,
     app_conf: web::Data<ApplicationConfiguration>,
     suotar_client: web::Data<headless_lms_utils::services::suotar::SuotarClient>,
 ) -> ControllerResult<web::Json<AdminLinkingCandidates>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
-
-    let Some(since) = app_conf.suotar_configuration.account_linking_since else {
-        return Err(controller_err!(
-            BadRequest,
-            "Account linking is switched off.".to_string()
-        ));
-    };
-    let rules = attention_rules(&mut conn, &app_conf).await?;
-    let row = credit_registrations::get_attention_items(
-        &mut conn,
-        &rules,
-        Some(&[*credit_registration_id]),
-    )
-    .await?
-    .into_iter()
-    .next()
-    .filter(|row| row.reasons.contains(&AttentionReason::StudentNumberStuck));
-    let Some((row, course_code)) =
-        row.and_then(|row| row.uh_course_code.clone().map(|code| (row, code)))
-    else {
-        return Err(controller_err!(
-            BadRequest,
-            "This registration is not stuck waiting for a student number.".to_string()
-        ));
-    };
+    let since = app_conf.suotar_configuration.account_linking_since;
+    let row = look_into_row(&mut conn, *credit_registration_id).await?;
 
     let ctx = ManualActionContext::new(&pool, &suotar_client, CANDIDATES_CALLER);
     // Released so the Suotar call does not pin a pool connection for its whole timeout.
     drop(conn);
     info!(actor = %user.id, credit_registration_id = %row.id, "Admin listing linking candidates");
-    let people = list_unlinked_enrolled_before(&ctx, &course_code, since).await?;
+    let roster = code_roster(&ctx, &row).await?;
     let mut conn = pool.acquire().await?;
 
-    let study_registry_unavailable = people.is_none();
-    let people = people.unwrap_or_default();
+    let study_registry_unavailable = roster.is_none();
+    let listed = roster.unwrap_or_default();
+    let people: Vec<RosterPerson> = listed
+        .iter()
+        .map(|enrolee| enrolee.person.clone())
+        .collect();
     let history = linking_email_history(&mut conn, &people, row.course_or_target_id).await?;
+    let linked_accounts = linked_accounts(&mut conn, &listed, row.user_id).await?;
 
     let account = AccountIdentity {
         first_name: row.first_name.as_deref(),
         last_name: row.last_name.as_deref(),
         email: row.email.as_deref(),
     };
-    let mut ranked: Vec<(u32, AdminLinkingCandidate)> = people
+    let mut ranked: Vec<(u32, AdminLinkingCandidate)> = listed
         .iter()
-        .map(|person| {
-            let found = similarities(&account, person);
+        .map(|enrolee| {
+            let found = similarities(&account, &enrolee.person);
             let score = similarity_score(&found);
-            (score, to_linking_candidate(person, &history, found))
+            let linked = enrolee
+                .linked_user_id
+                .and_then(|user_id| linked_accounts.get(&user_id).cloned());
+            (
+                score,
+                to_linking_candidate(&enrolee.person, &history, found, linked, since),
+            )
         })
         .collect();
     ranked.sort_by(|(a_score, a), (b_score, b)| b_score.cmp(a_score).then_with(|| by_name(a, b)));
@@ -1213,11 +1246,131 @@ pub async fn get_credit_registration_linking_candidates(
     token.authorized_ok(web::Json(AdminLinkingCandidates {
         course_or_target_id: row.course_or_target_id,
         course_name: row.course_name,
-        course_code,
+        course_code: row.course_code,
         account_linking_since: since,
         study_registry_unavailable,
-        candidates: ranked.into_iter().map(|(_, candidate)| candidate).collect(),
+        candidates: ranked
+            .into_iter()
+            .map(|(_, candidate)| candidate)
+            .filter(|candidate| {
+                !query.guessable
+                    || (candidate.linked_account.is_none()
+                        && candidate.enrolled_before_account_linking)
+            })
+            .collect(),
     }))
+}
+
+/// A live registration someone looks into by hand, with the course code its roster is listed by.
+pub(super) struct LookIntoRow {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub email: Option<String>,
+    pub course_or_target_id: Uuid,
+    pub course_name: String,
+    pub course_code: String,
+    pub source: LinkingMailSource,
+    /// The module or mooc.fi target, which a completion of the other account is matched by too.
+    pub credit_unit_id: Uuid,
+    pub has_student_number: bool,
+}
+
+/// Refuses a replaced attempt and one without a course code.
+pub(super) async fn look_into_row(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<LookIntoRow, ControllerError> {
+    let row = credit_registrations::get_for_look_into(conn, id)
+        .await?
+        .ok_or_else(|| controller_err!(NotFound, "Not found.".to_string()))?;
+    if row.superseded_by_id.is_some() {
+        return Err(controller_err!(
+            BadRequest,
+            "This attempt has been replaced by a later one. Look into the later one.".to_string()
+        ));
+    }
+    let Some(course_code) = non_empty(row.uh_course_code.as_deref())
+        .or(non_empty(row.current_uh_course_code.as_deref()))
+        .map(str::to_owned)
+    else {
+        return Err(controller_err!(
+            BadRequest,
+            "This registration has no course code, so it has no enrollment list.".to_string()
+        ));
+    };
+    let source = match (row.course_id, row.external_credit_target_id) {
+        (Some(course_id), _) => LinkingMailSource::Course(course_id),
+        (None, Some(target_id)) => LinkingMailSource::ExternalCreditTarget(target_id),
+        (None, None) => {
+            return Err(controller_err!(
+                BadRequest,
+                "The registration is on no course.".to_string()
+            ));
+        }
+    };
+    Ok(LookIntoRow {
+        id: row.id,
+        user_id: row.user_id,
+        first_name: row.first_name,
+        last_name: row.last_name,
+        email: row.email,
+        course_or_target_id: row.course_or_target_id,
+        course_name: row.course_name,
+        course_code,
+        source,
+        credit_unit_id: row.course_module_id.unwrap_or(row.course_or_target_id),
+        has_student_number: row.has_verified_student_number,
+    })
+}
+
+/// Everyone on the roster of `row`'s code, with the account linked to each. `None` when the study
+/// registry gave no usable answer.
+pub(super) async fn code_roster(
+    ctx: &ManualActionContext<'_>,
+    row: &LookIntoRow,
+) -> Result<Option<Vec<ListedEnrolee>>, ControllerError> {
+    let code_key = course_code_match_key(&row.course_code);
+    Ok(match list_enrolees(ctx, row.source).await? {
+        EnroleeListing::NoCourseCodes | EnroleeListing::StudyRegistryUnavailable => None,
+        EnroleeListing::Listed(listed) => Some(
+            listed
+                .into_iter()
+                .filter(|enrolee| enrolee.course_codes.contains(&code_key))
+                .collect(),
+        ),
+    })
+}
+
+/// The accounts linked to anyone in `listed`, by user id.
+async fn linked_accounts(
+    conn: &mut PgConnection,
+    listed: &[ListedEnrolee],
+    this_user_id: Uuid,
+) -> Result<HashMap<Uuid, AdminLinkedAccount>, ControllerError> {
+    let user_ids: Vec<Uuid> = listed
+        .iter()
+        .filter_map(|enrolee| enrolee.linked_user_id)
+        .collect();
+    Ok(
+        models::user_details::get_user_details_by_user_ids(conn, &user_ids)
+            .await?
+            .into_iter()
+            .map(|details| {
+                (
+                    details.user_id,
+                    AdminLinkedAccount {
+                        user_id: details.user_id,
+                        first_name: details.first_name,
+                        last_name: details.last_name,
+                        email: Some(details.email),
+                        is_this_account: details.user_id == this_user_id,
+                    },
+                )
+            })
+            .collect(),
+    )
 }
 
 /**
@@ -1314,7 +1467,7 @@ pub async fn get_account_linking_unlinked_enrolees(
     let history = linking_email_history(&mut conn, &people, course_id).await?;
     let mut people: Vec<AdminLinkingCandidate> = people
         .iter()
-        .map(|person| to_linking_candidate(person, &history, Vec::new()))
+        .map(|person| to_linking_candidate(person, &history, Vec::new(), None, None))
         .collect();
     people.sort_by(by_name);
 
@@ -1799,22 +1952,11 @@ fn manual_link_request(
     })
 }
 
-fn required_student_number(raw: &SecretString) -> Result<SecretString, ControllerError> {
-    let student_number = SecretString::from(raw.expose_secret().trim());
-    if student_number.expose_secret().is_empty() {
-        return Err(controller_err!(
-            BadRequest,
-            "Name a student number.".to_string()
-        ));
-    }
-    Ok(student_number)
-}
-
 /// [`required_student_number`] for a number an admin typed to verify a link, which must also pass
 /// [`parse_student_number`]: a typo would otherwise link a stranger's number. Numbers from the
 /// study registry are never held to this, as their format is Sisu's to change.
 fn typed_student_number(raw: &SecretString) -> Result<SecretString, ControllerError> {
-    required_student_number(raw)?;
+    required_student_number(raw.expose_secret())?;
     parse_student_number(raw.expose_secret())
         .map(SecretString::from)
         .map_err(|invalid| controller_err!(BadRequest, invalid.message().to_string()))
@@ -1866,9 +2008,17 @@ fn to_linking_candidate(
     person: &RosterPerson,
     history: &LinkingEmailHistory,
     similarities: Vec<LinkingCandidateSimilarity>,
+    linked_account: Option<AdminLinkedAccount>,
+    account_linking_since: Option<DateTime<Utc>>,
 ) -> AdminLinkingCandidate {
     AdminLinkingCandidate {
         student_number: person.student_number.expose_secret().to_owned(),
+        sisu_person_id: person.person_id.expose_secret().to_owned(),
+        primary_email: expose_option(&person.primary_email).map(str::to_owned),
+        secondary_email: expose_option(&person.secondary_email).map(str::to_owned),
+        linked_account,
+        enrolled_before_account_linking: account_linking_since
+            .is_some_and(|since| is_enrolled_before(person, since)),
         first_names: person
             .first_names
             .as_ref()

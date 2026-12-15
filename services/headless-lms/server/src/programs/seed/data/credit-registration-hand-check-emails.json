@@ -1,0 +1,1928 @@
+[
+  {
+    "template_type": "credit_registration_not_enrolled",
+    "language": "en",
+    "subject": "Your Sisu enrollment for {{COURSE_NAME}} is not complete",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e02a8c31-c9aa-531d-8256-7f6b67f9d909",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2b9101e9-db3f-5061-8d49-7bfe054aa87a",
+        "attributes": {
+          "content": "Your enrollment in Sisu for {{COURSE_NAME}} ({{COURSE_CODE}}) is not complete. A member of our team checked Sisu by hand on {{DATE}} and did not find a completed enrollment for you. We cannot register your credits until the enrollment is complete.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "56713a9b-8422-55eb-97db-198995cdf3df",
+        "attributes": {
+          "content": "The enrollment has several steps, and it is easy to miss one. If you want the credits, do the following:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "6552c448-c8fa-56e7-925e-b7e1eefcb384",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "b4f4e634-448c-5a76-b375-e9f24009db35",
+            "attributes": {
+              "content": "Open your registration."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "4439ffe5-0355-5eb8-a251-431667535a89",
+            "attributes": {
+              "content": "Read the enrollment instructions again and follow each step carefully."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "2a34adf0-d42f-5762-bf7a-64b4378f1ade",
+            "attributes": {
+              "content": "Press “Yes, I have enrolled” again."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "45116d4b-6419-5c43-9a4c-54ad78ac3d85",
+        "attributes": {
+          "content": "After that, we check again automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "33856f95-517f-5513-b032-c3eb6ccedc7f",
+        "attributes": {
+          "citation": "Message from our team"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "1779c8b0-ffa2-5647-be15-16e0959e9e71",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "bf575df6-1272-5996-8a62-5eb28197657b",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "d937e26c-1017-53ea-a8ac-fa79251da35a",
+            "attributes": {
+              "text": "Open your registration",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e9a72d95-4c58-5367-ae02-40006822ea82",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_not_enrolled",
+    "language": "fi",
+    "subject": "Sisu-ilmoittautumisesi kurssille {{COURSE_NAME}} on kesken",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "642ee950-5eb3-55bb-899f-2c53337f08e9",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3b6fe45c-8844-5891-a408-852bf63ebfd5",
+        "attributes": {
+          "content": "Ilmoittautumisesi Sisussa kurssille {{COURSE_NAME}} ({{COURSE_CODE}}) on kesken. Tiimimme tarkisti Sisun käsin {{DATE}}, eikä sieltä löytynyt sinulta valmista ilmoittautumista. Emme voi kirjata opintopisteitäsi ennen kuin ilmoittautuminen on valmis.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "df002a2d-181d-510e-9d18-de84f523287b",
+        "attributes": {
+          "content": "Ilmoittautumisessa on useita vaiheita, ja jokin niistä jää helposti tekemättä. Jos haluat opintopisteet, toimi näin:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "5bbb1add-7c26-5f32-8ec0-bbea597fc2a0",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "79325e09-163a-5a41-a9e4-51478384be43",
+            "attributes": {
+              "content": "Avaa opintopisteiden kirjaussivu."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "070618db-bc49-5df1-af3b-aba0d749586a",
+            "attributes": {
+              "content": "Lue ilmoittautumisohjeet uudelleen ja tee jokainen vaihe huolellisesti."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "b538a2f3-361f-5e16-80dc-e7f298a7e14c",
+            "attributes": {
+              "content": "Paina uudelleen ”Kyllä, olen ilmoittautunut”."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0671533a-cd30-5f70-a203-d99d46a72b90",
+        "attributes": {
+          "content": "Sen jälkeen tarkistamme ilmoittautumisesi automaattisesti uudelleen.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "1e00f035-fc93-537a-b7c2-2d8d3f2c7e00",
+        "attributes": {
+          "citation": "Viesti tiimiltämme"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "ad6f84a3-f1a4-529d-8810-3e218ba56779",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "e1028d36-3f21-5e2b-9e80-a70b8db417f9",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "28bdb144-f325-5626-a923-60b535f10dce",
+            "attributes": {
+              "text": "Avaa kirjaussivu",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "eb75f389-2756-56d4-a791-4abd90b83dda",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_not_enrolled",
+    "language": "sv",
+    "subject": "Din anmälan i Sisu till {{COURSE_NAME}} är inte klar",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "da6dea2f-c251-5a2a-8071-f5d4ca731816",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "1b04f25e-64d5-5cd9-b093-fcca0b81a468",
+        "attributes": {
+          "content": "Din anmälan i Sisu till {{COURSE_NAME}} ({{COURSE_CODE}}) är inte klar. En person i vårt team kontrollerade Sisu manuellt den {{DATE}} och hittade ingen slutförd anmälan för dig. Vi kan inte registrera dina studiepoäng förrän anmälan är klar.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "09991679-cad5-5ddf-a0a3-a1ab5a1d7025",
+        "attributes": {
+          "content": "Anmälan har flera steg, och det är lätt att missa ett av dem. Om du vill ha studiepoängen, gör så här:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "5edebdfd-29b5-5ffc-89d1-10c4f48e1780",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "a43191ec-ee25-5a4f-a97b-7d3ed36b0cd5",
+            "attributes": {
+              "content": "Öppna registreringssidan."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "991f3eb1-60da-5bf7-aafd-721c1545abc4",
+            "attributes": {
+              "content": "Läs anmälningsanvisningarna igen och följ varje steg noggrant."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "987743d3-8024-549e-aff1-a83b3a0b982d",
+            "attributes": {
+              "content": "Tryck på ”Ja, jag har anmält mig” igen."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d00f11d8-29b3-57ed-98bc-1554408d3431",
+        "attributes": {
+          "content": "Därefter kontrollerar vi din anmälan automatiskt på nytt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "0c8d20aa-7edb-5ac3-93bc-282620779557",
+        "attributes": {
+          "citation": "Meddelande från vårt team"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "23ef3d66-0c75-525c-9135-be97172db9c1",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "e1c4faf7-f50f-5277-9426-4d846d7e8943",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "62bcc204-fa3e-5f47-80e4-f555037d48ff",
+            "attributes": {
+              "text": "Öppna registreringssidan",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b0a7b7d6-3059-57a2-ab2c-00f65bfc0475",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_wrong_course",
+    "language": "en",
+    "subject": "Enroll in the right course in Sisu to get your credits",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3043976a-7663-54b3-852d-1bc77d387b5c",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0f82d68f-bb4c-5ca9-bfcb-68af2378dacb",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} ({{COURSE_CODE}}) yet. A member of our team checked Sisu by hand on {{DATE}} and found that you are enrolled in a different course: {{WRONG_COURSE}}. We can register the credits only if you are enrolled in {{COURSE_CODE}}.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "616a26c1-77ff-58c5-8795-0ea6eff6c32d",
+        "attributes": {
+          "content": "If you want the credits, do the following:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "c3d29f2e-d561-513b-9ee4-79287a2bc165",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "bdf10623-2d31-5a84-b04a-1eb159d7cd8c",
+            "attributes": {
+              "content": "Open your registration with the button below."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "ece877fd-4898-5225-bbcc-6ef98899f41a",
+            "attributes": {
+              "content": "Follow the enrollment instructions there and enroll in {{COURSE_CODE}} in Sisu."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "cfa1f854-3077-5d7a-95c0-81fef71b0547",
+            "attributes": {
+              "content": "Press “Yes, I have enrolled” again."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "eb8d2335-1e88-5bb4-a563-4d555405ce88",
+        "attributes": {
+          "content": "After that, we will check your enrollment again automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "545ddc9e-7650-5d2f-b6c1-27d5ee8e72ac",
+        "attributes": {
+          "citation": "Message from our team"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "9c976787-262f-50ad-9a84-6b003f872951",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "773de245-86f1-5a08-93de-b6468f77d7de",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "1a1c2fc8-19a4-59e0-b623-ad45072a1434",
+            "attributes": {
+              "text": "Open your registration",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "07af92ee-2767-5e49-9f86-3a84308ae695",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_wrong_course",
+    "language": "fi",
+    "subject": "Ilmoittaudu Sisussa oikealle kurssille saadaksesi opintopisteet",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6da088c6-12d3-5f4e-981f-6c4fdde34c7b",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a4ce1271-02bc-5df2-b3b9-ef9abffe656f",
+        "attributes": {
+          "content": "Emme voi vielä kirjata opintopisteitäsi kurssilta {{COURSE_NAME}} ({{COURSE_CODE}}). Tiimimme tarkisti Sisun käsin {{DATE}} ja huomasi, että olet ilmoittautunut eri kurssille: {{WRONG_COURSE}}. Voimme kirjata opintopisteet vain, jos olet ilmoittautunut kurssille {{COURSE_CODE}}.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c7152557-8b7e-55e8-a76b-9a539334da8b",
+        "attributes": {
+          "content": "Jos haluat opintopisteet, toimi näin:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "e5e8b29a-2e35-526d-9918-5acb800f8538",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "d0e89d3b-6163-51bc-a91d-cb90d87a403c",
+            "attributes": {
+              "content": "Avaa opintopisteiden kirjaussivu alla olevasta painikkeesta."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9350122e-5378-52fc-8f19-24ade5c5426f",
+            "attributes": {
+              "content": "Noudata siellä olevia ilmoittautumisohjeita ja ilmoittaudu Sisussa kurssille {{COURSE_CODE}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9b97573c-e912-5601-9dc8-9af506ca6a29",
+            "attributes": {
+              "content": "Paina uudelleen ”Kyllä, olen ilmoittautunut”."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "62de5022-277e-5338-924f-8a401354ad73",
+        "attributes": {
+          "content": "Sen jälkeen tarkistamme ilmoittautumisesi automaattisesti uudelleen.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "087fe4f9-feec-5452-b46c-eaa74b75236b",
+        "attributes": {
+          "citation": "Viesti tiimiltämme"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "47f7150f-5efd-5728-8ab0-a71c4bf59a33",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "ae15965d-35ec-56fd-aa28-5e8d805f1456",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "8439725d-08c5-52da-b65e-e79af53f8e34",
+            "attributes": {
+              "text": "Avaa kirjaussivu",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "133f5312-b98d-5023-bfc4-ccbc4a976d16",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_wrong_course",
+    "language": "sv",
+    "subject": "Anmäl dig till rätt kurs i Sisu för att få dina studiepoäng",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b48e93ce-dd77-553d-a89a-a890fac1ee56",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "52d49db7-4ba7-559c-a184-4d3a581dfe42",
+        "attributes": {
+          "content": "Vi kan ännu inte registrera dina studiepoäng för {{COURSE_NAME}} ({{COURSE_CODE}}). En person i vårt team kontrollerade Sisu manuellt den {{DATE}} och såg att du är anmäld till en annan kurs: {{WRONG_COURSE}}. Vi kan registrera studiepoängen endast om du är anmäld till {{COURSE_CODE}}.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9c9c966e-f404-50b1-a0ac-ff185bf49c3b",
+        "attributes": {
+          "content": "Om du vill ha studiepoängen, gör så här:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "5851ce0a-100d-5e75-b0ee-5676bfb767e8",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "29b2bce2-374a-5b61-b7c5-d4d69c4ce5ac",
+            "attributes": {
+              "content": "Öppna registreringssidan med knappen nedan."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "8d4df7ad-6e47-57e2-b290-06948b5c8bf9",
+            "attributes": {
+              "content": "Följ anmälningsanvisningarna där och anmäl dig till {{COURSE_CODE}} i Sisu."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "3cb1aa99-53ce-5706-b187-4bb42d322ed1",
+            "attributes": {
+              "content": "Tryck på ”Ja, jag har anmält mig” igen."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "30a7d2a6-eee7-5e09-a412-1b23a4a4efd0",
+        "attributes": {
+          "content": "Därefter kontrollerar vi din anmälan automatiskt på nytt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/quote",
+        "isValid": true,
+        "clientId": "40f12966-bfb6-510e-951e-6451f5bd786b",
+        "attributes": {
+          "citation": "Meddelande från vårt team"
+        },
+        "innerBlocks": [
+          {
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": "736728b9-7928-5d6f-912c-63ff994612fe",
+            "attributes": {
+              "content": "{{TEAM_MESSAGE}}",
+              "dropCap": false
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "b7bb88a0-3542-5c57-86fd-3c9f9ce13ada",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "bc6a4961-efc9-5c33-a1e0-c8a2c6d3d92e",
+            "attributes": {
+              "text": "Öppna registreringssidan",
+              "url": "{{STATUS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "fafeaf7e-a787-5255-a1da-aee053b53778",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_sisu_address",
+    "language": "en",
+    "subject": "Your student number is linked to another MOOC.fi account",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "207a4201-a564-5a52-99d0-722364f150cd",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f4b4f059-e5a0-5836-9f92-9940a5d07582",
+        "attributes": {
+          "content": "We are trying to register credits for {{COURSE_NAME}}, completed with the MOOC.fi account {{NEW_ADDRESS}}. If that account is yours, we need your help first. If it is not yours, you do not need to do anything.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "526f7b4e-4e39-5880-b5ed-130c317219a3",
+        "attributes": {
+          "content": "Your University of Helsinki student number is linked to another MOOC.fi account, {{OLD_ADDRESS}}. A student number can be linked to only one account at a time, so we cannot link it to the account that completed the course.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3b80cb66-db33-586c-8b51-3d067ac6a7f7",
+        "attributes": {
+          "content": "If both accounts are yours, do the following:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "b1bc5740-f70f-56c2-b647-69e3c06c2549",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "c5f6c3d3-17b1-5a3f-86ed-9cd0097249fc",
+            "attributes": {
+              "content": "Sign in to MOOC.fi with the account {{OLD_ADDRESS}}. If you are signed in with another account, sign out first."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "5e9712fd-5ff3-5654-ac75-8b811f7991d7",
+            "attributes": {
+              "content": "Open the student number settings and remove the student number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "0b27dc51-3a0d-5d84-95e5-3113ea8bfce5",
+            "attributes": {
+              "content": "Wait for a new email from us. We will send it to this address soon after you remove the number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "0a6aedac-888f-5c27-8094-bc962cc30e4c",
+            "attributes": {
+              "content": "Sign out, sign in with the account {{NEW_ADDRESS}}, and then open the link in that email. This links your student number to that account."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "320ea3e4-9620-570a-958a-dcf0f402d1fd",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "167c3248-15c1-5405-a6ef-7b418f747fa7",
+            "attributes": {
+              "text": "Open the student number settings",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "426b39bd-6b8d-5db2-b282-038fb0e32a64",
+        "attributes": {
+          "content": "After that, we will register the credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a435a5d5-6d9d-5e21-9f87-088c3b35112e",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_sisu_address",
+    "language": "fi",
+    "subject": "Opiskelijanumerosi on liitetty toiseen MOOC.fi-tiliin",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2f20306b-8880-52de-a383-63c14934be77",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "769f0b9e-ef46-53fe-90fe-0e9681ca3ac8",
+        "attributes": {
+          "content": "Yritämme kirjata opintopisteitä kurssilta {{COURSE_NAME}}, jonka suoritti MOOC.fi-tili {{NEW_ADDRESS}}. Jos tili on sinun, tarvitsemme ensin apuasi. Jos tili ei ole sinun, sinun ei tarvitse tehdä mitään.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6d147412-751b-5d4d-b96e-1f501687224d",
+        "attributes": {
+          "content": "Helsingin yliopiston opiskelijanumerosi on liitetty toiseen MOOC.fi-tiliin, {{OLD_ADDRESS}}. Opiskelijanumero voi olla liitettynä vain yhteen tiliin kerrallaan, joten emme voi liittää sitä tiliin, jolla kurssi suoritettiin.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0013c1b8-8a0a-5019-aff2-3abb3130acc8",
+        "attributes": {
+          "content": "Jos molemmat tilit ovat sinun, toimi näin:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "98c395e2-2965-5325-a5ff-1a60adcced8e",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "d1300303-e615-572f-bb3f-c6c718c6d687",
+            "attributes": {
+              "content": "Kirjaudu MOOC.fi:hin tilillä {{OLD_ADDRESS}}. Jos olet kirjautuneena toisella tilillä, kirjaudu ensin ulos."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "cad5b05d-1773-562c-86d9-a1eedaf3d211",
+            "attributes": {
+              "content": "Avaa opiskelijanumeron asetukset ja poista opiskelijanumero."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "a9396f1f-8697-5de1-812a-5a1bac275d94",
+            "attributes": {
+              "content": "Odota uutta sähköpostia meiltä. Lähetämme sen tähän osoitteeseen pian sen jälkeen, kun olet poistanut numeron."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "3b7a1a0b-e5fa-52d7-bf0d-078931a1ee78",
+            "attributes": {
+              "content": "Kirjaudu ulos, kirjaudu sisään tilillä {{NEW_ADDRESS}} ja avaa sitten viestissä oleva linkki. Linkki liittää opiskelijanumerosi kyseiseen tiliin."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "c42e0d58-d610-50cc-9550-b23b464c306d",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "f66aaf86-4340-50e5-9249-32066fee6b89",
+            "attributes": {
+              "text": "Avaa opiskelijanumeron asetukset",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "760e95ac-8bfd-535a-a8a4-b5b4a00baf69",
+        "attributes": {
+          "content": "Sen jälkeen kirjaamme opintopisteet automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "48abee2e-1056-5a5a-a793-4038b11b4716",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_sisu_address",
+    "language": "sv",
+    "subject": "Ditt studentnummer är kopplat till ett annat MOOC.fi-konto",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "223f7003-07a0-5c2e-b1e7-aaeb18a950ae",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ee20b151-e3b5-5a0c-9c34-ee3829247025",
+        "attributes": {
+          "content": "Vi försöker registrera studiepoäng för {{COURSE_NAME}}, som slutfördes med MOOC.fi-kontot {{NEW_ADDRESS}}. Om kontot är ditt behöver vi först din hjälp. Om det inte är ditt behöver du inte göra något.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b4fa1296-1118-5d16-b636-bc97519ee8dd",
+        "attributes": {
+          "content": "Ditt studentnummer vid Helsingfors universitet är kopplat till ett annat MOOC.fi-konto, {{OLD_ADDRESS}}. Ett studentnummer kan vara kopplat till bara ett konto åt gången, så vi kan inte koppla det till kontot som slutförde kursen.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "73c20c1a-b1e3-5b5a-8882-7c51449341dd",
+        "attributes": {
+          "content": "Om båda kontona är dina, gör så här:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "61c01dd8-149a-539f-90c9-97979ac74e26",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "c8816b28-b0b1-5d2b-a5a4-807cb874d4a4",
+            "attributes": {
+              "content": "Logga in på MOOC.fi med kontot {{OLD_ADDRESS}}. Om du är inloggad med ett annat konto, logga ut först."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "0f94a628-d057-59a0-9b41-e1a512333dfb",
+            "attributes": {
+              "content": "Öppna inställningarna för studentnummer och ta bort studentnumret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "60d8c0ea-8e27-5b78-9cf1-ef39b01227dc",
+            "attributes": {
+              "content": "Vänta på ett nytt e-postmeddelande från oss. Vi skickar det till den här adressen strax efter att du har tagit bort numret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "82018c7d-1bf9-5045-a449-b151239dc5ef",
+            "attributes": {
+              "content": "Logga ut, logga in med kontot {{NEW_ADDRESS}} och öppna sedan länken i meddelandet. Länken kopplar ditt studentnummer till det kontot."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "a71727f5-249e-5134-a63d-b1e05dc9d0bc",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "5e04faab-2a6c-5d0a-8d7a-8615c60c7ebb",
+            "attributes": {
+              "text": "Öppna inställningarna för studentnummer",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "4e86d5c4-1460-5324-805a-924c61671ea2",
+        "attributes": {
+          "content": "Därefter registrerar vi studiepoängen automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "bb94ce7d-00a3-50e7-9ee1-9098ababf665",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_confirmed",
+    "language": "en",
+    "subject": "Move your student number to this account to get your credits",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c8042a82-bf42-5da1-94b8-88498540d914",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f499c37d-bc4f-5543-909c-e58ac21ca67f",
+        "attributes": {
+          "content": "You completed {{COURSE_NAME}}, but we cannot register your credits yet. Your University of Helsinki student number is linked to your other MOOC.fi account, {{OLD_ADDRESS}}. A student number can be linked to only one account at a time.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9306f90d-f5e1-541f-95fb-6ed1fae90c21",
+        "attributes": {
+          "content": "To move the student number to the account you completed the course with, do the following:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "96730de6-4180-509c-b4b0-2269c8922165",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "5c0c9a4c-ff77-509f-871a-9f9c6707dbd9",
+            "attributes": {
+              "content": "Sign in to MOOC.fi with the account {{OLD_ADDRESS}}. If you are signed in with another account, sign out first."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9feed808-d71f-5bfe-bbc7-d55e71438046",
+            "attributes": {
+              "content": "Open the student number settings and remove the student number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "430ab385-2414-5d7b-bce5-ae3800f0e9a4",
+            "attributes": {
+              "content": "Wait for a new email from us. We will send it to your email address in Sisu soon after you remove the number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "252d08a6-e128-5846-b4df-7eb0c43a8459",
+            "attributes": {
+              "content": "Sign out, sign in with the account you completed the course with, and then open the link in that email. This links your student number to that account."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "1a124888-c253-5bb6-a163-5e485fc8b6df",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "bbde3def-0f39-53da-a7e3-2a483572aaf8",
+            "attributes": {
+              "text": "Open the student number settings",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3397c639-20b0-5233-859f-2f19d835cf2d",
+        "attributes": {
+          "content": "After that, we will register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "07bb31b1-8a75-51b4-9a62-7c05ee3b04c5",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_confirmed",
+    "language": "fi",
+    "subject": "Siirrä opiskelijanumerosi tähän tiliin saadaksesi opintopisteet",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "64351b6a-9729-5c9c-af46-b31628d8fc4d",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f7f12bad-5aed-5307-8d45-6cc1033b6eed",
+        "attributes": {
+          "content": "Olet suorittanut kurssin {{COURSE_NAME}}, mutta emme voi vielä kirjata opintopisteitäsi. Helsingin yliopiston opiskelijanumerosi on liitetty toiseen MOOC.fi-tiliisi, {{OLD_ADDRESS}}. Opiskelijanumero voi olla liitettynä vain yhteen tiliin kerrallaan.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "41282c71-8d7e-5592-9374-5d649a14844b",
+        "attributes": {
+          "content": "Siirrä opiskelijanumero tiliin, jolla suoritit kurssin, näin:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "dd05770a-81ef-5f6a-9454-93d5a0479512",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9e18029d-98d7-5cf0-b6d5-b8ef140fbf4c",
+            "attributes": {
+              "content": "Kirjaudu MOOC.fi:hin tilillä {{OLD_ADDRESS}}. Jos olet kirjautuneena toisella tilillä, kirjaudu ensin ulos."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "97ff70c9-a44c-54c1-b353-987064e74ca3",
+            "attributes": {
+              "content": "Avaa opiskelijanumeron asetukset ja poista opiskelijanumero."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "256e3c0c-913b-5e02-9add-fee91b2422ef",
+            "attributes": {
+              "content": "Odota uutta sähköpostia meiltä. Lähetämme sen Sisussa olevaan sähköpostiosoitteeseesi pian sen jälkeen, kun olet poistanut numeron."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "31a65e3a-f82d-5c3e-846f-83b6004dbac3",
+            "attributes": {
+              "content": "Kirjaudu ulos, kirjaudu sisään tilillä, jolla suoritit kurssin, ja avaa sitten viestissä oleva linkki. Linkki liittää opiskelijanumerosi kyseiseen tiliin."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "164318ad-b048-53be-8c37-2940ed8d4d6b",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "06cfdca1-eedb-5fba-82e4-834133d6ac33",
+            "attributes": {
+              "text": "Avaa opiskelijanumeron asetukset",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0d713b18-5846-57f1-a507-a3c6ebdbfc26",
+        "attributes": {
+          "content": "Sen jälkeen kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "19d18a3d-5ad4-56dd-9c4a-faeb67c064c0",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_confirmed",
+    "language": "sv",
+    "subject": "Flytta ditt studentnummer till det här kontot för att få dina studiepoäng",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "30d26ab5-e430-5c8e-a094-6d71e4f5ca3d",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "17fdb649-9b5b-5a4c-83f1-23f2e9337ad5",
+        "attributes": {
+          "content": "Du har slutfört {{COURSE_NAME}}, men vi kan ännu inte registrera dina studiepoäng. Ditt studentnummer vid Helsingfors universitet är kopplat till ditt andra MOOC.fi-konto, {{OLD_ADDRESS}}. Ett studentnummer kan vara kopplat till bara ett konto åt gången.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "33bc6aa1-2376-5770-8695-ab14fa05e712",
+        "attributes": {
+          "content": "Så här flyttar du studentnumret till kontot som du slutförde kursen med:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "df158bec-5966-5856-9da3-a6a1d9bb3180",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "e32e7846-9d0a-5d48-ae6a-d3001fba8ece",
+            "attributes": {
+              "content": "Logga in på MOOC.fi med kontot {{OLD_ADDRESS}}. Om du är inloggad med ett annat konto, logga ut först."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "02cb804e-c8e0-5560-a125-de5b09aee071",
+            "attributes": {
+              "content": "Öppna inställningarna för studentnummer och ta bort studentnumret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "1a3ffd12-6a65-5369-bc81-8e40727c0267",
+            "attributes": {
+              "content": "Vänta på ett nytt e-postmeddelande från oss. Vi skickar det till din e-postadress i Sisu strax efter att du har tagit bort numret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "12d6c2cb-a391-52d5-82a4-c35ec34abb5e",
+            "attributes": {
+              "content": "Logga ut, logga in med kontot som du slutförde kursen med och öppna sedan länken i meddelandet. Länken kopplar ditt studentnummer till det kontot."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "d616a7d4-1b91-57c2-9cda-9f7cf89e5f49",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "36327ec4-5add-55c0-9115-2ee999dcf224",
+            "attributes": {
+              "text": "Öppna inställningarna för studentnummer",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9c5f40d1-498c-58ab-b0d5-6c1292ffad91",
+        "attributes": {
+          "content": "Därefter registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ae313453-1998-518f-876e-f0462e8e8ceb",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_unconfirmed",
+    "language": "en",
+    "subject": "Your student number may be linked to another MOOC.fi account",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "399e8409-2bb7-5e8b-a840-22bccfb09be9",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e86910b6-b4e3-5373-a120-f2b6671c8d35",
+        "attributes": {
+          "content": "We cannot register your credits yet. Your University of Helsinki student number may be linked to another MOOC.fi account, {{OLD_ADDRESS}}. We show only part of that address. A student number can be linked to only one account at a time.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f3e6011f-4d34-5b4b-ae15-1509a9b6bfa4",
+        "attributes": {
+          "content": "If that account is yours, do the following:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "47f06afc-0667-5c46-8b6e-d57efd78d54d",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "6ecacf6a-530d-5ecf-a421-1e884c732781",
+            "attributes": {
+              "content": "Sign in to MOOC.fi with that account. If you are signed in with another account, sign out first."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "2e5d1cd4-2563-5fc6-a81b-18edef340f54",
+            "attributes": {
+              "content": "Open the student number settings and remove the student number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "c5edd33c-e007-5531-a529-0db63f8ba734",
+            "attributes": {
+              "content": "Wait for a new email from us. We will send it to your email address in Sisu soon after you remove the number."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "bebe5fed-983b-5b13-97b8-d6bfadde9f5d",
+            "attributes": {
+              "content": "Sign out, sign in with the account that uses this email address, and then open the link in that email. This links your student number to that account."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "9e46bae0-e8eb-5354-b6d1-422e1dafc339",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "8cb23c93-044a-5208-b608-bb8edad3836c",
+            "attributes": {
+              "text": "Open the student number settings",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "67eb6b49-a7dc-5011-9e62-8c6ee48a5ecb",
+        "attributes": {
+          "content": "After that, we will register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6dab2f44-06ab-5c46-87d8-d0b663e607fa",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_unconfirmed",
+    "language": "fi",
+    "subject": "Opiskelijanumerosi voi olla liitetty toiseen MOOC.fi-tiliin",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "35ee3076-6e6f-5486-b4df-0ec7116d6f7a",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "fa4b56b2-4603-526f-a5ac-0ae07efcca65",
+        "attributes": {
+          "content": "Emme voi vielä kirjata opintopisteitäsi. Helsingin yliopiston opiskelijanumerosi voi olla liitetty toiseen MOOC.fi-tiliin, {{OLD_ADDRESS}}. Näytämme osoitteesta vain osan. Opiskelijanumero voi olla liitettynä vain yhteen tiliin kerrallaan.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "daa8d645-0751-58fe-ab35-0948b3a88e6e",
+        "attributes": {
+          "content": "Jos tili on sinun, toimi näin:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "717ff823-f3fc-5eb4-8b70-87ef3f592ee7",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "e0137f62-60a1-5cc1-9614-f54d7a4efa77",
+            "attributes": {
+              "content": "Kirjaudu MOOC.fi:hin sillä tilillä. Jos olet kirjautuneena toisella tilillä, kirjaudu ensin ulos."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "13c927eb-585c-509a-8005-3b4d8954bda0",
+            "attributes": {
+              "content": "Avaa opiskelijanumeron asetukset ja poista opiskelijanumero."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "f96b5f5f-ba04-5ced-87d7-e7b887eb243c",
+            "attributes": {
+              "content": "Odota uutta sähköpostia meiltä. Lähetämme sen Sisussa olevaan sähköpostiosoitteeseesi pian sen jälkeen, kun olet poistanut numeron."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "f29e030c-4243-5456-b99e-7ddf99738ac6",
+            "attributes": {
+              "content": "Kirjaudu ulos, kirjaudu sisään tilillä, joka käyttää tätä sähköpostiosoitetta, ja avaa sitten viestissä oleva linkki. Linkki liittää opiskelijanumerosi kyseiseen tiliin."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "bca329ce-31b1-5e15-a1fb-97cdf6f68e90",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "065debed-7cc7-5745-8bd5-8905ce154e9e",
+            "attributes": {
+              "text": "Avaa opiskelijanumeron asetukset",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9db24004-df95-5abc-923f-676a61106583",
+        "attributes": {
+          "content": "Sen jälkeen kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "4ca89877-1a2a-5397-a024-50cb238f0dcf",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_old_account_unconfirmed",
+    "language": "sv",
+    "subject": "Ditt studentnummer kan vara kopplat till ett annat MOOC.fi-konto",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b3c32a13-dc20-5270-8d93-752461314a43",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "375f178e-b64b-54cf-a685-a894ffff21d2",
+        "attributes": {
+          "content": "Vi kan ännu inte registrera dina studiepoäng. Ditt studentnummer vid Helsingfors universitet kan vara kopplat till ett annat MOOC.fi-konto, {{OLD_ADDRESS}}. Vi visar bara en del av adressen. Ett studentnummer kan vara kopplat till bara ett konto åt gången.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3f0063f1-20fb-5d6c-8e4e-a7f945bcb26a",
+        "attributes": {
+          "content": "Om kontot är ditt, gör så här:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "56defd68-0b14-5e01-a23e-5d52cb987d41",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "c5b2b904-2799-553f-84e5-03a51a8b9201",
+            "attributes": {
+              "content": "Logga in på MOOC.fi med det kontot. Om du är inloggad med ett annat konto, logga ut först."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "b16226ae-e4e6-5534-b99c-2a6bffa60f98",
+            "attributes": {
+              "content": "Öppna inställningarna för studentnummer och ta bort studentnumret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "ea158b61-0e1f-5feb-b2ea-7dbdfebc5ae8",
+            "attributes": {
+              "content": "Vänta på ett nytt e-postmeddelande från oss. Vi skickar det till din e-postadress i Sisu strax efter att du har tagit bort numret."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "e6c36145-4c41-5100-94cc-3b98d0f5325b",
+            "attributes": {
+              "content": "Logga ut, logga in med kontot som använder den här e-postadressen och öppna sedan länken i meddelandet. Länken kopplar ditt studentnummer till det kontot."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "7ff4886d-3bf8-5cea-84b9-7ceb4c9ad053",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "a8095f94-43a5-5b09-9150-98021e2ddc54",
+            "attributes": {
+              "text": "Öppna inställningarna för studentnummer",
+              "url": "{{SETTINGS_LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0e63efb7-fd9d-59b3-8dac-3c5981f41c27",
+        "attributes": {
+          "content": "Därefter registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "08a8e9e8-26ba-57c6-8187-4d315efd75f9",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  }
+]

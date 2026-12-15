@@ -23,27 +23,39 @@ interface SisuLinksProps {
   staffUrl?: string | null | undefined
   /** Sisu's student view. */
   studentUrl?: string | null | undefined
+  /** A realisation's enrolled students in Sisu's staff view. */
+  enrollmentsUrl?: string | null | undefined
   /** The public Studies Service page. */
   studiesServiceUrl?: string | null | undefined
   /** The document's public JSON in Kori. */
   koriUrl?: string | null | undefined
+  /**
+   * What the links are about, such as a person's name or a course code, added to each link's
+   * accessible name where several sets of links share one view.
+   */
+  subject?: string | undefined
 }
 
 /**
- * The links for one Sisu thing in a fixed order (Staff view, Student view, Studies Service, JSON),
- * each opening in a new tab.
+ * The links for one Sisu thing in a fixed order (Staff view, Student view, Enrollments, Studies
+ * Service, JSON), each opening in a new tab.
  */
 const SisuLinks: React.FC<SisuLinksProps> = ({
   staffUrl,
   studentUrl,
+  enrollmentsUrl,
   studiesServiceUrl,
   koriUrl,
+  subject,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const links = [
     staffUrl ? { href: staffUrl, label: t("credit-registration-sisu-link-staff-view") } : null,
     studentUrl
       ? { href: studentUrl, label: t("credit-registration-sisu-link-student-view") }
+      : null,
+    enrollmentsUrl
+      ? { href: enrollmentsUrl, label: t("credit-registration-sisu-link-enrollments") }
       : null,
     studiesServiceUrl
       ? { href: studiesServiceUrl, label: t("credit-registration-sisu-link-studies-service") }
@@ -55,7 +67,19 @@ const SisuLinks: React.FC<SisuLinksProps> = ({
           name: t("credit-registration-sisu-link-json-in-kori"),
         }
       : null,
-  ].filter((link) => link !== null)
+  ]
+    .filter((link) => link !== null)
+    .map((link) => {
+      const name = "name" in link ? link.name : link.label
+      return {
+        ...link,
+        accessibleName: subject
+          ? t("credit-registration-sisu-link-about", { link: name, subject })
+          : "name" in link
+            ? link.name
+            : undefined,
+      }
+    })
   if (links.length === 0) {
     return null
   }
@@ -68,7 +92,7 @@ const SisuLinks: React.FC<SisuLinksProps> = ({
           target={EXTERNAL_TARGET}
           rel={EXTERNAL_REL}
           appearance={LINK_QUIET}
-          aria-label={"name" in link ? link.name : undefined}
+          aria-label={link.accessibleName}
         >
           {link.label}
         </Link>

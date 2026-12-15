@@ -15,7 +15,6 @@ use headless_lms_models::library::credit_registration::account_linking::{
 use headless_lms_models::library::credit_registration::study_registry::RosterPerson;
 use headless_lms_models::verified_student_numbers;
 use headless_lms_models::{external_credit_target_codes, external_credit_targets};
-use headless_lms_utils::prelude::{DateTime, Utc};
 use itertools::Itertools;
 use sqlx::{Connection, PgPool};
 use std::collections::BTreeSet;
@@ -23,9 +22,7 @@ use uuid::Uuid;
 
 use crate::error::CreditRegistrationResult;
 use crate::registry::{CourseCode, InteractiveStudyRegistry, StudentNumber};
-use crate::use_cases::enrolment_discovery::{
-    ListedEnrolee, list_unlinked_enrolled_before, list_with_linked_accounts,
-};
+use crate::use_cases::enrolment_discovery::{ListedEnrolee, list_with_linked_accounts};
 
 /// What one resend attempt came to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -263,24 +260,5 @@ pub(crate) async fn enrolees_of_source<R: InteractiveStudyRegistry>(
     let mut conn = pool.acquire().await?;
     Ok(EnroleeListing::Listed(
         list_with_linked_accounts(&mut conn, &rosters).await?,
-    ))
-}
-
-/// [`crate::account_linking::list_unlinked_enrolled_before`] through `registry`.
-pub(crate) async fn unlinked_enrolled_before<R: InteractiveStudyRegistry>(
-    pool: &PgPool,
-    registry: &R,
-    course_code: &str,
-    since: DateTime<Utc>,
-) -> CreditRegistrationResult<Option<Vec<RosterPerson>>> {
-    let Some(code) = CourseCode::parse(course_code) else {
-        return Ok(Some(Vec::new()));
-    };
-    let Some(people) = registry.fetch_course_roster(&code).await else {
-        return Ok(None);
-    };
-    let mut conn = pool.acquire().await?;
-    Ok(Some(
-        list_unlinked_enrolled_before(&mut conn, &people, since).await?,
     ))
 }

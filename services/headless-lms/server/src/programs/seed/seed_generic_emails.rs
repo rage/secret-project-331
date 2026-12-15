@@ -259,6 +259,7 @@ pub async fn seed_generic_emails(
     seed_network_verification_template(&mut conn).await?;
     seed_account_linking_templates(&mut conn).await?;
     seed_credit_registration_status_templates(&mut conn).await?;
+    seed_credit_registration_hand_check_templates(&mut conn).await?;
     seed_teacher_newsletter_email(&mut conn).await?;
     seed_course_designer_weekly_digest_templates(&mut conn).await?;
 
@@ -784,6 +785,41 @@ async fn seed_credit_registration_status_templates(
         .await?;
     }
 
+    Ok(())
+}
+
+/// The emails support's hand checks send: the enrollment verdicts and the old-account instructions.
+/// The same file is the source of the production insert, so the two cannot drift.
+async fn seed_credit_registration_hand_check_templates(
+    conn: &mut sqlx::PgConnection,
+) -> anyhow::Result<()> {
+    info!("inserting credit registration hand check emails");
+
+    #[derive(serde::Deserialize)]
+    struct SeedTemplate {
+        template_type: EmailTemplateType,
+        language: String,
+        subject: String,
+        content: serde_json::Value,
+    }
+
+    let templates: Vec<SeedTemplate> = serde_json::from_str(include_str!(
+        "data/credit-registration-hand-check-emails.json"
+    ))?;
+    for template in templates {
+        insert_email_template(
+            conn,
+            None,
+            EmailTemplateNew {
+                template_type: template.template_type,
+                language: Some(template.language),
+                content: Some(template.content),
+                subject: Some(template.subject.clone()),
+            },
+            Some(&template.subject),
+        )
+        .await?;
+    }
     Ok(())
 }
 

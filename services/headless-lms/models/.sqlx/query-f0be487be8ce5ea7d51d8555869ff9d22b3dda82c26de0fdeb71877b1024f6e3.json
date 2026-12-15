@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT v.credit_registration_id\nFROM credit_registration_verdicts v\n  JOIN credit_registrations cr ON cr.id = v.credit_registration_id\nWHERE v.credit_registration_id = ANY($1)\n  AND v.kind = 'handled_another_way'\n  AND v.deleted_at IS NULL\n  AND cr.state = 'cancelled'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "credit_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_verdicts",
+            "name": "credit_registration_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f0be487be8ce5ea7d51d8555869ff9d22b3dda82c26de0fdeb71877b1024f6e3"
+}

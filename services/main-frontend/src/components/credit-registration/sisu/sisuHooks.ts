@@ -16,9 +16,10 @@ export const useSisuCatalogChecks = () =>
   useQuery({ ...getSisuCatalogChecksOptions(), staleTime: Infinity })
 
 /** One course code's stored Sisu setup. */
-export const useSisuCodeSetup = (courseCode: string) =>
+export const useSisuCodeSetup = (courseCode: string, isEnabled = true) =>
   useQuery({
     ...getSisuCodeSetupOptions({ path: { course_code: courseCode } }),
+    enabled: isEnabled,
     staleTime: STORED_RESULT_STALE_MS,
   })
 

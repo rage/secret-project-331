@@ -12,6 +12,12 @@ use headless_lms_base::config::{
     ApplicationConfiguration, SuotarConfiguration, bool_env_false_by_default,
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
+use headless_lms_models::library::credit_registration::materialize::{
+    MATERIALIZE_LIMIT, ensure_registration_rows_for_eligible_completions,
+};
+use headless_lms_models::library::credit_registration::preconditions::{
+    PRECONDITIONS_LIMIT, recompute_preconditions,
+};
 use headless_lms_models::{
     PKeyPolicy,
     course_module_completions::{self, NewCourseModuleCompletionSeed},
@@ -23,9 +29,13 @@ use headless_lms_models::{
         CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
     },
     credit_registration_enrolment_check_signals,
+    credit_registration_enrolment_routes::{
+        self, CreditRegistrationEnrolmentRoute, EnrolmentAnswers,
+    },
+    credit_registration_roster_schedules::{self, UnitScope},
     credit_registrations::{
         self, CreditRegistrationErrorCode, CreditRegistrationState, NewCreditRegistration,
-        NewRegistrationSubject, PayloadSnapshot, SubjectId, Transition,
+        NewRegistrationSubject, PayloadSnapshot, RegistrationScope, SubjectId, Transition,
     },
     external_completions::{self, ExternalCompletionFacts},
     external_credit_target_codes::{self, ExternalCreditTargetCodeConfiguration, ExternalGrading},
@@ -277,6 +287,7 @@ pub async fn seed_credit_registration(
     seed_states_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
     seed_retry_course(&mut conn, app_config, org, teacher_user_id, &students).await?;
     seed_sisu_setup_course(&mut conn, app_config, org, teacher_user_id).await?;
+    seed_look_into_courses(&mut conn, app_config, org, teacher_user_id).await?;
 
     info!("inserting credit registration completions");
     for lane in &LANE_COMPLETIONS {
@@ -749,6 +760,164 @@ async fn seed_admin_course(
             .await?;
         }
     }
+    Ok(())
+}
+
+/// One of the look-into courses, and the accounts on it stuck waiting for a student number.
+struct LookIntoCourse {
+    name: &'static str,
+    slug: &'static str,
+    course_id: Uuid,
+    course_code: &'static str,
+    /// The people the course's enrollment list holds in the mock registry.
+    listed_person_count: i32,
+    /// Address, first name and last name of each stuck account.
+    stuck_accounts: &'static [(&'static str, &'static str, &'static str)],
+}
+
+const LOOK_INTO_COURSES: [LookIntoCourse; 3] = [
+    LookIntoCourse {
+        name: "Credit registration look into",
+        slug: LOOK_INTO_COURSE_SLUG,
+        course_id: LOOK_INTO_COURSE_ID,
+        course_code: CRS_LOOK_101,
+        listed_person_count: 1,
+        stuck_accounts: &[
+            (
+                "look-into-not-enrolled@example.com",
+                "Zzyzx",
+                "Lookintonotenrolled",
+            ),
+            ("look-into-old-account@example.com", "Zzyzx", "Lookintoold"),
+        ],
+    },
+    LookIntoCourse {
+        name: "Credit registration look into linking",
+        slug: LOOK_INTO_LINKING_COURSE_SLUG,
+        course_id: LOOK_INTO_LINKING_COURSE_ID,
+        course_code: CRS_LOOK_LINK_101,
+        listed_person_count: 1,
+        stuck_accounts: &[("look-into-linking@example.com", "Zzyzx", "Lookintolinking")],
+    },
+    LookIntoCourse {
+        name: "Credit registration look into bulk",
+        slug: LOOK_INTO_BULK_COURSE_SLUG,
+        course_id: LOOK_INTO_BULK_COURSE_ID,
+        course_code: CRS_LOOK_BULK_101,
+        listed_person_count: 0,
+        stuck_accounts: &[
+            ("look-into-bulk-1@example.com", "Zzyzx", "Lookintobulkone"),
+            ("look-into-bulk-2@example.com", "Zzyzx", "Lookintobulktwo"),
+        ],
+    },
+];
+
+/// Owned by `look-into.spec.ts`: accounts without a student number that pressed "I have enrolled"
+/// two hours ago, on codes whose enrollment list was fetched since, so each row is stuck in Needs
+/// attention. The fetch stamped now keeps the workers from fetching the lists again, and mailing
+/// the people on them, for days.
+async fn seed_look_into_courses(
+    conn: &mut PgConnection,
+    app_config: &ApplicationConfiguration,
+    org: Uuid,
+    teacher_user_id: Uuid,
+) -> Result<()> {
+    for look_into in &LOOK_INTO_COURSES {
+        let cx = SeedContext {
+            teacher: teacher_user_id,
+            org,
+            base_course_ns: look_into.course_id,
+        };
+        let (course, instance, module) = CourseBuilder::new(look_into.name, look_into.slug)
+            .desc("Fixture course for the Look into this dialog and the bulk changes.")
+            .course_id(look_into.course_id)
+            .role(teacher_user_id, UserRole::Teacher)
+            .instance(instance_config(cx.v5(b"instance:look-into")))
+            .module(
+                ModuleBuilder::new()
+                    .order(0)
+                    .ects(5.0)
+                    .uh_course_code(look_into.course_code.to_string())
+                    .credit_registration(credit_registration_config(look_into.course_code)),
+            )
+            .seed(conn, app_config, &cx)
+            .await?;
+
+        for (email, first_name, last_name) in look_into.stuck_accounts {
+            let student =
+                insert_student(conn, cx.v5(email.as_bytes()), email, first_name, last_name).await?;
+            enroll(conn, student.user_id, course.id, instance.id).await?;
+            let completion_id =
+                seed_eligible_completion(conn, &student, module.id, course.id, None).await?;
+            let subject = SubjectId::CourseModuleCompletion(completion_id);
+            credit_registration_enrolment_routes::set_answers(
+                conn,
+                subject,
+                student.user_id,
+                &EnrolmentAnswers {
+                    route: CreditRegistrationEnrolmentRoute::UniversityOfHelsinki,
+                    has_finnish_personal_identity_code: None,
+                    need: None,
+                    identification: None,
+                    need_after_reconsider: None,
+                },
+            )
+            .await?;
+            credit_registration_enrolment_routes::set_enrolment_confirmed(
+                conn,
+                subject,
+                Some(Utc::now() - Duration::hours(2)),
+            )
+            .await?;
+        }
+
+        let scope = RegistrationScope::for_course(course.id);
+        ensure_registration_rows_for_eligible_completions(conn, &scope, MATERIALIZE_LIMIT).await?;
+        recompute_preconditions(conn, &scope, PRECONDITIONS_LIMIT).await?;
+
+        let codes = [look_into.course_code.to_string()];
+        credit_registration_roster_schedules::ensure_rows(
+            conn,
+            UnitScope {
+                course_id: Some(course.id),
+                external_credit_target_id: None,
+            },
+        )
+        .await?;
+        let started_at = credit_registration_roster_schedules::mark_attempted(conn, &codes).await?;
+        credit_registration_roster_schedules::mark_fetched(
+            conn,
+            look_into.course_code,
+            started_at,
+            true,
+            look_into.listed_person_count,
+            0,
+        )
+        .await?;
+    }
+
+    let cx = SeedContext {
+        teacher: teacher_user_id,
+        org,
+        base_course_ns: LOOK_INTO_COURSE_ID,
+    };
+    let older_email = account_email(&LOOK_INTO_OLD_ACCOUNT)?;
+    let older = insert_student(
+        conn,
+        cx.v5(older_email.as_bytes()),
+        older_email,
+        LOOK_INTO_OLD_ACCOUNT.first_names,
+        LOOK_INTO_OLD_ACCOUNT.last_name,
+    )
+    .await?;
+    link_student_number(
+        conn,
+        &cx,
+        &LOOK_INTO_OLD_ACCOUNT,
+        older.user_id,
+        StudentNumberVerificationMethod::EmailedLink,
+    )
+    .await?;
     Ok(())
 }
 

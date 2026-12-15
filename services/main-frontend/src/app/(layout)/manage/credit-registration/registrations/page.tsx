@@ -17,6 +17,12 @@ import {
   useCreditRegistrationCourseStats,
   useCreditRegistrationOverview,
 } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
+import {
+  isPickableVerdict,
+  PICKABLE_VERDICTS,
+  type PickableVerdict,
+  verdictFilterLabel,
+} from "@/components/credit-registration/admin/bulkPicker"
 import { courseFacetOptions } from "@/components/credit-registration/admin/courseFacet"
 import {
   ALL_STATES,
@@ -123,6 +129,7 @@ const NARROWING_PARAMS = [
   PARAM.state,
   PARAM.errorCode,
   PARAM.courseId,
+  PARAM.enrolmentVerdict,
   ...CHIP_PARAMS,
 ]
 
@@ -156,6 +163,7 @@ interface FilterFields {
   search: string
   sort: string
   course_id: string
+  verdict: string
   attention: boolean
   notStarted: boolean
   superseded: boolean
@@ -184,6 +192,7 @@ const FILTER_FIELDS: FilterFieldDescriptor<FilterFields>[] = [
     toParam: (value) => (value === SORT_LAST_ACTIVITY ? undefined : (value as string)),
   },
   selectFilterField(PARAM.courseId, "course_id"),
+  selectFilterField(PARAM.enrolmentVerdict, "verdict"),
   booleanField(PARAM.needsAttention, "attention"),
   booleanField(PARAM.includeNotStarted, "notStarted"),
   booleanField(PARAM.includeSuperseded, "superseded"),
@@ -246,6 +255,7 @@ const RegistrationsPage: React.FC = () => {
       const states = filters.params(PARAM.state) as CreditRegistrationState[]
       const errorCodes = filters.params(PARAM.errorCode) as CreditRegistrationErrorCode[]
       const courseId = filters.param(PARAM.courseId)
+      const verdict = filters.param(PARAM.enrolmentVerdict)
       const courseModuleId = filters.param(PARAM.courseModuleId)
       const userId = filters.param(PARAM.userId)
       const studentNumber = filters.param(PARAM.studentNumber)
@@ -264,6 +274,9 @@ const RegistrationsPage: React.FC = () => {
         ...includeIf(states.length > 0, { state: states }),
         ...includeIf(errorCodes.length > 0, { error_code: errorCodes }),
         ...includeIf(courseId, { course_id: courseId }),
+        ...includeIf(isPickableVerdict(verdict), {
+          enrolment_verdict: [verdict as PickableVerdict],
+        }),
         ...includeIf(courseModuleId, { course_module_id: courseModuleId }),
         ...includeIf(userId, { user_id: userId }),
         ...includeIf(studentNumber, { student_number: studentNumber }),
@@ -429,6 +442,20 @@ const RegistrationsPage: React.FC = () => {
                 ...courseOptions,
               ]}
               searchEnabled
+            />
+          </div>
+          <div className={controlCss}>
+            <Select
+              name="verdict"
+              control={control}
+              label={t("credit-registration-admin-filter-verdict")}
+              options={[
+                { value: NONE, label: t("credit-registration-admin-any-verdict") },
+                ...PICKABLE_VERDICTS.map((one) => ({
+                  value: one,
+                  label: verdictFilterLabel(t, one),
+                })),
+              ]}
             />
           </div>
           <div className={controlCss}>

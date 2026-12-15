@@ -122,7 +122,6 @@ const DAY_SECS = 86_400
 const ARROW_SIZE = 14
 
 const RESEND_ITEM = "resend"
-const SINGLE_SELECTION = "single"
 const LINK_BY_HAND_ITEM = "link-by-hand"
 
 /** The two ways a link is made one by one; the study registry import is reported as a total. */
@@ -1336,7 +1335,7 @@ const RecentLinksSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats })
     <SectionCard title={t("credit-registration-heading-recent-claims")} titleId={headingId}>
       <FilterChipGroup
         label={t("credit-registration-heading-recent-claims")}
-        selectionMode={SINGLE_SELECTION}
+        selectionMode="single"
         value={method}
         onChange={(value) =>
           setMethod(RECENT_LINK_METHODS.find((via) => via === value) ?? RECENT_LINK_METHODS[0])
@@ -1390,6 +1389,13 @@ const AccountLinkingSection: React.FC = () => {
               </div>
             )}
             <WaitingCounts stats={stats} />
+            {stats.waiting_on_old_account_count > 0 && (
+              <p className={noteCss}>
+                {t("credit-registration-admin-waiting-on-old-account", {
+                  count: stats.waiting_on_old_account_count,
+                })}
+              </p>
+            )}
             <PressersSection stats={stats} />
             <LinkingEmailsSection stats={stats} windowDays={windowDays} />
             <CourseCodesSection stats={stats} />

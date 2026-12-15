@@ -44,6 +44,14 @@ pub const RETRY_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0009_4a5e_9e6e_c0de
 /// Owned by `sisu-course-setup.spec.ts`: one module on a sound Sisu code and one on a broken one.
 pub const SISU_SETUP_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0015_4a5e_9e6e_c0de00000015);
 pub const SISU_SETUP_COURSE_SLUG: &str = "credit-registration-sisu-setup";
+/// Owned by `look-into.spec.ts`: rows stuck waiting for a student number, to look into and to mark
+/// not enrolled. A course of its own, because one linking email on a course unsticks every row on it.
+pub const LOOK_INTO_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0016_4a5e_9e6e_c0de00000016);
+/// Owned by `look-into.spec.ts`: the stuck row whose linking email the spec sends.
+pub const LOOK_INTO_LINKING_COURSE_ID: Uuid =
+    Uuid::from_u128(0xc5ed17ea_0017_4a5e_9e6e_c0de00000017);
+/// Owned by `look-into.spec.ts`: the stuck rows its bulk change marks not enrolled.
+pub const LOOK_INTO_BULK_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0018_4a5e_9e6e_c0de00000018);
 
 pub const CRS_101: &str = "CRS-101";
 pub const CRS_B_101: &str = "CRS-B-101";
@@ -62,6 +70,9 @@ pub const STATES_COURSE_CODES: [&str; 6] = [
     "CRS-STATES-106",
 ];
 pub const CRS_RETRY_101: &str = "CRS-RETRY-101";
+pub const CRS_LOOK_101: &str = "CRS-LOOK-101";
+pub const CRS_LOOK_LINK_101: &str = "CRS-LOOK-LINK-101";
+pub const CRS_LOOK_BULK_101: &str = "CRS-LOOK-BULK-101";
 
 pub const CRS_GRADED_101: &str = "CRS-GRADED-101";
 /// One module per import failure, each breaking exactly one thing.
@@ -84,6 +95,9 @@ pub const GRADE_IMPROVEMENT_COURSE_SLUG: &str = "credit-registration-grade-impro
 pub const ADMIN_COURSE_SLUG: &str = "credit-registration-admin";
 pub const STATES_COURSE_SLUG: &str = "credit-registration-states";
 pub const RETRY_COURSE_SLUG: &str = "credit-registration-retry";
+pub const LOOK_INTO_COURSE_SLUG: &str = "credit-registration-look-into";
+pub const LOOK_INTO_LINKING_COURSE_SLUG: &str = "credit-registration-look-into-linking";
+pub const LOOK_INTO_BULK_COURSE_SLUG: &str = "credit-registration-look-into-bulk";
 
 /// The mooc.fi courses whose credits the seeded external credit targets register. Their Suotar
 /// course units are owned by the mooc.fi course slug, since no courses course stands behind them.
@@ -352,6 +366,25 @@ pub const LINK_USED: MockPersonFixture = MockPersonFixture {
     sisu_email: "zzyzx.linkused@helsinki.example.com",
     account_email: None,
 };
+/// On the look-into linking course's enrollment list and linked to no account: the person the
+/// stuck account there is.
+pub const LOOK_INTO_LINKING: MockPersonFixture = MockPersonFixture {
+    student_number: "090010013",
+    first_names: "Zzyzx",
+    last_name: "Lookintolinking",
+    sisu_email: "zzyzx.lookintolinking@helsinki.example.com",
+    account_email: None,
+};
+/// On the look-into course's enrollment list, with the number linked to an older account of the
+/// stuck account's owner.
+pub const LOOK_INTO_OLD_ACCOUNT: MockPersonFixture = MockPersonFixture {
+    student_number: "090010026",
+    first_names: "Zzyzx",
+    last_name: "Lookintoold",
+    sisu_email: "zzyzx.lookintoold@helsinki.example.com",
+    account_email: Some("look-into-old-account-older@example.com"),
+};
+
 /// The world the mock Suotar serves, built from the same fixtures the database rows are.
 ///
 /// Pure and pool-free on purpose: the restore-from-template setup path runs no seed and has the mock
@@ -393,7 +426,11 @@ pub fn mock_suotar_world() -> WorldPush {
     let mut persons: Vec<PersonUpsert> = seeded_students
         .iter()
         .chain(&link_token_people)
-        .chain(&[&MOOCFI_PIPELINE_STUDENT])
+        .chain(&[
+            &MOOCFI_PIPELINE_STUDENT,
+            &LOOK_INTO_LINKING,
+            &LOOK_INTO_OLD_ACCOUNT,
+        ])
         .map(|fixture| person(fixture))
         .collect();
     for fixture in [&ADMIN_STALE, &TEACHER_RESEND_CAPPED] {
@@ -425,6 +462,8 @@ pub fn mock_suotar_world() -> WorldPush {
     );
     enrolments.push(degree(&CREDIT_REGISTRATION_STUDENT_2, CRS_GRADED_101));
     enrolments.push(degree(&MOOCFI_PIPELINE_STUDENT, CRS_MOOCFI_101));
+    enrolments.push(degree(&LOOK_INTO_LINKING, CRS_LOOK_LINK_101));
+    enrolments.push(degree(&LOOK_INTO_OLD_ACCOUNT, CRS_LOOK_101));
 
     let import_outcomes = [
         CourseUnitShape {
@@ -473,6 +512,9 @@ pub fn mock_suotar_world() -> WorldPush {
         }
         .build(&wide),
         CourseUnitShape::new(CRS_RETRY_101, RETRY_COURSE_SLUG, 5.0).build(&wide),
+        CourseUnitShape::new(CRS_LOOK_101, LOOK_INTO_COURSE_SLUG, 5.0).build(&wide),
+        CourseUnitShape::new(CRS_LOOK_LINK_101, LOOK_INTO_LINKING_COURSE_SLUG, 5.0).build(&wide),
+        CourseUnitShape::new(CRS_LOOK_BULK_101, LOOK_INTO_BULK_COURSE_SLUG, 5.0).build(&wide),
         // Every other module is pass/fail, so grade improvement needs a graded one.
         CourseUnitShape {
             grade_scale_id: "sis-0-5",

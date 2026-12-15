@@ -65,6 +65,9 @@ export const showsRegistrationFacts = (registration: MyCreditRegistration | null
  * means no band: once the credits are in the registry its fact sheet names the number, and a row
  * nobody is registering has no number to name.
  *
+ * `on-other-account` is for a number linked to another account of the student's, which has to
+ * be freed before a linking email can work.
+ *
  * `awaiting-email` replaces the enrol step once the student has said they enrolled, or once a mail
  * is queued: either way enrolling is behind them. `contact-support` is for when no mail can come
  * any more: the latest link was used, or it expired with the caps spent.
@@ -79,6 +82,7 @@ export type StudentNumberLinkBand =
   | { kind: "link-expired"; emailMasked: string; sentAt: string }
   | { kind: "send-failed" }
   | { kind: "contact-support" }
+  | { kind: "on-other-account" }
 
 export interface StudentNumberLinkBandOptions {
   isAccountLinkingEnabled: boolean
@@ -104,6 +108,10 @@ export const studentNumberLinkBand = (
     return status === "failed" || status === "registered"
       ? { kind: "linked", studentNumber }
       : { kind: "registering", studentNumber }
+  }
+  // The linking email cannot come while the number is linked elsewhere; the steps went by email.
+  if (registration.is_student_number_on_other_account) {
+    return { kind: "on-other-account" }
   }
   const mail = registration.linking_email
   const usableMail = mail?.link_state === "usable" ? mail : null

@@ -8,10 +8,10 @@ import {
   getAccountLinkingStatsQueryKey,
   getCreditRegistrationAttentionItemsOptions,
   getCreditRegistrationAttentionItemsQueryKey,
-  getCreditRegistrationEarlierReasonsOptions,
   getCreditRegistrationEnrolmentChecksOptions,
   getCreditRegistrationErrorsByCodeOptions,
   getCreditRegistrationForAdminOptions,
+  getCreditRegistrationForAdminQueryKey,
   getCreditRegistrationLinkingCandidatesOptions,
   getCreditRegistrationOverviewOptions,
   getCreditRegistrationOverviewQueryKey,
@@ -24,6 +24,7 @@ import {
   getSuotarHealthOptions,
   listAccountLinkingEmailsOptions,
   listCreditRegistrationAdminActionsOptions,
+  listCreditRegistrationAdminActionsQueryKey,
   listCreditRegistrationPhasesOptions,
   listCreditRegistrationsForAdminOptions,
   listCreditRegistrationsForAdminQueryKey,
@@ -32,7 +33,6 @@ import {
   listVerifiedStudentNumbersForAdminQueryKey,
 } from "@/generated/api/@tanstack/react-query.generated"
 import type {
-  CreditRegistrationAdminAction,
   CreditRegistrationAlertId,
   CreditRegistrationOverview,
   CreditRegistrationStatsByCourse,
@@ -136,13 +136,29 @@ export const useAdminCreditRegistration = (creditRegistrationId: string) => {
 }
 
 /**
+ * The linking-candidates request. `isGuessableOnly` asks for only the people a linking email can
+ * still help: not linked, and enrolled before account linking began.
+ */
+export const linkingCandidatesRequest = (
+  creditRegistrationId: string,
+  isGuessableOnly: boolean,
+) => ({
+  path: { credit_registration_id: creditRegistrationId },
+  ...(isGuessableOnly ? { query: { guessable: true } } : {}),
+})
+
+/**
  * Fetches the code's enrolment list live from Sisu on every open; nothing is cached past the dialog.
  */
-export const useLinkingCandidates = (creditRegistrationId: string, isEnabled: boolean) =>
+export const useLinkingCandidates = (
+  creditRegistrationId: string,
+  isEnabled: boolean,
+  isGuessableOnly = false,
+) =>
   useQuery({
-    ...getCreditRegistrationLinkingCandidatesOptions({
-      path: { credit_registration_id: creditRegistrationId },
-    }),
+    ...getCreditRegistrationLinkingCandidatesOptions(
+      linkingCandidatesRequest(creditRegistrationId, isGuessableOnly),
+    ),
     enabled: isEnabled,
     staleTime: 0,
     gcTime: 0,
@@ -219,17 +235,37 @@ export const useCreditRegistrationAttentionItems = (
     ...polled(ATTENTION_REFETCH_INTERVAL_MS),
   })
 
-/** The reasons given before for one audited action, newest first, to pick from instead of retyping. */
-export const useEarlierReasons = (action: CreditRegistrationAdminAction) =>
-  useQuery(getCreditRegistrationEarlierReasonsOptions({ query: { action } }))
-
-export const useInvalidateAttentionItems = () => {
+/**
+ * Refetches the views an action on registrations changes: Needs attention, the ledger and the
+ * overview, plus one row's details when `registrationId` is given and the action log when
+ * `shouldRefreshActionLog` is set.
+ */
+export const useInvalidateAttentionItems = ({
+  registrationId,
+  shouldRefreshActionLog = false,
+}: { registrationId?: string; shouldRefreshActionLog?: boolean } = {}) => {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationAttentionItemsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
+      ...(registrationId
+        ? [
+            queryClient.invalidateQueries({
+              queryKey: getCreditRegistrationForAdminQueryKey({
+                path: { credit_registration_id: registrationId },
+              }),
+            }),
+          ]
+        : []),
+      ...(shouldRefreshActionLog
+        ? [
+            queryClient.invalidateQueries({
+              queryKey: listCreditRegistrationAdminActionsQueryKey(),
+            }),
+          ]
+        : []),
     ])
 }
 

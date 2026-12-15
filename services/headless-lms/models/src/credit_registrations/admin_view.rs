@@ -311,7 +311,7 @@ SELECT cr.id,
   p.completion_eligible AS "completion_eligible!",
   p.has_verified_student_number AS "has_verified_student_number!",
   p.course_code_allowed AS "course_code_allowed!",
-  route.enrolment_confirmed_at AS "pressed_at?",
+  CASE WHEN sv.id IS NULL THEN route.enrolment_confirmed_at END AS "pressed_at?",
   route.route AS "enrolment_route?: CreditRegistrationEnrolmentRoute",
   sig.last_visited_at AS "last_visited_at?",
   COUNT(*) OVER () AS "total_count!"
@@ -335,6 +335,14 @@ FROM credit_registrations cr
     route.external_completion_id
   ) = cr.subject_id
   AND route.deleted_at IS NULL
+  -- A standing verdict answered the press, which counts again only once the verdict ends.
+  LEFT JOIN LATERAL (
+    SELECT standing.id
+    FROM credit_registration_standing_verdicts standing
+    WHERE standing.credit_registration_id = cr.id
+    ORDER BY standing.created_at DESC
+    LIMIT 1
+  ) sv ON TRUE
   LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(
     sig.course_module_completion_id,
     sig.external_completion_id
@@ -368,7 +376,8 @@ FROM credit_registrations cr
   CROSS JOIN LATERAL (
     SELECT CASE
         WHEN ts.step = ANY($25::credit_registration_timeline_step []) THEN CASE
-          WHEN route.enrolment_confirmed_at IS NOT NULL THEN 'pressed'::credit_registration_engagement
+          WHEN sv.id IS NULL
+          AND route.enrolment_confirmed_at IS NOT NULL THEN 'pressed'::credit_registration_engagement
           WHEN sig.last_visited_at IS NOT NULL THEN 'visited'::credit_registration_engagement
           ELSE 'not_started'::credit_registration_engagement
         END
@@ -545,6 +554,70 @@ pub async fn get_admin_facing(
     admin_facing_page(conn, filters, sort, limit, offset).await
 }
 
+/// The part of one registration the "Look into this" dialog works from.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LookIntoRegistration {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub first_name: Option<String>,
+    pub last_name: Option<String>,
+    pub email: Option<String>,
+    pub course_id: Option<Uuid>,
+    pub external_credit_target_id: Option<Uuid>,
+    pub course_or_target_id: Uuid,
+    /// As [`AdminCreditRegistration::course_name`] gives it.
+    pub course_name: String,
+    pub course_module_id: Option<Uuid>,
+    /// Frozen on the row.
+    pub uh_course_code: Option<String>,
+    /// The completion's code as it stands now.
+    pub current_uh_course_code: Option<String>,
+    pub superseded_by_id: Option<Uuid>,
+    pub has_verified_student_number: bool,
+}
+
+/// [`LookIntoRegistration`] for a live or replaced row; `None` when there is no such row.
+pub async fn get_for_look_into(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> ModelResult<Option<LookIntoRegistration>> {
+    let res = sqlx::query_as!(
+        LookIntoRegistration,
+        r#"
+SELECT cr.id,
+  cr.user_id,
+  ud.first_name AS "first_name?",
+  ud.last_name AS "last_name?",
+  ud.email AS "email?",
+  cr.course_id,
+  cr.external_credit_target_id,
+  COALESCE(cr.course_id, cr.external_credit_target_id) AS "course_or_target_id!",
+  COALESCE(c.name, 'mooc.fi: ' || t.name) AS "course_name!",
+  cr.course_module_id,
+  cr.uh_course_code,
+  s.uh_course_code AS "current_uh_course_code?",
+  cr.superseded_by_id,
+  EXISTS (
+    SELECT 1
+    FROM verified_student_numbers vsn
+    WHERE vsn.user_id = cr.user_id
+      AND vsn.deleted_at IS NULL
+  ) AS "has_verified_student_number!"
+FROM credit_registrations cr
+  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id
+  LEFT JOIN courses c ON c.id = cr.course_id
+  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
+  LEFT JOIN user_details ud ON ud.user_id = cr.user_id
+WHERE cr.id = $1
+  AND cr.deleted_at IS NULL
+        "#,
+        id,
+    )
+    .fetch_optional(conn)
+    .await?;
+    Ok(res)
+}
+
 /// Live rows of one module or mooc.fi code at one step, with one engagement where the step waits
 /// on the student.
 #[derive(Debug, Clone, PartialEq)]
@@ -581,6 +654,13 @@ FROM credit_registrations cr
     route.external_completion_id
   ) = cr.subject_id
   AND route.deleted_at IS NULL
+  LEFT JOIN LATERAL (
+    SELECT standing.id
+    FROM credit_registration_standing_verdicts standing
+    WHERE standing.credit_registration_id = cr.id
+    ORDER BY standing.created_at DESC
+    LIMIT 1
+  ) sv ON TRUE
   LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(
     sig.course_module_completion_id,
     sig.external_completion_id
@@ -613,7 +693,8 @@ FROM credit_registrations cr
   CROSS JOIN LATERAL (
     SELECT CASE
         WHEN ts.step = ANY($7::credit_registration_timeline_step []) THEN CASE
-          WHEN route.enrolment_confirmed_at IS NOT NULL THEN 'pressed'::credit_registration_engagement
+          WHEN sv.id IS NULL
+          AND route.enrolment_confirmed_at IS NOT NULL THEN 'pressed'::credit_registration_engagement
           WHEN sig.last_visited_at IS NOT NULL THEN 'visited'::credit_registration_engagement
           ELSE 'not_started'::credit_registration_engagement
         END
@@ -723,7 +804,7 @@ SELECT ucs.created_at AS "course_started_at?",
   sig.last_check_requested_at AS "last_check_requested_at?",
   sig.check_request_source AS "check_request_source?: EnrolmentCheckSource",
   route.route AS "enrolment_route?: CreditRegistrationEnrolmentRoute",
-  route.enrolment_confirmed_at AS "pressed_at?",
+  CASE WHEN sv.id IS NULL THEN route.enrolment_confirmed_at END AS "pressed_at?",
   (
     SELECT o.enrolled_at
     FROM credit_registration_enrolment_check_outcomes o
@@ -764,6 +845,13 @@ FROM credit_registrations cr
     route.external_completion_id
   ) = cr.subject_id
   AND route.deleted_at IS NULL
+  LEFT JOIN LATERAL (
+    SELECT standing.id
+    FROM credit_registration_standing_verdicts standing
+    WHERE standing.credit_registration_id = cr.id
+    ORDER BY standing.created_at DESC
+    LIMIT 1
+  ) sv ON TRUE
 WHERE cr.id = $1
   AND cr.deleted_at IS NULL
         "#,

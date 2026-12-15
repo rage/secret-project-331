@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nUPDATE credit_registration_enrolment_routes\nSET enrolment_confirmed_at = CASE\n    WHEN $2 THEN COALESCE(enrolment_confirmed_at, now())\n    ELSE NULL\n  END\nWHERE COALESCE(course_module_completion_id, external_completion_id) = $1\n  AND deleted_at IS NULL\nRETURNING COALESCE(course_module_completion_id, external_completion_id) AS \"subject_id!\",\n  route AS \"route: _\",\n  has_finnish_personal_identity_code,\n  need AS \"need: _\",\n  identification AS \"identification: _\",\n  need_after_reconsider AS \"need_after_reconsider: _\",\n  enrolment_confirmed_at,\n  certificate_chosen_at\n        ",
+  "query": "\nUPDATE credit_registration_enrolment_routes\nSET enrolment_confirmed_at = now()\nWHERE COALESCE(course_module_completion_id, external_completion_id) = $1\n  AND deleted_at IS NULL\nRETURNING COALESCE(course_module_completion_id, external_completion_id) AS \"subject_id!\",\n  route AS \"route: _\",\n  has_finnish_personal_identity_code,\n  need AS \"need: _\",\n  identification AS \"identification: _\",\n  need_after_reconsider AS \"need_after_reconsider: _\",\n  enrolment_confirmed_at,\n  certificate_chosen_at\n        ",
   "describe": {
     "columns": [
       {
@@ -130,8 +130,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Bool"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -145,5 +144,5 @@
       true
     ]
   },
-  "hash": "44b702e77ad28f5efe1fa44bdeccdb294d194c57bc8891ba246d40d67bfc9073"
+  "hash": "d39f76e8c71a886650d459c23b6ffb729a86062c1b44d39623eeb52117a1ced4"
 }

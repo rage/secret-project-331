@@ -224,6 +224,7 @@ const ExerciseList: React.FC<Props> = ({
                         {
                           id: COLUMN_ID.EXERCISE,
                           header: t("exercise"),
+                          meta: { isRowHeader: true },
                           cell: ({
                             row: {
                               original: { exercise },

@@ -225,6 +225,7 @@ const GradingPage: React.FC = () => {
           {
             id: COLUMN_ID.QUESTION,
             header: t("question"),
+            meta: { isRowHeader: true },
             cell: ({ row: { original: exercise } }) =>
               t("question-n", { n: exercise.order_number + 1 }),
           },

@@ -54,7 +54,7 @@ test.describe("The teacher", () => {
       headless,
       testInfo,
       snapshotName: "language-versions-join-preview",
-      waitForTheseToBeVisibleAndStable: [dialog.getByRole("table", { name: "What moves" })],
+      waitForTheseToBeVisibleAndStable: [dialog.getByRole("grid", { name: "What moves" })],
     })
     await dialog.getByRole("button", { name: "Continue" }).click()
 
@@ -74,7 +74,7 @@ test.describe("The teacher", () => {
       }),
     ).toBeVisible()
     await expect(
-      page.getByRole("table", { name: "Courses" }).getByRole("link", {
+      page.getByRole("grid", { name: "Courses" }).getByRole("link", {
         name: JOIN_SET.englishName,
       }),
     ).toBeVisible()

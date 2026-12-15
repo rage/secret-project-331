@@ -127,6 +127,7 @@ const GradingPage: React.FC = () => {
                     {
                       id: COLUMN_ID.USER_ID,
                       header: t("user-id"),
+                      meta: { isRowHeader: true },
                       cell: ({ row: { original: submission } }) =>
                         submission.exercise_slide_submission.user_id,
                     },

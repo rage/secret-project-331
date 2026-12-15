@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test"
 
 import { respondToConfirmDialog } from "@/utils/dialogs"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
+import { tableCell } from "@/utils/tableRows"
 
 import { answerExercise } from "./peer-reviews/peer_review_utils"
 
@@ -84,9 +85,7 @@ test.describe("Teacher can set threshold for course", () => {
     await teacherPage.reload()
     await teacherPage.getByRole("columnheader", { name: "Student ID" }).waitFor()
     await teacherPage.getByRole("columnheader", { name: "Completion time", exact: true }).waitFor()
-    const targetStudentCell = teacherPage.getByRole("cell", {
-      name: /Student ID: 7ba4beb1-abe8-/,
-    })
+    const targetStudentCell = tableCell(teacherPage, /Student ID: 7ba4beb1-abe8-/)
     const targetStudentRow = teacherPage.locator("tr").filter({ has: targetStudentCell })
     await expect(targetStudentCell).toBeVisible()
     await teacherPage
@@ -115,7 +114,7 @@ test.describe("Teacher can set threshold for course", () => {
       teacherPage
         .getByRole("row")
         .filter({
-          has: teacherPage.getByRole("cell", { name: /Student ID: 7ba4beb1-abe8-/ }),
+          has: tableCell(teacherPage, /Student ID: 7ba4beb1-abe8-/),
         })
         .first(),
     ).toBeVisible()
@@ -135,7 +134,7 @@ test.describe("Teacher can set threshold for course", () => {
 
     // The confirmed cheater now shows up under the "Confirmed cheating" tab
     await teacherPage.getByRole("tab", { name: "Confirmed cheating" }).click()
-    await expect(teacherPage.getByRole("cell", { name: /Student ID:/ }).first()).toBeVisible()
+    await expect(tableCell(teacherPage, /Student ID:/).first()).toBeVisible()
 
     // Ensure Congratulation block is not shown for suspected cheaters after teacher confirms it
     await student3Page.goto(

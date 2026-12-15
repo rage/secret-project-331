@@ -668,7 +668,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use actix_web::{App, http::StatusCode, test, web::Data};
+    use headless_lms_utils::services::sisu::kori::NoSisuCallLog;
 
     use super::*;
     use crate::controllers::configure_controllers;
@@ -697,6 +700,10 @@ mod tests {
             App::new()
                 .app_data(pool)
                 .app_data(Data::new(SuotarClient::mock_for_test()))
+                .app_data(Data::new(KoriClient::new(
+                    &app_conf.base_url,
+                    Arc::new(NoSisuCallLog),
+                )))
                 .app_data(app_conf.clone())
                 .service(
                     web::scope("/api/v0")

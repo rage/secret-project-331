@@ -73,6 +73,7 @@ impl WindowRule {
         }
     }
 
+    /// Whether the counts rise in order, as the ramp and refusal need.
     pub fn is_valid(&self) -> bool {
         self.free < self.full && self.full <= self.refuse_at
     }

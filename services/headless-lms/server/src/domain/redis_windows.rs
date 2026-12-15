@@ -53,6 +53,7 @@ fn now_ms() -> i64 {
     Utc::now().timestamp_millis()
 }
 
+/// `duration` in Redis milliseconds, at least 1: `SET … PX 0` is an error and `PEXPIRE 0` deletes.
 fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis())
         .unwrap_or(i64::MAX)
@@ -79,6 +80,7 @@ fn buckets(window: &Window, bucket: Duration, now_ms: i64) -> Vec<(String, i64)>
         .collect()
 }
 
+/// The key of `window`'s bucket number `index`, counted from the Unix epoch.
 fn bucket_key(window: &Window, index: i64) -> String {
     format!("{}:{}", window.key, index)
 }
@@ -90,6 +92,7 @@ fn bucket_keys(window: &Window, bucket: Duration, now_ms: i64) -> Vec<String> {
         .collect()
 }
 
+/// A Redis reply as `T`, or [`UtilErrorType::Unavailable`] if it has another shape.
 fn parse<T: redis::FromRedisValue>(value: Value) -> UtilResult<T> {
     redis::from_redis_value(value).map_err(|error| {
         UtilError::new(
@@ -346,7 +349,11 @@ pub async fn admit(
     let mut wait_ms: Option<i64> = None;
     for limit in limits {
         let (Some(held), Some(freeing)) = (replies.next(), replies.next()) else {
-            unreachable!("the reply length was checked");
+            return Err(UtilError::new(
+                UtilErrorType::Unavailable,
+                "Unexpected reply from Redis to an admission".to_string(),
+                None,
+            ));
         };
         if parse::<u64>(held)? > limit.max {
             let freed_at = parse::<Vec<(String, f64)>>(freeing)?

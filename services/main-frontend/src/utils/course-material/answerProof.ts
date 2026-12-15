@@ -338,6 +338,7 @@ async function solveInWorkers(
   )
 }
 
+/** This browser's measured solving speed, for estimating waits; a default until it has solved. */
 function readWorkPerSecond(): number {
   try {
     const stored = Number(localStorage.getItem(SPEED_STORAGE_KEY))
@@ -349,6 +350,7 @@ function readWorkPerSecond(): number {
   }
 }
 
+/** Remembers this browser's solving speed across page loads. */
 function storeWorkPerSecond(workPerSecond: number) {
   try {
     localStorage.setItem(SPEED_STORAGE_KEY, String(Math.round(workPerSecond)))

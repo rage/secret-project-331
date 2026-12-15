@@ -30,6 +30,7 @@ const AnswerProofStatusLine: React.FC<AnswerProofStatusLineProps> = ({
   )
 }
 
+/** What to tell the student about the proof of work, or null when there is nothing to say. */
 function statusMessage(
   status: AnswerProofStatus,
   isAnswerWaiting: boolean,

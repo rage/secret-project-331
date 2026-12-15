@@ -138,6 +138,7 @@ pub enum WindowName {
 }
 
 impl WindowName {
+    /// The window's position in [`difficulty::WINDOWS`].
     fn index(self) -> usize {
         match self {
             Self::Minute => 0,
@@ -381,6 +382,7 @@ fn default_policy(slug: &str, declared_cost: f64) -> ServicePolicy {
     }
 }
 
+/// `policy` with each setting `policy_override` names replaced.
 fn apply_override(
     mut policy: ServicePolicy,
     policy_override: &ServicePolicyOverride,
@@ -518,6 +520,7 @@ impl AnswerProofs {
         Conditions::Counted(loads)
     }
 
+    /// [`difficulty::requirement`] with this host's base work and kill switch.
     fn requirement(&self, conditions: &Conditions, is_exam: bool) -> Result<Requirement, Refusal> {
         difficulty::requirement(
             self.base_work(),
@@ -834,6 +837,7 @@ impl AnswerProofs {
         Ok(Some(opened))
     }
 
+    /// The challenge `payload` solves, if the solution is right and the host signed the challenge.
     fn decode(&self, payload: &str) -> Result<OpenedProof, ProofRefusal> {
         let (challenge, solution) =
             proof_of_work::decode_and_verify(payload, self.secret.expose_secret())
@@ -880,6 +884,7 @@ impl AnswerProofs {
         }
     }
 
+    /// Applies `limit` in this process alone, for when Redis cannot be reached.
     fn enforce_in_process(&self, limit: &HardLimit, user_id: Uuid) -> Result<(), ControllerError> {
         self.fallback_limiters(limit)
             .check_key(user_id.to_string())
@@ -888,6 +893,7 @@ impl AnswerProofs {
             })
     }
 
+    /// The per-process limiters for `limit`, created on first use.
     fn fallback_limiters(&self, limit: &HardLimit) -> Arc<EndpointLimiters> {
         let mut limiters = self
             .fallback_limits
@@ -922,6 +928,7 @@ fn fallback_config(limit: &HardLimit) -> RateLimitConfig {
     config
 }
 
+/// `limit`'s windows as the user's Redis limits.
 fn hard_limit_windows(limit: &HardLimit, user_id: Uuid) -> Vec<Limit> {
     limit
         .windows
@@ -986,6 +993,7 @@ impl ProofGate {
         Ok(proof)
     }
 
+    /// Applies the route's [`HardLimit`], if it has one.
     async fn enforce_limit(&self, user_id: Uuid) -> Result<(), ControllerError> {
         match self.limit {
             Some(limit) => self.proofs.enforce_limit(limit, user_id).await,
@@ -1172,6 +1180,7 @@ impl VerifiedProof {
             })
     }
 
+    /// Whether the spent challenge was a free one, granted after a server-side failure.
     fn is_free(&self) -> bool {
         self.opened
             .as_ref()
@@ -1204,6 +1213,8 @@ impl VerifiedProof {
         }
     }
 
+    /// Counts the answer in Redis and releases its challenge's slot; `grants_free_answer` makes the
+    /// user's next challenge for the exercise free. Best effort.
     async fn record(&self, grants_free_answer: bool) {
         let member = self.member();
         let windows = counted_windows(

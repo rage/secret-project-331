@@ -315,8 +315,7 @@ impl Cache {
         pipeline: &redis::Pipeline,
         timeout: Duration,
     ) -> UtilResult<T> {
-        let unavailable =
-            |message: String| UtilError::new(UtilErrorType::Unavailable, message, None);
+        let unavailable = |message: String| util_err!(Unavailable, message);
         let Some(mut connection) = self
             .connection_manager
             .get()
@@ -327,10 +326,10 @@ impl Cache {
         };
         match tokio::time::timeout(timeout, pipeline.query_async(&mut connection)).await {
             Ok(Ok(value)) => Ok(value),
-            Ok(Err(e)) => Err(UtilError::new(
-                UtilErrorType::Unavailable,
+            Ok(Err(e)) => Err(util_err!(
+                Unavailable,
                 format!("Redis pipeline failed: {e}"),
-                Some(e.into()),
+                e
             )),
             Err(_) => Err(unavailable(format!(
                 "Redis pipeline timed out after {timeout:?}"

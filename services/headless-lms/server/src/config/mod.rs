@@ -209,6 +209,7 @@ fn answer_proof_settings_from_env() -> anyhow::Result<AnswerProofSettings> {
     })
 }
 
+/// `ANSWER_PROOF_SERVICE_OVERRIDES`, refused whole if any override is invalid.
 fn parse_service_overrides(value: &str) -> anyhow::Result<HashMap<String, ServicePolicyOverride>> {
     let overrides = serde_json::from_str::<HashMap<String, ServicePolicyOverride>>(value).context(
         "ANSWER_PROOF_SERVICE_OVERRIDES must be a JSON object of overrides by service slug",

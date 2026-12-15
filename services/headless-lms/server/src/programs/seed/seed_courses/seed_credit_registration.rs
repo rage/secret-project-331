@@ -1215,6 +1215,15 @@ async fn seed_import_outcomes_course(
     for module in course_modules::get_by_course_id(conn, course.id).await? {
         seed_eligible_completion(conn, student, module.id, course.id, None).await?;
     }
+    // These enrolment checks are due at once, so without the hold the live worker imports the
+    // refused course code before suotar-import-outcomes has its configuration check stamp it.
+    credit_registrations::testing::set_test_exclusive_hold_for_testing(
+        conn,
+        student.user_id,
+        Some(course.id),
+        Utc::now() + Duration::hours(1),
+    )
+    .await?;
     Ok(())
 }
 

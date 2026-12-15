@@ -13,6 +13,7 @@ import {
   myRegistrationOnCourse,
   seededStudentStorageState,
   STUDENT_8,
+  SUOTAR_B_COURSE_ID,
   SUOTAR_B_COURSE_SLUG,
   SUOTAR_COURSE_ID,
   SUOTAR_COURSE_SLUG,
@@ -77,6 +78,9 @@ test.describe("An import the study registry never answered", () => {
     adminApi,
   }) => {
     const scope = { userEmail: TIMEOUT_EMAIL, courseSlug: SUOTAR_COURSE_SLUG }
+    // The live worker would otherwise import the row itself once its check is due, leaving this
+    // spec's import tick nothing to claim.
+    await setTestExclusiveHold(page.request, TIMEOUT_EMAIL, 60, SUOTAR_COURSE_ID)
 
     // The scenario arms the timeout after the mock has already written the submission: the study
     // registry holds the attainment and we have no answer saying so.
@@ -180,6 +184,7 @@ test.describe("An import whose answer left the item out", () => {
     adminApi,
   }) => {
     const scope = { userEmail: UNANSWERED_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, UNANSWERED_EMAIL, 60, SUOTAR_B_COURSE_ID)
 
     // The mock writes the submission and then drops the item from the response.
     await applyMockSuotarScenario(page.request, "import-unanswered", {
@@ -262,21 +267,22 @@ test.describe("A student whose modules are each broken in their own way", () => 
     await runConfigValidationTick(page.request, { courseSlug: IMPORT_OUTCOMES_COURSE_SLUG })
     await runPhasesUpToSubmission(page.request, scope)
 
-    const failed = await pollUntil(
-      async () => {
-        const rows = (await myCreditRegistrations(page.request)).filter(
-          (row) => row.course_slug === IMPORT_OUTCOMES_COURSE_SLUG && row.error_code !== null,
-        )
-        return rows.length === 3 ? rows : null
-      },
-      { description: "three import-outcome modules to carry an error code" },
-    )
-
-    expect(failed.map((row) => row.error_code).toSorted()).toStrictEqual([
-      "invalid_credits",
-      "no_grade_scale_mapping",
-      "sisu_validation_failed",
-    ])
+    // One module per error code, plus the one whose refused course code holds it back with none.
+    await expect
+      .poll(
+        async () =>
+          (await myCreditRegistrations(page.request))
+            .filter((row) => row.course_slug === IMPORT_OUTCOMES_COURSE_SLUG)
+            .map((row) => row.error_code ?? "none")
+            .toSorted(),
+        { timeout: 15000 },
+      )
+      .toStrictEqual([
+        "invalid_credits",
+        "no_grade_scale_mapping",
+        "none",
+        "sisu_validation_failed",
+      ])
 
     await test.step("A course code Suotar refuses waits rather than failing", async () => {
       const waiting = (await myCreditRegistrations(page.request)).filter(

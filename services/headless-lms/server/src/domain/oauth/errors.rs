@@ -6,7 +6,7 @@ use actix_web::{HttpResponse, HttpResponseBuilder, error, http::header::ContentT
 use backtrace::Backtrace;
 use derive_more::Display;
 use dpop_verifier::DpopError;
-use headless_lms_models::ModelError;
+use headless_lms_models::{ModelError, ModelErrorType, errors::MessageKey};
 use headless_lms_utils::http::escape_auth_param;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -53,6 +53,15 @@ impl OAuthError {
             data.issuer = Some(issuer);
         }
         self
+    }
+
+    fn error_type_and_message_key(&self) -> (&'static str, MessageKey) {
+        match self.error_type {
+            OAuthErrorType::InternalServerError => ("internal_error", MessageKey::InternalError),
+            OAuthErrorType::BadRequest => ("validation_error", MessageKey::ValidationError),
+            OAuthErrorType::NotFound => ("not_found", MessageKey::NotFound),
+            OAuthErrorType::OAuthError(_) => ("oauth_error", MessageKey::OauthError),
+        }
     }
 }
 
@@ -442,6 +451,20 @@ impl From<ModelError> for OAuthError {
             };
         let span_trace = err.span_trace().clone();
         match err.error_type() {
+            ModelErrorType::RecordNotFound => Self::new_with_traces(
+                OAuthErrorType::NotFound,
+                err.to_string(),
+                Some(err.into()),
+                backtrace,
+                span_trace,
+            ),
+            ModelErrorType::NotFound => Self::new_with_traces(
+                OAuthErrorType::NotFound,
+                err.to_string(),
+                Some(err.into()),
+                backtrace,
+                span_trace,
+            ),
             _ => Self::new_with_traces(
                 OAuthErrorType::BadRequest,
                 err.to_string(),
@@ -451,6 +474,15 @@ impl From<ModelError> for OAuthError {
             ),
         }
     }
+}
+
+/// Canonical API error envelope returned for controlled application errors.
+#[derive(Debug, Serialize, Deserialize, utoipa::ToSchema)]
+pub struct ApiErrorResponse {
+    #[serde(rename = "type")]
+    pub error_type: String,
+    pub message_key: MessageKey,
+    pub message: String,
 }
 
 impl error::ResponseError for OAuthError {
@@ -527,11 +559,30 @@ impl error::ResponseError for OAuthError {
 
         let status = self.status_code();
 
+        let (error_type, message_key) = self.error_type_and_message_key();
+
+        let error_response = ApiErrorResponse {
+            error_type: error_type.to_string(),
+            message_key,
+            message: self.message.clone(),
+        };
+
         let mut response = HttpResponseBuilder::new(status);
 
         response
             .append_header(ContentType::json())
-            .body(r#"{"type":"internal_error","message_key":"internal_error","message":"Internal server error"}"#.to_string()
-            )
+            .body(serde_json::to_string(&error_response).unwrap_or_else(|e| {
+                error!("Error while serialising error response: {e}");
+                r#"{"type":"internal_error","message_key":"internal_error","message":"Internal server error"}"#.to_string()
+            }))
+    }
+
+    fn status_code(&self) -> StatusCode {
+        match self.error_type {
+            OAuthErrorType::InternalServerError => StatusCode::INTERNAL_SERVER_ERROR,
+            OAuthErrorType::BadRequest => StatusCode::UNPROCESSABLE_ENTITY,
+            OAuthErrorType::NotFound => StatusCode::NOT_FOUND,
+            OAuthErrorType::OAuthError(_) => StatusCode::OK,
+        }
     }
 }

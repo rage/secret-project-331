@@ -26,7 +26,6 @@ import {
   type RowData,
   type RowSelectionState,
   type SortingState,
-  type Updater,
   columnFilteringFeature,
   columnGroupingFeature,
   columnVisibilityFeature,
@@ -73,6 +72,7 @@ import {
 } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import { useControllableState } from "../lib/utils/controllable"
 import { Pagination } from "./Pagination"
 import {
   checkableInputCss,
@@ -203,7 +203,7 @@ export type TableFeatures = typeof features
 /**
  * One column of a `Table`: a TanStack column definition with `TableColumnMeta` as its `meta`.
  * Give every display column an `id`; an accessor column gets one from `accessorKey`. A column
- * sorts only when it sets `enableSorting: true`.
+ * sorts only when it sets `enableSorting: true`, and a display column only under `manualSorting`.
  */
 // oxlint-disable-next-line typescript/no-explicit-any -- one list mixes columns of different value types
 export type TableColumnDef<Row extends RowData> = ColumnDef<TableFeatures, Row, any>
@@ -308,9 +308,11 @@ export interface TableOptions<Row extends RowData> {
    * rows are open.
    */
   expandableRow?: (row: Row) => React.ReactNode
+  /** Rows whose detail is open on first render, e.g. the row a deep link points at. */
+  defaultExpandedRowKeys?: Iterable<React.Key>
   /** Lets a press anywhere on an expandable row, outside its controls, toggle its detail. */
   expandOnRowPress?: boolean
-  /** An icon placed before the first data cell's content, such as a check's outcome. */
+  /** An icon placed before the first data cell's content, such as the row's status. */
   rowStatusIcon?: (row: Row) => React.ReactNode
   /** Adds a leading checkbox column. */
   selection?: TableSelection<Row>
@@ -523,26 +525,6 @@ function withoutTextEntryNavigation<P extends object>(props: P): P {
 
 const INTERACTIVE_SELECTOR =
   'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [role="checkbox"]'
-
-function useControllableState<T>(
-  value: T | undefined,
-  defaultValue: () => T,
-  onChange: ((next: T) => void) | undefined,
-): [T, (updater: Updater<T>) => void] {
-  const [internal, setInternal] = useState(defaultValue)
-  const current = value ?? internal
-  const set = useCallback(
-    (updater: Updater<T>) => {
-      const next = functionalUpdate(updater, current)
-      if (value === undefined) {
-        setInternal(next)
-      }
-      onChange?.(next)
-    },
-    [current, onChange, value],
-  )
-  return [current, set]
-}
 
 function TableCheckbox(props: AriaCheckboxProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -857,6 +839,7 @@ export function Table<Row extends RowData>({
   defaultCollapsedGroupKeys,
   onCollapsedGroupKeysChange,
   expandableRow,
+  defaultExpandedRowKeys,
   expandOnRowPress = false,
   rowStatusIcon,
   selection,
@@ -889,25 +872,28 @@ export function Table<Row extends RowData>({
     [],
   )
 
-  const [sorting, setSorting] = useControllableState<SortingState>(
-    sortingProp,
-    () => defaultSorting ?? [],
-    onSortingChange,
-  )
+  const [sorting, setSorting] = useControllableState<SortingState>({
+    value: sortingProp,
+    defaultValue: defaultSorting ?? [],
+    onChange: onSortingChange,
+  })
   const controlledCollapsedGroups = useMemo(
     () => (collapsedGroupKeys === undefined ? undefined : new Set(collapsedGroupKeys)),
     [collapsedGroupKeys],
   )
-  const [collapsedGroups, setCollapsedGroups] = useControllableState<ReadonlySet<string>>(
-    controlledCollapsedGroups,
-    () => new Set(defaultCollapsedGroupKeys ?? []),
-    onCollapsedGroupKeysChange === undefined
-      ? undefined
-      : (next) => onCollapsedGroupKeysChange(new Set(next)),
-  )
+  const [collapsedGroups, setCollapsedGroups] = useControllableState<ReadonlySet<string>>({
+    value: controlledCollapsedGroups,
+    defaultValue: new Set(defaultCollapsedGroupKeys ?? []),
+    onChange:
+      onCollapsedGroupKeysChange === undefined
+        ? undefined
+        : (next) => onCollapsedGroupKeysChange(new Set(next)),
+  })
   // Keyed like the selection, not by row index: the rows under a paged or re-sorted table are not
   // the ones an index pointed at, and an expanded index would open a different row's detail.
-  const [expandedRowIds, setExpandedRowIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [expandedRowIds, setExpandedRowIds] = useState<ReadonlySet<string>>(
+    () => new Set([...(defaultExpandedRowKeys ?? [])].map(String)),
+  )
   const [paginationState, setPaginationState] = useState<PaginationState>(() => ({
     pageIndex: 0,
     pageSize: pagination?.pageSize ?? Number.POSITIVE_INFINITY,
@@ -1157,7 +1143,10 @@ export function Table<Row extends RowData>({
     }
     return (
       <AriaColumn
-        allowsSorting={column.getCanSort()}
+        // TanStack's getCanSort needs an accessor; a caller sorting the rows itself needs none.
+        allowsSorting={
+          column.getCanSort() || (manualSorting && column.columnDef.enableSorting === true)
+        }
         isRowHeader={column.id === rowHeaderColumnId}
         key={column.id}
       >

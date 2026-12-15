@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT id,\n  course_code,\n  check_id AS \"check_id: SisuCatalogCheck\",\n  subject_id,\n  evidence,\n  first_seen_at,\n  last_seen_at,\n  resolved_at,\n  reported_at,\n  reported_by_user_id\nFROM sisu_catalog_findings\nWHERE course_code = $1\n  AND deleted_at IS NULL\nORDER BY first_seen_at DESC\n        ",
+  "query": "\nSELECT id,\n  course_code,\n  check_id AS \"check_id: SisuCatalogCheck\",\n  subject_id,\n  evidence,\n  first_seen_at,\n  last_seen_at,\n  resolved_at\nFROM sisu_catalog_findings\nWHERE course_code = $1\n  AND deleted_at IS NULL\nORDER BY first_seen_at DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -60,7 +60,8 @@
                 "enrolment_ends_early",
                 "realisation_without_teacher",
                 "realisation_shared",
-                "cooperation_network",
+                "course_unit_in_cooperation_network",
+                "realisation_in_cooperation_network",
                 "study_group_required",
                 "unexpected_realisation",
                 "module_credits_outside_assessment_item",
@@ -130,28 +131,6 @@
             "name": "resolved_at"
           }
         }
-      },
-      {
-        "ordinal": 8,
-        "name": "reported_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "sisu_catalog_findings",
-            "name": "reported_at"
-          }
-        }
-      },
-      {
-        "ordinal": 9,
-        "name": "reported_by_user_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "sisu_catalog_findings",
-            "name": "reported_by_user_id"
-          }
-        }
       }
     ],
     "parameters": {
@@ -167,10 +146,8 @@
       false,
       false,
       false,
-      true,
-      true,
       true
     ]
   },
-  "hash": "e6c51f75e0beb8680cf39623121956783a9ada1ce1654880f42606156c4254e5"
+  "hash": "fb18b4b9e64fb2fece77bcebcd52df73f2c72899262f3e97a7a7dd4b2567d8d1"
 }

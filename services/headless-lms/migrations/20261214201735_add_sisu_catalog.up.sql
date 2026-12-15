@@ -34,7 +34,8 @@ INSERT INTO sisu_tracked_realisations (
 SELECT UPPER(TRIM(uh_course_code)),
   selected_enrolment_realisation_id,
   MIN(created_at),
-  MAX(updated_at)
+  -- Not updated_at: 20261125113427 bumped it on rows that had long been done.
+  MAX(created_at)
 FROM credit_registrations
 WHERE selected_enrolment_realisation_id IS NOT NULL
   AND btrim(selected_enrolment_realisation_id) <> ''
@@ -78,7 +79,7 @@ COMMENT ON COLUMN sisu_catalog_codes.group_resolved_at IS 'When the code was las
 COMMENT ON COLUMN sisu_catalog_codes.course_unit_ids IS 'The ids of every version of the course unit group at the latest check.';
 COMMENT ON COLUMN sisu_catalog_codes.checked_at IS 'When the latest check that ended checked or not_in_sisu finished. The findings describe Sisu as of this time.';
 COMMENT ON COLUMN sisu_catalog_codes.last_outcome IS 'How the latest check ended. Null before the first one.';
-COMMENT ON COLUMN sisu_catalog_codes.last_attempted_at IS 'When the latest check began, whatever its outcome.';
+COMMENT ON COLUMN sisu_catalog_codes.last_attempted_at IS 'When the latest check that recorded an outcome began.';
 COMMENT ON COLUMN sisu_catalog_codes.last_error IS 'Why the latest check ended could_not_check. Null otherwise.';
 COMMENT ON COLUMN sisu_catalog_codes.consecutive_failures IS 'Checks in a row that ended could_not_check. Spaces the next attempts out.';
 COMMENT ON COLUMN sisu_catalog_codes.retry_not_before IS 'After a failed check, the code is not attempted again before this.';
@@ -202,13 +203,14 @@ CREATE TYPE sisu_catalog_check AS ENUM (
   'enrolment_ends_early',
   'realisation_without_teacher',
   'realisation_shared',
-  'cooperation_network',
+  'course_unit_in_cooperation_network',
+  'realisation_in_cooperation_network',
   'study_group_required',
   'unexpected_realisation',
   'module_credits_outside_assessment_item',
   'attainment_language_not_allowed'
 );
-COMMENT ON TYPE sisu_catalog_check IS 'One Sisu catalog check; mirrors SisuCatalogCheck in headless-lms, which holds each check''s tier, owner and wording.';
+COMMENT ON TYPE sisu_catalog_check IS 'One Sisu catalog check; mirrors SisuCatalogCheck in headless-lms, which holds each check''s tier, owner, affected students and subject kind.';
 
 CREATE TABLE sisu_catalog_findings (
   id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
@@ -219,12 +221,9 @@ CREATE TABLE sisu_catalog_findings (
   first_seen_at TIMESTAMP WITH TIME ZONE NOT NULL,
   last_seen_at TIMESTAMP WITH TIME ZONE NOT NULL,
   resolved_at TIMESTAMP WITH TIME ZONE,
-  reported_at TIMESTAMP WITH TIME ZONE,
-  reported_by_user_id UUID REFERENCES users(id),
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
   deleted_at TIMESTAMP WITH TIME ZONE,
-  CHECK ((reported_at IS NULL) = (reported_by_user_id IS NULL)),
   CHECK (last_seen_at >= first_seen_at)
 );
 CREATE UNIQUE INDEX sisu_catalog_findings_open ON sisu_catalog_findings (course_code, check_id, subject_id)
@@ -242,18 +241,9 @@ COMMENT ON COLUMN sisu_catalog_findings.evidence IS 'The facts behind the findin
 COMMENT ON COLUMN sisu_catalog_findings.first_seen_at IS 'When a check first found it.';
 COMMENT ON COLUMN sisu_catalog_findings.last_seen_at IS 'When a check last found it.';
 COMMENT ON COLUMN sisu_catalog_findings.resolved_at IS 'When a check first no longer found it. Null while it is open.';
-COMMENT ON COLUMN sisu_catalog_findings.reported_at IS 'When an admin marked it reported to study services. A reported finding no longer counts toward the broken-configuration alert.';
-COMMENT ON COLUMN sisu_catalog_findings.reported_by_user_id IS 'The admin who marked it reported.';
 COMMENT ON COLUMN sisu_catalog_findings.created_at IS 'Timestamp when the record was created.';
 COMMENT ON COLUMN sisu_catalog_findings.updated_at IS 'Timestamp when the record was last updated. The field is updated automatically by the set_timestamp trigger.';
 COMMENT ON COLUMN sisu_catalog_findings.deleted_at IS 'Timestamp when the record was deleted. If null, the record is not deleted.';
-
-ALTER TYPE credit_registration_admin_action_target
-ADD VALUE IF NOT EXISTS 'sisu_catalog_finding';
-ALTER TYPE credit_registration_admin_action
-ADD VALUE IF NOT EXISTS 'mark_sisu_finding_reported';
-ALTER TYPE credit_registration_admin_action
-ADD VALUE IF NOT EXISTS 'clear_sisu_finding_reported';
 
 INSERT INTO credit_registration_phase_state (phase, process_name, expected_interval_secs)
 VALUES ('sisu-catalog', 'suotar-syncer', 600);

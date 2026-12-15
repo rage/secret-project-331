@@ -1,18 +1,13 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT DISTINCT course_code AS \"course_code!\"\nFROM sisu_catalog_findings\nWHERE resolved_at IS NULL\n  AND check_id = ANY($1::sisu_catalog_check [])\n  AND deleted_at IS NULL\nORDER BY course_code\n        ",
+  "query": "\nWITH codes AS (\n  SELECT DISTINCT course_code\n  FROM sisu_catalog_findings\n  WHERE resolved_at IS NULL\n    AND check_id = ANY($1::sisu_catalog_check [])\n    AND deleted_at IS NULL\n)\nSELECT cm.id AS \"id!\"\nFROM course_modules cm\n  JOIN codes ON codes.course_code = UPPER(TRIM(cm.uh_course_code))\nWHERE cm.credit_registration_route = 'platform'\n  AND cm.deleted_at IS NULL\nUNION\nSELECT code.id AS \"id!\"\nFROM external_credit_target_codes code\n  JOIN external_credit_targets t ON t.id = code.external_credit_target_id\n  JOIN codes ON codes.course_code = UPPER(TRIM(code.uh_course_code))\nWHERE t.enabled_at IS NOT NULL\n  AND t.deleted_at IS NULL\n  AND code.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "course_code!",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "sisu_catalog_findings",
-            "name": "course_code"
-          }
-        }
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -53,7 +48,8 @@
                       "enrolment_ends_early",
                       "realisation_without_teacher",
                       "realisation_shared",
-                      "cooperation_network",
+                      "course_unit_in_cooperation_network",
+                      "realisation_in_cooperation_network",
                       "study_group_required",
                       "unexpected_realisation",
                       "module_credits_outside_assessment_item",
@@ -68,8 +64,8 @@
       ]
     },
     "nullable": [
-      false
+      null
     ]
   },
-  "hash": "054020dd82e0830aa91b9da1ec4f635047ed2cb2b3e94d438c56fe1f91cbf839"
+  "hash": "cd99d2d0e9002e54b47ac4ba3ed6db3c30995f2d08a405ad36b4d71aaf4617bb"
 }

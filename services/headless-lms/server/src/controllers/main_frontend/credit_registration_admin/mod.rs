@@ -93,7 +93,7 @@ use secrecy::ExposeSecret;
     sisu_catalog::get_sisu_code_setup,
     sisu_catalog::get_sisu_code_documents,
     sisu_catalog::get_sisu_document,
-    sisu_catalog::admin_set_sisu_finding_reported,
+    sisu_catalog::get_sisu_catalog_checks,
     sisu_catalog::get_sisu_catalog_system
 ), components(schemas(
     // Only a query parameter names it, and utoipa takes schemas from bodies alone.

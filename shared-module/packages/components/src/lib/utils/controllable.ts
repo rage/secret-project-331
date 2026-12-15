@@ -3,9 +3,9 @@ import React, { useEffect } from "react"
 type SetValueAction<T> = T | ((currentValue: T) => T)
 
 interface UseControllableStateOptions<T> {
-  value?: T
+  value?: T | undefined
   defaultValue: T
-  onChange?: (value: T) => void
+  onChange?: ((value: T) => void) | undefined
 }
 
 export function useControllableState<T>({

@@ -23,8 +23,8 @@ export type DialogLabelling =
       /** Heading rendered at the top of the dialog; also names the dialog via `aria-labelledby`. */
       title: React.ReactNode
       /**
-       * A secondary line under the title that says what the dialog holds, e.g. "14 documents, 3
-       * fetched at the last check". Describes the dialog via `aria-describedby`.
+       * A secondary line under the title that says what the dialog holds, e.g. "14 files, 3
+       * changed since the last sync". Describes the dialog via `aria-describedby`.
        */
       description?: React.ReactNode
       "aria-label"?: undefined
@@ -341,7 +341,7 @@ const actionCss = css`
  * preset over assembling `actions` by hand.
  *
  * @example
- * <Dialog open={open} onClose={close} title="Raw Sisu data" description="14 documents" size="wide">
+ * <Dialog open={open} onClose={close} title="Import log" description="14 entries" size="wide">
  *   <DocumentBrowser />
  * </Dialog>
  */

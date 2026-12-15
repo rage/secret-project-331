@@ -73,8 +73,7 @@ pub async fn attention_rules(
         course_module_suotar_configurations::get_module_ids_failing_config_check(conn).await?;
     misconfigured_module_ids
         .extend(external_credit_target_codes::get_ids_failing_config_check(conn).await?);
-    let sisu_setup_problem_codes =
-        sisu_catalog_findings::get_codes_with_open_confirmed(conn).await?;
+    let sisu_setup_problems = sisu_catalog_findings::get_setup_problems_by_code(conn, None).await?;
     Ok(AttentionRules {
         thresholds: StuckThresholds::CURRENT,
         account_linking_since,
@@ -82,7 +81,7 @@ pub async fn attention_rules(
             stopped_phases,
             failing_course_codes,
             misconfigured_module_ids,
-            sisu_setup_problem_codes,
+            sisu_setup_problems,
         },
     })
 }

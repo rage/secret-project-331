@@ -3,20 +3,19 @@
 
 use std::collections::BTreeSet;
 
+use chrono::NaiveDate;
 use headless_lms_models::course_modules::course_code_match_key;
-use headless_lms_models::credit_registration_admin_actions::{
-    self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
-    NewCreditRegistrationAdminAction,
-};
 use headless_lms_models::library::sisu_catalog::checks::{
-    CheckSpec, DegreeMethodSelection, degree_method_selection,
+    CheckSpec, DegreeMethodSelection, RegistrationFacts, SisuCatalogCheck, SisuSubjectKind,
+    bearing_on_registration, degree_method_selection,
 };
-use headless_lms_models::library::sisu_catalog::documents::{CourseUnit, parse};
+use headless_lms_models::library::sisu_catalog::documents::{CourseUnit, Realisation, parse};
 use headless_lms_models::sisu_api_calls::{self, SisuDailyCalls};
 use headless_lms_models::sisu_catalog_codes::{self, SisuCatalogCheckOutcome, SisuCatalogCode};
 use headless_lms_models::sisu_catalog_documents::{self, SisuDocumentKind, StoredSisuDocument};
 use headless_lms_models::sisu_catalog_findings::{self, SisuCatalogFinding, SisuCheckCounts};
 use headless_lms_models::sisu_tracked_realisations::{self, TrackedRealisation};
+use headless_lms_utils::services::sisu::kori::KoriClient;
 use serde_json::Value;
 use utoipa::ToSchema;
 
@@ -24,12 +23,23 @@ use crate::prelude::*;
 
 use super::authorize_credit_registration_admin;
 
-/// A finding with what its check means.
+/// A finding with how its check is handled.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct SisuFindingView {
     #[serde(flatten)]
     pub finding: SisuCatalogFinding,
     pub spec: CheckSpec,
+    /// For a version or completion method subject, the version's validity; `None` for other
+    /// subjects and for a version with no stored copy.
+    pub subject_validity: Option<SisuValidityPeriod>,
+}
+
+/// A Kori validity period, `YYYY-MM-DD` dates as Kori gives them; a missing date is open-ended.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct SisuValidityPeriod {
+    pub start_date: Option<String>,
+    /// Exclusive.
+    pub end_date: Option<String>,
 }
 
 /// One course unit version as the stored copy has it.
@@ -39,10 +49,9 @@ pub struct SisuVersionSummary {
     pub group_id: Option<String>,
     pub code: Option<String>,
     pub name: Option<String>,
-    /// `YYYY-MM-DD`; `None` is open-ended.
-    pub validity_start: Option<String>,
-    /// `YYYY-MM-DD`, exclusive; `None` is open-ended.
-    pub validity_end: Option<String>,
+    pub validity: SisuValidityPeriod,
+    /// Valid today in Helsinki.
+    pub is_current: bool,
     /// Kori's `documentState`, e.g. `ACTIVE` or `DRAFT`.
     pub document_state: Option<String>,
     /// For the staff link, which needs a curriculum period.
@@ -84,44 +93,90 @@ pub async fn get_sisu_code_setup(
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
-    let key = course_code_match_key(&course_code);
+    let today = sisu_api_calls::helsinki_today(&mut conn).await?;
+    let (setup, _) = load_code_setup(&mut conn, &course_code, false, today).await?;
+    token.authorized_ok(web::Json(setup))
+}
+
+/// [`SisuCodeSetup`] for `course_code`, in any spelling, with its findings narrowed to confirmed
+/// ones when `confirmed_only`, and the versions' stored copies that parse. `today` is Helsinki's.
+async fn load_code_setup(
+    conn: &mut PgConnection,
+    course_code: &str,
+    confirmed_only: bool,
+    today: NaiveDate,
+) -> ModelResult<(SisuCodeSetup, Vec<CourseUnit>)> {
+    let key = course_code_match_key(course_code);
     let codes = vec![key.clone()];
-    let check = sisu_catalog_codes::get(&mut conn, Some(&codes))
+    let check = sisu_catalog_codes::get(conn, Some(&codes))
         .await?
         .into_iter()
         .next();
-    let findings = sisu_catalog_findings::get_open(&mut conn, Some(&codes))
-        .await?
-        .into_iter()
-        .map(|finding| SisuFindingView {
-            spec: finding.check_id.spec(),
-            finding,
-        })
-        .collect();
-    let tracked_realisations = sisu_tracked_realisations::get_for_codes(&mut conn, &codes).await?;
+    let tracked_realisations = sisu_tracked_realisations::get_for_codes(conn, &codes).await?;
     let version_ids = check
         .as_ref()
         .map(|check| check.course_unit_ids.clone())
         .unwrap_or_default();
-    let versions =
-        sisu_catalog_documents::get_many(&mut conn, SisuDocumentKind::CourseUnit, &version_ids)
+    let mut units = Vec::new();
+    let versions: Vec<SisuVersionSummary> =
+        sisu_catalog_documents::get_many(conn, SisuDocumentKind::CourseUnit, &version_ids)
             .await?
             .iter()
-            .filter_map(version_summary)
+            .filter_map(|stored| {
+                let document = stored.document.as_ref()?;
+                let unit = parse::<CourseUnit>("course unit", &stored.sisu_id, document).ok();
+                let summary = version_summary(&stored.sisu_id, document, unit.as_ref(), today);
+                units.extend(unit);
+                Some(summary)
+            })
             .collect();
+    let findings = sisu_catalog_findings::get_open(conn, Some(&codes), confirmed_only)
+        .await?
+        .into_iter()
+        .map(|finding| finding_view(finding, &versions))
+        .collect();
     let now = Utc::now();
-    token.authorized_ok(web::Json(SisuCodeSetup {
+    let setup = SisuCodeSetup {
         next_check_at: check.as_ref().map(|check| check.next_check_at(now)),
         course_code: key,
         check,
         findings,
         tracked_realisations,
         versions,
-    }))
+    };
+    Ok((setup, units))
 }
 
-fn version_summary(stored: &StoredSisuDocument) -> Option<SisuVersionSummary> {
-    let document = stored.document.as_ref()?;
+fn finding_view(finding: SisuCatalogFinding, versions: &[SisuVersionSummary]) -> SisuFindingView {
+    let spec = finding.check_id.spec();
+    let version_id = match spec.subject_kind {
+        SisuSubjectKind::CourseUnitVersion => Some(finding.subject_id.as_str()),
+        SisuSubjectKind::CompletionMethod => finding
+            .subject_id
+            .split_once('#')
+            .map(|(version_id, _)| version_id),
+        _ => None,
+    };
+    let subject_validity = version_id.and_then(|id| {
+        versions
+            .iter()
+            .find(|version| version.id == id)
+            .map(|version| version.validity.clone())
+    });
+    SisuFindingView {
+        finding,
+        spec,
+        subject_validity,
+    }
+}
+
+/// `unit` is `document` parsed, when it parses.
+fn version_summary(
+    sisu_id: &str,
+    document: &Value,
+    unit: Option<&CourseUnit>,
+    today: NaiveDate,
+) -> SisuVersionSummary {
     let text = |pointer: &str| {
         document
             .pointer(pointer)
@@ -134,19 +189,20 @@ fn version_summary(stored: &StoredSisuDocument) -> Option<SisuVersionSummary> {
             .find_map(|language| name.get(language).and_then(Value::as_str))
             .map(str::to_string)
     });
-    Some(SisuVersionSummary {
-        id: stored.sisu_id.clone(),
+    SisuVersionSummary {
+        id: sisu_id.to_string(),
         group_id: text("/groupId"),
         code: text("/code"),
         name,
-        validity_start: text("/validityPeriod/startDate"),
-        validity_end: text("/validityPeriod/endDate"),
+        validity: SisuValidityPeriod {
+            start_date: text("/validityPeriod/startDate"),
+            end_date: text("/validityPeriod/endDate"),
+        },
+        is_current: unit.is_some_and(|unit| unit.is_valid_on(today)),
         document_state: text("/documentState"),
         first_curriculum_period_id: text("/curriculumPeriodIds/0"),
-        degree_method_selection: parse::<CourseUnit>("course unit", &stored.sisu_id, document)
-            .ok()
-            .map(|unit| degree_method_selection(&unit)),
-    })
+        degree_method_selection: unit.map(degree_method_selection),
+    }
 }
 
 /// A stored Sisu document, `None` in `document` when Sisu did not have it.
@@ -307,71 +363,157 @@ pub async fn get_sisu_document(
     token.authorized_ok(web::Json(stored.into()))
 }
 
+/// One Sisu catalog check and how it is handled. Its wording is in the frontend's translations.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
-pub struct AdminSetSisuFindingReportedPayload {
-    pub is_reported: bool,
+pub struct SisuCheckDefinition {
+    pub check_id: SisuCatalogCheck,
+    pub spec: CheckSpec,
 }
 
 /**
-POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -
-Marks a finding as reported to study services, or takes the mark off. A reported finding stays
-listed but stops counting toward the course configuration alert.
+GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,
+confirmed and informational, in check order, so a view can list the checks that found nothing.
 */
-#[instrument(skip_all, fields(finding_id = ?finding_id))]
+#[instrument(skip_all)]
 #[utoipa::path(
-    post,
-    path = "/sisu-catalog/findings/{finding_id}/reported",
-    operation_id = "adminSetSisuFindingReported",
+    get,
+    path = "/sisu-catalog/checks",
+    operation_id = "getSisuCatalogChecks",
     tag = "credit-registration-admin",
-    params(("finding_id" = Uuid, Path, description = "The finding's id")),
-    request_body = AdminSetSisuFindingReportedPayload,
-    responses(
-        (status = 200, description = "Saved", body = SisuCatalogFinding),
-        (status = 404, description = "No such finding")
-    )
+    responses((status = 200, description = "Every check", body = Vec<SisuCheckDefinition>))
 )]
-pub async fn admin_set_sisu_finding_reported(
+pub async fn get_sisu_catalog_checks(
     user: AuthUser,
     pool: web::Data<PgPool>,
-    finding_id: web::Path<Uuid>,
-    payload: web::Json<AdminSetSisuFindingReportedPayload>,
-) -> ControllerResult<web::Json<SisuCatalogFinding>> {
+) -> ControllerResult<web::Json<Vec<SisuCheckDefinition>>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
-    let id = *finding_id;
-    let mut tx = conn.begin().await?;
-    let finding = sisu_catalog_findings::get_by_id(&mut tx, id).await?;
-    sisu_catalog_findings::set_reported(&mut tx, id, payload.is_reported.then_some(user.id))
-        .await?;
-    credit_registration_admin_actions::record(
-        &mut tx,
-        &NewCreditRegistrationAdminAction {
-            target_id: Some(id),
-            details: Some(serde_json::json!({
-                "course_code": finding.course_code,
-                "check_id": finding.check_id,
-                "subject_id": finding.subject_id,
-            })),
-            ..NewCreditRegistrationAdminAction::new(
-                if payload.is_reported {
-                    CreditRegistrationAdminAction::MarkSisuFindingReported
-                } else {
-                    CreditRegistrationAdminAction::ClearSisuFindingReported
-                },
-                CreditRegistrationAdminActionTarget::SisuCatalogFinding,
-                user.id,
-                GLOBAL_ADMIN_ROLE,
-            )
-        },
+    let checks = SisuCatalogCheck::ALL
+        .into_iter()
+        .map(|check_id| SisuCheckDefinition {
+            check_id,
+            spec: check_id.spec(),
+        })
+        .collect();
+    token.authorized_ok(web::Json(checks))
+}
+
+/// An open confirmed finding on a registration's course code, and how it bears on the registration.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct RegistrationSisuFinding {
+    #[serde(flatten)]
+    pub finding: SisuFindingView,
+    /// It affects students of the registration's enrolment kind, or the kind is not known.
+    pub affects_student: bool,
+    /// It accounts for where the registration is stuck: the missing course unit attainment of a
+    /// partly registered row, or the error of a failed one.
+    pub holds_up_registration: bool,
+}
+
+/// The Sisu setup of a registration's course code, for the registration's Sisu panel.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct RegistrationSisuSetup {
+    pub course_code: String,
+    /// `None` when the code has not been checked yet.
+    pub check: Option<SisuCatalogCode>,
+    pub next_check_at: Option<DateTime<Utc>>,
+    /// Open confirmed findings only; informational ones stay on the course page.
+    pub findings: Vec<RegistrationSisuFinding>,
+    pub versions: Vec<SisuVersionSummary>,
+    /// The assessment item of the registration's realisation that one of `versions` holds.
+    /// `None` without a realisation, or when no stored copy says.
+    pub assessment_item_id: Option<String>,
+    /// The version holding `assessment_item_id`, the one valid today when several do.
+    pub assessment_item_course_unit_id: Option<String>,
+}
+
+/// What [`load_registration_sisu_setup`] needs to know about the registration.
+pub(super) struct RegistrationSisuFacts<'a> {
+    pub course_code: &'a str,
+    pub realisation_id: Option<&'a str>,
+    pub registration: RegistrationFacts<'a>,
+}
+
+/// [`RegistrationSisuSetup`] for one registration.
+pub(super) async fn load_registration_sisu_setup(
+    conn: &mut PgConnection,
+    facts: &RegistrationSisuFacts<'_>,
+) -> ModelResult<RegistrationSisuSetup> {
+    let today = sisu_api_calls::helsinki_today(conn).await?;
+    let (setup, units) = load_code_setup(conn, facts.course_code, true, today).await?;
+    let findings = bearing_on_registration(
+        setup.findings,
+        |finding| finding.finding.check_id,
+        &facts.registration,
     )
-    .await?;
-    let finding = sisu_catalog_findings::get_by_id(&mut tx, id).await?;
-    tx.commit().await?;
-    token.authorized_ok(web::Json(finding))
+    .into_iter()
+    .map(|(finding, bearing)| RegistrationSisuFinding {
+        finding,
+        affects_student: bearing.affects_student,
+        holds_up_registration: bearing.holds_up_registration,
+    })
+    .collect();
+
+    let (assessment_item_id, assessment_item_course_unit_id) = match facts.realisation_id {
+        Some(realisation_id) => {
+            realisation_item_and_version(conn, realisation_id, &units, today).await?
+        }
+        None => (None, None),
+    };
+    Ok(RegistrationSisuSetup {
+        course_code: setup.course_code,
+        check: setup.check,
+        next_check_at: setup.next_check_at,
+        findings,
+        versions: setup.versions,
+        assessment_item_id,
+        assessment_item_course_unit_id,
+    })
+}
+
+/// The realisation's assessment item that one of the code's `versions` holds, and that version.
+async fn realisation_item_and_version(
+    conn: &mut PgConnection,
+    realisation_id: &str,
+    versions: &[CourseUnit],
+    today: NaiveDate,
+) -> ModelResult<(Option<String>, Option<String>)> {
+    let Some(realisation) = sisu_catalog_documents::get(
+        conn,
+        SisuDocumentKind::CourseUnitRealisation,
+        realisation_id,
+    )
+    .await?
+    .and_then(|stored| {
+        parse::<Realisation>("realisation", &stored.sisu_id, stored.document.as_ref()?).ok()
+    }) else {
+        return Ok((None, None));
+    };
+    let held = realisation.assessment_item_ids.iter().find_map(|item_id| {
+        versions
+            .iter()
+            .filter(|unit| unit.contains(item_id))
+            .max_by_key(|unit| (unit.is_valid_on(today), unit.validity_period.start_date))
+            .map(|unit| (item_id, unit))
+    });
+    Ok(match held {
+        Some((item_id, unit)) => (
+            Some(item_id.as_str().to_string()),
+            Some(unit.id.as_str().to_string()),
+        ),
+        None => (
+            realisation
+                .assessment_item_ids
+                .first()
+                .map(|item_id| item_id.as_str().to_string()),
+            None,
+        ),
+    })
 }
 
 #[derive(Debug, Deserialize, ToSchema, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct SisuCatalogSystemQuery {
     /// How many Helsinki days of calls to return, today included. Default 30.
     pub days: Option<i32>,
@@ -411,6 +553,7 @@ caller, the daily cap, how the codes' last checks went, and how often each check
 pub async fn get_sisu_catalog_system(
     user: AuthUser,
     pool: web::Data<PgPool>,
+    kori_client: web::Data<KoriClient>,
     query: web::Query<SisuCatalogSystemQuery>,
 ) -> ControllerResult<web::Json<SisuCatalogSystem>> {
     let mut conn = pool.acquire().await?;
@@ -431,7 +574,7 @@ pub async fn get_sisu_catalog_system(
         daily_calls,
         background_calls_today,
         daily_background_cap: sisu_api_calls::DAILY_BACKGROUND_CAP,
-        is_disabled: headless_lms_base::config::bool_env_false_by_default("SISU_CALLS_DISABLED"),
+        is_disabled: kori_client.is_disabled(),
         checked_code_count: count_outcome(Some(SisuCatalogCheckOutcome::Checked)),
         not_in_sisu_code_count: count_outcome(Some(SisuCatalogCheckOutcome::NotInSisu)),
         could_not_check_code_count: count_outcome(Some(SisuCatalogCheckOutcome::CouldNotCheck)),
@@ -462,8 +605,8 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         web::get().to(get_sisu_document),
     )
     .route(
-        "/sisu-catalog/findings/{finding_id}/reported",
-        web::post().to(admin_set_sisu_finding_reported),
+        "/sisu-catalog/checks",
+        web::get().to(get_sisu_catalog_checks),
     )
     .route(
         "/sisu-catalog/system",

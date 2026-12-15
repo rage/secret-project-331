@@ -1,11 +1,5 @@
 DELETE FROM credit_registration_phase_state
 WHERE phase = 'sisu-catalog';
-DELETE FROM credit_registration_admin_actions
-WHERE target_kind::text = 'sisu_catalog_finding'
-  OR action::text IN (
-    'mark_sisu_finding_reported',
-    'clear_sisu_finding_reported'
-  );
 DROP TABLE sisu_catalog_findings;
 DROP TYPE sisu_catalog_check;
 DROP TABLE sisu_api_calls;

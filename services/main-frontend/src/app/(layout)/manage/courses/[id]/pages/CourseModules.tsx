@@ -8,6 +8,7 @@ import { v4 } from "uuid"
 
 import BottomPanel from "@/components/BottomPanel"
 import { registersCredits } from "@/components/credit-registration/registersCredits"
+import { useCourseSisuSetupProblems } from "@/components/credit-registration/sisu/sisuHooks"
 import {
   dividedListCss,
   pageTitleCss,
@@ -258,6 +259,7 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
     enabled: canViewCreditRegistrations && courseUsesStudyRegistry,
   })
   const registrationSummaries = registrationSummaryQuery.data?.modules
+  const sisuSetupProblems = useCourseSisuSetupProblems(courseId).data
   const selectCourseStructure = useCallback(
     (courseStructure: CourseStructure) => {
       const chapters = courseStructure.chapters
@@ -589,6 +591,10 @@ const CourseModules: React.FC<Props> = ({ courseId }) => {
                     creditRegistrationConfig={creditRegistrationConfigs?.find(
                       (config) => config.course_module_id === module.id,
                     )}
+                    sisuSetupProblems={
+                      sisuSetupProblems?.find((entry) => entry.course_module_id === module.id)
+                        ?.problems
+                    }
                     linkedExams={linkedExams}
                     courseId={courseId}
                     course={data.course}

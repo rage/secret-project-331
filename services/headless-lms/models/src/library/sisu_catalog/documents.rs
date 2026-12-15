@@ -3,7 +3,8 @@
 //! unknown instead of failing the whole document.
 
 use chrono::{NaiveDate, NaiveDateTime};
-use serde::Deserialize;
+use headless_lms_utils::services::sisu;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::library::credit_registration::study_registry::{CreditRange, DatePeriod};
@@ -94,11 +95,36 @@ impl KoriDatePeriod {
     }
 }
 
+/// For a defaulted field: `default` alone covers a missing field but not an explicit `null`.
+fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Default + Deserialize<'de>,
+{
+    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
+}
+
+/// A local date-time with or without seconds; Kori's format is undocumented.
+fn local_date_time<'de, D>(deserializer: D) -> Result<Option<NaiveDateTime>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let Some(text) = Option::<String>::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    NaiveDateTime::parse_from_str(&text, "%Y-%m-%dT%H:%M:%S%.f")
+        .or_else(|_| NaiveDateTime::parse_from_str(&text, "%Y-%m-%dT%H:%M"))
+        .map(Some)
+        .map_err(serde::de::Error::custom)
+}
+
 /// Sisu's `LocalDateTimeRange`, Finnish local time.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KoriDateTimePeriod {
+    #[serde(default, deserialize_with = "local_date_time")]
     pub start_date_time: Option<NaiveDateTime>,
+    #[serde(default, deserialize_with = "local_date_time")]
     pub end_date_time: Option<NaiveDateTime>,
 }
 
@@ -136,28 +162,24 @@ pub struct LocalizedText {
 impl LocalizedText {
     /// English, else Finnish, else Swedish.
     pub fn preferring_english(&self) -> Option<&str> {
-        [&self.en, &self.fi, &self.sv]
-            .into_iter()
-            .flatten()
-            .map(String::as_str)
-            .find(|text| !text.trim().is_empty())
+        sisu::preferring_english(&self.en, &self.fi, &self.sv)
     }
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Responsibility {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub role_urn: String,
     pub person_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub validity_period: KoriDatePeriod,
 }
 
 impl Responsibility {
     /// The last segment of the role urn, e.g. `responsible-teacher`.
     pub fn role(&self) -> &str {
-        self.role_urn.rsplit(':').next().unwrap_or(&self.role_urn)
+        sisu::role_of_urn(&self.role_urn)
     }
 }
 
@@ -165,7 +187,7 @@ impl Responsibility {
 #[serde(rename_all = "camelCase")]
 pub struct OrganisationShare {
     pub organisation_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub role_urn: String,
     pub share: Option<f64>,
 }
@@ -174,12 +196,12 @@ pub struct OrganisationShare {
 #[serde(rename_all = "camelCase")]
 pub struct CompletionMethod {
     pub local_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub study_type: StudyType,
     pub automatic_evaluation: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub type_of_require: TypeOfRequire,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub assessment_item_ids: Vec<AssessmentItemId>,
 }
 
@@ -198,7 +220,7 @@ impl CompletionMethod {
 /// Non-empty `networks` makes it a cooperation network (cross-study) course.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CooperationNetworkDetails {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub networks: Vec<Value>,
 }
 
@@ -210,22 +232,22 @@ pub struct CourseUnit {
     pub group_id: Option<CourseUnitGroupId>,
     pub code: Option<String>,
     pub name: Option<LocalizedText>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub document_state: DocumentState,
     pub approval_state: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub curriculum_period_ids: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub validity_period: KoriDatePeriod,
     pub credits: Option<KoriCredits>,
     pub grade_scale_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub study_fields: Vec<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub responsibility_infos: Vec<Responsibility>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub organisations: Vec<OrganisationShare>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub completion_methods: Vec<CompletionMethod>,
     pub cooperation_network_details: Option<CooperationNetworkDetails>,
 }
@@ -253,12 +275,12 @@ impl CourseUnit {
 pub struct AssessmentItem {
     pub id: AssessmentItemId,
     pub name: Option<LocalizedText>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub document_state: DocumentState,
     pub credits: Option<KoriCredits>,
     pub grade_scale_id: Option<String>,
     pub primary_course_unit_group_id: Option<CourseUnitGroupId>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub possible_attainment_languages: Vec<String>,
 }
 
@@ -271,7 +293,7 @@ pub struct SubGroupRange {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudyGroupSet {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub sub_group_range: SubGroupRange,
 }
 
@@ -280,19 +302,19 @@ pub struct StudyGroupSet {
 pub struct Realisation {
     pub id: RealisationId,
     pub name: Option<LocalizedText>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub document_state: DocumentState,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub flow_state: FlowState,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub activity_period: KoriDatePeriod,
     pub enrolment_period: Option<KoriDateTimePeriod>,
     pub continuous_enrolment: Option<bool>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub assessment_item_ids: Vec<AssessmentItemId>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub responsibility_infos: Vec<Responsibility>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub study_group_sets: Vec<StudyGroupSet>,
     pub cooperation_network_details: Option<CooperationNetworkDetails>,
 }
@@ -315,7 +337,7 @@ impl Realisation {
 #[serde(rename_all = "camelCase")]
 pub struct EnrolmentConstraint {
     pub assessment_item_id: Option<AssessmentItemId>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub allowed_course_unit_realisation_ids: Vec<RealisationId>,
 }
 
@@ -324,16 +346,16 @@ pub struct EnrolmentConstraint {
 pub struct Product {
     pub id: ProductId,
     pub name: Option<LocalizedText>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub document_state: DocumentState,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub flow_state: FlowState,
     pub course_unit_id: Option<CourseUnitId>,
     pub completion_method_id: Option<String>,
     pub sales_period: Option<KoriDateTimePeriod>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub validity_period: KoriDatePeriod,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "null_as_default")]
     pub enrolment_constraints: Vec<EnrolmentConstraint>,
 }
 

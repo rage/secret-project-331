@@ -39,7 +39,6 @@ import {
   adminResumePhase,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
-  adminSetSisuFindingReported,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -338,6 +337,7 @@ import {
   getResetPasswordTokenStatus,
   getRoles,
   getSharedSubmissionInfo,
+  getSisuCatalogChecks,
   getSisuCatalogSystem,
   getSisuCodeDocuments,
   getSisuCodeSetup,
@@ -542,8 +542,6 @@ import type {
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
-  AdminSetSisuFindingReportedData,
-  AdminSetSisuFindingReportedResponse,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -1102,6 +1100,8 @@ import type {
   GetSharedSubmissionInfoData,
   GetSharedSubmissionInfoError,
   GetSharedSubmissionInfoResponse,
+  GetSisuCatalogChecksData,
+  GetSisuCatalogChecksResponse,
   GetSisuCatalogSystemData,
   GetSisuCatalogSystemResponse,
   GetSisuCodeDocumentsData,
@@ -8873,6 +8873,30 @@ export const adminTransitionCreditRegistrationMutation = (
   return mutationOptions
 }
 
+export const getSisuCatalogChecksQueryKey = (options?: Options<GetSisuCatalogChecksData>) =>
+  createQueryKey("getSisuCatalogChecks", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,
+ * confirmed and informational, in check order, so a view can list the checks that found nothing.
+ */
+export const getSisuCatalogChecksOptions = (options?: Options<GetSisuCatalogChecksData>) =>
+  queryOptions<
+    GetSisuCatalogChecksResponse,
+    DefaultError,
+    GetSisuCatalogChecksResponse,
+    ReturnType<typeof getSisuCatalogChecksQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getSisuCatalogChecks({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getSisuCatalogChecksQueryKey(options),
+  })
+
 export const getSisuCodeSetupQueryKey = (options: Options<GetSisuCodeSetupData>) =>
   createQueryKey("getSisuCodeSetup", options)
 
@@ -8945,41 +8969,14 @@ export const getSisuDocumentOptions = (options: Options<GetSisuDocumentData>) =>
     queryKey: getSisuDocumentQueryKey(options),
   })
 
-/**
- * POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -
- * Marks a finding as reported to study services, or takes the mark off. A reported finding stays
- * listed but stops counting toward the course configuration alert.
- */
-export const adminSetSisuFindingReportedMutation = (
-  options?: Partial<Options<AdminSetSisuFindingReportedData>>,
-): UseMutationOptions<
-  AdminSetSisuFindingReportedResponse,
-  DefaultError,
-  Options<AdminSetSisuFindingReportedData>
-> => {
-  const mutationOptions: UseMutationOptions<
-    AdminSetSisuFindingReportedResponse,
-    DefaultError,
-    Options<AdminSetSisuFindingReportedData>
-  > = {
-    mutationFn: async (fnOptions) =>
-      await adminSetSisuFindingReported({
-        ...options,
-        ...fnOptions,
-        throwOnError: true,
-      }),
-  }
-  return mutationOptions
-}
-
-export const getSisuCatalogSystemQueryKey = (options: Options<GetSisuCatalogSystemData>) =>
+export const getSisuCatalogSystemQueryKey = (options?: Options<GetSisuCatalogSystemData>) =>
   createQueryKey("getSisuCatalogSystem", options)
 
 /**
  * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and
  * caller, the daily cap, how the codes' last checks went, and how often each check fires.
  */
-export const getSisuCatalogSystemOptions = (options: Options<GetSisuCatalogSystemData>) =>
+export const getSisuCatalogSystemOptions = (options?: Options<GetSisuCatalogSystemData>) =>
   queryOptions<
     GetSisuCatalogSystemResponse,
     DefaultError,

@@ -31,6 +31,7 @@ import {
 } from "@/components/credit-registration/constants"
 import { formatIntervalInWords } from "@/components/credit-registration/durationWords"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
+import SisuSystemSections from "@/components/credit-registration/sisu/SisuSystemSections"
 import {
   inlineTooltipTriggerCss,
   codeValueCss,
@@ -247,7 +248,7 @@ const PhaseSection: React.FC<{ list: CreditRegistrationPhaseList }> = ({ list })
 }
 
 /** The machinery: the phases that move the ledger, their history, the tools that act on many rows at
- * once, and the calls they make to the study registry. */
+ * once, the calls they make to the study registry, and the Sisu course setup checks. */
 const SystemPage: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const phasesQuery = useCreditRegistrationPhases()
@@ -299,6 +300,7 @@ const SystemPage: React.FC = () => {
       <CircuitBreakerSection />
       <EndpointSummarySection />
       <ApiLogSection />
+      <SisuSystemSections />
     </div>
   )
 }

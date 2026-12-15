@@ -40,7 +40,7 @@ type FilterChipGroupSelection =
     }
 
 export type FilterChipGroupProps = FilterChipGroupSelection & {
-  /** Names the group for assistive tech, e.g. "Check status". Not shown. */
+  /** Names the group for assistive tech, e.g. "Status". Not shown. */
   label: string
   options: readonly FilterChipOption[]
   className?: string
@@ -225,7 +225,7 @@ const MultipleSelectGroup: React.FC<
  *
  * @example
  * <FilterChipGroup
- *   label="Check status"
+ *   label="Status"
  *   selectionMode="single"
  *   value={filter}
  *   onChange={setFilter}

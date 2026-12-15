@@ -4,7 +4,7 @@ import { css, cx } from "@emotion/css"
 import { ExclamationTriangle } from "@vectopus/atlas-icons-react"
 import React from "react"
 
-/** `neutral` is a plain state such as "OK" or "Not in Sisu"; `problem` is one someone has to act on. */
+/** `neutral` is a plain state such as "OK" or "Not started"; `problem` is one someone has to act on. */
 export type StatusTextTone = "neutral" | "problem"
 
 export interface StatusTextProps {
@@ -46,7 +46,7 @@ const iconCss = css`
  * of its context.
  *
  * @example
- * <StatusText tone="problem">Could not check</StatusText>
+ * <StatusText tone="problem">Could not connect</StatusText>
  */
 export const StatusText: React.FC<StatusTextProps> = ({
   tone = "neutral",

@@ -32,7 +32,7 @@ export type JsonViewerProps = JsonViewerContent & {
    * evidence for something should show all of it.
    */
   maxHeight?: string
-  /** Names the block for assistive tech, e.g. "Realisation hy-CUR-140212345". */
+  /** Names the block for assistive tech, e.g. "Request payload". */
   label?: string
   /** Accessible name of the copy button. Defaults to "Copy JSON". */
   copyLabel?: string
@@ -133,7 +133,7 @@ const tokenCss: Record<JsonTokenKind, string | undefined> = {
  * never scrolls sideways.
  *
  * @example
- * <JsonViewer value={document} label="Realisation hy-CUR-140212345" />
+ * <JsonViewer value={document} label="Request payload" />
  */
 export const JsonViewer: React.FC<JsonViewerProps> = ({
   value,

@@ -275,6 +275,12 @@ fn log_skip_if_changed(phase: CreditRegistrationPhase, reason: PhaseSkipReason) 
                 "Credit registration phase skipped: delegated mooc.fi credit registration is off"
             );
         }
+        PhaseSkipReason::SisuBackOff => {
+            info!(
+                phase = phase.as_str(),
+                "Credit registration phase skipped: Sisu asked us to back off"
+            );
+        }
     }
 }
 

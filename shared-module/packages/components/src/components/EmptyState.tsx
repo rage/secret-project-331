@@ -52,7 +52,7 @@ const inlineTextCss = css`
 `
 
 export interface EmptyStateProps {
-  /** What is missing, e.g. "No checks with this status." */
+  /** What is missing, e.g. "No items with this status." */
   title: React.ReactNode
   /** What the reader can do about it, or why it is empty. */
   hint?: React.ReactNode
@@ -70,7 +70,7 @@ export interface EmptyStateProps {
  * Placeholder for a table, list, or section with nothing to show.
  *
  * @example
- * <EmptyState layout="inline" title="No open problems on AYTKT21018." />
+ * <EmptyState layout="inline" title="No open issues." />
  */
 export const EmptyState: React.FC<EmptyStateProps> = ({
   title,

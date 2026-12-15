@@ -230,7 +230,7 @@ const List: React.FC<{
  * <DescriptionList
  *   size="compact"
  *   sections={[
- *     { label: "Student", items: [{ label: "Sisu person", value: personId, aside: <Link …>Attainments</Link> }] },
+ *     { label: "Student", items: [{ label: "Email", value: email, aside: <Link …>Profile</Link> }] },
  *   ]}
  * />
  */

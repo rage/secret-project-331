@@ -26,6 +26,7 @@ use headless_lms_models::external_credit_targets::{
 use headless_lms_models::library::credit_registration::config_validation::{
     CourseCodeVerdict, check_module_config, check_target_code_config,
 };
+use headless_lms_models::sisu_catalog_codes::{self, SisuCatalogCheckOutcome};
 use headless_lms_models::sisu_catalog_findings::{self, SisuSetupProblem};
 use headless_lms_utils::strings::is_ietf_language_code_like;
 use utoipa::ToSchema;
@@ -119,19 +120,19 @@ pub struct CreditRegistrationCourseStats {
     pub where_registrations_stand: Vec<CreditRegistrationStepCount>,
     pub last_registered_at: Option<DateTime<Utc>>,
     pub top_error_code: Option<CreditRegistrationErrorCode>,
-    /// Confirmed problems the Sisu catalog checks found with the code's setup.
+    /// Confirmed problems the Sisu catalog checks found with the code's setup; always empty for a
+    /// disabled mooc.fi target, which registers nothing.
     pub sisu_setup_problems: Vec<SisuSetupProblem>,
+    /// How the code's latest Sisu catalog check ended; `None` before the first, and without a
+    /// code.
+    pub sisu_check_outcome: Option<SisuCatalogCheckOutcome>,
 }
 
 impl CreditRegistrationCourseStats {
-    /// Counted in the tab badge: the configuration fails its check, or the code has a Sisu
-    /// problem nobody has reported to study services yet.
+    /// Counted in the tab badge: the configuration fails its check, or the code has a Sisu setup
+    /// problem.
     fn is_misconfigured(&self) -> bool {
-        self.check.message.is_some()
-            || self
-                .sisu_setup_problems
-                .iter()
-                .any(|problem| !problem.is_reported)
+        self.check.message.is_some() || !self.sisu_setup_problems.is_empty()
     }
 }
 
@@ -139,8 +140,8 @@ impl CreditRegistrationCourseStats {
 pub struct CreditRegistrationStatsByCourse {
     /// Modules first, then mooc.fi codes.
     pub credit_units: Vec<CreditRegistrationCourseStats>,
-    /// Modules and mooc.fi codes whose current facts fail the check or whose code has an
-    /// unreported Sisu problem, which is the tab badge.
+    /// Modules and mooc.fi codes whose current facts fail the check or whose code has a Sisu setup
+    /// problem, which is the tab badge.
     pub misconfigured_count: i64,
 }
 
@@ -437,13 +438,25 @@ pub async fn get_credit_registration_stats_by_course(
         .filter_map(|row| row.uh_course_code.as_deref().map(course_code_match_key))
         .collect();
     let sisu_problems =
-        sisu_catalog_findings::get_setup_problems_by_code(&mut conn, &codes).await?;
+        sisu_catalog_findings::get_setup_problems_by_code(&mut conn, Some(&codes)).await?;
+    let sisu_outcomes: HashMap<String, Option<SisuCatalogCheckOutcome>> =
+        sisu_catalog_codes::get(&mut conn, Some(&codes))
+            .await?
+            .into_iter()
+            .map(|code| (code.course_code, code.last_outcome))
+            .collect();
     for row in &mut credit_units {
         if let Some(code) = row.uh_course_code.as_deref() {
-            row.sisu_setup_problems = sisu_problems
-                .get(&course_code_match_key(code))
-                .cloned()
-                .unwrap_or_default();
+            let key = course_code_match_key(code);
+            // Matches `get_credit_unit_ids_with_setup_problems`, so the badge and the alert agree.
+            let is_registering = row
+                .external_credit_target
+                .as_ref()
+                .is_none_or(|target| target.enabled_at.is_some());
+            if is_registering {
+                row.sisu_setup_problems = sisu_problems.get(&key).cloned().unwrap_or_default();
+            }
+            row.sisu_check_outcome = sisu_outcomes.get(&key).copied().flatten();
         }
     }
     token.authorized_ok(web::Json(CreditRegistrationStatsByCourse {
@@ -633,6 +646,7 @@ fn to_course_stats(
         last_registered_at: totals.last_registered_at,
         top_error_code: totals.top_error_code,
         sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
     }
 }
 
@@ -672,6 +686,7 @@ fn target_code_course_stats(
         last_registered_at: totals.last_registered_at,
         top_error_code: totals.top_error_code,
         sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
         external_credit_target: Some(target),
         external_credit_target_code: Some(code),
     }
@@ -707,6 +722,7 @@ fn codeless_target_course_stats(target: ExternalCreditTarget) -> CreditRegistrat
         last_registered_at: None,
         top_error_code: None,
         sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
         external_credit_target: Some(target),
         external_credit_target_code: None,
     }

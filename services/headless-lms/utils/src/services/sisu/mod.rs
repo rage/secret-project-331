@@ -100,6 +100,24 @@ pub struct Additional {
     pub sv: Option<String>,
 }
 
+/// A Sisu localized text in English, else Finnish, else Swedish; blank translations are skipped.
+pub fn preferring_english<'a>(
+    en: &'a Option<String>,
+    fi: &'a Option<String>,
+    sv: &'a Option<String>,
+) -> Option<&'a str> {
+    [en, fi, sv]
+        .into_iter()
+        .flatten()
+        .map(String::as_str)
+        .find(|text| !text.trim().is_empty())
+}
+
+/// The last segment of a Sisu role urn, e.g. `responsible-teacher`.
+pub fn role_of_urn(role_urn: &str) -> &str {
+    role_urn.rsplit(':').next().unwrap_or(role_urn)
+}
+
 static STRIP_HTML_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"<[^>]*>").expect("invalid regex"));
 
@@ -153,11 +171,7 @@ impl Additional {
     }
     /// English, else Finnish, else Swedish.
     pub fn preferring_english(&self) -> Option<String> {
-        [&self.en, &self.fi, &self.sv]
-            .into_iter()
-            .flatten()
-            .find(|text| !text.trim().is_empty())
-            .cloned()
+        preferring_english(&self.en, &self.fi, &self.sv).map(str::to_string)
     }
 
     fn as_vec(&self) -> Vec<(String, Option<String>)> {
@@ -503,12 +517,7 @@ async fn push_contacts(
         if !period_contains(info.validity_period.as_ref(), today) {
             continue;
         }
-        let role = info
-            .role_urn
-            .rsplit(':')
-            .next()
-            .unwrap_or(&info.role_urn)
-            .to_string();
+        let role = role_of_urn(&info.role_urn).to_string();
         let note = info
             .text
             .as_ref()

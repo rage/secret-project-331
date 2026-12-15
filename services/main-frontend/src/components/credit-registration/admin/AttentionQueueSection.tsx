@@ -1,11 +1,14 @@
 "use client"
 
 import { cx } from "@emotion/css"
-import React, { useId } from "react"
+import React, { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import InlineParts from "@/components/credit-registration/InlineParts"
+import ProblemGroup from "@/components/credit-registration/sisu/ProblemGroup"
+import SisuCauseLine from "@/components/credit-registration/sisu/SisuCauseLine"
+import SisuDataDialog from "@/components/credit-registration/sisu/SisuDataDialog"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
   BlockingProblem,
@@ -17,10 +20,7 @@ import type {
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
-import {
-  creditRegistrationCoursesRoute,
-  creditRegistrationItemRoute,
-} from "@/shared-module/common/utils/routes"
+import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
 import type { TableColumnDef } from "@/shared-module/components"
 import {
   Disclosure,
@@ -71,7 +71,10 @@ const ANSWER_UNCLEAR = "answer_unclear"
  * What is wrong first, then what to do and whom it waits on. An unclear answer's next step is
  * advice, so its step name is what says what is wrong.
  */
-const StatusCell: React.FC<{ item: CreditRegistrationAttentionItem }> = ({ item }) => {
+const StatusCell: React.FC<{
+  item: CreditRegistrationAttentionItem
+  onOpenSisuData: () => void
+}> = ({ item, onOpenSisuData }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const status = registrationStatusLines(t, attentionItemStatusSubject(item), null)
   const diagnosis =
@@ -85,6 +88,7 @@ const StatusCell: React.FC<{ item: CreditRegistrationAttentionItem }> = ({ item 
           {line}
         </span>
       ))}
+      <SisuCauseLine cause={item.sisu_cause} onOpen={onOpenSisuData} />
     </span>
   )
 }
@@ -106,61 +110,81 @@ const AttentionItemsTable: React.FC<{
   hasActions?: boolean
 }> = ({ items, labelledBy, hasActions = true }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  // Kept after closing so the dialog can animate out.
+  const [sisuDataItem, setSisuDataItem] = useState<CreditRegistrationAttentionItem | null>(null)
+  const [isSisuDataOpen, setIsSisuDataOpen] = useState(false)
+  const openSisuData = (item: CreditRegistrationAttentionItem) => {
+    setSisuDataItem(item)
+    setIsSisuDataOpen(true)
+  }
   return (
-    <Table
-      labelledBy={labelledBy}
-      responsive={TABLE_STACK}
-      rowKey={(row) => row.credit_registration_id}
-      rows={items}
-      columns={[
-        {
-          id: COLUMN_ID.student,
-          header: t("label-student"),
-          meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
-          cell: ({ row: { original: row } }) => (
-            <span className={stackedCellCss}>
-              <StudentCell
-                row={row}
-                href={creditRegistrationItemRoute(row.credit_registration_id)}
-              />
-              <ManualLinkingEmailSendLines
-                sends={row.manual_linking_email_sends}
-                variant="registration"
-              />
-              <RegistrationNoteLines notes={row.notes} />
-            </span>
-          ),
-        },
-        {
-          id: COLUMN_ID.course,
-          header: t("label-course"),
-          meta: { grow: 1, minWidth: "11rem" },
-          cell: ({ row: { original: row } }) => <CourseCell item={row} />,
-        },
-        {
-          id: COLUMN_ID.status,
-          header: t("label-status"),
-          meta: { grow: 2, minWidth: "16rem" },
-          cell: ({ row: { original: row } }) => <StatusCell item={row} />,
-        },
-        {
-          id: COLUMN_ID.creditRegistrationInPhaseSince,
-          header: t("label-credit-registration-in-phase-since"),
-          meta: { minWidth: "7rem", nowrap: true },
-          cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.phase_started_at} />,
-        },
-        ...(hasActions
-          ? ([
-              {
-                id: COLUMN_ID.actions,
-                header: t("label-actions"),
-                meta: { minWidth: "14rem" },
-                cell: ({ row: { original: row } }) => <AttentionRowActions item={row} />,
-              },
-            ] satisfies TableColumnDef<CreditRegistrationAttentionItem>[])
-          : []),
-      ]}
-    />
+    <>
+      <Table
+        labelledBy={labelledBy}
+        responsive={TABLE_STACK}
+        rowKey={(row) => row.credit_registration_id}
+        rows={items}
+        columns={[
+          {
+            id: COLUMN_ID.student,
+            header: t("label-student"),
+            meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
+                <StudentCell
+                  row={row}
+                  href={creditRegistrationItemRoute(row.credit_registration_id)}
+                />
+                <ManualLinkingEmailSendLines
+                  sends={row.manual_linking_email_sends}
+                  variant="registration"
+                />
+                <RegistrationNoteLines notes={row.notes} />
+              </span>
+            ),
+          },
+          {
+            id: COLUMN_ID.course,
+            header: t("label-course"),
+            meta: { grow: 1, minWidth: "11rem" },
+            cell: ({ row: { original: row } }) => <CourseCell item={row} />,
+          },
+          {
+            id: COLUMN_ID.status,
+            header: t("label-status"),
+            meta: { grow: 2, minWidth: "16rem" },
+            cell: ({ row: { original: row } }) => (
+              <StatusCell item={row} onOpenSisuData={() => openSisuData(row)} />
+            ),
+          },
+          {
+            id: COLUMN_ID.creditRegistrationInPhaseSince,
+            header: t("label-credit-registration-in-phase-since"),
+            meta: { minWidth: "7rem", nowrap: true },
+            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.phase_started_at} />,
+          },
+          ...(hasActions
+            ? ([
+                {
+                  id: COLUMN_ID.actions,
+                  header: t("label-actions"),
+                  meta: { minWidth: "14rem" },
+                  cell: ({ row: { original: row } }) => (
+                    <AttentionRowActions item={row} onOpenSisuData={() => openSisuData(row)} />
+                  ),
+                },
+              ] satisfies TableColumnDef<CreditRegistrationAttentionItem>[])
+            : []),
+        ]}
+      />
+      {sisuDataItem && (
+        <SisuDataDialog
+          item={sisuDataItem}
+          open={isSisuDataOpen}
+          onClose={() => setIsSisuDataOpen(false)}
+        />
+      )}
+    </>
   )
 }
 
@@ -212,14 +236,8 @@ const BlockingProblemLine: React.FC<{
       )
     }
     case "sisu_course_setup":
-      return (
-        <p className={proseCss}>
-          {t("credit-registration-admin-problem-sisu-course-setup", { code: problem.subject })}{" "}
-          <Link href={creditRegistrationCoursesRoute()}>
-            {t("credit-registration-admin-problem-see-courses")}
-          </Link>
-        </p>
-      )
+      // The backend always attaches the problem to this kind; `ProblemGroup` shows it instead.
+      return null
   }
 }
 
@@ -228,6 +246,24 @@ const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemR
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
+  const sisuProblem = group.problem.sisu_setup_problem
+  if (group.problem.kind === "sisu_course_setup" && sisuProblem) {
+    return (
+      <ProblemGroup
+        problem={sisuProblem}
+        courseCode={group.problem.subject}
+        registrationCount={group.items.length}
+        courseOrTargetId={group.items[0]?.course_or_target_id ?? null}
+      >
+        <Disclosure
+          title={<span id={headingId}>{t("credit-registration-sisu-registrations")}</span>}
+          variant={PLAIN_DISCLOSURE}
+        >
+          <AttentionItemsTable items={group.items} labelledBy={headingId} hasActions={false} />
+        </Disclosure>
+      </ProblemGroup>
+    )
+  }
   return (
     <div className={subsectionCss}>
       <BlockingProblemLine problem={group.problem} items={group.items} />
@@ -255,7 +291,7 @@ const BlockingProblemsSection: React.FC<{ groups: CreditRegistrationBlockingProb
     <SectionCard title={t("credit-registration-heading-blocking-problems")} titleId={headingId}>
       {groups.map((group) => (
         <BlockingProblemGroup
-          key={`${group.problem.kind}:${group.problem.subject}`}
+          key={`${group.problem.kind}:${group.problem.subject}:${group.problem.sisu_setup_problem?.check_id ?? ""}`}
           group={group}
         />
       ))}

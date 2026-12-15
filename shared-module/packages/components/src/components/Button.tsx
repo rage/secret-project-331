@@ -106,7 +106,7 @@ export type ButtonProps = PressHandlers & {
  * Button on react-aria `useButton`, in the house variants and sizes.
  *
  * @example
- * <Button variant="link" appearance="quiet" onPress={showAll}>Show all 32 checks</Button>
+ * <Button variant="link" appearance="quiet" onPress={showAll}>Show all 32 items</Button>
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(props, forwardedRef) {

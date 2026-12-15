@@ -104,16 +104,16 @@ ORDER BY sisu_id
 pub async fn upsert_many(
     conn: &mut PgConnection,
     kind: SisuDocumentKind,
-    documents: &[(String, Option<serde_json::Value>)],
+    documents: &[(&str, Option<&serde_json::Value>)],
     fetched_at: DateTime<Utc>,
 ) -> ModelResult<()> {
     if documents.is_empty() {
         return Ok(());
     }
-    let ids: Vec<String> = documents.iter().map(|(id, _)| id.clone()).collect();
+    let ids: Vec<String> = documents.iter().map(|(id, _)| id.to_string()).collect();
     let bodies: Vec<serde_json::Value> = documents
         .iter()
-        .map(|(_, document)| document.clone().unwrap_or(serde_json::Value::Null))
+        .map(|(_, document)| document.cloned().unwrap_or(serde_json::Value::Null))
         .collect();
     sqlx::query!(
         r#"

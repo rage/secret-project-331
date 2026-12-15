@@ -31,7 +31,11 @@ import {
   TITLE_ORDER,
 } from "@/components/credit-registration/constants"
 import {
-  codeValueCss,
+  SisuCodeCards,
+  SisuCodesTable,
+  useCourseSisuCodes,
+} from "@/components/credit-registration/sisu/CourseSisuSetup"
+import {
   noteCss,
   pageTitleCss,
   proseCss,
@@ -60,26 +64,20 @@ import {
 } from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 25
+const NO_UNITS: AdminCreditUnitCourseCode[] = []
 
-/** The course's modules, or the mooc.fi target, each with its course code. */
-const CreditUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ units }) => {
+/** The course's credit units that carry no course code; the codes are in the Sisu setup table. */
+const CodelessUnitList: React.FC<{ units: AdminCreditUnitCourseCode[] }> = ({ units }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (units.length === 0) {
-    return <p className={noteCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
+    return null
   }
   return (
     <ul className={cx(noteCss, proseCss)}>
       {units.map((unit) => (
         <li key={unit.credit_unit_id} className={rowCss}>
           {unit.course_module_name && <span>{unit.course_module_name}</span>}
-          <span>
-            {t("credit-registration-admin-course-code-label")}{" "}
-            {unit.uh_course_code ? (
-              <code className={codeValueCss}>{unit.uh_course_code}</code>
-            ) : (
-              t("credit-registration-reason-missing-uh-course-code")
-            )}
-          </span>
+          <span>{t("credit-registration-reason-missing-uh-course-code")}</span>
         </li>
       ))}
     </ul>
@@ -235,6 +233,7 @@ const CreditRegistrationCoursePage: React.FC = () => {
   const { courseOrTargetId } = useParams<{ courseOrTargetId: string }>()
   const summaryQuery = useCreditRegistrationCourseSummary(courseOrTargetId)
   const summary = summaryQuery.data
+  const sisuCodes = useCourseSisuCodes(summary?.credit_units ?? NO_UNITS)
   const courseName = summary?.course_name ?? null
 
   usePageTitle(
@@ -272,10 +271,20 @@ const CreditRegistrationCoursePage: React.FC = () => {
                 {t("credit-registration-admin-open-course-management")}
               </Link>
             )}
-            <CreditUnitList units={loaded.credit_units} />
+            {loaded.credit_units.length === 0 ? (
+              <p className={noteCss}>{t("credit-registration-admin-course-no-credit-units")}</p>
+            ) : (
+              <>
+                <SisuCodesTable entries={sisuCodes} />
+                <CodelessUnitList
+                  units={loaded.credit_units.filter((unit) => !unit.uh_course_code)}
+                />
+              </>
+            )}
           </div>
         )}
       </QueryResult>
+      <SisuCodeCards entries={sisuCodes} courseId={summary?.course_id} />
       {courseName !== null && (
         <SisuEnrolmentsSection courseOrTargetId={courseOrTargetId} courseName={courseName} />
       )}

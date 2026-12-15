@@ -47,6 +47,8 @@ import {
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import { registrationGradeLabel } from "@/components/credit-registration/creditRegistrationCopy"
 import { EmailAddress } from "@/components/credit-registration/EmailAddress"
+import RegistrationSisuCard from "@/components/credit-registration/sisu/RegistrationSisuCard"
+import { sisuCauseLink } from "@/components/credit-registration/sisu/sisuJourney"
 import {
   breakAnywhereCss,
   codeValueCss,
@@ -849,7 +851,15 @@ const RegistrationDetailPage: React.FC = () => {
     [actorNames, details, i18n.language],
   )
   const phases = useMemo(
-    () => (details ? buildJourney(t, details, buildTimeline(t, details.events, context)) : []),
+    () =>
+      details
+        ? buildJourney(
+            t,
+            details,
+            buildTimeline(t, details.events, context),
+            sisuCauseLink(t, details.attention?.sisu_cause),
+          )
+        : [],
     [t, details, context],
   )
 
@@ -913,6 +923,9 @@ const RegistrationDetailPage: React.FC = () => {
               }
             />
             {!problem && !loaded.registration.superseded && <ActionsSection details={loaded} />}
+            {loaded.sisu_setup && (
+              <RegistrationSisuCard details={loaded} setup={loaded.sisu_setup} />
+            )}
             <FactsSection details={loaded} context={context} />
             {loaded.moocfi_completion && (
               <MoocfiCompletionSection completion={loaded.moocfi_completion} />

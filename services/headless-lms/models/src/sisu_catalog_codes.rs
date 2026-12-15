@@ -225,21 +225,6 @@ ORDER BY c.course_code
     Ok(res)
 }
 
-pub async fn mark_attempted(conn: &mut PgConnection, course_code: &str) -> ModelResult<()> {
-    sqlx::query!(
-        r#"
-UPDATE sisu_catalog_codes
-SET last_attempted_at = now()
-WHERE course_code = $1
-  AND deleted_at IS NULL
-        "#,
-        course_code_match_key(course_code),
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
-}
-
 /// What a check that got through learned about the code.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CheckedCode {
@@ -257,6 +242,7 @@ pub struct CheckedCode {
 pub async fn record_checked(
     conn: &mut PgConnection,
     course_code: &str,
+    attempted_at: DateTime<Utc>,
     checked: &CheckedCode,
 ) -> ModelResult<()> {
     sqlx::query!(
@@ -273,7 +259,8 @@ SET last_outcome = $2,
   last_error = NULL,
   consecutive_failures = 0,
   retry_not_before = NULL,
-  check_requested_at = NULL
+  check_requested_at = NULL,
+  last_attempted_at = $9
 WHERE course_code = $1
   AND deleted_at IS NULL
         "#,
@@ -285,6 +272,7 @@ WHERE course_code = $1
         checked.documents_fetched,
         checked.documents_reused,
         checked.course_unit_group_count,
+        attempted_at,
     )
     .execute(conn)
     .await?;
@@ -295,12 +283,14 @@ WHERE course_code = $1
 pub async fn record_could_not_check(
     conn: &mut PgConnection,
     course_code: &str,
+    attempted_at: DateTime<Utc>,
     error: &str,
 ) -> ModelResult<()> {
     sqlx::query!(
         r#"
 UPDATE sisu_catalog_codes
 SET last_outcome = 'could_not_check',
+  last_attempted_at = $4,
   last_error = $2,
   consecutive_failures = consecutive_failures + 1,
   retry_not_before = now() + (
@@ -312,14 +302,15 @@ WHERE course_code = $1
         course_code_match_key(course_code),
         error,
         &FAILURE_BACKOFF_SECS[..],
+        attempted_at,
     )
     .execute(conn)
     .await?;
     Ok(())
 }
 
-/// What the modules on the code look like to the checks: their credits, and how their completions
-/// of the last year are graded and in which languages.
+/// What the platform-route modules on the code look like to the checks: their credits, and how
+/// their completions of the last year are graded and in which languages.
 pub async fn get_credit_unit_facts(
     conn: &mut PgConnection,
     course_code: &str,
@@ -340,6 +331,7 @@ FROM course_modules cm
   AND cmc.passed
   AND cmc.deleted_at IS NULL
 WHERE UPPER(TRIM(cm.uh_course_code)) = $1
+  AND cm.credit_registration_route = 'platform'
   AND cm.deleted_at IS NULL
 GROUP BY cm.id
         "#,
@@ -380,19 +372,33 @@ pub async fn get_codes_needing_study_plan(
     use crate::sisu_catalog_documents::{self, SisuDocumentKind};
 
     let today = crate::sisu_api_calls::helsinki_today(conn).await?;
-    let mut needing = std::collections::HashSet::new();
-    for code in get(conn, Some(course_codes)).await? {
-        let versions = sisu_catalog_documents::get_many(
-            conn,
-            SisuDocumentKind::CourseUnit,
-            &code.course_unit_ids,
-        )
-        .await?;
-        let current = versions
-            .iter()
+    let codes = get(conn, Some(course_codes)).await?;
+    let version_ids: Vec<String> = codes
+        .iter()
+        .flat_map(|code| code.course_unit_ids.iter().cloned())
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let versions: std::collections::HashMap<String, CourseUnit> =
+        sisu_catalog_documents::get_many(conn, SisuDocumentKind::CourseUnit, &version_ids)
+            .await?
+            .into_iter()
             .filter_map(|stored| {
-                parse::<CourseUnit>("course unit", &stored.sisu_id, stored.document.as_ref()?).ok()
+                let unit =
+                    parse::<CourseUnit>("course unit", &stored.sisu_id, stored.document.as_ref()?)
+                        .ok()?;
+                Some((stored.sisu_id, unit))
             })
+            .collect();
+    let mut needing = std::collections::HashSet::new();
+    for code in codes {
+        // By id, so `max_by_key` breaks ties the same way whatever order the ids were stored in.
+        let current = code
+            .course_unit_ids
+            .iter()
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .filter_map(|id| versions.get(id))
             .filter(|unit| {
                 unit.code
                     .as_deref()
@@ -400,7 +406,7 @@ pub async fn get_codes_needing_study_plan(
             })
             .max_by_key(|unit| (unit.is_valid_on(today), unit.validity_period.start_date));
         if let Some(unit) = current {
-            let selection = degree_method_selection(&unit);
+            let selection = degree_method_selection(unit);
             if selection.degree_method_count > 0 && !selection.has_unambiguous_degree_method {
                 needing.insert(code.course_code);
             }

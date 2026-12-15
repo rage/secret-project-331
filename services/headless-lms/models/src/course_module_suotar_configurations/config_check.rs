@@ -64,17 +64,14 @@ ORDER BY cm.course_id,
 /// [`check_module_config`]:
 /// crate::library::credit_registration::config_validation::check_module_config
 ///
-/// A code with an open confirmed Sisu catalog finding counts too, until someone marks it reported to
-/// study services.
+/// A code with an open confirmed Sisu catalog finding counts too, until Sisu no longer shows it.
 pub async fn count_credit_units_failing_config_check(conn: &mut PgConnection) -> ModelResult<i64> {
     let mut ids: std::collections::HashSet<Uuid> = get_module_ids_failing_config_check(conn)
         .await?
         .into_iter()
         .collect();
     ids.extend(crate::external_credit_target_codes::get_ids_failing_config_check(conn).await?);
-    ids.extend(
-        crate::sisu_catalog_findings::get_credit_unit_ids_with_unreported_confirmed(conn).await?,
-    );
+    ids.extend(crate::sisu_catalog_findings::get_credit_unit_ids_with_setup_problems(conn).await?);
     Ok(ids.len() as i64)
 }
 

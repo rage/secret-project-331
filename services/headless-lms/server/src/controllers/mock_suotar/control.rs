@@ -91,6 +91,7 @@ impl PhaseTickResult {
                     PhaseSkipReason::MoocfiDelegationDisabled => {
                         "moocfiDelegationDisabled".to_string()
                     }
+                    PhaseSkipReason::SisuBackOff => "sisuBackOff".to_string(),
                 },
             },
             PhaseTick::ScopeNotSupported => Self::ScopeNotSupported {

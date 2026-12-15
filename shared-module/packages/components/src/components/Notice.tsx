@@ -9,7 +9,7 @@ export type NoticeTone = "warning" | "danger" | "info"
 export interface NoticeProps {
   /** `danger` for a failure, `warning` for something to act on, `info` for a fact worth setting apart. */
   tone: NoticeTone
-  /** One line that says what happened, e.g. "The last check failed". */
+  /** One line that says what happened, e.g. "The last sync failed". */
   title: React.ReactNode
   /** Replaces the tone's glyph; `null` drops it. */
   icon?: React.ReactNode
@@ -81,11 +81,11 @@ const noIconCss = css`
 `
 
 /**
- * A stored outcome set apart from the content around it, such as a failed check. For an error
+ * A stored outcome set apart from the content around it, such as a failed sync. For an error
  * thrown while loading, use `ErrorNotice`; for guidance, `Infobox`.
  *
  * @example
- * <Notice tone="danger" title="The last check failed">
+ * <Notice tone="danger" title="The last sync failed">
  *   <DescriptionList size="compact" items={failureDetails} />
  * </Notice>
  */

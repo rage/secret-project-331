@@ -403,6 +403,31 @@ describe("Table", () => {
       expect(onSortingChange).toHaveBeenCalledWith([{ id: "module", desc: true }])
       expect(bodyRowTexts()[0]).toBe("Part 15required")
     })
+
+    test("lets a caller that sorts the rows itself sort a display column", async () => {
+      const user = userEvent.setup()
+      const onSortingChange = jest.fn()
+      renderTable({
+        columns: [
+          columnHelper.display({
+            id: "name",
+            header: "Name",
+            cell: ({ row }) => row.original.module,
+            enableSorting: true,
+          }),
+          columnHelper.accessor("kind", { header: "Kind" }),
+        ],
+        manualSorting: true,
+        sorting: [{ id: "kind", desc: false }],
+        onSortingChange,
+      })
+
+      const name = screen.getByRole("columnheader", { name: "Name" })
+      expect(name).toHaveAttribute("aria-sort", "none")
+      await user.click(name)
+
+      expect(onSortingChange).toHaveBeenCalledWith([{ id: "name", desc: false }])
+    })
   })
 
   describe("expandable rows", () => {
@@ -425,6 +450,16 @@ describe("Table", () => {
 
       await user.click(toggle)
       expect(screen.queryByText("Graded on 1 May")).not.toBeInTheDocument()
+    })
+
+    test("opens the rows named in defaultExpandedRowKeys on first render", () => {
+      renderTable({
+        expandableRow: (row) => `Detail of ${row.module}`,
+        defaultExpandedRowKeys: ["b"],
+      })
+
+      expect(screen.getByText("Detail of Part 2")).toBeInTheDocument()
+      expect(screen.queryByText("Detail of Part 1")).not.toBeInTheDocument()
     })
 
     test("toggles from a press on the row when asked, but not from a link in it", async () => {

@@ -10646,6 +10646,28 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks": {
+      "get": {
+        "tags": ["credit-registration-admin"],
+        "summary": "GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,\nconfirmed and informational, in check order, so a view can list the checks that found nothing.",
+        "operationId": "getSisuCatalogChecks",
+        "responses": {
+          "200": {
+            "description": "Every check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SisuCheckDefinition"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}": {
       "get": {
         "tags": ["credit-registration-admin"],
@@ -10751,50 +10773,6 @@
         }
       }
     },
-    "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported": {
-      "post": {
-        "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -\nMarks a finding as reported to study services, or takes the mark off. A reported finding stays\nlisted but stops counting toward the course configuration alert.",
-        "operationId": "adminSetSisuFindingReported",
-        "parameters": [
-          {
-            "name": "finding_id",
-            "in": "path",
-            "description": "The finding's id",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminSetSisuFindingReportedPayload"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SisuCatalogFinding"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such finding"
-          }
-        }
-      }
-    },
     "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system": {
       "get": {
         "tags": ["credit-registration-admin"],
@@ -10803,11 +10781,11 @@
         "parameters": [
           {
             "name": "days",
-            "in": "path",
+            "in": "query",
             "description": "How many Helsinki days of calls to return, today included. Default 30.",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": ["integer", "null"],
+              "type": "integer",
               "format": "int32"
             }
           }
@@ -18810,6 +18788,17 @@
           "registration": {
             "$ref": "#/components/schemas/AdminCreditRegistrationRow"
           },
+          "sisu_setup": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RegistrationSisuSetup",
+                "description": "The Sisu setup of the row's course code; `None` without a code."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "suotar_api_calls": {
             "type": "array",
             "items": {
@@ -20189,15 +20178,6 @@
           }
         }
       },
-      "AdminSetSisuFindingReportedPayload": {
-        "type": "object",
-        "required": ["is_reported"],
-        "properties": {
-          "is_reported": {
-            "type": "boolean"
-          }
-        }
-      },
       "AdminSuotarApiCall": {
         "type": "object",
         "required": ["id", "endpoint", "started_at", "succeeded", "worker_name"],
@@ -20935,6 +20915,17 @@
         "properties": {
           "kind": {
             "$ref": "#/components/schemas/BlockingProblemKind"
+          },
+          "sisu_setup_problem": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuSetupProblem",
+                "description": "On `sisu_course_setup` only: the problem that accounts for the rows. A code with two such\nproblems gives two groups."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "subject": {
             "type": "string"
@@ -22609,13 +22600,17 @@
       },
       "CheckSpec": {
         "type": "object",
-        "required": ["tier", "fixed_by", "affects"],
+        "description": "How a check is handled: who sees it, who fixes it, whom it holds up and what it is about.",
+        "required": ["tier", "fixed_by", "affects", "subject_kind"],
         "properties": {
           "affects": {
             "$ref": "#/components/schemas/AffectedStudents"
           },
           "fixed_by": {
             "$ref": "#/components/schemas/FixedBy"
+          },
+          "subject_kind": {
+            "$ref": "#/components/schemas/SisuSubjectKind"
           },
           "tier": {
             "$ref": "#/components/schemas/CheckTier"
@@ -26296,9 +26291,7 @@
           "add_note",
           "configure_external_credit_target",
           "pause_external_credit_target",
-          "resume_external_credit_target",
-          "mark_sisu_finding_reported",
-          "clear_sisu_finding_reported"
+          "resume_external_credit_target"
         ]
       },
       "CreditRegistrationAdminActionRecord": {
@@ -26491,8 +26484,7 @@
           "student_number_verification_token",
           "roster_schedule",
           "study_registry_student_number_conflict",
-          "external_credit_target",
-          "sisu_catalog_finding"
+          "external_credit_target"
         ]
       },
       "CreditRegistrationAlert": {
@@ -27175,12 +27167,23 @@
             "type": "integer",
             "format": "int64"
           },
+          "sisu_check_outcome": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuCatalogCheckOutcome",
+                "description": "How the code's latest Sisu catalog check ended; `None` before the first, and without a\ncode."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sisu_setup_problems": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/SisuSetupProblem"
             },
-            "description": "Confirmed problems the Sisu catalog checks found with the code's setup."
+            "description": "Confirmed problems the Sisu catalog checks found with the code's setup; always empty for a\ndisabled mooc.fi target, which registers nothing."
           },
           "stored_config_check_message": {
             "type": ["string", "null"],
@@ -28060,7 +28063,7 @@
           "misconfigured_count": {
             "type": "integer",
             "format": "int64",
-            "description": "Modules and mooc.fi codes whose current facts fail the check or whose code has an\nunreported Sisu problem, which is the tab badge."
+            "description": "Modules and mooc.fi codes whose current facts fail the check or whose code has a Sisu setup\nproblem, which is the tab badge."
           }
         }
       },
@@ -33311,7 +33314,7 @@
       },
       "ModuleSisuSetupProblems": {
         "type": "object",
-        "description": "One module's confirmed problems with its course code's setup in Sisu.",
+        "description": "One module's open confirmed problems with its course code's setup in Sisu.",
         "required": ["course_module_id", "problems"],
         "properties": {
           "course_module_id": {
@@ -37775,6 +37778,74 @@
           }
         }
       },
+      "RegistrationSisuFinding": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SisuFindingView"
+          },
+          {
+            "type": "object",
+            "required": ["affects_student", "holds_up_registration"],
+            "properties": {
+              "affects_student": {
+                "type": "boolean",
+                "description": "It affects students of the registration's enrolment kind, or the kind is not known."
+              },
+              "holds_up_registration": {
+                "type": "boolean",
+                "description": "It accounts for where the registration is stuck: the missing course unit attainment of a\npartly registered row, or the error of a failed one."
+              }
+            }
+          }
+        ],
+        "description": "An open confirmed finding on a registration's course code, and how it bears on the registration."
+      },
+      "RegistrationSisuSetup": {
+        "type": "object",
+        "description": "The Sisu setup of a registration's course code, for the registration's Sisu panel.",
+        "required": ["course_code", "findings", "versions"],
+        "properties": {
+          "assessment_item_course_unit_id": {
+            "type": ["string", "null"],
+            "description": "The version holding `assessment_item_id`, the one valid today when several do."
+          },
+          "assessment_item_id": {
+            "type": ["string", "null"],
+            "description": "The assessment item of the registration's realisation that one of `versions` holds.\n`None` without a realisation, or when no stored copy says."
+          },
+          "check": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuCatalogCode",
+                "description": "`None` when the code has not been checked yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "course_code": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistrationSisuFinding"
+            },
+            "description": "Open confirmed findings only; informational ones stay on the course page."
+          },
+          "next_check_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SisuVersionSummary"
+            }
+          }
+        }
+      },
       "Regrading": {
         "type": "object",
         "required": [
@@ -38965,7 +39036,8 @@
           "enrolment_ends_early",
           "realisation_without_teacher",
           "realisation_shared",
-          "cooperation_network",
+          "course_unit_in_cooperation_network",
+          "realisation_in_cooperation_network",
           "study_group_required",
           "unexpected_realisation",
           "module_credits_outside_assessment_item",
@@ -39057,6 +39129,7 @@
       },
       "SisuCatalogFinding": {
         "type": "object",
+        "description": "One stored finding: a check that found a problem with one subject of a course code.",
         "required": [
           "id",
           "course_code",
@@ -39085,14 +39158,6 @@
           "last_seen_at": {
             "type": "string",
             "format": "date-time"
-          },
-          "reported_at": {
-            "type": ["string", "null"],
-            "format": "date-time"
-          },
-          "reported_by_user_id": {
-            "type": ["string", "null"],
-            "format": "uuid"
           },
           "resolved_at": {
             "type": ["string", "null"],
@@ -39186,6 +39251,19 @@
           "open_code_count": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "SisuCheckDefinition": {
+        "type": "object",
+        "description": "One Sisu catalog check and how it is handled. Its wording is in the frontend's translations.",
+        "required": ["check_id", "spec"],
+        "properties": {
+          "check_id": {
+            "$ref": "#/components/schemas/SisuCatalogCheck"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/CheckSpec"
           }
         }
       },
@@ -39298,11 +39376,22 @@
             "properties": {
               "spec": {
                 "$ref": "#/components/schemas/CheckSpec"
+              },
+              "subject_validity": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SisuValidityPeriod",
+                    "description": "For a version or completion method subject, the version's validity; `None` for other\nsubjects and for a version with no stored copy."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
         ],
-        "description": "A finding with what its check means."
+        "description": "A finding with how its check is handled."
       },
       "SisuRawDocument": {
         "type": "object",
@@ -39511,7 +39600,7 @@
         "oneOf": [
           {
             "type": "object",
-            "description": "Open confirmed findings on the row's code that affect students of the row's kind.",
+            "description": "Open confirmed findings on the row's code that hold up the course unit attainment of\nstudents of the row's kind.",
             "required": ["check_ids", "cause"],
             "properties": {
               "cause": {
@@ -39552,25 +39641,52 @@
       },
       "SisuSetupProblem": {
         "type": "object",
-        "description": "A confirmed Sisu setup problem as a teacher sees it: which check, never raw evidence or ids.",
-        "required": ["check_id", "spec", "is_reported"],
+        "description": "A confirmed check with open findings on a course code: a Sisu setup problem that may hold up\nregistrations. Carries no evidence or Sisu ids, so teachers can be shown it.",
+        "required": ["check_id", "spec", "first_seen_at"],
         "properties": {
           "check_id": {
             "$ref": "#/components/schemas/SisuCatalogCheck"
           },
-          "is_reported": {
-            "type": "boolean",
-            "description": "Someone has told study services about it."
+          "first_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the earliest of the check's open findings on the code was first seen."
           },
           "spec": {
             "$ref": "#/components/schemas/CheckSpec"
           }
         }
       },
+      "SisuSubjectKind": {
+        "type": "string",
+        "description": "What a finding's `subject_id` names. Each check has one kind of subject.",
+        "enum": [
+          "course_code",
+          "course_unit_version",
+          "completion_method",
+          "assessment_item",
+          "realisation",
+          "open_university_product",
+          "credit_unit"
+        ]
+      },
+      "SisuValidityPeriod": {
+        "type": "object",
+        "description": "A Kori validity period, `YYYY-MM-DD` dates as Kori gives them; a missing date is open-ended.",
+        "properties": {
+          "end_date": {
+            "type": ["string", "null"],
+            "description": "Exclusive."
+          },
+          "start_date": {
+            "type": ["string", "null"]
+          }
+        }
+      },
       "SisuVersionSummary": {
         "type": "object",
         "description": "One course unit version as the stored copy has it.",
-        "required": ["id"],
+        "required": ["id", "validity", "is_current"],
         "properties": {
           "code": {
             "type": ["string", "null"]
@@ -39599,16 +39715,15 @@
           "id": {
             "type": "string"
           },
+          "is_current": {
+            "type": "boolean",
+            "description": "Valid today in Helsinki."
+          },
           "name": {
             "type": ["string", "null"]
           },
-          "validity_end": {
-            "type": ["string", "null"],
-            "description": "`YYYY-MM-DD`, exclusive; `None` is open-ended."
-          },
-          "validity_start": {
-            "type": ["string", "null"],
-            "description": "`YYYY-MM-DD`; `None` is open-ended."
+          "validity": {
+            "$ref": "#/components/schemas/SisuValidityPeriod"
           }
         }
       },

@@ -67,7 +67,8 @@ export interface RanPhaseTick {
 export type PhaseTickResult =
   | RanPhaseTick
   /** The phase is paused, its circuit breaker is open, account linking is off, Sisu is still on
-   * the previous day, or mooc.fi delegation is not configured. Nothing ran. */
+   * the previous day, mooc.fi delegation is not configured, or Sisu asked us to back off. Nothing
+   * ran. */
   | {
       status: "skipped"
       phase: CreditRegistrationPhase
@@ -77,6 +78,7 @@ export type PhaseTickResult =
         | "accountLinkingDisabled"
         | "sisuDayGap"
         | "moocfiDelegationDisabled"
+        | "sisuBackOff"
     }
   /** The scope named something this phase's claim query cannot narrow on. */
   | { status: "scopeNotSupported"; phase: CreditRegistrationPhase }

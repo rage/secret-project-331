@@ -16,10 +16,12 @@ use super::documents::{
     AssessmentItem, AssessmentItemId, CourseUnit, CourseUnitGroupId, DocumentState, FlowState,
     Product, Realisation, RealisationId, StudyType,
 };
+use crate::credit_registrations::{CreditRegistrationErrorCode, CreditRegistrationState};
 use crate::library::credit_registration::enrolment_selection::credits_fit;
 use crate::library::credit_registration::grade_mapping::{
     GradeScaleFamily, grade_scale_family, same_grade_scale,
 };
+use crate::library::credit_registration::sisu_rejection::SisuRejectionReason;
 
 /// A tracked realisation counts as active this long after anyone last used it, even once its
 /// activity period has ended.
@@ -81,7 +83,8 @@ pub enum SisuCatalogCheck {
     EnrolmentEndsEarly,
     RealisationWithoutTeacher,
     RealisationShared,
-    CooperationNetwork,
+    CourseUnitInCooperationNetwork,
+    RealisationInCooperationNetwork,
     StudyGroupRequired,
     UnexpectedRealisation,
     ModuleCreditsOutsideAssessmentItem,
@@ -90,7 +93,7 @@ pub enum SisuCatalogCheck {
 
 /// Whether a check is backed by a documented failure reason seen in real data, or only worth
 /// watching. Only confirmed findings reach Needs attention, alerts and teachers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckTier {
     Confirmed,
@@ -98,7 +101,7 @@ pub enum CheckTier {
 }
 
 /// Who can fix what a check finds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FixedBy {
     /// The course's Sisu setup, which study services maintain.
@@ -108,7 +111,7 @@ pub enum FixedBy {
 }
 
 /// Which students a finding holds up.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AffectedStudents {
     All,
@@ -132,15 +135,32 @@ pub fn is_degree_kind(kind: &str) -> bool {
     kind.eq_ignore_ascii_case(crate::library::credit_registration::enrolment_selection::DEGREE_KIND)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+/// What a finding's `subject_id` names. Each check has one kind of subject.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SisuSubjectKind {
+    CourseCode,
+    CourseUnitVersion,
+    /// `<course unit version id>#<method local id>`.
+    CompletionMethod,
+    AssessmentItem,
+    Realisation,
+    OpenUniversityProduct,
+    /// A course module, or a mooc.fi target code.
+    CreditUnit,
+}
+
+/// How a check is handled: who sees it, who fixes it, whom it holds up and what it is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 pub struct CheckSpec {
     pub tier: CheckTier,
     pub fixed_by: FixedBy,
     pub affects: AffectedStudents,
+    pub subject_kind: SisuSubjectKind,
 }
 
 impl SisuCatalogCheck {
-    pub const ALL: [Self; 32] = [
+    pub const ALL: [Self; 33] = [
         Self::OpenUniversityMethodNotAutomatic,
         Self::DegreeMethodNotAutomatic,
         Self::NoResponsibleTeacher,
@@ -168,59 +188,155 @@ impl SisuCatalogCheck {
         Self::EnrolmentEndsEarly,
         Self::RealisationWithoutTeacher,
         Self::RealisationShared,
-        Self::CooperationNetwork,
+        Self::CourseUnitInCooperationNetwork,
+        Self::RealisationInCooperationNetwork,
         Self::StudyGroupRequired,
         Self::UnexpectedRealisation,
         Self::ModuleCreditsOutsideAssessmentItem,
         Self::AttainmentLanguageNotAllowed,
     ];
 
-    /// Promoting a check is changing its tier here.
+    /// Promoting a check is changing its tier here and deciding what it explains: see
+    /// [`Self::holds_up_course_unit_attainment`], [`Self::explains_error_code`] and
+    /// [`Self::explains_rejection`].
     pub const fn spec(self) -> CheckSpec {
         use AffectedStudents::{All, Degree, OpenUniversity};
         use CheckTier::{Confirmed, Informational};
         use FixedBy::{CourseModuleSettings, StudyServices};
-        let (tier, fixed_by, affects) = match self {
-            Self::OpenUniversityMethodNotAutomatic => (Confirmed, StudyServices, OpenUniversity),
-            Self::DegreeMethodNotAutomatic => (Confirmed, StudyServices, Degree),
-            Self::NoResponsibleTeacher => (Confirmed, StudyServices, All),
-            Self::CourseUnitNotActive => (Confirmed, StudyServices, All),
-            Self::AssessmentItemNotActive => (Confirmed, StudyServices, All),
-            Self::NoLiveRealisation => (Confirmed, StudyServices, All),
-            Self::TrackedRealisationEnded => (Confirmed, StudyServices, All),
-            Self::ProductOnOtherVersion => (Confirmed, StudyServices, OpenUniversity),
-            Self::ModuleGradeScaleMismatch => (Confirmed, CourseModuleSettings, All),
-            Self::MethodCreditsMismatch => (Confirmed, StudyServices, All),
-            Self::OpenUniversityMethodWithoutProduct => {
-                (Informational, StudyServices, OpenUniversity)
+        use SisuSubjectKind::{
+            AssessmentItem, CompletionMethod, CourseCode, CourseUnitVersion, CreditUnit,
+            OpenUniversityProduct, Realisation,
+        };
+        let (tier, fixed_by, affects, subject_kind) = match self {
+            Self::OpenUniversityMethodNotAutomatic => (
+                Confirmed,
+                StudyServices,
+                OpenUniversity,
+                OpenUniversityProduct,
+            ),
+            Self::DegreeMethodNotAutomatic => (Confirmed, StudyServices, Degree, CompletionMethod),
+            Self::NoResponsibleTeacher => (Confirmed, StudyServices, All, CourseUnitVersion),
+            Self::CourseUnitNotActive => (Confirmed, StudyServices, All, CourseUnitVersion),
+            Self::AssessmentItemNotActive => (Confirmed, StudyServices, All, AssessmentItem),
+            Self::NoLiveRealisation => (Confirmed, StudyServices, All, AssessmentItem),
+            Self::TrackedRealisationEnded => (Confirmed, StudyServices, All, Realisation),
+            Self::ProductOnOtherVersion => (
+                Confirmed,
+                StudyServices,
+                OpenUniversity,
+                OpenUniversityProduct,
+            ),
+            Self::ModuleGradeScaleMismatch => (Confirmed, CourseModuleSettings, All, CreditUnit),
+            Self::MethodCreditsMismatch => (Confirmed, StudyServices, All, CompletionMethod),
+            Self::OpenUniversityMethodWithoutProduct => (
+                Informational,
+                StudyServices,
+                OpenUniversity,
+                CompletionMethod,
+            ),
+            Self::ProductExcludesLiveRealisation => (
+                Informational,
+                StudyServices,
+                OpenUniversity,
+                OpenUniversityProduct,
+            ),
+            Self::ProductValidityEndsSoon => (
+                Informational,
+                StudyServices,
+                OpenUniversity,
+                OpenUniversityProduct,
+            ),
+            Self::CourseUnitNotApproved => (Informational, StudyServices, All, CourseUnitVersion),
+            Self::BorrowedAssessmentItem => (Informational, StudyServices, Degree, AssessmentItem),
+            Self::GradeScaleDiffers => (Informational, StudyServices, All, AssessmentItem),
+            Self::StudyFieldCount => (Informational, StudyServices, All, CourseUnitVersion),
+            Self::NoResponsibleOrganisation => {
+                (Informational, StudyServices, All, CourseUnitVersion)
             }
-            Self::ProductExcludesLiveRealisation => (Informational, StudyServices, OpenUniversity),
-            Self::ProductValidityEndsSoon => (Informational, StudyServices, OpenUniversity),
-            Self::CourseUnitNotApproved => (Informational, StudyServices, All),
-            Self::BorrowedAssessmentItem => (Informational, StudyServices, Degree),
-            Self::GradeScaleDiffers => (Informational, StudyServices, All),
-            Self::StudyFieldCount => (Informational, StudyServices, All),
-            Self::NoResponsibleOrganisation => (Informational, StudyServices, All),
-            Self::AssessmentItemInSeveralVersions => (Informational, StudyServices, All),
-            Self::LiveVersionsDiffer => (Informational, StudyServices, All),
-            Self::RealisationOnOldVersion => (Informational, StudyServices, All),
-            Self::SeveralCourseUnitGroups => (Informational, StudyServices, All),
-            Self::RealisationCoverageGap => (Informational, StudyServices, All),
-            Self::NoContinuousEnrolment => (Informational, StudyServices, All),
-            Self::EnrolmentEndsEarly => (Informational, StudyServices, All),
-            Self::RealisationWithoutTeacher => (Informational, StudyServices, All),
-            Self::RealisationShared => (Informational, StudyServices, All),
-            Self::CooperationNetwork => (Informational, StudyServices, All),
-            Self::StudyGroupRequired => (Informational, StudyServices, All),
-            Self::UnexpectedRealisation => (Informational, StudyServices, All),
-            Self::ModuleCreditsOutsideAssessmentItem => (Informational, CourseModuleSettings, All),
-            Self::AttainmentLanguageNotAllowed => (Informational, CourseModuleSettings, All),
+            Self::AssessmentItemInSeveralVersions => {
+                (Informational, StudyServices, All, AssessmentItem)
+            }
+            Self::LiveVersionsDiffer => (Informational, StudyServices, All, CourseCode),
+            Self::RealisationOnOldVersion => (Informational, StudyServices, All, AssessmentItem),
+            Self::SeveralCourseUnitGroups => (Informational, StudyServices, All, CourseCode),
+            Self::RealisationCoverageGap => (Informational, StudyServices, All, AssessmentItem),
+            Self::NoContinuousEnrolment => (Informational, StudyServices, All, Realisation),
+            Self::EnrolmentEndsEarly => (Informational, StudyServices, All, Realisation),
+            Self::RealisationWithoutTeacher => (Informational, StudyServices, All, Realisation),
+            Self::RealisationShared => (Informational, StudyServices, All, Realisation),
+            Self::CourseUnitInCooperationNetwork => {
+                (Informational, StudyServices, All, CourseUnitVersion)
+            }
+            Self::RealisationInCooperationNetwork => {
+                (Informational, StudyServices, All, Realisation)
+            }
+            Self::StudyGroupRequired => (Informational, StudyServices, All, Realisation),
+            Self::UnexpectedRealisation => (Informational, StudyServices, All, Realisation),
+            Self::ModuleCreditsOutsideAssessmentItem => {
+                (Informational, CourseModuleSettings, All, CreditUnit)
+            }
+            Self::AttainmentLanguageNotAllowed => {
+                (Informational, CourseModuleSettings, All, CreditUnit)
+            }
         };
         CheckSpec {
             tier,
             fixed_by,
             affects,
+            subject_kind,
         }
+    }
+
+    /// Whether a finding keeps Sisu from composing the course unit attainment once the assessment
+    /// item attainment is in, leaving a registration partly registered. Decided for confirmed
+    /// checks only.
+    pub const fn holds_up_course_unit_attainment(self) -> bool {
+        matches!(
+            self,
+            Self::OpenUniversityMethodNotAutomatic
+                | Self::DegreeMethodNotAutomatic
+                | Self::NoResponsibleTeacher
+                | Self::CourseUnitNotActive
+                | Self::ProductOnOtherVersion
+                | Self::MethodCreditsMismatch
+        )
+    }
+
+    /// Whether a finding accounts for Suotar refusing an attainment with `error_code` before it
+    /// reached Sisu. Decided for confirmed checks only.
+    pub const fn explains_error_code(self, error_code: CreditRegistrationErrorCode) -> bool {
+        use CreditRegistrationErrorCode as Code;
+        matches!(
+            (self, error_code),
+            (
+                Self::ModuleGradeScaleMismatch,
+                Code::NoGradeScaleMapping
+                    | Code::InvalidGradeForGradeScale
+                    | Code::GradeScaleMismatch
+            )
+        )
+    }
+
+    /// Whether a finding accounts for Sisu rejecting an attainment for `reason`. Decided for
+    /// confirmed checks only.
+    pub fn explains_rejection(self, reason: &SisuRejectionReason) -> bool {
+        use SisuRejectionReason as Reason;
+        matches!(
+            (self, reason),
+            (Self::NoResponsibleTeacher, Reason::ApproverRequired)
+                | (
+                    Self::CourseUnitNotActive,
+                    Reason::CourseUnitNotActive | Reason::CourseUnitNotFound
+                )
+                | (
+                    Self::AssessmentItemNotActive,
+                    Reason::AssessmentItemNotActive | Reason::AssessmentItemNotFound
+                )
+                | (
+                    Self::TrackedRealisationEnded,
+                    Reason::CourseUnitRealisationNotFound
+                )
+        )
     }
 
     pub fn is_confirmed(self) -> bool {
@@ -312,7 +428,10 @@ impl CatalogSnapshot {
 
     /// The versions holding one of our items.
     pub fn our_versions(&self) -> Vec<&CourseUnit> {
-        let items = self.our_items();
+        self.versions_holding(&self.our_items())
+    }
+
+    fn versions_holding(&self, items: &BTreeSet<AssessmentItemId>) -> Vec<&CourseUnit> {
         self.course_units
             .iter()
             .filter(|unit| items.iter().any(|item| unit.contains(item)))
@@ -344,12 +463,11 @@ impl CatalogSnapshot {
     }
 
     /// The versions the code-level checks look at: ours, or the current one when we have none.
-    fn checked_versions(&self) -> Vec<&CourseUnit> {
-        let ours = self.our_versions();
-        if ours.is_empty() {
+    fn checked_versions<'a>(&'a self, ours: &Ours<'a>) -> Vec<&'a CourseUnit> {
+        if ours.versions.is_empty() {
             self.current_version().into_iter().collect()
         } else {
-            ours
+            ours.versions.clone()
         }
     }
 
@@ -364,15 +482,26 @@ impl CatalogSnapshot {
     }
 }
 
+/// [`CatalogSnapshot::our_items`] and [`CatalogSnapshot::our_versions`], worked out once per run.
+struct Ours<'a> {
+    items: BTreeSet<AssessmentItemId>,
+    versions: Vec<&'a CourseUnit>,
+}
+
 /// Every finding for one code.
 pub fn run_checks(snapshot: &CatalogSnapshot) -> Vec<Finding> {
+    let items = snapshot.our_items();
+    let ours = Ours {
+        versions: snapshot.versions_holding(&items),
+        items,
+    };
     let mut findings = Vec::new();
-    check_versions(snapshot, &mut findings);
-    check_methods(snapshot, &mut findings);
-    check_items(snapshot, &mut findings);
+    check_versions(snapshot, &ours, &mut findings);
+    check_methods(snapshot, &ours, &mut findings);
+    check_items(snapshot, &ours, &mut findings);
     check_realisations(snapshot, &mut findings);
-    check_products(snapshot, &mut findings);
-    check_credit_units(snapshot, &mut findings);
+    check_products(snapshot, &ours, &mut findings);
+    check_credit_units(snapshot, &ours, &mut findings);
     if snapshot.group_count > 1 {
         findings.push(Finding {
             check: SisuCatalogCheck::SeveralCourseUnitGroups,
@@ -389,8 +518,8 @@ fn version_evidence(unit: &CourseUnit) -> Value {
     json!({ "courseUnitId": unit.id.as_str() })
 }
 
-fn check_versions(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
-    for unit in snapshot.checked_versions() {
+fn check_versions(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<Finding>) {
+    for unit in snapshot.checked_versions(ours) {
         let subject_id = unit.id.to_string();
         let has_responsible_teacher = unit.responsibility_infos.iter().any(|info| {
             info.role() == RESPONSIBLE_TEACHER_ROLE
@@ -457,7 +586,7 @@ fn check_versions(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
             .is_some_and(|details| !details.networks.is_empty())
         {
             findings.push(Finding {
-                check: SisuCatalogCheck::CooperationNetwork,
+                check: SisuCatalogCheck::CourseUnitInCooperationNetwork,
                 subject_id,
                 evidence: version_evidence(unit),
             });
@@ -500,9 +629,9 @@ fn optional_scales_match(left: Option<&str>, right: Option<&str>) -> bool {
     }
 }
 
-fn check_methods(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
-    let our_items = snapshot.our_items();
-    for unit in snapshot.our_versions() {
+fn check_methods(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<Finding>) {
+    let our_items = &ours.items;
+    for unit in &ours.versions {
         for method in &unit.completion_methods {
             if !our_items.iter().any(|item| method.contains(item)) {
                 continue;
@@ -567,14 +696,14 @@ fn check_methods(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
     }
 }
 
-fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
-    let our_versions = snapshot.our_versions();
+fn check_items(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<Finding>) {
+    let our_versions = &ours.versions;
     let live_versions = snapshot.live_versions();
     let current = snapshot.current_version();
-    for item_id in snapshot.our_items() {
+    for item_id in &ours.items {
         let subject_id = item_id.to_string();
-        let Some(item) = snapshot.item(&item_id) else {
-            if snapshot.assessment_items.contains_key(&item_id) {
+        let Some(item) = snapshot.item(item_id) else {
+            if snapshot.assessment_items.contains_key(item_id) {
                 findings.push(Finding {
                     check: SisuCatalogCheck::AssessmentItemNotActive,
                     subject_id,
@@ -593,7 +722,7 @@ fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
                 }),
             });
         }
-        if snapshot.live_realisations_of(&item_id).is_empty() {
+        if snapshot.live_realisations_of(item_id).is_empty() {
             findings.push(Finding {
                 check: SisuCatalogCheck::NoLiveRealisation,
                 subject_id: subject_id.clone(),
@@ -602,7 +731,7 @@ fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
         }
         let holders: Vec<&&CourseUnit> = our_versions
             .iter()
-            .filter(|unit| unit.contains(&item_id))
+            .filter(|unit| unit.contains(item_id))
             .collect();
         for unit in &holders {
             if item.primary_course_unit_group_id.is_some()
@@ -637,7 +766,7 @@ fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
         }
         let live_holders = live_versions
             .iter()
-            .filter(|unit| unit.contains(&item_id))
+            .filter(|unit| unit.contains(item_id))
             .count();
         if live_holders > 1 {
             findings.push(Finding {
@@ -648,7 +777,7 @@ fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
         }
         if let Some(current) = current
             && !holders.is_empty()
-            && !current.contains(&item_id)
+            && !current.contains(item_id)
         {
             findings.push(Finding {
                 check: SisuCatalogCheck::RealisationOnOldVersion,
@@ -660,7 +789,7 @@ fn check_items(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
                 }),
             });
         }
-        check_coverage_gaps(snapshot, &item_id, findings);
+        check_coverage_gaps(snapshot, item_id, findings);
     }
 }
 
@@ -803,7 +932,7 @@ fn check_realisations(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
             .is_some_and(|details| !details.networks.is_empty())
         {
             findings.push(Finding {
-                check: SisuCatalogCheck::CooperationNetwork,
+                check: SisuCatalogCheck::RealisationInCooperationNetwork,
                 subject_id: subject_id.clone(),
                 evidence: evidence.clone(),
             });
@@ -833,8 +962,8 @@ fn check_realisations(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
     }
 }
 
-fn check_products(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
-    let our_items = snapshot.our_items();
+fn check_products(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<Finding>) {
+    let our_items = &ours.items;
     if our_items.is_empty() {
         return;
     }
@@ -860,7 +989,7 @@ fn check_products(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
                 evidence: json!({
                     "productId": product.id.as_str(),
                     "courseUnitId": unit.id.as_str(),
-                    "ourCourseUnitIds": snapshot.our_versions().iter().map(|unit| unit.id.as_str()).collect::<Vec<_>>(),
+                    "ourCourseUnitIds": ours.versions.iter().map(|unit| unit.id.as_str()).collect::<Vec<_>>(),
                 }),
             });
             continue;
@@ -928,9 +1057,9 @@ fn check_products(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
     }
 }
 
-fn check_credit_units(snapshot: &CatalogSnapshot, findings: &mut Vec<Finding>) {
-    let items: Vec<&AssessmentItem> = snapshot
-        .our_items()
+fn check_credit_units(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<Finding>) {
+    let items: Vec<&AssessmentItem> = ours
+        .items
         .iter()
         .filter_map(|id| snapshot.item(id))
         .collect();
@@ -1140,7 +1269,8 @@ mod tests {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(tag = "cause", rename_all = "snake_case")]
 pub enum SisuRowCause {
-    /// Open confirmed findings on the row's code that affect students of the row's kind.
+    /// Open confirmed findings on the row's code that hold up the course unit attainment of
+    /// students of the row's kind.
     KnownProblem {
         check_ids: Vec<SisuCatalogCheck>,
     },
@@ -1162,6 +1292,7 @@ pub fn row_cause(
         .filter(|check| {
             open_checks.contains(check)
                 && check.is_confirmed()
+                && check.holds_up_course_unit_attainment()
                 && check.spec().affects.includes_kind(enrolment_kind)
         })
         .collect();
@@ -1172,4 +1303,104 @@ pub fn row_cause(
     } else {
         SisuRowCause::Unknown
     }
+}
+
+/// The checks among `open` that account for a registration stopping with `error_code`, as
+/// [`SisuCatalogCheck::explains_error_code`] and [`SisuCatalogCheck::explains_rejection`] decide.
+/// For a Sisu rejection it is empty unless they account for every reason Sisu gave, so a row that
+/// also needs something else is never put down to the course setup.
+pub fn checks_explaining_error(
+    open: &[SisuCatalogCheck],
+    error_code: Option<CreditRegistrationErrorCode>,
+    rejection_reasons: &[SisuRejectionReason],
+) -> Vec<SisuCatalogCheck> {
+    let Some(error_code) = error_code else {
+        return Vec::new();
+    };
+    if error_code != CreditRegistrationErrorCode::SisuValidationFailed {
+        return open
+            .iter()
+            .copied()
+            .filter(|check| check.explains_error_code(error_code))
+            .collect();
+    }
+    let explains_every_reason = !rejection_reasons.is_empty()
+        && rejection_reasons
+            .iter()
+            .all(|reason| open.iter().any(|check| check.explains_rejection(reason)));
+    if !explains_every_reason {
+        return Vec::new();
+    }
+    open.iter()
+        .copied()
+        .filter(|check| {
+            rejection_reasons
+                .iter()
+                .any(|reason| check.explains_rejection(reason))
+        })
+        .collect()
+}
+
+/// What decides how a course code's Sisu setup problems bear on one of its registrations.
+pub struct RegistrationFacts<'a> {
+    /// `degree` or `openUniversity`; `None` when not known.
+    pub enrolment_kind: Option<&'a str>,
+    pub state: CreditRegistrationState,
+    pub error_code: Option<CreditRegistrationErrorCode>,
+    pub rejection_reasons: &'a [SisuRejectionReason],
+}
+
+/// How one open confirmed problem bears on a registration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ProblemBearing {
+    /// It affects students of the registration's enrolment kind, or the kind is not known.
+    pub affects_student: bool,
+    /// It accounts for where the registration is stuck: the missing course unit attainment of a
+    /// partly registered row, or the error of any other; see [`checks_explaining_error`].
+    pub holds_up_registration: bool,
+}
+
+/// Each of a code's open confirmed `problems`, in order, with how it bears on `registration`.
+pub fn bearing_on_registration<T>(
+    problems: impl IntoIterator<Item = T>,
+    check_of: impl Fn(&T) -> SisuCatalogCheck,
+    registration: &RegistrationFacts<'_>,
+) -> Vec<(T, ProblemBearing)> {
+    let problems: Vec<T> = problems.into_iter().collect();
+    let affecting: Vec<SisuCatalogCheck> = problems
+        .iter()
+        .map(&check_of)
+        .filter(|check| {
+            check
+                .spec()
+                .affects
+                .includes_kind(registration.enrolment_kind)
+        })
+        .collect();
+    let explaining_error = checks_explaining_error(
+        &affecting,
+        registration.error_code,
+        registration.rejection_reasons,
+    );
+    let is_partly_registered = registration.state == CreditRegistrationState::PartiallyRegistered;
+    problems
+        .into_iter()
+        .map(|problem| {
+            let check = check_of(&problem);
+            let affects_student = affecting.contains(&check);
+            let holds_up_registration = affects_student
+                && if is_partly_registered {
+                    check.holds_up_course_unit_attainment()
+                } else {
+                    explaining_error.contains(&check)
+                };
+            (
+                problem,
+                ProblemBearing {
+                    affects_student,
+                    holds_up_registration,
+                },
+            )
+        })
+        .collect()
 }

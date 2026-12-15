@@ -153,9 +153,8 @@ const iconCss = css`
   color: currentColor;
 `
 
-// A manual popover sits in the top layer, so neither a scroll container's overflow nor a
-// transformed ancestor (an animating dialog) clips or offsets it. Without popover support it is
-// still fixed-positioned, which at least escapes the overflow.
+// Top-layer popover so scroll containers and transformed ancestors (animating dialogs) cannot
+// clip or offset it.
 const tooltipCss = css`
   position: fixed;
   inset: auto;
@@ -184,11 +183,12 @@ const tooltipCss = css`
 // insecure context) execCommand, throwing only if that fails too.
 async function writeToClipboard(value: string): Promise<void> {
   if (navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(value)
+    const isCopied = await navigator.clipboard.writeText(value).then(
+      () => true,
+      () => false,
+    )
+    if (isCopied) {
       return
-    } catch {
-      // execCommand below is the fallback.
     }
   }
   const textarea = document.createElement("textarea")

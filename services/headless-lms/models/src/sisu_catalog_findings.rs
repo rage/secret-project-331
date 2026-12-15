@@ -6,9 +6,10 @@ use std::collections::HashMap;
 use utoipa::ToSchema;
 
 use crate::course_modules::course_code_match_key;
-use crate::library::sisu_catalog::checks::{Finding, SisuCatalogCheck};
+use crate::library::sisu_catalog::checks::{CheckSpec, Finding, SisuCatalogCheck};
 use crate::prelude::*;
 
+/// One stored finding: a check that found a problem with one subject of a course code.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct SisuCatalogFinding {
     pub id: Uuid,
@@ -19,8 +20,6 @@ pub struct SisuCatalogFinding {
     pub first_seen_at: DateTime<Utc>,
     pub last_seen_at: DateTime<Utc>,
     pub resolved_at: Option<DateTime<Utc>>,
-    pub reported_at: Option<DateTime<Utc>>,
-    pub reported_by_user_id: Option<Uuid>,
 }
 
 /// Makes the code's open findings exactly `findings`: refreshes those still found, opens new ones
@@ -93,10 +92,12 @@ SET evidence = EXCLUDED.evidence,
     Ok(())
 }
 
-/// The open findings of the codes, `None` for every code.
+/// The open findings of the codes, `None` for every code; with `confirmed_only`, only those of
+/// confirmed checks.
 pub async fn get_open(
     conn: &mut PgConnection,
     course_codes: Option<&[String]>,
+    confirmed_only: bool,
 ) -> ModelResult<Vec<SisuCatalogFinding>> {
     let keys: Option<Vec<String>> = course_codes.map(|codes| {
         codes
@@ -114,14 +115,16 @@ SELECT id,
   evidence,
   first_seen_at,
   last_seen_at,
-  resolved_at,
-  reported_at,
-  reported_by_user_id
+  resolved_at
 FROM sisu_catalog_findings
 WHERE resolved_at IS NULL
   AND (
     $1::text [] IS NULL
     OR course_code = ANY($1)
+  )
+  AND (
+    $2::sisu_catalog_check [] IS NULL
+    OR check_id = ANY($2)
   )
   AND deleted_at IS NULL
 ORDER BY course_code,
@@ -129,6 +132,7 @@ ORDER BY course_code,
   subject_id
         "#,
         keys.as_deref(),
+        confirmed_only.then(confirmed_checks) as Option<Vec<SisuCatalogCheck>>,
     )
     .fetch_all(conn)
     .await?;
@@ -150,9 +154,7 @@ SELECT id,
   evidence,
   first_seen_at,
   last_seen_at,
-  resolved_at,
-  reported_at,
-  reported_by_user_id
+  resolved_at
 FROM sisu_catalog_findings
 WHERE course_code = $1
   AND deleted_at IS NULL
@@ -163,56 +165,6 @@ ORDER BY first_seen_at DESC
     .fetch_all(conn)
     .await?;
     Ok(res)
-}
-
-pub async fn get_by_id(conn: &mut PgConnection, id: Uuid) -> ModelResult<SisuCatalogFinding> {
-    let res = sqlx::query_as!(
-        SisuCatalogFinding,
-        r#"
-SELECT id,
-  course_code,
-  check_id AS "check_id: SisuCatalogCheck",
-  subject_id,
-  evidence,
-  first_seen_at,
-  last_seen_at,
-  resolved_at,
-  reported_at,
-  reported_by_user_id
-FROM sisu_catalog_findings
-WHERE id = $1
-  AND deleted_at IS NULL
-        "#,
-        id,
-    )
-    .fetch_one(conn)
-    .await?;
-    Ok(res)
-}
-
-/// Marks a finding reported to study services by `user_id`, or clears the mark with `None`.
-pub async fn set_reported(
-    conn: &mut PgConnection,
-    id: Uuid,
-    user_id: Option<Uuid>,
-) -> ModelResult<()> {
-    sqlx::query!(
-        r#"
-UPDATE sisu_catalog_findings
-SET reported_at = CASE
-    WHEN $2::uuid IS NULL THEN NULL
-    ELSE now()
-  END,
-  reported_by_user_id = $2
-WHERE id = $1
-  AND deleted_at IS NULL
-        "#,
-        id,
-        user_id,
-    )
-    .execute(conn)
-    .await?;
-    Ok(())
 }
 
 /// How often one check has fired, for judging whether it matters.
@@ -249,27 +201,8 @@ fn confirmed_checks() -> Vec<SisuCatalogCheck> {
         .collect()
 }
 
-/// Codes with an open confirmed finding, reported to study services or not.
-pub async fn get_codes_with_open_confirmed(conn: &mut PgConnection) -> ModelResult<Vec<String>> {
-    let codes = sqlx::query_scalar!(
-        r#"
-SELECT DISTINCT course_code AS "course_code!"
-FROM sisu_catalog_findings
-WHERE resolved_at IS NULL
-  AND check_id = ANY($1::sisu_catalog_check [])
-  AND deleted_at IS NULL
-ORDER BY course_code
-        "#,
-        confirmed_checks() as Vec<SisuCatalogCheck>,
-    )
-    .fetch_all(conn)
-    .await?;
-    Ok(codes)
-}
-
-/// Platform modules and live mooc.fi codes whose code has an open confirmed finding nobody has
-/// reported to study services yet: the ones still waiting on us to act.
-pub async fn get_credit_unit_ids_with_unreported_confirmed(
+/// Platform modules and live mooc.fi codes whose code has an open confirmed finding.
+pub async fn get_credit_unit_ids_with_setup_problems(
     conn: &mut PgConnection,
 ) -> ModelResult<Vec<Uuid>> {
     let ids = sqlx::query_scalar!(
@@ -278,7 +211,6 @@ WITH codes AS (
   SELECT DISTINCT course_code
   FROM sisu_catalog_findings
   WHERE resolved_at IS NULL
-    AND reported_at IS NULL
     AND check_id = ANY($1::sisu_catalog_check [])
     AND deleted_at IS NULL
 )
@@ -303,38 +235,119 @@ WHERE t.enabled_at IS NOT NULL
     Ok(ids)
 }
 
-/// A confirmed Sisu setup problem as a teacher sees it: which check, never raw evidence or ids.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+/// A confirmed check with open findings on a course code: a Sisu setup problem that may hold up
+/// registrations. Carries no evidence or Sisu ids, so teachers can be shown it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
 pub struct SisuSetupProblem {
     pub check_id: SisuCatalogCheck,
-    pub spec: crate::library::sisu_catalog::checks::CheckSpec,
-    /// Someone has told study services about it.
-    pub is_reported: bool,
+    pub spec: CheckSpec,
+    /// When the earliest of the check's open findings on the code was first seen.
+    pub first_seen_at: DateTime<Utc>,
 }
 
-/// Each code's open confirmed problems, one per check, keyed by the code's match key.
+/// Each code's open confirmed problems, one per check in check order, keyed by the code's match
+/// key. `None` reads every code.
 pub async fn get_setup_problems_by_code(
     conn: &mut PgConnection,
-    course_codes: &[String],
+    course_codes: Option<&[String]>,
 ) -> ModelResult<HashMap<String, Vec<SisuSetupProblem>>> {
+    let keys: Option<Vec<String>> = course_codes.map(|codes| {
+        codes
+            .iter()
+            .map(|code| course_code_match_key(code))
+            .collect()
+    });
+    let rows = sqlx::query!(
+        r#"
+SELECT course_code,
+  check_id AS "check_id: SisuCatalogCheck",
+  MIN(first_seen_at) AS "first_seen_at!"
+FROM sisu_catalog_findings
+WHERE resolved_at IS NULL
+  AND (
+    $1::text [] IS NULL
+    OR course_code = ANY($1)
+  )
+  AND check_id = ANY($2::sisu_catalog_check [])
+  AND deleted_at IS NULL
+GROUP BY course_code,
+  check_id
+ORDER BY course_code,
+  check_id
+        "#,
+        keys.as_deref(),
+        confirmed_checks() as Vec<SisuCatalogCheck>,
+    )
+    .fetch_all(conn)
+    .await?;
     let mut by_code: HashMap<String, Vec<SisuSetupProblem>> = HashMap::new();
-    for finding in get_open(conn, Some(course_codes)).await? {
-        if !finding.check_id.is_confirmed() {
-            continue;
-        }
-        let problems = by_code.entry(finding.course_code).or_default();
-        match problems
-            .iter_mut()
-            .find(|problem| problem.check_id == finding.check_id)
-        {
-            // Reported only once every finding of the check is.
-            Some(problem) => problem.is_reported &= finding.reported_at.is_some(),
-            None => problems.push(SisuSetupProblem {
-                check_id: finding.check_id,
-                spec: finding.check_id.spec(),
-                is_reported: finding.reported_at.is_some(),
+    for row in rows {
+        by_code
+            .entry(row.course_code)
+            .or_default()
+            .push(SisuSetupProblem {
+                check_id: row.check_id,
+                spec: row.check_id.spec(),
+                first_seen_at: row.first_seen_at,
+            });
+    }
+    Ok(by_code)
+}
+
+/// One module's open confirmed problems with its course code's setup in Sisu.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct ModuleSisuSetupProblems {
+    pub course_module_id: Uuid,
+    pub problems: Vec<SisuSetupProblem>,
+}
+
+/// The course's modules that register through the platform and whose code has open confirmed
+/// problems, in module order, each with its problems in check order.
+pub async fn get_setup_problems_for_course_modules(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+) -> ModelResult<Vec<ModuleSisuSetupProblems>> {
+    let rows = sqlx::query!(
+        r#"
+SELECT cm.id AS course_module_id,
+  f.check_id AS "check_id: SisuCatalogCheck",
+  MIN(f.first_seen_at) AS "first_seen_at!"
+FROM course_modules cm
+  JOIN sisu_catalog_findings f ON f.course_code = UPPER(TRIM(cm.uh_course_code))
+WHERE cm.course_id = $1
+  AND cm.credit_registration_route = 'platform'
+  AND cm.deleted_at IS NULL
+  AND f.resolved_at IS NULL
+  AND f.check_id = ANY($2::sisu_catalog_check [])
+  AND f.deleted_at IS NULL
+GROUP BY cm.order_number,
+  cm.id,
+  f.check_id
+ORDER BY cm.order_number,
+  cm.id,
+  f.check_id
+        "#,
+        course_id,
+        confirmed_checks() as Vec<SisuCatalogCheck>,
+    )
+    .fetch_all(conn)
+    .await?;
+    let mut modules: Vec<ModuleSisuSetupProblems> = Vec::new();
+    for row in rows {
+        let problem = SisuSetupProblem {
+            check_id: row.check_id,
+            spec: row.check_id.spec(),
+            first_seen_at: row.first_seen_at,
+        };
+        match modules.last_mut() {
+            Some(module) if module.course_module_id == row.course_module_id => {
+                module.problems.push(problem)
+            }
+            _ => modules.push(ModuleSisuSetupProblems {
+                course_module_id: row.course_module_id,
+                problems: vec![problem],
             }),
         }
     }
-    Ok(by_code)
+    Ok(modules)
 }

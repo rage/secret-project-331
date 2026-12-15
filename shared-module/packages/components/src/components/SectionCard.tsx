@@ -19,7 +19,7 @@ interface SectionCardBaseProps {
   titleId?: string
   /** Beside the title: a name qualifying it, a badge or a short status. */
   titleAside?: React.ReactNode
-  /** At the end of the header in secondary text, e.g. "Checked 4 hours ago". */
+  /** At the end of the header in secondary text, e.g. "Updated 4 hours ago". */
   meta?: React.ReactNode
   /** At the very end of the header: the one control or link that scopes the whole section. */
   actions?: React.ReactNode
@@ -288,9 +288,9 @@ const CollapsibleSectionCard: React.FC<
  * sections. With `collapsible`, the title shows and hides the body.
  *
  * @example
- * <SectionCard title="AYTKT21018" titleAside={<Badge tone="warning">1 problem</Badge>}
- *   meta="Checked 4 hours ago" actions={<Link href={rawHref}>Raw Sisu data</Link>}>
- *   <ChecksTable … />
+ * <SectionCard title="Nightly export" titleAside={<Badge tone="warning">1 failure</Badge>}
+ *   meta="Updated 4 hours ago" actions={<Link href={logHref}>View log</Link>}>
+ *   <RunsTable … />
  * </SectionCard>
  */
 export const SectionCard: React.FC<SectionCardProps> = (props) => {

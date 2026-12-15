@@ -567,10 +567,6 @@ export const zAdminResumeCourseModulePayload = z.object({
   reason: z.string().nullish(),
 })
 
-export const zAdminSetSisuFindingReportedPayload = z.object({
-  is_reported: z.boolean(),
-})
-
 export const zAdminTransitionCreditRegistrationPayload = z.object({
   action: zAdminCreditRegistrationAction,
   reason: z.string(),
@@ -779,14 +775,6 @@ export const zBlockingProblemKind = z.enum([
   "module_misconfigured",
   "sisu_course_setup",
 ])
-
-/**
- * A problem that holds up many registrations at once.
- */
-export const zBlockingProblem = z.object({
-  kind: zBlockingProblemKind,
-  subject: z.string(),
-})
 
 /**
  * Which phases one circuit breaker pauses.
@@ -2176,8 +2164,6 @@ export const zCreditRegistrationAdminAction = z.enum([
   "configure_external_credit_target",
   "pause_external_credit_target",
   "resume_external_credit_target",
-  "mark_sisu_finding_reported",
-  "clear_sisu_finding_reported",
 ])
 
 export const zCreditRegistrationAdminActionTarget = z.enum([
@@ -2190,7 +2176,6 @@ export const zCreditRegistrationAdminActionTarget = z.enum([
   "roster_schedule",
   "study_registry_student_number_conflict",
   "external_credit_target",
-  "sisu_catalog_finding",
 ])
 
 export const zCreditRegistrationAlertId = z.enum([
@@ -4375,12 +4360,6 @@ export const zFeedbackEditProposalCounts = z.object({
  * Who can fix what a check finds.
  */
 export const zFixedBy = z.enum(["study_services", "course_module_settings"])
-
-export const zCheckSpec = z.object({
-  affects: zAffectedStudents,
-  fixed_by: zFixedBy,
-  tier: zCheckTier,
-})
 
 export const zGeneratedCertificate = z.object({
   certificate_configuration_id: z.uuid(),
@@ -7411,7 +7390,8 @@ export const zSisuCatalogCheck = z.enum([
   "enrolment_ends_early",
   "realisation_without_teacher",
   "realisation_shared",
-  "cooperation_network",
+  "course_unit_in_cooperation_network",
+  "realisation_in_cooperation_network",
   "study_group_required",
   "unexpected_realisation",
   "module_credits_outside_assessment_item",
@@ -7450,6 +7430,9 @@ export const zSisuCatalogCode = z.object({
   retry_not_before: z.iso.datetime().nullish(),
 })
 
+/**
+ * One stored finding: a check that found a problem with one subject of a course code.
+ */
 export const zSisuCatalogFinding = z.object({
   check_id: zSisuCatalogCheck,
   course_code: z.string(),
@@ -7457,8 +7440,6 @@ export const zSisuCatalogFinding = z.object({
   first_seen_at: z.iso.datetime(),
   id: z.uuid(),
   last_seen_at: z.iso.datetime(),
-  reported_at: z.iso.datetime().nullish(),
-  reported_by_user_id: z.uuid().nullish(),
   resolved_at: z.iso.datetime().nullish(),
   subject_id: z.string(),
 })
@@ -7599,15 +7580,6 @@ export const zSisuDocumentKind = z.enum([
 ])
 
 /**
- * A finding with what its check means.
- */
-export const zSisuFindingView = zSisuCatalogFinding.and(
-  z.object({
-    spec: zCheckSpec,
-  }),
-)
-
-/**
  * A stored Sisu document, `None` in `document` when Sisu did not have it.
  */
 export const zSisuRawDocument = z.object({
@@ -7693,6 +7665,56 @@ export const zSisuRowCause = z.union([
 ])
 
 /**
+ * What a finding's `subject_id` names. Each check has one kind of subject.
+ */
+export const zSisuSubjectKind = z.enum([
+  "course_code",
+  "course_unit_version",
+  "completion_method",
+  "assessment_item",
+  "realisation",
+  "open_university_product",
+  "credit_unit",
+])
+
+/**
+ * How a check is handled: who sees it, who fixes it, whom it holds up and what it is about.
+ */
+export const zCheckSpec = z.object({
+  affects: zAffectedStudents,
+  fixed_by: zFixedBy,
+  subject_kind: zSisuSubjectKind,
+  tier: zCheckTier,
+})
+
+/**
+ * One Sisu catalog check and how it is handled. Its wording is in the frontend's translations.
+ */
+export const zSisuCheckDefinition = z.object({
+  check_id: zSisuCatalogCheck,
+  spec: zCheckSpec,
+})
+
+/**
+ * A confirmed check with open findings on a course code: a Sisu setup problem that may hold up
+ * registrations. Carries no evidence or Sisu ids, so teachers can be shown it.
+ */
+export const zSisuSetupProblem = z.object({
+  check_id: zSisuCatalogCheck,
+  first_seen_at: z.iso.datetime(),
+  spec: zCheckSpec,
+})
+
+/**
+ * A problem that holds up many registrations at once.
+ */
+export const zBlockingProblem = z.object({
+  kind: zBlockingProblemKind,
+  sisu_setup_problem: zSisuSetupProblem.nullish(),
+  subject: z.string(),
+})
+
+/**
  * The row's standing on the Needs attention queue.
  */
 export const zAdminRegistrationAttention = z.object({
@@ -7706,15 +7728,6 @@ export const zAdminRegistrationAttention = z.object({
   reasons: z.array(zCreditRegistrationAttentionReason),
   sisu_cause: zSisuRowCause.nullish(),
   standing: zAttentionStanding,
-})
-
-/**
- * A confirmed Sisu setup problem as a teacher sees it: which check, never raw evidence or ids.
- */
-export const zSisuSetupProblem = z.object({
-  check_id: zSisuCatalogCheck,
-  is_reported: z.boolean(),
-  spec: zCheckSpec,
 })
 
 /**
@@ -7783,12 +7796,40 @@ export const zCourseCompletionOverview = z.object({
 })
 
 /**
- * One module's confirmed problems with its course code's setup in Sisu.
+ * One module's open confirmed problems with its course code's setup in Sisu.
  */
 export const zModuleSisuSetupProblems = z.object({
   course_module_id: z.uuid(),
   problems: z.array(zSisuSetupProblem),
 })
+
+/**
+ * A Kori validity period, `YYYY-MM-DD` dates as Kori gives them; a missing date is open-ended.
+ */
+export const zSisuValidityPeriod = z.object({
+  end_date: z.string().nullish(),
+  start_date: z.string().nullish(),
+})
+
+/**
+ * A finding with how its check is handled.
+ */
+export const zSisuFindingView = zSisuCatalogFinding.and(
+  z.object({
+    spec: zCheckSpec,
+    subject_validity: zSisuValidityPeriod.nullish(),
+  }),
+)
+
+/**
+ * An open confirmed finding on a registration's course code, and how it bears on the registration.
+ */
+export const zRegistrationSisuFinding = zSisuFindingView.and(
+  z.object({
+    affects_student: z.boolean(),
+    holds_up_registration: z.boolean(),
+  }),
+)
 
 /**
  * One course unit version as the stored copy has it.
@@ -7800,9 +7841,22 @@ export const zSisuVersionSummary = z.object({
   first_curriculum_period_id: z.string().nullish(),
   group_id: z.string().nullish(),
   id: z.string(),
+  is_current: z.boolean(),
   name: z.string().nullish(),
-  validity_end: z.string().nullish(),
-  validity_start: z.string().nullish(),
+  validity: zSisuValidityPeriod,
+})
+
+/**
+ * The Sisu setup of a registration's course code, for the registration's Sisu panel.
+ */
+export const zRegistrationSisuSetup = z.object({
+  assessment_item_course_unit_id: z.string().nullish(),
+  assessment_item_id: z.string().nullish(),
+  check: zSisuCatalogCode.nullish(),
+  course_code: z.string(),
+  findings: z.array(zRegistrationSisuFinding),
+  next_check_at: z.iso.datetime().nullish(),
+  versions: z.array(zSisuVersionSummary),
 })
 
 /**
@@ -9508,6 +9562,7 @@ export const zCreditRegistrationCourseStats = z.object({
     .max(BigInt("9223372036854775807"), {
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
+  sisu_check_outcome: zSisuCatalogCheckOutcome.nullish(),
   sisu_setup_problems: z.array(zSisuSetupProblem),
   stored_config_check_message: z.string().nullish(),
   success_count: z.coerce
@@ -10524,6 +10579,7 @@ export const zAdminCreditRegistrationDetails = z.object({
   not_improved_attainment: zNotImprovedAttainment.nullish(),
   notification_emails: z.array(zAdminNotificationEmail),
   registration: zAdminCreditRegistrationRow,
+  sisu_setup: zRegistrationSisuSetup.nullish(),
   suotar_api_calls: z.array(zAdminSuotarApiCall),
 })
 
@@ -13422,6 +13478,11 @@ export const zAdminTransitionCreditRegistrationPath = z.object({
  */
 export const zAdminTransitionCreditRegistrationResponse = zAdminTransitionCreditRegistrationResult
 
+/**
+ * Every check
+ */
+export const zGetSisuCatalogChecksResponse = z.array(zSisuCheckDefinition)
+
 export const zGetSisuCodeSetupPath = z.object({
   course_code: z.string(),
 })
@@ -13450,23 +13511,12 @@ export const zGetSisuDocumentPath = z.object({
  */
 export const zGetSisuDocumentResponse = zSisuRawDocument
 
-export const zAdminSetSisuFindingReportedBody = zAdminSetSisuFindingReportedPayload
-
-export const zAdminSetSisuFindingReportedPath = z.object({
-  finding_id: z.uuid(),
-})
-
-/**
- * Saved
- */
-export const zAdminSetSisuFindingReportedResponse = zSisuCatalogFinding
-
-export const zGetSisuCatalogSystemPath = z.object({
+export const zGetSisuCatalogSystemQuery = z.object({
   days: z
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" })
-    .nullable(),
+    .optional(),
 })
 
 /**

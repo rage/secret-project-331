@@ -84,9 +84,6 @@ import type {
   AdminSaveExternalCreditTargetCodesData,
   AdminSaveExternalCreditTargetCodesErrors,
   AdminSaveExternalCreditTargetCodesResponses,
-  AdminSetSisuFindingReportedData,
-  AdminSetSisuFindingReportedErrors,
-  AdminSetSisuFindingReportedResponses,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationErrors,
   AdminTransitionCreditRegistrationResponses,
@@ -709,6 +706,8 @@ import type {
   GetSharedSubmissionInfoData,
   GetSharedSubmissionInfoErrors,
   GetSharedSubmissionInfoResponses,
+  GetSisuCatalogChecksData,
+  GetSisuCatalogChecksResponses,
   GetSisuCatalogSystemData,
   GetSisuCatalogSystemResponses,
   GetSisuCodeDocumentsData,
@@ -1066,7 +1065,6 @@ import {
   zAdminResolveStudentNumberForLinkingResponse,
   zAdminResumePhaseResponse,
   zAdminRunPhaseNowResponse,
-  zAdminSetSisuFindingReportedResponse,
   zAdminTransitionCreditRegistrationResponse,
   zAdminUnlinkStudentNumberResponse,
   zAdvanceCourseDesignerStageResponse,
@@ -1326,6 +1324,7 @@ import {
   zGetResetPasswordTokenStatusResponse,
   zGetRolesResponse,
   zGetSharedSubmissionInfoResponse,
+  zGetSisuCatalogChecksResponse,
   zGetSisuCatalogSystemResponse,
   zGetSisuCodeDocumentsResponse,
   zGetSisuCodeSetupResponse,
@@ -7082,6 +7081,20 @@ export const adminTransitionCreditRegistration = <ThrowOnError extends boolean =
   })
 
 /**
+ * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks` - Every Sisu catalog check,
+ * confirmed and informational, in check order, so a view can list the checks that found nothing.
+ */
+export const getSisuCatalogChecks = <ThrowOnError extends boolean = true>(
+  options?: Options<GetSisuCatalogChecksData, ThrowOnError>,
+): RequestResult<GetSisuCatalogChecksResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<GetSisuCatalogChecksResponses, unknown, ThrowOnError, "data">({
+    responseValidator: async (data) => await zGetSisuCatalogChecksResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks",
+    ...options,
+  })
+
+/**
  * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}` - One course
  * code's Sisu setup: the last check, its open findings, tracked realisations and stored versions.
  */
@@ -7129,42 +7142,13 @@ export const getSisuDocument = <ThrowOnError extends boolean = true>(
   })
 
 /**
- * POST `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported` -
- * Marks a finding as reported to study services, or takes the mark off. A reported finding stays
- * listed but stops counting toward the course configuration alert.
- */
-export const adminSetSisuFindingReported = <ThrowOnError extends boolean = true>(
-  options: Options<AdminSetSisuFindingReportedData, ThrowOnError>,
-): RequestResult<
-  AdminSetSisuFindingReportedResponses,
-  AdminSetSisuFindingReportedErrors,
-  ThrowOnError,
-  "data"
-> =>
-  (options.client ?? client).post<
-    AdminSetSisuFindingReportedResponses,
-    AdminSetSisuFindingReportedErrors,
-    ThrowOnError,
-    "data"
-  >({
-    responseValidator: async (data) => await zAdminSetSisuFindingReportedResponse.parseAsync(data),
-    responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/findings/{finding_id}/reported",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  })
-
-/**
  * GET `/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system` - Calls to Sisu per day and
  * caller, the daily cap, how the codes' last checks went, and how often each check fires.
  */
 export const getSisuCatalogSystem = <ThrowOnError extends boolean = true>(
-  options: Options<GetSisuCatalogSystemData, ThrowOnError>,
+  options?: Options<GetSisuCatalogSystemData, ThrowOnError>,
 ): RequestResult<GetSisuCatalogSystemResponses, unknown, ThrowOnError, "data"> =>
-  (options.client ?? client).get<GetSisuCatalogSystemResponses, unknown, ThrowOnError, "data">({
+  (options?.client ?? client).get<GetSisuCatalogSystemResponses, unknown, ThrowOnError, "data">({
     responseValidator: async (data) => await zGetSisuCatalogSystemResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system",

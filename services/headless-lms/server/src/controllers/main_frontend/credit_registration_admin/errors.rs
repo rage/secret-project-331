@@ -626,7 +626,7 @@ pub async fn get_credit_registration_errors_by_code(
 /// What the stored Sisu catalog says about the codes of partly registered rows.
 #[derive(Default)]
 pub(super) struct SisuRowFacts {
-    open_checks_by_code: HashMap<String, Vec<SisuCatalogCheck>>,
+    open_confirmed_checks_by_code: HashMap<String, Vec<SisuCatalogCheck>>,
     codes_needing_study_plan: HashSet<String>,
 }
 
@@ -648,15 +648,17 @@ impl SisuRowFacts {
         if codes.is_empty() {
             return Ok(Self::default());
         }
-        let mut open_checks_by_code: HashMap<String, Vec<SisuCatalogCheck>> = HashMap::new();
-        for finding in sisu_catalog_findings::get_open(conn, Some(&codes)).await? {
-            open_checks_by_code
-                .entry(finding.course_code)
-                .or_default()
-                .push(finding.check_id);
-        }
+        let open_confirmed_checks_by_code =
+            sisu_catalog_findings::get_setup_problems_by_code(conn, Some(&codes))
+                .await?
+                .into_iter()
+                .map(|(code, problems)| {
+                    let checks = problems.iter().map(|problem| problem.check_id).collect();
+                    (code, checks)
+                })
+                .collect();
         Ok(Self {
-            open_checks_by_code,
+            open_confirmed_checks_by_code,
             codes_needing_study_plan: sisu_catalog_codes::get_codes_needing_study_plan(
                 conn, &codes,
             )
@@ -674,7 +676,7 @@ impl SisuRowFacts {
         let code = course_code_match_key(row.uh_course_code.as_deref()?);
         Some(row_cause(
             row.selected_enrolment_kind.as_deref(),
-            self.open_checks_by_code
+            self.open_confirmed_checks_by_code
                 .get(&code)
                 .map(Vec::as_slice)
                 .unwrap_or_default(),

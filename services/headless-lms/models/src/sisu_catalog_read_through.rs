@@ -98,7 +98,7 @@ impl<'c> SisuReadThrough<'c> {
                 sisu_catalog_documents::upsert_many(
                     self.conn,
                     kind,
-                    &[(id.to_string(), document.clone())],
+                    &[(id, document.as_ref())],
                     now,
                 )
                 .await
@@ -114,16 +114,14 @@ impl<'c> SisuReadThrough<'c> {
         kind: SisuDocumentKind,
         documents: &[Value],
     ) -> UtilResult<Vec<String>> {
-        let rows: Vec<(String, Option<Value>)> = documents
+        let rows: Vec<(&str, Option<&Value>)> = documents
             .iter()
-            .filter_map(|document| {
-                Some((document_id(document)?.to_string(), Some(document.clone())))
-            })
+            .filter_map(|document| Some((document_id(document)?, Some(document))))
             .collect();
         sisu_catalog_documents::upsert_many(self.conn, kind, &rows, Utc::now())
             .await
             .map_err(store_error)?;
-        Ok(rows.into_iter().map(|(id, _)| id).collect())
+        Ok(rows.into_iter().map(|(id, _)| id.to_string()).collect())
     }
 
     async fn stored_documents(
@@ -238,10 +236,12 @@ impl SisuDocuments for SisuReadThrough<'_> {
             ),
             None => None,
         };
-        if let (Some(stored), Some((_, fetched_at))) = (&stored, &linked)
-            && now - *fetched_at < READ_THROUGH_MAX_AGE
+        if linked
+            .as_ref()
+            .is_some_and(|(_, fetched_at)| now - *fetched_at < READ_THROUGH_MAX_AGE)
+            && let Some(stored) = stored
         {
-            return Ok(stored.clone());
+            return Ok(stored);
         }
         let fetched = self
             .fetch(async |kori, caller| {

@@ -6,8 +6,7 @@ use crate::domain::authorization::{authorize_with_fetched_list_of_roles, is_perm
 use crate::prelude::*;
 
 use headless_lms_models::course_modules::{
-    ChapterRequirements, CompletionMethod, CreditRegistrationRoute, ExamRequirement,
-    course_code_match_key, is_non_blank,
+    ChapterRequirements, CompletionMethod, CreditRegistrationRoute, ExamRequirement, is_non_blank,
 };
 use headless_lms_models::library::credit_registration::StudentFacingCreditRegistrationStatus;
 use headless_lms_models::sisu_catalog_findings::{self, SisuSetupProblem};
@@ -138,13 +137,12 @@ async fn get_completion_overview(
         }
     }
     let exams = models::exams::get_summaries_by_course_id(&mut conn, *course_id).await?;
-    let module_codes: Vec<String> = setups
-        .iter()
-        .filter_map(|setup| setup.uh_course_code.as_deref())
-        .map(course_code_match_key)
-        .collect();
-    let mut sisu_setup_problems =
-        sisu_catalog_findings::get_setup_problems_by_code(&mut conn, &module_codes).await?;
+    let mut sisu_setup_problems: HashMap<Uuid, Vec<SisuSetupProblem>> =
+        sisu_catalog_findings::get_setup_problems_for_course_modules(&mut conn, *course_id)
+            .await?
+            .into_iter()
+            .map(|module| (module.course_module_id, module.problems))
+            .collect();
 
     let modules = setups
         .into_iter()
@@ -182,14 +180,7 @@ async fn get_completion_overview(
                 credit_registration_pause_reason: setup
                     .credit_registration_pause_reason
                     .filter(|_| can_view_registrations),
-                sisu_setup_problems: setup
-                    .uh_course_code
-                    .as_deref()
-                    .filter(|_| {
-                        setup.credit_registration_route == CreditRegistrationRoute::Platform
-                    })
-                    .and_then(|code| sisu_setup_problems.remove(&course_code_match_key(code)))
-                    .unwrap_or_default(),
+                sisu_setup_problems: sisu_setup_problems.remove(&setup.id).unwrap_or_default(),
                 name: setup.name,
                 uh_course_code: setup.uh_course_code,
                 ects_credits: setup.ects_credits,

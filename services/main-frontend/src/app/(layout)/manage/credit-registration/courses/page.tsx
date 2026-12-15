@@ -1,6 +1,7 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
+import { useSearchParams } from "next/navigation"
 import React, { useId, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
@@ -41,12 +42,21 @@ import {
   ALIGN_END,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
+  LINK_INHERIT,
   LINK_QUIET,
   QUIET_REFRESH,
   TABLE_STACK,
   TONE,
 } from "@/components/credit-registration/constants"
 import InlineParts from "@/components/credit-registration/InlineParts"
+import CourseSisuProblems from "@/components/credit-registration/sisu/CourseSisuProblems"
+import { sisuSetupState } from "@/components/credit-registration/sisu/sisuCopy"
+import SisuSetupStatus from "@/components/credit-registration/sisu/SisuSetupStatus"
+import {
+  courseSisuSetupHref,
+  SISU_PROBLEMS_PARAM,
+  SISU_PROBLEMS_PARAM_VALUE,
+} from "@/components/credit-registration/sisu/sisuUrls"
 import {
   breakAnywhereCss,
   codeValueCss,
@@ -123,6 +133,7 @@ const SORT_COMPARATORS = {
 interface ViewFields {
   sort: CourseSortKey
   problemsOnly: boolean
+  sisuProblemsOnly: boolean
 }
 
 /** Centers an inline checkbox against the taller floating-label select beside it in the toolbar. */
@@ -240,6 +251,7 @@ const ConfigDetail: React.FC<{ module: CreditRegistrationCourseStats }> = ({ mod
               </>
             )}
           </p>
+          <CourseSisuProblems module={module} />
         </div>
       </Dialog>
     </>
@@ -364,11 +376,17 @@ const CoursesPage: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const statsQuery = useCreditRegistrationCourseStats()
   const [isAddOpen, setAddOpen] = useState(false)
+  const searchParams = useSearchParams()
   const { control, watch } = useForm<ViewFields>({
-    defaultValues: { sort: SORT_NAME, problemsOnly: false },
+    defaultValues: {
+      sort: SORT_NAME,
+      problemsOnly: false,
+      sisuProblemsOnly: searchParams.get(SISU_PROBLEMS_PARAM) === SISU_PROBLEMS_PARAM_VALUE,
+    },
   })
   const sort = watch("sort")
   const problemsOnly = watch("problemsOnly")
+  const sisuProblemsOnly = watch("sisuProblemsOnly")
   const [reasonFilter, setReasonFilter] = useState<ConfigFailureReason | null>(null)
 
   return (
@@ -410,6 +428,9 @@ const CoursesPage: React.FC = () => {
             const shown = units.filter((unit) => {
               const isProblem = courseModuleStatus(unit) !== "ok" || unit.paused_at !== null
               if (problemsOnly && !isProblem) {
+                return false
+              }
+              if (sisuProblemsOnly && unit.sisu_setup_problems.length === 0) {
                 return false
               }
               return activeReason === null || configFailureReason(unit) === activeReason
@@ -471,6 +492,14 @@ const CoursesPage: React.FC = () => {
                       control={control}
                       isInline
                       label={t("credit-registration-admin-only-problems")}
+                    />
+                  </div>
+                  <div className={checkboxAlignCss}>
+                    <Checkbox
+                      name="sisuProblemsOnly"
+                      control={control}
+                      isInline
+                      label={t("credit-registration-sisu-only-setup-problems")}
                     />
                   </div>
                 </div>
@@ -605,6 +634,27 @@ const CoursesPage: React.FC = () => {
                               </Link>
                             )}
                           </span>
+                        )
+                      },
+                    },
+                    {
+                      id: COLUMN_ID.sisuSetup,
+                      header: t("credit-registration-sisu-column-sisu-setup"),
+                      meta: { minWidth: "8rem", nowrap: true },
+                      cell: ({ row: { original: row } }) => {
+                        const state = sisuSetupState(
+                          row.sisu_check_outcome,
+                          row.sisu_setup_problems.length,
+                        )
+                        return state.kind === "problems" && row.uh_course_code ? (
+                          <Link
+                            href={courseSisuSetupHref(row.course_or_target_id, row.uh_course_code)}
+                            appearance={LINK_INHERIT}
+                          >
+                            <SisuSetupStatus state={state} />
+                          </Link>
+                        ) : (
+                          <SisuSetupStatus state={state} />
                         )
                       },
                     },

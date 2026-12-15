@@ -46,6 +46,8 @@ pub enum PhaseSkipReason {
     SisuDayGap,
     /// The deployment has no mooc.fi organization credentials.
     MoocfiDelegationDisabled,
+    /// Sisu answered 429 or 503 and its wait is not over.
+    SisuBackOff,
 }
 
 /// Who runs a phase iteration.
@@ -162,6 +164,9 @@ pub async fn run_phase_once(
         return Ok(PhaseTick::Skipped(
             PhaseSkipReason::MoocfiDelegationDisabled,
         ));
+    }
+    if phase == CreditRegistrationPhase::SisuCatalog && sisu_catalog::is_backing_off(Utc::now()) {
+        return Ok(PhaseTick::Skipped(PhaseSkipReason::SisuBackOff));
     }
     // Not in test mode: the system tests run at every hour, the gap's included.
     if phase.spec().waits_out_sisu_day_gap

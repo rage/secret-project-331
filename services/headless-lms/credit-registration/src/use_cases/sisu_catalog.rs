@@ -2,23 +2,24 @@
 //! our students use into the document store, one paced request at a time, then run the checks.
 //!
 //! Funidata caches Kori's list endpoints for hours and we never bypass that, so a code is checked at
-//! most daily. A 429 or 503 ends the run and pushes the phase back; the daily cap stops background
-//! fetching until the next day.
+//! most daily. A 429 or 503 ends the run, and the phase skips its ticks until Sisu's wait is over;
+//! the daily cap stops background fetching until the next day.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, NaiveDate, TimeDelta, Utc};
 use headless_lms_models::course_module_suotar_configurations::get_config_facts_for_modules_with_course_code;
 use headless_lms_models::course_modules::course_code_match_key;
-use headless_lms_models::credit_registration_phase_state::set_next_run_at;
 use headless_lms_models::credit_registrations::RegistrationScope;
 use headless_lms_models::external_credit_target_codes::get_config_facts_for_enabled_targets;
 use headless_lms_models::library::sisu_catalog::checks::{
     ACTIVE_TRACKED_REALISATION_WINDOW, TrackedRealisationFacts, run_checks,
 };
-use headless_lms_models::library::sisu_catalog::documents::{Realisation, RealisationId};
+use headless_lms_models::library::sisu_catalog::documents::{
+    AssessmentItemId, CompletionMethod, CourseUnit, Realisation, RealisationId,
+};
 use headless_lms_models::library::sisu_catalog::snapshot::{StoredCatalog, build_snapshot};
 use headless_lms_models::sisu_api_calls::{
     DAILY_BACKGROUND_CAP, count_background_calls_today, helsinki_today,
@@ -32,12 +33,12 @@ use headless_lms_models::sisu_tracked_realisations::{self, TrackedRealisation};
 use headless_lms_utils::services::sisu::kori::{
     KoriClient, KoriError, KoriErrorVariant, SisuCaller, document_id,
 };
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
 use tokio_util::sync::CancellationToken;
 
 use crate::error::CreditRegistrationResult;
-use crate::phase::CreditRegistrationPhase;
 use crate::workflow::Counts;
 
 /// At least this long between two request starts.
@@ -56,6 +57,23 @@ const STABLE_REFRESH_AGE: TimeDelta = TimeDelta::days(14);
 
 /// The Helsinki day the cap was last logged as reached, so it is logged once a day.
 static CAP_LOGGED_ON: Mutex<Option<NaiveDate>> = Mutex::new(None);
+/// Until when Sisu asked this process to stop calling it. Kept off `next_run_at` so the phase keeps
+/// ticking and heartbeating through the wait; a restart forgets it and learns it again in one call.
+static BACK_OFF_UNTIL: Mutex<Option<DateTime<Utc>>> = Mutex::new(None);
+
+fn back_off_until(until: DateTime<Utc>) {
+    *BACK_OFF_UNTIL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(until);
+}
+
+/// Whether Sisu's last 429 or 503 still asks this process to wait.
+pub(crate) fn is_backing_off(now: DateTime<Utc>) -> bool {
+    BACK_OFF_UNTIL
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .is_some_and(|until| until > now)
+}
 
 pub(crate) async fn run(
     pool: &PgPool,
@@ -103,7 +121,7 @@ pub(crate) async fn run(
             break;
         }
         let call_budget = CALLS_PER_CODE.min(usize::try_from(calls_left_today).unwrap_or(0));
-        sisu_catalog_codes::mark_attempted(&mut conn, &code.course_code).await?;
+        let attempted_at = Utc::now();
         let mut walk = Walk {
             conn: &mut conn,
             kori,
@@ -112,7 +130,7 @@ pub(crate) async fn run(
             calls: 0,
             fetched: 0,
             reused: 0,
-            now: Utc::now(),
+            now: attempted_at,
             today,
         };
         match walk.check(code).await {
@@ -125,12 +143,7 @@ pub(crate) async fn run(
                     .retry_after
                     .and_then(|wait| TimeDelta::from_std(wait).ok())
                     .unwrap_or(DEFAULT_BACK_OFF);
-                set_next_run_at(
-                    &mut conn,
-                    CreditRegistrationPhase::SisuCatalog.as_str(),
-                    Utc::now() + wait,
-                )
-                .await?;
+                back_off_until(Utc::now() + wait);
                 run_finding = Some(format!(
                     "{}; waiting {} minutes before calling it again.",
                     error.message(),
@@ -146,6 +159,7 @@ pub(crate) async fn run(
                 sisu_catalog_codes::record_could_not_check(
                     &mut conn,
                     &code.course_code,
+                    attempted_at,
                     &error.to_string(),
                 )
                 .await?;
@@ -307,15 +321,13 @@ impl Walk<'_, '_> {
         kind: SisuDocumentKind,
         documents: &[Value],
     ) -> Result<Vec<String>, WalkError> {
-        let stored: Vec<(String, Option<Value>)> = documents
+        let stored: Vec<(&str, Option<&Value>)> = documents
             .iter()
-            .filter_map(|document| {
-                Some((document_id(document)?.to_string(), Some(document.clone())))
-            })
+            .filter_map(|document| Some((document_id(document)?, Some(document))))
             .collect();
         self.fetched += i32::try_from(stored.len()).unwrap_or(i32::MAX);
         sisu_catalog_documents::upsert_many(self.conn, kind, &stored, self.now).await?;
-        Ok(stored.into_iter().map(|(id, _)| id).collect())
+        Ok(stored.into_iter().map(|(id, _)| id.to_string()).collect())
     }
 
     /// Fetches documents by id in one batch call; when Kori refuses the batch for an unknown id,
@@ -359,7 +371,7 @@ impl Walk<'_, '_> {
                     sisu_catalog_documents::upsert_many(
                         self.conn,
                         kind,
-                        &[(id.clone(), None)],
+                        &[(id.as_str(), None)],
                         self.now,
                     )
                     .await?;
@@ -408,6 +420,7 @@ impl Walk<'_, '_> {
             sisu_catalog_codes::record_checked(
                 self.conn,
                 course_code,
+                self.now,
                 &CheckedCode {
                     outcome: SisuCatalogCheckOutcome::NotInSisu,
                     course_unit_group_id: None,
@@ -435,9 +448,13 @@ impl Walk<'_, '_> {
             .stored(SisuDocumentKind::CourseUnitRealisation, &tracked_ids)
             .await?;
         let active_ids = active_tracked_ids(&tracked, &stored_tracked, self.now, today);
+        let stored_tracked_ids: HashSet<&str> = stored_tracked
+            .iter()
+            .map(|stored| stored.sisu_id.as_str())
+            .collect();
         let unstored: Vec<String> = active_ids
             .iter()
-            .filter(|id| !stored_tracked.iter().any(|stored| &stored.sisu_id == *id))
+            .filter(|id| !stored_tracked_ids.contains(id.as_str()))
             .cloned()
             .collect();
         self.fetch_batch(SisuDocumentKind::CourseUnitRealisation, &unstored)
@@ -448,31 +465,34 @@ impl Walk<'_, '_> {
             .await?;
         let our_items: BTreeSet<String> = our_realisations
             .iter()
-            .filter_map(|stored| stored.document.as_ref())
-            .flat_map(item_ids_of)
+            .filter_map(|stored| readable::<Realisation>(stored.document.as_ref()?))
+            .flat_map(|realisation| realisation.assessment_item_ids)
+            .map(|id| id.0)
             .collect();
+        let group_versions: Vec<CourseUnit> = versions.iter().filter_map(readable).collect();
 
         // Our items, and the other items of the methods they are in, for the credit sums.
         let mut needed_items = our_items.clone();
-        for version in &versions {
-            for method in methods_of(version) {
-                let items = item_ids_of(method);
-                if items.iter().any(|item| our_items.contains(item)) {
-                    needed_items.extend(items);
-                }
+        for method in group_versions
+            .iter()
+            .flat_map(|version| &version.completion_methods)
+        {
+            if holds_any(method, &our_items) {
+                needed_items.extend(method.assessment_item_ids.iter().map(|id| id.0.clone()));
             }
         }
         let needed_items: Vec<String> = needed_items.into_iter().collect();
         let stored_items = self
             .stored(SisuDocumentKind::AssessmentItem, &needed_items)
             .await?;
+        let fresh_items: HashSet<&str> = stored_items
+            .iter()
+            .filter(|stored| self.now - stored.fetched_at < STABLE_REFRESH_AGE)
+            .map(|stored| stored.sisu_id.as_str())
+            .collect();
         let stale_items: Vec<String> = needed_items
             .iter()
-            .filter(|id| {
-                !stored_items.iter().any(|stored| {
-                    &stored.sisu_id == *id && self.now - stored.fetched_at < STABLE_REFRESH_AGE
-                })
-            })
+            .filter(|id| !fresh_items.contains(id.as_str()))
             .cloned()
             .collect();
         self.reused += i32::try_from(needed_items.len() - stale_items.len()).unwrap_or(0);
@@ -508,11 +528,14 @@ impl Walk<'_, '_> {
             .await?;
 
         // Versions outside the group that hold one of our items.
+        let group_items: HashSet<&str> = group_versions
+            .iter()
+            .flat_map(|version| &version.completion_methods)
+            .flat_map(|method| &method.assessment_item_ids)
+            .map(AssessmentItemId::as_str)
+            .collect();
         for item in &our_items {
-            let in_group = versions.iter().any(|version| {
-                methods_of(version).any(|method| item_ids_of(method).contains(item))
-            });
-            if !in_group {
+            if !group_items.contains(item.as_str()) {
                 self.next_call().await?;
                 let borrowing = self
                     .kori
@@ -531,19 +554,18 @@ impl Walk<'_, '_> {
                 .stored(SisuDocumentKind::CourseUnit, &course_unit_ids)
                 .await?
             {
-                let Some(document) = &version.document else {
+                let Some(unit) = version.document.as_ref().and_then(readable::<CourseUnit>) else {
                     continue;
                 };
-                let holds_ours = methods_of(document).any(|method| {
-                    item_ids_of(method)
-                        .iter()
-                        .any(|item| our_items.contains(item))
-                });
-                let is_live = document
-                    .get("groupId")
-                    .and_then(Value::as_str)
-                    .is_some_and(|id| id == group_id)
-                    && is_valid_on(document, today);
+                let holds_ours = unit
+                    .completion_methods
+                    .iter()
+                    .any(|method| holds_any(method, &our_items));
+                let is_live = unit
+                    .group_id
+                    .as_ref()
+                    .is_some_and(|id| id.as_str() == group_id)
+                    && unit.is_valid_on(today);
                 if holds_ours || is_live {
                     product_versions.insert(version.sisu_id);
                 }
@@ -624,6 +646,7 @@ impl Walk<'_, '_> {
         sisu_catalog_codes::record_checked(
             self.conn,
             course_code,
+            self.now,
             &CheckedCode {
                 outcome: SisuCatalogCheckOutcome::Checked,
                 course_unit_group_id: Some(group_id),
@@ -646,50 +669,31 @@ fn active_tracked_ids(
     now: DateTime<Utc>,
     today: NaiveDate,
 ) -> Vec<String> {
+    let stored_by_id: HashMap<&str, &StoredSisuDocument> = stored
+        .iter()
+        .map(|stored| (stored.sisu_id.as_str(), stored))
+        .collect();
     tracked
         .iter()
         .filter(|t| {
             now - t.last_seen_at < ACTIVE_TRACKED_REALISATION_WINDOW
-                || stored
-                    .iter()
-                    .find(|s| s.sisu_id == t.realisation_id)
-                    .and_then(|s| s.document.as_ref())
-                    .and_then(|document| {
-                        serde_json::from_value::<Realisation>(document.clone()).ok()
-                    })
+                || stored_by_id
+                    .get(t.realisation_id.as_str())
+                    .and_then(|s| readable::<Realisation>(s.document.as_ref()?))
                     .is_some_and(|realisation| !realisation.has_ended_by(today))
         })
         .map(|t| t.realisation_id.clone())
         .collect()
 }
 
-fn methods_of(course_unit: &Value) -> impl Iterator<Item = &Value> {
-    course_unit
-        .get("completionMethods")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+/// Skips an unreadable document; `build_snapshot` reports it if it is still unreadable at the end.
+fn readable<T: DeserializeOwned>(document: &Value) -> Option<T> {
+    T::deserialize(document).ok()
 }
 
-fn item_ids_of(document: &Value) -> Vec<String> {
-    document
-        .get("assessmentItemIds")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
-        .collect()
-}
-
-fn is_valid_on(course_unit: &Value, date: NaiveDate) -> bool {
-    let bound = |key: &str| {
-        course_unit
-            .get("validityPeriod")
-            .and_then(|period| period.get(key))
-            .and_then(Value::as_str)
-            .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
-    };
-    bound("startDate").is_none_or(|start| start <= date)
-        && bound("endDate").is_none_or(|end| date < end)
+fn holds_any(method: &CompletionMethod, items: &BTreeSet<String>) -> bool {
+    method
+        .assessment_item_ids
+        .iter()
+        .any(|item| items.contains(item.as_str()))
 }

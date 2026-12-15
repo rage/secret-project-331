@@ -6,6 +6,8 @@
 //! Registrations filter, daily snapshot) is [`count_needing_attention`] or a grouping of the same
 //! rows, so none can disagree.
 
+use std::collections::HashMap;
+
 use chrono::TimeDelta;
 use utoipa::ToSchema;
 
@@ -22,7 +24,9 @@ use crate::library::credit_registration::sisu_rejection::{
     SisuRejectionReason, rejection_reasons_of,
 };
 use crate::library::credit_registration::timeline::{Engagement, TimelinePosition};
+use crate::library::sisu_catalog::checks::{RegistrationFacts, bearing_on_registration};
 use crate::prelude::*;
+use crate::sisu_catalog_findings::SisuSetupProblem;
 
 /// Resends after which retrying is not the answer. Verify polls do not count: confirming routinely
 /// takes many.
@@ -106,8 +110,8 @@ pub enum BlockingProblemKind {
     CourseCodeFailing,
     /// The module or mooc.fi code fails its configuration check. The subject is its id.
     ModuleMisconfigured,
-    /// Sisu's catalog has a confirmed problem with the course code's setup. The subject is the
-    /// course code.
+    /// Sisu's catalog has a confirmed problem with the course code's setup that accounts for the
+    /// rows' errors. The subject is the course code.
     SisuCourseSetup,
 }
 
@@ -116,6 +120,9 @@ pub enum BlockingProblemKind {
 pub struct BlockingProblem {
     pub kind: BlockingProblemKind,
     pub subject: String,
+    /// On `sisu_course_setup` only: the problem that accounts for the rows. A code with two such
+    /// problems gives two groups.
+    pub sisu_setup_problem: Option<SisuSetupProblem>,
 }
 
 /// A processing phase that is paused or late.
@@ -137,8 +144,8 @@ pub struct BlockingProblems {
     pub failing_course_codes: Vec<String>,
     /// Modules and mooc.fi targets.
     pub misconfigured_module_ids: Vec<Uuid>,
-    /// Course codes with an open confirmed Sisu catalog finding.
-    pub sisu_setup_problem_codes: Vec<String>,
+    /// By course code match key.
+    pub sisu_setup_problems: HashMap<String, Vec<SisuSetupProblem>>,
 }
 
 /// Whether what stopped a row carrying `error_code` is the module's configuration rather than
@@ -274,6 +281,7 @@ impl AttentionRegistration {
                 return Some(BlockingProblem {
                     kind: BlockingProblemKind::ProcessingPhaseStopped,
                     subject: phase.phase.clone(),
+                    sisu_setup_problem: None,
                 });
             }
         }
@@ -286,6 +294,7 @@ impl AttentionRegistration {
             return Some(BlockingProblem {
                 kind: BlockingProblemKind::CourseCodeFailing,
                 subject: code.clone(),
+                sisu_setup_problem: None,
             });
         }
         if problems
@@ -302,24 +311,48 @@ impl AttentionRegistration {
             return Some(BlockingProblem {
                 kind: BlockingProblemKind::ModuleMisconfigured,
                 subject: self.credit_unit_id.to_string(),
+                sisu_setup_problem: None,
             });
         }
-        if let Some(code) = self.uh_course_code.as_ref().filter(|code| {
-            problems
-                .sisu_setup_problem_codes
-                .contains(&crate::course_modules::course_code_match_key(code))
-        }) && explains_all(&|reason| {
-            matches!(
-                reason,
-                AttentionReason::PermanentError | AttentionReason::FlaggedByPipeline
-            )
-        }) {
+        if let Some(code) = self.uh_course_code.as_ref()
+            && let Some(problem) = self.explaining_sisu_setup_problem(code, problems)
+            && explains_all(&|reason| {
+                matches!(
+                    reason,
+                    AttentionReason::PermanentError | AttentionReason::FlaggedByPipeline
+                )
+            })
+        {
             return Some(BlockingProblem {
                 kind: BlockingProblemKind::SisuCourseSetup,
                 subject: code.clone(),
+                sisu_setup_problem: Some(problem),
             });
         }
         None
+    }
+
+    /// The first of the code's Sisu setup problems that holds up the row; see
+    /// [`bearing_on_registration`].
+    fn explaining_sisu_setup_problem(
+        &self,
+        code: &str,
+        problems: &BlockingProblems,
+    ) -> Option<SisuSetupProblem> {
+        let open = problems
+            .sisu_setup_problems
+            .get(&crate::course_modules::course_code_match_key(code))?;
+        let rejection_reasons = self.sisu_rejection_reasons();
+        let registration = RegistrationFacts {
+            enrolment_kind: self.selected_enrolment_kind.as_deref(),
+            state: self.state,
+            error_code: self.error_code,
+            rejection_reasons: &rejection_reasons,
+        };
+        bearing_on_registration(open, |problem| problem.check_id, &registration)
+            .into_iter()
+            .find(|(_, bearing)| bearing.holds_up_registration)
+            .map(|(problem, _)| problem.clone())
     }
 
     /// A dismissal holds while every reason the row carries is one it covered.

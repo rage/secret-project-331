@@ -25,14 +25,16 @@ use headless_lms_models::library::credit_registration::backoff::{
     UNCERTAIN_ADMIN_AFTER, VERIFY_MAX_AGE,
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
-use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
+use headless_lms_models::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
 };
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
-use headless_lms_models::library::sisu_catalog::checks::SisuRowCause;
+use headless_lms_models::library::sisu_catalog::checks::{RegistrationFacts, SisuRowCause};
 use headless_lms_models::suotar_api_calls;
 use headless_lms_models::verified_student_numbers::{self, StudentNumberVerificationMethod};
 use std::collections::{HashMap, HashSet};
@@ -43,6 +45,9 @@ use headless_lms_utils::secret_string::expose_option;
 use secrecy::{ExposeSecret, SecretString};
 
 use super::errors::SisuRowFacts;
+use super::sisu_catalog::{
+    RegistrationSisuFacts, RegistrationSisuSetup, load_registration_sisu_setup,
+};
 use super::{
     AdminLinkingEmail, AdminManualLinkingEmailSend, attention_rules,
     authorize_credit_registration_admin, build_linking_emails, insert_admin_action_event,
@@ -304,6 +309,8 @@ pub struct AdminCreditRegistrationDetails {
     pub not_improved_attainment: Option<NotImprovedAttainment>,
     /// The mooc.fi completion behind a mooc.fi row; `None` for a course module row.
     pub moocfi_completion: Option<AdminMoocfiCompletion>,
+    /// The Sisu setup of the row's course code; `None` without a code.
+    pub sisu_setup: Option<RegistrationSisuSetup>,
 }
 
 /// A mooc.fi completion as courses last read it, and how reporting this registration back went.
@@ -799,6 +806,37 @@ pub async fn get_credit_registration_for_admin(
         None => None,
     };
 
+    // The frozen code is what the attempt and its enrolment were for; until it freezes, the
+    // current one is all there is.
+    let sisu_setup = match registration
+        .uh_course_code
+        .as_deref()
+        .or(registration.current_uh_course_code.as_deref())
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+    {
+        Some(course_code) => Some(
+            load_registration_sisu_setup(
+                &mut conn,
+                &RegistrationSisuFacts {
+                    course_code,
+                    realisation_id: registration.selected_enrolment_realisation_id.as_deref(),
+                    registration: RegistrationFacts {
+                        enrolment_kind: registration.selected_enrolment_kind.as_deref(),
+                        state: registration.state,
+                        error_code: registration.error_code,
+                        rejection_reasons: &rejection_reasons_of(
+                            registration.error_code,
+                            registration.error_message.as_deref(),
+                        ),
+                    },
+                },
+            )
+            .await?,
+        ),
+        None => None,
+    };
+
     let journey = credit_registrations::get_registration_journey(&mut conn, newest_attempt_id)
         .await?
         .map(|journey| AdminCreditRegistrationJourney {
@@ -853,6 +891,7 @@ pub async fn get_credit_registration_for_admin(
         notification_emails,
         not_improved_attainment,
         moocfi_completion,
+        sisu_setup,
     }))
 }
 

@@ -9,6 +9,7 @@ use crate::email_result::EmailResult;
 
 use crate::prelude::*;
 
+/// For the `value` of quotes saved before quotes held inner blocks, which is a run of `<p>`s.
 static QUOTE_VALUE_SANITIZER: Lazy<ammonia::Builder<'static>> =
     Lazy::new(|| rich_text_sanitizer(&["p"]));
 
@@ -21,6 +22,8 @@ pub struct QuoteEmailBlock {
 
 impl EmailBlock for QuoteEmailBlock {
     fn as_html(&self, inner_html: &str, _theme: EmailTheme) -> String {
+        // A cell, not <blockquote>: Outlook desktop ignores padding on a blockquote, so its text would
+        // touch the bar.
         let citation = match self.block.rich_text("citation").as_str() {
             "" => String::new(),
             citation => format!(

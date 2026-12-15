@@ -13,6 +13,7 @@ pub struct ParagraphEmailBlock {
 impl EmailBlock for ParagraphEmailBlock {
     fn as_html(&self, _inner_html: &str, _theme: EmailTheme) -> String {
         let content = self.block.rich_text("content");
+        // Inline, not `h1 + p` in the shell: Gmail and Outlook ignore sibling selectors.
         if self.block.has_style("lead") {
             format!(
                 r#"<p class="email-lead" style="font-size: 18px; line-height: 28px;">{content}</p>"#

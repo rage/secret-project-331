@@ -15,6 +15,9 @@ pub struct ButtonEmailBlock {
 
 impl EmailBlock for ButtonEmailBlock {
     fn as_html(&self, _inner_html: &str, theme: EmailTheme) -> String {
+        // Outlook desktop drops padding and background on <a>, so the cell repeats them in bgcolor
+        // and `mso-padding-alt`, which only Outlook reads. The arrow is text because Gmail and
+        // Outlook drop CSS `::after`.
         let (open_tag, close_tag) =
             match url_with_scheme(self.block.str_attribute("url"), &LINK_SCHEMES) {
                 Some(url) => (format!(r#"a href="{}""#, escape_html(url)), "a"),

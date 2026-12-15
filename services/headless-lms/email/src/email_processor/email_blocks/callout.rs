@@ -9,6 +9,8 @@ use crate::prelude::*;
 const CALLOUT_BACKGROUND_COLOR: &str = "#EDF3F2";
 const CALLOUT_BORDER_COLOR: &str = "#DAE6E5";
 
+/// Where the images the renderer links to are served from: `services/main-frontend/public/static/email`.
+/// Sent emails keep linking to these files, so they must never be renamed or removed.
 const EMAIL_ASSET_BASE_URL: &str = "https://courses.mooc.fi/static/email";
 
 pub struct CalloutEmailBlock {

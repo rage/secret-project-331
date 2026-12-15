@@ -1,7 +1,12 @@
 use crate::prelude::*;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
-pub struct TeacherNewsletterPeriod {
+pub struct TeacherNewsletterDeliveryPeriod {
+    pub id: Uuid,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub email_delivery_id: Uuid,
     pub period_start: DateTime<Utc>,
     pub period_end: DateTime<Utc>,
 }
@@ -33,12 +38,11 @@ VALUES ($1, $2, $3)
 pub async fn get_teacher_newsletter_period_by_email_delivery_id(
     conn: &mut PgConnection,
     email_delivery_id: Uuid,
-) -> ModelResult<TeacherNewsletterPeriod> {
+) -> ModelResult<TeacherNewsletterDeliveryPeriod> {
     let res = sqlx::query_as!(
-        TeacherNewsletterPeriod,
+        TeacherNewsletterDeliveryPeriod,
         "
-SELECT period_start,
-  period_end
+SELECT *
 FROM teacher_newsletter_delivery_periods
 WHERE email_delivery_id = $1
         ",

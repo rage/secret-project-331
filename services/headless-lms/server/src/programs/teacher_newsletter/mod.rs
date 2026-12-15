@@ -16,7 +16,7 @@ use models::library::course_stats::{
     get_total_users_started_course_custom_time_period,
 };
 use models::teacher_newsletter_items::create_newsletter_item;
-use models::teacher_newsletter_subscriptions::get_teacher_newsletter_subscriptions;
+use models::teacher_newsletter_subscriptions::get_user_ids_subscribed_to_teacher_newsletter;
 use sqlx::{Connection, PgConnection, PgPool};
 
 pub async fn main() -> anyhow::Result<()> {
@@ -27,7 +27,7 @@ pub async fn main() -> anyhow::Result<()> {
     let db_pool = PgPool::connect(&database_url).await?;
     let mut conn = db_pool.acquire().await?;
 
-    let teachers = get_teacher_newsletter_subscriptions(&mut conn).await?;
+    let teachers = get_user_ids_subscribed_to_teacher_newsletter(&mut conn).await?;
 
     if teachers.is_empty() {
         info!("No subscriptions found for teacher newsletter. Skipping sending.");

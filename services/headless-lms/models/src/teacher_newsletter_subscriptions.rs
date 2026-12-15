@@ -10,7 +10,7 @@ pub struct TeacherNewsletterSubscription {
     pub subscribed: bool,
 }
 
-pub async fn get_teacher_newsletter_subscriptions(
+pub async fn get_user_ids_subscribed_to_teacher_newsletter(
     conn: &mut PgConnection,
 ) -> ModelResult<Vec<Uuid>> {
     let res = sqlx::query_scalar!(

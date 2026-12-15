@@ -18,13 +18,26 @@ pub struct TeacherNewsletterEmailBlock {
     pub base_url: String,
 }
 
-pub enum EmailBlockFormat {
+enum EmailBlockFormat {
     Html,
     Text,
 }
 
+macro_rules! render_list_item {
+    ($count: expr, $label: literal, $format: expr) => {{
+        if $count > 0 {
+            match $format {
+                EmailBlockFormat::Html => format!("<li>{} {}</li>", $count, $label),
+                EmailBlockFormat::Text => format!("* {} {}\n", $count, $label),
+            }
+        } else {
+            String::new()
+        }
+    }};
+}
+
 impl TeacherNewsletterEmailBlock {
-    fn section_block(
+    fn section_element(
         &self,
         format: &EmailBlockFormat,
         count_total: i32,
@@ -69,13 +82,13 @@ impl TeacherNewsletterEmailBlock {
         }
     }
 
-    fn stats_block(&self, format: &EmailBlockFormat, count: i32, label: &str) -> String {
+    fn stats_element(&self, format: &EmailBlockFormat, count: i32, label: &str) -> String {
         match format {
             EmailBlockFormat::Html => {
                 format!(
                     r#"
-                <td class="stats-block" style="border: 3px solid #EBEDEE; border-radius: 12px;">
-                    <p style="font-size: 32px; text-align: center; margin-top: 1rem; color: #1F6964; font-weight: bold;">{count}</p>
+                <td class="stats-element" style="border: 3px solid #EBEDEE; border-radius: 12px;">
+                    <p style="font-size: 32px; text-align: center; margin-top: 16px; color: #1F6964; font-weight: bold;">{count}</p>
                     <p style="text-align: center; font-weight: 500;">{label}</p>
                 </td>
                 "#
@@ -85,7 +98,7 @@ impl TeacherNewsletterEmailBlock {
         }
     }
 
-    fn summary_block(
+    fn summary_element(
         &self,
         format: &EmailBlockFormat,
         unread_feedback_count_total: i32,
@@ -112,41 +125,17 @@ impl TeacherNewsletterEmailBlock {
                 </tbody>
             </table>
         "#,
-                    if unread_feedback_count_total > 0 {
-                        format!("<li>{unread_feedback_count_total} unread feedback</li>")
-                    } else {
-                        String::new()
-                    },
-                    if proposal_count_total > 0 {
-                        format!("<li>{proposal_count_total} pending proposals</li>")
-                    } else {
-                        String::new()
-                    },
-                    if flagged_cheaters_count_total > 0 {
-                        format!("<li>{flagged_cheaters_count_total} flagged cheaters</li>")
-                    } else {
-                        String::new()
-                    },
+                    render_list_item!(unread_feedback_count_total, "unread feedback", format),
+                    render_list_item!(proposal_count_total, "pending proposals", format),
+                    render_list_item!(flagged_cheaters_count_total, "flagged cheaters", format)
                 )
             }
             EmailBlockFormat::Text => {
                 format!(
                     "Items waiting for review:\n{}{}{}\nSee individual courses below for details\n\n",
-                    if unread_feedback_count_total > 0 {
-                        format!("* {unread_feedback_count_total} unread feedback\n")
-                    } else {
-                        String::new()
-                    },
-                    if proposal_count_total > 0 {
-                        format!("* {proposal_count_total} pending proposals\n")
-                    } else {
-                        String::new()
-                    },
-                    if flagged_cheaters_count_total > 0 {
-                        format!("* {flagged_cheaters_count_total} flagged cheaters\n")
-                    } else {
-                        String::new()
-                    },
+                    render_list_item!(unread_feedback_count_total, "unread feedback", format),
+                    render_list_item!(proposal_count_total, "pending proposals", format),
+                    render_list_item!(flagged_cheaters_count_total, "flagged cheaters", format)
                 )
             }
         }
@@ -172,7 +161,7 @@ impl TeacherNewsletterEmailBlock {
         let period_start_formatted = self.newsletter_items[0].period_start.format("%Y-%m-%d");
         let period_end_formatted = self.newsletter_items[0].period_end.format("%Y-%m-%d");
 
-        let result = self.newsletter_items
+        let course_sections = self.newsletter_items
             .iter()
             .map(|item| {
                 let course_name = self
@@ -181,7 +170,7 @@ impl TeacherNewsletterEmailBlock {
                     .map(|s| s.as_str())
                     .unwrap_or("Unknown course");
 
-                let cheaters = self.section_block(
+                let cheaters = self.section_element(
                     &format,
                     item.flagged_cheaters_count_total,
                     item.flagged_cheaters_count_period,
@@ -194,7 +183,7 @@ impl TeacherNewsletterEmailBlock {
                     ),
                 );
 
-                let feedback = self.section_block(
+                let feedback = self.section_element(
                     &format,
                     item.unread_feedback_count_total,
                     item.unread_feedback_count_period,
@@ -207,7 +196,7 @@ impl TeacherNewsletterEmailBlock {
                     ),
                 );
 
-                let proposals = self.section_block(
+                let proposals = self.section_element(
                     &format,
                     item.proposal_count_total,
                     item.proposal_count_period,
@@ -220,19 +209,19 @@ impl TeacherNewsletterEmailBlock {
                     ),
                 );
 
-                let returned = self.stats_block(
+                let returned = self.stats_element(
                     &format,
                     item.exercise_submitters_count_period,
                     "Students returned exercises",
                 );
 
-                let completed = self.stats_block(
+                let completed = self.stats_element(
                     &format,
                     item.completed_course_count_period,
                     "Students completed course",
                 );
 
-                let started = self.stats_block(
+                let started = self.stats_element(
                     &format,
                     item.started_course_count_period,
                     "Students started course",
@@ -257,7 +246,7 @@ impl TeacherNewsletterEmailBlock {
         {
             String::new()
         } else {
-            self.summary_block(
+            self.summary_element(
                 &format,
                 unread_feedback_count_total,
                 proposal_count_total,
@@ -271,12 +260,12 @@ impl TeacherNewsletterEmailBlock {
                     r#"<h2 style="text-align: center; font-size: 32px; font-style: italic;">Weekly update</h2>
                     <p style="text-align: center; margin-bottom: 32px; font-style: italic;">({period_start_formatted} to {period_end_formatted})<p>
                     {summary}
-                    {result}
+                    {course_sections}
                     "#
                 )
             }
             EmailBlockFormat::Text => format!(
-                "Weekly update ({period_start_formatted} to {period_end_formatted})\n{summary}\n{result}"
+                "Weekly update ({period_start_formatted} to {period_end_formatted})\n{summary}\n{course_sections}"
             ),
         }
     }

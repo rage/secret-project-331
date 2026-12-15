@@ -334,7 +334,8 @@ pub async fn get_course_credit_registration_module_configs(
 /**
 GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
 The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
-without one are left out.
+without one are left out. Empty for anyone who does not administrate credit registrations, since
+the checks are not yet proven against real Sisu data.
 */
 #[instrument(skip_all, fields(course_id = ?course_id))]
 #[utoipa::path(
@@ -361,8 +362,19 @@ pub async fn get_course_sisu_setup_problems(
     )
     .await?;
 
-    let problems =
-        sisu_catalog_findings::get_setup_problems_for_course_modules(&mut conn, *course_id).await?;
+    let user_roles = models::roles::get_roles(&mut conn, user.id).await?;
+    let is_credit_registration_admin = crate::domain::authorization::is_permitted(
+        &mut conn,
+        Act::AdministrateCreditRegistrations,
+        Res::GlobalPermissions,
+        &user_roles,
+    )
+    .await?;
+    let problems = if is_credit_registration_admin {
+        sisu_catalog_findings::get_setup_problems_for_course_modules(&mut conn, *course_id).await?
+    } else {
+        Vec::new()
+    };
     token.authorized_ok(web::Json(problems))
 }
 

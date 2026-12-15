@@ -2825,7 +2825,8 @@ export const getCourseSisuSetupProblemsQueryKey = (
 /**
  * GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -
  * The confirmed problems the Sisu catalog checks found with the course's module codes. Modules
- * without one are left out.
+ * without one are left out. Empty for anyone who does not administrate credit registrations, since
+ * the checks are not yet proven against real Sisu data.
  */
 export const getCourseSisuSetupProblemsOptions = (
   options: Options<GetCourseSisuSetupProblemsData>,

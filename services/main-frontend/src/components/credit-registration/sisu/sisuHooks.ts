@@ -47,7 +47,10 @@ export const useSisuCatalogSystem = (days: number) =>
     staleTime: STORED_RESULT_STALE_MS,
   })
 
-/** A course's confirmed Sisu setup problems per module, for teachers. */
+/**
+ * A course's confirmed Sisu setup problems per module; empty unless the user administrates credit
+ * registrations.
+ */
 export const useCourseSisuSetupProblems = (courseId: string) =>
   useQuery({
     ...getCourseSisuSetupProblemsOptions({ path: { course_id: courseId } }),

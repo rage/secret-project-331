@@ -1827,7 +1827,7 @@
     "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems": {
       "get": {
         "tags": ["course-credit-registrations"],
-        "summary": "GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -\nThe confirmed problems the Sisu catalog checks found with the course's module codes. Modules\nwithout one are left out.",
+        "summary": "GET `/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems` -\nThe confirmed problems the Sisu catalog checks found with the course's module codes. Modules\nwithout one are left out. Empty for anyone who does not administrate credit registrations, since\nthe checks are not yet proven against real Sisu data.",
         "operationId": "getCourseSisuSetupProblems",
         "parameters": [
           {
@@ -26978,7 +26978,7 @@
             "items": {
               "$ref": "#/components/schemas/SisuSetupProblem"
             },
-            "description": "Confirmed problems with the code's setup in Sisu, which study services fix."
+            "description": "Confirmed problems with the code's setup in Sisu, which study services fix. Empty unless\nthe user administrates credit registrations: the checks are not yet proven against real\nSisu data, so teachers are not shown them."
           },
           "uh_course_code": {
             "type": ["string", "null"]

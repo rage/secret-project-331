@@ -3726,7 +3726,9 @@ export type CourseModuleCompletionOverview = {
    */
   points_threshold?: number | null
   /**
-   * Confirmed problems with the code's setup in Sisu, which study services fix.
+   * Confirmed problems with the code's setup in Sisu, which study services fix. Empty unless
+   * the user administrates credit registrations: the checks are not yet proven against real
+   * Sisu data, so teachers are not shown them.
    */
   sisu_setup_problems: Array<SisuSetupProblem>
   uh_course_code?: string | null

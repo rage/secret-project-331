@@ -335,6 +335,59 @@ GROUP BY category_id
     })
 }
 
+pub async fn get_feedback_count_for_course_custom_time_period(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
+) -> ModelResult<FeedbackCount> {
+    let res_categories = sqlx::query!(
+        r#"
+SELECT COUNT(*) filter (
+    WHERE marked_as_read
+  ) AS READ,
+  COUNT(*) filter (
+    WHERE NOT(marked_as_read)
+  ) AS unread,
+  category_id
+FROM feedback
+WHERE course_id = $1
+  AND created_at >= $2
+  AND created_at <= $3
+  AND deleted_at IS NULL
+GROUP BY category_id
+        "#,
+        course_id,
+        start_date,
+        end_date,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+
+    let mut all_read = 0;
+    let mut all_unread = 0;
+
+    let c: Vec<CategoryFeedbackCount> = res_categories
+        .iter()
+        .filter_map(|x| {
+            let read = x.read.unwrap_or_default().try_into().ok()?;
+            let unread = x.unread.unwrap_or_default().try_into().ok()?;
+            all_read += read;
+            all_unread += unread;
+            Some(CategoryFeedbackCount {
+                category_id: x.category_id?,
+                read_feedback: read,
+                unread_feedback: unread,
+            })
+        })
+        .collect();
+
+    Ok(FeedbackCount {
+        read: all_read,
+        unread: all_unread,
+        categories: c,
+    })
+}
 /// Block-level feedback on the given pages of the course.
 pub async fn get_block_ids_by_page_ids(
     conn: &mut PgConnection,

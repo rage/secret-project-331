@@ -5,7 +5,6 @@ pub mod backoff;
 pub mod cache;
 pub mod course_url;
 pub mod document_schema_processor;
-pub mod email_processor;
 pub mod error;
 pub mod error_identifier;
 pub mod file_store;

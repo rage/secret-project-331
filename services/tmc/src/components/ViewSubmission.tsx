@@ -119,7 +119,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
       <GradingFeedback grading={state.grading} />
       {offersHelp && (
         // oxlint-disable-next-line i18next/no-literal-string -- status name
-        <PasteHelp answerSaveStatus="saved" pasteLink={pasteLink} />
+        <PasteHelp pasteLink={pasteLink} />
       )}
     </>
   )

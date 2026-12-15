@@ -16,6 +16,8 @@ export interface ExerciseServiceInfoApi {
   model_solution_spec_endpoint_path: string
   csv_export_definitions_endpoint_path?: string | null
   csv_export_answers_endpoint_path?: string | null
+  /** Roughly how expensive grading one submission is; see the exercise protocol's `ExerciseServiceInfoApi`. */
+  submission_cost?: number
 }
 
 export interface SpecRequest {
@@ -66,7 +68,8 @@ export function isExerciseServiceInfoApi(value: unknown): value is ExerciseServi
       value.csv_export_definitions_endpoint_path === null) &&
     (value.csv_export_answers_endpoint_path === undefined ||
       typeof value.csv_export_answers_endpoint_path === "string" ||
-      value.csv_export_answers_endpoint_path === null)
+      value.csv_export_answers_endpoint_path === null) &&
+    (value.submission_cost === undefined || typeof value.submission_cost === "number")
   )
 }
 

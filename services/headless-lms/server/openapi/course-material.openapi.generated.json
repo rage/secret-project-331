@@ -2529,6 +2529,67 @@
         }
       }
     },
+    "/api/v0/course-material/exercises/{exercise_id}/answer-challenge": {
+      "get": {
+        "tags": ["course-material-exercises"],
+        "summary": "GET `/api/v0/course-material/exercises/:exercise_id/answer-challenge` - A proof-of-work challenge to\nsolve before submitting or pasting an answer to the exercise, and uploading its files. Send the\nsolution in the `X-Answer-Proof` header of those requests.",
+        "operationId": "getCourseMaterialAnswerChallenge",
+        "parameters": [
+          {
+            "name": "exercise_id",
+            "in": "path",
+            "description": "Exercise id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A challenge bound to the user and the exercise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerChallenge"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No user is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The exercise is not open to the user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/course-material/exercises/{exercise_id}/exercise-slide-submission/{exercise_slide_submission_id}/peer-or-self-reviews-received": {
       "get": {
         "tags": ["course-material-exercises"],
@@ -2626,6 +2687,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Answer-Proof",
+            "in": "header",
+            "description": "The solved challenge from `answer-challenge`; required outside test mode",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
           }
         ],
         "requestBody": {
@@ -2679,8 +2749,18 @@
               }
             }
           },
+          "409": {
+            "description": "The challenge was issued at a lower difficulty than pasting now takes (`answer_proof_stale`); fetch a new one and paste again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)",
+            "description": "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2690,7 +2770,7 @@
             }
           },
           "429": {
-            "description": "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`",
+            "description": "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2820,6 +2900,15 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "X-Answer-Proof",
+            "in": "header",
+            "description": "The solved challenge from `answer-challenge`; required outside test mode",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
+            }
           }
         ],
         "requestBody": {
@@ -2839,6 +2928,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StudentExerciseSlideSubmissionResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The challenge was issued at a lower difficulty than submitting now takes (`answer_proof_stale`); fetch a new one and submit again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Among others: the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`), or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Refused because the user has sent too many answers recently or is locked out for a while (`rate_limited`, with `Retry-After`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
                 }
               }
             }
@@ -3331,6 +3450,47 @@
         "type": "string",
         "description": "Indicates what is the user's completion status for a exercise.\n\nAs close as possible to LTI's activity progress for compatibility: <https://www.imsglobal.org/spec/lti-ags/v2p0#activityprogress>.",
         "enum": ["Initialized", "Started", "InProgress", "Submitted", "Completed"]
+      },
+      "AnswerChallenge": {
+        "type": "object",
+        "description": "A proof-of-work challenge to solve before storing an answer to one exercise. One solution is\naccepted once, by the user it was issued to, for that exercise, until `expires_at`.",
+        "required": ["challenge", "expected_work", "expires_at", "expires_in_seconds", "slowdown"],
+        "properties": {
+          "challenge": {
+            "description": "An ALTCHA v2 challenge, `{ \"parameters\": { \"algorithm\", \"cost\", \"nonce\", \"salt\", ... },\n\"signature\" }`; send it back unchanged inside the solution."
+          },
+          "expected_work": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Expected key derivations the solve takes, each `challenge.parameters.cost` iterations.\nMultiply by the client's own time per derivation for the expected wait; solve only when\nthat is within `expires_in_seconds`.",
+            "minimum": 0
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Seconds from issue to `expires_at`. Time the solve by this, not by `expires_at`, which a\nclient whose clock disagrees with the server's misreads.",
+            "minimum": 0
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SlowdownReason",
+                "description": "Why it is slower; absent when it is not, or when the server cannot tell."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slowdown": {
+            "$ref": "#/components/schemas/Slowdown",
+            "description": "How much slower than usual this answer is to send, for what the client shows."
+          }
+        }
       },
       "AnswerFile": {
         "type": "object",
@@ -4973,6 +5133,7 @@
           "id",
           "exercise_service_slug",
           "exercise_slide_id",
+          "prepares_answers",
           "assignment",
           "order_number"
         ],
@@ -5001,6 +5162,10 @@
           "order_number": {
             "type": "integer",
             "format": "int32"
+          },
+          "prepares_answers": {
+            "type": "boolean",
+            "description": "Whether the iframe must prepare its answer before it is submitted or pasted; see\n`ExerciseServiceInfoApi::prepares_answers`."
           },
           "previous_submission": {
             "oneOf": [
@@ -6384,6 +6549,10 @@
           },
           {
             "type": "string",
+            "enum": ["conflict"]
+          },
+          {
+            "type": "string",
             "enum": ["rate_limited"]
           },
           {
@@ -6539,6 +6708,26 @@
             "type": "string",
             "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
             "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "An answer was sent without the solved proof-of-work challenge it needs.",
+            "enum": ["answer_proof_missing"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work solution was malformed, wrong, expired, for another user or\nexercise, or already used. Fetch a new challenge.",
+            "enum": ["answer_proof_invalid"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work challenge was issued at a lower difficulty than sending answers\nnow takes. Fetch a new challenge and send the answer again.",
+            "enum": ["answer_proof_stale"]
+          },
+          {
+            "type": "string",
+            "description": "An answer names an upload made with a proof-of-work challenge that the answer does not\nspend and that no other stored answer has spent.",
+            "enum": ["upload_awaits_answer_proof"]
           },
           {
             "type": "string",
@@ -7653,6 +7842,16 @@
             "type": "boolean"
           }
         }
+      },
+      "Slowdown": {
+        "type": "string",
+        "description": "How much slower than usual an answer is to send.",
+        "enum": ["none", "mild", "strong"]
+      },
+      "SlowdownReason": {
+        "type": "string",
+        "description": "Why sending an answer is slower than usual.",
+        "enum": ["user", "surge"]
       },
       "StreamEventError": {
         "type": "object",

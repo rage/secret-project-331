@@ -34,6 +34,8 @@ pub async fn test_config() -> ServerConfig {
         redis_url: SecretString::new("redis://example.com".into()),
         mock_suotar_redis_db_index: 2,
         tmc_client: TmcClient::mock_for_test(),
+        altcha_hmac_secret: SecretString::new("test-helper-intentionally-public".into()),
+        answer_proof_settings: Default::default(),
     }
     .build()
     .await

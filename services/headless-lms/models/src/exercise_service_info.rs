@@ -30,7 +30,14 @@ pub struct ExerciseServiceInfo {
     pub repository_preparation_endpoint_path: Option<String>,
     pub private_spec_schema_endpoint_path: Option<String>,
     pub answer_archive_endpoint_path: Option<String>,
+    /// See [`ExerciseServiceInfoApi::submission_cost`]; stored clamped to [`SUBMISSION_COST_RANGE`].
+    pub submission_cost: f64,
+    /// See [`ExerciseServiceInfoApi::prepares_answers`].
+    pub prepares_answers: bool,
 }
+
+/// The submission costs a service may declare; others are clamped into it.
+pub const SUBMISSION_COST_RANGE: std::ops::RangeInclusive<f64> = 0.1..=16.0;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
 pub struct PathInfo {
@@ -95,6 +102,67 @@ pub struct ExerciseServiceInfoApi {
     /// attachment: in another archive format, or merged with the exercise template.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer_archive_endpoint_path: Option<String>,
+    /// Roughly how expensive grading one submission is for the platform. 1 is typical; well below
+    /// 1 (0.25) is trivially cheap, like a quiz answer checked in-process; about 4 runs code or
+    /// tests in a container, like tmc; up to 16 is very heavy. Absent means 1; values outside
+    /// [`SUBMISSION_COST_RANGE`] (0.1–16) are clamped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submission_cost: Option<f64>,
+    /// Whether the course material must send the iframe `prepare-answer` right before submitting
+    /// or pasting. Only such an iframe may upload answer files, and only while preparing.
+    #[serde(default)]
+    pub prepares_answers: bool,
+}
+
+/// `declared` clamped into [`SUBMISSION_COST_RANGE`], 1 when absent or not a number.
+pub fn clamped_submission_cost(service_name: &str, declared: Option<f64>) -> f64 {
+    let Some(declared) = declared else {
+        return 1.0;
+    };
+    if declared.is_nan() {
+        warn!("{service_name} declares a submission cost that is not a number; using 1");
+        return 1.0;
+    }
+    let clamped = declared.clamp(*SUBMISSION_COST_RANGE.start(), *SUBMISSION_COST_RANGE.end());
+    if clamped != declared {
+        warn!(
+            "{service_name} declares submission cost {declared}, outside the allowed range; using {clamped}"
+        );
+    }
+    clamped
+}
+
+/// Submission cost of each exercise service an exercise's tasks use, by service slug. A task type
+/// with no registered service is left out.
+pub async fn get_submission_costs_for_exercise(
+    conn: &mut PgConnection,
+    exercise_id: Uuid,
+) -> ModelResult<Vec<(String, f64)>> {
+    let rows = sqlx::query!(
+        r#"
+SELECT s.slug,
+  COALESCE(i.submission_cost, 1) AS "submission_cost!"
+FROM exercise_services s
+  LEFT JOIN exercise_service_info i ON i.exercise_service_id = s.id
+WHERE s.deleted_at IS NULL
+  AND s.slug IN (
+    SELECT t.exercise_type
+    FROM exercise_tasks t
+      JOIN exercise_slides sl ON sl.id = t.exercise_slide_id
+    WHERE sl.exercise_id = $1
+      AND sl.deleted_at IS NULL
+      AND t.deleted_at IS NULL
+  )
+ORDER BY s.slug
+"#,
+        exercise_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.slug, row.submission_cost))
+        .collect())
 }
 
 pub async fn insert(
@@ -182,9 +250,11 @@ INSERT INTO exercise_service_info(
     declares_spec_files,
     repository_preparation_endpoint_path,
     private_spec_schema_endpoint_path,
-    answer_archive_endpoint_path
+    answer_archive_endpoint_path,
+    submission_cost,
+    prepares_answers
   )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 ON CONFLICT(exercise_service_id) DO UPDATE
 SET user_interface_iframe_path = $2,
   grade_endpoint_path = $3,
@@ -198,7 +268,9 @@ SET user_interface_iframe_path = $2,
   declares_spec_files = $11,
   repository_preparation_endpoint_path = $12,
   private_spec_schema_endpoint_path = $13,
-  answer_archive_endpoint_path = $14
+  answer_archive_endpoint_path = $14,
+  submission_cost = $15,
+  prepares_answers = $16
 RETURNING *
     "#,
         exercise_service_id,
@@ -214,7 +286,9 @@ RETURNING *
         update.declares_spec_files,
         update.repository_preparation_endpoint_path.as_deref(),
         update.private_spec_schema_endpoint_path.as_deref(),
-        update.answer_archive_endpoint_path.as_deref()
+        update.answer_archive_endpoint_path.as_deref(),
+        clamped_submission_cost(&update.service_name, update.submission_cost),
+        update.prepares_answers
     )
     .fetch_one(conn)
     .await?;
@@ -421,6 +495,16 @@ mod test {
     use crate::exercise_services::{ExerciseServiceNewOrUpdate, insert_exercise_service};
     use crate::test_helper::*;
 
+    #[test]
+    fn a_declared_submission_cost_is_clamped_and_an_absent_or_broken_one_is_1() {
+        assert_eq!(clamped_submission_cost("s", None), 1.0);
+        assert_eq!(clamped_submission_cost("s", Some(f64::NAN)), 1.0);
+        assert_eq!(clamped_submission_cost("s", Some(4.0)), 4.0);
+        assert_eq!(clamped_submission_cost("s", Some(0.0)), 0.1);
+        assert_eq!(clamped_submission_cost("s", Some(1e9)), 16.0);
+        assert_eq!(clamped_submission_cost("s", Some(f64::INFINITY)), 16.0);
+    }
+
     fn service_info_body(produces_file_answers: Option<bool>) -> serde_json::Value {
         let mut body = serde_json::json!({
             "service_name": "File answers",
@@ -446,6 +530,53 @@ mod test {
         let declared: ExerciseServiceInfoApi =
             serde_json::from_value(service_info_body(Some(true))).unwrap();
         assert!(declared.produces_file_answers);
+    }
+
+    #[test]
+    fn a_service_info_body_declares_preparing_answers_or_defaults_to_not_preparing_them() {
+        let omitted: ExerciseServiceInfoApi =
+            serde_json::from_value(service_info_body(None)).unwrap();
+        assert!(!omitted.prepares_answers);
+
+        let mut body = service_info_body(None);
+        body["prepares_answers"] = serde_json::json!(true);
+        let declared: ExerciseServiceInfoApi = serde_json::from_value(body).unwrap();
+        assert!(declared.prepares_answers);
+    }
+
+    #[tokio::test]
+    async fn a_declared_answer_preparation_is_stored_and_updated() {
+        insert_data!(:tx);
+        let slug = format!("prepares-answers-{}", Uuid::new_v4());
+        let service = insert_exercise_service(
+            tx.as_mut(),
+            &ExerciseServiceNewOrUpdate {
+                name: slug.clone(),
+                slug: slug.clone(),
+                public_url: "http://example.com/api/service".to_string(),
+                internal_url: None,
+                max_reprocessing_submissions_at_once: 1,
+                is_global_admin_only: false,
+                is_experimental: false,
+            },
+        )
+        .await
+        .unwrap();
+        let mut info: ExerciseServiceInfoApi =
+            serde_json::from_value(service_info_body(None)).unwrap();
+        info.prepares_answers = true;
+
+        let stored = upsert_service_info(tx.as_mut(), service.id, &info)
+            .await
+            .unwrap();
+        assert!(stored.prepares_answers);
+
+        info.prepares_answers = false;
+        let updated = upsert_service_info(tx.as_mut(), service.id, &info)
+            .await
+            .unwrap();
+        assert!(!updated.prepares_answers);
+        tx.rollback().await;
     }
 
     /// What a service declares is what the teacher UI offers an answer-file download for, and the

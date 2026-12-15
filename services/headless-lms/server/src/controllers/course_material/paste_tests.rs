@@ -52,6 +52,9 @@ macro_rules! paste_app {
                 .app_data(web::Data::from(file_store))
                 .app_data(web::Data::new(init_app_conf().expect("app conf")))
                 .app_data(web::Data::new(JwtKey::test_key()))
+                .app_data(web::Data::new(
+                    crate::domain::answer_proof::test_support::proofs(true),
+                ))
                 .service(web::resource("/test-login/{user_id}").route(web::post().to(test_login)))
                 .service(
                     web::scope("/api/v0/course-material/exercises")
@@ -1134,6 +1137,8 @@ async fn offer_repacking(fixture: &Fixture, service_url: &str) {
             repository_preparation_endpoint_path: None,
             private_spec_schema_endpoint_path: None,
             answer_archive_endpoint_path: Some("/answer-archive".to_string()),
+            submission_cost: None,
+            prepares_answers: false,
         },
     )
     .await

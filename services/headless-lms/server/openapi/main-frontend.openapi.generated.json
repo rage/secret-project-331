@@ -17,7 +17,7 @@
     "/api/v0/files/answer-uploads/{exercise_task_id}": {
       "post": {
         "tags": ["files"],
-        "summary": "POST `/api/v0/files/answer-uploads/:exercise_task_id`\nUsed to upload the files a student is attaching to an answer for the given exercise task.\n\nUnlike `POST /api/v0/files/:exercise_service_slug` this binds every stored file to the uploader and\nthe task's exercise, which is what lets a later submission verify that the answer only names files\nthe submitter uploaded for that exercise.\n\nRefused once the student could no longer submit, past the deadline or out of tries, unless\n`?for=snapshot`: files only a paste will name, which needs the course material open and an\nenrollment that once existed, but no deadline or try left.\n\n# Returns\nAn ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.",
+        "summary": "POST `/api/v0/files/answer-uploads/:exercise_task_id`\nUsed to upload the files a student is attaching to an answer for the given exercise task.\n\nUnlike `POST /api/v0/files/:exercise_service_slug` this binds every stored file to the uploader and\nthe task's exercise, which is what lets a later submission verify that the answer only names files\nthe submitter uploaded for that exercise.\n\nRefused once the student could no longer submit, past the deadline or out of tries, unless\n`?for=snapshot`: files only a paste will name, which needs the course material open and an\nenrollment that once existed, but no deadline or try left.\n\nNeeds a solved answer challenge in `X-Answer-Proof`, from\n`GET /api/v0/course-material/exercises/:exercise_id/answer-challenge`. The files can be named only\nby the answer that spends that challenge, or by any answer once it has been spent or has expired.\n\n# Returns\nAn ordered list of `file_uploads` ids and stored URLs, in the order the parts were sent.",
         "operationId": "uploadFilesForExerciseAnswer",
         "parameters": [
           {
@@ -39,6 +39,15 @@
               "type": "string",
               "description": "What uploaded answer files will be named in.",
               "enum": ["submission", "snapshot"]
+            }
+          },
+          {
+            "name": "X-Answer-Proof",
+            "in": "header",
+            "description": "A solved answer challenge for the task's exercise; required outside test mode",
+            "required": false,
+            "schema": {
+              "type": ["string", "null"]
             }
           }
         ],
@@ -104,7 +113,17 @@
             }
           },
           "422": {
-            "description": "The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)",
+            "description": "The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has uploaded too many files recently (message_key `rate_limited`)",
             "content": {
               "application/json": {
                 "schema": {
@@ -25247,6 +25266,7 @@
           "id",
           "exercise_service_slug",
           "exercise_slide_id",
+          "prepares_answers",
           "assignment",
           "order_number"
         ],
@@ -25275,6 +25295,10 @@
           "order_number": {
             "type": "integer",
             "format": "int32"
+          },
+          "prepares_answers": {
+            "type": "boolean",
+            "description": "Whether the iframe must prepare its answer before it is submitted or pasted; see\n`ExerciseServiceInfoApi::prepares_answers`."
           },
           "previous_submission": {
             "oneOf": [
@@ -32924,6 +32948,10 @@
           },
           {
             "type": "string",
+            "enum": ["conflict"]
+          },
+          {
+            "type": "string",
             "enum": ["rate_limited"]
           },
           {
@@ -33079,6 +33107,26 @@
             "type": "string",
             "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
             "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "An answer was sent without the solved proof-of-work challenge it needs.",
+            "enum": ["answer_proof_missing"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work solution was malformed, wrong, expired, for another user or\nexercise, or already used. Fetch a new challenge.",
+            "enum": ["answer_proof_invalid"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work challenge was issued at a lower difficulty than sending answers\nnow takes. Fetch a new challenge and send the answer again.",
+            "enum": ["answer_proof_stale"]
+          },
+          {
+            "type": "string",
+            "description": "An answer names an upload made with a proof-of-work challenge that the answer does not\nspend and that no other stored answer has spent.",
+            "enum": ["upload_awaits_answer_proof"]
           },
           {
             "type": "string",

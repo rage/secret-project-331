@@ -2121,6 +2121,7 @@
   "exams-on-this-platform_two": "امتحانان على هذه المنصة",
   "exams-on-this-platform_zero": "{{count}} على هذه المنصة",
   "exercise": "تمرين",
+  "exercise-answer-not-prepared": "تعذّر تجهيز إجابتك للإرسال. حاول مرة أخرى.",
   "exercise-answerable-when-chapter-opens": "يمكنك الإجابة عن هذا التمرين عندما يكون هذا الفصل مفتوحًا.",
   "exercise-deadline": "الموعد النهائي للتمرين: ",
   "exercise-deadline-short": "موعد التمرين",

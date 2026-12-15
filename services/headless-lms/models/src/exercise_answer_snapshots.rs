@@ -541,6 +541,7 @@ pub async fn get_shared_view_tasks(
                 exercise_service_slug: task.exercise_type.clone(),
                 exercise_slide_id: task.exercise_slide_id,
                 exercise_iframe_url: Some(exercise_iframe_url.to_string()),
+                prepares_answers: service_info.prepares_answers,
                 pseudonumous_user_id: None,
                 assignment: task.assignment.clone(),
                 public_spec: task.public_spec.clone(),

@@ -1829,6 +1829,7 @@
   "exams-on-this-platform_one": "{{count}} på den här plattformen",
   "exams-on-this-platform_other": "{{count}} på den här plattformen",
   "exercise": "Övning",
+  "exercise-answer-not-prepared": "Ditt svar kunde inte förberedas för att skickas. Försök igen.",
   "exercise-answerable-when-chapter-opens": "Du kan svara på den här övningen när kapitlet är öppet.",
   "exercise-deadline": "Uppgiftsdeadline: ",
   "exercise-deadline-short": "Uppg. senast",

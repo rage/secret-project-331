@@ -2,11 +2,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::{
+    domain::answer_proof::{AnswerOutcome, ProofGate, ProofTarget},
     domain::exercise_services::answer_uploads,
     domain::models_requests::{self, JwtKey},
     prelude::*,
 };
 use chrono::{DateTime, Duration, Utc};
+use exercise_services_api::AnswerChallengeKind;
 use futures_util::future::OptionFuture;
 use headless_lms_models::errors::MessageKey;
 use models::{
@@ -19,22 +21,36 @@ use models::{
 };
 
 /// Records and grades one slide submission, having established that its answers may claim the
-/// uploads they name.
+/// uploads they name and that `gate` passes it.
 ///
-/// Owns the transaction the ownership checks need: the unlocked check runs first, so a submit that
-/// may not name its uploads costs no grading hop, and the locked re-check runs inside the
-/// transaction that records the submission, before anything is written to it.
+/// Unlocked checks run first so a submit without a valid proof or upload ownership costs no grading
+/// hop; the locked re-check runs in the recording transaction, which also spends the challenge.
+#[allow(clippy::too_many_arguments)]
 pub async fn process_submission(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: Exercise,
     submission: &StudentExerciseSlideSubmission,
+    gate: &ProofGate,
     jwt_key: Arc<JwtKey>,
     file_store: &dyn FileStore,
     app_conf: &ApplicationConfiguration,
 ) -> Result<StudentExerciseSlideSubmissionResult, ControllerError> {
     enforce_chapter_locking(conn, user_id, &exercise).await?;
     verify_named_uploads(conn, exercise.id, user_id, submission).await?;
+    let upload_ids = named_upload_ids(submission);
+    let proof = gate
+        .verify(
+            conn,
+            ProofTarget {
+                user_id,
+                exercise_id: exercise.id,
+                is_exam: exercise.exam_id.is_some(),
+                kind: AnswerChallengeKind::Answer,
+            },
+            &upload_ids,
+        )
+        .await?;
 
     let mut tx = conn.begin().await?;
     if let Err(error) =
@@ -43,23 +59,82 @@ pub async fn process_submission(
         tx.rollback().await?;
         return Err(error);
     }
-    let result = grade_submission(
-        &mut tx, user_id, exercise, submission, jwt_key, file_store, app_conf,
-    )
+    let graded = async {
+        let admitted = admit_submission(&mut tx, user_id, exercise, submission).await?;
+        proof.spend(&mut tx, &upload_ids).await?;
+        grade_submission(&mut tx, admitted, submission, jwt_key, file_store, app_conf).await
+    }
     .await;
-    let result = match result {
-        Ok(result) => result,
-        Err(error) => {
+    match graded {
+        Ok(result) => {
+            tx.commit().await?;
+            proof.finish(conn, AnswerOutcome::Stored).await;
+            Ok(result)
+        }
+        Err(failure) => {
             // A failed grading hop discards its own writes and records a rejected submission
             // instead; committing is what keeps that audit row rather than rolling it back too.
-            if let Err(commit_error) = tx.commit().await {
-                error!("Failed to commit after a failed submission: {commit_error}");
+            match tx.commit().await {
+                Ok(()) => {
+                    proof
+                        .finish(
+                            conn,
+                            AnswerOutcome::Failed {
+                                is_server_side: failure.is_server_side,
+                            },
+                        )
+                        .await;
+                }
+                // The spend rolled back with it, so the challenge is still the user's to send.
+                Err(commit_error) => {
+                    error!("Failed to commit after a failed submission: {commit_error}");
+                }
             }
-            return Err(error);
+            Err(*failure.error)
         }
-    };
-    tx.commit().await?;
-    Ok(result)
+    }
+}
+
+/// Why [`process_submission`] could not grade a submission.
+struct GradingFailure {
+    error: Box<ControllerError>,
+    /// The answer cannot have caused the failure.
+    is_server_side: bool,
+}
+
+/// A failure before grading, which never earns a free answer: the proof was not spent.
+impl From<ControllerError> for GradingFailure {
+    fn from(error: ControllerError) -> Self {
+        Self {
+            error: Box::new(error),
+            is_server_side: false,
+        }
+    }
+}
+
+impl GradingFailure {
+    /// A failure once grading began. An exercise service's 4xx or plain 500, a timeout or an
+    /// unreadable reply can come from the answer itself, so none is server-side, or a crafted
+    /// answer would make every other one free. Only a service that could not be reached, or
+    /// answered with a gateway status, could not have been hurt by the answer.
+    fn of_grading(error: models::ModelError) -> Self {
+        let may_be_caused_by_answer = matches!(
+            error.error_type(),
+            models::ModelErrorType::HttpRequest { status_code, .. }
+                if (400..=500).contains(status_code)
+        ) || matches!(
+            error.error_type(),
+            models::ModelErrorType::HttpError { error_type, .. }
+                if *error_type != models::error::HttpErrorType::ConnectionFailed
+        );
+        let error = ControllerError::from(error);
+        let is_server_side = matches!(error.error_type(), ControllerErrorType::InternalServerError)
+            && !may_be_caused_by_answer;
+        Self {
+            error: Box::new(error),
+            is_server_side,
+        }
+    }
 }
 
 /// Collects every uploaded file id named across all of a submission's file-typed answers.
@@ -118,17 +193,21 @@ async fn lock_and_verify_named_uploads(
         .await
 }
 
-/// Grades one slide submission and trims the result down to what the submitter may see. Runs inside
-/// [`process_submission`]'s transaction.
-async fn grade_submission(
+/// A submission the deadline and the tries allow, for [`grade_submission`].
+struct AdmittedSubmission {
+    exercise: Exercise,
+    user_exercise_state: models::user_exercise_states::UserExerciseState,
+    last_try: bool,
+}
+
+/// Checks the deadline and the tries inside [`process_submission`]'s transaction, before the proof
+/// is spent.
+async fn admit_submission(
     conn: &mut PgConnection,
     user_id: Uuid,
     exercise: Exercise,
     submission: &StudentExerciseSlideSubmission,
-    jwt_key: Arc<JwtKey>,
-    file_store: &dyn FileStore,
-    app_conf: &ApplicationConfiguration,
-) -> Result<StudentExerciseSlideSubmissionResult, ControllerError> {
+) -> Result<AdmittedSubmission, ControllerError> {
     enforce_deadline(conn, &exercise).await?;
 
     let (course_or_exam_id, last_try) = resolve_course_or_exam_id_and_verify_that_user_can_submit(
@@ -154,8 +233,30 @@ async fn grade_submission(
             None,
         )
     })?;
+    Ok(AdmittedSubmission {
+        exercise,
+        user_exercise_state,
+        last_try,
+    })
+}
 
-    let mut exercise_with_user_state = ExerciseWithUserState::new(exercise, user_exercise_state)?;
+/// Grades an admitted submission and trims the result down to what the submitter may see. Runs
+/// inside [`process_submission`]'s transaction, after the proof is spent.
+async fn grade_submission(
+    conn: &mut PgConnection,
+    admitted: AdmittedSubmission,
+    submission: &StudentExerciseSlideSubmission,
+    jwt_key: Arc<JwtKey>,
+    file_store: &dyn FileStore,
+    app_conf: &ApplicationConfiguration,
+) -> Result<StudentExerciseSlideSubmissionResult, GradingFailure> {
+    let AdmittedSubmission {
+        exercise,
+        user_exercise_state,
+        last_try,
+    } = admitted;
+    let mut exercise_with_user_state = ExerciseWithUserState::new(exercise, user_exercise_state)
+        .map_err(GradingFailure::of_grading)?;
     let mut result = models::library::grading::grade_user_submission(
         conn,
         &mut exercise_with_user_state,
@@ -166,7 +267,8 @@ async fn grade_submission(
         file_store,
         app_conf,
     )
-    .await?;
+    .await
+    .map_err(GradingFailure::of_grading)?;
 
     if exercise_with_user_state.is_exam_exercise() {
         // If exam, we don't want to expose model any grading details.
@@ -642,6 +744,58 @@ mod model_solution_tests {
     }
 }
 
+#[cfg(test)]
+mod free_retry_tests {
+    use super::*;
+
+    fn is_server_side(error_type: models::ModelErrorType) -> bool {
+        GradingFailure::of_grading(models::ModelError::new(
+            error_type,
+            "Grading failed".to_string(),
+            None,
+        ))
+        .is_server_side
+    }
+
+    fn grading_failure(status_code: u16) -> models::ModelErrorType {
+        models::ModelErrorType::HttpRequest {
+            status_code,
+            response_body: String::new(),
+        }
+    }
+
+    fn transport_failure(error_type: models::error::HttpErrorType) -> models::ModelErrorType {
+        models::ModelErrorType::HttpError {
+            error_type,
+            reason: String::new(),
+            status_code: None,
+            response_body: None,
+        }
+    }
+
+    #[test]
+    fn only_failures_the_answer_cannot_cause_earn_a_free_retry() {
+        use models::error::HttpErrorType;
+        assert!(is_server_side(transport_failure(
+            HttpErrorType::ConnectionFailed
+        )));
+        assert!(!is_server_side(transport_failure(HttpErrorType::Timeout)));
+        assert!(!is_server_side(transport_failure(
+            HttpErrorType::ResponseDecodeFailed
+        )));
+        assert!(is_server_side(grading_failure(502)));
+        assert!(is_server_side(grading_failure(503)));
+        assert!(!is_server_side(grading_failure(500)));
+        assert!(!is_server_side(grading_failure(400)));
+        assert!(!is_server_side(grading_failure(422)));
+        assert!(!is_server_side(models::ModelErrorType::InvalidRequest));
+        assert!(
+            !GradingFailure::from(controller_err!(BadRequest, "Deadline passed".to_string()))
+                .is_server_side
+        );
+    }
+}
+
 /// A submit with a file-typed answer: the checks that decide whether a student may claim the
 /// uploads they name, and the rows a claim that passes leaves behind.
 #[cfg(test)]
@@ -806,6 +960,7 @@ mod tests {
                 exercise_slide_id: fixture.slide,
                 exercise_task_submissions: vec![answer],
             },
+            &crate::domain::answer_proof::test_support::gate(),
             Arc::new(crate::domain::models_requests::JwtKey::test_key()),
             file_store,
             &init_app_conf().expect("app conf"),
@@ -1038,6 +1193,7 @@ mod tests {
                     file_answer(other_task, vec![file]),
                 ],
             },
+            &crate::domain::answer_proof::test_support::gate(),
             Arc::new(crate::domain::models_requests::JwtKey::test_key()),
             &store,
             &init_app_conf().expect("app conf"),

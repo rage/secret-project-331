@@ -2,6 +2,7 @@
 
 use crate::{
     domain::{
+        answer_proof::{self, AnswerGate, AnswerProofs},
         authorization::{AuthorizationToken, authorize_access_to_course_exercise, skip_authorize},
         exercise_services::{answer_snapshots, submission_sharing},
         exercises::process_submission,
@@ -30,6 +31,7 @@ use utoipa::OpenApi;
 #[derive(OpenApi)]
 #[openapi(paths(
     get_exercise,
+    get_answer_challenge,
     get_peer_review_for_exercise,
     get_peer_reviews_received,
     post_submission,
@@ -177,6 +179,55 @@ async fn authorize_exercise_access(
 }
 
 /**
+GET `/api/v0/course-material/exercises/:exercise_id/answer-challenge` - A proof-of-work challenge to
+solve before submitting or pasting an answer to the exercise, and uploading its files. Send the
+solution in the `X-Answer-Proof` header of those requests.
+*/
+#[utoipa::path(
+    get,
+    path = "/{exercise_id}/answer-challenge",
+    operation_id = "getCourseMaterialAnswerChallenge",
+    tag = "course-material-exercises",
+    params(
+        ("exercise_id" = Uuid, Path, description = "Exercise id")
+    ),
+    responses(
+        (status = 200, description = "A challenge bound to the user and the exercise", body = exercise_services_api::AnswerChallenge),
+        (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
+        (status = 403, description = "The exercise is not open to the user", body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("The user has fetched too many challenges recently or holds too many unspent ones (with `Retry-After`), or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
+    )
+)]
+#[instrument(skip_all, fields(exercise_id = ?exercise_id))]
+async fn get_answer_challenge(
+    pool: web::Data<PgPool>,
+    proofs: web::Data<AnswerProofs>,
+    exercise_id: web::Path<Uuid>,
+    user: AuthUser,
+) -> ControllerResult<HttpResponse> {
+    let mut conn = pool.acquire().await?;
+    let exercise = models::exercises::get_by_id(&mut conn, *exercise_id).await?;
+    let token = authorize_exercise_access(&mut conn, Some(user.id), &exercise).await?;
+    let services = proofs.answered_services(&mut conn, exercise.id).await?;
+    drop(conn);
+    let challenge = proofs
+        .issue(
+            user.id,
+            &exercise,
+            exercise_services_api::AnswerChallengeKind::Answer,
+            &services,
+        )
+        .await?;
+    token.authorized_ok(
+        HttpResponse::Ok()
+            .insert_header(actix_web::http::header::CacheControl(vec![
+                actix_web::http::header::CacheDirective::NoStore,
+            ]))
+            .json(challenge),
+    )
+}
+
+/**
 GET `/api/v0/course-material/exercises/:exercise_id/peer-review` - Get peer review for an exercise. This includes the submission to peer review and the questions the user is supposed to answer.ALTER
 
 This request will fail if the user is not in the peer review stage yet because the information included in the peer review often exposes the correct solution to the exercise.
@@ -305,7 +356,8 @@ Content-Type: application/json
     operation_id = "postSubmission",
     tag = "course-material-exercises",
     params(
-        ("exercise_id" = Uuid, Path, description = "Exercise id")
+        ("exercise_id" = Uuid, Path, description = "Exercise id"),
+        ("X-Answer-Proof" = Option<String>, Header, description = "The solved challenge from `answer-challenge`; required outside test mode")
     ),
     request_body = StudentExerciseSlideSubmission,
     responses(
@@ -313,14 +365,19 @@ Content-Type: application/json
             status = 200,
             description = "Submission result",
             body = StudentExerciseSlideSubmissionResult
-        )
+        ),
+        (status = 409, description = answer_proof::stale_proof_409("submitting", "submit"), body = crate::domain::error::ApiErrorResponse),
+        (status = 422, description = format!("Among others: {}, or a named upload waits for another challenge to be spent (`upload_awaits_answer_proof`)", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("Refused because {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
+#[allow(clippy::too_many_arguments)]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_submission(
     pool: web::Data<PgPool>,
     file_store: web::Data<dyn FileStore>,
     jwt_key: web::Data<JwtKey>,
+    gate: AnswerGate,
     exercise_id: web::Path<Uuid>,
     payload: web::Json<StudentExerciseSlideSubmission>,
     user: AuthUser,
@@ -336,6 +393,7 @@ async fn post_submission(
         user.id,
         exercise,
         &submission,
+        &gate,
         jwt_key.into_inner(),
         file_store.as_ref(),
         app_conf.as_ref(),
@@ -613,21 +671,24 @@ the link follows `GET /api/v0/main-frontend/shared-submissions/:token`.
     operation_id = "postAnswerPaste",
     tag = "course-material-exercises",
     params(
-        ("exercise_id" = Uuid, Path, description = "Exercise id")
+        ("exercise_id" = Uuid, Path, description = "Exercise id"),
+        ("X-Answer-Proof" = Option<String>, Header, description = "The solved challenge from `answer-challenge`; required outside test mode")
     ),
     request_body = StudentExerciseSlideSubmission,
     responses(
         (status = 200, description = "Link to the paste", body = AnswerShareLink),
+        (status = 409, description = answer_proof::stale_proof_409("pasting", "paste"), body = crate::domain::error::ApiErrorResponse),
         (status = 401, description = "No user is signed in", body = crate::domain::error::ApiErrorResponse),
         (status = 403, description = "The course material or the exercise's chapter is not open to the user", body = crate::domain::error::ApiErrorResponse),
         (status = 404, description = "No such exercise, or it belongs to an exam", body = crate::domain::error::ApiErrorResponse),
-        (status = 422, description = "The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, or a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`) or was named more than once (`duplicate_upload`)", body = crate::domain::error::ApiErrorResponse),
-        (status = 429, description = "The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`); the latter two come with `Retry-After`", body = crate::domain::error::ApiErrorResponse)
+        (status = 422, description = format!("The user never enrolled on the course (message_key `not_enrolled`), the answer is for a slide other than the user's (`wrong_exercise_slide`), names a task not on the slide or one twice, a `file` answer names no files or a `json` one names files, a named upload was reaped (`upload_expired`), was never uploaded for this exercise by this user (`unknown_upload`), was named more than once (`duplicate_upload`) or waits for another challenge to be spent (`upload_awaits_answer_proof`), or {}", answer_proof::PROOF_REFUSED_422), body = crate::domain::error::ApiErrorResponse),
+        (status = 429, description = format!("The user keeps the maximum number of pastes of this exercise (`paste_limit_reached`), has pasted it too often recently (`paste_rate_limited`) or has created too many share links recently (`share_rate_limited`), the latter two with `Retry-After`; or {}", answer_proof::ANSWERS_REFUSED_429), body = crate::domain::error::ApiErrorResponse)
     )
 )]
 #[instrument(skip_all, fields(exercise_id = ?exercise_id))]
 async fn post_answer_paste(
     pool: web::Data<PgPool>,
+    gate: AnswerGate,
     exercise_id: web::Path<Uuid>,
     payload: web::Json<StudentExerciseSlideSubmission>,
     user: AuthUser,
@@ -668,6 +729,7 @@ async fn post_answer_paste(
             exercise_id: exercise.id,
         },
         verified,
+        &gate,
     )
     .await?;
     token.authorized_ok(web::Json(AnswerShareLink::new(&app_conf, share.id)))
@@ -729,6 +791,10 @@ We add the routes by calling the route method instead of using the route annotat
 */
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/{exercise_id}", web::get().to(get_exercise))
+        .route(
+            "/{exercise_id}/answer-challenge",
+            web::get().to(get_answer_challenge),
+        )
         .route(
             "/{exercise_id}/peer-or-self-reviews",
             web::post().to(submit_peer_or_self_review),

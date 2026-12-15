@@ -134,6 +134,7 @@ async fn the_files_route_stores_and_binds_every_part() {
     let uploads = store_client_uploads(
         tx.as_mut(),
         &answer_destination(course, exercise, user),
+        None,
         multipart(&[(first, "a.tar.zst", "first"), (second, "b.txt", "second")]),
         &store,
         &mut uploaded_paths,
@@ -200,6 +201,7 @@ async fn every_stored_object_is_recorded_for_cleanup() {
     let uploads = store_client_uploads(
         tx.as_mut(),
         &answer_destination(course, exercise, user),
+        None,
         multipart(&[
             (Uuid::new_v4(), "a.tar.zst", "first"),
             (Uuid::new_v4(), "b.txt", "second"),

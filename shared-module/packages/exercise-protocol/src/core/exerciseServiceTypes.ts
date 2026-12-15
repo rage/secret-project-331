@@ -60,6 +60,19 @@ export interface ExerciseServiceInfoApi {
    * the body. Optional: without it, answers download only as stored.
    */
   answer_archive_endpoint_path?: string
+  /**
+   * Roughly how expensive grading one submission is for the platform. 1 is typical; well below 1
+   * (0.25) is trivially cheap, like a quiz answer checked in-process; about 4 runs code or tests in
+   * a container, like tmc; up to 16 is very heavy. Absent means 1; the host clamps values to
+   * 0.1–16.
+   */
+  submission_cost?: number
+  /**
+   * Whether the course material must send the iframe `PrepareAnswerMessage` right before
+   * submitting or pasting. An `answer-exercise` iframe may upload files only while preparing, so a
+   * service that uploads from the browser must declare this, or every upload is refused.
+   */
+  prepares_answers?: boolean
 }
 
 /** Request of `answer_archive_endpoint_path`. */

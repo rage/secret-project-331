@@ -20,6 +20,7 @@ use sqlx::Connection;
 use std::sync::{Arc, Mutex};
 
 const BOUNDARY: &str = "clientrouteboundary";
+const SUPPORTED_CLIENT_VERSION: &str = "0.47.0";
 
 /// Everything a request needs: the ids the routes are called with, and a bearer the
 /// `UserFromOAuthToken` extractor accepts.
@@ -246,6 +247,9 @@ macro_rules! client_api_app {
                     Cache::new("redis://127.0.0.1:1").expect("cache"),
                 ))
                 .app_data(web::Data::new(JwtKey::test_key()))
+                .app_data(web::Data::new(
+                    crate::domain::answer_proof::test_support::proofs(true),
+                ))
                 .configure(_add_routes),
         )
         .await
@@ -270,6 +274,7 @@ fn multipart_body(parts: &[(Uuid, &str, &str)]) -> Vec<u8> {
 fn upload_request(exercise: Uuid, token: &str, parts: &[(Uuid, &str, &str)]) -> test::TestRequest {
     test::TestRequest::post()
         .uri(&format!("/exercises/{exercise}/files"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .insert_header((
             "Content-Type",
@@ -300,6 +305,7 @@ fn submit_request(
 ) -> test::TestRequest {
     test::TestRequest::post()
         .uri(&format!("/exercises/{exercise}/submit"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(body)
 }
@@ -470,6 +476,7 @@ async fn a_part_named_by_something_other_than_a_uuid_is_refused() {
     body.push_str(&format!("--{BOUNDARY}--\r\n"));
     let request = test::TestRequest::post()
         .uri(&format!("/exercises/{}/files", fixture.exercise))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .insert_header((
             "Content-Type",
@@ -525,6 +532,7 @@ async fn a_part_rejected_after_an_earlier_one_was_stored_leaves_no_object_behind
     body.push_str(&format!("--{BOUNDARY}--\r\n"));
     let request = test::TestRequest::post()
         .uri(&format!("/exercises/{}/files", fixture.exercise))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .insert_header((
             "Content-Type",
@@ -1069,6 +1077,7 @@ async fn submit_from_the_iframe(
             exercise_slide_id: fixture.slide,
             exercise_task_submissions: vec![answer],
         },
+        &crate::domain::answer_proof::test_support::gate(),
         std::sync::Arc::new(JwtKey::test_key()),
         store,
         &crate::test_helper::init_app_conf().expect("app conf"),
@@ -1095,6 +1104,7 @@ async fn download(
 ) -> serde_json::Value {
     let request = test::TestRequest::get()
         .uri(&format!("/submissions/{submission}/download"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .to_request();
     let response = test::call_service(app, request).await;
@@ -1303,6 +1313,7 @@ async fn an_exercise_names_its_page_and_chapter() {
 
     let request = test::TestRequest::get()
         .uri(&format!("/exercises/{}", fixture.exercise))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -1313,6 +1324,7 @@ async fn an_exercise_names_its_page_and_chapter() {
 
     let request = test::TestRequest::get()
         .uri(&format!("/courses/{}/exercises", fixture.course))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -1358,6 +1370,7 @@ async fn both_course_endpoints_serve_the_courses_ai_policy() {
 
     let request = test::TestRequest::get()
         .uri(&format!("/courses/{}", fixture.course))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -1367,6 +1380,7 @@ async fn both_course_endpoints_serve_the_courses_ai_policy() {
 
     let request = test::TestRequest::get()
         .uri("/courses")
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -1753,6 +1767,7 @@ async fn get_json<T: serde::de::DeserializeOwned>(
 ) -> T {
     let request = test::TestRequest::get()
         .uri(&uri)
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .to_request();
     let response = test::call_service(app, request).await;
@@ -1885,14 +1900,17 @@ async fn exercises_of_a_closed_chapter_are_reported_closed_not_removed() {
             .any(|p| p.exercise_id == fixture.exercise)
     );
 
-    let request = test::TestRequest::get()
-        .uri(&format!("/exercises/{}", fixture.exercise))
-        .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
-        .to_request();
-    let response = test::call_service(&app, request).await;
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let body: serde_json::Value = test::read_body_json(response).await;
-    assert_eq!(message_key(&body), "chapter_not_open_yet");
+    for path in ["", "/answer-challenge"] {
+        let request = test::TestRequest::get()
+            .uri(&format!("/exercises/{}{path}", fixture.exercise))
+            .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
+            .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
+            .to_request();
+        let response = test::call_service(&app, request).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+        let body: serde_json::Value = test::read_body_json(response).await;
+        assert_eq!(message_key(&body), "chapter_not_open_yet", "{path}");
+    }
 }
 
 /// A quiz exercise in the given chapter: its only task belongs to a service that cannot serve
@@ -2534,6 +2552,7 @@ async fn grading_reports_the_exercises_progress() {
             "/submissions/{}/grading",
             submitted.task_submission_id
         ))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -2575,6 +2594,7 @@ async fn the_last_try_below_full_points_is_out_of_tries() {
     let progress_request = || {
         test::TestRequest::get()
             .uri(&format!("/courses/{}/progress", fixture.course))
+            .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
             .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
             .to_request()
     };
@@ -2603,6 +2623,7 @@ async fn the_last_try_below_full_points_is_out_of_tries() {
             "/submissions/{}/grading",
             submitted.task_submission_id
         ))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -2656,6 +2677,7 @@ async fn a_last_try_still_being_graded_is_attempted() {
 
     let request = test::TestRequest::get()
         .uri(&format!("/courses/{}/progress", fixture.course))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(&app, request).await;
@@ -2934,6 +2956,7 @@ fn paste_request(
 ) -> test::TestRequest {
     test::TestRequest::post()
         .uri(&format!("/exercises/{exercise}/pastes"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(body)
 }
@@ -2945,6 +2968,7 @@ fn backup_request(
 ) -> test::TestRequest {
     test::TestRequest::post()
         .uri(&format!("/exercises/{exercise}/backups"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
         .set_json(body)
 }
@@ -2952,6 +2976,7 @@ fn backup_request(
 fn share_request(id: Uuid, token: &str) -> test::TestRequest {
     test::TestRequest::post()
         .uri(&format!("/submissions/{id}/share"))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {token}")))
 }
 
@@ -2965,6 +2990,7 @@ async fn list_submissions(
 ) -> Vec<api::ExerciseSlideSubmissionListItem> {
     let request = test::TestRequest::get()
         .uri(&format!("/exercises/{}/submissions", fixture.exercise))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
         .to_request();
     let response = test::call_service(app, request).await;
@@ -3159,6 +3185,7 @@ async fn another_users_backup_cannot_be_downloaded_or_shared() {
 
     let request = test::TestRequest::get()
         .uri(&format!("/submissions/{}/download", backup.backup_id))
+        .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
         .insert_header(("Authorization", format!("Bearer {}", other.token)));
     let response = test::call_service(&app, request.to_request()).await;
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
@@ -3501,6 +3528,7 @@ async fn an_exam_the_user_has_not_started_is_not_served() {
     ] {
         let request = test::TestRequest::get()
             .uri(&uri)
+            .insert_header((CLIENT_VERSION_HEADER, SUPPORTED_CLIENT_VERSION))
             .insert_header(("Authorization", format!("Bearer {}", fixture.token)))
             .to_request();
         let response = test::call_service(&app, request).await;

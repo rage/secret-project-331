@@ -178,6 +178,28 @@
             "name": "answer_archive_endpoint_path"
           }
         }
+      },
+      {
+        "ordinal": 16,
+        "name": "submission_cost",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "exercise_service_info",
+            "name": "submission_cost"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "prepares_answers",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercise_service_info",
+            "name": "prepares_answers"
+          }
+        }
       }
     ],
     "parameters": {
@@ -201,7 +223,9 @@
       false,
       true,
       true,
-      true
+      true,
+      false,
+      false
     ]
   },
   "hash": "744d6db0137323cc6398d3dacc9a6a59866b6e23798c33e118a0683f6a58cd36"

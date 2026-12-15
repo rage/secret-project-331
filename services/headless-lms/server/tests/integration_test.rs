@@ -91,6 +91,7 @@ async fn test_runtime_config() -> &'static ServerRuntimeConfig {
             altcha_hmac_secret: SecretString::new("integration-test-intentionally-public".into()),
             form_context_secret: SecretString::new("integration-test-intentionally-public".into()),
             altcha_cost: 1,
+            answer_proof_settings: Default::default(),
             test_mode: app_conf.test_mode,
             allow_no_https_for_development: true,
             host: "0.0.0.0".to_string(),
@@ -131,6 +132,8 @@ pub async fn test_config() -> ServerConfig {
         redis_url: runtime_config.redis_url.clone(),
         mock_suotar_redis_db_index: runtime_config.mock_suotar_redis_db_index,
         tmc_client: TmcClient::mock_for_test(),
+        altcha_hmac_secret: runtime_config.altcha_hmac_secret.clone(),
+        answer_proof_settings: runtime_config.answer_proof_settings.clone(),
     }
     .build()
     .await

@@ -3,6 +3,7 @@ Helpful structs and functions that are not related to database tables.
 */
 
 pub mod answer_files_archive;
+pub mod answer_proof;
 pub mod authentication;
 pub mod authorization;
 pub mod chapters;
@@ -21,6 +22,7 @@ pub mod oauth;
 pub mod progress_by_platform;
 pub mod proof_of_work;
 pub mod rate_limit_middleware_builder;
+pub mod redis_windows;
 pub mod removed_routes;
 pub mod request_id;
 pub mod request_span_middleware;

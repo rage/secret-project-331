@@ -95,7 +95,7 @@ pub(super) async fn exam_exercise_slide(
     tag = "exercise-services-client",
     security(("bearer_auth" = [])),
     params(
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The user's answerable exams with client-servable exercises", body = Vec<api::Exam>),
@@ -151,7 +151,7 @@ pub(super) async fn get_exams(
     security(("bearer_auth" = [])),
     params(
         ("id" = Uuid, Path, description = "Exam id"),
-        ("X-Client-Version" = Option<String>, Header, description = "Optional client version; obsolete clients get 426")
+        ("X-Client-Version" = Option<String>, Header, description = "Client version; clients older than 0.47.0, or sending none, get 426")
     ),
     responses(
         (status = 200, description = "The user's client-servable exercise slides of the exam", body = Vec<api::ExerciseSlide>),

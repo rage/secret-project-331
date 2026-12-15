@@ -5,10 +5,15 @@ import { CheckCircle, ExclamationTriangle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { useStatusDeployments } from "@/hooks/useStatusDeployments"
 import { baseTheme } from "@/shared-module/common/styles"
 import { QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  NAME: "name",
+  READY_REPLICAS: "readyReplicas",
+  TOTAL_REPLICAS: "totalReplicas",
+} as const
 
 const StatusDeployments: React.FC = () => {
   const { t } = useTranslation()
@@ -19,23 +24,22 @@ const StatusDeployments: React.FC = () => {
       {(deployments) => (
         <Table
           caption={t("status-deployments")}
-          density={DENSITY_COMPACT}
-          rowHover
           rows={deployments}
           rowKey={(deployment) => deployment.name}
           className={css`
             margin-top: 1rem;
           `}
           columns={[
-            { header: t("status-name"), cell: (deployment) => deployment.name },
+            { id: COLUMN_ID.NAME, header: t("status-name"), cell: ({ row }) => row.original.name },
             {
+              id: COLUMN_ID.READY_REPLICAS,
               header: t("status-ready-replicas"),
-              cell: (deployment) => {
+              cell: ({ row }) => {
                 const isHealthy =
-                  deployment.ready_replicas === deployment.replicas && deployment.replicas > 0
+                  row.original.ready_replicas === row.original.replicas && row.original.replicas > 0
                 const readinessPercent =
-                  deployment.replicas > 0
-                    ? (deployment.ready_replicas / deployment.replicas) * 100
+                  row.original.replicas > 0
+                    ? (row.original.ready_replicas / row.original.replicas) * 100
                     : 0
                 return (
                   <div
@@ -58,7 +62,7 @@ const StatusDeployments: React.FC = () => {
                         };
                       `}
                     >
-                      {deployment.ready_replicas}/{deployment.replicas}
+                      {row.original.ready_replicas}/{row.original.replicas}
                     </span>
                     <div
                       className={css`
@@ -85,7 +89,11 @@ const StatusDeployments: React.FC = () => {
                 )
               },
             },
-            { header: t("status-total-replicas"), cell: (deployment) => deployment.replicas },
+            {
+              id: COLUMN_ID.TOTAL_REPLICAS,
+              header: t("status-total-replicas"),
+              cell: ({ row }) => row.original.replicas,
+            },
           ]}
         />
       )}

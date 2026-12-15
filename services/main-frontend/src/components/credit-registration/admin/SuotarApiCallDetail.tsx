@@ -6,6 +6,7 @@ import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import AbsentValue from "@/components/credit-registration/AbsentValue"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { getSuotarApiCallOptions } from "@/generated/api/@tanstack/react-query.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
@@ -16,7 +17,7 @@ import {
 } from "@/shared-module/common/utils/routes"
 import { Button, Dialog, Link, QueryResult, Table } from "@/shared-module/components"
 
-import { CREDIT_REGISTRATION_NS, DENSITY_COMPACT } from "../constants"
+import { CREDIT_REGISTRATION_NS } from "../constants"
 import {
   breakAnywhereCss,
   codeValueCss,
@@ -125,13 +126,13 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
             ) : (
               <Table
                 caption={t("credit-registration-heading-ledger-references")}
-                density={DENSITY_COMPACT}
                 rowKey={(row) => row.credit_registration_id}
                 rows={detail.ledger_references}
                 columns={[
                   {
+                    id: COLUMN_ID.requestItemId,
                     header: t("credit-registration-admin-column-request-item-id"),
-                    cell: (row) => (
+                    cell: ({ row: { original: row } }) => (
                       <Link
                         href={creditRegistrationItemRoute(row.credit_registration_id)}
                         prefetch={false}
@@ -143,26 +144,33 @@ export const SuotarApiCallBodies: React.FC<Props> = ({ suotarApiCallId }) => {
                     ),
                   },
                   {
+                    id: COLUMN_ID.student,
                     header: t("label-student"),
-                    cell: (row) => formatUserName(row),
+                    cell: ({ row: { original: row } }) => formatUserName(row),
                   },
                   {
+                    id: COLUMN_ID.email,
                     header: t("label-email"),
-                    cell: (row) => row.email ?? <AbsentValue />,
+                    cell: ({ row: { original: row } }) => row.email ?? <AbsentValue />,
                   },
                   {
+                    id: COLUMN_ID.studentNumber,
                     header: t("label-student-number"),
-                    cell: (row) => (
+                    cell: ({ row: { original: row } }) => (
                       <span className={codeValueCss}>{row.student_number ?? <AbsentValue />}</span>
                     ),
                   },
                   {
+                    id: COLUMN_ID.course,
                     header: t("label-course"),
-                    cell: (row) => <span className={breakAnywhereCss}>{row.course_name}</span>,
+                    cell: ({ row: { original: row } }) => (
+                      <span className={breakAnywhereCss}>{row.course_name}</span>
+                    ),
                   },
                   {
+                    id: COLUMN_ID.effectOfCall,
                     header: t("credit-registration-admin-column-effect-of-call"),
-                    cell: (row) => {
+                    cell: ({ row: { original: row } }) => {
                       const effects = detail.events.filter(
                         (event) => event.credit_registration_id === row.credit_registration_id,
                       )

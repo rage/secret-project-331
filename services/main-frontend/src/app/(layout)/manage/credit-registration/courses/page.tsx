@@ -27,7 +27,6 @@ import {
 } from "@/components/credit-registration/admin/courseModuleStatus"
 import ExternalCreditTargetActions from "@/components/credit-registration/admin/ExternalCreditTargetActions"
 import ExternalCreditTargetDialog from "@/components/credit-registration/admin/ExternalCreditTargetDialog"
-import FacetChip from "@/components/credit-registration/admin/FacetChip"
 import { moduleSubtitleParts } from "@/components/credit-registration/admin/moduleSubtitle"
 import { registrationsListHref } from "@/components/credit-registration/admin/registrationsListUrl"
 import {
@@ -36,12 +35,12 @@ import {
   TIMELINE_STEPS,
 } from "@/components/credit-registration/admin/timelineSteps"
 import WhereRegistrationsStandList from "@/components/credit-registration/admin/WhereRegistrationsStandList"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import type { CreditRegistrationTFunction } from "@/components/credit-registration/constants"
 import {
   ALIGN_END,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   LINK_QUIET,
   QUIET_REFRESH,
   TABLE_STACK,
@@ -53,11 +52,8 @@ import {
   codeValueCss,
   controlCss,
   controlsCss,
-  headingCss,
   noteCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCardsCss,
   sectionCss,
   stackedCellCss,
@@ -73,10 +69,12 @@ import {
   Button,
   Checkbox,
   Dialog,
+  FilterChip,
   Infobox,
   Link,
   MeterInline,
   QueryResult,
+  SectionCard,
   Select,
   StatTile,
   StatTileList,
@@ -375,13 +373,14 @@ const CoursesPage: React.FC = () => {
 
   return (
     <div className={sectionCardsCss}>
-      <section className={sectionCardCss}>
-        <div className={sectionCardHeaderCss}>
-          <h2 className={headingCss}>{t("credit-registration-heading-courses")}</h2>
+      <SectionCard
+        title={t("credit-registration-heading-courses")}
+        actions={
           <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setAddOpen(true)}>
             {t("button-text-add-moocfi-course")}
           </Button>
-        </div>
+        }
+      >
         {isAddOpen && (
           <ExternalCreditTargetDialog
             isOpen
@@ -483,14 +482,12 @@ const CoursesPage: React.FC = () => {
                           count: bannerFailure.count,
                         })}
                       </span>
-                      <FacetChip
+                      <FilterChip
                         label={t("credit-registration-admin-filter-to-these-modules")}
                         count={bannerFailure.count}
                         isSelected={activeReason === bannerFailure.reason}
-                        onToggle={() =>
-                          setReasonFilter((current) =>
-                            current === bannerFailure.reason ? null : bannerFailure.reason,
-                          )
+                        onChange={(isSelected) =>
+                          setReasonFilter(isSelected ? bannerFailure.reason : null)
                         }
                       />
                     </span>
@@ -501,7 +498,6 @@ const CoursesPage: React.FC = () => {
                 )}
                 <Table
                   caption={t("credit-registration-heading-courses")}
-                  density={DENSITY_COMPACT}
                   responsive={TABLE_STACK}
                   rowKey={(row) => row.credit_unit_id}
                   rows={sortedUnits}
@@ -513,10 +509,10 @@ const CoursesPage: React.FC = () => {
                   }
                   columns={[
                     {
+                      id: COLUMN_ID.course,
                       header: t("label-course"),
-                      grow: true,
-                      minWidth: "13rem",
-                      cell: (row) => (
+                      meta: { grow: true, minWidth: "13rem" },
+                      cell: ({ row: { original: row } }) => (
                         <span className={stackedCellCss}>
                           <span className={breakAnywhereCss}>{row.course_name}</span>
                           <InlineParts
@@ -554,9 +550,10 @@ const CoursesPage: React.FC = () => {
                       ),
                     },
                     {
+                      id: COLUMN_ID.status,
                       header: t("label-status"),
-                      minWidth: "14rem",
-                      cell: (row) => {
+                      meta: { minWidth: "14rem" },
+                      cell: ({ row: { original: row } }) => {
                         const isPaused = row.paused_at !== null
                         const target = row.external_credit_target
                         const isOff = Boolean(target) && !target?.enabled_at
@@ -612,17 +609,16 @@ const CoursesPage: React.FC = () => {
                       },
                     },
                     {
+                      id: COLUMN_ID.backfillGap,
                       header: t("credit-registration-admin-column-backfill-gap"),
-                      align: ALIGN_END,
-                      minWidth: "8rem",
-                      cell: (row) => <BackfillCell module={row} />,
+                      meta: { align: ALIGN_END, minWidth: "8rem" },
+                      cell: ({ row: { original: row } }) => <BackfillCell module={row} />,
                     },
                     {
+                      id: COLUMN_ID.inProgress,
                       header: t("credit-registration-admin-column-in-progress"),
-                      align: ALIGN_END,
-                      minWidth: "6rem",
-                      nowrap: true,
-                      cell: (row) => {
+                      meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+                      cell: ({ row: { original: row } }) => {
                         const count = inProgressCount(row)
                         return count === 0 ? (
                           0
@@ -639,10 +635,10 @@ const CoursesPage: React.FC = () => {
                       },
                     },
                     {
+                      id: COLUMN_ID.registered,
                       header: t("credit-registration-admin-column-registered"),
-                      align: ALIGN_END,
-                      minWidth: "7rem",
-                      cell: (row) => (
+                      meta: { align: ALIGN_END, minWidth: "7rem" },
+                      cell: ({ row: { original: row } }) => (
                         <span className={stackedCellCss}>
                           <span>{row.registered_count}</span>
                           {row.already_in_sisu_count > 0 && (
@@ -656,17 +652,16 @@ const CoursesPage: React.FC = () => {
                       ),
                     },
                     {
+                      id: COLUMN_ID.failed,
                       header: t("credit-registration-admin-column-failed"),
-                      align: ALIGN_END,
-                      minWidth: "8rem",
-                      cell: (row) => <FailureRateCell module={row} />,
+                      meta: { align: ALIGN_END, minWidth: "8rem" },
+                      cell: ({ row: { original: row } }) => <FailureRateCell module={row} />,
                     },
                     {
+                      id: COLUMN_ID.needsAttention,
                       header: t("credit-registration-admin-column-needs-attention"),
-                      align: ALIGN_END,
-                      minWidth: "6rem",
-                      nowrap: true,
-                      cell: (row) =>
+                      meta: { align: ALIGN_END, minWidth: "6rem", nowrap: true },
+                      cell: ({ row: { original: row } }) =>
                         row.needs_attention_count === 0 ? (
                           0
                         ) : (
@@ -682,9 +677,10 @@ const CoursesPage: React.FC = () => {
                         ),
                     },
                     {
+                      id: COLUMN_ID.actions,
                       header: t("label-actions"),
-                      minWidth: "4rem",
-                      cell: (row) => {
+                      meta: { minWidth: "4rem" },
+                      cell: ({ row: { original: row } }) => {
                         if (row.external_credit_target) {
                           return (
                             <ExternalCreditTargetActions
@@ -709,7 +705,7 @@ const CoursesPage: React.FC = () => {
             )
           }}
         </QueryResult>
-      </section>
+      </SectionCard>
     </div>
   )
 }

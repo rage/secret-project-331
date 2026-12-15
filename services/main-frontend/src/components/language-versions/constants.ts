@@ -2,7 +2,6 @@
 
 export const ALIGN_END = "end"
 export const RESPONSIVE_STACK = "stack"
-export const DENSITY_COMPACT = "compact"
 export const ABSOLUTE_TIME_TITLE = "title"
 
 export const LINK = "link"

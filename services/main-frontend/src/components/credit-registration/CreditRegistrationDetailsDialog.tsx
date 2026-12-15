@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { getCreditRegistrationDetailsOptions } from "@/generated/api/@tanstack/react-query.generated"
 import type { CourseCreditRegistration } from "@/generated/api/types.generated"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
@@ -237,16 +238,18 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
                   rows={details.events}
                   columns={[
                     {
+                      id: COLUMN_ID.when,
                       header: t("label-when"),
-                      nowrap: true,
-                      cell: (event) => (
+                      meta: { nowrap: true },
+                      cell: ({ row: { original: event } }) => (
                         <RelativeTime at={event.created_at} absoluteTime={TIME_COMPACT} />
                       ),
                     },
                     {
+                      id: COLUMN_ID.event,
                       header: t("label-event"),
-                      grow: true,
-                      cell: (event) => {
+                      meta: { grow: true },
+                      cell: ({ row: { original: event } }) => {
                         const name = event.to_state
                           ? registrationLedgerStateLabel(t, event.to_state)
                           : eventKindLabel(t, event.kind)

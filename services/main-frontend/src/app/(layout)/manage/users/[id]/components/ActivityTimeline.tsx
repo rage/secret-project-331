@@ -11,14 +11,14 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import Echarts from "@/components/charts/Echarts"
-import { DENSITY_COMPACT, PLAIN_DISCLOSURE } from "@/components/credit-registration/constants"
+import { PLAIN_DISCLOSURE } from "@/components/credit-registration/constants"
 import { emptyStateCss } from "@/components/credit-registration/styles"
 import { moduleTimingColumns, moduleTimingLegendCss } from "@/components/ModuleTimingTable"
 import type { CourseEnrollmentInfo } from "@/generated/api/types.generated"
 import { baseTheme } from "@/shared-module/common/styles"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { dateToString } from "@/shared-module/common/utils/time"
-import { Disclosure, Table, type TableColumn } from "@/shared-module/components"
+import { Disclosure, Table } from "@/shared-module/components"
 import {
   computeModuleRows,
   durationSeconds,
@@ -40,6 +40,10 @@ import { clipRect } from "../lib/clipRect"
 import { completedModuleCount } from "../lib/completions"
 import { computeLaneBoxes, packLanes } from "../lib/lanePacking"
 import { buildCourseDensity, courseSpan, maxStackedPerExercise } from "../lib/violinDensity"
+
+const COLUMN_ID = {
+  COURSE: "course",
+} as const
 
 export interface ActivityTimelineProps {
   enrollments: CourseEnrollmentInfo[]
@@ -712,16 +716,13 @@ const ActivityTimeline: React.FC<ActivityTimelineProps> = ({ enrollments }) => {
           <Table
             caption={t("gantt-timeline-caption")}
             showCaption
-            density={DENSITY_COMPACT}
             columns={[
               {
+                id: COLUMN_ID.COURSE,
                 header: t("course"),
-                cell: ({ courseName }) => courseName,
+                cell: ({ row }) => row.original.courseName,
               },
-              ...moduleTimingColumns(t).map((column): TableColumn<CourseModuleRow> => ({
-                ...column,
-                cell: (row) => column.cell(row.moduleRow),
-              })),
+              ...moduleTimingColumns(t, (row: CourseModuleRow) => row.moduleRow),
             ]}
             rows={moduleRowsByCourse.flatMap((course) =>
               course.rows.map((moduleRow, i) => ({

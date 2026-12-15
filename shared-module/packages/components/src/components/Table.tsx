@@ -1,10 +1,79 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import React, { useCallback, useEffect, useId, useRef, useState } from "react"
-import { VisuallyHidden } from "react-aria"
+import {
+  Cell as AriaCell,
+  Column as AriaColumn,
+  Row as AriaRow,
+  TableBody as AriaTableBody,
+  TableHeader as AriaTableHeader,
+  type CellProps,
+  type ColumnProps,
+  type RowProps,
+  type TableState,
+  useTableState,
+} from "@react-stately/table"
+import { useToggleState } from "@react-stately/toggle"
+import type { Key, Selection, SortDescriptor } from "@react-types/shared"
+import {
+  type Column,
+  type ColumnDef,
+  type ColumnFiltersState,
+  type ColumnVisibilityState,
+  type ExpandedState,
+  type PaginationState,
+  type Row as TanStackRow,
+  type RowData,
+  type RowSelectionState,
+  type SortingState,
+  type Updater,
+  columnFilteringFeature,
+  columnGroupingFeature,
+  columnVisibilityFeature,
+  createColumnHelper,
+  createExpandedRowModel,
+  createFilteredRowModel,
+  createGroupedRowModel,
+  createPaginatedRowModel,
+  createSortedRowModel,
+  filterFns,
+  flexRender,
+  functionalUpdate,
+  globalFilteringFeature,
+  rowExpandingFeature,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  sortFns,
+  tableFeatures,
+  useTable as useTanStackTable,
+} from "@tanstack/react-table"
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
+import {
+  type AriaCheckboxProps,
+  useCheckbox,
+  useTable,
+  useTableCell,
+  useTableColumnHeader,
+  useTableHeaderRow,
+  useTableRow,
+  useTableRowGroup,
+  useTableSelectAllCheckbox,
+  useTableSelectionCheckbox,
+  VisuallyHidden,
+} from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import { Pagination } from "./Pagination"
 import {
   checkableInputCss,
   checkboxMarkCss,
@@ -19,7 +88,6 @@ import {
   bodyCellCss,
   breakAnywhereCss,
   captionCss,
-  cellCompactCss,
   cellCss,
   checkboxShellCss,
   CONTROL_COLUMN_WIDTH,
@@ -27,53 +95,53 @@ import {
   controlColumnWidthCss,
   detailCellCss,
   emptyStateCellCss,
-  expandButtonCss,
   expandIconCss,
   expandLabelCss,
+  footerCellCss,
   frameCss,
+  groupColumnHeaderCss,
   groupHeaderCellCss,
+  groupStubActionCss,
+  groupStubButtonCss,
+  groupStubCellCss,
   growFixedCss,
   headerCellCss,
+  iconButtonCss,
   nowrapCss,
   overflowMaskCss,
   overflowMaskEndCss,
   overflowMaskStartCss,
   overflowMaskVisibleCss,
+  paginationCss,
+  pressableRowCss,
+  rowFocusCss,
   rowHoverCss,
   scrollCss,
-  sortButtonCss,
+  selectedRowCss,
+  sortableHeaderCss,
   sortIndicatorCss,
   stackCss,
   stackLabelCss,
   stackValueCss,
+  statusCellContentCss,
+  statusIconSlotCss,
   stickyCellCss,
   stickyCellScrolledCss,
   stickyOffsetCss,
-  tableCompactCss,
   tableCss,
   tableFixedCss,
   wrapCss,
 } from "./primitives/tableStyles"
 import { ScrollRegion } from "./ScrollRegion"
 
+/** Horizontal alignment of a column's header and cells. */
 export type TableAlign = "start" | "center" | "end"
 
-/** `compact` trades padding and one type step for rows; use it for logs and operator tables. */
-export type TableDensity = "comfortable" | "compact"
-
-export type TableSortDirection = "ascending" | "descending"
-
-/** `stack` turns each row into a labelled list on a narrow screen instead of scrolling sideways. */
+/** `stack` turns each row into a labeled list on a narrow screen instead of scrolling sideways. */
 export type TableResponsive = "stack"
 
-const CHECKBOX_SIZE = "md" as const
-const CHECKBOX_SHAPE = "checkbox" as const
-const CHEVRON_RIGHT = "right" as const
-const SPAN_ELEMENT = "span" as const
-
-export interface TableColumn<Row> {
-  header: React.ReactNode
-  cell: (row: Row) => React.ReactNode
+/** Layout hints a column carries in its definition's `meta`. */
+export interface TableColumnMeta {
   /** Applies to the header and every cell. Defaults to the reading direction. */
   align?: TableAlign
   /**
@@ -89,45 +157,112 @@ export interface TableColumn<Row> {
   minWidth?: string | number
   /**
    * This column's share of the table's width, as a weight against the other growing columns:
-   * `true` counts as `1`, so one growing column takes all the slack while `grow: 2` beside
-   * `grow: 1` splits it two to one. Belongs on the columns whose content deserves the room — a
-   * name or a title — and never on a column that also sets `width`, which wins outright.
+   * `true` counts as `1`. Belongs on the columns whose content deserves the room, such as a name
+   * or a title, and never on a column that also sets `width`, which wins outright.
    */
   grow?: boolean | number
   /**
-   * Keeps the column on one line. Left unset, the header stays on one line and the cells wrap,
-   * which holds the column at least as wide as its own label; pass `false` where a wide label
-   * should wrap so the column can be narrower than it.
+   * Keeps the column on one line. Left unset, the header stays on one line and the cells wrap;
+   * pass `false` where a wide label should wrap so the column can be narrower than it.
    */
   nowrap?: boolean
   /**
    * Lets the cell break an unbreakable token (an id, an email) anywhere, so the column can shrink
-   * below it. Leave unset for words and dates, which should only wrap between words.
+   * below it. Leave unset for words and dates.
    */
   breakAnywhere?: boolean
   /**
-   * Turns the header into a button and shows a sort indicator. Called with the direction the
-   * press asks for, which is the opposite of `sortDirection` once this column is the sorted one.
-   * Sorting itself belongs to the caller.
+   * Makes this column's cells the row's name for assistive tech. Defaults to the first data
+   * column; set it on a later column when that one identifies the row better.
    */
-  onSort?: (nextDirection: TableSortDirection) => void
-  /** How this column is currently sorted. At most one column should be anything but `null`. */
-  sortDirection?: TableSortDirection | null
+  isRowHeader?: boolean
 }
 
+const features = tableFeatures({
+  columnVisibilityFeature,
+  columnFilteringFeature,
+  globalFilteringFeature,
+  filteredRowModel: createFilteredRowModel(),
+  filterFns,
+  columnGroupingFeature,
+  groupedRowModel: createGroupedRowModel(),
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns,
+  rowExpandingFeature,
+  expandedRowModel: createExpandedRowModel(),
+  rowPaginationFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  rowSelectionFeature,
+  columnMeta: {} as TableColumnMeta,
+})
+
+/** The TanStack feature set `Table` registers; column definitions are typed against it. */
+export type TableFeatures = typeof features
+
+/**
+ * One column of a `Table`: a TanStack column definition with `TableColumnMeta` as its `meta`.
+ * Give every display column an `id`; an accessor column gets one from `accessorKey`. A column
+ * sorts only when it sets `enableSorting: true`.
+ */
+// oxlint-disable-next-line typescript/no-explicit-any -- one list mixes columns of different value types
+export type TableColumnDef<Row extends RowData> = ColumnDef<TableFeatures, Row, any>
+
+/**
+ * Typed builder for `Table` columns: `accessor`, `display`, and `group` for a two-level header.
+ * Wrap a group's children in `columns([...])` so accessors of different value types fit together.
+ */
+export function createTableColumnHelper<Row extends RowData>() {
+  return createColumnHelper<TableFeatures, Row>()
+}
+
+/** Sort order, most significant column first, by column id. */
+export type TableSortingState = SortingState
+
+/** Filter values by column id; only columns with an accessor filter. */
+export type TableColumnFiltersState = ColumnFiltersState
+
+/** Column ids mapped to whether they show; a column left out shows. */
+export type TableColumnVisibilityState = ColumnVisibilityState
+
+/** Row selection through a leading checkbox column. Controlled: hand it the picked keys. */
 export interface TableSelection<Row> {
   /**
-   * The picked rows, keyed by `String(rowKey(row, index))`. Rows outside the page keep their
-   * state through a select-all, which only ever adds or drops the keys on screen.
+   * The picked rows, keyed by `String(rowKey(row, index))`. Keys of rows not on screen are kept
+   * through a select-all, which only adds or drops the keys on screen.
    */
   selectedKeys: Iterable<string>
+  /** Called with every picked key, on this page and off it. */
   onChange: (selectedKeys: Set<string>) => void
   /** Rows that cannot be picked. Their box is disabled and select-all passes over them. */
   isRowSelectable?: (row: Row) => boolean
   /** Accessible name for the header checkbox. Defaults to a shared-module string. */
   selectAllLabel?: string
-  /** Accessible name for one row's checkbox, so it can name the row rather than "Select row". */
+  /**
+   * Accessible name for one row's checkbox. Defaults to "Select row" followed by the row header
+   * cell's text.
+   */
   rowLabel?: (row: Row) => string
+}
+
+/** The group a row is listed under. */
+export interface TableRowGroup {
+  /** Identity of the group; rows with the same key are listed together. */
+  key: string
+  /** Heading shown above the group's rows. */
+  label: React.ReactNode
+  /** What the stub of a collapsed group says it hides. Defaults to a row count. */
+  collapsedSummary?: React.ReactNode
+  /** The stub's action text. Defaults to a translated "Show all". */
+  expandLabel?: React.ReactNode
+}
+
+/** Client-side paging; renders the shared `Pagination` under the table. */
+export interface TablePagination {
+  /** Rows on one page, group headings included. */
+  pageSize: number
+  /** Page sizes to offer. Leave out for a fixed page size. */
+  pageSizeOptions?: readonly number[]
 }
 
 /**
@@ -139,28 +274,62 @@ export type TableName =
   | { caption: React.ReactNode; showCaption?: boolean; labelledBy?: never }
   | { labelledBy: string; caption?: never; showCaption?: never }
 
-/** The heading a run of rows is listed under. */
-export interface TableRowGroup {
-  key: string
-  label: React.ReactNode
-}
+/** Props of `Table`: how it is named, plus `TableOptions`. */
+export type TableProps<Row extends RowData> = TableName & TableOptions<Row>
 
-export type TableProps<Row> = TableName & TableOptions<Row>
-
-export interface TableOptions<Row> {
-  columns: TableColumn<Row>[]
+/** Everything about a `Table` except its name. */
+export interface TableOptions<Row extends RowData> {
+  /**
+   * Column definitions; see `TableColumnDef`. A column with `columns` becomes a header over them,
+   * giving the table a two-level header. A leaf column's `footer` adds a footer row.
+   */
+  columns: TableColumnDef<Row>[]
+  /** The data, one entry per row, in the order to show unless the table sorts it. */
   rows: Row[]
   /**
-   * Stable identity per row; keeps React from reusing the wrong row on reorder. Also emitted as
-   * the row's `data-row-key`, so a test can scope to one row.
+   * Stable identity per row; also the selection key and the row's `data-row-key`, so a test can
+   * scope to one row.
    */
   rowKey: (row: Row, index: number) => React.Key
   /**
-   * Puts a heading row before each run of consecutive rows in the same group. Sort the rows by
-   * group first: a group that comes back after another gets a second heading.
+   * Lists rows under group headings. Groups come in the order of their first row, and rows with
+   * the same key are listed together even when they were apart.
    */
   rowGroup?: (row: Row) => TableRowGroup
-  density?: TableDensity
+  /** Groups shown as one stub row instead of their rows. Controlled when given. */
+  collapsedGroupKeys?: Iterable<string>
+  /** Groups collapsed on first render when `collapsedGroupKeys` is not given. */
+  defaultCollapsedGroupKeys?: Iterable<string>
+  /** Called when a stub's action asks to open its group. */
+  onCollapsedGroupKeysChange?: (collapsedGroupKeys: Set<string>) => void
+  /**
+   * Detail for one row, revealed by a toggle in a leading column as a full-width row under it.
+   * Return `null` for a row with nothing to reveal and it gets no toggle. `Table` owns which
+   * rows are open.
+   */
+  expandableRow?: (row: Row) => React.ReactNode
+  /** Lets a press anywhere on an expandable row, outside its controls, toggle its detail. */
+  expandOnRowPress?: boolean
+  /** An icon placed before the first data cell's content, such as a check's outcome. */
+  rowStatusIcon?: (row: Row) => React.ReactNode
+  /** Adds a leading checkbox column. */
+  selection?: TableSelection<Row>
+  /** Sort order. Controlled when given; otherwise starts from `defaultSorting`. */
+  sorting?: TableSortingState
+  /** Sort order on first render when `sorting` is not given. */
+  defaultSorting?: TableSortingState
+  /** Called with the order a header press asks for. */
+  onSortingChange?: (sorting: TableSortingState) => void
+  /** Leaves the order of `rows` alone, for a caller that sorts them itself or on the server. */
+  manualSorting?: boolean
+  /** Hides columns by id. */
+  columnVisibility?: TableColumnVisibilityState
+  /** Keeps rows where any filterable column's value contains this text, ignoring case. */
+  globalFilter?: string
+  /** Keeps rows that pass every column filter. */
+  columnFilters?: TableColumnFiltersState
+  /** Pages the rows on the client. Without it every row shows. */
+  pagination?: TablePagination
   /**
    * Fills the body with this when there are no rows. Defaults to a translated line, so a
    * forgotten prop still says something; pass `null` for headers alone.
@@ -170,17 +339,78 @@ export interface TableOptions<Row> {
   overflowCue?: boolean
   /** Pins the leading column while the rest scrolls under it, checkbox and toggle included. */
   stickyFirstColumn?: boolean
+  /** How the table adapts to a narrow screen; see `TableResponsive`. Scrolls sideways by default. */
   responsive?: TableResponsive
+  /** Tints the row under the pointer. On by default. */
   rowHover?: boolean
-  /**
-   * Extra detail for one row, revealed by a toggle in a leading column. Return `null` for a row
-   * with nothing to reveal and it gets no toggle. `Table` owns which rows are open.
-   */
-  expandableRow?: (row: Row) => React.ReactNode
-  /** Adds a leading checkbox column. Controlled: hand it the picked keys and handle the change. */
-  selection?: TableSelection<Row>
+  /** Class for the frame around the scroll container. */
   className?: string
+  /** Test id for the frame. */
   "data-testid"?: string | undefined
+}
+
+const GROUP_COLUMN_ID = "__table-group"
+const SELECT_COLUMN_ID = "__table-select"
+const EXPAND_COLUMN_ID = "__table-expand"
+// TanStack names a group row `<grouping column id>:<group value>`.
+const GROUP_ROW_PREFIX = `${GROUP_COLUMN_ID}:`
+const STUB_ROW_PREFIX = "__table-stub:"
+const DETAIL_ROW_PREFIX = "__table-detail:"
+const FOOTER_ROW_KEY = "__table-footer"
+const EMPTY_ROW_KEY = "__table-empty"
+
+const CHECKBOX_SIZE = "md" as const
+const CHECKBOX_SHAPE = "checkbox" as const
+const CHEVRON_RIGHT = "right" as const
+const SPAN_ELEMENT = "span" as const
+const SELECTION_MULTIPLE = "multiple" as const
+const SELECTION_NONE = "none" as const
+const SELECTION_BEHAVIOR_TOGGLE = "toggle" as const
+const DISABLED_BEHAVIOR_SELECTION = "selection" as const
+const ESCAPE_KEY_BEHAVIOR_NONE = "none" as const
+
+const ROW_DATA = "data" as const
+const ROW_DETAIL = "detail" as const
+const ROW_GROUP = "group" as const
+const ROW_STUB = "stub" as const
+const ROW_FOOTER = "footer" as const
+const ROW_EMPTY = "empty" as const
+
+type RowKind =
+  | typeof ROW_DATA
+  | typeof ROW_DETAIL
+  | typeof ROW_GROUP
+  | typeof ROW_STUB
+  | typeof ROW_FOOTER
+  | typeof ROW_EMPTY
+
+interface RowView {
+  kind: RowKind
+  toggleExpanded?: () => void
+}
+
+interface ColumnView {
+  cellClass: string | undefined
+  header: React.ReactNode
+}
+
+interface TableView {
+  rows: Map<Key, RowView>
+  columns: Map<Key, ColumnView>
+  stickyClassFor: (columnKey: Key) => string | undefined
+  isStacking: boolean
+}
+
+type GridNode = TableState<unknown>["collection"]["headerRows"][number]
+
+const TableStateContext = createContext<TableState<unknown> | null>(null)
+
+function useTableStateContext(): TableState<unknown> {
+  const state = useContext(TableStateContext)
+  if (state === null) {
+    throw new Error("Table parts must render inside Table")
+  }
+  return state
 }
 
 function cssLength(value: string | number): string {
@@ -199,43 +429,18 @@ function minWidthCss(minWidth: string | number) {
   `
 }
 
-function growWeightOf<Row>(column: TableColumn<Row>): number {
-  if (column.width !== undefined || column.grow === undefined || column.grow === false) {
+function growWeightOf(meta: TableColumnMeta | undefined): number {
+  if (meta?.width !== undefined || meta?.grow === undefined || meta.grow === false) {
     return 0
   }
-  return column.grow === true ? 1 : Math.max(column.grow, 0)
+  return meta.grow === true ? 1 : Math.max(meta.grow, 0)
 }
 
-function alignFor<Row>(column: TableColumn<Row>): string | undefined {
-  return column.align === undefined ? undefined : alignCss[column.align]
-}
-
-function wrapFor<Row>(column: TableColumn<Row>): string | undefined {
-  if (column.nowrap === undefined) {
+function wrapFor(meta: TableColumnMeta | undefined): string | undefined {
+  if (meta?.nowrap === undefined) {
     return undefined
   }
-  return column.nowrap ? nowrapCss : wrapCss
-}
-
-/** Header content for a sortable column: a press target plus the direction it is sorted in. */
-function renderSortableHeader<Row>(
-  column: TableColumn<Row> & { onSort: (nextDirection: TableSortDirection) => void },
-): React.ReactNode {
-  const { onSort, sortDirection } = column
-  return (
-    <button
-      className={sortButtonCss}
-      onClick={() => onSort(sortDirection === "ascending" ? "descending" : "ascending")}
-      type="button"
-    >
-      <span>{column.header}</span>
-      <span
-        aria-hidden="true"
-        className={sortIndicatorCss}
-        data-direction={sortDirection ?? undefined}
-      />
-    </button>
-  )
+  return meta.nowrap ? nowrapCss : wrapCss
 }
 
 function stickyOffsetFor(precedingControlColumns: number): string {
@@ -244,53 +449,125 @@ function stickyOffsetFor(precedingControlColumns: number): string {
     : `calc(${CONTROL_COLUMN_WIDTH} * ${precedingControlColumns})`
 }
 
-function TableCheckbox({
-  isChecked,
-  isDisabled = false,
-  isIndeterminate = false,
-  label,
-  onChange,
-}: {
-  isChecked: boolean
-  isDisabled?: boolean
-  isIndeterminate?: boolean
-  label: string
-  onChange: (isChecked: boolean) => void
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
+const POINTER_HANDLERS = new Set([
+  "onClick",
+  "onDoubleClick",
+  "onDragStart",
+  "onMouseDown",
+  "onMouseUp",
+  "onPointerDown",
+  "onPointerUp",
+  "onTouchStart",
+  "onTouchEnd",
+  "onTouchMove",
+  "onTouchCancel",
+])
+const PRESS_KEY_HANDLERS = ["onKeyDown", "onKeyUp"] as const
+const NAVIGATION_KEY_HANDLERS = ["onKeyDown", "onKeyDownCapture"] as const
 
-  useEffect(() => {
-    if (inputRef.current !== null) {
-      inputRef.current.indeterminate = isIndeterminate
+type KeyboardHandler = (event: React.KeyboardEvent) => void
+
+/**
+ * Drops React Aria's press-to-select from a row or cell: only the checkbox picks a row, so a
+ * press on a link or button in a cell must not toggle the row as well.
+ */
+function withoutPointerSelection<P extends object>(props: P): P {
+  const copy: Record<string, unknown> = Object.fromEntries(
+    Object.entries(props).filter(([name]) => !POINTER_HANDLERS.has(name)),
+  )
+  for (const handler of PRESS_KEY_HANDLERS) {
+    const original = copy[handler] as KeyboardHandler | undefined
+    if (original !== undefined) {
+      copy[handler] = (event: React.KeyboardEvent) => {
+        // Enter on a link inside the cell follows the link; it must not pick the row too.
+        if (event.target === event.currentTarget) {
+          original(event)
+        }
+      }
     }
-  }, [isIndeterminate])
+  }
+  return copy as unknown as P
+}
+
+const NON_TEXT_INPUT_TYPES = new Set(["checkbox", "radio", "button", "submit", "reset"])
+
+function isTextEntryTarget(target: EventTarget): boolean {
+  if (!(target instanceof HTMLElement)) {
+    return false
+  }
+  if (
+    target.isContentEditable ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  ) {
+    return true
+  }
+  return target instanceof HTMLInputElement && !NON_TEXT_INPUT_TYPES.has(target.type)
+}
+
+/** Leaves arrow keys, Home and End to a text field inside a cell instead of moving the grid. */
+function withoutTextEntryNavigation<P extends object>(props: P): P {
+  const copy = { ...props } as Record<string, unknown>
+  for (const handler of NAVIGATION_KEY_HANDLERS) {
+    const original = copy[handler] as KeyboardHandler | undefined
+    if (original !== undefined) {
+      copy[handler] = (event: React.KeyboardEvent) => {
+        if (!isTextEntryTarget(event.target)) {
+          original(event)
+        }
+      }
+    }
+  }
+  return copy as unknown as P
+}
+
+const INTERACTIVE_SELECTOR =
+  'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [role="checkbox"]'
+
+function useControllableState<T>(
+  value: T | undefined,
+  defaultValue: () => T,
+  onChange: ((next: T) => void) | undefined,
+): [T, (updater: Updater<T>) => void] {
+  const [internal, setInternal] = useState(defaultValue)
+  const current = value ?? internal
+  const set = useCallback(
+    (updater: Updater<T>) => {
+      const next = functionalUpdate(updater, current)
+      if (value === undefined) {
+        setInternal(next)
+      }
+      onChange?.(next)
+    },
+    [current, onChange, value],
+  )
+  return [current, set]
+}
+
+function TableCheckbox(props: AriaCheckboxProps) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const toggleState = useToggleState(props)
+  const { inputProps, isSelected, isDisabled } = useCheckbox(props, toggleState, inputRef)
+  const isIndeterminate = props.isIndeterminate ?? false
 
   return (
     // The indicator below is positioned, so it paints over the transparent input and eats the
     // click; a label ancestor is what forwards that click to the input.
     // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the input is the child
     <label className={checkboxShellCss} data-disabled={isDisabled ? "true" : "false"}>
-      <input
-        aria-label={label}
-        checked={isChecked}
-        className={checkableInputCss}
-        disabled={isDisabled}
-        onChange={(changeEvent) => onChange(changeEvent.target.checked)}
-        ref={inputRef}
-        type="checkbox"
-      />
+      <input {...inputProps} className={checkableInputCss} ref={inputRef} />
       <span
         aria-hidden="true"
         className={resolveChoiceIndicatorCss(CHECKBOX_SIZE, CHECKBOX_SHAPE)}
         data-disabled={isDisabled ? "true" : "false"}
         data-indeterminate={isIndeterminate ? "true" : "false"}
-        data-selected={isChecked ? "true" : "false"}
+        data-selected={isSelected ? "true" : "false"}
       >
         <span
           className={cx(
             choiceMarkCss,
             checkboxMarkCss,
-            isChecked && !isIndeterminate && choiceMarkVisibleCss,
+            isSelected && !isIndeterminate && choiceMarkVisibleCss,
           )}
         />
         <span
@@ -305,8 +582,270 @@ function TableCheckbox({
   )
 }
 
-/** Presentational only: sorting, paging and fetching belong outside. */
-export function Table<Row>({
+function SelectAllCheckbox({ label }: { label: string }) {
+  const state = useTableStateContext()
+  const { checkboxProps } = useTableSelectAllCheckbox(state)
+  return <TableCheckbox {...checkboxProps} aria-label={label} />
+}
+
+function RowCheckbox({ rowKey, label }: { rowKey: Key; label: string | undefined }) {
+  const state = useTableStateContext()
+  const { t } = useTranslation("shared-module")
+  const { checkboxProps } = useTableSelectionCheckbox({ key: rowKey }, state)
+  if (label === undefined) {
+    // React Aria labels the box by itself plus the row header cell, so this reads "Select row Ada".
+    return <TableCheckbox {...checkboxProps} aria-label={t("table.selectRow")} />
+  }
+  const { "aria-labelledby": _rowHeaderLabel, ...unlabeled } = checkboxProps
+  return <TableCheckbox {...unlabeled} aria-label={label} />
+}
+
+/**
+ * Fills the upper header row above a column outside every column group. A plain cell, not a
+ * columnheader: it names nothing, and an empty header is announced as one.
+ */
+function PlaceholderHeaderView({ node }: { node: GridNode }) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- an empty spacer cell, not a control
+    <td
+      aria-colspan={node.colSpan ?? undefined}
+      className={cx(cellCss, groupColumnHeaderCss)}
+      colSpan={node.colSpan ?? undefined}
+    />
+  )
+}
+
+function ColumnHeaderView({ node, view }: { node: GridNode; view: TableView }) {
+  const state = useTableStateContext()
+  const ref = useRef<HTMLTableCellElement>(null)
+  const { columnHeaderProps } = useTableColumnHeader({ node }, state, ref)
+  const isGroupHeader = node.type === "column" && node.hasChildNodes
+  const allowsSorting = node.props?.allowsSorting === true
+  const sortDirection =
+    state.sortDescriptor?.column === node.key ? state.sortDescriptor.direction : undefined
+
+  return (
+    <th
+      {...columnHeaderProps}
+      className={cx(
+        cellCss,
+        headerCellCss,
+        view.columns.get(node.key)?.cellClass,
+        isGroupHeader && groupColumnHeaderCss,
+        allowsSorting && sortableHeaderCss,
+        view.stickyClassFor(node.key),
+      )}
+      colSpan={node.colSpan ?? undefined}
+      ref={ref}
+    >
+      {node.rendered}
+      {allowsSorting ? (
+        <span aria-hidden="true" className={sortIndicatorCss} data-direction={sortDirection} />
+      ) : null}
+    </th>
+  )
+}
+
+function HeaderRowView({ node, children }: { node: GridNode; children: React.ReactNode }) {
+  const state = useTableStateContext()
+  const ref = useRef<HTMLTableRowElement>(null)
+  const { rowProps } = useTableHeaderRow({ node, isVirtualized: false }, state, ref)
+  return (
+    <tr {...rowProps} ref={ref}>
+      {children}
+    </tr>
+  )
+}
+
+function BodyCellView({
+  node,
+  rowKind,
+  view,
+}: {
+  node: GridNode
+  rowKind: RowKind
+  view: TableView
+}) {
+  const state = useTableStateContext()
+  const ref = useRef<HTMLTableCellElement>(null)
+  const { gridCellProps } = useTableCell({ node }, state, ref)
+  const columnKey = node.column?.key
+  const isFullWidth = rowKind !== ROW_DATA && rowKind !== ROW_FOOTER
+  const isControl = columnKey === SELECT_COLUMN_ID || columnKey === EXPAND_COLUMN_ID
+  const columnView = columnKey === undefined ? undefined : view.columns.get(columnKey)
+
+  const className = isFullWidth
+    ? cx(
+        rowKind === ROW_DETAIL && detailCellCss,
+        rowKind === ROW_GROUP && groupHeaderCellCss,
+        rowKind === ROW_STUB && groupStubCellCss,
+        rowKind === ROW_EMPTY && cx(cellCss, emptyStateCellCss),
+      )
+    : cx(
+        cellCss,
+        bodyCellCss,
+        isControl ? controlCellCss : columnView?.cellClass,
+        rowKind === ROW_FOOTER && footerCellCss,
+        columnKey === undefined ? undefined : view.stickyClassFor(columnKey),
+      )
+
+  let content: React.ReactNode = node.rendered
+  if (!isFullWidth && !isControl && columnView !== undefined && view.isStacking) {
+    content = (
+      <>
+        <span aria-hidden="true" className={stackLabelCss} data-table-stack-label="true">
+          {columnView.header}
+        </span>
+        <span className={stackValueCss} data-table-stack-value="true">
+          {content}
+        </span>
+      </>
+    )
+  }
+
+  return (
+    <td
+      {...withoutTextEntryNavigation(withoutPointerSelection(gridCellProps))}
+      className={className}
+      data-table-cell={rowKind}
+      data-table-control={isControl ? "true" : undefined}
+      data-table-full-width={isFullWidth ? "true" : undefined}
+      id={(node.props as { id?: string } | undefined)?.id ?? gridCellProps.id}
+      ref={ref}
+      // A full-width cell stands for the whole row, whichever column React Aria filed it under.
+      role={rowKind === ROW_GROUP ? "rowheader" : isFullWidth ? "gridcell" : gridCellProps.role}
+    >
+      {content}
+    </td>
+  )
+}
+
+function BodyRowView({ node, view }: { node: GridNode; view: TableView }) {
+  const state = useTableStateContext()
+  const ref = useRef<HTMLTableRowElement>(null)
+  const { rowProps } = useTableRow({ node }, state, ref)
+  const rowView = view.rows.get(node.key)
+  const kind = rowView?.kind ?? ROW_DATA
+  const isSelected = kind === ROW_DATA && state.selectionManager.isSelected(node.key)
+  const toggleExpanded = rowView?.toggleExpanded
+  const ariaRowProps = withoutPointerSelection(rowProps)
+
+  const handleClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
+    const interactive = (event.target as Element).closest(INTERACTIVE_SELECTOR)
+    if (interactive === null || !event.currentTarget.contains(interactive)) {
+      toggleExpanded?.()
+    }
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLTableRowElement>) => {
+    if (
+      toggleExpanded !== undefined &&
+      event.key === "Enter" &&
+      event.target === event.currentTarget
+    ) {
+      event.preventDefault()
+      toggleExpanded()
+      return
+    }
+    const ariaKeyDown = ariaRowProps.onKeyDown as KeyboardHandler | undefined
+    ariaKeyDown?.(event)
+  }
+
+  return (
+    <tr
+      {...ariaRowProps}
+      className={cx(
+        rowFocusCss,
+        isSelected && selectedRowCss,
+        toggleExpanded !== undefined && pressableRowCss,
+      )}
+      data-row-key={kind === ROW_DATA ? String(node.key) : undefined}
+      data-table-row={kind}
+      onClick={toggleExpanded === undefined ? undefined : handleClick}
+      onKeyDown={handleKeyDown}
+      ref={ref}
+    >
+      {[...node.childNodes].map((cell) => (
+        <BodyCellView key={cell.key} node={cell} rowKind={kind} view={view} />
+      ))}
+    </tr>
+  )
+}
+
+function ExpandButton({
+  isExpanded,
+  controls,
+  onToggle,
+  showLabel,
+}: {
+  isExpanded: boolean
+  controls: string
+  onToggle: () => void
+  showLabel: boolean
+}) {
+  const { t } = useTranslation("shared-module")
+  const label = isExpanded ? t("table.collapseRow") : t("table.expandRow")
+  return (
+    <button
+      // Only while expanded: the detail row it names is not in the document until then, and a
+      // dangling target is worse than none.
+      aria-controls={isExpanded ? controls : undefined}
+      aria-expanded={isExpanded}
+      aria-label={label}
+      className={iconButtonCss}
+      data-table-expand="true"
+      onClick={onToggle}
+      type="button"
+    >
+      <span className={expandIconCss} data-expanded={isExpanded ? "true" : "false"}>
+        <ChevronIcon direction={CHEVRON_RIGHT} />
+      </span>
+      {showLabel ? (
+        <span aria-hidden="true" className={expandLabelCss} data-table-expand-label="true">
+          {label}
+        </span>
+      ) : null}
+    </button>
+  )
+}
+
+function GroupStub({
+  group,
+  count,
+  onExpand,
+}: {
+  group: TableRowGroup
+  count: number
+  onExpand: () => void
+}) {
+  const { t } = useTranslation("shared-module")
+  return (
+    <button className={groupStubButtonCss} onClick={onExpand} type="button">
+      <ChevronIcon direction={CHEVRON_RIGHT} />
+      <span>{group.collapsedSummary ?? t("table.groupRowCount", { count })}</span>
+      <span className={groupStubActionCss}>{group.expandLabel ?? t("table.showGroupRows")}</span>
+    </button>
+  )
+}
+
+/**
+ * Data table rendered as an ARIA grid: one tab stop, with arrow keys moving between cells.
+ * TanStack Table builds the rows (sorting, grouping, expansion, filtering, paging and selection);
+ * columns are TanStack column definitions with `TableColumnMeta` for layout.
+ *
+ * @example
+ * const columnHelper = createTableColumnHelper<User>()
+ * const columns = [
+ *   columnHelper.accessor("name", { header: t("name"), enableSorting: true, meta: { grow: true } }),
+ *   columnHelper.display({
+ *     id: "open",
+ *     header: t("open"),
+ *     cell: ({ row }) => <Link href={userHref(row.original)}>{t("open")}</Link>,
+ *   }),
+ * ]
+ * <Table caption={t("users")} columns={columns} rows={users} rowKey={(user) => user.id} />
+ */
+export function Table<Row extends RowData>({
   columns,
   rows,
   rowKey,
@@ -314,23 +853,33 @@ export function Table<Row>({
   showCaption = false,
   labelledBy,
   rowGroup,
-  density = "comfortable",
+  collapsedGroupKeys,
+  defaultCollapsedGroupKeys,
+  onCollapsedGroupKeysChange,
+  expandableRow,
+  expandOnRowPress = false,
+  rowStatusIcon,
+  selection,
+  sorting: sortingProp,
+  defaultSorting,
+  onSortingChange,
+  manualSorting = false,
+  columnVisibility,
+  globalFilter,
+  columnFilters,
+  pagination,
   emptyState,
   overflowCue = true,
   stickyFirstColumn = false,
   responsive,
-  rowHover = false,
-  expandableRow,
-  selection,
+  rowHover = true,
   className,
   "data-testid": dataTestId,
 }: TableProps<Row>) {
   const { t } = useTranslation("shared-module")
-  const detailIdPrefix = useId()
-  const captionId = useId()
-  // Keyed like the selection, not by row index: the rows under a paged or re-sorted table are not
-  // the ones an index pointed at, and an expanded index would open a different row's detail.
-  const [expandedRowKeys, setExpandedRowKeys] = useState<ReadonlySet<string>>(() => new Set())
+  const idPrefix = useId()
+  const captionId = `${idPrefix}-caption`
+  const gridRef = useRef<HTMLTableElement>(null)
   const [overflow, setOverflow] = useState({ start: false, end: false })
   const updateOverflow = useCallback(
     (next: { start: boolean; end: boolean }) =>
@@ -340,27 +889,194 @@ export function Table<Row>({
     [],
   )
 
-  // Stacking sets `display: block` on the table parts, which drops their implicit roles in most
-  // browsers, so a stacking table spells every role out. They are redundant at wide widths.
+  const [sorting, setSorting] = useControllableState<SortingState>(
+    sortingProp,
+    () => defaultSorting ?? [],
+    onSortingChange,
+  )
+  const controlledCollapsedGroups = useMemo(
+    () => (collapsedGroupKeys === undefined ? undefined : new Set(collapsedGroupKeys)),
+    [collapsedGroupKeys],
+  )
+  const [collapsedGroups, setCollapsedGroups] = useControllableState<ReadonlySet<string>>(
+    controlledCollapsedGroups,
+    () => new Set(defaultCollapsedGroupKeys ?? []),
+    onCollapsedGroupKeysChange === undefined
+      ? undefined
+      : (next) => onCollapsedGroupKeysChange(new Set(next)),
+  )
+  // Keyed like the selection, not by row index: the rows under a paged or re-sorted table are not
+  // the ones an index pointed at, and an expanded index would open a different row's detail.
+  const [expandedRowIds, setExpandedRowIds] = useState<ReadonlySet<string>>(() => new Set())
+  const [paginationState, setPaginationState] = useState<PaginationState>(() => ({
+    pageIndex: 0,
+    pageSize: pagination?.pageSize ?? Number.POSITIVE_INFINITY,
+  }))
+
+  const groupsByKey = useMemo(() => {
+    const groups = new Map<string, TableRowGroup>()
+    if (rowGroup !== undefined) {
+      for (const row of rows) {
+        const group = rowGroup(row)
+        if (!groups.has(group.key)) {
+          groups.set(group.key, group)
+        }
+      }
+    }
+    return groups
+  }, [rowGroup, rows])
+
+  const allColumns = useMemo<TableColumnDef<Row>[]>(
+    () =>
+      rowGroup === undefined
+        ? columns
+        : [
+            ...columns,
+            {
+              id: GROUP_COLUMN_ID,
+              accessorFn: (row: Row) => rowGroup(row).key,
+              enableGlobalFilter: false,
+            },
+          ],
+    [columns, rowGroup],
+  )
+
+  const expanded = useMemo<ExpandedState>(() => {
+    const record: Record<string, boolean> = {}
+    for (const key of groupsByKey.keys()) {
+      if (!collapsedGroups.has(key)) {
+        record[`${GROUP_ROW_PREFIX}${key}`] = true
+      }
+    }
+    for (const id of expandedRowIds) {
+      record[id] = true
+    }
+    return record
+  }, [collapsedGroups, expandedRowIds, groupsByKey])
+
+  const selectedKeys = useMemo(
+    () => new Set(selection?.selectedKeys ?? []),
+    [selection?.selectedKeys],
+  )
+  const rowSelection = useMemo<RowSelectionState>(
+    () => Object.fromEntries([...selectedKeys].map((key) => [key, true])),
+    [selectedKeys],
+  )
+  const visibility = useMemo<ColumnVisibilityState>(
+    () =>
+      rowGroup === undefined
+        ? { ...columnVisibility }
+        : { ...columnVisibility, [GROUP_COLUMN_ID]: false },
+    [columnVisibility, rowGroup],
+  )
+  const grouping = useMemo(() => (rowGroup === undefined ? [] : [GROUP_COLUMN_ID]), [rowGroup])
+  const tableState = useMemo(
+    () => ({
+      sorting,
+      columnVisibility: visibility,
+      columnFilters: columnFilters ?? [],
+      globalFilter: globalFilter ?? "",
+      grouping,
+      expanded,
+      pagination: paginationState,
+      rowSelection,
+    }),
+    [
+      columnFilters,
+      expanded,
+      globalFilter,
+      grouping,
+      paginationState,
+      rowSelection,
+      sorting,
+      visibility,
+    ],
+  )
+
+  const table = useTanStackTable({
+    features,
+    columns: allColumns,
+    data: rows,
+    getRowId: (row, index) => String(rowKey(row, index)),
+    state: tableState,
+    onSortingChange: setSorting,
+    onPaginationChange: setPaginationState,
+    onExpandedChange: (updater) => {
+      const next = functionalUpdate(updater, expanded)
+      const isExpanded = (id: string) => next === true || next[id] === true
+      if (next !== true) {
+        setExpandedRowIds(
+          new Set(
+            Object.keys(next).filter((id) => next[id] === true && !id.startsWith(GROUP_ROW_PREFIX)),
+          ),
+        )
+      }
+      const nextCollapsed = new Set(
+        [...groupsByKey.keys()].filter((key) => !isExpanded(`${GROUP_ROW_PREFIX}${key}`)),
+      )
+      const hasChanged =
+        nextCollapsed.size !== collapsedGroups.size ||
+        [...nextCollapsed].some((key) => !collapsedGroups.has(key))
+      if (hasChanged) {
+        setCollapsedGroups(nextCollapsed)
+      }
+    },
+    onRowSelectionChange: (updater) => {
+      const next = functionalUpdate(updater, rowSelection)
+      selection?.onChange(new Set(Object.keys(next).filter((key) => next[key] === true)))
+    },
+    manualSorting,
+    manualPagination: pagination === undefined,
+    paginateExpandedRows: true,
+    autoResetExpanded: false,
+    autoResetPageIndex: false,
+    enableSortingRemoval: false,
+    groupedColumnMode: false,
+    defaultColumn: { enableSorting: false },
+    getRowCanExpand: (row) =>
+      row.getIsGrouped() || (expandableRow?.(row.original) ?? null) !== null,
+    enableRowSelection: (row) =>
+      !row.getIsGrouped() && (selection?.isRowSelectable?.(row.original) ?? true),
+  })
+
+  const pageCount = pagination === undefined ? 1 : Math.max(table.getPageCount(), 1)
+  useEffect(() => {
+    if (paginationState.pageIndex > pageCount - 1) {
+      setPaginationState((previous) => ({ ...previous, pageIndex: pageCount - 1 }))
+    }
+  }, [pageCount, paginationState.pageIndex])
+
   const isStacking = responsive === "stack"
   const hasSelection = selection !== undefined
   const hasExpandable = expandableRow !== undefined
   const controlColumnCount = (hasSelection ? 1 : 0) + (hasExpandable ? 1 : 0)
-  const totalColumnCount = columns.length + controlColumnCount
-  const compact = density === "compact"
+  const leafColumns = table.getVisibleLeafColumns()
+  const totalColumnCount = leafColumns.length + controlColumnCount
 
-  const isFixedLayout = columns.some((column) => column.width !== undefined)
-  const growWeights = columns.map((column) => growWeightOf(column))
+  const headerContent = new Map<string, React.ReactNode>()
+  for (const header of table.getFlatHeaders()) {
+    if (!header.isPlaceholder && !headerContent.has(header.column.id)) {
+      headerContent.set(
+        header.column.id,
+        flexRender(header.column.columnDef.header, header.getContext()),
+      )
+    }
+  }
+  const leafHeaders = new Map(table.getLeafHeaders().map((header) => [header.column.id, header]))
+
+  const metas = leafColumns.map((column) => column.columnDef.meta)
+  const isFixedLayout = metas.some((meta) => meta?.width !== undefined)
+  const growWeights = metas.map((meta) => growWeightOf(meta))
   const totalGrowWeight = growWeights.reduce((sum, weight) => sum + weight, 0)
   const hasUnevenGrowth = new Set(growWeights.filter((weight) => weight > 0)).size > 1
-  const explicitWidths = columns.flatMap((column) =>
-    column.width === undefined ? [] : [cssLength(column.width)],
+  const explicitWidths = metas.flatMap((meta) =>
+    meta?.width === undefined ? [] : [cssLength(meta.width)],
   )
   const isSized = isFixedLayout || totalGrowWeight > 0 || controlColumnCount > 0
 
-  const colFor = (column: TableColumn<Row>, columnIndex: number): string | undefined => {
-    if (column.width !== undefined) {
-      return widthCss(cssLength(column.width))
+  const colFor = (meta: TableColumnMeta | undefined, columnIndex: number): string | undefined => {
+    if (meta?.width !== undefined) {
+      return widthCss(cssLength(meta.width))
     }
     const weight = growWeights[columnIndex] ?? 0
     if (weight === 0) {
@@ -379,336 +1095,394 @@ export function Table<Row>({
     return widthCss(`${share}%`)
   }
 
-  // One class per column rather than per cell: a long table calls this once, not once a row.
-  const columnCss = columns.map((column, columnIndex) => ({
-    col: colFor(column, columnIndex),
-    cell: cx(
-      isFixedLayout || column.minWidth === undefined ? undefined : minWidthCss(column.minWidth),
-      wrapFor(column),
-      column.breakAnywhere ? breakAnywhereCss : undefined,
-      alignFor(column),
-    ),
-  }))
-
-  // One class per sticky position rather than per cell, for the same reason as the column classes
-  // above: every row repeats the same three offsets.
-  const stickyClassAt = (precedingControlColumns: number) =>
-    stickyFirstColumn
-      ? cx(
-          stickyCellCss,
-          stickyOffsetCss(stickyOffsetFor(precedingControlColumns)),
-          overflow.start && stickyCellScrolledCss,
-        )
-      : undefined
-  const stickySelectionCellCss = stickyClassAt(0)
-  const stickyExpandCellCss = stickyClassAt(hasSelection ? 1 : 0)
-  const stickyFirstDataCellCss = stickyClassAt(controlColumnCount)
-
-  const baseCellCss = cx(cellCss, compact && cellCompactCss)
-  const resolvedEmptyState = emptyState === undefined ? t("table.noRows") : emptyState
-  const stackClass = isStacking ? stackCss : undefined
-
-  const selectedKeys = new Set(selection?.selectedKeys ?? [])
-  const selectableKeys = rows.flatMap((row, rowIndex) =>
-    (selection?.isRowSelectable?.(row) ?? true) ? [String(rowKey(row, rowIndex))] : [],
-  )
-  const selectedHere = selectableKeys.filter((key) => selectedKeys.has(key)).length
-  const areAllSelected = selectableKeys.length > 0 && selectedHere === selectableKeys.length
-
-  const toggleAllRows = (isChecked: boolean) => {
-    const next = new Set(selectedKeys)
-    for (const key of selectableKeys) {
-      if (isChecked) {
-        next.add(key)
-      } else {
-        next.delete(key)
-      }
-    }
-    selection?.onChange(next)
-  }
-
-  const toggleRow = (key: string, isChecked: boolean) => {
-    const next = new Set(selectedKeys)
-    if (isChecked) {
-      next.add(key)
-    } else {
-      next.delete(key)
-    }
-    selection?.onChange(next)
-  }
-
-  const toggleExpanded = (key: string) => {
-    setExpandedRowKeys((previous) => {
-      const next = new Set(previous)
-      if (next.has(key)) {
-        next.delete(key)
-      } else {
-        next.add(key)
-      }
-      return next
+  // One class per column rather than per cell: a long table computes these once, not once a row.
+  const columnViews = new Map<Key, ColumnView>()
+  const colClassById = new Map<string, string | undefined>()
+  leafColumns.forEach((column, columnIndex) => {
+    const meta = column.columnDef.meta
+    colClassById.set(column.id, colFor(meta, columnIndex))
+    columnViews.set(column.id, {
+      cellClass: cx(
+        isFixedLayout || meta?.minWidth === undefined ? undefined : minWidthCss(meta.minWidth),
+        wrapFor(meta),
+        meta?.breakAnywhere ? breakAnywhereCss : undefined,
+        meta?.align === undefined ? undefined : alignCss[meta.align],
+      ),
+      header: headerContent.get(column.id),
     })
+  })
+
+  const stickyClassAt = (precedingControlColumns: number) =>
+    cx(
+      stickyCellCss,
+      stickyOffsetCss(stickyOffsetFor(precedingControlColumns)),
+      overflow.start && stickyCellScrolledCss,
+    )
+  const stickyByColumn = new Map<Key, string>()
+  if (stickyFirstColumn) {
+    if (hasSelection) {
+      stickyByColumn.set(SELECT_COLUMN_ID, stickyClassAt(0))
+    }
+    if (hasExpandable) {
+      stickyByColumn.set(EXPAND_COLUMN_ID, stickyClassAt(hasSelection ? 1 : 0))
+    }
+    const firstColumn = leafColumns[0]
+    if (firstColumn !== undefined) {
+      stickyByColumn.set(firstColumn.id, stickyClassAt(controlColumnCount))
+    }
   }
 
-  const renderCell = (column: TableColumn<Row>, row: Row) =>
-    isStacking ? (
-      <>
-        <span aria-hidden="true" className={stackLabelCss} data-table-stack-label="true">
-          {column.header}
-        </span>
-        <span className={stackValueCss} data-table-stack-value="true">
-          {column.cell(row)}
-        </span>
-      </>
-    ) : (
-      column.cell(row)
+  type ColumnElement = React.ReactElement<ColumnProps<Row>>
+
+  const rowHeaderColumnId =
+    leafColumns.find((column) => column.columnDef.meta?.isRowHeader === true)?.id ??
+    leafColumns[0]?.id
+
+  const toAriaColumn = (column: Column<TableFeatures, Row>): ColumnElement | null => {
+    if (column.columns.length > 0) {
+      const children = column.columns
+        .map((child) => toAriaColumn(child))
+        .filter((child): child is ColumnElement => child !== null)
+      if (children.length === 0) {
+        return null
+      }
+      return (
+        <AriaColumn key={column.id} title={headerContent.get(column.id)}>
+          {children}
+        </AriaColumn>
+      )
+    }
+    if (!column.getIsVisible()) {
+      return null
+    }
+    return (
+      <AriaColumn
+        allowsSorting={column.getCanSort()}
+        isRowHeader={column.id === rowHeaderColumnId}
+        key={column.id}
+      >
+        {headerContent.get(column.id)}
+      </AriaColumn>
     )
+  }
+
+  const ariaColumns: ColumnElement[] = []
+  if (hasSelection) {
+    const selectAllLabel = selection.selectAllLabel ?? t("table.selectAllRows")
+    ariaColumns.push(
+      <AriaColumn key={SELECT_COLUMN_ID} textValue={selectAllLabel}>
+        <SelectAllCheckbox label={selectAllLabel} />
+      </AriaColumn>,
+    )
+  }
+  if (hasExpandable) {
+    ariaColumns.push(
+      <AriaColumn key={EXPAND_COLUMN_ID} textValue={t("table.detailsColumn")}>
+        <VisuallyHidden elementType={SPAN_ELEMENT}>{t("table.detailsColumn")}</VisuallyHidden>
+      </AriaColumn>,
+    )
+  }
+  for (const column of table.getAllColumns()) {
+    const element = toAriaColumn(column)
+    if (element !== null) {
+      ariaColumns.push(element)
+    }
+  }
+
+  const rowViews = new Map<Key, RowView>()
+  const ariaRows: React.ReactElement<RowProps<Row>>[] = []
+  const disabledKeys = new Set<Key>()
+  const selectableIdsOnPage: string[] = []
+  const dataIdsOnPage = new Set<string>()
+  const modelRows = table.getRowModel().rows
+
+  const pushFullWidthRow = (
+    key: string,
+    kind: RowKind,
+    content: React.ReactNode,
+    cellId?: string,
+  ) => {
+    rowViews.set(key, { kind })
+    disabledKeys.add(key)
+    ariaRows.push(
+      <AriaRow key={key} textValue="">
+        <AriaCell colSpan={totalColumnCount} key={`${key}::cell`} {...{ id: cellId }}>
+          {content}
+        </AriaCell>
+      </AriaRow>,
+    )
+  }
+
+  const dataCellsFor = (row: TanStackRow<TableFeatures, Row>, detailId: string) => {
+    const cells: React.ReactElement<CellProps>[] = []
+    if (hasSelection) {
+      cells.push(
+        <AriaCell key={`${row.id}::${SELECT_COLUMN_ID}`}>
+          <RowCheckbox label={selection.rowLabel?.(row.original)} rowKey={row.id} />
+        </AriaCell>,
+      )
+    }
+    if (hasExpandable) {
+      cells.push(
+        <AriaCell key={`${row.id}::${EXPAND_COLUMN_ID}`}>
+          {row.getCanExpand() ? (
+            <ExpandButton
+              controls={detailId}
+              isExpanded={row.getIsExpanded()}
+              onToggle={() => row.toggleExpanded()}
+              showLabel={isStacking}
+            />
+          ) : null}
+        </AriaCell>,
+      )
+    }
+    row.getVisibleCells().forEach((cell, cellIndex) => {
+      let content = flexRender(cell.column.columnDef.cell, cell.getContext())
+      if (cellIndex === 0 && rowStatusIcon !== undefined) {
+        content = (
+          <span className={statusCellContentCss}>
+            <span className={statusIconSlotCss}>{rowStatusIcon(row.original)}</span>
+            <span>{content}</span>
+          </span>
+        )
+      }
+      cells.push(<AriaCell key={`${row.id}::${cell.column.id}`}>{content}</AriaCell>)
+    })
+    return cells
+  }
+
+  modelRows.forEach((row, rowIndex) => {
+    if (row.getIsGrouped()) {
+      const groupKey = String(row.groupingValue)
+      const group = groupsByKey.get(groupKey) ?? { key: groupKey, label: groupKey }
+      if (row.getIsExpanded()) {
+        pushFullWidthRow(row.id, ROW_GROUP, group.label)
+      } else {
+        pushFullWidthRow(
+          `${STUB_ROW_PREFIX}${groupKey}`,
+          ROW_STUB,
+          <GroupStub
+            count={row.subRows.length}
+            group={group}
+            onExpand={() => row.toggleExpanded(true)}
+          />,
+        )
+      }
+      return
+    }
+
+    const detailId = `${idPrefix}-detail-${rowIndex}`
+    const canExpand = hasExpandable && row.getCanExpand()
+    dataIdsOnPage.add(row.id)
+    if (row.getCanSelect()) {
+      selectableIdsOnPage.push(row.id)
+    } else {
+      disabledKeys.add(row.id)
+    }
+    rowViews.set(row.id, {
+      kind: ROW_DATA,
+      ...(expandOnRowPress && canExpand ? { toggleExpanded: () => row.toggleExpanded() } : {}),
+    })
+    ariaRows.push(
+      <AriaRow key={row.id} textValue="">
+        {dataCellsFor(row, detailId)}
+      </AriaRow>,
+    )
+    if (canExpand && row.getIsExpanded()) {
+      pushFullWidthRow(
+        `${DETAIL_ROW_PREFIX}${row.id}`,
+        ROW_DETAIL,
+        expandableRow?.(row.original),
+        detailId,
+      )
+    }
+  })
+
+  const resolvedEmptyState = emptyState === undefined ? t("table.noRows") : emptyState
+  if (modelRows.length === 0 && resolvedEmptyState !== null) {
+    pushFullWidthRow(EMPTY_ROW_KEY, ROW_EMPTY, resolvedEmptyState)
+  }
+
+  if (leafColumns.some((column) => column.columnDef.footer !== undefined)) {
+    rowViews.set(FOOTER_ROW_KEY, { kind: ROW_FOOTER })
+    disabledKeys.add(FOOTER_ROW_KEY)
+    const footerCells: React.ReactElement<CellProps>[] = []
+    for (let index = 0; index < controlColumnCount; index++) {
+      footerCells.push(<AriaCell key={`${FOOTER_ROW_KEY}::control-${index}`}>{null}</AriaCell>)
+    }
+    for (const column of leafColumns) {
+      const header = leafHeaders.get(column.id)
+      footerCells.push(
+        <AriaCell key={`${FOOTER_ROW_KEY}::${column.id}`}>
+          {column.columnDef.footer === undefined || header === undefined
+            ? null
+            : flexRender(column.columnDef.footer, header.getContext())}
+        </AriaCell>,
+      )
+    }
+    ariaRows.push(
+      <AriaRow key={FOOTER_ROW_KEY} textValue="">
+        {footerCells}
+      </AriaRow>,
+    )
+  }
+
+  // React Aria only sees the rows on screen; picks on other pages stay with the caller.
+  const ariaSelectedKeys = new Set([...dataIdsOnPage].filter((id) => selectedKeys.has(id)))
+
+  const handleSelectionChange = (keys: Selection) => {
+    const pickedOnPage =
+      keys === "all"
+        ? selectableIdsOnPage
+        : [...keys].map(String).filter((key) => dataIdsOnPage.has(key))
+    const next = new Set([...selectedKeys].filter((key) => !dataIdsOnPage.has(key)))
+    for (const key of pickedOnPage) {
+      next.add(key)
+    }
+    table.setRowSelection(Object.fromEntries([...next].map((key) => [key, true])))
+  }
+
+  const firstSort = sorting[0]
+  const sortDescriptor: SortDescriptor | undefined =
+    firstSort === undefined
+      ? undefined
+      : { column: firstSort.id, direction: firstSort.desc ? "descending" : "ascending" }
+
+  const state = useTableState<Row>({
+    children: [
+      <AriaTableHeader key="header">{ariaColumns}</AriaTableHeader>,
+      <AriaTableBody key="body">{ariaRows}</AriaTableBody>,
+    ],
+    selectionMode: hasSelection ? SELECTION_MULTIPLE : SELECTION_NONE,
+    selectionBehavior: SELECTION_BEHAVIOR_TOGGLE,
+    selectedKeys: ariaSelectedKeys,
+    onSelectionChange: handleSelectionChange,
+    disabledKeys,
+    disabledBehavior: DISABLED_BEHAVIOR_SELECTION,
+    ...(sortDescriptor === undefined ? {} : { sortDescriptor }),
+    onSortChange: (descriptor) =>
+      setSorting([{ id: String(descriptor.column), desc: descriptor.direction === "descending" }]),
+  })
+
+  const { gridProps } = useTable(
+    {
+      "aria-labelledby": labelledBy ?? captionId,
+      disallowTypeAhead: true,
+      escapeKeyBehavior: ESCAPE_KEY_BEHAVIOR_NONE,
+    },
+    state,
+    gridRef,
+  )
+  const { rowGroupProps } = useTableRowGroup()
+
+  const view: TableView = {
+    rows: rowViews,
+    columns: columnViews,
+    stickyClassFor: (columnKey) => stickyByColumn.get(columnKey),
+    isStacking,
+  }
+
+  const bodyNodes = [...state.collection.body.childNodes]
+  const footerNode = bodyNodes.find((node) => node.key === FOOTER_ROW_KEY)
+  const prePaginatedRowCount = table.getPrePaginatedRowModel().rows.length
 
   return (
-    <div className={cx(frameCss, stackClass, className)} data-testid={dataTestId}>
-      <ScrollRegion
-        className={scrollCss}
-        labelledBy={labelledBy ?? captionId}
-        onOverflowChange={overflowCue || stickyFirstColumn ? updateOverflow : undefined}
-      >
-        <table
-          className={cx(
-            tableCss,
-            isFixedLayout && tableFixedCss,
-            compact && tableCompactCss,
-            rowHover && rowHoverCss,
-          )}
-          role={isStacking ? "table" : undefined}
-          aria-labelledby={labelledBy}
+    <TableStateContext.Provider value={state as TableState<unknown>}>
+      <div className={cx(frameCss, isStacking && stackCss, className)} data-testid={dataTestId}>
+        <ScrollRegion
+          className={scrollCss}
+          labelledBy={labelledBy ?? captionId}
+          onOverflowChange={overflowCue || stickyFirstColumn ? updateOverflow : undefined}
         >
-          {labelledBy !== undefined ? null : showCaption ? (
-            <caption className={captionCss} id={captionId}>
-              {caption}
-            </caption>
-          ) : (
-            // oxlint-disable-next-line i18next/no-literal-string -- element name, not user-facing text
-            <VisuallyHidden elementType="caption" id={captionId}>
-              {caption}
-            </VisuallyHidden>
-          )}
-          {isSized ? (
-            <colgroup>
-              {hasSelection ? <col className={controlColumnWidthCss} /> : null}
-              {hasExpandable ? <col className={controlColumnWidthCss} /> : null}
-              {columnCss.map((column, columnIndex) => (
-                <col className={column.col} key={columnIndex} />
-              ))}
-            </colgroup>
-          ) : null}
-          <thead role={isStacking ? "rowgroup" : undefined}>
-            <tr role={isStacking ? "row" : undefined}>
-              {hasSelection ? (
-                <th
-                  className={cx(baseCellCss, headerCellCss, controlCellCss, stickySelectionCellCss)}
-                  role={isStacking ? "columnheader" : undefined}
-                  scope="col"
-                >
-                  <TableCheckbox
-                    isChecked={areAllSelected}
-                    isDisabled={selectableKeys.length === 0}
-                    isIndeterminate={selectedHere > 0 && !areAllSelected}
-                    label={selection.selectAllLabel ?? t("table.selectAllRows")}
-                    onChange={toggleAllRows}
-                  />
-                </th>
-              ) : null}
-              {hasExpandable ? (
-                <th
-                  className={cx(baseCellCss, headerCellCss, controlCellCss, stickyExpandCellCss)}
-                  role={isStacking ? "columnheader" : undefined}
-                  scope="col"
-                >
-                  <VisuallyHidden elementType={SPAN_ELEMENT}>
-                    {t("table.detailsColumn")}
-                  </VisuallyHidden>
-                </th>
-              ) : null}
-              {columns.map((column, columnIndex) => (
-                <th
-                  aria-sort={
-                    column.onSort === undefined ? undefined : (column.sortDirection ?? "none")
-                  }
-                  className={cx(
-                    baseCellCss,
-                    headerCellCss,
-                    columnCss[columnIndex]?.cell,
-                    columnIndex === 0 ? stickyFirstDataCellCss : undefined,
-                  )}
-                  key={columnIndex}
-                  role={isStacking ? "columnheader" : undefined}
-                  scope="col"
-                >
-                  {column.onSort === undefined
-                    ? column.header
-                    : renderSortableHeader({ ...column, onSort: column.onSort })}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role={isStacking ? "rowgroup" : undefined}>
-            {rows.length === 0 ? (
-              resolvedEmptyState === null ? null : (
-                <tr role={isStacking ? "row" : undefined}>
-                  <td
-                    className={cx(baseCellCss, bodyCellCss, emptyStateCellCss)}
-                    colSpan={totalColumnCount}
-                    data-table-detail="true"
-                    role={isStacking ? "cell" : undefined}
-                  >
-                    {resolvedEmptyState}
-                  </td>
-                </tr>
-              )
+          <table
+            {...withoutTextEntryNavigation(gridProps)}
+            className={cx(tableCss, isFixedLayout && tableFixedCss, rowHover && rowHoverCss)}
+            ref={gridRef}
+          >
+            {labelledBy !== undefined ? null : showCaption ? (
+              <caption className={captionCss} id={captionId}>
+                {caption}
+              </caption>
             ) : (
-              rows.map((row, rowIndex) => {
-                const key = rowKey(row, rowIndex)
-                const detail = expandableRow?.(row) ?? null
-                const isExpanded = expandedRowKeys.has(String(key))
-                const detailId = `${detailIdPrefix}-${rowIndex}`
-                const group = rowGroup?.(row)
-                const previousRow = rowIndex > 0 ? rows[rowIndex - 1] : undefined
-                const startsGroup =
-                  group !== undefined &&
-                  (previousRow === undefined || rowGroup?.(previousRow).key !== group.key)
-
-                return (
-                  <React.Fragment key={key}>
-                    {startsGroup ? (
-                      <tr data-table-group="true" role={isStacking ? "row" : undefined}>
-                        <th
-                          className={groupHeaderCellCss}
-                          colSpan={totalColumnCount}
-                          data-table-group="true"
-                          role={isStacking ? "rowheader" : undefined}
-                          scope="colgroup"
-                        >
-                          {group.label}
-                        </th>
-                      </tr>
-                    ) : null}
-                    <tr data-row-key={String(key)} role={isStacking ? "row" : undefined}>
-                      {hasSelection ? (
-                        <td
-                          className={cx(
-                            baseCellCss,
-                            bodyCellCss,
-                            controlCellCss,
-                            stickySelectionCellCss,
-                          )}
-                          data-table-control="true"
-                          role={isStacking ? "cell" : undefined}
-                        >
-                          <TableCheckbox
-                            isChecked={selectedKeys.has(String(key))}
-                            isDisabled={!(selection.isRowSelectable?.(row) ?? true)}
-                            label={selection.rowLabel?.(row) ?? t("table.selectRow")}
-                            onChange={(isChecked) => toggleRow(String(key), isChecked)}
-                          />
-                        </td>
-                      ) : null}
-                      {hasExpandable ? (
-                        <td
-                          className={cx(
-                            baseCellCss,
-                            bodyCellCss,
-                            controlCellCss,
-                            stickyExpandCellCss,
-                          )}
-                          data-table-control="true"
-                          role={isStacking ? "cell" : undefined}
-                        >
-                          {detail === null ? null : (
-                            <button
-                              // Only while expanded: the detail row it names is not in the
-                              // document until then, and a dangling target is worse than none.
-                              aria-controls={isExpanded ? detailId : undefined}
-                              aria-expanded={isExpanded}
-                              aria-label={
-                                isExpanded ? t("table.collapseRow") : t("table.expandRow")
-                              }
-                              className={expandButtonCss}
-                              data-table-expand="true"
-                              onClick={() => toggleExpanded(String(key))}
-                              type="button"
-                            >
-                              <span
-                                className={expandIconCss}
-                                data-expanded={isExpanded ? "true" : "false"}
-                              >
-                                <ChevronIcon direction={CHEVRON_RIGHT} />
-                              </span>
-                              {isStacking ? (
-                                <span
-                                  aria-hidden="true"
-                                  className={expandLabelCss}
-                                  data-table-expand-label="true"
-                                >
-                                  {isExpanded ? t("table.collapseRow") : t("table.expandRow")}
-                                </span>
-                              ) : null}
-                            </button>
-                          )}
-                        </td>
-                      ) : null}
-                      {columns.map((column, columnIndex) => (
-                        <td
-                          className={cx(
-                            baseCellCss,
-                            bodyCellCss,
-                            columnCss[columnIndex]?.cell,
-                            columnIndex === 0 ? stickyFirstDataCellCss : undefined,
-                          )}
-                          key={columnIndex}
-                          role={isStacking ? "cell" : undefined}
-                        >
-                          {renderCell(column, row)}
-                        </td>
-                      ))}
-                    </tr>
-                    {detail !== null && isExpanded ? (
-                      <tr role={isStacking ? "row" : undefined}>
-                        <td
-                          className={cx(detailCellCss, compact && cellCompactCss)}
-                          colSpan={totalColumnCount}
-                          data-table-detail="true"
-                          id={detailId}
-                          role={isStacking ? "cell" : undefined}
-                        >
-                          {detail}
-                        </td>
-                      </tr>
-                    ) : null}
-                  </React.Fragment>
-                )
-              })
+              // oxlint-disable-next-line i18next/no-literal-string -- element name, not user-facing text
+              <VisuallyHidden elementType="caption" id={captionId}>
+                {caption}
+              </VisuallyHidden>
             )}
-          </tbody>
-        </table>
-      </ScrollRegion>
-      {overflowCue ? (
-        <>
-          <span
-            aria-hidden="true"
-            className={cx(
-              overflowMaskCss,
-              overflowMaskStartCss,
-              overflow.start && overflowMaskVisibleCss,
+            {isSized ? (
+              <colgroup>
+                {hasSelection ? <col className={controlColumnWidthCss} /> : null}
+                {hasExpandable ? <col className={controlColumnWidthCss} /> : null}
+                {leafColumns.map((column) => (
+                  <col className={colClassById.get(column.id)} key={column.id} />
+                ))}
+              </colgroup>
+            ) : null}
+            <thead {...rowGroupProps}>
+              {state.collection.headerRows.map((headerRow) => (
+                <HeaderRowView key={headerRow.key} node={headerRow}>
+                  {[...headerRow.childNodes].map((columnNode) =>
+                    columnNode.type === "placeholder" ? (
+                      <PlaceholderHeaderView key={columnNode.key} node={columnNode} />
+                    ) : (
+                      <ColumnHeaderView key={columnNode.key} node={columnNode} view={view} />
+                    ),
+                  )}
+                </HeaderRowView>
+              ))}
+            </thead>
+            <tbody {...rowGroupProps}>
+              {bodyNodes
+                .filter((node) => node.key !== FOOTER_ROW_KEY)
+                .map((node) => (
+                  <BodyRowView key={node.key} node={node} view={view} />
+                ))}
+            </tbody>
+            {footerNode === undefined ? null : (
+              <tfoot {...rowGroupProps}>
+                <BodyRowView node={footerNode} view={view} />
+              </tfoot>
             )}
+          </table>
+        </ScrollRegion>
+        {overflowCue ? (
+          <>
+            <span
+              aria-hidden="true"
+              className={cx(
+                overflowMaskCss,
+                overflowMaskStartCss,
+                overflow.start && overflowMaskVisibleCss,
+              )}
+            />
+            <span
+              aria-hidden="true"
+              className={cx(
+                overflowMaskCss,
+                overflowMaskEndCss,
+                overflow.end && overflowMaskVisibleCss,
+              )}
+            />
+          </>
+        ) : null}
+        {pagination === undefined || prePaginatedRowCount === 0 ? null : (
+          <Pagination
+            className={paginationCss}
+            itemsPerPage={paginationState.pageSize}
+            onPageChange={(page) => table.setPageIndex(page - 1)}
+            page={paginationState.pageIndex + 1}
+            totalItems={prePaginatedRowCount}
+            totalPages={pageCount}
+            {...(pagination.pageSizeOptions === undefined
+              ? {}
+              : {
+                  itemsPerPageOptions: pagination.pageSizeOptions,
+                  onItemsPerPageChange: (size: number) =>
+                    setPaginationState({ pageIndex: 0, pageSize: size }),
+                })}
           />
-          <span
-            aria-hidden="true"
-            className={cx(
-              overflowMaskCss,
-              overflowMaskEndCss,
-              overflow.end && overflowMaskVisibleCss,
-            )}
-          />
-        </>
-      ) : null}
-    </div>
+        )}
+      </div>
+    </TableStateContext.Provider>
   )
 }

@@ -4,26 +4,13 @@ import { cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
-import { Badge, QueryResult, Table } from "@/shared-module/components"
+import { Badge, QueryResult, SectionCard, Table } from "@/shared-module/components"
 
-import {
-  ALIGN_END,
-  CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
-  QUIET_REFRESH,
-  TABLE_STACK,
-  TONE,
-} from "../constants"
-import {
-  headingCss,
-  noteCss,
-  proseCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-} from "../styles"
+import { ALIGN_END, CREDIT_REGISTRATION_NS, QUIET_REFRESH, TABLE_STACK, TONE } from "../constants"
+import { noteCss, proseCss, stackedCellCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useCreditRegistrationPhases } from "./adminCreditRegistrationHooks"
 import { breakerNextAttemptAt, breakerStatusLabel, breakerTargetLabel } from "./breakerStatus"
@@ -34,10 +21,7 @@ const CircuitBreakerSection: React.FC = () => {
   const phasesQuery = useCreditRegistrationPhases()
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-circuit-breakers")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-heading-circuit-breakers")}>
       <p className={cx(noteCss, proseCss)}>
         {t("credit-registration-admin-circuit-breakers-note")}
       </p>
@@ -45,26 +29,28 @@ const CircuitBreakerSection: React.FC = () => {
         {(list) => (
           <Table
             caption={t("credit-registration-heading-circuit-breakers")}
-            density={DENSITY_COMPACT}
             responsive={TABLE_STACK}
             rowKey={(row) => `${row.process_name}/${row.target}`}
             rows={list.circuit_breakers}
             emptyState={t("credit-registration-admin-no-circuit-breakers")}
             columns={[
               {
+                id: COLUMN_ID.process,
                 header: t("credit-registration-admin-column-process"),
-                minWidth: "10rem",
-                cell: (row) => row.process_name,
+                meta: { minWidth: "10rem" },
+                cell: ({ row: { original: row } }) => row.process_name,
               },
               {
+                id: COLUMN_ID.target,
                 header: t("credit-registration-admin-column-target"),
-                minWidth: "9rem",
-                cell: (row) => breakerTargetLabel(t, row.target),
+                meta: { minWidth: "9rem" },
+                cell: ({ row: { original: row } }) => breakerTargetLabel(t, row.target),
               },
               {
+                id: COLUMN_ID.status,
                 header: t("label-status"),
-                minWidth: "11rem",
-                cell: (row) => {
+                meta: { minWidth: "11rem" },
+                cell: ({ row: { original: row } }) => {
                   const { status } = row
                   return (
                     <span className={stackedCellCss}>
@@ -88,24 +74,22 @@ const CircuitBreakerSection: React.FC = () => {
                 },
               },
               {
+                id: COLUMN_ID.failures,
                 header: t("credit-registration-admin-column-failures"),
-                align: ALIGN_END,
-                minWidth: "7rem",
-                nowrap: true,
-                cell: (row) => row.consecutive_failures,
+                meta: { align: ALIGN_END, minWidth: "7rem", nowrap: true },
+                cell: ({ row: { original: row } }) => row.consecutive_failures,
               },
               {
+                id: COLUMN_ID.tripCount,
                 header: t("credit-registration-admin-column-trip-count"),
-                align: ALIGN_END,
-                minWidth: "5rem",
-                nowrap: true,
-                cell: (row) => row.trip_count,
+                meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+                cell: ({ row: { original: row } }) => row.trip_count,
               },
               {
+                id: COLUMN_ID.pauses,
                 header: t("credit-registration-admin-column-pauses"),
-                grow: true,
-                minWidth: "12rem",
-                cell: (row) => (
+                meta: { grow: true, minWidth: "12rem" },
+                cell: ({ row: { original: row } }) => (
                   <span className={stackedCellCss}>
                     {row.endpoints.map((endpoint) => (
                       <span key={endpoint}>{suotarEndpointLabel(t, endpoint)}</span>
@@ -114,16 +98,16 @@ const CircuitBreakerSection: React.FC = () => {
                 ),
               },
               {
+                id: COLUMN_ID.recordedAt,
                 header: t("credit-registration-admin-column-recorded-at"),
-                minWidth: "8rem",
-                nowrap: true,
-                cell: (row) => <ZonedTimestamp at={row.updated_at} />,
+                meta: { minWidth: "8rem", nowrap: true },
+                cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.updated_at} />,
               },
             ]}
           />
         )}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 

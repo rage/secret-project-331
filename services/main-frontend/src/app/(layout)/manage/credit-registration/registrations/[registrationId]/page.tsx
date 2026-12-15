@@ -34,10 +34,10 @@ import {
 import type { TimelineContext } from "@/components/credit-registration/admin/timelineRows"
 import { timelineStepLabel } from "@/components/credit-registration/admin/timelineSteps"
 import { useRegistrationPageTitle } from "@/components/credit-registration/admin/useRegistrationPageTitle"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ALIGN_END,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   PLAIN_DISCLOSURE,
   QUIET_REFRESH,
   STACKED,
@@ -50,12 +50,9 @@ import { EmailAddress } from "@/components/credit-registration/EmailAddress"
 import {
   breakAnywhereCss,
   codeValueCss,
-  headingCss,
   noteCss,
   pageTitleCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCardsCss,
   sectionHeaderCss,
   stackedCellCss,
@@ -85,7 +82,7 @@ import {
   creditRegistrationRegistrationsRoute,
   manageCourseRoute,
 } from "@/shared-module/common/utils/routes"
-import type { DescriptionListItem, TableColumn } from "@/shared-module/components"
+import type { DescriptionListItem, TableColumnDef } from "@/shared-module/components"
 import {
   Badge,
   CopyButton,
@@ -93,6 +90,7 @@ import {
   Disclosure,
   Link,
   QueryResult,
+  SectionCard,
   Table,
 } from "@/shared-module/components"
 
@@ -261,25 +259,23 @@ const SupersededCard: React.FC<{ details: AdminCreditRegistrationDetails }> = ({
   const row = details.registration
   const replacement = details.attempts.find((attempt) => attempt.id === row.superseded_by_id)
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {replacement
-            ? t("credit-registration-admin-replaced-by-attempt", { n: replacement.attempt_number })
-            : t("credit-registration-admin-replaced")}
-        </h2>
-        <p className={noteCss}>
-          {t("credit-registration-admin-superseded-was", {
-            state: timelineStepLabel(t, row.timeline_step),
-          })}
-        </p>
-      </div>
+    <SectionCard
+      title={
+        replacement
+          ? t("credit-registration-admin-replaced-by-attempt", { n: replacement.attempt_number })
+          : t("credit-registration-admin-replaced")
+      }
+      titleId={headingId}
+      meta={t("credit-registration-admin-superseded-was", {
+        state: timelineStepLabel(t, row.timeline_step),
+      })}
+    >
       {row.superseded_by_id && (
         <Link href={creditRegistrationItemRoute(row.superseded_by_id)} prefetch={false}>
           {t("credit-registration-admin-open-replacement")}
         </Link>
       )}
-    </section>
+    </SectionCard>
   )
 }
 
@@ -311,15 +307,10 @@ const ActionsSection: React.FC<{ details: AdminCreditRegistrationDetails }> = ({
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("label-actions")}
-        </h2>
-      </div>
+    <SectionCard title={t("label-actions")} titleId={headingId}>
       <DismissalNote attention={details.attention} />
       <AdminTransitionBlock registration={details.registration} />
-    </section>
+    </SectionCard>
   )
 }
 
@@ -447,21 +438,21 @@ const FactsSection: React.FC<{
   ]
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-registration-facts")}
-        </h2>
+    <SectionCard
+      title={t("credit-registration-heading-registration-facts")}
+      titleId={headingId}
+      actions={
         <Link href={auditForStudentHref(row.user_id)} prefetch={false}>
           {t("credit-registration-admin-all-actions-on-student")}
         </Link>
-      </div>
+      }
+    >
       <div className={factsGridCss}>
         <DescriptionList items={identityItems} />
         {registrationItems.length > 0 && <DescriptionList items={registrationItems} />}
       </div>
       <IdentifierList row={row} />
-    </section>
+    </SectionCard>
   )
 }
 
@@ -556,17 +547,12 @@ const MoocfiCompletionSection: React.FC<{ completion: AdminMoocfiCompletion }> =
   ]
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-moocfi-completion")}
-        </h2>
-      </div>
+    <SectionCard title={t("credit-registration-heading-moocfi-completion")} titleId={headingId}>
       <div className={factsGridCss}>
         <DescriptionList items={completionItems} />
         <DescriptionList items={reportItems} />
       </div>
-    </section>
+    </SectionCard>
   )
 }
 
@@ -659,26 +645,18 @@ const ApiCallSection: React.FC<{
   }, [calls, events])
   if (calls.length === 0) {
     return (
-      <section className={sectionCardCss} aria-labelledby={headingId}>
-        <div className={sectionCardHeaderCss}>
-          <h2 id={headingId} className={headingCss}>
-            {t("credit-registration-heading-api-calls")}
-          </h2>
-        </div>
+      <SectionCard title={t("credit-registration-heading-api-calls")} titleId={headingId}>
         <p className={noteCss}>{t("credit-registration-admin-api-calls-none")}</p>
-      </section>
+      </SectionCard>
     )
   }
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-api-calls-count", { count: calls.length })}
-        </h2>
-      </div>
+    <SectionCard
+      title={t("credit-registration-heading-api-calls-count", { count: calls.length })}
+      titleId={headingId}
+    >
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => row.call.id}
         rows={rows}
@@ -687,43 +665,46 @@ const ApiCallSection: React.FC<{
         )}
         columns={[
           {
+            id: COLUMN_ID.time,
             header: t("label-time"),
-            minWidth: "10rem",
-            cell: (row) => <ZonedTimestamp at={row.call.started_at} />,
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.call.started_at} />,
           },
           {
+            id: COLUMN_ID.what,
             header: t("credit-registration-admin-column-what"),
-            minWidth: "10rem",
-            cell: (row) => (
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => (
               <code className={cx(codeValueCss, unbrokenCodeCss)}>{row.call.endpoint}</code>
             ),
           },
           {
+            id: COLUMN_ID.answer,
             header: t("credit-registration-admin-column-answer"),
-            grow: true,
-            minWidth: "12rem",
-            cell: (row) => <CallAnswer row={row} context={context} />,
+            meta: { grow: true, minWidth: "12rem" },
+            cell: ({ row: { original: row } }) => <CallAnswer row={row} context={context} />,
           },
           {
+            id: COLUMN_ID.durationMs,
             header: t("credit-registration-admin-column-duration-ms"),
-            align: ALIGN_END,
-            nowrap: true,
-            cell: (row) => row.call.duration_ms ?? <AbsentValue />,
+            meta: { align: ALIGN_END, nowrap: true },
+            cell: ({ row: { original: row } }) => row.call.duration_ms ?? <AbsentValue />,
           },
         ]}
       />
-    </section>
+    </SectionCard>
   )
 }
 
 /** Every mail table shares a send-status, handed-over and retries column; only the rest differ. */
 const sendStatusColumns = <T extends { send_status: AdminLinkingEmail["send_status"] }>(
   t: CreditRegistrationTFunction,
-): [TableColumn<T>, TableColumn<T>, TableColumn<T>] => [
+): [TableColumnDef<T>, TableColumnDef<T>, TableColumnDef<T>] => [
   {
+    id: COLUMN_ID.sendStatusHeader,
     header: t("credit-registration-admin-send-status-header"),
-    minWidth: "10rem",
-    cell: (mail) => (
+    meta: { minWidth: "10rem" },
+    cell: ({ row: { original: mail } }) => (
       <span className={stackedCellCss}>
         <span>{sendStatusLabel(t, mail.send_status.email_send_status)}</span>
         {mail.send_status.failure_code && (
@@ -733,17 +714,16 @@ const sendStatusColumns = <T extends { send_status: AdminLinkingEmail["send_stat
     ),
   },
   {
+    id: COLUMN_ID.creditRegistrationHandedOver,
     header: t("label-credit-registration-handed-over"),
-    minWidth: "8rem",
-    nowrap: true,
-    cell: (mail) => <ZonedTimestamp at={mail.send_status.sent_at} />,
+    meta: { minWidth: "8rem", nowrap: true },
+    cell: ({ row: { original: mail } }) => <ZonedTimestamp at={mail.send_status.sent_at} />,
   },
   {
+    id: COLUMN_ID.creditRegistrationRetries,
     header: t("label-credit-registration-retries"),
-    align: ALIGN_END,
-    minWidth: "5rem",
-    nowrap: true,
-    cell: (mail) => mail.send_status.retry_count,
+    meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+    cell: ({ row: { original: mail } }) => mail.send_status.retry_count,
   },
 ]
 
@@ -757,8 +737,8 @@ const MailTable = <T extends { send_status: AdminLinkingEmail["send_status"] }>(
   mails: T[]
   heading: string
   rowKey: (mail: T) => string
-  firstColumn: TableColumn<T>
-  extraColumns?: TableColumn<T>[]
+  firstColumn: TableColumnDef<T>
+  extraColumns?: TableColumnDef<T>[]
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
@@ -767,21 +747,15 @@ const MailTable = <T extends { send_status: AdminLinkingEmail["send_status"] }>(
     return null
   }
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {heading}
-        </h2>
-      </div>
+    <SectionCard title={heading} titleId={headingId}>
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={rowKey}
         rows={mails}
         columns={[firstColumn, sendStatusColumn, handedOverColumn, retriesColumn, ...extraColumns]}
       />
-    </section>
+    </SectionCard>
   )
 }
 
@@ -793,17 +767,17 @@ const LinkingSection: React.FC<{ mails: AdminLinkingEmail[] }> = ({ mails }) => 
       heading={t("credit-registration-heading-linking-emails")}
       rowKey={(mail) => mail.id}
       firstColumn={{
+        id: COLUMN_ID.email,
         header: t("label-email"),
-        grow: true,
-        minWidth: "12rem",
-        cell: (mail) => <EmailAddress address={mail.emailed_to} />,
+        meta: { grow: true, minWidth: "12rem" },
+        cell: ({ row: { original: mail } }) => <EmailAddress address={mail.emailed_to} />,
       }}
       extraColumns={[
         {
+          id: COLUMN_ID.creditRegistrationTokenClaimed,
           header: t("label-credit-registration-token-claimed"),
-          minWidth: "8rem",
-          nowrap: true,
-          cell: (mail) =>
+          meta: { minWidth: "8rem", nowrap: true },
+          cell: ({ row: { original: mail } }) =>
             mail.token_used_at ? (
               <ZonedTimestamp at={mail.token_used_at} />
             ) : (
@@ -826,10 +800,10 @@ const NotificationSection: React.FC<{ mails: AdminNotificationEmail[] }> = ({ ma
       // The kind is not unique: a second mail of the same kind is exactly what this table shows.
       rowKey={(mail) => mail.email_delivery_id}
       firstColumn={{
+        id: COLUMN_ID.kind,
         header: t("label-kind"),
-        grow: true,
-        minWidth: "12rem",
-        cell: (mail) => notificationKindLabel(t, mail.kind),
+        meta: { grow: true, minWidth: "12rem" },
+        cell: ({ row: { original: mail } }) => notificationKindLabel(t, mail.kind),
       }}
     />
   )

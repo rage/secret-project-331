@@ -21,24 +21,21 @@ import { registrationsListHref } from "@/components/credit-registration/admin/re
 import StudentCell, {
   STUDENT_COLUMN_MIN_WIDTH,
 } from "@/components/credit-registration/admin/StudentCell"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ADMIN_PAGE_SIZE_OPTIONS,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   QUIET_REFRESH,
   TABLE_STACK,
   TITLE_ORDER,
 } from "@/components/credit-registration/constants"
 import {
   codeValueCss,
-  headingCss,
   noteCss,
   pageTitleCss,
   proseCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCardsCss,
   sectionCss,
   sectionHeaderCss,
@@ -53,7 +50,14 @@ import {
   creditRegistrationItemRoute,
   manageCourseRoute,
 } from "@/shared-module/common/utils/routes"
-import { Button, Link, Pagination, QueryResult, Table } from "@/shared-module/components"
+import {
+  Button,
+  Link,
+  Pagination,
+  QueryResult,
+  SectionCard,
+  Table,
+} from "@/shared-module/components"
 
 const ROWS_PER_PAGE = 25
 
@@ -91,16 +95,17 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     { paused: true },
   )
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-registrations")}</h2>
+    <SectionCard
+      title={t("credit-registration-heading-registrations")}
+      actions={
         <Link
           href={registrationsListHref({ courseId: courseOrTargetId, includeNotStarted: true })}
           prefetch={false}
         >
           {t("credit-registration-admin-open-in-registrations-tab")}
         </Link>
-      </div>
+      }
+    >
       <QueryResult
         query={registrationsQuery}
         refreshIndicator={QUIET_REFRESH}
@@ -110,36 +115,38 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           <>
             <Table
               caption={t("credit-registration-heading-registrations")}
-              density={DENSITY_COMPACT}
               responsive={TABLE_STACK}
               rowKey={(row) => row.id}
               rows={loaded.data}
               emptyState={t("credit-registration-admin-no-matching-rows")}
               columns={[
                 {
+                  id: COLUMN_ID.student,
                   header: t("label-student"),
-                  minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                  grow: true,
-                  cell: (row) => (
+                  meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH, grow: true },
+                  cell: ({ row: { original: row } }) => (
                     <StudentCell row={row} href={creditRegistrationItemRoute(row.id)} />
                   ),
                 },
                 {
+                  id: COLUMN_ID.studentNumber,
                   header: t("label-student-number"),
-                  minWidth: "8rem",
-                  nowrap: true,
-                  cell: (row) => <RegistrationStudentNumberCell row={row} />,
+                  meta: { minWidth: "8rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => <RegistrationStudentNumberCell row={row} />,
                 },
                 {
+                  id: COLUMN_ID.status,
                   header: t("label-status"),
-                  minWidth: "10rem",
-                  cell: (row) => <RegistrationStatusCell row={row} />,
+                  meta: { minWidth: "10rem" },
+                  cell: ({ row: { original: row } }) => <RegistrationStatusCell row={row} />,
                 },
                 {
+                  id: COLUMN_ID.creditRegistrationInPhaseSince,
                   header: t("label-credit-registration-in-phase-since"),
-                  minWidth: "9rem",
-                  nowrap: true,
-                  cell: (row) => <ZonedTimestamp at={row.phase_started_at} />,
+                  meta: { minWidth: "9rem", nowrap: true },
+                  cell: ({ row: { original: row } }) => (
+                    <ZonedTimestamp at={row.phase_started_at} />
+                  ),
                 },
               ]}
             />
@@ -155,7 +162,7 @@ const RegistrationsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 
@@ -169,10 +176,7 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
     limit,
   })
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-tab-linking-emails")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-tab-linking-emails")}>
       <QueryResult
         query={emailsQuery}
         refreshIndicator={QUIET_REFRESH}
@@ -197,7 +201,7 @@ const LinkingEmailsSection: React.FC<{ courseOrTargetId: string }> = ({ courseOr
           </>
         )}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 
@@ -208,10 +212,7 @@ const SisuEnrolmentsSection: React.FC<{ courseOrTargetId: string; courseName: st
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const [isOpen, setOpen] = useState(false)
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-admin-course-enrolees-title")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-admin-course-enrolees-title")}>
       <div className={spacedRowCss}>
         <p className={proseCss}>{t("credit-registration-admin-course-enrolees-description")}</p>
         <Button variant={BUTTON_SECONDARY} size="medium" onClick={() => setOpen(true)}>
@@ -224,7 +225,7 @@ const SisuEnrolmentsSection: React.FC<{ courseOrTargetId: string; courseName: st
         courseOrTargetId={courseOrTargetId}
         courseName={courseName}
       />
-    </section>
+    </SectionCard>
   )
 }
 

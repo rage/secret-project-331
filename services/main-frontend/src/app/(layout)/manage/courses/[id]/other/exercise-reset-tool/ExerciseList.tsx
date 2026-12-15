@@ -19,6 +19,14 @@ import { Button, Checkbox, QueryResults, Table } from "@/shared-module/component
 
 import type { ResetFormFields } from "./ResetExercises"
 
+const COLUMN_ID = {
+  SELECT: "select",
+  EXERCISE: "exercise",
+  PAGE: "page",
+  PEER_REVIEW: "peerReview",
+  SELF_REVIEW: "selfReview",
+} as const
+
 interface Props {
   courseId: string
   control: Control<ResetFormFields>
@@ -196,8 +204,13 @@ const ExerciseList: React.FC<Props> = ({
                       rowKey={({ exercise }) => exercise.id}
                       columns={[
                         {
+                          id: COLUMN_ID.SELECT,
                           header: t("label-select"),
-                          cell: ({ exercise }) => (
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (
                             <Checkbox
                               name={`selectedExercises.${exercise.id}`}
                               control={control}
@@ -209,24 +222,40 @@ const ExerciseList: React.FC<Props> = ({
                           ),
                         },
                         {
+                          id: COLUMN_ID.EXERCISE,
                           header: t("exercise"),
-                          cell: ({ exercise }) =>
-                            numberedExerciseName(exerciseNumber(exercise.id), exercise.name),
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => numberedExerciseName(exerciseNumber(exercise.id), exercise.name),
                         },
                         {
+                          id: COLUMN_ID.PAGE,
                           header: t("title-page"),
-                          cell: ({ pageId }) =>
-                            `${t("title-page")} ${pageMap.get(pageId)?.order_number}`,
+                          cell: ({
+                            row: {
+                              original: { pageId },
+                            },
+                          }) => `${t("title-page")} ${pageMap.get(pageId)?.order_number}`,
                         },
                         {
+                          id: COLUMN_ID.PEER_REVIEW,
                           header: t("title-peer-review"),
-                          cell: ({ exercise }) =>
-                            exercise.needs_peer_review ? t("label-true") : t("label-false"),
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (exercise.needs_peer_review ? t("label-true") : t("label-false")),
                         },
                         {
+                          id: COLUMN_ID.SELF_REVIEW,
                           header: t("title-self-review"),
-                          cell: ({ exercise }) =>
-                            exercise.needs_self_review ? t("label-true") : t("label-false"),
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (exercise.needs_self_review ? t("label-true") : t("label-false")),
                         },
                       ]}
                     />

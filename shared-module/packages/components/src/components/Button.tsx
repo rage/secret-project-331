@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next"
 import { joinAriaDescribedBy } from "../lib/utils/aria"
 import { omitUndefined } from "../lib/utils/nullability"
 import {
+  type ButtonLinkAppearance,
   type ButtonSize,
   type ButtonVariant,
   contentCss,
@@ -51,6 +52,7 @@ type OwnedButtonDomKeys =
   | "autoFocus"
   | "disabledReason"
   | "isFullWidth"
+  | "appearance"
 
 export type ButtonDomProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, OwnedButtonDomKeys>
 
@@ -61,6 +63,8 @@ export type ButtonProps = PressHandlers & {
   iconPosition?: IconPosition
   isLoading?: boolean
   loadingLabel?: string
+  /** Only for the `link` variant; defaults to `text`. */
+  appearance?: ButtonLinkAppearance
   /** Stretches the button across its container. Ignored by the `link` variant. */
   isFullWidth?: boolean
   disabled?: boolean
@@ -98,6 +102,12 @@ export type ButtonProps = PressHandlers & {
   "data-testid"?: string | undefined
 }
 
+/**
+ * Button on react-aria `useButton`, in the house variants and sizes.
+ *
+ * @example
+ * <Button variant="link" appearance="quiet" onPress={showAll}>Show all 32 checks</Button>
+ */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(props, forwardedRef) {
     const {
@@ -108,6 +118,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       isLoading = false,
       loadingLabel: loadingLabelProp,
       isFullWidth = false,
+      appearance,
       disabled = false,
       disabledReason,
       children,
@@ -170,7 +181,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const { buttonProps, isPressed } = useButton(ariaOptions, ref)
 
-    const rootClassName = cx(resolveButtonRootCss({ size, variant, isFullWidth }), className)
+    const rootClassName = cx(
+      resolveButtonRootCss({
+        size,
+        variant,
+        isFullWidth,
+        linkAppearance: appearance,
+      }),
+      className,
+    )
 
     const disabledReasonProps: React.ButtonHTMLAttributes<HTMLButtonElement> = hasDisabledReason
       ? {

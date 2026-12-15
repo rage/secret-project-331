@@ -4,6 +4,7 @@ import { cx } from "@emotion/css"
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import InlineParts from "@/components/credit-registration/InlineParts"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import type {
@@ -20,23 +21,23 @@ import {
   creditRegistrationCoursesRoute,
   creditRegistrationItemRoute,
 } from "@/shared-module/common/utils/routes"
-import { Disclosure, EmptyState, Link, QueryResult, Table } from "@/shared-module/components"
-
+import type { TableColumnDef } from "@/shared-module/components"
 import {
-  CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
-  PLAIN_DISCLOSURE,
-  QUIET_REFRESH,
-  TABLE_STACK,
-} from "../constants"
+  Disclosure,
+  EmptyState,
+  FilterChip,
+  Link,
+  QueryResult,
+  SectionCard,
+  Table,
+} from "@/shared-module/components"
+
+import { CREDIT_REGISTRATION_NS, PLAIN_DISCLOSURE, QUIET_REFRESH, TABLE_STACK } from "../constants"
 import {
   breakAnywhereCss,
-  headingCss,
   noteCss,
   proseCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCardsCss,
   sectionCss,
   stackedCellCss,
@@ -54,7 +55,6 @@ import {
   RUNNING_LATE_ANCHOR,
 } from "./adminLinks"
 import AttentionRowActions from "./AttentionRowActions"
-import FacetChip from "./FacetChip"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 import { moduleSubtitleParts } from "./moduleSubtitle"
 import RegistrationNoteLines from "./RegistrationNoteLines"
@@ -109,16 +109,15 @@ const AttentionItemsTable: React.FC<{
   return (
     <Table
       labelledBy={labelledBy}
-      density={DENSITY_COMPACT}
       responsive={TABLE_STACK}
       rowKey={(row) => row.credit_registration_id}
       rows={items}
       columns={[
         {
+          id: COLUMN_ID.student,
           header: t("label-student"),
-          grow: 1,
-          minWidth: STUDENT_COLUMN_MIN_WIDTH,
-          cell: (row) => (
+          meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+          cell: ({ row: { original: row } }) => (
             <span className={stackedCellCss}>
               <StudentCell
                 row={row}
@@ -133,31 +132,32 @@ const AttentionItemsTable: React.FC<{
           ),
         },
         {
+          id: COLUMN_ID.course,
           header: t("label-course"),
-          grow: 1,
-          minWidth: "11rem",
-          cell: (row) => <CourseCell item={row} />,
+          meta: { grow: 1, minWidth: "11rem" },
+          cell: ({ row: { original: row } }) => <CourseCell item={row} />,
         },
         {
+          id: COLUMN_ID.status,
           header: t("label-status"),
-          grow: 2,
-          minWidth: "16rem",
-          cell: (row) => <StatusCell item={row} />,
+          meta: { grow: 2, minWidth: "16rem" },
+          cell: ({ row: { original: row } }) => <StatusCell item={row} />,
         },
         {
+          id: COLUMN_ID.creditRegistrationInPhaseSince,
           header: t("label-credit-registration-in-phase-since"),
-          minWidth: "7rem",
-          nowrap: true,
-          cell: (row) => <ZonedTimestamp at={row.phase_started_at} />,
+          meta: { minWidth: "7rem", nowrap: true },
+          cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.phase_started_at} />,
         },
         ...(hasActions
-          ? [
+          ? ([
               {
+                id: COLUMN_ID.actions,
                 header: t("label-actions"),
-                minWidth: "14rem",
-                cell: (row: CreditRegistrationAttentionItem) => <AttentionRowActions item={row} />,
+                meta: { minWidth: "14rem" },
+                cell: ({ row: { original: row } }) => <AttentionRowActions item={row} />,
               },
-            ]
+            ] satisfies TableColumnDef<CreditRegistrationAttentionItem>[])
           : []),
       ]}
     />
@@ -252,19 +252,14 @@ const BlockingProblemsSection: React.FC<{ groups: CreditRegistrationBlockingProb
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-blocking-problems")}
-        </h2>
-      </div>
+    <SectionCard title={t("credit-registration-heading-blocking-problems")} titleId={headingId}>
       {groups.map((group) => (
         <BlockingProblemGroup
           key={`${group.problem.kind}:${group.problem.subject}`}
           group={group}
         />
       ))}
-    </section>
+    </SectionCard>
   )
 }
 
@@ -272,25 +267,20 @@ const PhaseSection: React.FC<{ rows: CreditRegistrationAttentionPhaseRows }> = (
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
-    <section
+    <SectionCard
       id={attentionPhaseAnchorId(rows.phase)}
-      className={sectionCardCss}
-      aria-labelledby={headingId}
+      title={t("credit-registration-admin-phase-with-count", {
+        phase: timelinePhaseLabel(t, rows.phase),
+        count: rows.items.length,
+      })}
+      titleId={headingId}
     >
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-admin-phase-with-count", {
-            phase: timelinePhaseLabel(t, rows.phase),
-            count: rows.items.length,
-          })}
-        </h2>
-      </div>
       {rows.items.length === 0 ? (
         <EmptyState title={t("credit-registration-admin-nothing-needs-a-human")} />
       ) : (
         <AttentionItemsTable items={rows.items} labelledBy={headingId} />
       )}
-    </section>
+    </SectionCard>
   )
 }
 
@@ -302,21 +292,19 @@ const RunningLateSection: React.FC<{
   const headingId = useId()
   const expansion = useOpenedByLink(isOpen)
   return (
-    <section id={RUNNING_LATE_ANCHOR} className={sectionCardCss}>
-      <Disclosure
-        title={<span id={headingId}>{t("credit-registration-heading-running-late")}</span>}
-        summary={<span className={noteCss}>{items.length}</span>}
-        variant={PLAIN_DISCLOSURE}
-        {...expansion}
-      >
-        <div className={sectionCss}>
-          <p className={cx(noteCss, proseCss)}>
-            {t("credit-registration-admin-running-late-note")}
-          </p>
-          <AttentionItemsTable items={items} labelledBy={headingId} />
-        </div>
-      </Disclosure>
-    </section>
+    <SectionCard
+      collapsible
+      id={RUNNING_LATE_ANCHOR}
+      title={t("credit-registration-heading-running-late")}
+      titleId={headingId}
+      meta={items.length}
+      {...expansion}
+    >
+      <div className={sectionCss}>
+        <p className={cx(noteCss, proseCss)}>{t("credit-registration-admin-running-late-note")}</p>
+        <AttentionItemsTable items={items} labelledBy={headingId} />
+      </div>
+    </SectionCard>
   )
 }
 
@@ -328,81 +316,83 @@ const DismissedRecentlySection: React.FC<{
   const headingId = useId()
   const expansion = useOpenedByLink(isOpen)
   return (
-    <section id={DISMISSED_RECENTLY_ANCHOR} className={sectionCardCss}>
-      <Disclosure
-        title={<span id={headingId}>{t("credit-registration-heading-dismissed-recently")}</span>}
-        summary={<span className={noteCss}>{dismissals.length}</span>}
-        variant={PLAIN_DISCLOSURE}
-        {...expansion}
-      >
-        <Table
-          labelledBy={headingId}
-          density={DENSITY_COMPACT}
-          responsive={TABLE_STACK}
-          rowKey={(row) => `${row.credit_registration_id}:${row.dismissed_at}`}
-          rows={dismissals}
-          columns={[
-            {
-              header: t("label-student"),
-              grow: 1,
-              minWidth: STUDENT_COLUMN_MIN_WIDTH,
-              cell: (row) => (
-                <span className={stackedCellCss}>
-                  <StudentCell
-                    row={row}
-                    href={creditRegistrationItemRoute(row.credit_registration_id)}
-                  />
-                  <span className={cx(noteCss, breakAnywhereCss)}>{row.course_name}</span>
+    <SectionCard
+      collapsible
+      id={DISMISSED_RECENTLY_ANCHOR}
+      title={t("credit-registration-heading-dismissed-recently")}
+      titleId={headingId}
+      meta={dismissals.length}
+      {...expansion}
+    >
+      <Table
+        labelledBy={headingId}
+        responsive={TABLE_STACK}
+        rowKey={(row) => `${row.credit_registration_id}:${row.dismissed_at}`}
+        rows={dismissals}
+        columns={[
+          {
+            id: COLUMN_ID.student,
+            header: t("label-student"),
+            meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
+                <StudentCell
+                  row={row}
+                  href={creditRegistrationItemRoute(row.credit_registration_id)}
+                />
+                <span className={cx(noteCss, breakAnywhereCss)}>{row.course_name}</span>
+              </span>
+            ),
+          },
+          {
+            id: COLUMN_ID.dismissedReasons,
+            header: t("credit-registration-admin-column-dismissed-reasons"),
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
+                {row.dismissed_reasons.map((reason) => (
+                  <span key={reason}>{attentionReasonLabel(t, reason)}</span>
+                ))}
+              </span>
+            ),
+          },
+          {
+            id: COLUMN_ID.reason,
+            header: t("label-reason"),
+            meta: { grow: 2, minWidth: "14rem" },
+            cell: ({ row: { original: row } }) => row.reason,
+          },
+          {
+            id: COLUMN_ID.dismissed,
+            header: t("credit-registration-admin-column-dismissed"),
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => (
+              <span className={stackedCellCss}>
+                <span>
+                  {formatUserName({
+                    first_name: row.dismissed_by_first_name,
+                    last_name: row.dismissed_by_last_name,
+                  })}
                 </span>
-              ),
-            },
-            {
-              header: t("credit-registration-admin-column-dismissed-reasons"),
-              minWidth: "10rem",
-              cell: (row) => (
-                <span className={stackedCellCss}>
-                  {row.dismissed_reasons.map((reason) => (
-                    <span key={reason}>{attentionReasonLabel(t, reason)}</span>
-                  ))}
+                <span className={noteCss}>
+                  <ZonedTimestamp at={row.dismissed_at} />
                 </span>
-              ),
-            },
-            {
-              header: t("label-reason"),
-              grow: 2,
-              minWidth: "14rem",
-              cell: (row) => row.reason,
-            },
-            {
-              header: t("credit-registration-admin-column-dismissed"),
-              minWidth: "10rem",
-              cell: (row) => (
-                <span className={stackedCellCss}>
-                  <span>
-                    {formatUserName({
-                      first_name: row.dismissed_by_first_name,
-                      last_name: row.dismissed_by_last_name,
-                    })}
-                  </span>
-                  <span className={noteCss}>
-                    <ZonedTimestamp at={row.dismissed_at} />
-                  </span>
-                </span>
-              ),
-            },
-            {
-              header: t("label-actions"),
-              minWidth: "8rem",
-              cell: (row) => (
-                <Link href={auditForStudentHref(row.user_id)} prefetch={false}>
-                  {t("credit-registration-admin-see-in-audit-log")}
-                </Link>
-              ),
-            },
-          ]}
-        />
-      </Disclosure>
-    </section>
+              </span>
+            ),
+          },
+          {
+            id: COLUMN_ID.actions,
+            header: t("label-actions"),
+            meta: { minWidth: "8rem" },
+            cell: ({ row: { original: row } }) => (
+              <Link href={auditForStudentHref(row.user_id)} prefetch={false}>
+                {t("credit-registration-admin-see-in-audit-log")}
+              </Link>
+            ),
+          },
+        ]}
+      />
+    </SectionCard>
   )
 }
 
@@ -422,11 +412,11 @@ const ReactedFilter: React.FC<{
     return null
   }
   const chip = (reacted: boolean, label: string, count: number) => (
-    <FacetChip
+    <FilterChip
       label={label}
       count={count}
       isSelected={selected === reacted}
-      onToggle={() => onSelect(selected === reacted ? undefined : reacted)}
+      onChange={(isSelected) => onSelect(isSelected ? reacted : undefined)}
     />
   )
   return (
@@ -492,7 +482,7 @@ const AttentionQueueSection: React.FC = () => {
               <BlockingProblemsSection groups={attention.explained_by_problem} />
             )}
             {phases.length === 0 ? (
-              <section className={sectionCardCss}>
+              <SectionCard>
                 <EmptyState
                   title={t(
                     reacted === undefined
@@ -500,7 +490,7 @@ const AttentionQueueSection: React.FC = () => {
                       : "credit-registration-admin-no-rows-match-filter",
                   )}
                 />
-              </section>
+              </SectionCard>
             ) : (
               phases.map((rows) => <PhaseSection key={rows.phase} rows={rows} />)
             )}

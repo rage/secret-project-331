@@ -324,7 +324,7 @@ async fn save_course_module_end_questionnaire_follow_up(
     path: web::Path<(Uuid, Uuid)>,
     payload: web::Json<Vec<(Uuid, String)>>,
 ) -> ControllerResult<web::Json<Vec<CourseModuleEndingQuestionsFollowUp>>> {
-    let (course_id, course_module_id) = path.into_inner();
+    let (course_id, _) = path.into_inner();
     let mut conn = pool.acquire().await?;
     let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
 

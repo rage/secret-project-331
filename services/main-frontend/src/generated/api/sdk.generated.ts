@@ -835,6 +835,8 @@ import type {
   IntrospectOauthTokenResponses,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponses,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponses,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponses,
   ListCreditRegistrationAdminActionsData,
@@ -1398,6 +1400,7 @@ import {
   zGetUserStudentNumbersResponse,
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
+  zListAccountLinkingEmailHistoryResponse,
   zListAccountLinkingEmailsResponse,
   zListCreditRegistrationAdminActionsResponse,
   zListCreditRegistrationIdsForAdminResponse,
@@ -6137,6 +6140,32 @@ export const listAccountLinkingEmails = <ThrowOnError extends boolean = true>(
       ...options,
     },
   )
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailHistory = <ThrowOnError extends boolean = true>(
+  options: Options<ListAccountLinkingEmailHistoryData, ThrowOnError>,
+): RequestResult<ListAccountLinkingEmailHistoryResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    ListAccountLinkingEmailHistoryResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zListAccountLinkingEmailHistoryResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list` - Makes

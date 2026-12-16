@@ -59,7 +59,9 @@ import React, {
 } from "react"
 import {
   type AriaCheckboxProps,
+  mergeProps,
   useCheckbox,
+  useFocusVisible,
   useTable,
   useTableCell,
   useTableColumnHeader,
@@ -297,6 +299,41 @@ export interface TablePagination {
   pageSizeOptions?: readonly number[]
 }
 
+/** A body row to render, with its offsets in px from the top of the first body row. */
+export interface TableVirtualRow {
+  index: number
+  start: number
+  end: number
+}
+
+/** What a `UseTableRowVirtualizer` tells the table body to render. */
+export interface TableRowVirtualizer {
+  /** Ascending by index; the gaps between them become spacer rows. */
+  rows: readonly TableVirtualRow[]
+  /** Height in px of every body row together. */
+  totalSize: number
+  /** Measures a rendered row, which carries its index in `data-index`. */
+  measureRow: (element: HTMLTableRowElement | null) => void
+}
+
+/**
+ * A hook the table body calls to render only the rows near the viewport, for a table too long to
+ * render whole. The caller owns scrolling and row offsets, so this package needs no
+ * virtualization library, and a scroll re-renders only the body. Find in page only sees the
+ * rendered rows.
+ *
+ * `rowKeys` names the row at each index; a measured height belongs to the key, so it follows a row
+ * that moves when rows above it come or go. `keptIndexes` must stay rendered wherever the
+ * viewport is, in any order: the row with keyboard focus, so arrow keys and Ctrl+Home/End reach
+ * rows that were off screen, and a row whose menu or dialog holds focus, which unmounting the row
+ * would close.
+ */
+export type UseTableRowVirtualizer = (
+  rowKeys: readonly Key[],
+  body: React.RefObject<HTMLTableSectionElement | null>,
+  keptIndexes: readonly number[],
+) => TableRowVirtualizer
+
 /**
  * How the table is named for assistive tech: its own caption, visually hidden unless
  * `showCaption`, or the id of a visible heading that already names it, so the name is not read
@@ -372,6 +409,12 @@ export interface TableOptions<Row extends RowData> {
   /** Pages the rows on the client. Without it every row shows. */
   pagination?: TablePagination
   /**
+   * Renders only the rows near the viewport; see `UseTableRowVirtualizer`. Must stay the same
+   * function for the table's lifetime. Ignored while the table has groups, expanded details or no
+   * rows, which then render whole.
+   */
+  useRowVirtualizer?: UseTableRowVirtualizer
+  /**
    * Fills the body with this when there are no rows. Defaults to a translated line, so a
    * forgotten prop still says something; pass `null` for headers alone.
    */
@@ -399,6 +442,9 @@ const STUB_ROW_PREFIX = "__table-stub:"
 const DETAIL_ROW_PREFIX = "__table-detail:"
 const FOOTER_ROW_KEY = "__table-footer"
 const EMPTY_ROW_KEY = "__table-empty"
+const SPACER_ROW_PREFIX = "__table-spacer:"
+// Instant: a smooth scroll is cut short when the virtualizer corrects for a row's measured height.
+const SCROLL_TO_KEPT_ROW: ScrollIntoViewOptions = { block: "nearest", behavior: "instant" }
 
 const CHECKBOX_SIZE = "md" as const
 const CHECKBOX_SHAPE = "checkbox" as const
@@ -418,6 +464,7 @@ const ROW_GROUP = "group" as const
 const ROW_STUB = "stub" as const
 const ROW_FOOTER = "footer" as const
 const ROW_EMPTY = "empty" as const
+const ROW_SPACER = "spacer" as const
 
 type RowKind =
   | typeof ROW_DATA
@@ -805,17 +852,43 @@ function BodyCellView({
   )
 }
 
-function BodyRowView({ node, view }: { node: GridNode; view: TableView }) {
+function BodyRowView({
+  node,
+  view,
+  virtualIndex,
+  measureRow,
+  onFocusWithin,
+  onBlurWithin,
+}: {
+  node: GridNode
+  view: TableView
+  /** Set on a virtualized body's rows; also turns on React Aria's row count and indexes. */
+  virtualIndex?: number
+  measureRow?: (element: HTMLTableRowElement | null) => void
+  /** Focus entered the row's React tree, which includes the menus and dialogs it portals out. */
+  onFocusWithin?: (rowKey: Key) => void
+  onBlurWithin?: () => void
+}) {
   const state = useTableStateContext()
   const ref = useRef<HTMLTableRowElement>(null)
-  const { rowProps } = useTableRow({ node }, state, ref)
+  const { rowProps } = useTableRow({ node, isVirtualized: virtualIndex !== undefined }, state, ref)
+  const setRef = useCallback(
+    (element: HTMLTableRowElement | null) => {
+      ref.current = element
+      measureRow?.(element)
+    },
+    [measureRow],
+  )
   const rowView = view.rows.get(node.key)
   const kind = rowView?.kind ?? ROW_DATA
   const isSelected = kind === ROW_DATA && state.selectionManager.isSelected(node.key)
   const toggleExpanded = rowView?.toggleExpanded
   const isPickable = rowView?.isPickable === true
   const isPressable = toggleExpanded !== undefined || isPickable
-  const ariaRowProps = withoutPointerSelection(rowProps)
+  const ariaRowProps = mergeProps(withoutPointerSelection(rowProps), {
+    onFocus: onFocusWithin && (() => onFocusWithin(node.key)),
+    onBlur: onBlurWithin,
+  })
 
   const handleClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
     const interactive = (event.target as Element).closest(INTERACTIVE_SELECTOR)
@@ -849,12 +922,132 @@ function BodyRowView({ node, view }: { node: GridNode; view: TableView }) {
       data-table-row={kind}
       onClick={isPressable ? handleClick : undefined}
       onKeyDown={handleKeyDown}
-      ref={ref}
+      ref={setRef}
+      data-index={virtualIndex}
     >
       {[...node.childNodes].map((cell) => (
         <BodyCellView key={cell.key} node={cell} rowKind={kind} view={view} />
       ))}
     </tr>
+  )
+}
+
+const spacerCellCss = css`
+  padding: 0;
+  border: 0;
+`
+
+/** Holds the place of virtualized rows that are not rendered. */
+function SpacerRow({ columnCount, height }: { columnCount: number; height: number }) {
+  return (
+    <tr aria-hidden="true" data-table-row={ROW_SPACER}>
+      {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label, react/forbid-dom-props -- an empty, hidden placeholder whose height changes on every scroll */}
+      <td className={spacerCellCss} colSpan={columnCount} style={{ height }} />
+    </tr>
+  )
+}
+
+const MemoizedBodyRowView = React.memo(BodyRowView)
+
+/** The body of a virtualized table: the rows `useRowVirtualizer` asks for, spacers between. */
+function VirtualTableBody({
+  rowGroupProps,
+  rowNodes,
+  view,
+  columnCount,
+  focusedRowKey,
+  useRowVirtualizer,
+}: {
+  rowGroupProps: React.HTMLAttributes<HTMLTableSectionElement>
+  rowNodes: GridNode[]
+  view: TableView
+  columnCount: number
+  /** The row holding the grid's focus, if any. */
+  focusedRowKey: Key | null
+  useRowVirtualizer: UseTableRowVirtualizer
+}) {
+  const bodyRef = useRef<HTMLTableSectionElement>(null)
+  const [heldRowKey, setHeldRowKey] = useState<Key | null>(null)
+  const releaseTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const holdRow = useCallback((rowKey: Key) => {
+    clearTimeout(releaseTimer.current)
+    setHeldRowKey(rowKey)
+  }, [])
+  // Focus moving inside a row's dialog blurs before it focuses again; releasing at once would
+  // unmount an off-screen row, and the dialog with it, in between.
+  const releaseRow = useCallback(() => {
+    releaseTimer.current = setTimeout(() => setHeldRowKey(null))
+  }, [])
+  useEffect(() => () => clearTimeout(releaseTimer.current), [])
+
+  const rowKeys = useMemo(() => rowNodes.map((node) => node.key), [rowNodes])
+  const keptIndexes = useMemo(
+    () =>
+      [focusedRowKey, heldRowKey].flatMap((rowKey) => {
+        const index = rowKey === null ? -1 : rowKeys.indexOf(rowKey)
+        return index === -1 ? [] : [index]
+      }),
+    [rowKeys, focusedRowKey, heldRowKey],
+  )
+  const { rows, totalSize, measureRow } = useRowVirtualizer(rowKeys, bodyRef, keptIndexes)
+  const { isFocusVisible } = useFocusVisible()
+  // React Aria scrolls a newly focused row into view only if it was rendered when focus moved;
+  // a row Ctrl+End brings in from far away mounts later. Keyed by row, not index, and only for
+  // keyboard focus as React Aria does, so a poll moving or removing rows above does not scroll the
+  // reader back.
+  useEffect(() => {
+    if (focusedRowKey === null || !isFocusVisible) {
+      return
+    }
+    ;[...(bodyRef.current?.children ?? [])]
+      .find(
+        (element) =>
+          element instanceof HTMLElement && element.dataset.rowKey === String(focusedRowKey),
+      )
+      ?.scrollIntoView(SCROLL_TO_KEPT_ROW)
+  }, [focusedRowKey, isFocusVisible])
+  const rendered: React.ReactNode[] = []
+  let renderedUpTo = 0
+  for (const row of rows) {
+    const node = rowNodes[row.index]
+    if (node === undefined) {
+      continue
+    }
+    if (row.start > renderedUpTo) {
+      rendered.push(
+        <SpacerRow
+          key={`${SPACER_ROW_PREFIX}${row.index}`}
+          columnCount={columnCount}
+          height={row.start - renderedUpTo}
+        />,
+      )
+    }
+    rendered.push(
+      <MemoizedBodyRowView
+        key={node.key}
+        node={node}
+        view={view}
+        virtualIndex={row.index}
+        measureRow={measureRow}
+        onFocusWithin={holdRow}
+        onBlurWithin={releaseRow}
+      />,
+    )
+    renderedUpTo = Math.max(renderedUpTo, row.end)
+  }
+  if (totalSize > renderedUpTo) {
+    rendered.push(
+      <SpacerRow
+        key={SPACER_ROW_PREFIX}
+        columnCount={columnCount}
+        height={totalSize - renderedUpTo}
+      />,
+    )
+  }
+  return (
+    <tbody {...rowGroupProps} ref={bodyRef}>
+      {rendered}
+    </tbody>
   )
 }
 
@@ -956,6 +1149,7 @@ export function Table<Row extends RowData>({
   globalFilter,
   columnFilters,
   pagination,
+  useRowVirtualizer,
   emptyState,
   overflowCue = true,
   stickyFirstColumn = false,
@@ -1491,9 +1685,23 @@ export function Table<Row extends RowData>({
       setSorting([{ id: String(descriptor.column), desc: descriptor.direction === "descending" }]),
   })
 
+  const bodyNodes = [...state.collection.body.childNodes]
+  const footerNode = bodyNodes.find((node) => node.key === FOOTER_ROW_KEY)
+  const rowNodes = bodyNodes.filter((node) => node.key !== FOOTER_ROW_KEY)
+  const isVirtualized =
+    useRowVirtualizer !== undefined &&
+    rowNodes.length > 0 &&
+    rowNodes.every((node) => rowViews.get(node.key)?.kind === ROW_DATA)
+  // Focus may be on a cell, whose row is what has to stay rendered.
+  const focusedKey = state.selectionManager.isFocused ? state.selectionManager.focusedKey : null
+  const focusedNode = focusedKey === null ? null : state.collection.getItem(focusedKey)
+  const focusedRowKey =
+    (focusedNode?.type === "cell" ? focusedNode.parentKey : focusedNode?.key) ?? null
+
   const { gridProps } = useTable(
     {
       "aria-labelledby": labelledBy ?? captionId,
+      isVirtualized,
       disallowTypeAhead: true,
       escapeKeyBehavior: ESCAPE_KEY_BEHAVIOR_NONE,
     },
@@ -1510,8 +1718,6 @@ export function Table<Row extends RowData>({
     detailInsetColumns: isExpansionControlled ? controlColumnCount : 0,
   }
 
-  const bodyNodes = [...state.collection.body.childNodes]
-  const footerNode = bodyNodes.find((node) => node.key === FOOTER_ROW_KEY)
   const prePaginatedRowCount = table.getPrePaginatedRowModel().rows.length
 
   return (
@@ -1559,13 +1765,22 @@ export function Table<Row extends RowData>({
                 </HeaderRowView>
               ))}
             </thead>
-            <tbody {...rowGroupProps}>
-              {bodyNodes
-                .filter((node) => node.key !== FOOTER_ROW_KEY)
-                .map((node) => (
+            {isVirtualized && useRowVirtualizer !== undefined ? (
+              <VirtualTableBody
+                rowGroupProps={rowGroupProps}
+                rowNodes={rowNodes}
+                view={view}
+                columnCount={totalColumnCount}
+                focusedRowKey={focusedRowKey}
+                useRowVirtualizer={useRowVirtualizer}
+              />
+            ) : (
+              <tbody {...rowGroupProps}>
+                {rowNodes.map((node) => (
                   <BodyRowView key={node.key} node={node} view={view} />
                 ))}
-            </tbody>
+              </tbody>
+            )}
             {footerNode === undefined ? null : (
               <tfoot {...rowGroupProps}>
                 <BodyRowView node={footerNode} view={view} />

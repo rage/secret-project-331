@@ -9122,6 +9122,38 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every\nlinking email ever sent to an address or about a student number, newest first.\n\nA POST so the address stays out of URLs and access logs.",
+        "operationId": "listAccountLinkingEmailHistory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkingEmailHistoryPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The matching linking emails, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkingEmailToAddress"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -27978,6 +28010,7 @@
           "next_attempt_at",
           "reasons",
           "standing",
+          "has_linked_number_and_enrolment",
           "is_enrolment_list_empty",
           "needs_admin_attention",
           "hand_actions",
@@ -28065,6 +28098,10 @@
           "hand_actions": {
             "$ref": "#/components/schemas/HandActionAvailability",
             "description": "What the bulk hand transition would allow on this row."
+          },
+          "has_linked_number_and_enrolment": {
+            "type": "boolean",
+            "description": "The account holds a verified student number and the row has picked a usable enrolment."
           },
           "is_enrolment_list_empty": {
             "type": "boolean"
@@ -34242,6 +34279,18 @@
         "description": "Something a listed person shares with the student's account, strongest first.",
         "enum": ["email", "email_username", "last_name", "first_name"]
       },
+      "LinkingEmailHistoryPayload": {
+        "type": "object",
+        "description": "Whose linking email history is asked for: mails to `address`, mails about `student_number`, or\nboth together. At least one is required.",
+        "properties": {
+          "address": {
+            "type": ["string", "null"]
+          },
+          "student_number": {
+            "type": ["string", "null"]
+          }
+        }
+      },
       "LinkingEmailLinkState": {
         "type": "string",
         "description": "Whether the link in a linking mail can still be opened, and if not, whether a new mail can\nreplace it.",
@@ -34251,6 +34300,11 @@
         "type": "string",
         "description": "Which linking emails a [`get_page`] lists, by what became of their link and their send.",
         "enum": ["unused", "used", "expired", "not_sent"]
+      },
+      "LinkingEmailOutcome": {
+        "type": "string",
+        "description": "What became of one linking email, the most telling fact first.",
+        "enum": ["link_used", "replaced", "expired", "usable"]
       },
       "LinkingEmailStatus": {
         "type": "object",
@@ -34269,6 +34323,52 @@
           "sent_at": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "LinkingEmailToAddress": {
+        "type": "object",
+        "description": "One linking email from an address or student number's history, as the admin dialogs list it.",
+        "required": ["id", "course_name", "emailed_to", "claimed_at", "outcome"],
+        "properties": {
+          "claimed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the right to mail was claimed."
+          },
+          "course_name": {
+            "type": "string",
+            "description": "The course's name, or \"mooc.fi: \" and the target's name."
+          },
+          "emailed_to": {
+            "type": "string",
+            "description": "In full: admins read it to see where the mail went."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "link_expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "link_used_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LinkingEmailOutcome"
+          },
+          "send_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailSendStatusReport",
+                "description": "`None` while the mail has no delivery yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

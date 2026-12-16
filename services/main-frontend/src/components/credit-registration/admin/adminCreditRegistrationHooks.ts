@@ -234,6 +234,8 @@ export const useCreditRegistrationAttentionItems = (
   useQuery({
     ...getCreditRegistrationAttentionItemsOptions({ query }),
     ...polled(ATTENTION_REFETCH_INTERVAL_MS),
+    // A filter change keeps the old rows up until the new ones arrive, instead of blanking the tab.
+    placeholderData: keepPreviousData,
   })
 
 /**

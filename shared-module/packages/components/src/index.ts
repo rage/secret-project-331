@@ -192,8 +192,11 @@ export type {
   TableProps,
   TableResponsive,
   TableRowGroup,
+  TableRowVirtualizer,
   TableSelection,
   TableSortingState,
+  TableVirtualRow,
+  UseTableRowVirtualizer,
 } from "./components/Table"
 export type ButtonRef = HTMLButtonElement
 export type LinkRef = HTMLAnchorElement

@@ -83,6 +83,8 @@ pub struct CreditRegistrationAttentionItem {
     /// The student's latest "I have enrolled" press.
     pub pressed_at: Option<DateTime<Utc>>,
     pub enrolment_route: Option<CreditRegistrationEnrolmentRoute>,
+    /// The account holds a verified student number and the row has picked a usable enrolment.
+    pub has_linked_number_and_enrolment: bool,
     /// When the code's latest enrolment list fetch that could send a linking email started.
     pub last_mailing_fetch_started_at: Option<DateTime<Utc>>,
     pub is_enrolment_list_empty: bool,
@@ -724,6 +726,7 @@ pub(super) fn to_attention_item(
         reasons: row.reasons,
         pressed_at: row.pressed_at,
         enrolment_route: row.enrolment_route,
+        has_linked_number_and_enrolment: row.has_verified_student_number && row.enrolment_resolved,
         last_mailing_fetch_started_at: row.last_mailing_fetch_started_at,
         is_enrolment_list_empty: row.is_enrolment_list_empty,
         needs_admin_attention: row.needs_admin_attention,

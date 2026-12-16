@@ -85,6 +85,7 @@ use secrecy::ExposeSecret;
     enrolment_checks::get_credit_registration_enrolment_checks,
     account_linking::get_account_linking_stats,
     account_linking::list_account_linking_emails,
+    account_linking::list_account_linking_email_history,
     account_linking::admin_resend_account_linking_email,
     account_linking::admin_resolve_student_number_for_linking,
     account_linking::admin_manually_link_student_number,

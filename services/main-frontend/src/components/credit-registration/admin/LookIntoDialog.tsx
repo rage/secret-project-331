@@ -61,6 +61,7 @@ import { AUDIT_ACTION } from "./auditActions"
 import EmailRecipientsTable from "./EmailRecipientsTable"
 import EnrollmentListPicker from "./EnrollmentListPicker"
 import { candidateFullName, candidateName } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
 import {
   blockerLabel,
   confidenceLabel,
@@ -100,6 +101,10 @@ const introCss = css`
   display: grid;
   gap: var(--space-5);
   padding-bottom: var(--space-5);
+`
+
+const dialogWidthCss = css`
+  --dialog-width-cap: 1440px;
 `
 
 const howToItemCss = css`
@@ -273,7 +278,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     flow.checkedNumber === null ? null : { student_number: flow.checkedNumber, is_typed: true },
   )
   const searchQuery = useLookIntoAccountSearch(registrationId, flow.searchedQuery)
-  const accounts = (searchQuery.data ?? []).filter((result) => isPickableAccount(result))
+  const accounts = (searchQuery.data?.results ?? []).filter((result) => isPickableAccount(result))
   const pickedAccount =
     flow.accountPick !== null && flow.accountPick !== NONE_PICK
       ? accounts.find((result) => result.account.user_id === flow.accountPick)
@@ -423,6 +428,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
             variant={BUTTON_SECONDARY}
             size="medium"
             className={fieldActionCss}
+            isLoading={typedLookupQuery.isFetching}
             onPress={() => void checkTypedNumber()}
           >
             {t("credit-registration-look-into-check-in-sisu")}
@@ -434,9 +440,6 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
           />
         </span>
       </div>
-      {typedLookupQuery.isFetching && (
-        <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
-      )}
       {typedLookupQuery.isError && (
         <ErrorNotice error={typedLookupQuery.error} density={DENSITY_COMPACT} />
       )}
@@ -554,7 +557,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   )
 
   const resultsTitle = t("credit-registration-look-into-accounts-for", {
-    query: flow.searchedQuery,
+    query: searchQuery.data?.query ?? flow.searchedQuery,
   })
   const checkAccountStep = (
     <>
@@ -579,6 +582,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
               variant={BUTTON_SECONDARY}
               size="medium"
               className={fieldActionCss}
+              isLoading={searchQuery.isFetching}
             >
               {t("credit-registration-look-into-search")}
             </Button>
@@ -604,9 +608,6 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
               : undefined
           }
         >
-          {searchQuery.isFetching && !searchQuery.data && (
-            <p className={noteCss}>{t("credit-registration-look-into-searching")}</p>
-          )}
           {searchQuery.isError && (
             <ErrorNotice error={searchQuery.error} density={DENSITY_COMPACT} />
           )}
@@ -775,9 +776,21 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   const previewEmails =
     previewQuery.data && !previewQuery.data.refusal ? previewQuery.data.emails : null
+  const linkingAddresses = [
+    ...new Set(
+      (previewEmails ?? [])
+        .filter((email) => email.kind === "linking_email")
+        .map((email) => email.to),
+    ),
+  ]
   const recipients = (note?: React.ReactNode) =>
     previewEmails ? (
-      <EmailRecipientsTable emails={previewEmails} note={note} />
+      <>
+        <EmailRecipientsTable emails={previewEmails} note={note} />
+        {linkingAddresses.map((address) => (
+          <LinkingEmailHistoryTable key={address} of={{ address }} />
+        ))}
+      </>
     ) : previewQuery.isFetching ? (
       <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
     ) : previewQuery.isError ? (
@@ -805,9 +818,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         )
       case "wrong_course":
         return (
-          <div className={lookIntoProseCss}>
-            <WrongCourseField control={control} />
-            <VerdictMessageFields control={control} />
+          <div className={lookIntoStepCss}>
+            <div className={lookIntoProseCss}>
+              <WrongCourseField control={control} />
+              <VerdictMessageFields control={control} />
+            </div>
             {recipients()}
           </div>
         )
@@ -892,6 +907,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
           {
             label: t("credit-registration-look-into-back"),
             variant: BUTTON_SECONDARY,
+            disabled: mutation.isPending,
             onPress: goBack,
           },
           primary,
@@ -923,6 +939,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       onClose={close}
       size="wide"
       placement="top"
+      className={dialogWidthCss}
       title={t("credit-registration-look-into-title", { name: studentName || item.email })}
       footerStart={
         <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>

@@ -397,6 +397,7 @@ import {
   hideCourseFromMyCourses,
   introspectOauthToken,
   joinCourseWithJoinCode,
+  listAccountLinkingEmailHistory,
   listAccountLinkingEmails,
   listCreditRegistrationAdminActions,
   listCreditRegistrationIdsForAdmin,
@@ -1224,6 +1225,8 @@ import type {
   IntrospectOauthTokenData,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponse,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponse,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponse,
   ListCreditRegistrationAdminActionsData,
@@ -7787,6 +7790,34 @@ export const listAccountLinkingEmailsInfiniteOptions = (
     },
   )
   return opts as Omit<typeof opts, "initialData">
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailHistoryMutation = (
+  options?: Partial<Options<ListAccountLinkingEmailHistoryData>>,
+): UseMutationOptions<
+  ListAccountLinkingEmailHistoryResponse,
+  DefaultError,
+  Options<ListAccountLinkingEmailHistoryData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ListAccountLinkingEmailHistoryResponse,
+    DefaultError,
+    Options<ListAccountLinkingEmailHistoryData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await listAccountLinkingEmailHistory({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
 }
 
 /**

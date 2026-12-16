@@ -24,6 +24,7 @@ import AdminManualLinkDialog from "./AdminManualLinkDialog"
 import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import type { ActionResult } from "./AdminTransitionBlock"
 import { CHECK_NOW_COPY, TransitionAction } from "./AdminTransitionBlock"
+import { useAttentionRowResult } from "./attentionRowResults"
 import { AUDIT_ACTION } from "./auditActions"
 import EnrollmentVerdictDialog from "./EnrollmentVerdictDialog"
 import { VERDICT_KIND } from "./enrollmentVerdicts"
@@ -31,6 +32,7 @@ import { useFetchEnrolmentListNow } from "./FetchEnrolmentListNowButton"
 import type { HandActionOffer, RemedyOffer } from "./handActionOffers"
 import { CHECK_NOW_OFFER, handActionOffers, renderableRemedies, RESUBMIT } from "./handActionOffers"
 import LookIntoDialog from "./LookIntoDialog"
+import { lookIntoPlacement } from "./lookIntoPlacement"
 import {
   GUESS_FROM_ENROLMENT_LIST,
   useStudentNumberStuckActions,
@@ -64,16 +66,17 @@ type RowAction = {
   isDestructive?: boolean
 } & (
   | { href: string }
-  | { onRun: () => void }
+  | { onRun: () => void; isPending?: boolean }
   | { dialog: (openState: DialogOpenState) => React.ReactNode }
 )
 
 /**
  * A Needs attention row's actions: its best remedy as a button, the others and Add a note in a
- * More menu, and Dismiss last. A stuck presser gets the linking actions; every other row its
- * remedies, and Cancel once Sisu has stopped accepting retries. A row stuck on a student number or
- * standing on an "I have enrolled" press leads with "Look into this" instead, and keeps the rest
- * in More for an admin who already knows the answer.
+ * More menu, and Dismiss last. A row stuck on a student number gets the linking actions; every
+ * other row its remedies, and Cancel once Sisu has stopped accepting retries. The lead button
+ * depends only on the row's reasons: a row stuck on a student number leads with "Look into this",
+ * and keeps the rest in More for an admin who already knows the answer. A pressed row keeps the
+ * verdicts in More, and "Look into this" there too where it can help; see `lookIntoPlacement`.
  */
 const AttentionRowActions: React.FC<{
   item: CreditRegistrationAttentionItem
@@ -82,7 +85,7 @@ const AttentionRowActions: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const stuckActions = useStudentNumberStuckActions()
-  const [lastResult, setLastResult] = useState<ActionResult | null>(null)
+  const [lastResult, setLastResult] = useAttentionRowResult(item.credit_registration_id)
   // A verdict or a look-into outcome takes the row off the list, and the message beside it with it.
   const reportLeavingResult = (result: ActionResult) => {
     if (result.isApplied) {
@@ -109,7 +112,7 @@ const AttentionRowActions: React.FC<{
   const isRunningLate = item.standing === "running_late"
   const isStudentNumberStuck = item.reasons.includes("student_number_stuck")
   const hasPress = Boolean(item.pressed_at)
-  const hasLookInto = isStudentNumberStuck || hasPress
+  const lookInto = lookIntoPlacement(item)
   const studentName = formatUserName(item)
   const dialogOpenState = (key: string): DialogOpenState => ({
     isOpen: openDialog === key,
@@ -237,7 +240,7 @@ const AttentionRowActions: React.FC<{
       ? [
           ...stuckActions
             // "Look into this" starts from the same guess, with more around it.
-            .filter((action) => !hasLookInto || action.key !== GUESS_FROM_ENROLMENT_LIST)
+            .filter((action) => action.key !== GUESS_FROM_ENROLMENT_LIST)
             .map((action): RowAction => ({
               ...action,
               dialog: (openState) =>
@@ -265,6 +268,7 @@ const AttentionRowActions: React.FC<{
                 key: FETCH_NOW,
                 label: t("credit-registration-look-into-fetch-enrollment-list-now"),
                 onRun: () => void fetchNow.run(),
+                isPending: fetchNow.isPending,
               }
             : null,
         ]
@@ -326,33 +330,34 @@ const AttentionRowActions: React.FC<{
     const at = others.findIndex((action) => action.key === EMAIL_STUDENT) + 1
     return at === 0 ? [...others, ...verdicts] : others.toSpliced(at, 0, ...verdicts)
   }
-  const rowActions: RowAction[] = hasLookInto
-    ? [
-        {
-          key: LOOK_INTO,
-          label: t("credit-registration-look-into-this"),
-          dialog: (openState) =>
-            openState.isOpen && (
-              <LookIntoDialog
-                item={item}
-                isOpen={openState.isOpen}
-                onClose={openState.onClose}
-                onDone={(message) => reportLeavingResult({ isApplied: true, message })}
-              />
-            ),
-        },
-        ...withVerdictActions(actions),
-      ]
-    : actions
+  const lookIntoAction: RowAction = {
+    key: LOOK_INTO,
+    label: t("credit-registration-look-into-this"),
+    dialog: (openState) =>
+      openState.isOpen && (
+        <LookIntoDialog
+          item={item}
+          isOpen={openState.isOpen}
+          onClose={openState.onClose}
+          onDone={(message) => reportLeavingResult({ isApplied: true, message })}
+        />
+      ),
+  }
+  const main = lookInto === "lead" ? lookIntoAction : actions[0]
+  const rest = [
+    ...(lookInto === "menu" ? [lookIntoAction] : []),
+    ...withVerdictActions(actions).filter((action) => action !== main),
+  ]
+  const rowActions = main ? [main, ...rest] : rest
 
   const run = (action: RowAction) =>
     "onRun" in action ? action.onRun : () => setOpenDialog(action.key)
-  const [main, ...rest] = rowActions
   const menuItems = [
     ...rest.map((action): MenuItemDescriptor => ({
       key: action.key,
       label: action.label,
       ...("href" in action ? { href: action.href } : { onAction: run(action) }),
+      ...("isPending" in action && action.isPending ? { isDisabled: true } : {}),
       ...(action.isDestructive ? { tone: DESTRUCTIVE } : {}),
     })),
     // Never the row's button: these are beside the remedies, not one of them.
@@ -377,7 +382,12 @@ const AttentionRowActions: React.FC<{
               {main.label}
             </Link>
           ) : (
-            <Button variant={BUTTON_SECONDARY} size="medium" onClick={run(main)}>
+            <Button
+              variant={BUTTON_SECONDARY}
+              size="medium"
+              isLoading={"isPending" in main && main.isPending}
+              onClick={run(main)}
+            >
               {main.label}
             </Button>
           ))}

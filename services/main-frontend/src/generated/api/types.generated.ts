@@ -4269,6 +4269,10 @@ export type CreditRegistrationAttentionItem = {
    * What the bulk hand transition would allow on this row.
    */
   hand_actions: HandActionAvailability
+  /**
+   * The account holds a verified student number and the row has picked a usable enrolment.
+   */
+  has_linked_number_and_enrolment: boolean
   is_enrolment_list_empty: boolean
   /**
    * When the code's latest enrolment list fetch that could send a linking email started.
@@ -6952,6 +6956,15 @@ export type LinkedPagePair = {
 export type LinkingCandidateSimilarity = "email" | "email_username" | "last_name" | "first_name"
 
 /**
+ * Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+ * both together. At least one is required.
+ */
+export type LinkingEmailHistoryPayload = {
+  address?: string | null
+  student_number?: string | null
+}
+
+/**
  * Whether the link in a linking mail can still be opened, and if not, whether a new mail can
  * replace it.
  */
@@ -6963,6 +6976,11 @@ export type LinkingEmailLinkState = "usable" | "expired_can_resend" | "expired_n
 export type LinkingEmailListStatus = "unused" | "used" | "expired" | "not_sent"
 
 /**
+ * What became of one linking email, the most telling fact first.
+ */
+export type LinkingEmailOutcome = "link_used" | "replaced" | "expired" | "usable"
+
+/**
  * What we can honestly say about the linking mail: our send status, never a delivery.
  */
 export type LinkingEmailStatus = {
@@ -6970,6 +6988,29 @@ export type LinkingEmailStatus = {
   emailed_to_masked: string
   link_state: LinkingEmailLinkState
   sent_at?: string | null
+}
+
+/**
+ * One linking email from an address or student number's history, as the admin dialogs list it.
+ */
+export type LinkingEmailToAddress = {
+  /**
+   * When the right to mail was claimed.
+   */
+  claimed_at: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
+  course_name: string
+  /**
+   * In full: admins read it to see where the mail went.
+   */
+  emailed_to: string
+  id: string
+  link_expires_at?: string | null
+  link_used_at?: string | null
+  outcome: LinkingEmailOutcome
+  send_status?: EmailSendStatusReport | null
 }
 
 /**
@@ -16498,6 +16539,23 @@ export type ListAccountLinkingEmailsResponses = {
 
 export type ListAccountLinkingEmailsResponse =
   ListAccountLinkingEmailsResponses[keyof ListAccountLinkingEmailsResponses]
+
+export type ListAccountLinkingEmailHistoryData = {
+  body: LinkingEmailHistoryPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history"
+}
+
+export type ListAccountLinkingEmailHistoryResponses = {
+  /**
+   * The matching linking emails, newest first
+   */
+  200: Array<LinkingEmailToAddress>
+}
+
+export type ListAccountLinkingEmailHistoryResponse =
+  ListAccountLinkingEmailHistoryResponses[keyof ListAccountLinkingEmailHistoryResponses]
 
 export type AdminRequestEnrolmentListFetchData = {
   body: AdminRequestEnrolmentListFetchPayload

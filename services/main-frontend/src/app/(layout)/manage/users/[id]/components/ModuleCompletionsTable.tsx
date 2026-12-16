@@ -5,7 +5,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import AbsentValue from "@/components/credit-registration/AbsentValue"
-import { DENSITY_COMPACT, TIME_DATE, TONE } from "@/components/credit-registration/constants"
+import { TIME_DATE, TONE } from "@/components/credit-registration/constants"
 import CreditRegistrationStatusCell from "@/components/credit-registration/CreditRegistrationStatusCell"
 import { emptyStateCss, rowCss } from "@/components/credit-registration/styles"
 import type {
@@ -13,10 +13,18 @@ import type {
   CourseEnrollmentInfo,
   CourseModuleCompletion,
 } from "@/generated/api/types.generated"
-import { Badge, RelativeTime, Table, type TableColumn } from "@/shared-module/components"
+import { Badge, RelativeTime, Table, type TableColumnDef } from "@/shared-module/components"
 
 import { computeModuleTimings, type ModuleTiming } from "../lib/durations"
 import Duration from "./Duration"
+
+const COLUMN_ID = {
+  MODULE: "module",
+  COMPLETED: "completed",
+  SINCE_ENROLLED: "sinceEnrolled",
+  RESULT: "result",
+  REGISTRATION: "registration",
+} as const
 
 export interface ModuleCompletionsTableProps {
   enrollment: CourseEnrollmentInfo
@@ -74,28 +82,32 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
     return courseModule?.name ?? t("default-module")
   }
 
-  const columns: TableColumn<ModuleTiming<CourseModuleCompletion>>[] = [
+  const columns: TableColumnDef<ModuleTiming<CourseModuleCompletion>>[] = [
     {
+      id: COLUMN_ID.MODULE,
       header: t("label-module"),
-      grow: true,
-      cell: (row) => moduleName(row.completion.course_module_id),
+      cell: ({ row }) => moduleName(row.original.completion.course_module_id),
+      meta: { grow: true },
     },
     {
+      id: COLUMN_ID.COMPLETED,
       header: t("label-completed"),
-      nowrap: true,
-      cell: (row) => <RelativeTime at={row.completedAt.toISOString()} absoluteTime={TIME_DATE} />,
+      cell: ({ row }) => (
+        <RelativeTime at={row.original.completedAt.toISOString()} absoluteTime={TIME_DATE} />
+      ),
+      meta: { nowrap: true },
     },
     {
+      id: COLUMN_ID.SINCE_ENROLLED,
       header: t("label-since-enrolled"),
-      nowrap: true,
-      cell: (row) => (
+      cell: ({ row }) => (
         <span className={stackedDurationCss}>
-          <Duration seconds={row.sinceEnrollmentSeconds} />
-          {row.gapSeconds !== null && (
+          <Duration seconds={row.original.sinceEnrollmentSeconds} />
+          {row.original.gapSeconds !== null && (
             <span className={secondaryDurationCss}>
               {t("label-gap-since-previous")}
-              <Duration seconds={row.gapSeconds} />
-              {row.gapSeconds < SUSPICIOUSLY_FAST_GAP_SECONDS && (
+              <Duration seconds={row.original.gapSeconds} />
+              {row.original.gapSeconds < SUSPICIOUSLY_FAST_GAP_SECONDS && (
                 <span className={suspiciouslyFastCss}>
                   {t("badge-completed-under-minutes", {
                     minutes: SUSPICIOUSLY_FAST_GAP_SECONDS / 60,
@@ -106,26 +118,28 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
           )}
         </span>
       ),
+      meta: { nowrap: true },
     },
     {
+      id: COLUMN_ID.RESULT,
       header: t("label-result"),
-      cell: (row) => (
+      cell: ({ row }) => (
         <span className={rowCss}>
-          {row.completion.passed ? (
+          {row.original.completion.passed ? (
             <Badge tone={TONE.SUCCESS}>
-              {row.completion.grade !== null && row.completion.grade !== undefined
-                ? t("passed-with-grade", { grade: row.completion.grade })
+              {row.original.completion.grade !== null && row.original.completion.grade !== undefined
+                ? t("passed-with-grade", { grade: row.original.completion.grade })
                 : t("label-passed")}
             </Badge>
           ) : (
             <Badge tone={TONE.NEUTRAL}>{t("label-not-passed")}</Badge>
           )}
-          {row.completion.needs_to_be_reviewed ? (
+          {row.original.completion.needs_to_be_reviewed ? (
             <Badge tone={TONE.WARNING} title={t("hidden-from-student-explanation")}>
               {t("badge-hidden-from-student")}
             </Badge>
           ) : null}
-          {row.completion.completion_granter_user_id ? (
+          {row.original.completion.completion_granter_user_id ? (
             <Badge tone={TONE.INFO}>{t("badge-manual-completion")}</Badge>
           ) : null}
         </span>
@@ -135,23 +149,23 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
 
   if (registrationByModuleId) {
     columns.push({
+      id: COLUMN_ID.REGISTRATION,
       header: t("credit-registration-column-registration"),
-      grow: true,
-      cell: (row) => {
-        const registration = registrationByModuleId.get(row.completion.course_module_id)
+      cell: ({ row }) => {
+        const registration = registrationByModuleId.get(row.original.completion.course_module_id)
         return registration ? (
           <CreditRegistrationStatusCell registration={registration} />
         ) : (
           <AbsentValue />
         )
       },
+      meta: { grow: true },
     })
   }
 
   return (
     <Table
       caption={t("heading-module-completions")}
-      density={DENSITY_COMPACT}
       rowKey={(row) => row.completion.id}
       rows={timings}
       columns={columns}

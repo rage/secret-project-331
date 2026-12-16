@@ -35,7 +35,7 @@ import {
   TONE,
 } from "@/shared-module/components"
 
-import { ADMIN_MODE, ALIGN_END, DENSITY_COMPACT, SEARCH_DEBOUNCE_MS } from "./constants"
+import { ADMIN_MODE, ALIGN_END, SEARCH_DEBOUNCE_MS } from "./constants"
 import type { LanguageVersionToolMode } from "./LanguageVersionTool"
 import {
   bulletsCss,
@@ -47,6 +47,11 @@ import {
   useBlockedReasonText,
   useListFormatter,
 } from "./shared"
+
+const COLUMN_ID = {
+  WHAT: "what",
+  STUDENTS: "students",
+} as const
 
 const CANDIDATE_REASON_KEY = {
   copied_from_this_course: "language-versions-candidate-copied-from-this-course",
@@ -85,19 +90,20 @@ export const MovedDataTable: React.FC<{ movedData: StudentDataCount[] }> = ({ mo
   return (
     <Table
       caption={t("language-versions-moved-caption")}
-      density={DENSITY_COMPACT}
       rows={movedData}
       rowKey={(row) => row.kind}
       columns={[
         {
+          id: COLUMN_ID.WHAT,
           header: t("language-versions-moved-what"),
-          cell: (row) => t(MOVED_DATA_KEY[row.kind]),
-          grow: true,
+          cell: ({ row }) => t(MOVED_DATA_KEY[row.original.kind]),
+          meta: { grow: true },
         },
         {
+          id: COLUMN_ID.STUDENTS,
           header: t("language-versions-column-students"),
-          cell: (row) => row.count,
-          align: ALIGN_END,
+          cell: ({ row }) => row.original.count,
+          meta: { align: ALIGN_END },
         },
       ]}
     />

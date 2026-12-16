@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO sisu_tracked_realisations (course_code, realisation_id)\nVALUES ($1, $2) ON CONFLICT (course_code, realisation_id, deleted_at) DO\nUPDATE\nSET last_seen_at = now()\nRETURNING (xmax = 0) AS \"inserted!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "inserted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Varchar",
+        "Varchar"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3388c0e356ee1d758296a16c6769a18c356783a121fbcf25f4484781d1c6a6c5"
+}

@@ -42,6 +42,7 @@ import {
 
 import AiPolicyFields from "./AiPolicyFields"
 import ChapterOpeningFields from "./ChapterOpeningFields"
+import ExerciseNumberingFields from "./ExerciseNumberingFields"
 
 const FieldContainer = styled.div`
   margin-bottom: 1rem;
@@ -97,6 +98,7 @@ const buildFormValues = (
   set_course_closed_at: Boolean(course.closed_at),
   ai_policy: course.ai_policy,
   course_material_ai_instructions: course.course_material_ai_instructions ?? null,
+  exercise_numbering: course.exercise_numbering,
   ...lists,
 })
 
@@ -191,6 +193,7 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
           closed_additional_message: data.closed_additional_message || null,
           closed_course_successor_id: data.closed_course_successor_id || null,
           ai_policy: data.ai_policy,
+          exercise_numbering: data.exercise_numbering,
           ...omitUndefined({
             course_material_ai_instructions: data.course_material_ai_instructions,
           }),
@@ -302,6 +305,7 @@ const EditCourseForm: React.FC<React.PropsWithChildren<EditCourseFormProps>> = (
             />
           </FieldContainer>
           <ChapterOpeningFields />
+          <ExerciseNumberingFields savedNumbering={course.exercise_numbering} />
           <FieldContainer>
             <NumberField
               minValue={0}

@@ -155,6 +155,7 @@ const ModuleStatus: React.FC<CreditRegistrationStatusProps & { courseModuleId: s
             statusBeforeRegistration={statusBeforeRegistration}
             courses={[{ ...course, registration, enrolmentRoute: enrolmentRoute ?? null }]}
             registration={registration}
+            notices={data?.notices ?? []}
             enrolmentRoute={enrolmentRoute ?? null}
             verifiedNumber={verifiedNumber ?? null}
             checkedAt={checkedAtOf(query.dataUpdatedAt)}
@@ -214,6 +215,7 @@ const MoocfiStatus: React.FC<CreditRegistrationStatusProps & { moocfiCompletionI
               ...courses.slice(1).map((course) => withStatus(course)),
             ]}
             registration={data.registration ?? null}
+            notices={data.notices}
             enrolmentRoute={data.enrolment_route}
             verifiedNumber={verifiedNumber ?? null}
             checkedAt={checkedAtOf(query.dataUpdatedAt)}

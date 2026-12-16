@@ -8,6 +8,7 @@ use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionFilters,
     CreditRegistrationAdminActionListRow, CreditRegistrationAdminActionTarget,
 };
+use headless_lms_models::credit_registration_verdicts;
 use headless_lms_models::credit_registrations::CreditRegistrationState;
 use utoipa::ToSchema;
 
@@ -205,6 +206,59 @@ pub async fn get_credit_registration_earlier_reasons(
     token.authorized_ok(web::Json(reasons))
 }
 
+/// Which free text written before to offer again.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum EarlierEntrySource {
+    /// Messages to students written with an enrollment verdict.
+    VerdictMessages,
+    /// Courses named in wrong-course verdicts.
+    WrongCourses,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct EarlierEntriesQuery {
+    source: EarlierEntrySource,
+}
+
+/**
+GET `/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries` - Free text written before
+in a verdict, to pick from instead of typing the same one again.
+
+Distinct after trimming, most recently used first, at most 20. Audit reasons and notes come from
+`/audit/earlier-reasons` instead.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    get,
+    path = "/audit/earlier-entries",
+    operation_id = "getCreditRegistrationEarlierEntries",
+    tag = "credit-registration-admin",
+    params(("source" = EarlierEntrySource, Query, description = "Which entries to list")),
+    responses(
+        (status = 200, description = "Earlier entries, most recently used first", body = Vec<String>)
+    )
+)]
+pub async fn get_credit_registration_earlier_entries(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    query: web::Query<EarlierEntriesQuery>,
+) -> ControllerResult<web::Json<Vec<String>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+    let entries = match query.source {
+        EarlierEntrySource::VerdictMessages => {
+            credit_registration_verdicts::get_earlier_messages(&mut conn, EARLIER_REASON_LIMIT)
+                .await?
+        }
+        EarlierEntrySource::WrongCourses => {
+            credit_registration_verdicts::get_earlier_wrong_courses(&mut conn, EARLIER_REASON_LIMIT)
+                .await?
+        }
+    };
+    token.authorized_ok(web::Json(entries))
+}
+
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route(
         "/audit",
@@ -213,5 +267,9 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     .route(
         "/audit/earlier-reasons",
         web::get().to(get_credit_registration_earlier_reasons),
+    )
+    .route(
+        "/audit/earlier-entries",
+        web::get().to(get_credit_registration_earlier_entries),
     );
 }

@@ -4,17 +4,17 @@ import { cx } from "@emotion/css"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
 import { adminMaterializeCreditRegistrations } from "@/generated/api/sdk.generated"
 import type { CreditRegistrationReconciliation } from "@/generated/api/types.generated"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
-import { Badge, Disclosure, Table } from "@/shared-module/components"
+import { Badge, Disclosure, SectionCard, Table } from "@/shared-module/components"
 
 import {
   BADGE_COMPACT,
   BUTTON_SECONDARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   PLAIN_DISCLOSURE,
   TONE,
 } from "../constants"
@@ -22,12 +22,9 @@ import {
   breakAnywhereCss,
   codeValueCss,
   dividedListCss,
-  headingCss,
   noteCss,
   proseCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   spacedRowCss,
   stackedCellCss,
   subsectionCss,
@@ -130,20 +127,20 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
       body: (
         <Table
           caption={t("credit-registration-heading-never-entered")}
-          density={DENSITY_COMPACT}
           rowKey={(row) => row.course_module_completion_id ?? row.external_completion_id ?? ""}
           rows={reconciliation.never_entered}
           columns={[
             {
+              id: COLUMN_ID.student,
               header: t("label-student"),
-              grow: true,
-              minWidth: STUDENT_COLUMN_MIN_WIDTH,
-              cell: (row) => <StudentCell row={row} />,
+              meta: { grow: true, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+              cell: ({ row: { original: row } }) => <StudentCell row={row} />,
             },
             {
+              id: COLUMN_ID.course,
               header: t("label-course"),
-              minWidth: "11rem",
-              cell: (row) => (
+              meta: { minWidth: "11rem" },
+              cell: ({ row: { original: row } }) => (
                 <span className={stackedCellCss}>
                   <span className={breakAnywhereCss}>{row.course_name}</span>
                   <span className={noteCss}>{row.course_module_name}</span>
@@ -151,15 +148,16 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               ),
             },
             {
+              id: COLUMN_ID.completed,
               header: t("credit-registration-admin-column-completed"),
-              minWidth: "8rem",
-              nowrap: true,
-              cell: (row) => <ZonedTimestamp at={row.completion_date} />,
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.completion_date} />,
             },
             {
+              id: COLUMN_ID.whyNotMaterialised,
               header: t("credit-registration-admin-column-why-not-materialised"),
-              minWidth: "12rem",
-              cell: (row) =>
+              meta: { minWidth: "12rem" },
+              cell: ({ row: { original: row } }) =>
                 row.missing_enrolment ? (
                   <Badge tone={TONE.INFO} size={BADGE_COMPACT}>
                     {t("credit-registration-admin-missing-enrolment")}
@@ -181,15 +179,14 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
       body: (
         <Table
           caption={t("credit-registration-heading-several-attainments")}
-          density={DENSITY_COMPACT}
           rowKey={(row) => row.credit_registration_id}
           rows={reconciliation.several_submitted_attainments}
           columns={[
             {
+              id: COLUMN_ID.student,
               header: t("label-student"),
-              grow: true,
-              minWidth: STUDENT_COLUMN_MIN_WIDTH,
-              cell: (row) => (
+              meta: { grow: true, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+              cell: ({ row: { original: row } }) => (
                 <StudentCell
                   row={row}
                   href={creditRegistrationItemRoute(row.credit_registration_id)}
@@ -197,15 +194,18 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               ),
             },
             {
+              id: COLUMN_ID.studentNumber,
               header: t("label-student-number"),
-              minWidth: "7rem",
-              nowrap: true,
-              cell: (row) => <span className={codeValueCss}>{row.student_number}</span>,
+              meta: { minWidth: "7rem", nowrap: true },
+              cell: ({ row: { original: row } }) => (
+                <span className={codeValueCss}>{row.student_number}</span>
+              ),
             },
             {
+              id: COLUMN_ID.course,
               header: t("label-course"),
-              minWidth: "11rem",
-              cell: (row) => (
+              meta: { minWidth: "11rem" },
+              cell: ({ row: { original: row } }) => (
                 <span className={stackedCellCss}>
                   <span className={breakAnywhereCss}>{row.course_name}</span>
                   <span className={cx(noteCss, codeValueCss)}>{row.uh_course_code}</span>
@@ -213,15 +213,16 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               ),
             },
             {
+              id: COLUMN_ID.state,
               header: t("label-state"),
-              minWidth: "10rem",
-              cell: (row) => <AdminStateLabel state={row.state} />,
+              meta: { minWidth: "10rem" },
+              cell: ({ row: { original: row } }) => <AdminStateLabel state={row.state} />,
             },
             {
+              id: COLUMN_ID.submittedAt,
               header: t("credit-registration-admin-column-submitted-at"),
-              minWidth: "8rem",
-              nowrap: true,
-              cell: (row) => <ZonedTimestamp at={row.submitted_at} />,
+              meta: { minWidth: "8rem", nowrap: true },
+              cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.submitted_at} />,
             },
           ]}
         />
@@ -234,15 +235,14 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
       body: (
         <Table
           caption={t("credit-registration-heading-legacy-divergence")}
-          density={DENSITY_COMPACT}
           rowKey={(row) => row.credit_registration_id}
           rows={reconciliation.legacy_divergences}
           columns={[
             {
+              id: COLUMN_ID.student,
               header: t("label-student"),
-              grow: true,
-              minWidth: STUDENT_COLUMN_MIN_WIDTH,
-              cell: (row) => (
+              meta: { grow: true, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+              cell: ({ row: { original: row } }) => (
                 <StudentCell
                   row={row}
                   href={creditRegistrationItemRoute(row.credit_registration_id)}
@@ -250,19 +250,24 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
               ),
             },
             {
+              id: COLUMN_ID.course,
               header: t("label-course"),
-              minWidth: "11rem",
-              cell: (row) => <span className={breakAnywhereCss}>{row.course_name}</span>,
+              meta: { minWidth: "11rem" },
+              cell: ({ row: { original: row } }) => (
+                <span className={breakAnywhereCss}>{row.course_name}</span>
+              ),
             },
             {
+              id: COLUMN_ID.state,
               header: t("label-state"),
-              minWidth: "10rem",
-              cell: (row) => <AdminStateLabel state={row.state} />,
+              meta: { minWidth: "10rem" },
+              cell: ({ row: { original: row } }) => <AdminStateLabel state={row.state} />,
             },
             {
+              id: COLUMN_ID.divergence,
               header: t("credit-registration-admin-column-divergence"),
-              minWidth: "14rem",
-              cell: (row) => (
+              meta: { minWidth: "14rem" },
+              cell: ({ row: { original: row } }) => (
                 <span className={rowCss}>
                   {row.mirror_missing && (
                     <Badge tone={TONE.INFO} size={BADGE_COMPACT}>
@@ -313,28 +318,17 @@ const ReconciliationSection: React.FC<Props> = ({ reconciliation }) => {
 
   if (detectors.every((detector) => detector.count === 0)) {
     return (
-      <section className={sectionCardCss}>
-        <Disclosure
-          title={t("credit-registration-heading-reconciliation")}
-          summary={
-            <span className={noteCss}>{t("credit-registration-admin-check-none-found")}</span>
-          }
-          variant={PLAIN_DISCLOSURE}
-        >
-          <div className={subsectionCss}>{checks}</div>
-        </Disclosure>
-      </section>
+      <SectionCard
+        collapsible
+        title={t("credit-registration-heading-reconciliation")}
+        meta={t("credit-registration-admin-check-none-found")}
+      >
+        <div className={subsectionCss}>{checks}</div>
+      </SectionCard>
     )
   }
 
-  return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-reconciliation")}</h2>
-      </div>
-      {checks}
-    </section>
-  )
+  return <SectionCard title={t("credit-registration-heading-reconciliation")}>{checks}</SectionCard>
 }
 
 export default ReconciliationSection

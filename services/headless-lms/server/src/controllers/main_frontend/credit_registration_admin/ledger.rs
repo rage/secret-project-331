@@ -1,22 +1,27 @@
 //! Viewing and hand-transitioning rows of the credit registration ledger.
 
 use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registration_account_linking_emails;
 use headless_lms_models::credit_registration_admin_actions::{
     CreditRegistrationAdminAction, CreditRegistrationAdminActionFilters,
     CreditRegistrationAdminActionRecord, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
-    NewCreditRegistrationAdminAction,
+    NewCreditRegistrationAdminAction, RegistrationAuditRow,
 };
 use headless_lms_models::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute;
 use headless_lms_models::credit_registration_events::{
     CreditRegistrationEventKind, NotImprovedAttainment, SuotarAnswer,
 };
+use headless_lms_models::credit_registration_old_account_cases::{self, OldAccountCase};
 use headless_lms_models::credit_registration_roster_schedules::{self, ScheduleSelection};
+use headless_lms_models::credit_registration_verdicts::{
+    self, CreditRegistrationVerdict, CreditRegistrationVerdictKind, NewCreditRegistrationVerdict,
+};
 use headless_lms_models::credit_registrations::{
     self, AdminCreditRegistration, AdminCreditRegistrationFilters, AdminCreditRegistrationSort,
-    AttentionReason, AttentionStanding, BlockingProblem, CreditRegistrationErrorCode,
-    CreditRegistrationState, HandActionAvailability, ResubmissionFacts, ResubmissionRefusal,
-    ResubmissionStrictness, Transition,
+    AttentionReason, AttentionSection, AttentionSectionSelector, AttentionStanding,
+    BlockingProblem, BlockingProblemKind, CreditRegistrationErrorCode, CreditRegistrationState,
+    HandActionAvailability, ResubmissionRefusal, ResubmissionStrictness, Transition,
 };
 use headless_lms_models::email_deliveries::EmailSendStatusReport;
 use headless_lms_models::library::credit_registration::CreditRegistrationPendingReason;
@@ -25,12 +30,18 @@ use headless_lms_models::library::credit_registration::backoff::{
     UNCERTAIN_ADMIN_AFTER, VERIFY_MAX_AGE,
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
-use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
+use headless_lms_models::library::credit_registration::hand_check_emails;
+use headless_lms_models::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
 };
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
+};
+use headless_lms_models::library::sisu_catalog::checks::{
+    RegistrationFacts, SisuCatalogCheck, SisuRowCause,
 };
 use headless_lms_models::suotar_api_calls;
 use headless_lms_models::verified_student_numbers::{self, StudentNumberVerificationMethod};
@@ -39,7 +50,14 @@ use utoipa::ToSchema;
 
 use crate::prelude::*;
 use headless_lms_utils::secret_string::expose_option;
+use headless_lms_utils::strings::non_empty_trimmed;
 use secrecy::{ExposeSecret, SecretString};
+
+use super::errors::SisuRowFacts;
+use super::sisu_catalog::{
+    RegistrationSisuFacts, RegistrationSisuSetup, load_registration_sisu_setup,
+};
+use crate::controllers::helpers::non_empty;
 
 use super::{
     AdminLinkingEmail, AdminManualLinkingEmailSend, attention_rules,
@@ -89,7 +107,18 @@ pub struct AdminCreditRegistrationRow {
     pub attention_reasons: Vec<AttentionReason>,
     /// Which Needs attention section the row is in; `None` when it is not picked.
     pub attention_standing: Option<AttentionStanding>,
-    /// The student's latest "I have enrolled" press for the completion.
+    /// The problem the row is grouped under when `attention_standing` is `explained_by_problem`.
+    pub blocking_problem: Option<BlockingProblem>,
+    /// Why Sisu holds the row partly registered, when it is picked for that.
+    pub sisu_cause: Option<SisuRowCause>,
+    /// The standing not-enrolled or wrong-course verdict.
+    pub enrolment_verdict: Option<CreditRegistrationVerdict>,
+    /// Set when an admin canceled the row because the credits come some other way.
+    pub handled_another_way: Option<CreditRegistrationVerdict>,
+    /// The student's standing old-account case, on any course.
+    pub old_account_case: Option<OldAccountCase>,
+    /// The student's standing "I have enrolled" press for the completion; `None` while a verdict
+    /// answers it.
     pub pressed_at: Option<DateTime<Utc>>,
     pub enrolment_route: Option<CreditRegistrationEnrolmentRoute>,
     pub last_visited_at: Option<DateTime<Utc>>,
@@ -123,6 +152,9 @@ pub struct AdminCreditRegistrationRow {
     /// edit.
     pub current_uh_course_code: Option<String>,
     pub selected_enrolment_id: Option<String>,
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
     pub grade_scale_id: Option<String>,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
@@ -257,6 +289,8 @@ pub struct AdminRegistrationAttention {
     pub reasons: Vec<AttentionReason>,
     pub standing: AttentionStanding,
     pub blocking_problem: Option<BlockingProblem>,
+    /// Set when the row is partly registered for too long.
+    pub sisu_cause: Option<SisuRowCause>,
     /// The dismissal in force, if any; a row whose reasons all fall under it is `dismissed`.
     pub dismissed_reasons: Option<Vec<AttentionReason>>,
     pub dismissed_at: Option<DateTime<Utc>>,
@@ -297,6 +331,10 @@ pub struct AdminCreditRegistrationDetails {
     pub not_improved_attainment: Option<NotImprovedAttainment>,
     /// The mooc.fi completion behind a mooc.fi row; `None` for a course module row.
     pub moocfi_completion: Option<AdminMoocfiCompletion>,
+    /// The Sisu setup of the row's course code; `None` without a code.
+    pub sisu_setup: Option<RegistrationSisuSetup>,
+    /// Every verdict on any attempt, withdrawn and lapsed ones too, newest first.
+    pub verdicts: Vec<CreditRegistrationVerdict>,
 }
 
 /// A mooc.fi completion as courses last read it, and how reporting this registration back went.
@@ -351,9 +389,9 @@ impl AdminCreditRegistrationStateMove {
     }
 }
 
-/// What one hand action does to a row: either a state move, or something that leaves the state
-/// alone. Kept apart because only the first is a transition, and only the first is refusable.
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, ToSchema)]
+/// What one hand action does to a row: a state move, an enrollment verdict, or something that leaves
+/// the state alone.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, ToSchema)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum AdminCreditRegistrationAction {
     StateMove {
@@ -364,18 +402,67 @@ pub enum AdminCreditRegistrationAction {
     /// Makes the row due, so the phase owning its state claims it on the next pass instead of
     /// waiting out a backoff of up to a day.
     CheckNow,
+    /// Sisu shows no enrollment behind the student's "I have enrolled" press. Takes the row off
+    /// Needs attention and shows the student a notice until they press again or the enrollment is
+    /// found. Needs no reason.
+    MarkNotEnrolled {
+        /// To the student, shown and emailed exactly as written.
+        message: Option<String>,
+        email_student: bool,
+    },
+    /// Like `mark_not_enrolled`, for a student who enrolled on another course.
+    MarkWrongCourse {
+        /// The course they enrolled on, shown to the student as written.
+        wrong_course: String,
+        message: Option<String>,
+        email_student: bool,
+    },
+    /// Ends the row's standing verdict, which makes the press count again. Tells the student nothing.
+    WithdrawEnrolmentVerdict,
+    /// Cancels the row because the credits come some other way; the student's page says so. Sends
+    /// no email.
+    CancelHandledAnotherWay,
 }
 
 impl AdminCreditRegistrationAction {
+    /// Whether the audit needs a reason. The verdicts carry their own message instead.
+    fn requires_reason(&self) -> bool {
+        !matches!(
+            self,
+            Self::MarkNotEnrolled { .. }
+                | Self::MarkWrongCourse { .. }
+                | Self::WithdrawEnrolmentVerdict
+        )
+    }
+
+    /// How the audit log names the action.
+    fn audit_action(&self) -> CreditRegistrationAdminAction {
+        match self {
+            Self::StateMove { .. } | Self::ClearNeedsAdminAttention | Self::CheckNow => {
+                CreditRegistrationAdminAction::TransitionItem
+            }
+            Self::MarkNotEnrolled { .. } => CreditRegistrationAdminAction::MarkNotEnrolled,
+            Self::MarkWrongCourse { .. } => CreditRegistrationAdminAction::MarkWrongCourse,
+            Self::WithdrawEnrolmentVerdict => {
+                CreditRegistrationAdminAction::WithdrawEnrolmentVerdict
+            }
+            Self::CancelHandledAnotherWay => CreditRegistrationAdminAction::CancelHandledAnotherWay,
+        }
+    }
+
     /// Why this action is refused on the row, or `None` if it may go ahead.
     fn refusal(
-        self,
-        facts: &ResubmissionFacts,
+        &self,
+        row: &HandActionRow<'_>,
         strictness: ResubmissionStrictness,
     ) -> Option<ResubmissionRefusal> {
+        let facts = row.registration.resubmission_facts();
         match self {
             Self::StateMove { to_state } => {
                 facts.admin_transition_refusal(to_state.to_state(), strictness)
+            }
+            Self::CancelHandledAnotherWay => {
+                facts.admin_transition_refusal(CreditRegistrationState::Cancelled, strictness)
             }
             Self::CheckNow => facts.check_now_refusal(),
             // Even clearing a flag on a replaced attempt is an admin acting on the wrong row.
@@ -383,13 +470,70 @@ impl AdminCreditRegistrationAction {
                 Some(ResubmissionRefusal::Superseded)
             }
             Self::ClearNeedsAdminAttention => None,
+            Self::MarkNotEnrolled { .. } | Self::MarkWrongCourse { .. } => {
+                if facts.is_superseded {
+                    Some(ResubmissionRefusal::Superseded)
+                } else if facts.state.is_success() {
+                    Some(ResubmissionRefusal::AlreadySucceeded)
+                } else if matches!(
+                    facts.state,
+                    CreditRegistrationState::Cancelled | CreditRegistrationState::Blocked
+                ) {
+                    Some(ResubmissionRefusal::AlreadyCancelled)
+                } else if row.registration.selected_enrolment_id.is_some() {
+                    Some(ResubmissionRefusal::EnrolmentFound)
+                } else if !row.has_standing_press {
+                    Some(ResubmissionRefusal::NoStandingPress)
+                } else {
+                    None
+                }
+            }
+            Self::WithdrawEnrolmentVerdict => {
+                (!row.has_standing_verdict).then_some(ResubmissionRefusal::NoStandingVerdict)
+            }
         }
     }
+}
+
+/// A row with what the verdict actions are judged by.
+struct HandActionRow<'a> {
+    registration: &'a credit_registrations::CreditRegistration,
+    has_standing_press: bool,
+    has_standing_verdict: bool,
+}
+
+/// [`HandActionRow`]s for `rows`, in their order.
+async fn hand_action_rows<'a>(
+    conn: &mut PgConnection,
+    rows: &'a [credit_registrations::CreditRegistration],
+) -> Result<Vec<HandActionRow<'a>>, ControllerError> {
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let pressed: HashSet<Uuid> =
+        credit_registration_verdicts::get_standing_press_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .collect();
+    let with_verdict: HashSet<Uuid> =
+        credit_registration_verdicts::get_standing_by_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .map(|verdict| verdict.credit_registration_id)
+            .collect();
+    Ok(rows
+        .iter()
+        .map(|registration| HandActionRow {
+            registration,
+            has_standing_press: pressed.contains(&registration.id),
+            has_standing_verdict: with_verdict.contains(&registration.id),
+        })
+        .collect())
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct AdminTransitionCreditRegistrationPayload {
     pub action: AdminCreditRegistrationAction,
+    /// Required for every action but the verdicts and withdrawing one.
+    #[serde(default)]
     pub reason: String,
 }
 
@@ -422,22 +566,32 @@ const MAX_RELATED_ROWS: i64 = u8::MAX as i64;
 pub struct AdminBulkTransitionPayload {
     pub action: AdminCreditRegistrationAction,
     pub credit_registration_ids: Vec<Uuid>,
+    /// Required for every action but the verdicts and withdrawing one.
+    #[serde(default)]
     pub reason: String,
+    /// Judges every row as the real run would and changes nothing: the preview.
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct AdminBulkTransitionSkipCount {
     pub refusal: ResubmissionRefusal,
     pub count: i64,
+    pub credit_registration_ids: Vec<Uuid>,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct AdminBulkTransitionResult {
+    /// On a dry run, how many the real run would apply.
     pub applied_count: i64,
+    pub applied_credit_registration_ids: Vec<Uuid>,
+    /// Most skipped first.
     pub skipped: Vec<AdminBulkTransitionSkipCount>,
     /// Distinct selected ids naming no live row.
     pub not_found_count: i64,
     pub max_rows_per_call: i64,
+    pub is_dry_run: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -468,10 +622,18 @@ pub struct ListCreditRegistrationsQuery {
     user_id: Option<Uuid>,
     student_number: Option<SecretString>,
     step: Option<Vec<TimelineStep>>,
+    phase: Option<Vec<TimelinePhase>>,
     engagement: Option<Vec<Engagement>>,
     include_not_started: Option<bool>,
     needs_attention: Option<bool>,
     attention_reason: Option<Vec<AttentionReason>>,
+    sisu_check: Option<SisuCatalogCheck>,
+    sisu_course_code: Option<String>,
+    attention_phase: Option<TimelinePhase>,
+    attention_sisu_check: Option<SisuCatalogCheck>,
+    attention_sisu_course_code: Option<String>,
+    attention_reacted: Option<bool>,
+    enrolment_verdict: Option<Vec<CreditRegistrationVerdictKind>>,
     submitted_after: Option<DateTime<Utc>>,
     submitted_before: Option<DateTime<Utc>>,
     search: Option<SecretString>,
@@ -499,10 +661,18 @@ and sorted.
         ("user_id" = Option<Uuid>, Query, description = "Student filter"),
         ("student_number" = Option<String>, Query, description = "Exact student number, frozen on the row or linked to the account"),
         ("step" = Option<Vec<TimelineStep>>, Query, description = "Timeline steps; repeat the parameter for several. A row waiting for a student number matches only if it completed since account linking began, as the overview counts it"),
+        ("phase" = Option<Vec<TimelinePhase>>, Query, description = "Timeline phases; repeat for several. With `step`, only the steps in these phases"),
         ("engagement" = Option<Vec<Engagement>>, Query, description = "Only rows at a step that waits on the student whose student did this; repeat for several"),
         ("include_not_started" = Option<bool>, Query, description = "Include rows at a step that waits on the student whose student has not started; left out by default"),
         ("needs_attention" = Option<bool>, Query, description = "Only rows counted in Needs attention"),
         ("attention_reason" = Option<Vec<AttentionReason>>, Query, description = "Only rows the Needs attention queue picks for one of these reasons, whatever their section; repeat for several"),
+        ("sisu_check" = Option<SisuCatalogCheck>, Query, description = "Only rows a Sisu setup problem of this check accounts for; with `sisu_course_code`, only on that code"),
+        ("sisu_course_code" = Option<String>, Query, description = "Only rows a Sisu setup problem on this course code accounts for, matched as course codes are"),
+        ("attention_phase" = Option<TimelinePhase>, Query, description = "Only the rows the Needs attention tab lists under this phase"),
+        ("attention_sisu_check" = Option<SisuCatalogCheck>, Query, description = "With `attention_sisu_course_code`: only the rows the Needs attention tab lists in this Sisu problem's group"),
+        ("attention_sisu_course_code" = Option<String>, Query, description = "With `attention_sisu_check`: the group's course code exactly as the Needs attention tab gives it"),
+        ("attention_reacted" = Option<bool>, Query, description = "Only Needs attention rows someone has, or has not, reacted to, as the Needs attention tab's `reacted` filter decides it"),
+        ("enrolment_verdict" = Option<Vec<CreditRegistrationVerdictKind>>, Query, description = "Only rows with a standing verdict of one of these kinds (not_enrolled, wrong_course); repeat for several"),
         ("submitted_after" = Option<DateTime<Utc>>, Query, description = "Submitted at or after"),
         ("submitted_before" = Option<DateTime<Utc>>, Query, description = "Submitted at or before"),
         ("search" = Option<String>, Query, description = "Name, email, student number, attainment id, stored error text, or a uuid"),
@@ -523,84 +693,290 @@ pub async fn list_credit_registrations_for_admin(
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
     let pagination = parse_pagination(query.page, query.limit, 50)?;
-    let search = non_empty(expose_option(&query.search));
-    let student_number = non_empty(expose_option(&query.student_number));
-    let sort = match query.sort.as_deref() {
-        Some("created") => AdminCreditRegistrationSort::Created,
-        Some("time_in_state") => AdminCreditRegistrationSort::TimeInState,
-        Some("attempts") => AdminCreditRegistrationSort::Attempts,
-        _ => AdminCreditRegistrationSort::LastActivity,
-    };
-    let only_needs_attention = query.needs_attention.unwrap_or(false);
-    let attention_reasons: &[AttentionReason] =
-        query.attention_reason.as_deref().unwrap_or_default();
-    let is_selected_by_attention = only_needs_attention || !attention_reasons.is_empty();
-    let whole_queue =
-        if is_selected_by_attention || sort == AdminCreditRegistrationSort::LastActivity {
-            Some(AttentionLookup::load(&mut conn, &app_conf, None).await?)
-        } else {
-            None
-        };
-    let needs_attention_ids = whole_queue
-        .as_ref()
-        .filter(|_| sort == AdminCreditRegistrationSort::LastActivity)
-        .map(|queue| queue.ids(|row| row.standing == AttentionStanding::NeedsAttention));
-    let selected_ids = whole_queue
-        .as_ref()
-        .filter(|_| is_selected_by_attention)
-        .map(|queue| {
-            queue.ids(|row| {
-                (!only_needs_attention || row.standing == AttentionStanding::NeedsAttention)
-                    && (attention_reasons.is_empty()
-                        || row
-                            .reasons
-                            .iter()
-                            .any(|reason| attention_reasons.contains(reason)))
-            })
-        });
-    let filters = AdminCreditRegistrationFilters {
-        states: query.state.as_deref(),
-        error_codes: query.error_code.as_deref(),
-        course_id: query.course_id,
-        credit_unit_id: query.course_module_id,
-        user_id: query.user_id,
-        student_number,
-        steps: query.step.as_deref().unwrap_or_default(),
-        engagements: query.engagement.as_deref().unwrap_or_default(),
-        hide_not_started: !query.include_not_started.unwrap_or(false),
-        account_linking_since: app_conf.suotar_configuration.account_linking_since,
-        first_ids: needs_attention_ids.as_deref(),
-        credit_registration_ids: selected_ids.as_deref(),
-        submitted_after: query.submitted_after,
-        submitted_before: query.submitted_before,
-        search,
-        search_id: search.and_then(|search| Uuid::parse_str(search).ok()),
-        include_superseded: query.include_superseded.unwrap_or(false),
-        ..AdminCreditRegistrationFilters::default()
-    };
-
+    let selection = ListSelection::resolve(&mut conn, &app_conf, &query).await?;
+    let filters = selection.filters(&query, &app_conf);
     let rows = credit_registrations::get_admin_facing(
         &mut conn,
         &filters,
-        sort,
+        selection.sort,
         pagination.limit(),
         pagination.offset(),
     )
     .await?;
     let total_count = rows.first().map_or(0, |row| row.total_count);
-    let attention = match whole_queue {
+    let attention = match selection.whole_queue {
         Some(queue) => queue,
         None => {
             let page_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids)).await?
+            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids), false).await?
         }
     };
+    let marks = HandCheckMarks::load(&mut conn, &rows).await?;
     let data = rows
         .into_iter()
-        .map(|row| to_admin_row(row, &attention))
+        .map(|row| to_admin_row(row, &attention, &marks))
         .collect();
 
     token.authorized_ok(web::Json(Page::new(pagination, data, total_count)))
+}
+
+/**
+GET `/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids` - The ids of every
+row the list query matches, in the list's order: a selection resolved in one go rather than page
+by page. Ignores `page` and `limit`.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    get,
+    path = "/registrations/matching-ids",
+    operation_id = "listCreditRegistrationIdsForAdmin",
+    tag = "credit-registration-admin",
+    params(
+        ("state" = Option<Vec<CreditRegistrationState>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("error_code" = Option<Vec<CreditRegistrationErrorCode>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("course_id" = Option<Uuid>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("course_module_id" = Option<Uuid>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("user_id" = Option<Uuid>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("student_number" = Option<String>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("step" = Option<Vec<TimelineStep>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("phase" = Option<Vec<TimelinePhase>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("engagement" = Option<Vec<Engagement>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("include_not_started" = Option<bool>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("needs_attention" = Option<bool>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("attention_reason" = Option<Vec<AttentionReason>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("sisu_check" = Option<SisuCatalogCheck>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("sisu_course_code" = Option<String>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("attention_phase" = Option<TimelinePhase>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("attention_sisu_check" = Option<SisuCatalogCheck>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("attention_sisu_course_code" = Option<String>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("attention_reacted" = Option<bool>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("enrolment_verdict" = Option<Vec<CreditRegistrationVerdictKind>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("submitted_after" = Option<DateTime<Utc>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("submitted_before" = Option<DateTime<Utc>>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("search" = Option<String>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("include_superseded" = Option<bool>, Query, description = "As in `listCreditRegistrationsForAdmin`"),
+        ("sort" = Option<String>, Query, description = "As in `listCreditRegistrationsForAdmin`")
+    ),
+    responses(
+        (status = 200, description = "Every matching id, in list order", body = Vec<Uuid>)
+    )
+)]
+pub async fn list_credit_registration_ids_for_admin(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    query: MultiQuery<ListCreditRegistrationsQuery>,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<web::Json<Vec<Uuid>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+
+    let selection = ListSelection::resolve(&mut conn, &app_conf, &query).await?;
+    let ids = credit_registrations::get_admin_facing(
+        &mut conn,
+        &selection.filters(&query, &app_conf),
+        selection.sort,
+        i64::MAX,
+        0,
+    )
+    .await?
+    .into_iter()
+    .map(|row| row.id)
+    .collect();
+
+    token.authorized_ok(web::Json(ids))
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AdminCreditRegistrationsByIdsPayload {
+    /// At most one bulk call's worth.
+    pub credit_registration_ids: Vec<Uuid>,
+}
+
+/**
+POST `/api/v0/main-frontend/credit-registration-admin/registrations/by-ids` - The ledger rows with
+these ids, replaced attempts included, oldest first. Ids naming no live row are left out.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    post,
+    path = "/registrations/by-ids",
+    operation_id = "getCreditRegistrationsForAdminByIds",
+    tag = "credit-registration-admin",
+    request_body = AdminCreditRegistrationsByIdsPayload,
+    responses(
+        (status = 200, description = "The rows", body = Vec<AdminCreditRegistrationRow>),
+        (status = 400, description = "More ids than one call may take")
+    )
+)]
+pub async fn get_credit_registrations_for_admin_by_ids(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    payload: web::Json<AdminCreditRegistrationsByIdsPayload>,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<web::Json<Vec<AdminCreditRegistrationRow>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+
+    let ids = &payload.credit_registration_ids;
+    if ids.len() as i64 > MAX_ROWS_PER_BULK_TRANSITION {
+        return Err(controller_err!(
+            BadRequest,
+            format!("At most {MAX_ROWS_PER_BULK_TRANSITION} registrations per call.")
+        ));
+    }
+    let rows = credit_registrations::get_admin_facing(
+        &mut conn,
+        &AdminCreditRegistrationFilters {
+            credit_registration_ids: Some(ids),
+            include_superseded: true,
+            ..AdminCreditRegistrationFilters::default()
+        },
+        AdminCreditRegistrationSort::Created,
+        MAX_ROWS_PER_BULK_TRANSITION,
+        0,
+    )
+    .await?;
+    let row_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let attention = AttentionLookup::load(&mut conn, &app_conf, Some(&row_ids), false).await?;
+    let marks = HandCheckMarks::load(&mut conn, &rows).await?;
+    let data = rows
+        .into_iter()
+        .map(|row| to_admin_row(row, &attention, &marks))
+        .collect();
+
+    token.authorized_ok(web::Json(data))
+}
+
+/// What a ledger list query selects, resolved once: shared by a page of rows and the ids of every
+/// match.
+struct ListSelection {
+    sort: AdminCreditRegistrationSort,
+    /// Loaded when the query narrows by Needs attention or sorts it first.
+    whole_queue: Option<AttentionLookup>,
+    needs_attention_ids: Option<Vec<Uuid>>,
+    selected_ids: Option<Vec<Uuid>>,
+    steps: Vec<TimelineStep>,
+}
+
+impl ListSelection {
+    async fn resolve(
+        conn: &mut PgConnection,
+        app_conf: &ApplicationConfiguration,
+        query: &ListCreditRegistrationsQuery,
+    ) -> Result<Self, ControllerError> {
+        let sort = match query.sort.as_deref() {
+            Some("created") => AdminCreditRegistrationSort::Created,
+            Some("time_in_state") => AdminCreditRegistrationSort::TimeInState,
+            Some("attempts") => AdminCreditRegistrationSort::Attempts,
+            _ => AdminCreditRegistrationSort::LastActivity,
+        };
+        let only_needs_attention = query.needs_attention.unwrap_or(false);
+        let attention_reasons: &[AttentionReason] =
+            query.attention_reason.as_deref().unwrap_or_default();
+        let sisu_course_key =
+            non_empty(query.sisu_course_code.as_deref()).map(course_code_match_key);
+        let is_selected_by_sisu_problem = query.sisu_check.is_some() || sisu_course_key.is_some();
+        let section_selector = attention_section_selector(query)?;
+        let is_selected_by_attention = only_needs_attention
+            || !attention_reasons.is_empty()
+            || is_selected_by_sisu_problem
+            || section_selector.is_some()
+            || query.attention_reacted.is_some();
+        let whole_queue =
+            if is_selected_by_attention || sort == AdminCreditRegistrationSort::LastActivity {
+                Some(
+                    AttentionLookup::load(conn, app_conf, None, query.attention_reacted.is_some())
+                        .await?,
+                )
+            } else {
+                None
+            };
+        let needs_attention_ids = whole_queue
+            .as_ref()
+            .filter(|_| sort == AdminCreditRegistrationSort::LastActivity)
+            .map(|queue| queue.ids(|row| row.standing == AttentionStanding::NeedsAttention));
+        let selected_ids = whole_queue
+            .as_ref()
+            .filter(|_| is_selected_by_attention)
+            .map(|queue| {
+                queue.ids(|row| {
+                    (!only_needs_attention || row.standing == AttentionStanding::NeedsAttention)
+                        && (attention_reasons.is_empty()
+                            || row
+                                .reasons
+                                .iter()
+                                .any(|reason| attention_reasons.contains(reason)))
+                        && (!is_selected_by_sisu_problem
+                            || row.is_held_up_by_sisu_problem(
+                                query.sisu_check,
+                                sisu_course_key.as_deref(),
+                            ))
+                        && section_selector
+                            .is_none_or(|selector| row.section.is_selected_by(selector))
+                        && query.attention_reacted.is_none_or(|reacted| {
+                            row.standing != AttentionStanding::Dismissed
+                                && queue.reacted_ids.contains(&row.id) == reacted
+                        })
+                })
+            });
+        let verdict_ids = match query.enrolment_verdict.as_deref() {
+            Some(kinds) if !kinds.is_empty() => Some(
+                credit_registration_verdicts::get_standing_registration_ids(conn, kinds).await?,
+            ),
+            _ => None,
+        };
+        let selected_ids = match (selected_ids, verdict_ids) {
+            (Some(selected), Some(verdict)) => {
+                let verdict: HashSet<Uuid> = verdict.into_iter().collect();
+                Some(
+                    selected
+                        .into_iter()
+                        .filter(|id| verdict.contains(id))
+                        .collect(),
+                )
+            }
+            (selected, verdict) => selected.or(verdict),
+        };
+        let steps = steps_in_phases(
+            query.step.as_deref().unwrap_or_default(),
+            query.phase.as_deref().unwrap_or_default(),
+        );
+        Ok(Self {
+            sort,
+            whole_queue,
+            needs_attention_ids,
+            selected_ids,
+            steps,
+        })
+    }
+
+    fn filters<'a>(
+        &'a self,
+        query: &'a ListCreditRegistrationsQuery,
+        app_conf: &ApplicationConfiguration,
+    ) -> AdminCreditRegistrationFilters<'a> {
+        let search = non_empty(expose_option(&query.search));
+        AdminCreditRegistrationFilters {
+            states: query.state.as_deref(),
+            error_codes: query.error_code.as_deref(),
+            course_id: query.course_id,
+            credit_unit_id: query.course_module_id,
+            user_id: query.user_id,
+            student_number: non_empty(expose_option(&query.student_number)),
+            steps: &self.steps,
+            engagements: query.engagement.as_deref().unwrap_or_default(),
+            hide_not_started: !query.include_not_started.unwrap_or(false),
+            account_linking_since: app_conf.suotar_configuration.account_linking_since,
+            first_ids: self.needs_attention_ids.as_deref(),
+            credit_registration_ids: self.selected_ids.as_deref(),
+            submitted_after: query.submitted_after,
+            submitted_before: query.submitted_before,
+            search,
+            search_id: search.and_then(|search| Uuid::parse_str(search).ok()),
+            include_superseded: query.include_superseded.unwrap_or(false),
+            ..AdminCreditRegistrationFilters::default()
+        }
+    }
 }
 
 /**
@@ -648,12 +1024,16 @@ pub async fn get_credit_registration_for_admin(
     )
     .await?;
     let attempt_ids: Vec<Uuid> = attempts.iter().map(|attempt| attempt.id).collect();
-    let attention_lookup = AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids)).await?;
+    let attention_lookup =
+        AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids), false).await?;
     let newest_attempt_id = attempts.first().map_or(id, |attempt| attempt.id);
+    let marks = HandCheckMarks::load(&mut conn, &attempts).await?;
     let attempts: Vec<AdminCreditRegistrationRow> = attempts
         .into_iter()
-        .map(|row| to_admin_row(row, &attention_lookup))
+        .map(|row| to_admin_row(row, &attention_lookup, &marks))
         .collect();
+    let verdicts =
+        credit_registration_verdicts::get_by_registration_ids(&mut conn, &attempt_ids).await?;
 
     let attempt_events =
         models::credit_registration_events::get_by_registration_ids(&mut conn, &attempt_ids)
@@ -792,6 +1172,37 @@ pub async fn get_credit_registration_for_admin(
         None => None,
     };
 
+    // The frozen code is what the attempt and its enrolment were for; until it freezes, the
+    // current one is all there is.
+    let sisu_setup = match registration
+        .uh_course_code
+        .as_deref()
+        .or(registration.current_uh_course_code.as_deref())
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+    {
+        Some(course_code) => Some(
+            load_registration_sisu_setup(
+                &mut conn,
+                &RegistrationSisuFacts {
+                    course_code,
+                    realisation_id: registration.selected_enrolment_realisation_id.as_deref(),
+                    registration: RegistrationFacts {
+                        enrolment_kind: registration.selected_enrolment_kind.as_deref(),
+                        state: registration.state,
+                        error_code: registration.error_code,
+                        rejection_reasons: &rejection_reasons_of(
+                            registration.error_code,
+                            registration.error_message.as_deref(),
+                        ),
+                    },
+                },
+            )
+            .await?,
+        ),
+        None => None,
+    };
+
     let journey = credit_registrations::get_registration_journey(&mut conn, newest_attempt_id)
         .await?
         .map(|journey| AdminCreditRegistrationJourney {
@@ -822,6 +1233,7 @@ pub async fn get_credit_registration_for_admin(
             reasons: row.reasons.clone(),
             standing: row.standing,
             blocking_problem: row.blocking_problem.clone(),
+            sisu_cause: row.sisu_cause.clone(),
             dismissed_reasons: row.dismissed_reasons.clone(),
             dismissed_at: row.dismissed_at,
             dismissed_by_user_id: row.dismissed_by_user_id,
@@ -832,7 +1244,8 @@ pub async fn get_credit_registration_for_admin(
 
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
-        registration: to_admin_row(registration, &attention_lookup),
+        registration: to_admin_row(registration, &attention_lookup, &marks),
+        verdicts,
         attention,
         journey,
         linking_schedule,
@@ -845,6 +1258,7 @@ pub async fn get_credit_registration_for_admin(
         notification_emails,
         not_improved_attainment,
         moocfi_completion,
+        sisu_setup,
     }))
 }
 
@@ -876,36 +1290,77 @@ pub async fn admin_transition_credit_registration(
     pool: web::Data<PgPool>,
     credit_registration_id: web::Path<Uuid>,
     payload: web::Json<AdminTransitionCreditRegistrationPayload>,
+    app_conf: web::Data<ApplicationConfiguration>,
 ) -> ControllerResult<web::Json<AdminTransitionCreditRegistrationResult>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
-    let reason = required_reason(&payload.reason)?;
-    let id = *credit_registration_id;
-    let row = credit_registrations::get_by_id(&mut conn, id).await?;
+    let result = transition_one(
+        &mut conn,
+        user.id,
+        *credit_registration_id,
+        &payload.action,
+        &payload.reason,
+        &app_conf.base_url,
+        false,
+    )
+    .await?;
+    token.authorized_ok(web::Json(result))
+}
+
+/// One row's hand action, audited, in its own transaction; with `dry_run`, only whether it would be
+/// refused. `reason` may be blank for the actions that need none.
+pub(super) async fn transition_one(
+    conn: &mut PgConnection,
+    actor_user_id: Uuid,
+    id: Uuid,
+    action: &AdminCreditRegistrationAction,
+    reason: &str,
+    base_url: &str,
+    dry_run: bool,
+) -> Result<AdminTransitionCreditRegistrationResult, ControllerError> {
+    let reason = action_reason(action, reason)?;
+    let mut tx = conn.begin().await?;
+    // Locked before the standing press and verdict are read, so two admins answering the same press
+    // cannot both record a verdict.
+    let rows = credit_registrations::get_by_ids_for_update(&mut tx, &[id]).await?;
+    let [row] = rows.as_slice() else {
+        return Err(controller_err!(
+            NotFound,
+            "No such credit registration.".to_string()
+        ));
+    };
     if row.superseded_by_id.is_some() {
         return Err(controller_err!(
             BadRequest,
             "This attempt has been replaced by a later one. Act on the later one.".to_string()
         ));
     }
+    let hand_rows = hand_action_rows(&mut tx, &rows).await?;
+    let [hand_row] = hand_rows.as_slice() else {
+        unreachable!("one row in, one row out");
+    };
 
     // `Any`: a human is already looking at this one row, so unlike the bulk transition below it is
     // not refused for being `submission_uncertain`.
-    if let Some(refusal) = payload
-        .action
-        .refusal(&row.resubmission_facts(), ResubmissionStrictness::Any)
-    {
-        return token.authorized_ok(web::Json(AdminTransitionCreditRegistrationResult {
+    if let Some(refusal) = action.refusal(hand_row, ResubmissionStrictness::Any) {
+        return Ok(AdminTransitionCreditRegistrationResult {
             outcome: AdminTransitionOutcome::Refused,
             refusal: Some(refusal),
             state: row.state,
             needs_admin_attention: row.needs_admin_attention,
-        }));
+        });
+    }
+    if dry_run {
+        return Ok(AdminTransitionCreditRegistrationResult {
+            outcome: AdminTransitionOutcome::Applied,
+            refusal: None,
+            state: row.state,
+            needs_admin_attention: row.needs_admin_attention,
+        });
     }
 
-    let mut tx = conn.begin().await?;
-    let applied = apply_transition(&mut tx, &row, payload.action, user.id, reason).await?;
+    let applied = apply_transition(&mut tx, row, action, actor_user_id, reason, base_url).await?;
     if applied.needs_due_now {
         credit_registrations::make_due_now_batch(
             &mut tx,
@@ -918,15 +1373,18 @@ pub async fn admin_transition_credit_registration(
         &mut tx,
         &NewCreditRegistrationAdminAction {
             target_id: Some(id),
-            reason: Some(reason.to_string()),
+            reason: reason.map(str::to_string),
             before_state: Some(row.state),
             after_state: Some(applied.state),
-            details: Some(serde_json::json!({ "outcome": applied.outcome })),
+            details: Some(serde_json::json!({
+                "outcome": applied.outcome,
+                "action": action,
+            })),
             affected_row_count: Some(1),
             ..NewCreditRegistrationAdminAction::new(
-                CreditRegistrationAdminAction::TransitionItem,
+                action.audit_action(),
                 CreditRegistrationAdminActionTarget::CreditRegistration,
-                user.id,
+                actor_user_id,
                 GLOBAL_ADMIN_ROLE,
             )
         },
@@ -934,12 +1392,12 @@ pub async fn admin_transition_credit_registration(
     .await?;
     tx.commit().await?;
 
-    token.authorized_ok(web::Json(AdminTransitionCreditRegistrationResult {
+    Ok(AdminTransitionCreditRegistrationResult {
         outcome: applied.outcome,
         refusal: None,
         state: applied.state,
         needs_admin_attention: applied.needs_admin_attention,
-    }))
+    })
 }
 
 /**
@@ -969,11 +1427,12 @@ pub async fn admin_bulk_transition_credit_registrations(
     user: AuthUser,
     pool: web::Data<PgPool>,
     payload: web::Json<AdminBulkTransitionPayload>,
+    app_conf: web::Data<ApplicationConfiguration>,
 ) -> ControllerResult<web::Json<AdminBulkTransitionResult>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
-    let reason = required_reason(&payload.reason)?;
+    let reason = action_reason(&payload.action, &payload.reason)?;
     if payload.credit_registration_ids.len() as i64 > MAX_ROWS_PER_BULK_TRANSITION {
         return Err(controller_err!(
             BadRequest,
@@ -981,6 +1440,12 @@ pub async fn admin_bulk_transition_credit_registrations(
         ));
     }
 
+    if payload.credit_registration_ids.is_empty() {
+        return Err(controller_err!(
+            BadRequest,
+            "Select at least one registration.".to_string()
+        ));
+    }
     // A selection built by clicking can name the same row twice, and reporting the duplicate as a
     // registration that does not exist would send an admin looking for a deleted row.
     let ids: Vec<Uuid> = payload
@@ -996,26 +1461,60 @@ pub async fn admin_bulk_transition_credit_registrations(
     // so a row the pipeline moves in between would make `apply_transition` refuse it and take every
     // row already applied down with it.
     let rows = credit_registrations::get_by_ids_for_update(&mut tx, &ids).await?;
+    let hand_rows = hand_action_rows(&mut tx, &rows).await?;
 
-    let mut applied_count = 0;
+    let mut applied_ids = Vec::new();
+    let mut applied_rows = Vec::new();
     let mut due_now_ids = Vec::new();
-    let mut skipped: HashMap<ResubmissionRefusal, i64> = HashMap::new();
-    for row in &rows {
+    let mut skipped: HashMap<ResubmissionRefusal, Vec<Uuid>> = HashMap::new();
+    for hand_row in &hand_rows {
+        let row = hand_row.registration;
         match payload.action.refusal(
-            &row.resubmission_facts(),
+            hand_row,
             ResubmissionStrictness::AnyExceptSubmissionUncertain,
         ) {
-            Some(refusal) => *skipped.entry(refusal).or_insert(0) += 1,
+            Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
+            None if payload.dry_run => applied_ids.push(row.id),
             None => {
-                let applied =
-                    apply_transition(&mut tx, row, payload.action, user.id, reason).await?;
+                let applied = apply_transition(
+                    &mut tx,
+                    row,
+                    &payload.action,
+                    user.id,
+                    reason,
+                    &app_conf.base_url,
+                )
+                .await?;
                 if applied.needs_due_now {
                     due_now_ids.push(row.id);
                 }
-                applied_count += 1;
+                applied_ids.push(row.id);
+                applied_rows.push((row.id, row.state, applied));
             }
         }
     }
+    let mut skipped: Vec<AdminBulkTransitionSkipCount> = skipped
+        .into_iter()
+        .map(|(refusal, ids)| AdminBulkTransitionSkipCount {
+            refusal,
+            count: ids.len() as i64,
+            credit_registration_ids: ids,
+        })
+        .collect();
+    skipped.sort_by_key(|skip| std::cmp::Reverse(skip.count));
+    let result = AdminBulkTransitionResult {
+        applied_count: applied_ids.len() as i64,
+        applied_credit_registration_ids: applied_ids,
+        skipped,
+        not_found_count: ids.len() as i64 - rows.len() as i64,
+        max_rows_per_call: MAX_ROWS_PER_BULK_TRANSITION,
+        is_dry_run: payload.dry_run,
+    };
+    if payload.dry_run {
+        tx.rollback().await?;
+        return token.authorized_ok(web::Json(result));
+    }
+
     // Batched rather than one `UPDATE` per row inside the loop above: the row transition needs its
     // own audit event per row, but making it due now does not.
     credit_registrations::make_due_now_batch(
@@ -1024,39 +1523,37 @@ pub async fn admin_bulk_transition_credit_registrations(
         EnrolmentCheckSource::AdminRequest,
     )
     .await?;
-    let mut skipped: Vec<AdminBulkTransitionSkipCount> = skipped
-        .into_iter()
-        .map(|(refusal, count)| AdminBulkTransitionSkipCount { refusal, count })
-        .collect();
-    skipped.sort_by_key(|skip| std::cmp::Reverse(skip.count));
-
-    models::credit_registration_admin_actions::record(
-        &mut tx,
-        &NewCreditRegistrationAdminAction {
-            reason: Some(reason.to_string()),
-            details: Some(serde_json::json!({
+    let batch = serde_json::json!({
+        "id": Uuid::new_v4(),
+        "applied_count": result.applied_count,
+        "skipped_count": result.skipped.iter().map(|skip| skip.count).sum::<i64>(),
+    });
+    let audit_rows: Vec<RegistrationAuditRow> = applied_rows
+        .iter()
+        .filter(|(_, _, applied)| applied.outcome != AdminTransitionOutcome::NoChange)
+        .map(|(id, before_state, applied)| RegistrationAuditRow {
+            credit_registration_id: *id,
+            before_state: Some(*before_state),
+            after_state: Some(applied.state),
+            details: serde_json::json!({
+                "outcome": applied.outcome,
                 "action": payload.action,
-                "credit_registration_ids": payload.credit_registration_ids,
-                "skipped": skipped,
-            })),
-            affected_row_count: Some(applied_count),
-            ..NewCreditRegistrationAdminAction::new(
-                CreditRegistrationAdminAction::TransitionItem,
-                CreditRegistrationAdminActionTarget::CreditRegistration,
-                user.id,
-                GLOBAL_ADMIN_ROLE,
-            )
-        },
+                "batch": batch,
+            }),
+        })
+        .collect();
+    models::credit_registration_admin_actions::record_per_registration(
+        &mut tx,
+        payload.action.audit_action(),
+        user.id,
+        GLOBAL_ADMIN_ROLE,
+        reason,
+        &audit_rows,
     )
     .await?;
     tx.commit().await?;
 
-    token.authorized_ok(web::Json(AdminBulkTransitionResult {
-        applied_count: i64::from(applied_count),
-        skipped,
-        not_found_count: ids.len() as i64 - rows.len() as i64,
-        max_rows_per_call: MAX_ROWS_PER_BULK_TRANSITION,
-    }))
+    token.authorized_ok(web::Json(result))
 }
 
 /**
@@ -1087,20 +1584,9 @@ pub async fn admin_requeue_retryable_credit_registrations(
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
     let reason = required_reason(&payload.reason)?;
-    let (target_kind, target_id) = match (payload.course_id, payload.external_credit_target_id) {
-        (Some(id), _) => (CreditRegistrationAdminActionTarget::Course, Some(id)),
-        (None, Some(id)) => (
-            CreditRegistrationAdminActionTarget::ExternalCreditTarget,
-            Some(id),
-        ),
-        (None, None) => (
-            CreditRegistrationAdminActionTarget::CreditRegistration,
-            None,
-        ),
-    };
 
     let mut tx = conn.begin().await?;
-    let requeued_count = credit_registrations::requeue_retryable_now(
+    let requeued_ids = credit_registrations::requeue_retryable_now(
         &mut tx,
         payload.course_id,
         payload.external_credit_target_id,
@@ -1108,24 +1594,30 @@ pub async fn admin_requeue_retryable_credit_registrations(
         MAX_ROWS_PER_REQUEUE,
     )
     .await?;
-    models::credit_registration_admin_actions::record(
+    let requeued_count = requeued_ids.len() as i64;
+    let batch = serde_json::json!({
+        "id": Uuid::new_v4(),
+        "applied_count": requeued_count,
+        "course_id": payload.course_id,
+        "external_credit_target_id": payload.external_credit_target_id,
+        "course_module_id": payload.course_module_id,
+    });
+    let audit_rows: Vec<RegistrationAuditRow> = requeued_ids
+        .iter()
+        .map(|id| RegistrationAuditRow {
+            credit_registration_id: *id,
+            before_state: None,
+            after_state: None,
+            details: serde_json::json!({ "batch": batch }),
+        })
+        .collect();
+    models::credit_registration_admin_actions::record_per_registration(
         &mut tx,
-        &NewCreditRegistrationAdminAction {
-            target_id,
-            reason: Some(reason.to_string()),
-            details: Some(serde_json::json!({
-                "course_id": payload.course_id,
-                "external_credit_target_id": payload.external_credit_target_id,
-                "course_module_id": payload.course_module_id,
-            })),
-            affected_row_count: Some(i32::try_from(requeued_count).unwrap_or(i32::MAX)),
-            ..NewCreditRegistrationAdminAction::new(
-                CreditRegistrationAdminAction::RequeueBatch,
-                target_kind,
-                user.id,
-                GLOBAL_ADMIN_ROLE,
-            )
-        },
+        CreditRegistrationAdminAction::RequeueBatch,
+        user.id,
+        GLOBAL_ADMIN_ROLE,
+        Some(reason),
+        &audit_rows,
     )
     .await?;
     tx.commit().await?;
@@ -1146,85 +1638,196 @@ struct AppliedHandAction {
     needs_due_now: bool,
 }
 
-/// Applies one hand action in the caller's transaction.
+/// The audit reason for `action`: required and trimmed where the action needs one, else whatever was
+/// given, if anything. Refuses a wrong-course verdict that names no course.
+fn action_reason<'a>(
+    action: &AdminCreditRegistrationAction,
+    reason: &'a str,
+) -> Result<Option<&'a str>, ControllerError> {
+    if let AdminCreditRegistrationAction::MarkWrongCourse { wrong_course, .. } = action
+        && wrong_course.trim().is_empty()
+    {
+        return Err(controller_err!(
+            BadRequest,
+            "Name the course the student enrolled on.".to_string()
+        ));
+    }
+    if action.requires_reason() {
+        return required_reason(reason).map(Some);
+    }
+    Ok(non_empty_trimmed(reason))
+}
+
+/// Applies one hand action in the caller's transaction, queueing any email it sends there too.
 ///
-/// The caller has already asked `admin_transition_refusal` whether this row may take the move,
-/// because what a refusal is reported as differs per caller. Making the row due is left to the
-/// caller too, rather than done here, so the bulk caller can batch it over every row it applies
-/// instead of one `UPDATE` per row.
+/// The caller must already have checked [`AdminCreditRegistrationAction::refusal`], since callers
+/// report refusals differently. Making the row due is also the caller's job, so bulk can batch it.
+/// `reason` is `Some` for every action that requires one.
 async fn apply_transition(
     tx: &mut PgConnection,
     row: &credit_registrations::CreditRegistration,
-    action: AdminCreditRegistrationAction,
+    action: &AdminCreditRegistrationAction,
     actor_user_id: Uuid,
-    reason: &str,
+    reason: Option<&str>,
+    base_url: &str,
 ) -> Result<AppliedHandAction, ControllerError> {
     let id = row.id;
+    let unchanged = |outcome| AppliedHandAction {
+        outcome,
+        state: row.state,
+        needs_admin_attention: row.needs_admin_attention,
+        needs_due_now: false,
+    };
     Ok(match action {
         AdminCreditRegistrationAction::ClearNeedsAdminAttention => {
             if !row.needs_admin_attention {
-                AppliedHandAction {
-                    outcome: AdminTransitionOutcome::NoChange,
-                    state: row.state,
-                    needs_admin_attention: false,
-                    needs_due_now: false,
-                }
-            } else {
-                credit_registrations::set_needs_admin_attention(
-                    tx,
-                    id,
-                    credit_registrations::AdminAttention::Clear,
-                )
-                .await?;
-                insert_admin_action_event(tx, id, actor_user_id, reason).await?;
-                AppliedHandAction {
-                    outcome: AdminTransitionOutcome::Applied,
-                    state: row.state,
-                    needs_admin_attention: false,
-                    needs_due_now: false,
-                }
+                return Ok(unchanged(AdminTransitionOutcome::NoChange));
+            }
+            credit_registrations::set_needs_admin_attention(
+                tx,
+                id,
+                credit_registrations::AdminAttention::Clear,
+            )
+            .await?;
+            insert_admin_action_event(tx, id, actor_user_id, reason.unwrap_or_default()).await?;
+            AppliedHandAction {
+                needs_admin_attention: false,
+                ..unchanged(AdminTransitionOutcome::Applied)
             }
         }
         AdminCreditRegistrationAction::CheckNow => {
-            insert_admin_action_event(tx, id, actor_user_id, reason).await?;
+            insert_admin_action_event(tx, id, actor_user_id, reason.unwrap_or_default()).await?;
             AppliedHandAction {
-                outcome: AdminTransitionOutcome::Applied,
-                state: row.state,
-                needs_admin_attention: row.needs_admin_attention,
                 needs_due_now: true,
+                ..unchanged(AdminTransitionOutcome::Applied)
             }
         }
         AdminCreditRegistrationAction::StateMove { to_state } => {
-            let to_state = to_state.to_state();
-            let after = credit_registrations::transition(
+            move_by_hand(tx, row, to_state.to_state(), actor_user_id, reason).await?
+        }
+        AdminCreditRegistrationAction::CancelHandledAnotherWay => {
+            credit_registration_verdicts::insert(
                 tx,
-                id,
-                &Transition {
-                    needs_admin_attention: Some(credit_registrations::AdminAttention::Clear),
-                    event_kind: CreditRegistrationEventKind::AdminAction,
-                    event_message: Some(reason.to_string()),
-                    actor_user_id: Some(actor_user_id),
-                    // Refuses to overwrite a row the pipeline (or another admin) has moved on since
-                    // `row` was read. The bulk caller reads its rows locked, so only the single-row
-                    // path can actually trip this.
-                    expected_from_state: Some(row.state),
-                    ..Transition::by_hand(to_state)
+                &NewCreditRegistrationVerdict {
+                    credit_registration_id: id,
+                    kind: CreditRegistrationVerdictKind::HandledAnotherWay,
+                    recorded_by_user_id: actor_user_id,
+                    message: None,
+                    wrong_course: None,
                 },
             )
             .await?;
-            // Nothing else brings the row forward, so without a due-now the resubmit would sit out
-            // the backoff whatever failed last set.
-            AppliedHandAction {
-                outcome: AdminTransitionOutcome::Applied,
-                state: after.state,
-                needs_admin_attention: after.needs_admin_attention,
-                needs_due_now: !after.state.is_terminal(),
-            }
+            move_by_hand(
+                tx,
+                row,
+                CreditRegistrationState::Cancelled,
+                actor_user_id,
+                reason,
+            )
+            .await?
+        }
+        AdminCreditRegistrationAction::MarkNotEnrolled {
+            message,
+            email_student,
+        }
+        | AdminCreditRegistrationAction::MarkWrongCourse {
+            message,
+            email_student,
+            ..
+        } => {
+            let (kind, wrong_course) = match action {
+                AdminCreditRegistrationAction::MarkWrongCourse { wrong_course, .. } => (
+                    CreditRegistrationVerdictKind::WrongCourse,
+                    Some(wrong_course.as_str()),
+                ),
+                _ => (CreditRegistrationVerdictKind::NotEnrolled, None),
+            };
+            record_enrolment_verdict(
+                tx,
+                id,
+                kind,
+                actor_user_id,
+                message.as_deref(),
+                wrong_course,
+                email_student.then_some(base_url),
+            )
+            .await?;
+            unchanged(AdminTransitionOutcome::Applied)
+        }
+        AdminCreditRegistrationAction::WithdrawEnrolmentVerdict => {
+            let withdrawn =
+                credit_registration_verdicts::withdraw_standing(tx, id, actor_user_id).await?;
+            unchanged(if withdrawn.is_some() {
+                AdminTransitionOutcome::Applied
+            } else {
+                AdminTransitionOutcome::NoChange
+            })
         }
     })
 }
 
-async fn one_admin_row(
+/// A hand state move, with the reason on the row's timeline.
+async fn move_by_hand(
+    tx: &mut PgConnection,
+    row: &credit_registrations::CreditRegistration,
+    to_state: CreditRegistrationState,
+    actor_user_id: Uuid,
+    reason: Option<&str>,
+) -> Result<AppliedHandAction, ControllerError> {
+    let after = credit_registrations::transition(
+        tx,
+        row.id,
+        &Transition {
+            needs_admin_attention: Some(credit_registrations::AdminAttention::Clear),
+            event_kind: CreditRegistrationEventKind::AdminAction,
+            event_message: reason.map(str::to_string),
+            actor_user_id: Some(actor_user_id),
+            // Refuses if the pipeline or another admin moved the row since `row` was read. Bulk
+            // reads its rows locked, so only the single-row path can trip this.
+            expected_from_state: Some(row.state),
+            ..Transition::by_hand(to_state)
+        },
+    )
+    .await?;
+    // Without a due-now the resubmit would sit out the backoff the last failure set.
+    Ok(AppliedHandAction {
+        outcome: AdminTransitionOutcome::Applied,
+        state: after.state,
+        needs_admin_attention: after.needs_admin_attention,
+        needs_due_now: !after.state.is_terminal(),
+    })
+}
+
+/// Records a not-enrolled or wrong-course verdict, and emails the student when `email_base_url` is
+/// given.
+async fn record_enrolment_verdict(
+    tx: &mut PgConnection,
+    credit_registration_id: Uuid,
+    kind: CreditRegistrationVerdictKind,
+    actor_user_id: Uuid,
+    message: Option<&str>,
+    wrong_course: Option<&str>,
+    email_base_url: Option<&str>,
+) -> Result<CreditRegistrationVerdict, ControllerError> {
+    let verdict = credit_registration_verdicts::insert(
+        tx,
+        &NewCreditRegistrationVerdict {
+            credit_registration_id,
+            kind,
+            recorded_by_user_id: actor_user_id,
+            message,
+            wrong_course,
+        },
+    )
+    .await?;
+    if let Some(base_url) = email_base_url {
+        let delivery = hand_check_emails::queue_verdict_email(tx, &verdict, base_url).await?;
+        credit_registration_verdicts::set_email_delivery_id(tx, verdict.id, delivery).await?;
+    }
+    Ok(verdict)
+}
+
+pub(super) async fn one_admin_row(
     conn: &mut PgConnection,
     id: Uuid,
 ) -> Result<Option<AdminCreditRegistration>, ControllerError> {
@@ -1248,13 +1851,19 @@ struct AttentionLookup {
     /// Queue order, which `ids` preserves.
     rows: Vec<AttentionLookupRow>,
     index_by_id: HashMap<Uuid, usize>,
+    /// Empty unless loaded with reactions.
+    reacted_ids: HashSet<Uuid>,
 }
 
 struct AttentionLookupRow {
     id: Uuid,
+    /// Match key of the row's course code.
+    course_code_key: Option<String>,
     reasons: Vec<AttentionReason>,
+    section: AttentionSection,
     standing: AttentionStanding,
     blocking_problem: Option<BlockingProblem>,
+    sisu_cause: Option<SisuRowCause>,
     dismissed_reasons: Option<Vec<AttentionReason>>,
     dismissed_at: Option<DateTime<Utc>>,
     dismissed_by_user_id: Option<Uuid>,
@@ -1265,23 +1874,35 @@ struct AttentionLookupRow {
 
 impl AttentionLookup {
     /// `only_ids` narrows the lookup to those rows; `None` loads the whole queue.
+    /// `with_reactions` also loads which rows someone has reacted to.
     async fn load(
         conn: &mut PgConnection,
         app_conf: &ApplicationConfiguration,
         only_ids: Option<&[Uuid]>,
+        with_reactions: bool,
     ) -> Result<Self, ControllerError> {
         let rules = attention_rules(conn, app_conf).await?;
-        let rows = credit_registrations::get_attention_items(conn, &rules, only_ids)
-            .await?
+        let rows = credit_registrations::get_attention_items(conn, &rules, only_ids).await?;
+        let reacted_ids = if with_reactions {
+            credit_registrations::get_reacted_ids(conn, &rows).await?
+        } else {
+            HashSet::new()
+        };
+        let sisu_facts = SisuRowFacts::load(conn, &rows).await?;
+        let rows = rows
             .into_iter()
             .map(|row| {
-                let standing = row.standing(&rules.blocking);
+                let section = row.section(&rules.blocking);
                 AttentionLookupRow {
+                    sisu_cause: sisu_facts.cause(&row),
                     id: row.id,
-                    standing,
-                    blocking_problem: (standing == AttentionStanding::ExplainedByProblem)
-                        .then(|| row.blocking_problem(&rules.blocking))
-                        .flatten(),
+                    course_code_key: row.uh_course_code.as_deref().map(course_code_match_key),
+                    standing: section.standing(),
+                    blocking_problem: match &section {
+                        AttentionSection::Problem(problem) => Some(problem.clone()),
+                        _ => None,
+                    },
+                    section,
                     reasons: row.reasons,
                     dismissed_reasons: row.dismissed_reasons,
                     dismissed_at: row.dismissed_at,
@@ -1297,7 +1918,11 @@ impl AttentionLookup {
             .enumerate()
             .map(|(index, row)| (row.id, index))
             .collect();
-        Ok(Self { rows, index_by_id })
+        Ok(Self {
+            rows,
+            index_by_id,
+            reacted_ids,
+        })
     }
 
     fn ids(&self, keep: impl Fn(&AttentionLookupRow) -> bool) -> Vec<Uuid> {
@@ -1310,6 +1935,136 @@ impl AttentionLookup {
 
     fn get(&self, id: Uuid) -> Option<&AttentionLookupRow> {
         self.index_by_id.get(&id).map(|&index| &self.rows[index])
+    }
+}
+
+impl AttentionLookupRow {
+    /// Whether a confirmed Sisu setup problem accounts for the row, narrowed to `check` and to the
+    /// code with match key `course_code_key` when given.
+    fn is_held_up_by_sisu_problem(
+        &self,
+        check: Option<SisuCatalogCheck>,
+        course_code_key: Option<&str>,
+    ) -> bool {
+        let from_group = self
+            .blocking_problem
+            .as_ref()
+            .filter(|problem| problem.kind == BlockingProblemKind::SisuCourseSetup)
+            .and_then(|problem| problem.sisu_setup_problem.as_ref())
+            .map(|problem| problem.check_id);
+        let from_cause: &[SisuCatalogCheck] = match &self.sisu_cause {
+            Some(SisuRowCause::KnownProblem { check_ids }) => check_ids,
+            _ => &[],
+        };
+        if from_group.is_none() && from_cause.is_empty() {
+            return false;
+        }
+        let is_check_matched =
+            check.is_none_or(|check| from_group == Some(check) || from_cause.contains(&check));
+        let is_code_matched =
+            course_code_key.is_none_or(|key| self.course_code_key.as_deref() == Some(key));
+        is_check_matched && is_code_matched
+    }
+}
+
+/// The Needs attention section the list is narrowed to, if any. A Sisu group takes both its
+/// check and its course code.
+fn attention_section_selector(
+    query: &ListCreditRegistrationsQuery,
+) -> Result<Option<AttentionSectionSelector<'_>>, ControllerError> {
+    let course_code = query.attention_sisu_course_code.as_deref();
+    let sisu_group = match (query.attention_sisu_check, course_code) {
+        (Some(check), Some(course_code)) => {
+            Some(AttentionSectionSelector::SisuProblem { check, course_code })
+        }
+        (None, None) => None,
+        _ => {
+            return Err(controller_err!(
+                BadRequest,
+                "attention_sisu_check and attention_sisu_course_code go together.".to_string()
+            ));
+        }
+    };
+    match (
+        query.attention_phase.map(AttentionSectionSelector::Phase),
+        sisu_group,
+    ) {
+        (Some(_), Some(_)) => Err(controller_err!(
+            BadRequest,
+            "A list is narrowed to one Needs attention section at most.".to_string()
+        )),
+        (phase, sisu_group) => Ok(phase.or(sisu_group)),
+    }
+}
+
+/// `steps`, narrowed to `phases` when any are given; every step of `phases` when no step is.
+fn steps_in_phases(steps: &[TimelineStep], phases: &[TimelinePhase]) -> Vec<TimelineStep> {
+    if phases.is_empty() {
+        return steps.to_vec();
+    }
+    let candidates: &[TimelineStep] = if steps.is_empty() {
+        &TimelineStep::ALL
+    } else {
+        steps
+    };
+    candidates
+        .iter()
+        .copied()
+        .filter(|step| phases.contains(&step.phase()))
+        .collect()
+}
+
+/// The verdicts and old-account cases behind a page of ledger rows.
+struct HandCheckMarks {
+    standing_verdicts: HashMap<Uuid, CreditRegistrationVerdict>,
+    handled_another_way: HashMap<Uuid, CreditRegistrationVerdict>,
+    old_account_cases: HashMap<Uuid, OldAccountCase>,
+}
+
+impl HandCheckMarks {
+    async fn load(
+        conn: &mut PgConnection,
+        rows: &[AdminCreditRegistration],
+    ) -> Result<Self, ControllerError> {
+        let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+        let standing_verdicts =
+            credit_registration_verdicts::get_standing_by_registration_ids(conn, &ids)
+                .await?
+                .into_iter()
+                .map(|verdict| (verdict.credit_registration_id, verdict))
+                .collect();
+        let canceled: Vec<Uuid> = rows
+            .iter()
+            .filter(|row| row.state == CreditRegistrationState::Cancelled)
+            .map(|row| row.id)
+            .collect();
+        let mut handled_another_way = HashMap::new();
+        if !canceled.is_empty() {
+            for verdict in credit_registration_verdicts::get_by_registration_ids_and_kind(
+                conn,
+                &canceled,
+                CreditRegistrationVerdictKind::HandledAnotherWay,
+            )
+            .await?
+            {
+                // Newest first, so the first one per row is the cancel in force.
+                handled_another_way
+                    .entry(verdict.credit_registration_id)
+                    .or_insert(verdict);
+            }
+        }
+        let user_ids: Vec<Uuid> = rows.iter().map(|row| row.user_id).collect();
+        let old_account_cases =
+            credit_registration_old_account_cases::get_standing_by_user_ids(conn, &user_ids)
+                .await?
+                .into_iter()
+                .map(|case| (case.user_id, case))
+                .collect();
+        Ok(Self {
+            standing_verdicts,
+            handled_another_way,
+            old_account_cases,
+        })
     }
 }
 
@@ -1355,6 +2110,7 @@ async fn linking_schedule_for(
 fn to_admin_row(
     row: AdminCreditRegistration,
     attention: &AttentionLookup,
+    marks: &HandCheckMarks,
 ) -> AdminCreditRegistrationRow {
     let position = row.position();
     let picked = attention.get(row.id);
@@ -1376,6 +2132,11 @@ fn to_admin_row(
             .map(|picked| picked.reasons.clone())
             .unwrap_or_default(),
         attention_standing: standing,
+        blocking_problem: picked.and_then(|picked| picked.blocking_problem.clone()),
+        sisu_cause: picked.and_then(|picked| picked.sisu_cause.clone()),
+        enrolment_verdict: marks.standing_verdicts.get(&row.id).cloned(),
+        handled_another_way: marks.handled_another_way.get(&row.id).cloned(),
+        old_account_case: marks.old_account_cases.get(&row.user_id).cloned(),
         pressed_at: row.pressed_at,
         enrolment_route: row.enrolment_route,
         last_visited_at: row.last_visited_at,
@@ -1423,6 +2184,8 @@ fn to_admin_row(
         uh_course_code: row.uh_course_code,
         current_uh_course_code: row.current_uh_course_code,
         selected_enrolment_id: row.selected_enrolment_id,
+        selected_enrolment_realisation_id: row.selected_enrolment_realisation_id,
+        selected_enrolment_kind: row.selected_enrolment_kind,
         grade_scale_id: row.grade_scale_id,
         grade_id: row.grade_id,
         credits: row.credits,
@@ -1455,6 +2218,14 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route(
         "/registrations",
         web::get().to(list_credit_registrations_for_admin),
+    )
+    .route(
+        "/registrations/matching-ids",
+        web::get().to(list_credit_registration_ids_for_admin),
+    )
+    .route(
+        "/registrations/by-ids",
+        web::post().to(get_credit_registrations_for_admin_by_ids),
     )
     .route(
         "/registrations/{credit_registration_id}",

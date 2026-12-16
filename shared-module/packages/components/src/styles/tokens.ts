@@ -125,7 +125,7 @@ export const tokensGlobal = injectGlobal`
     --focus-ring-offset-color: transparent;
     --focus-ring-color: rgb(31, 105, 100);
 
-    /* disabled */
+    /* disabled: unfilled controls fade; filled buttons take the --btn-disabled-* colors */
     --btn-disabled-opacity: 0.55;
 
     /* loading */
@@ -265,6 +265,191 @@ export const tokensGlobal = injectGlobal`
     --gradient-green: linear-gradient(to bottom right, #075854, #4de2c5);
     --gradient-blue: linear-gradient(-70deg, #020344 0%, #28b8d5 100%);
 
+    /* roles — what a color is for. Component tokens map to these, never to the palette, so a
+       theme only has to redefine this block. Every *-fg role keeps 4.5:1 on every surface role. */
+    --text-primary: var(--color-gray-700);
+    --text-secondary: var(--color-gray-500);
+    --text-on-strong: var(--color-clear-50);
+    --surface-page: var(--color-clear-50);
+    --surface-raised: var(--color-clear-50);
+    --surface-subtle: var(--color-clear-100);
+    --surface-hover: var(--color-clear-100);
+    --surface-pressed: var(--color-clear-200);
+    --surface-selected: var(--color-blue-50);
+    --border-subtle: var(--color-clear-300);
+    --border-default: var(--color-clear-400);
+    --border-strong: var(--color-clear-500);
+    --border-selected: var(--color-blue-600);
+    --icon-default: var(--color-gray-500);
+    --status-success-fg: var(--color-green-600);
+    --status-warning-fg: var(--color-gray-700);
+    --status-warning-surface: var(--color-yellow-100);
+    --status-warning-border: var(--color-yellow-700);
+    --status-danger-fg: var(--color-red-700);
+    --status-danger-surface: var(--color-red-50);
+    --status-danger-border: var(--color-red-200);
+    --status-info-fg: var(--color-blue-700);
+    --status-info-surface: var(--color-blue-50);
+    --status-info-border: var(--color-blue-200);
+    --code-fg: var(--color-gray-700);
+    --code-surface: var(--color-clear-100);
+    --code-border: var(--color-clear-300);
+    --code-key: var(--color-blue-700);
+    --code-string: var(--color-green-700);
+    --code-number: var(--color-crimson-600);
+    --code-literal: var(--color-crimson-600);
+    --code-punctuation: var(--color-gray-500);
+    --surface-strong: var(--color-gray-700);
+    --text-selected: var(--color-blue-800);
+    --status-neutral-fg: var(--color-gray-700);
+    --status-neutral-surface: var(--color-gray-50);
+    --status-neutral-border: var(--color-gray-200);
+    --status-success-surface: var(--color-green-100);
+    --status-success-border: var(--color-green-300);
+
+    /* badge */
+    --badge-neutral-fg: var(--status-neutral-fg);
+    --badge-neutral-surface: var(--status-neutral-surface);
+    --badge-neutral-border: var(--status-neutral-border);
+    --badge-info-fg: var(--status-info-fg);
+    --badge-info-surface: var(--status-info-surface);
+    --badge-info-border: var(--status-info-border);
+    --badge-success-fg: var(--status-success-fg);
+    --badge-success-surface: var(--status-success-surface);
+    --badge-success-border: var(--status-success-border);
+    --badge-warning-fg: var(--status-warning-fg);
+    --badge-warning-surface: var(--status-warning-surface);
+    --badge-warning-border: var(--status-warning-border);
+    --badge-danger-fg: var(--status-danger-fg);
+    --badge-danger-surface: var(--status-danger-surface);
+    --badge-danger-border: var(--status-danger-border);
+    --badge-description-fg: var(--text-secondary);
+
+    /* copy button */
+    --copy-button-fg: var(--icon-default);
+    --copy-button-fg-hover: var(--text-primary);
+    --copy-button-surface-hover: var(--surface-pressed);
+    --copy-button-success-fg: var(--status-success-fg);
+    --copy-button-error-fg: var(--status-danger-fg);
+    --copy-button-tooltip-fg: var(--text-on-strong);
+    --copy-button-tooltip-surface: var(--surface-strong);
+    --copy-button-focus-ring: var(--focus-ring-color);
+
+    /* description list */
+    --description-list-label-fg: var(--text-secondary);
+    --description-list-value-fg: var(--text-primary);
+    --description-list-secondary-fg: var(--text-secondary);
+    --description-list-section-fg: var(--text-primary);
+
+    /* dialog */
+    --dialog-fg: var(--text-primary);
+    --dialog-surface: var(--surface-raised);
+    --dialog-description-fg: var(--text-secondary);
+    --dialog-rule: var(--border-subtle);
+    --dialog-close-surface-hover: var(--surface-pressed);
+    --dialog-focus-ring: var(--focus-ring-color);
+
+    /* empty state */
+    --empty-state-fg: var(--text-secondary);
+    --empty-state-title-fg: var(--text-primary);
+    --empty-state-icon-fg: var(--icon-default);
+
+    /* filter chip group */
+    --filter-chip-label-fg: var(--text-secondary);
+    --filter-chip-fg: var(--text-primary);
+    --filter-chip-count-fg: var(--text-secondary);
+    --filter-chip-surface: var(--surface-raised);
+    --filter-chip-border: var(--border-subtle);
+    --filter-chip-border-hover: var(--border-strong);
+    --filter-chip-selected-fg: var(--text-selected);
+    --filter-chip-selected-surface: var(--surface-selected);
+    --filter-chip-selected-border: var(--border-selected);
+    --filter-chip-focus-ring: var(--focus-ring-color);
+
+    /* form section */
+    --form-section-title-fg: var(--text-primary);
+    --form-section-description-fg: var(--text-secondary);
+    --form-section-rule: var(--border-subtle);
+
+    /* json viewer */
+    --json-viewer-fg: var(--code-fg);
+    --json-viewer-surface: var(--code-surface);
+    --json-viewer-border: var(--code-border);
+    --json-viewer-key: var(--code-key);
+    --json-viewer-string: var(--code-string);
+    --json-viewer-number: var(--code-number);
+    --json-viewer-literal: var(--code-literal);
+    --json-viewer-punctuation: var(--code-punctuation);
+
+    /* notice */
+    --notice-fg: var(--text-primary);
+    --notice-warning-icon: var(--status-warning-fg);
+    --notice-warning-surface: var(--status-warning-surface);
+    --notice-warning-border: var(--status-warning-border);
+    --notice-danger-icon: var(--status-danger-fg);
+    --notice-danger-surface: var(--status-danger-surface);
+    --notice-danger-border: var(--status-danger-border);
+    --notice-info-icon: var(--status-info-fg);
+    --notice-info-surface: var(--status-info-surface);
+    --notice-info-border: var(--status-info-border);
+
+    /* section card */
+    --section-card-fg: var(--text-primary);
+    --section-card-meta-fg: var(--text-secondary);
+    --section-card-surface: var(--surface-raised);
+    --section-card-border: var(--border-default);
+    --section-card-rule: var(--border-subtle);
+    --section-card-trigger-fg: var(--icon-default);
+    --section-card-trigger-surface-hover: var(--surface-hover);
+    --section-card-focus-ring: var(--focus-ring-color);
+
+    /* stepper */
+    --stepper-fg: var(--text-secondary);
+    --stepper-fg-reached: var(--text-primary);
+    --stepper-answer-fg: var(--text-secondary);
+    --stepper-circle-surface: var(--surface-raised);
+    --stepper-circle-border: var(--status-neutral-border);
+    --stepper-circle-fg: var(--text-secondary);
+    --stepper-reached: var(--status-success-fg);
+    --stepper-done-fg: var(--text-on-strong);
+    --stepper-current-fg: var(--color-green-700);
+    --stepper-current-halo: var(--status-success-surface);
+    --stepper-connector: var(--color-gray-100);
+    --stepper-connector-reached: var(--color-green-600);
+
+    /* status text */
+    --status-text-neutral-fg: var(--text-secondary);
+    --status-text-problem-fg: var(--text-primary);
+    --status-text-problem-icon: var(--status-danger-fg);
+
+    /* table */
+    --table-fg: var(--text-primary);
+    --table-font-size: var(--font-size-1);
+    --table-header-fg: var(--text-secondary);
+    --table-header-fg-hover: var(--text-primary);
+    --table-header-font-size: var(--font-size-0);
+    --table-caption-fg: var(--text-secondary);
+    --table-empty-fg: var(--text-secondary);
+    --table-group-fg: var(--text-primary);
+    --table-stub-fg: var(--text-secondary);
+    --table-stub-action-fg: var(--link-fg);
+    --table-status-icon-fg: var(--icon-default);
+    --table-cell-padding-y: var(--space-2);
+    --table-cell-padding-x: var(--space-3-5);
+    --table-rule: var(--border-subtle);
+    --table-footer-rule: var(--border-strong);
+    --table-stack-border: var(--border-subtle);
+    --table-row-hover-surface: var(--surface-hover);
+    --table-row-selected-surface: var(--surface-selected);
+    --table-detail-surface: var(--surface-subtle);
+    --table-sticky-surface: var(--surface-raised);
+    --table-sticky-shadow-color: rgb(var(--shadow-rgb) / 0.25);
+    --table-fade-color: var(--surface-raised);
+    --table-control-fg: var(--icon-default);
+    --table-control-fg-hover: var(--text-primary);
+    --table-control-surface-hover: var(--surface-pressed);
+    --table-focus-ring: var(--focus-ring-color);
+
     /* link. Blue, not the brand green: a green link is read as a status in a table of statuses,
        and every other link in the app is blue. */
     --link-fg: var(--color-blue-700);
@@ -324,6 +509,15 @@ export const tokensGlobal = injectGlobal`
     --btn-danger-bg-hover: var(--color-crimson-800);
     --btn-danger-bg-pressed: var(--color-crimson-900);
 
+    /* disabled filled buttons */
+    --btn-disabled-surface: var(--color-gray-100);
+    --btn-disabled-fg: var(--text-secondary);
+    --btn-disabled-reason-fg: var(--text-secondary);
+
+    /* link */
+    --btn-link-fg: var(--link-fg);
+    --btn-link-fg-hover: var(--link-fg-hover);
+
     /* field */
     --field-bg: #ffffff;
     --field-bg-disabled: var(--color-gray-50);
@@ -352,7 +546,7 @@ export const tokensGlobal = injectGlobal`
     --field-fg: var(--field-text-color);
     --field-label: var(--field-label-color);
     --field-description: var(--field-message-color);
-    --field-placeholder: var(--color-gray-400);
+    --field-placeholder: var(--text-secondary);
     --field-chrome: var(--field-icon-color);
     --field-border: var(--field-border-color);
     --field-border-focus: var(--field-border-color-focus);
@@ -372,7 +566,6 @@ export const tokensGlobal = injectGlobal`
 
     /* switch-specific */
     --switch-thumb: var(--color-primary-100);
-    --switch-focus-ring: rgba(31, 105, 100, 0.18);
 
     /* query result */
     --query-skeleton-surface-light:

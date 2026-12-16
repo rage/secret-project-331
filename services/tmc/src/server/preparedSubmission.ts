@@ -12,42 +12,20 @@ import {
 } from "@/tmc/langs"
 import { ZIP_ARCHIVE_EXTENSION } from "@/util/archiveTypes"
 import { createLogger } from "@/util/logger"
+import { createSlotLimiter } from "@/util/slotLimiter"
 
 import type { GradingRequestFile } from "./requestSchemas"
 
 const { log, debug } = createLogger("grade")
 
 /**
- * Gradings prepared at once in this process. Each holds its archives on disk and a sandbox pod or
- * dispatch in memory, and the service's own memory limit is small; the rest wait their turn.
+ * Limits the gradings prepared at once in this process. Each holds its archives on disk and a
+ * sandbox pod or dispatch in memory, and the service's own memory limit is small.
  */
-const MAX_CONCURRENT_GRADINGS = 4
-let runningGradings = 0
-const waitingGradings: (() => void)[] = []
+export const withGradingSlot = createSlotLimiter(4)
 
 /** tmc-langs' naive submission extraction, which a project archive never needs. */
 const EXTRACT_SUBMISSION_NAIVELY = false
-
-/** Runs `grade` once fewer than `MAX_CONCURRENT_GRADINGS` others run. */
-export async function withGradingSlot<T>(grade: () => Promise<T>): Promise<T> {
-  if (runningGradings >= MAX_CONCURRENT_GRADINGS) {
-    await new Promise<void>((resolve) => {
-      waitingGradings.push(resolve)
-    })
-  } else {
-    runningGradings++
-  }
-  try {
-    return await grade()
-  } finally {
-    const next = waitingGradings.shift()
-    if (next) {
-      next()
-    } else {
-      runningGradings--
-    }
-  }
-}
 
 /** Where the host serves an answer and its exercise template. The URLs are claimed and expire. */
 export interface SubmissionSource {
@@ -88,8 +66,8 @@ export function answerCompression(file: Pick<GradingRequestFile, "name" | "mime"
  * Downloads an answer and its template, prepares them for a sandbox and passes the result to
  * `run`, removing the files once `run` settles.
  *
- * @throws TemplateError when the template is unusable, a `LangsError` when the answer is, and
- *   anything a download throws.
+ * @throws TemplateError when the template is unusable, or a `LangsError`
+ *   when the answer is, and anything a download throws.
  */
 export async function withPreparedSubmission<T>(
   source: SubmissionSource,
@@ -112,6 +90,7 @@ export async function withPreparedSubmission<T>(
       }
     }
 
+    const compression = answerCompression(source.answer)
     debug("extracting template")
     const extractedTemplatePath = temporaryDirectory()
     tempPaths.push(extractedTemplatePath)
@@ -139,7 +118,7 @@ export async function withPreparedSubmission<T>(
       extractedTemplatePath,
       archivePath,
       submissionArchivePath,
-      answerCompression(source.answer),
+      compression,
       EXTRACT_SUBMISSION_NAIVELY,
       log,
     )

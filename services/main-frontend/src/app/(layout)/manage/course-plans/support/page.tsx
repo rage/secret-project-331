@@ -31,6 +31,14 @@ import { formatPlanMemberName } from "../coursePlanMembers"
 import { stageLabel } from "../coursePlanStages"
 import CourseDesignAssistantSection from "./CourseDesignAssistantSection"
 
+const COLUMN_ID = {
+  PLAN: "plan",
+  STATUS: "status",
+  ACTIVE_STAGE: "activeStage",
+  SCHEDULE: "schedule",
+  TASKS: "tasks",
+} as const
+
 const introStyles = css`
   margin: 0 0 1.5rem;
   color: ${baseTheme.colors.gray[600]};
@@ -139,9 +147,10 @@ function CoursePlansSupportPage() {
             responsive={TABLE_STACK}
             columns={[
               {
+                id: COLUMN_ID.PLAN,
                 header: t("course-plans-support-column-plan"),
-                grow: true,
-                cell: (row) => (
+                meta: { grow: true },
+                cell: ({ row: { original: row } }) => (
                   <span className={cellStackStyles}>
                     <strong>{row.plan.name ?? t("course-plans-untitled-plan")}</strong>
                     <span className={mutedStyles}>
@@ -151,23 +160,27 @@ function CoursePlansSupportPage() {
                 ),
               },
               {
+                id: COLUMN_ID.STATUS,
                 header: t("course-plans-support-column-status"),
-                cell: (row) => planStatusLabel(row.plan.status, t),
+                cell: ({ row }) => planStatusLabel(row.original.plan.status, t),
               },
               {
+                id: COLUMN_ID.ACTIVE_STAGE,
                 header: t("course-plans-support-column-active-stage"),
-                cell: (row) =>
+                cell: ({ row: { original: row } }) =>
                   row.plan.active_stage
                     ? stageLabel(row.plan.active_stage, t)
                     : t("course-plans-none"),
               },
               {
+                id: COLUMN_ID.SCHEDULE,
                 header: t("course-plans-support-column-schedule"),
-                cell: (row) => scheduleHealth(row, t),
+                cell: ({ row }) => scheduleHealth(row.original, t),
               },
               {
+                id: COLUMN_ID.TASKS,
                 header: t("course-plans-support-column-tasks"),
-                cell: (row) =>
+                cell: ({ row: { original: row } }) =>
                   t("course-plans-support-tasks-done", {
                     completed: row.stages.reduce(
                       (sum, stage) => sum + stage.completed_task_count,

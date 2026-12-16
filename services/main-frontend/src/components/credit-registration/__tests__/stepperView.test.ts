@@ -3,6 +3,7 @@ import type { MyCreditRegistration, MyEnrolmentRoute } from "@/generated/api/typ
 import {
   canWithdrawEnrolmentConfirmation,
   courseCodeOf,
+  coursesStatusPageOf,
   detourRoute,
   ectsCreditsOf,
   isReachable,
@@ -42,6 +43,8 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
   enrolment_realisation_name: null,
   submitted_at: null,
   is_processing_in_sisu: false,
+  is_handled_another_way: false,
+  is_student_number_on_other_account: false,
   enrolment_link: null,
   linking_email: null,
   notification_email: null,
@@ -307,5 +310,19 @@ describe("what a completion's courses are", () => {
       courseCodeOf(course({ registration: registration({ uh_course_code: "AYTKT20002" }) })),
     ).toBe("AYTKT20002")
     expect(courseCodeOf(course({ uhCourseCode: "  " }))).toBeNull()
+  })
+})
+
+describe("the page for several courses after a hand check", () => {
+  test("waits while every course is pressed for", () => {
+    expect(coursesStatusPageOf(["awaiting-enrolment", "awaiting-enrolment"])).toBe("waiting")
+  })
+
+  test("sends the student back to enroll when our team found a course's enrollment missing", () => {
+    expect(coursesStatusPageOf(["needs-enrolment", "awaiting-enrolment"], true)).toBeNull()
+  })
+
+  test("still shows every course once one has moved on", () => {
+    expect(coursesStatusPageOf(["needs-enrolment", "registering"], true)).toBe("courses")
   })
 })

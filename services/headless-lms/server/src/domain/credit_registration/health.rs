@@ -12,7 +12,7 @@ use headless_lms_models::{ModelResult, prelude::*};
 use headless_lms_models::{
     course_module_suotar_configurations, credit_registration_account_linking_emails,
     credit_registration_events, credit_registration_phase_state,
-    credit_registration_roster_schedules, credit_registrations,
+    credit_registration_roster_schedules, credit_registrations, sisu_api_calls,
     study_registry_student_number_conflicts, suotar_api_calls,
 };
 use utoipa::ToSchema;
@@ -88,6 +88,7 @@ pub enum CreditRegistrationAlertId {
     PipelinePausedGlobally,
     StudyRegistryStudentNumberConflicts,
     RosterCourseCodeFailing,
+    SisuCatalogDailyCapReached,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, ToSchema)]
@@ -244,6 +245,9 @@ pub async fn evaluate(
         alerts.push(alert);
     }
     if let Some(alert) = roster_course_code_alert(conn).await? {
+        alerts.push(alert);
+    }
+    if let Some(alert) = sisu_catalog_cap_alert(conn, now).await? {
         alerts.push(alert);
     }
 
@@ -537,6 +541,25 @@ async fn course_configuration_alert(
         at: None,
         subject: None,
     }))
+}
+
+/// The Sisu catalog checks used up today's request cap, so they stop until tomorrow.
+async fn sisu_catalog_cap_alert(
+    conn: &mut PgConnection,
+    now: DateTime<Utc>,
+) -> ModelResult<Option<CreditRegistrationAlert>> {
+    let calls = sisu_api_calls::count_background_calls_today(conn).await?;
+    Ok(
+        (calls >= sisu_api_calls::DAILY_BACKGROUND_CAP).then_some(CreditRegistrationAlert {
+            id: CreditRegistrationAlertId::SisuCatalogDailyCapReached,
+            window_secs: None,
+            severity: CreditRegistrationAlertSeverity::Warning,
+            count: calls,
+            total: Some(sisu_api_calls::DAILY_BACKGROUND_CAP),
+            at: Some(now),
+            subject: None,
+        }),
+    )
 }
 
 /// Completions old enough that `materialize` has had every chance and still has no ledger row for

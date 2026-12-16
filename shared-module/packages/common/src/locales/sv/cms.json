@@ -197,6 +197,7 @@
   "exercise-max-points": "Maxpoäng",
   "exercise-name": "Övningsnamn",
   "exercise-title": "Övning",
+  "exercise-title-with-number": "Övning {{number}}",
   "exercises-in-chapter-placeholder": "Övningar i kapitel platshållare",
   "exercises-in-chapter-placeholder-explanation": "Detta block placeras på varje kapitels startsida, t.ex. /kapitel-1/ för att lista och navigera till olika övningar inom kapitlet.",
   "expandable-content-explanation": "Detta block har en eller flera rubriker och varje har innehåll som kan expanderas/kollapsas",

@@ -1,0 +1,3 @@
+DROP TABLE credit_registration_notice_translations;
+DROP TABLE credit_registration_notices;
+DROP TYPE credit_registration_student_facing_status;

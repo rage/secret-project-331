@@ -386,6 +386,24 @@ const CompletionPanel: React.FC<Props> = ({ course }) => {
               <Link href={modulesHref}>{t("problem-registration-link-missing-fix")}</Link>
             </>
           )}
+          {problem.kind === "sisu-setup" && (
+            <>
+              {t("problem-sisu-setup", { count: problem.count })}{" "}
+              <Link href={modulesHref}>{t("problem-sisu-setup-details")}</Link>
+            </>
+          )}
+          {problem.kind === "sisu-setup-in-settings" && (
+            <>
+              {problem.setting === "grading"
+                ? t("problem-sisu-grading-mismatch")
+                : t("problem-sisu-setup-in-settings")}{" "}
+              <Link href={modulesHref}>
+                {problem.setting === "grading"
+                  ? t("problem-sisu-grading-mismatch-fix")
+                  : t("problem-sisu-setup-in-settings-fix")}
+              </Link>
+            </>
+          )}
           {problem.kind === "per-chapter-without-exercises" && (
             <>
               {t("problem-per-chapter-without-exercises")}{" "}

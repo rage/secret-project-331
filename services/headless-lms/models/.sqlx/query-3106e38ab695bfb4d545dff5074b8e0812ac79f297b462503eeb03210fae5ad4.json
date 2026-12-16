@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM credit_registration_subjects subj\n    WHERE subj.user_id = $1\n      AND NOT subj.is_withdrawn\n      AND (\n        subj.credit_unit_id = $2\n        OR UPPER(TRIM(subj.uh_course_code)) = UPPER(TRIM($3))\n      )\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "3106e38ab695bfb4d545dff5074b8e0812ac79f297b462503eeb03210fae5ad4"
+}

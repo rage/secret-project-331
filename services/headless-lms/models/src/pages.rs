@@ -3915,7 +3915,8 @@ WHERE page_id IN (
             let page_id = page.id;
             let mut exercises = page_to_exercises.remove(&page_id).unwrap_or_default();
 
-            exercises.sort_by_key(|a| a.order_number);
+            // Ties by id, as in `exercise_numbers`, so the list order matches the numbers.
+            exercises.sort_by_key(|a| (a.order_number, a.id));
             PageWithExercises { page, exercises }
         })
         .collect();

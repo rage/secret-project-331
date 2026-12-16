@@ -337,6 +337,11 @@ export type AccountLinkingStats = {
    */
   waiting_for_student_number_count: number
   /**
+   * Waiting accounts that were sent the steps for freeing their number from an older account,
+   * and have not linked it since.
+   */
+  waiting_on_old_account_count: number
+  /**
    * Of those, the ones completed since `account_linking_since`, longest waiting first, capped.
    */
   waiting_students: Array<AccountLinkingWaitingStudent>
@@ -417,6 +422,15 @@ export type AdjustCourseDesignerScheduleRequest = {
 }
 
 /**
+ * One account the search found, with the student number linked to it.
+ */
+export type AdminAccountSearchResult = {
+  account: AdminLookIntoAccount
+  student_number?: string | null
+  student_number_linked_at?: string | null
+}
+
+/**
  * The body of `POST /registrations/{credit_registration_id}/notes`.
  */
 export type AdminAddCreditRegistrationNotePayload = {
@@ -436,21 +450,37 @@ export type AdminAttentionThresholds = {
 export type AdminBulkTransitionPayload = {
   action: AdminCreditRegistrationAction
   credit_registration_ids: Array<string>
-  reason: string
+  /**
+   * Judges every row as the real run would and changes nothing: the preview.
+   */
+  dry_run?: boolean
+  /**
+   * Required for every action but the verdicts and withdrawing one.
+   */
+  reason?: string
 }
 
 export type AdminBulkTransitionResult = {
+  /**
+   * On a dry run, how many the real run would apply.
+   */
   applied_count: number
+  applied_credit_registration_ids: Array<string>
+  is_dry_run: boolean
   max_rows_per_call: number
   /**
    * Distinct selected ids naming no live row.
    */
   not_found_count: number
+  /**
+   * Most skipped first.
+   */
   skipped: Array<AdminBulkTransitionSkipCount>
 }
 
 export type AdminBulkTransitionSkipCount = {
   count: number
+  credit_registration_ids: Array<string>
   refusal: ResubmissionRefusal
 }
 
@@ -518,8 +548,8 @@ export type AdminCourseEnrolees = {
 }
 
 /**
- * What one hand action does to a row: either a state move, or something that leaves the state
- * alone. Kept apart because only the first is a transition, and only the first is refusable.
+ * What one hand action does to a row: a state move, an enrollment verdict, or something that leaves
+ * the state alone.
  */
 export type AdminCreditRegistrationAction =
   | {
@@ -531,6 +561,29 @@ export type AdminCreditRegistrationAction =
     }
   | {
       kind: "check_now"
+    }
+  | {
+      email_student: boolean
+      kind: "mark_not_enrolled"
+      /**
+       * To the student, shown and emailed exactly as written.
+       */
+      message?: string | null
+    }
+  | {
+      email_student: boolean
+      kind: "mark_wrong_course"
+      message?: string | null
+      /**
+       * The course they enrolled on, shown to the student as written.
+       */
+      wrong_course: string
+    }
+  | {
+      kind: "withdraw_enrolment_verdict"
+    }
+  | {
+      kind: "cancel_handled_another_way"
     }
 
 /**
@@ -587,10 +640,15 @@ export type AdminCreditRegistrationDetails = {
    */
   notification_emails: Array<AdminNotificationEmail>
   registration: AdminCreditRegistrationRow
+  sisu_setup?: RegistrationSisuSetup | null
   /**
    * The calls the timeline refers to, newest first.
    */
   suotar_api_calls: Array<AdminSuotarApiCall>
+  /**
+   * Every verdict on any attempt, withdrawn and lapsed ones too, newest first.
+   */
+  verdicts: Array<CreditRegistrationVerdict>
 }
 
 export type AdminCreditRegistrationEvent = {
@@ -671,6 +729,7 @@ export type AdminCreditRegistrationRow = {
    */
   attention_reasons: Array<CreditRegistrationAttentionReason>
   attention_standing?: AttentionStanding | null
+  blocking_problem?: BlockingProblem | null
   completion_date: string
   /**
    * `None` on a mooc.fi registration, as are the module, instance and course module completion.
@@ -704,6 +763,7 @@ export type AdminCreditRegistrationRow = {
   enrolment_checked_at?: string | null
   enrolment_checks_stopped_at?: string | null
   enrolment_route?: CreditRegistrationEnrolmentRoute | null
+  enrolment_verdict?: CreditRegistrationVerdict | null
   error_code?: CreditRegistrationErrorCode | null
   external_completion_id?: string | null
   /**
@@ -717,6 +777,7 @@ export type AdminCreditRegistrationRow = {
    * What the single-row hand transition would allow: what the row's action controls render from.
    */
   hand_actions: HandActionAvailability
+  handled_another_way?: CreditRegistrationVerdict | null
   id: string
   is_waiting_for_enrolment: boolean
   last_attempt_at?: string | null
@@ -729,6 +790,7 @@ export type AdminCreditRegistrationRow = {
    * How many times Suotar has lost the submission and it was sent again.
    */
   not_registered_reimport_count: number
+  old_account_case?: OldAccountCase | null
   /**
    * When verify first saw only the assessment item attainment.
    */
@@ -740,7 +802,8 @@ export type AdminCreditRegistrationRow = {
    */
   phase_started_at: string
   /**
-   * The student's latest "I have enrolled" press for the completion.
+   * The student's standing "I have enrolled" press for the completion; `None` while a verdict
+   * answers it.
    */
   pressed_at?: string | null
   registered_at?: string | null
@@ -749,7 +812,13 @@ export type AdminCreditRegistrationRow = {
    */
   resubmit_not_before?: string | null
   selected_enrolment_id?: string | null
+  /**
+   * `degree` or `openUniversity`.
+   */
+  selected_enrolment_kind?: string | null
+  selected_enrolment_realisation_id?: string | null
   sisu_attainment_id?: string | null
+  sisu_cause?: SisuRowCause | null
   sisu_person_id?: string | null
   /**
    * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
@@ -795,6 +864,13 @@ export type AdminCreditRegistrationRow = {
  * The states an admin may move a row to; everything else is the pipeline's to decide.
  */
 export type AdminCreditRegistrationStateMove = "ready_to_submit" | "cancelled"
+
+export type AdminCreditRegistrationsByIdsPayload = {
+  /**
+   * At most one bulk call's worth.
+   */
+  credit_registration_ids: Array<string>
+}
 
 /**
  * One module that registers credits, or a mooc.fi code, with its course code.
@@ -900,20 +976,44 @@ export type AdminExternalCreditTargetPayload = {
 }
 
 /**
- * A person on a course's enrolment list whom no account is linked to, whom support can send a
- * linking email.
+ * An account a student number is linked to.
+ */
+export type AdminLinkedAccount = {
+  /**
+   * In full.
+   */
+  email?: string | null
+  first_name?: string | null
+  /**
+   * The registration's own student: their number is linked already.
+   */
+  is_this_account: boolean
+  last_name?: string | null
+  user_id: string
+}
+
+/**
+ * A person on a course's enrollment list, whom support can send a linking email unless an account
+ * is linked to them.
  */
 export type AdminLinkingCandidate = {
   /**
-   * In full: support has to tell the candidates apart before mailing one of them.
+   * The address a linking email goes to. In full: support has to tell the candidates apart
+   * before mailing one of them.
    */
   email?: string | null
   /**
    * `None` when the study registry gave no enrolment time.
    */
   enrolled_at?: string | null
+  /**
+   * Enrolled before account linking began, or at no known time, so no linking email went to them
+   * automatically. Always false while account linking is off.
+   */
+  enrolled_before_account_linking: boolean
   first_names?: string | null
   last_name?: string | null
+  linked_account?: AdminLinkedAccount | null
   /**
    * Linking emails for the course that count toward its cap: replaced ones included, those a
    * rate cap override retired not.
@@ -924,11 +1024,17 @@ export type AdminLinkingCandidate = {
    * `linking_emails_for_course`, keeps those a rate cap override has since retired.
    */
   manual_sends: Array<AdminManualLinkingEmailSend>
+  primary_email?: string | null
+  secondary_email?: string | null
   /**
    * What they share with the waiting student's account, by which the linking candidates are
    * ordered. Always empty in [`AdminUnlinkedEnrolees`].
    */
   similarities: Array<LinkingCandidateSimilarity>
+  /**
+   * For the link to the person in Sisu.
+   */
+  sisu_person_id: string
   /**
    * Echoed back to the resend endpoint to mail them.
    */
@@ -936,7 +1042,10 @@ export type AdminLinkingCandidate = {
 }
 
 export type AdminLinkingCandidates = {
-  account_linking_since: string
+  /**
+   * `None` while account linking is off.
+   */
+  account_linking_since?: string | null
   /**
    * Most like the student's account first.
    */
@@ -1008,6 +1117,139 @@ export type AdminLinkingSchedule = {
    */
   linking_emails_since_press: number
   next_fetch_at: string
+}
+
+/**
+ * An account as the dialog lists and compares it.
+ */
+export type AdminLookIntoAccount = {
+  created_at: string
+  /**
+   * In full.
+   */
+  email: string
+  first_name?: string | null
+  /**
+   * The registration's own student.
+   */
+  is_this_account: boolean
+  last_name?: string | null
+  user_id: string
+}
+
+/**
+ * One row of the recipients table.
+ */
+export type AdminLookIntoEmail = {
+  kind: AdminLookIntoEmailKind
+  reveals: Array<EmailRevelation>
+  /**
+   * In full.
+   */
+  to: string
+}
+
+/**
+ * Which email an outcome sends.
+ */
+export type AdminLookIntoEmailKind =
+  | "linking_email"
+  | "not_enrolled"
+  | "wrong_course"
+  | "old_account_sisu_address"
+  | "old_account_confirmed"
+  | "old_account_unconfirmed"
+
+/**
+ * How the dialog ends.
+ */
+export type AdminLookIntoOutcome =
+  | {
+      kind: "send_linking_email"
+      student_number: string
+    }
+  | {
+      /**
+       * Required under staff judgment: the admin's word that the accounts are one person.
+       */
+      is_judged_same_person: boolean
+      kind: "old_account_instructions"
+      student_number: AdminStudentNumberChoice
+    }
+  | {
+      email_student: boolean
+      kind: "not_enrolled"
+      message?: string | null
+    }
+  | {
+      email_student: boolean
+      kind: "wrong_course"
+      message?: string | null
+      wrong_course: string
+    }
+  | {
+      kind: "handled_another_way"
+      reason: string
+    }
+  | {
+      kind: "note"
+      note: string
+    }
+
+export type AdminLookIntoPayload = {
+  /**
+   * Plans the outcome and changes nothing: the summary step.
+   */
+  dry_run?: boolean
+  outcome: AdminLookIntoOutcome
+}
+
+/**
+ * Why an outcome cannot be taken.
+ */
+export type AdminLookIntoRefusal =
+  | {
+      kind: "transition"
+      refusal: ResubmissionRefusal
+    }
+  | {
+      kind: "study_registry_unavailable"
+    }
+  | {
+      kind: "not_on_enrollment_list"
+    }
+  | {
+      kind: "no_sisu_address"
+    }
+  | {
+      kind: "student_number_already_linked"
+    }
+  | {
+      kind: "student_number_not_linked"
+    }
+  | {
+      kind: "student_number_on_this_account"
+    }
+  | {
+      kind: "this_account_has_student_number"
+    }
+  | {
+      kind: "other_account_has_completion"
+    }
+  | {
+      kind: "judgment_required"
+    }
+
+export type AdminLookIntoResult = {
+  confidence?: SamePersonConfidence | null
+  /**
+   * What the outcome sends, or on a real run what it queued.
+   */
+  emails: Array<AdminLookIntoEmail>
+  is_dry_run: boolean
+  linking_email?: AdminResendAccountLinkingEmailResult | null
+  refusal?: AdminLookIntoRefusal | null
+  transition?: AdminTransitionCreditRegistrationResult | null
 }
 
 export type AdminManualLinkOutcome =
@@ -1163,6 +1405,7 @@ export type AdminRegistrationAttention = {
    */
   dismissed_reasons?: Array<CreditRegistrationAttentionReason> | null
   reasons: Array<CreditRegistrationAttentionReason>
+  sisu_cause?: SisuRowCause | null
   standing: AttentionStanding
 }
 
@@ -1260,6 +1503,68 @@ export type AdminResumeCourseModulePayload = {
   reason?: string | null
 }
 
+/**
+ * Whether the registration's account and the account holding the number are one person, with
+ * everything the comparison rests on, in full.
+ */
+export type AdminSamePersonCheck = {
+  confidence?: SamePersonConfidence | null
+  holder?: AdminStudentNumberHolder | null
+  /**
+   * The other account has its own completion of the course: the instruction emails are
+   * refused, and the case is for a human.
+   */
+  other_account_has_completion: boolean
+  reason?: SamePersonReason | null
+  sisu_person?: AdminSisuPerson | null
+  student_number: string
+  /**
+   * The study registry gave no usable answer, so `sisu_person` says nothing.
+   */
+  study_registry_unavailable: boolean
+  this_account: AdminLookIntoAccount
+}
+
+export type AdminSamePersonCheckPayload = {
+  student_number: AdminStudentNumberChoice
+}
+
+/**
+ * The Sisu person a student number belongs to.
+ */
+export type AdminSisuPerson = {
+  first_names?: string | null
+  is_on_enrollment_list: boolean
+  last_name?: string | null
+  /**
+   * Only for someone on the code's enrollment list: a lookup by number gives no addresses.
+   */
+  primary_email?: string | null
+  secondary_email?: string | null
+  sisu_person_id: string
+}
+
+/**
+ * A student number to check, and how the admin came by it.
+ */
+export type AdminStudentNumberChoice = {
+  /**
+   * Typed by the admin rather than picked from the enrollment list or an account's link: never
+   * proof that the accounts are one person.
+   */
+  is_typed: boolean
+  student_number: string
+}
+
+/**
+ * The account a student number is linked to.
+ */
+export type AdminStudentNumberHolder = {
+  account: AdminLookIntoAccount
+  linked_at: string
+  verified_via: StudentNumberVerificationMethod
+}
+
 export type AdminSuotarApiCall = {
   duration_ms?: number | null
   endpoint: SuotarEndpoint
@@ -1273,7 +1578,10 @@ export type AdminSuotarApiCall = {
 
 export type AdminTransitionCreditRegistrationPayload = {
   action: AdminCreditRegistrationAction
-  reason: string
+  /**
+   * Required for every action but the verdicts and withdrawing one.
+   */
+  reason?: string
 }
 
 export type AdminTransitionCreditRegistrationResult = {
@@ -1335,6 +1643,11 @@ export type AdminVerifiedStudentNumberRow = {
    */
   verified_via_email?: string | null
 }
+
+/**
+ * Which students a finding holds up.
+ */
+export type AffectedStudents = "all" | "degree" | "open_university"
 
 export type AgentChangeset = {
   course_id: string
@@ -1446,6 +1759,12 @@ export type AnalysisWorkspaceV1 = {
  * One host-stored file that an answer consists of.
  */
 export type AnswerFile = {
+  /**
+   * Link for showing to a person: it does not expire, and every request is checked against the
+   * viewer's access to the answer, so someone without access gets an error rather than the file.
+   * A share-link view carries the share token in it.
+   */
+  download_url: string
   id: string
   mime: string
   /**
@@ -1572,6 +1891,7 @@ export type BlockProposalInfo = {
  */
 export type BlockingProblem = {
   kind: BlockingProblemKind
+  sisu_setup_problem?: SisuSetupProblem | null
   subject: string
 }
 
@@ -1582,6 +1902,7 @@ export type BlockingProblemKind =
   | "processing_phase_stopped"
   | "course_code_failing"
   | "module_misconfigured"
+  | "sisu_course_setup"
 
 /**
  * Which phases one circuit breaker pauses.
@@ -2199,6 +2520,22 @@ export type ChatbotToolResponse = {
 export type CheckNowTarget = "attainment" | "enrolment" | "next_attempt"
 
 /**
+ * How a check is handled: who sees it, who fixes it, whom it holds up and what it is about.
+ */
+export type CheckSpec = {
+  affects: AffectedStudents
+  fixed_by: FixedBy
+  subject_kind: SisuSubjectKind
+  tier: CheckTier
+}
+
+/**
+ * Whether a check is backed by a documented failure reason seen in real data, or only worth
+ * watching. Only confirmed findings reach Needs attention, alerts and teachers.
+ */
+export type CheckTier = "confirmed" | "informational"
+
+/**
  * Where one circuit breaker stands, as its worker last reported it.
  */
 export type CircuitBreakerStatus = "closed" | "open" | "waiting_to_probe"
@@ -2620,6 +2957,7 @@ export type Course = {
   created_at: string
   deleted_at?: string | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold?: number | null
   id: string
@@ -2768,10 +3106,15 @@ export type CourseCreditRegistration = {
   credits?: number | null
   email?: string | null
   enrolment_realisation_name?: string | null
+  enrolment_verdict?: TeacherEnrolmentVerdict | null
   error_code?: CreditRegistrationErrorCode | null
   first_name?: string | null
   grade_id?: string | null
   id: string
+  /**
+   * Canceled by support because the credits are handled another way.
+   */
+  is_handled_another_way: boolean
   last_name?: string | null
   linking_email?: TeacherLinkingEmailStatus | null
   needs_admin_attention: boolean
@@ -3230,6 +3573,11 @@ export type CourseMaterialExerciseTask = {
   id: string
   model_solution_spec?: unknown
   order_number: number
+  /**
+   * Whether the iframe must prepare its answer before it is submitted or pasted; see
+   * `ExerciseServiceInfoApi::prepares_answers`.
+   */
+  prepares_answers: boolean
   previous_submission?: ExerciseTaskSubmission | null
   previous_submission_grading?: ExerciseTaskGrading | null
   /**
@@ -3377,6 +3725,12 @@ export type CourseModuleCompletionOverview = {
    * By requirements, the points needed to pass; by an exam, to take the exam.
    */
   points_threshold?: number | null
+  /**
+   * Confirmed problems with the code's setup in Sisu, which study services fix. Empty unless
+   * the user administrates credit registrations: the checks are not yet proven against real
+   * Sisu data, so teachers are not shown them.
+   */
+  sisu_setup_problems: Array<SisuSetupProblem>
   uh_course_code?: string | null
 }
 
@@ -3592,6 +3946,7 @@ export type CourseUpdate = {
   closed_course_successor_id?: string | null
   course_material_ai_instructions?: boolean | null
   description?: string | null
+  exercise_numbering: ExerciseNumbering
   flagged_answers_skip_manual_review_and_allow_retry: boolean
   flagged_answers_threshold: number
   is_draft: boolean
@@ -3728,6 +4083,11 @@ export type CreditRegistrationAdminAction =
   | "configure_external_credit_target"
   | "pause_external_credit_target"
   | "resume_external_credit_target"
+  | "mark_not_enrolled"
+  | "mark_wrong_course"
+  | "withdraw_enrolment_verdict"
+  | "cancel_handled_another_way"
+  | "send_old_account_instructions"
 
 export type CreditRegistrationAdminActionRecord = {
   action: CreditRegistrationAdminAction
@@ -3852,6 +4212,7 @@ export type CreditRegistrationAlertId =
   | "pipeline_paused_globally"
   | "study_registry_student_number_conflicts"
   | "roster_course_code_failing"
+  | "sisu_catalog_daily_cap_reached"
 
 export type CreditRegistrationAlertSeverity = "info" | "warning" | "critical"
 
@@ -3937,6 +4298,16 @@ export type CreditRegistrationAttentionItem = {
    * Every reason that picked this row.
    */
   reasons: Array<CreditRegistrationAttentionReason>
+  /**
+   * `degree` or `openUniversity`.
+   */
+  selected_enrolment_kind?: string | null
+  selected_enrolment_realisation_id?: string | null
+  sisu_cause?: SisuRowCause | null
+  /**
+   * For the Sisu links. `None` until the row resolves a Sisu person.
+   */
+  sisu_person_id?: string | null
   /**
    * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
    */
@@ -4151,6 +4522,12 @@ export type CreditRegistrationCourseStats = {
    */
   registered_count: number
   registration_count: number
+  sisu_check_outcome?: SisuCatalogCheckOutcome | null
+  /**
+   * Confirmed problems the Sisu catalog checks found with the code's setup; always empty for a
+   * disabled mooc.fi target, which registers nothing.
+   */
+  sisu_setup_problems: Array<SisuSetupProblem>
   /**
    * The verdict as the phase stored it, which may be older than `check`.
    */
@@ -4361,6 +4738,14 @@ export type CreditRegistrationNote = {
   written_by_first_name?: string | null
   written_by_last_name?: string | null
   written_by_user_id: string
+}
+
+/**
+ * The plain-text content of a notice in one language.
+ */
+export type CreditRegistrationNoticeTranslation = {
+  content: string
+  language_code: string
 }
 
 /**
@@ -4606,7 +4991,8 @@ export type CreditRegistrationStatsByCourse = {
    */
   credit_units: Array<CreditRegistrationCourseStats>
   /**
-   * Modules and mooc.fi codes whose current facts fail the check, which is the tab badge.
+   * Modules and mooc.fi codes whose current facts fail the check or whose code has a Sisu setup
+   * problem, which is the tab badge.
    */
   misconfigured_count: number
 }
@@ -4658,6 +5044,36 @@ export type CreditRegistrationThroughputBucket = {
   registered_count: number
 }
 
+export type CreditRegistrationVerdict = {
+  /**
+   * When the student pressed again.
+   */
+  cleared_at?: string | null
+  /**
+   * When the admin checked; the date the student is told.
+   */
+  created_at: string
+  credit_registration_id: string
+  email_delivery_id?: string | null
+  id: string
+  kind: CreditRegistrationVerdictKind
+  /**
+   * To the student, exactly as written.
+   */
+  message?: string | null
+  recorded_by_first_name?: string | null
+  recorded_by_last_name?: string | null
+  recorded_by_user_id: string
+  withdrawn_at?: string | null
+  withdrawn_by_user_id?: string | null
+  /**
+   * On `wrong_course` only: the course the student enrolled on, as the admin wrote it.
+   */
+  wrong_course?: string | null
+}
+
+export type CreditRegistrationVerdictKind = "not_enrolled" | "wrong_course" | "handled_another_way"
+
 export type CronJobInfo = {
   last_schedule_time?: string | null
   name: string
@@ -4698,6 +5114,19 @@ export type DatabaseChapter = {
    */
   unlock_points_percentage_override?: number | null
   updated_at: string
+}
+
+/**
+ * How Sisu chooses a method for a degree student on one version, shown as a fact rather than a
+ * finding: it held on every version we sampled.
+ */
+export type DegreeMethodSelection = {
+  degree_method_count: number
+  /**
+   * Some degree method can be told apart from every other method by its items, so Sisu can
+   * compose the attainment without the student's plan picking it.
+   */
+  has_unambiguous_degree_method: boolean
 }
 
 export type DeploymentInfo = {
@@ -4927,6 +5356,11 @@ export type DomainCompletionStats = {
   users_with_some_unregistered_completions: number
 }
 
+/**
+ * Which free text written before to offer again.
+ */
+export type EarlierEntrySource = "verdict_messages" | "wrong_courses"
+
 export type EditCourseAudience = {
   audience: string
   course_id: string
@@ -4971,6 +5405,37 @@ export type EmailData = {
   email: string
   language: string
 }
+
+/**
+ * Something an email tells its reader, for the recipients table.
+ */
+export type EmailRevelation =
+  | {
+      kind: "course_name"
+    }
+  | {
+      kind: "old_address_in_full"
+    }
+  | {
+      kind: "old_address_masked"
+      masked: string
+    }
+  | {
+      kind: "new_address_in_full"
+    }
+  | {
+      kind: "new_address_masked"
+      masked: string
+    }
+  | {
+      kind: "student_number"
+    }
+  | {
+      kind: "team_message"
+    }
+  | {
+      kind: "wrong_course"
+    }
 
 /**
  * What we can honestly say about an email we queued.
@@ -5023,8 +5488,14 @@ export type EmailTemplateType =
   | "verify_email_address"
   | "credit_registration_action_needed"
   | "credit_registration_registered"
+  | "teacher_newsletter"
   | "verify_network"
   | "course_designer_weekly_digest"
+  | "credit_registration_not_enrolled"
+  | "credit_registration_wrong_course"
+  | "credit_registration_old_account_sisu_address"
+  | "credit_registration_old_account_confirmed"
+  | "credit_registration_old_account_unconfirmed"
 
 /**
  * What we last mailed about the address the account holds now. Never a delivery confirmation: we
@@ -5233,6 +5704,7 @@ export type EntityField =
   | "ai_policy"
   | "course_material_ai_instructions"
   | "base_module_completion_requires_n_submodule_completions"
+  | "exercise_numbering"
   | "audiences"
   | "term"
   | "definition"
@@ -5422,6 +5894,12 @@ export type ExerciseLinkSuggestion = {
   counterparts: Array<SuggestedExerciseCounterpart>
   reference: LanguageVersionExercise
 }
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export type ExerciseNumbering = "per_chapter" | "course_wide" | "off"
 
 /**
  * A repository as teachers see it. Never carries the deploy key.
@@ -5901,6 +6379,10 @@ export type FieldValue =
       value: ChapterUnlockRule
     }
   | {
+      type: "exercise_numbering"
+      value: ExerciseNumbering
+    }
+  | {
       type: "blocks"
       /**
        * Blocks, as stored.
@@ -5911,6 +6393,11 @@ export type FieldValue =
       type: "review_config"
       value: ReviewConfigKind
     }
+
+/**
+ * Who can fix what a check finds.
+ */
+export type FixedBy = "study_services" | "course_module_settings"
 
 export type FlaggedAnswer = {
   created_at: string
@@ -6544,6 +7031,7 @@ export type MessageKey =
   | "validation_error"
   | "obsolete_client"
   | "not_found"
+  | "conflict"
   | "rate_limited"
   | "unauthorized"
   | "forbidden"
@@ -6583,6 +7071,10 @@ export type MessageKey =
   | "external_credit_target_code_prerequisites_circular"
   | "stale_version"
   | "form_verification_failed"
+  | "answer_proof_missing"
+  | "answer_proof_invalid"
+  | "answer_proof_stale"
+  | "upload_awaits_answer_proof"
   | "course_drafting_failed"
   | "authentication_required_for_exam_exercise"
   | "response_validation_error"
@@ -6655,6 +7147,14 @@ export type Module = {
   course_code: string
   description: string
   prerequisites: Array<string>
+}
+
+/**
+ * One module's open confirmed problems with its course code's setup in Sisu.
+ */
+export type ModuleSisuSetupProblems = {
+  course_module_id: string
+  problems: Array<SisuSetupProblem>
 }
 
 export type ModuleUpdates = {
@@ -6886,6 +7386,7 @@ export type MyCreditRegistration = {
    */
   enrolment_link?: string | null
   enrolment_realisation_name?: string | null
+  enrolment_verdict?: MyEnrolmentVerdict | null
   error_code?: CreditRegistrationErrorCode | null
   /**
    * Set on a mooc.fi registration only, as is `moocfi_course_id`.
@@ -6899,9 +7400,18 @@ export type MyCreditRegistration = {
   grade_scale_id?: string | null
   id: string
   /**
+   * Canceled because the credits for the course are handled another way.
+   */
+  is_handled_another_way: boolean
+  /**
    * A `waiting_for_sisu` row Sisu has received but not finished processing into credits.
    */
   is_processing_in_sisu: boolean
+  /**
+   * The student's number may be linked to another account of theirs, and they were emailed the
+   * steps to free it.
+   */
+  is_student_number_on_other_account: boolean
   linking_email?: LinkingEmailStatus | null
   /**
    * The mooc.fi course whose registration page shows this registration.
@@ -6948,7 +7458,20 @@ export type MyCreditRegistrationForSubject = {
    * earlier attempt's attainment as well as the current one's.
    */
   earlier_attempts: Array<MyCreditRegistration>
+  /**
+   * Notices staff have put up for `registration`'s status.
+   */
+  notices: Array<MyCreditRegistrationNotice>
   registration: MyCreditRegistration
+}
+
+/**
+ * A notice from staff, in every language it has; the page shows the one in the student's language,
+ * else English, else any.
+ */
+export type MyCreditRegistrationNotice = {
+  id: string
+  translations: Array<CreditRegistrationNoticeTranslation>
 }
 
 /**
@@ -6963,6 +7486,9 @@ export type MyEnrolmentRoute = {
    */
   can_change: boolean
   certificate_chosen_at?: string | null
+  /**
+   * The standing "I have enrolled" press; `None` while our team's verdict answers it.
+   */
   enrolment_confirmed_at?: string | null
   has_finnish_personal_identity_code?: boolean | null
   identification?: CreditRegistrationIdentification | null
@@ -6973,6 +7499,22 @@ export type MyEnrolmentRoute = {
    * The course module completion or mooc.fi completion the answer is for.
    */
   subject_id: string
+}
+
+/**
+ * What our team found when checking the student's Sisu enrollment by hand.
+ */
+export type MyEnrolmentVerdict = {
+  checked_at: string
+  kind: CreditRegistrationVerdictKind
+  /**
+   * Shown under "Message from our team" exactly as written.
+   */
+  message?: string | null
+  /**
+   * On `wrong_course`: the course the student enrolled on, as our team wrote it.
+   */
+  wrong_course?: string | null
 }
 
 /**
@@ -7007,6 +7549,10 @@ export type MyMoocfiCompletionRegistration = {
    */
   enrolment_route: MyEnrolmentRoute
   moocfi_completion_id: string
+  /**
+   * Notices staff have put up for the status of any code's registration, each once.
+   */
+  notices: Array<MyCreditRegistrationNotice>
   registration?: MyCreditRegistration | null
 }
 
@@ -7439,6 +7985,26 @@ export type OAuthGrant = {
   scopes: Array<string>
 }
 
+export type OldAccountCase = {
+  confidence: SamePersonConfidence
+  course_code: string
+  /**
+   * When the instructions were sent.
+   */
+  created_at: string
+  credit_registration_id: string
+  id: string
+  /**
+   * The account the student number is linked to.
+   */
+  old_user_id: string
+  sent_by_user_id: string
+  /**
+   * The waiting account.
+   */
+  user_id: string
+}
+
 /**
  * The user's courses on the old version of the platform. Every course appears once: a tmc.mooc.fi
  * course that reports to an old mooc.fi course is listed under that mooc.fi course.
@@ -7752,6 +8318,7 @@ export type PageAdminCreditRegistrationRow = {
      */
     attention_reasons: Array<CreditRegistrationAttentionReason>
     attention_standing?: AttentionStanding | null
+    blocking_problem?: BlockingProblem | null
     completion_date: string
     /**
      * `None` on a mooc.fi registration, as are the module, instance and course module completion.
@@ -7785,6 +8352,7 @@ export type PageAdminCreditRegistrationRow = {
     enrolment_checked_at?: string | null
     enrolment_checks_stopped_at?: string | null
     enrolment_route?: CreditRegistrationEnrolmentRoute | null
+    enrolment_verdict?: CreditRegistrationVerdict | null
     error_code?: CreditRegistrationErrorCode | null
     external_completion_id?: string | null
     /**
@@ -7798,6 +8366,7 @@ export type PageAdminCreditRegistrationRow = {
      * What the single-row hand transition would allow: what the row's action controls render from.
      */
     hand_actions: HandActionAvailability
+    handled_another_way?: CreditRegistrationVerdict | null
     id: string
     is_waiting_for_enrolment: boolean
     last_attempt_at?: string | null
@@ -7810,6 +8379,7 @@ export type PageAdminCreditRegistrationRow = {
      * How many times Suotar has lost the submission and it was sent again.
      */
     not_registered_reimport_count: number
+    old_account_case?: OldAccountCase | null
     /**
      * When verify first saw only the assessment item attainment.
      */
@@ -7821,7 +8391,8 @@ export type PageAdminCreditRegistrationRow = {
      */
     phase_started_at: string
     /**
-     * The student's latest "I have enrolled" press for the completion.
+     * The student's standing "I have enrolled" press for the completion; `None` while a verdict
+     * answers it.
      */
     pressed_at?: string | null
     registered_at?: string | null
@@ -7830,7 +8401,13 @@ export type PageAdminCreditRegistrationRow = {
      */
     resubmit_not_before?: string | null
     selected_enrolment_id?: string | null
+    /**
+     * `degree` or `openUniversity`.
+     */
+    selected_enrolment_kind?: string | null
+    selected_enrolment_realisation_id?: string | null
     sisu_attainment_id?: string | null
+    sisu_cause?: SisuRowCause | null
     sisu_person_id?: string | null
     /**
      * What Sisu objected to, when `error_code` is `sisu_validation_failed`; empty otherwise.
@@ -8413,6 +8990,44 @@ export type ReconciliationRegistration = {
   user_id: string
 }
 
+/**
+ * An open confirmed finding on a registration's course code, and how it bears on the registration.
+ */
+export type RegistrationSisuFinding = SisuFindingView & {
+  /**
+   * It affects students of the registration's enrolment kind, or the kind is not known.
+   */
+  affects_student: boolean
+  /**
+   * It accounts for where the registration is stuck: the missing course unit attainment of a
+   * partly registered row, or the error of a failed one.
+   */
+  holds_up_registration: boolean
+}
+
+/**
+ * The Sisu setup of a registration's course code, for the registration's Sisu panel.
+ */
+export type RegistrationSisuSetup = {
+  /**
+   * The version holding `assessment_item_id`, the one valid today when several do.
+   */
+  assessment_item_course_unit_id?: string | null
+  /**
+   * The assessment item of the registration's realisation that one of `versions` holds.
+   * `None` without a realisation, or when no stored copy says.
+   */
+  assessment_item_id?: string | null
+  check?: SisuCatalogCode | null
+  course_code: string
+  /**
+   * Open confirmed findings only; informational ones stay on the course page.
+   */
+  findings: Array<RegistrationSisuFinding>
+  next_check_at?: string | null
+  versions: Array<SisuVersionSummary>
+}
+
 export type Regrading = {
   created_at: string
   deleted_at?: string | null
@@ -8571,6 +9186,9 @@ export type ResubmissionRefusal =
   | "awaiting_confirmation"
   | "already_cancelled"
   | "nothing_to_check"
+  | "no_standing_press"
+  | "enrolment_found"
+  | "no_standing_verdict"
 
 /**
  * How a resend [`ResubmissionFacts::resubmission_refusal`] allows may go wrong, which the admin
@@ -8797,6 +9415,23 @@ export type RoleUser = {
   user_id: string
 }
 
+/**
+ * How sure it is that two accounts belong to one person, which decides what the instruction
+ * emails may reveal.
+ */
+export type SamePersonConfidence = "confirmed" | "staff_judgment"
+
+/**
+ * Why the two accounts count as one person, or why only an admin's judgment can say so.
+ */
+export type SamePersonReason =
+  | "primary_sisu_address_is_this_accounts"
+  | "secondary_sisu_address_is_this_accounts"
+  | "primary_sisu_address_is_other_accounts"
+  | "secondary_sisu_address_is_other_accounts"
+  | "typed_student_number"
+  | "no_address_matches"
+
 export type SaveCourseDesignerScheduleRequest = {
   name?: string | null
   stages: Array<CourseDesignerScheduleStageInput>
@@ -8880,10 +9515,183 @@ export type SharedSubmissionInfo = {
 
 export type SignedInAccount = "same" | "different" | "none"
 
+/**
+ * What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.
+ */
+export type SisuCaller = "background" | "course_descriptions" | "chatbot"
+
+/**
+ * One Sisu catalog check. Its rules are [`SisuCatalogCheck::spec`]; its wording is in the
+ * frontend's translations, keyed by the snake_case name.
+ */
+export type SisuCatalogCheck =
+  | "open_university_method_not_automatic"
+  | "degree_method_not_automatic"
+  | "no_responsible_teacher"
+  | "course_unit_not_active"
+  | "assessment_item_not_active"
+  | "no_live_realisation"
+  | "tracked_realisation_ended"
+  | "product_on_other_version"
+  | "module_grade_scale_mismatch"
+  | "method_credits_mismatch"
+  | "open_university_method_without_product"
+  | "product_excludes_live_realisation"
+  | "product_validity_ends_soon"
+  | "course_unit_not_approved"
+  | "borrowed_assessment_item"
+  | "grade_scale_differs"
+  | "study_field_count"
+  | "no_responsible_organisation"
+  | "assessment_item_in_several_versions"
+  | "live_versions_differ"
+  | "realisation_on_old_version"
+  | "several_course_unit_groups"
+  | "realisation_coverage_gap"
+  | "no_continuous_enrolment"
+  | "enrolment_ends_early"
+  | "realisation_without_teacher"
+  | "realisation_shared"
+  | "course_unit_in_cooperation_network"
+  | "realisation_in_cooperation_network"
+  | "study_group_required"
+  | "unexpected_realisation"
+  | "module_credits_outside_assessment_item"
+  | "attainment_language_not_allowed"
+
+export type SisuCatalogCheckOutcome = "checked" | "not_in_sisu" | "could_not_check"
+
+export type SisuCatalogCode = {
+  check_requested_at?: string | null
+  checked_at?: string | null
+  consecutive_failures: number
+  course_code: string
+  course_unit_group_count: number
+  course_unit_group_id?: string | null
+  course_unit_ids: Array<string>
+  documents_fetched_last_check: number
+  documents_reused_last_check: number
+  group_resolved_at?: string | null
+  /**
+   * Something is happening on the code: rows moving or needing attention, an open confirmed
+   * finding, or a realisation in use. Such codes are checked daily.
+   */
+  is_busy: boolean
+  last_attempted_at?: string | null
+  last_error?: string | null
+  last_outcome?: SisuCatalogCheckOutcome | null
+  retry_not_before?: string | null
+}
+
+/**
+ * One stored finding: a check that found a problem with one subject of a course code.
+ */
+export type SisuCatalogFinding = {
+  check_id: SisuCatalogCheck
+  course_code: string
+  evidence: unknown
+  first_seen_at: string
+  id: string
+  last_seen_at: string
+  resolved_at?: string | null
+  subject_id: string
+}
+
+/**
+ * The Sisu catalog checks' own health.
+ */
+export type SisuCatalogSystem = {
+  background_calls_today: number
+  check_counts: Array<SisuCheckCounts>
+  checked_code_count: number
+  could_not_check_code_count: number
+  daily_background_cap: number
+  daily_calls: Array<SisuDailyCalls>
+  /**
+   * Over every code's last check.
+   */
+  documents_fetched: number
+  documents_reused: number
+  /**
+   * `SISU_CALLS_DISABLED` is set.
+   */
+  is_disabled: boolean
+  never_checked_code_count: number
+  not_in_sisu_code_count: number
+}
+
+/**
+ * How often one check has fired, for judging whether it matters.
+ */
+export type SisuCheckCounts = {
+  check_id: SisuCatalogCheck
+  ever_code_count: number
+  open_code_count: number
+}
+
+/**
+ * One Sisu catalog check and how it is handled. Its wording is in the frontend's translations.
+ */
+export type SisuCheckDefinition = {
+  check_id: SisuCatalogCheck
+  spec: CheckSpec
+}
+
+/**
+ * One course code's Sisu setup, as the last check stored it.
+ */
+export type SisuCodeSetup = {
+  check?: SisuCatalogCode | null
+  course_code: string
+  /**
+   * Open findings, confirmed and informational.
+   */
+  findings: Array<SisuFindingView>
+  next_check_at?: string | null
+  tracked_realisations: Array<TrackedRealisation>
+  versions: Array<SisuVersionSummary>
+}
+
+/**
+ * One caller's calls on one Helsinki day.
+ */
+export type SisuDailyCalls = {
+  call_count: number
+  caller: SisuCaller
+  day: string
+  failed_count: number
+}
+
 export type SisuDescriptionResponse = {
   audience: Array<string>
   course_description: string
   modules: Array<Module>
+}
+
+export type SisuDocumentKind =
+  | "course_unit"
+  | "assessment_item"
+  | "course_unit_realisation"
+  | "open_university_product"
+  | "person"
+  | "organisation"
+
+/**
+ * A finding with how its check is handled.
+ */
+export type SisuFindingView = SisuCatalogFinding & {
+  spec: CheckSpec
+  subject_validity?: SisuValidityPeriod | null
+}
+
+/**
+ * A stored Sisu document, `None` in `document` when Sisu did not have it.
+ */
+export type SisuRawDocument = {
+  document?: unknown
+  fetched_at: string
+  kind: SisuDocumentKind
+  sisu_id: string
 }
 
 /**
@@ -8943,6 +9751,81 @@ export type SisuRejectionReason =
       kind: "unrecognized"
       text: string
     }
+
+/**
+ * Why a partly registered row may be stuck, as far as the stored catalog tells.
+ */
+export type SisuRowCause =
+  | {
+      cause: "known_problem"
+      check_ids: Array<SisuCatalogCheck>
+    }
+  | {
+      cause: "awaiting_study_plan"
+    }
+  | {
+      cause: "unknown"
+    }
+
+/**
+ * A confirmed check with open findings on a course code: a Sisu setup problem that may hold up
+ * registrations. Carries no evidence or Sisu ids, so teachers can be shown it.
+ */
+export type SisuSetupProblem = {
+  check_id: SisuCatalogCheck
+  /**
+   * When the earliest of the check's open findings on the code was first seen.
+   */
+  first_seen_at: string
+  spec: CheckSpec
+}
+
+/**
+ * What a finding's `subject_id` names. Each check has one kind of subject.
+ */
+export type SisuSubjectKind =
+  | "course_code"
+  | "course_unit_version"
+  | "completion_method"
+  | "assessment_item"
+  | "realisation"
+  | "open_university_product"
+  | "credit_unit"
+
+/**
+ * A Kori validity period, `YYYY-MM-DD` dates as Kori gives them; a missing date is open-ended.
+ */
+export type SisuValidityPeriod = {
+  /**
+   * Exclusive.
+   */
+  end_date?: string | null
+  start_date?: string | null
+}
+
+/**
+ * One course unit version as the stored copy has it.
+ */
+export type SisuVersionSummary = {
+  code?: string | null
+  degree_method_selection?: DegreeMethodSelection | null
+  /**
+   * Kori's `documentState`, e.g. `ACTIVE` or `DRAFT`.
+   */
+  document_state?: string | null
+  /**
+   * For the staff link, which needs a curriculum period.
+   */
+  first_curriculum_period_id?: string | null
+  group_id?: string | null
+  id: string
+  /**
+   * Valid today in Helsinki.
+   */
+  is_current: boolean
+  name?: string | null
+  validity: SisuValidityPeriod
+}
 
 /**
  * What removing a course from the language versions would change
@@ -9493,6 +10376,19 @@ export type TeacherDecisionType =
   | "BadAnswer"
   | "Other"
 
+/**
+ * What support found when checking the student's Sisu enrollment by hand.
+ */
+export type TeacherEnrolmentVerdict = {
+  checked_at: string
+  kind: CreditRegistrationVerdictKind
+  /**
+   * To the student, as written.
+   */
+  message?: string | null
+  wrong_course?: string | null
+}
+
 export type TeacherGradingDecision = {
   created_at: string
   deleted_at?: string | null
@@ -9616,6 +10512,32 @@ export type ToolCategory =
  * Who answers a tool call, which decides what happens to a call that has no output yet.
  */
 export type ToolKind = "function" | "azure_ai_search" | "client_tool"
+
+/**
+ * A tracked realisation with how our registrations on it have gone.
+ */
+export type TrackedRealisation = {
+  course_code: string
+  degree_row_count: number
+  first_seen_at: string
+  last_listed_at?: string | null
+  last_listed_enrolment_count?: number | null
+  last_seen_at: string
+  open_university_row_count: number
+  /**
+   * Rows with only the assessment item attainment for longer than the admin threshold.
+   */
+  partial_overdue_row_count: number
+  realisation_id: string
+  /**
+   * Rows Sisu or Suotar refused for good, or that landed wrong.
+   */
+  refused_row_count: number
+  /**
+   * Rows with a full course unit attainment.
+   */
+  registered_row_count: number
+}
 
 export type UnlinkMyStudentNumberResult = {
   /**
@@ -10000,6 +10922,12 @@ export type UploadFilesForExerciseAnswerData = {
   body: {
     [key: string]: Blob | File
   }
+  headers?: {
+    /**
+     * A solved answer challenge for the task's exercise; required outside test mode
+     */
+    "X-Answer-Proof"?: string | null
+  }
   path: {
     /**
      * Exercise task the files are attached to
@@ -10029,9 +10957,13 @@ export type UploadFilesForExerciseAnswerErrors = {
    */
   404: ApiErrorResponse
   /**
-   * The user is not enrolled (`not_enrolled`), or without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`)
+   * The user is not enrolled (`not_enrolled`), without `?for=snapshot` the deadline has passed (`deadline_passed`) or the slide is out of tries (`out_of_tries`), or the challenge solution is missing (`answer_proof_missing`) or not accepted (`answer_proof_invalid`)
    */
   422: ApiErrorResponse
+  /**
+   * The user has uploaded too many files recently (message_key `rate_limited`)
+   */
+  429: ApiErrorResponse
 }
 
 export type UploadFilesForExerciseAnswerError =
@@ -11066,6 +11998,28 @@ export type RetryFailedCreditRegistrationsForCourseResponses = {
 
 export type RetryFailedCreditRegistrationsForCourseResponse =
   RetryFailedCreditRegistrationsForCourseResponses[keyof RetryFailedCreditRegistrationsForCourseResponses]
+
+export type GetCourseSisuSetupProblemsData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/course-credit-registrations/courses/{course_id}/sisu-setup-problems"
+}
+
+export type GetCourseSisuSetupProblemsResponses = {
+  /**
+   * Problems per module
+   */
+  200: Array<ModuleSisuSetupProblems>
+}
+
+export type GetCourseSisuSetupProblemsResponse =
+  GetCourseSisuSetupProblemsResponses[keyof GetCourseSisuSetupProblemsResponses]
 
 export type GetCourseCreditRegistrationSummaryData = {
   body?: never
@@ -15767,6 +16721,28 @@ export type ListCreditRegistrationAdminActionsResponses = {
 export type ListCreditRegistrationAdminActionsResponse =
   ListCreditRegistrationAdminActionsResponses[keyof ListCreditRegistrationAdminActionsResponses]
 
+export type GetCreditRegistrationEarlierEntriesData = {
+  body?: never
+  path?: never
+  query: {
+    /**
+     * Which entries to list
+     */
+    source: EarlierEntrySource
+  }
+  url: "/api/v0/main-frontend/credit-registration-admin/audit/earlier-entries"
+}
+
+export type GetCreditRegistrationEarlierEntriesResponses = {
+  /**
+   * Earlier entries, most recently used first
+   */
+  200: Array<string>
+}
+
+export type GetCreditRegistrationEarlierEntriesResponse =
+  GetCreditRegistrationEarlierEntriesResponses[keyof GetCreditRegistrationEarlierEntriesResponses]
+
 export type GetCreditRegistrationEarlierReasonsData = {
   body?: never
   path?: never
@@ -16315,6 +17291,10 @@ export type ListCreditRegistrationsForAdminData = {
      */
     step?: Array<TimelineStep>
     /**
+     * Timeline phases; repeat for several. With `step`, only the steps in these phases
+     */
+    phase?: Array<TimelinePhase>
+    /**
      * Only rows at a step that waits on the student whose student did this; repeat for several
      */
     engagement?: Array<Engagement>
@@ -16330,6 +17310,34 @@ export type ListCreditRegistrationsForAdminData = {
      * Only rows the Needs attention queue picks for one of these reasons, whatever their section; repeat for several
      */
     attention_reason?: Array<CreditRegistrationAttentionReason>
+    /**
+     * Only rows a Sisu setup problem of this check accounts for; with `sisu_course_code`, only on that code
+     */
+    sisu_check?: SisuCatalogCheck
+    /**
+     * Only rows a Sisu setup problem on this course code accounts for, matched as course codes are
+     */
+    sisu_course_code?: string
+    /**
+     * Only the rows the Needs attention tab lists under this phase
+     */
+    attention_phase?: TimelinePhase
+    /**
+     * With `attention_sisu_course_code`: only the rows the Needs attention tab lists in this Sisu problem's group
+     */
+    attention_sisu_check?: SisuCatalogCheck
+    /**
+     * With `attention_sisu_check`: the group's course code exactly as the Needs attention tab gives it
+     */
+    attention_sisu_course_code?: string
+    /**
+     * Only Needs attention rows someone has, or has not, reacted to, as the Needs attention tab's `reacted` filter decides it
+     */
+    attention_reacted?: boolean
+    /**
+     * Only rows with a standing verdict of one of these kinds (not_enrolled, wrong_course); repeat for several
+     */
+    enrolment_verdict?: Array<CreditRegistrationVerdictKind>
     /**
      * Submitted at or after
      */
@@ -16388,6 +17396,144 @@ export type AdminBulkTransitionCreditRegistrationsResponses = {
 export type AdminBulkTransitionCreditRegistrationsResponse =
   AdminBulkTransitionCreditRegistrationsResponses[keyof AdminBulkTransitionCreditRegistrationsResponses]
 
+export type GetCreditRegistrationsForAdminByIdsData = {
+  body: AdminCreditRegistrationsByIdsPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/registrations/by-ids"
+}
+
+export type GetCreditRegistrationsForAdminByIdsErrors = {
+  /**
+   * More ids than one call may take
+   */
+  400: unknown
+}
+
+export type GetCreditRegistrationsForAdminByIdsResponses = {
+  /**
+   * The rows
+   */
+  200: Array<AdminCreditRegistrationRow>
+}
+
+export type GetCreditRegistrationsForAdminByIdsResponse =
+  GetCreditRegistrationsForAdminByIdsResponses[keyof GetCreditRegistrationsForAdminByIdsResponses]
+
+export type ListCreditRegistrationIdsForAdminData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    state?: Array<CreditRegistrationState>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    error_code?: Array<CreditRegistrationErrorCode>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    course_id?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    course_module_id?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    user_id?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    student_number?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    step?: Array<TimelineStep>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    phase?: Array<TimelinePhase>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    engagement?: Array<Engagement>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    include_not_started?: boolean
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    needs_attention?: boolean
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    attention_reason?: Array<CreditRegistrationAttentionReason>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    sisu_check?: SisuCatalogCheck
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    sisu_course_code?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    attention_phase?: TimelinePhase
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    attention_sisu_check?: SisuCatalogCheck
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    attention_sisu_course_code?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    attention_reacted?: boolean
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    enrolment_verdict?: Array<CreditRegistrationVerdictKind>
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    submitted_after?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    submitted_before?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    search?: string
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    include_superseded?: boolean
+    /**
+     * As in `listCreditRegistrationsForAdmin`
+     */
+    sort?: string
+  }
+  url: "/api/v0/main-frontend/credit-registration-admin/registrations/matching-ids"
+}
+
+export type ListCreditRegistrationIdsForAdminResponses = {
+  /**
+   * Every matching id, in list order
+   */
+  200: Array<string>
+}
+
+export type ListCreditRegistrationIdsForAdminResponse =
+  ListCreditRegistrationIdsForAdminResponses[keyof ListCreditRegistrationIdsForAdminResponses]
+
 export type AdminRequeueRetryableCreditRegistrationsData = {
   body: AdminRequeueRetryablePayload
   path?: never
@@ -16441,6 +17587,40 @@ export type GetCreditRegistrationForAdminResponses = {
 export type GetCreditRegistrationForAdminResponse =
   GetCreditRegistrationForAdminResponses[keyof GetCreditRegistrationForAdminResponses]
 
+export type AdminSearchAccountsForLookIntoData = {
+  body?: never
+  path: {
+    /**
+     * Credit registration id
+     */
+    credit_registration_id: string
+  }
+  query: {
+    /**
+     * A student number, an email address or a name
+     */
+    query: string
+  }
+  url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/account-search"
+}
+
+export type AdminSearchAccountsForLookIntoErrors = {
+  /**
+   * No such registration
+   */
+  404: unknown
+}
+
+export type AdminSearchAccountsForLookIntoResponses = {
+  /**
+   * Exact matches first
+   */
+  200: Array<AdminAccountSearchResult>
+}
+
+export type AdminSearchAccountsForLookIntoResponse =
+  AdminSearchAccountsForLookIntoResponses[keyof AdminSearchAccountsForLookIntoResponses]
+
 export type AdminDismissCreditRegistrationAttentionData = {
   body: AdminDismissAttentionPayload
   path: {
@@ -16478,15 +17658,24 @@ export type GetCreditRegistrationLinkingCandidatesData = {
      */
     credit_registration_id: string
   }
-  query?: never
+  query?: {
+    /**
+     * Only the people a linking email can still help: not linked, and enrolled before account linking began
+     */
+    guessable?: boolean
+  }
   url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/linking-candidates"
 }
 
 export type GetCreditRegistrationLinkingCandidatesErrors = {
   /**
-   * Account linking is off, or the row is not stuck waiting for a student number
+   * The registration has no course code, or a later attempt replaced it
    */
   400: unknown
+  /**
+   * No such registration
+   */
+  404: unknown
 }
 
 export type GetCreditRegistrationLinkingCandidatesResponses = {
@@ -16498,6 +17687,39 @@ export type GetCreditRegistrationLinkingCandidatesResponses = {
 
 export type GetCreditRegistrationLinkingCandidatesResponse =
   GetCreditRegistrationLinkingCandidatesResponses[keyof GetCreditRegistrationLinkingCandidatesResponses]
+
+export type AdminLookIntoCreditRegistrationData = {
+  body: AdminLookIntoPayload
+  path: {
+    /**
+     * Credit registration id
+     */
+    credit_registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/look-into"
+}
+
+export type AdminLookIntoCreditRegistrationErrors = {
+  /**
+   * No course code, a replaced attempt, or a required text left empty
+   */
+  400: unknown
+  /**
+   * No such registration
+   */
+  404: unknown
+}
+
+export type AdminLookIntoCreditRegistrationResponses = {
+  /**
+   * What the outcome did or would do
+   */
+  200: AdminLookIntoResult
+}
+
+export type AdminLookIntoCreditRegistrationResponse =
+  AdminLookIntoCreditRegistrationResponses[keyof AdminLookIntoCreditRegistrationResponses]
 
 export type AdminAddCreditRegistrationNoteData = {
   body: AdminAddCreditRegistrationNotePayload
@@ -16524,6 +17746,39 @@ export type AdminAddCreditRegistrationNoteResponses = {
    */
   200: unknown
 }
+
+export type AdminCheckSamePersonForLookIntoData = {
+  body: AdminSamePersonCheckPayload
+  path: {
+    /**
+     * Credit registration id
+     */
+    credit_registration_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/same-person-check"
+}
+
+export type AdminCheckSamePersonForLookIntoErrors = {
+  /**
+   * No course code, a replaced attempt, or no student number given
+   */
+  400: unknown
+  /**
+   * No such registration
+   */
+  404: unknown
+}
+
+export type AdminCheckSamePersonForLookIntoResponses = {
+  /**
+   * The comparison
+   */
+  200: AdminSamePersonCheck
+}
+
+export type AdminCheckSamePersonForLookIntoResponse =
+  AdminCheckSamePersonForLookIntoResponses[keyof AdminCheckSamePersonForLookIntoResponses]
 
 export type AdminTransitionCreditRegistrationData = {
   body: AdminTransitionCreditRegistrationPayload
@@ -16557,6 +17812,120 @@ export type AdminTransitionCreditRegistrationResponses = {
 
 export type AdminTransitionCreditRegistrationResponse =
   AdminTransitionCreditRegistrationResponses[keyof AdminTransitionCreditRegistrationResponses]
+
+export type GetSisuCatalogChecksData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/checks"
+}
+
+export type GetSisuCatalogChecksResponses = {
+  /**
+   * Every check
+   */
+  200: Array<SisuCheckDefinition>
+}
+
+export type GetSisuCatalogChecksResponse =
+  GetSisuCatalogChecksResponses[keyof GetSisuCatalogChecksResponses]
+
+export type GetSisuCodeSetupData = {
+  body?: never
+  path: {
+    /**
+     * The course code
+     */
+    course_code: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}"
+}
+
+export type GetSisuCodeSetupResponses = {
+  /**
+   * The code's Sisu setup
+   */
+  200: SisuCodeSetup
+}
+
+export type GetSisuCodeSetupResponse = GetSisuCodeSetupResponses[keyof GetSisuCodeSetupResponses]
+
+export type GetSisuCodeDocumentsData = {
+  body?: never
+  path: {
+    /**
+     * The course code
+     */
+    course_code: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/codes/{course_code}/documents"
+}
+
+export type GetSisuCodeDocumentsResponses = {
+  /**
+   * The stored documents
+   */
+  200: Array<SisuRawDocument>
+}
+
+export type GetSisuCodeDocumentsResponse =
+  GetSisuCodeDocumentsResponses[keyof GetSisuCodeDocumentsResponses]
+
+export type GetSisuDocumentData = {
+  body?: never
+  path: {
+    /**
+     * What the document is
+     */
+    kind: SisuDocumentKind
+    /**
+     * Sisu's id for it
+     */
+    sisu_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/documents/{kind}/{sisu_id}"
+}
+
+export type GetSisuDocumentErrors = {
+  /**
+   * Nothing stored under that id
+   */
+  404: unknown
+}
+
+export type GetSisuDocumentResponses = {
+  /**
+   * The stored document
+   */
+  200: SisuRawDocument
+}
+
+export type GetSisuDocumentResponse = GetSisuDocumentResponses[keyof GetSisuDocumentResponses]
+
+export type GetSisuCatalogSystemData = {
+  body?: never
+  path?: never
+  query?: {
+    /**
+     * How many Helsinki days of calls to return, today included. Default 30.
+     */
+    days?: number
+  }
+  url: "/api/v0/main-frontend/credit-registration-admin/sisu-catalog/system"
+}
+
+export type GetSisuCatalogSystemResponses = {
+  /**
+   * The checks' health
+   */
+  200: SisuCatalogSystem
+}
+
+export type GetSisuCatalogSystemResponse =
+  GetSisuCatalogSystemResponses[keyof GetSisuCatalogSystemResponses]
 
 export type ListVerifiedStudentNumbersForAdminData = {
   body?: never

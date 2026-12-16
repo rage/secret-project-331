@@ -11,6 +11,7 @@ import {
 const FIRST_FILE = {
   id: "11111111-0000-4000-8000-000000000000",
   url: "https://files.example/one",
+  download_url: "https://host.example/api/v0/files/answers/11111111-0000-4000-8000-000000000000",
   name: "one.txt",
   mime: "text/plain",
   size_bytes: 12,
@@ -63,6 +64,13 @@ describe("storedAnswerToViewSubmissionFields", () => {
   test("a missing answer yields a null answer and no files field", () => {
     expect(storedAnswerToViewSubmissionFields(null)).toEqual({ user_answer: null })
     expect(storedAnswerToViewSubmissionFields(undefined)).toEqual({ user_answer: null })
+  })
+
+  test("passes the lasting download link through, and adds none where the host sent none", () => {
+    const fields = storedAnswerToViewSubmissionFields(fileAnswer)
+    const [first, second] = fields.user_answer_files ?? []
+    expect(first?.download_url).toBe(FIRST_FILE.download_url)
+    expect(second && "download_url" in second).toBe(false)
   })
 
   test("a file stored before sizes were recorded reports no size instead of zero", () => {

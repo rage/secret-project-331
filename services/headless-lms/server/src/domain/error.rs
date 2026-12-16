@@ -17,6 +17,7 @@ use headless_lms_chatbot::prelude::{ChatbotError, ChatbotErrorType};
 use headless_lms_credit_registration::error::{
     CreditRegistrationError, CreditRegistrationErrorType,
 };
+use headless_lms_email::email_result::{EmailError, EmailErrorType};
 use headless_lms_models::{ModelError, ModelErrorType, errors::MessageKey, prelude::UtilErrorType};
 use headless_lms_utils::error::util_error::{SisuErrorVariant, UtilError};
 use serde::{Deserialize, Serialize};
@@ -50,6 +51,11 @@ pub enum ControllerErrorType {
     /// HTTP status code 404.
     #[display("Not found")]
     NotFound,
+
+    /// HTTP status code 409. The request was valid when made but no longer is; retrying with
+    /// fresh state can succeed.
+    #[display("Conflict")]
+    Conflict,
 
     /// HTTP status code 429, with how long until a retry can succeed for `Retry-After`.
     #[display("Too many requests")]
@@ -320,7 +326,8 @@ impl error::ResponseError for ControllerError {
         if let ControllerErrorType::TooManyRequests(Some(retry_after)) = self.error_type {
             response.append_header((
                 actix_web::http::header::RETRY_AFTER,
-                retry_after.as_secs().max(1),
+                // Rounded up: a client retrying early is refused again.
+                (retry_after.as_secs() + u64::from(retry_after.subsec_nanos() > 0)).max(1),
             ));
         }
         response
@@ -337,6 +344,7 @@ impl error::ResponseError for ControllerError {
             ControllerErrorType::BadRequest => StatusCode::UNPROCESSABLE_ENTITY,
             ControllerErrorType::UpgradeRequired => StatusCode::UPGRADE_REQUIRED,
             ControllerErrorType::NotFound => StatusCode::NOT_FOUND,
+            ControllerErrorType::Conflict => StatusCode::CONFLICT,
             ControllerErrorType::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             ControllerErrorType::Unauthorized => StatusCode::UNAUTHORIZED,
             ControllerErrorType::Forbidden => StatusCode::FORBIDDEN,
@@ -370,6 +378,7 @@ impl ControllerError {
             ControllerErrorType::BadRequest => ("validation_error", MessageKey::ValidationError),
             ControllerErrorType::UpgradeRequired => ("obsolete_client", MessageKey::ObsoleteClient),
             ControllerErrorType::NotFound => ("not_found", MessageKey::NotFound),
+            ControllerErrorType::Conflict => ("conflict", MessageKey::Conflict),
             // Matches the rate limit middleware's response.
             ControllerErrorType::TooManyRequests(_) => ("rate_limit", MessageKey::RateLimited),
             ControllerErrorType::Unauthorized => ("unauthorized", MessageKey::Unauthorized),
@@ -399,6 +408,16 @@ impl ControllerError {
             message_key: Some(key),
             ..self
         }
+    }
+
+    /// A 429 telling the client to retry after `retry_after`, sent as `Retry-After`.
+    #[track_caller]
+    pub fn too_many_requests(retry_after: std::time::Duration, message: impl Into<String>) -> Self {
+        Self::new(
+            ControllerErrorType::TooManyRequests(Some(retry_after)),
+            message.into(),
+            None,
+        )
     }
 }
 
@@ -617,6 +636,33 @@ impl From<AuthorizationError> for ControllerError {
             AuthorizationErrorType::InternalServerError | AuthorizationErrorType::Model => {
                 ControllerErrorType::InternalServerError
             }
+        };
+        // `message()`, not `to_string()`: the message reaches the user verbatim, while the
+        // nested role and action detail stays reachable through the source chain.
+        let message = err.message().to_string();
+
+        Self::new_with_traces(error_type, message, Some(err.into()), backtrace, span_trace)
+    }
+}
+
+impl From<EmailError> for ControllerError {
+    fn from(err: EmailError) -> Self {
+        // A check that failed because the models layer did is mapped like any other
+        // ModelError, so that e.g. authorizing against a nonexistent page still answers 404.
+        let err = match err.into_model_error() {
+            Ok(model_error) => return model_error.into(),
+            Err(err) => err,
+        };
+
+        let backtrace: Backtrace = match BackendError::backtrace(&err) {
+            Some(backtrace) => backtrace.clone(),
+            _ => Backtrace::new(),
+        };
+        let span_trace = err.span_trace().clone();
+        let error_type = match err.error_type() {
+            EmailErrorType::EmailModelError
+            | EmailErrorType::RenderingError
+            | EmailErrorType::LoadingDataError => ControllerErrorType::InternalServerError,
         };
         // `message()`, not `to_string()`: the message reaches the user verbatim, while the
         // nested role and action detail stays reachable through the source chain.

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT reaction.credit_registration_id AS \"credit_registration_id!\",\n  MAX(reaction.created_at) AS \"reacted_at!\"\nFROM (\n    SELECT a.target_id AS credit_registration_id,\n      a.created_at\n    FROM credit_registration_admin_actions a\n    WHERE a.target_kind = 'credit_registration'\n      AND a.target_id = ANY($1)\n      AND a.action = 'add_note'\n      AND a.reason IS NOT NULL\n      AND a.deleted_at IS NULL\n    UNION ALL\n    SELECT CASE\n        WHEN a.details->>'credit_registration_id' ~ '^[0-9a-fA-F-]{36}$' THEN (a.details->>'credit_registration_id')::uuid\n      END,\n      a.created_at\n    FROM credit_registration_admin_actions a\n    WHERE a.target_kind IN ('course', 'external_credit_target')\n      AND a.target_id = ANY($2)\n      AND a.action = 'resend_link_email'\n      AND a.details->>'outcome' = 'queued'\n      AND a.deleted_at IS NULL\n  ) reaction\nWHERE reaction.credit_registration_id = ANY($1)\nGROUP BY reaction.credit_registration_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "credit_registration_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "reacted_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4c688ccbbe2794cee9b7231b1d0d4679b20bfc76fbff9f226a0f998205e667a1"
+}

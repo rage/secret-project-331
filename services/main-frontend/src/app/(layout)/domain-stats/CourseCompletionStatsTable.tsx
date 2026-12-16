@@ -4,10 +4,22 @@ import type { UseQueryResult } from "@tanstack/react-query"
 import { useId } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import type { CourseCompletionStats } from "@/generated/api/types.generated"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  COURSE: "course",
+  TOTAL_COMPLETIONS: "totalCompletions",
+  UNIQUE_USERS: "uniqueUsers",
+  REGISTERED_PERCENTAGE: "registeredPercentage",
+  REGISTERED_COMPLETIONS: "registeredCompletions",
+  UNREGISTERED_COMPLETIONS: "unregisteredCompletions",
+  USERS_WITH_REGISTERED: "usersWithRegistered",
+  USERS_WITH_UNREGISTERED: "usersWithUnregistered",
+  REGISTERED_ECTS: "registeredEcts",
+  UNREGISTERED_ECTS: "unregisteredEcts",
+} as const
 
 interface CourseCompletionStatsTableProps {
   query: UseQueryResult<CourseCompletionStats[]>
@@ -28,51 +40,68 @@ const CourseCompletionStatsTable: React.FC<CourseCompletionStatsTableProps> = ({
       </h3>
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         rows={data}
         rowKey={(course) => course.course_id}
         columns={[
-          { header: t("course"), cell: (course) => course.course_name },
           {
+            id: COLUMN_ID.COURSE,
+            header: t("course"),
+            cell: ({ row }) => row.original.course_name,
+          },
+          {
+            id: COLUMN_ID.TOTAL_COMPLETIONS,
             header: t("total-completions"),
-            nowrap: false,
-            cell: (course) => course.total_completions,
+            cell: ({ row }) => row.original.total_completions,
+            meta: { nowrap: false },
           },
-          { header: t("unique-users"), nowrap: false, cell: (course) => course.unique_users },
           {
+            id: COLUMN_ID.UNIQUE_USERS,
+            header: t("unique-users"),
+            cell: ({ row }) => row.original.unique_users,
+            meta: { nowrap: false },
+          },
+          {
+            id: COLUMN_ID.REGISTERED_PERCENTAGE,
             header: t("registered-percentage"),
-            nowrap: false,
-            cell: (course) => `${course.registered_completion_percentage?.toFixed(2) || "-"}%`,
+            cell: ({ row }) =>
+              `${row.original.registered_completion_percentage?.toFixed(2) || "-"}%`,
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.REGISTERED_COMPLETIONS,
             header: t("registered-completions"),
-            nowrap: false,
-            cell: (course) => course.registered_completions,
+            cell: ({ row }) => row.original.registered_completions,
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.UNREGISTERED_COMPLETIONS,
             header: t("unregistered-completions"),
-            nowrap: false,
-            cell: (course) => course.not_registered_completions,
+            cell: ({ row }) => row.original.not_registered_completions,
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.USERS_WITH_REGISTERED,
             header: t("users-with-registered"),
-            nowrap: false,
-            cell: (course) => course.users_with_some_registered_completions,
+            cell: ({ row }) => row.original.users_with_some_registered_completions,
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.USERS_WITH_UNREGISTERED,
             header: t("users-with-unregistered"),
-            nowrap: false,
-            cell: (course) => course.users_with_some_unregistered_completions,
+            cell: ({ row }) => row.original.users_with_some_unregistered_completions,
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.REGISTERED_ECTS,
             header: t("registered-ects"),
-            nowrap: false,
-            cell: (course) => course.registered_ects_credits.toFixed(1),
+            cell: ({ row }) => row.original.registered_ects_credits.toFixed(1),
+            meta: { nowrap: false },
           },
           {
+            id: COLUMN_ID.UNREGISTERED_ECTS,
             header: t("unregistered-ects"),
-            nowrap: false,
-            cell: (course) => course.not_registered_ects_credits.toFixed(1),
+            cell: ({ row }) => row.original.not_registered_ects_credits.toFixed(1),
+            meta: { nowrap: false },
           },
         ]}
       />

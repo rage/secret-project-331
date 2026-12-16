@@ -17,6 +17,7 @@ export const REGISTRATIONS_PARAM = {
   state: "state",
   errorCode: "error_code",
   courseId: "course_id",
+  enrolmentVerdict: "enrolment_verdict",
   courseModuleId: "course_module_id",
   userId: "user_id",
   studentNumber: "student_number",

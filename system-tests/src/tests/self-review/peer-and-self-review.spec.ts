@@ -7,6 +7,7 @@ import {
   waitForExerciseServiceIframeToBeStable,
   getExerciseTaskFrame,
 } from "@/utils/iframeLocators"
+import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { waitForSuccessNotification } from "@/utils/notificationUtils"
 import { selectOrganization } from "@/utils/organizationUtils"
 
@@ -64,10 +65,7 @@ test.describe("Peer review followed by self review works", () => {
       )
       await teacherPage.getByLabel("Manage course 'Self review'").click()
       await teacherPage.getByRole("tab", { name: "Pages" }).click()
-      await teacherPage
-        .getByRole("row", { name: "The timeline /chapter-1/the-" })
-        .getByRole("link", { name: "Edit page" })
-        .click()
+      await openCoursePageInEditor(teacherPage, "The timeline", { chapterNumber: 1 })
       await expandPeerAndSelfReviewConfig(teacherPage)
       await Checkbox.labelled(teacherPage, "Add peer review").setChecked(true)
       await Checkbox.labelled(teacherPage, "Add self review").setChecked(true)
@@ -227,7 +225,7 @@ test.describe("Peer review followed by self review works", () => {
       await waitForExerciseServiceIframeToBeStable(student3Page, "quizzes", 1)
       await student3Page.getByText("Received reviews").click()
       await student3Page
-        .getByLabel("Exercise:Best quizzes exercise")
+        .getByRole("region", { name: "Best quizzes exercise" })
         .getByText("Self-review")
         .waitFor()
       await student3Page.getByText("I agree with myself. I am the best!").waitFor()

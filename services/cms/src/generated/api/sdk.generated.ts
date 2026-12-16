@@ -26,6 +26,8 @@ import type {
   GetCmsCourseData,
   GetCmsCourseDefaultPeerReviewData,
   GetCmsCourseDefaultPeerReviewResponses,
+  GetCmsCourseExerciseNumbersData,
+  GetCmsCourseExerciseNumbersResponses,
   GetCmsCourseInstanceData,
   GetCmsCourseInstanceOrganizationIdData,
   GetCmsCourseInstanceOrganizationIdResponses,
@@ -103,6 +105,7 @@ import {
   zGetCmsCodeGiveawaysByCourseResponse,
   zGetCmsCourseChapterPointsRequirementResponse,
   zGetCmsCourseDefaultPeerReviewResponse,
+  zGetCmsCourseExerciseNumbersResponse,
   zGetCmsCourseInstanceOrganizationIdResponse,
   zGetCmsCourseInstanceResponse,
   zGetCmsCourseInstancesResponse,
@@ -358,6 +361,24 @@ export const updateCmsCourseDefaultPeerReview = <ThrowOnError extends boolean = 
       "Content-Type": "application/json",
       ...options.headers,
     },
+  })
+
+/**
+ * GET `/api/v0/cms/courses/:course_id/exercise-numbers` - The course's exercise numbers as last saved.
+ */
+export const getCmsCourseExerciseNumbers = <ThrowOnError extends boolean = true>(
+  options: Options<GetCmsCourseExerciseNumbersData, ThrowOnError>,
+): RequestResult<GetCmsCourseExerciseNumbersResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).get<
+    GetCmsCourseExerciseNumbersResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zGetCmsCourseExerciseNumbersResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/cms/courses/{course_id}/exercise-numbers",
+    ...options,
   })
 
 /**

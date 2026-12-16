@@ -6,7 +6,7 @@ student is shown is [`StudentFacingCreditRegistrationStatus`], computed in the m
 re-derived here.
 */
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use headless_lms_models::{
     completion_registration_credit_justifications,
@@ -19,6 +19,9 @@ use headless_lms_models::{
         CreditRegistrationNeed, EnrolmentAnswers, EnrolmentRouteAnswer,
     },
     credit_registration_events::{self, CreditRegistrationEventKind},
+    credit_registration_notices::{self, CreditRegistrationNoticeTranslation},
+    credit_registration_old_account_cases,
+    credit_registration_verdicts::{self, CreditRegistrationVerdictKind, StandingVerdictNotice},
     credit_registrations::{
         CreditRegistrationErrorCode, CreditRegistrationState, StudentCreditRegistration,
         StudentRegistrationFilter, SubjectId,
@@ -177,6 +180,37 @@ pub struct MyCreditRegistration {
     pub linking_email: Option<LinkingEmailStatus>,
     /// The terminal-state mail this row's status has, if one has been queued.
     pub notification_email: Option<NotificationEmailStatus>,
+    /// Our team checked Sisu by hand after the student's "I have enrolled" and found no
+    /// enrollment, or one on the wrong course. Gone once the student presses again or the
+    /// enrollment is found.
+    pub enrolment_verdict: Option<MyEnrolmentVerdict>,
+    /// Canceled because the credits for the course are handled another way.
+    pub is_handled_another_way: bool,
+    /// The student's number may be linked to another account of theirs, and they were emailed the
+    /// steps to free it.
+    pub is_student_number_on_other_account: bool,
+}
+
+/// What our team found when checking the student's Sisu enrollment by hand.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MyEnrolmentVerdict {
+    pub kind: CreditRegistrationVerdictKind,
+    pub checked_at: DateTime<Utc>,
+    /// Shown under "Message from our team" exactly as written.
+    pub message: Option<String>,
+    /// On `wrong_course`: the course the student enrolled on, as our team wrote it.
+    pub wrong_course: Option<String>,
+}
+
+impl From<StandingVerdictNotice> for MyEnrolmentVerdict {
+    fn from(verdict: StandingVerdictNotice) -> Self {
+        Self {
+            kind: verdict.kind,
+            checked_at: verdict.created_at,
+            message: verdict.message,
+            wrong_course: verdict.wrong_course,
+        }
+    }
 }
 
 /// The live registration for one course module or mooc.fi completion, with the attempts a newer one
@@ -187,6 +221,16 @@ pub struct MyCreditRegistrationForSubject {
     /// The other rows, newest completion first. Shown because the study registry may hold an
     /// earlier attempt's attainment as well as the current one's.
     pub earlier_attempts: Vec<MyCreditRegistration>,
+    /// Notices staff have put up for `registration`'s status.
+    pub notices: Vec<MyCreditRegistrationNotice>,
+}
+
+/// A notice from staff, in every language it has; the page shows the one in the student's language,
+/// else English, else any.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
+pub struct MyCreditRegistrationNotice {
+    pub id: Uuid,
+    pub translations: Vec<CreditRegistrationNoticeTranslation>,
 }
 
 /// The caller's registration of one mooc.fi completion under every course code it registers
@@ -205,6 +249,8 @@ pub struct MyMoocfiCompletionRegistration {
     pub codes: Vec<MyMoocfiCodeRegistration>,
     /// The replaced attempts under every code.
     pub earlier_attempts: Vec<MyCreditRegistration>,
+    /// Notices staff have put up for the status of any code's registration, each once.
+    pub notices: Vec<MyCreditRegistrationNotice>,
 }
 
 /// One course code of the caller's mooc.fi completion.
@@ -352,31 +398,77 @@ pub async fn get_my_credit_registration_for_course_module(
     let mut conn = pool.acquire().await?;
     let token = skip_authorize();
 
-    let res = build_my_credit_registration_for_subject(
+    let found = build_my_credit_registration_for_subject(
         &mut conn,
         user.id,
         SubjectRef::CourseModule(*course_module_id),
     )
     .await?;
+    let res = match found {
+        Some(found) => {
+            let notices = notices_for(&mut conn, [&found.registration]).await?;
+            Some(MyCreditRegistrationForSubject {
+                registration: found.registration,
+                earlier_attempts: found.earlier_attempts,
+                notices,
+            })
+        }
+        None => None,
+    };
 
     token.authorized_ok(web::Json(res))
+}
+
+/// One subject's live registration and the attempts it replaced.
+struct SubjectRegistrations {
+    registration: MyCreditRegistration,
+    earlier_attempts: Vec<MyCreditRegistration>,
 }
 
 async fn build_my_credit_registration_for_subject(
     conn: &mut PgConnection,
     user_id: Uuid,
     subject: SubjectRef,
-) -> Result<Option<MyCreditRegistrationForSubject>, ControllerError> {
+) -> Result<Option<SubjectRegistrations>, ControllerError> {
     let mut all =
         build_my_credit_registrations(conn, user_id, subject.registration_filter()).await?;
     let live_position = all.iter().position(|row| !row.superseded);
     Ok(live_position.map(|position| {
         let registration = all.remove(position);
-        MyCreditRegistrationForSubject {
+        SubjectRegistrations {
             registration,
             earlier_attempts: all,
         }
     }))
+}
+
+/// The active notices for the status of any of `registrations`, each once.
+async fn notices_for(
+    conn: &mut PgConnection,
+    registrations: impl IntoIterator<Item = &MyCreditRegistration>,
+) -> Result<Vec<MyCreditRegistrationNotice>, ControllerError> {
+    let registrations: Vec<&MyCreditRegistration> = registrations.into_iter().collect();
+    if registrations.is_empty() {
+        return Ok(Vec::new());
+    }
+    let notices = credit_registration_notices::get_active(conn)
+        .await?
+        .into_iter()
+        .filter(|notice| {
+            registrations.iter().any(|registration| {
+                notice.applies_to(
+                    registration.student_facing_status,
+                    registration.course_id,
+                    registration.course_module_id,
+                )
+            })
+        })
+        .map(|notice| MyCreditRegistrationNotice {
+            id: notice.id,
+            translations: notice.translations,
+        })
+        .collect();
+    Ok(notices)
 }
 
 /**
@@ -877,7 +969,26 @@ async fn build_my_credit_registrations(
     )
     .await?;
 
+    let mut verdicts: HashMap<Uuid, MyEnrolmentVerdict> =
+        credit_registration_verdicts::get_standing_notices_by_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .map(|verdict| (verdict.credit_registration_id, verdict.into()))
+            .collect();
+    let handled_another_way: HashSet<Uuid> = if rows
+        .iter()
+        .any(|row| row.state == CreditRegistrationState::Cancelled)
+    {
+        credit_registration_verdicts::get_handled_another_way_registration_ids(conn, &ids)
+            .await?
+            .into_iter()
+            .collect()
+    } else {
+        HashSet::new()
+    };
+
     let mut linking_mails: Option<LinkingMailCache> = None;
+    let mut has_old_account_case: Option<bool> = None;
     let mut res = Vec::with_capacity(rows.len());
     for row in rows {
         let state = row.state;
@@ -891,10 +1002,25 @@ async fn build_my_credit_registrations(
             )
             .held_for_prerequisite(state, row.prerequisite_met)
         };
-        let linking_email = if status == StudentFacingCreditRegistrationStatus::NeedsStudentNumber {
-            resolve_linking_email(conn, user_id, &row, &mut linking_mails).await?
+        let needs_student_number =
+            status == StudentFacingCreditRegistrationStatus::NeedsStudentNumber;
+        let (linking_email, is_student_number_on_other_account) = if needs_student_number {
+            if has_old_account_case.is_none() {
+                has_old_account_case = Some(
+                    !credit_registration_old_account_cases::get_standing_by_user_ids(
+                        conn,
+                        &[user_id],
+                    )
+                    .await?
+                    .is_empty(),
+                );
+            }
+            (
+                resolve_linking_email(conn, user_id, &row, &mut linking_mails).await?,
+                has_old_account_case == Some(true),
+            )
         } else {
-            None
+            (None, false)
         };
         let notification_email =
             NotificationEmailStatus::for_state(state, row.id, &notification_mails);
@@ -909,15 +1035,28 @@ async fn build_my_credit_registrations(
             partially_registered_at: row.partially_registered_at,
             registered_at: row.registered_at,
         });
+        let marks = HandCheckMarks {
+            enrolment_verdict: verdicts.remove(&row.id),
+            is_handled_another_way: handled_another_way.contains(&row.id),
+            is_student_number_on_other_account,
+        };
         res.push(to_my_credit_registration(
             row,
             status,
             linking_email,
             notification_email,
             progress,
+            marks,
         ));
     }
     Ok(res)
+}
+
+/// What staff found by hand about one of the student's rows.
+struct HandCheckMarks {
+    enrolment_verdict: Option<MyEnrolmentVerdict>,
+    is_handled_another_way: bool,
+    is_student_number_on_other_account: bool,
 }
 
 fn to_my_credit_registration(
@@ -926,6 +1065,7 @@ fn to_my_credit_registration(
     linking_email: Option<LinkingEmailStatus>,
     notification_email: Option<NotificationEmailStatus>,
     progress: Option<StudentRegistrationProgress>,
+    marks: HandCheckMarks,
 ) -> MyCreditRegistration {
     let enrolment_found = row.has_usable_enrolment();
     let can_request_enrolment_recheck = can_student_request_enrolment_recheck(
@@ -970,6 +1110,9 @@ fn to_my_credit_registration(
         progress,
         linking_email,
         notification_email,
+        enrolment_verdict: marks.enrolment_verdict,
+        is_handled_another_way: marks.is_handled_another_way,
+        is_student_number_on_other_account: marks.is_student_number_on_other_account,
     }
 }
 
@@ -1181,6 +1324,7 @@ pub struct MyEnrolmentRoute {
     pub need: Option<CreditRegistrationNeed>,
     pub identification: Option<CreditRegistrationIdentification>,
     pub need_after_reconsider: Option<CreditRegistrationNeed>,
+    /// The standing "I have enrolled" press; `None` while our team's verdict answers it.
     pub enrolment_confirmed_at: Option<DateTime<Utc>>,
     pub certificate_chosen_at: Option<DateTime<Utc>>,
     /// False once a usable enrolment has been found: the answer only picks which enrolment
@@ -1267,6 +1411,8 @@ struct CurrentEnrolmentRoute {
     subject: SubjectId,
     answer: MyEnrolmentRoute,
     registration: Option<StudentCreditRegistration>,
+    /// An admin's verdict answers the press, which then reads as not made.
+    has_standing_verdict: bool,
 }
 
 async fn build_my_enrolment_route(
@@ -1274,16 +1420,32 @@ async fn build_my_enrolment_route(
     user_id: Uuid,
     subject: SubjectRef,
 ) -> Result<CurrentEnrolmentRoute, ControllerError> {
+    build_my_enrolment_route_with_verdict(conn, user_id, subject, None).await
+}
+
+/// [`build_my_enrolment_route`] for a caller that already knows whether a verdict stands on the
+/// live registration; `None` looks it up.
+async fn build_my_enrolment_route_with_verdict(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    subject: SubjectRef,
+    has_standing_verdict: Option<bool>,
+) -> Result<CurrentEnrolmentRoute, ControllerError> {
     let subject_id = my_pipeline_subject(conn, user_id, subject).await?;
     let registration = my_live_registration(conn, user_id, subject).await?;
     let answer = credit_registration_enrolment_routes::get_by_subject(conn, subject_id).await?;
     let can_change = !registration
         .as_ref()
         .is_some_and(|row| row.has_usable_enrolment());
+    let has_standing_verdict = match has_standing_verdict {
+        Some(known) => known,
+        None => credit_registration_verdicts::has_standing_by_subject(conn, subject_id).await?,
+    };
     Ok(CurrentEnrolmentRoute {
         subject: subject_id,
-        answer: my_enrolment_route(subject_id, answer, can_change),
+        answer: my_enrolment_route(subject_id, answer, can_change, has_standing_verdict),
         registration,
+        has_standing_verdict,
     })
 }
 
@@ -1293,6 +1455,7 @@ fn my_enrolment_route(
     subject: SubjectId,
     answer: Option<EnrolmentRouteAnswer>,
     can_change: bool,
+    has_standing_verdict: bool,
 ) -> MyEnrolmentRoute {
     let subject_id = subject.id();
     match answer {
@@ -1303,7 +1466,9 @@ fn my_enrolment_route(
             need: answer.need,
             identification: answer.identification,
             need_after_reconsider: answer.need_after_reconsider,
-            enrolment_confirmed_at: answer.enrolment_confirmed_at,
+            enrolment_confirmed_at: answer
+                .enrolment_confirmed_at
+                .filter(|_| !has_standing_verdict),
             certificate_chosen_at: answer.certificate_chosen_at,
             can_change,
         },
@@ -1351,6 +1516,7 @@ async fn set_enrolment_route_for(
         current.subject,
         Some(answer),
         current.answer.can_change,
+        current.has_standing_verdict,
     ))
 }
 
@@ -1371,9 +1537,18 @@ async fn confirm_enrolment_for(
             "We can already see your enrolment.".to_string()
         ));
     }
-    let answer =
-        credit_registration_enrolment_routes::set_enrolment_confirmed(conn, current.subject, true)
-            .await?;
+    let answer = if current.has_standing_verdict {
+        credit_registration_verdicts::clear_standing_by_subject(conn, current.subject).await?;
+        credit_registration_enrolment_routes::repress_enrolment_confirmed(conn, current.subject)
+            .await?
+    } else {
+        credit_registration_enrolment_routes::set_enrolment_confirmed(
+            conn,
+            current.subject,
+            Some(Utc::now()),
+        )
+        .await?
+    };
     match current.registration {
         Some(registration) if registration.is_waiting_for_enrolment() => {
             start_student_enrolment_recheck(
@@ -1403,6 +1578,7 @@ async fn confirm_enrolment_for(
         current.subject,
         Some(answer),
         current.answer.can_change,
+        false,
     ))
 }
 
@@ -1423,7 +1599,7 @@ async fn withdraw_enrolment_confirmation_for(
             credit_registration_enrolment_routes::set_enrolment_confirmed(
                 conn,
                 current.subject,
-                false,
+                None,
             )
             .await?,
         ),
@@ -1432,6 +1608,7 @@ async fn withdraw_enrolment_confirmation_for(
         current.subject,
         answer,
         current.answer.can_change,
+        current.has_standing_verdict,
     ))
 }
 
@@ -1458,6 +1635,7 @@ async fn choose_certificate_for(
         current.subject,
         Some(answer),
         current.answer.can_change,
+        current.has_standing_verdict,
     ))
 }
 
@@ -1487,6 +1665,7 @@ async fn withdraw_certificate_choice_for(
         current.subject,
         answer,
         current.answer.can_change,
+        current.has_standing_verdict,
     ))
 }
 
@@ -1521,16 +1700,20 @@ async fn change_answers(
     }
 }
 
-/// [`change_answers`] for the caller's completion of a module.
+/// [`change_answers`] for the caller's completion of a module, all or none.
 async fn change_module_answers(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_module_id: Uuid,
     change: AnswerChange<'_>,
 ) -> Result<MyEnrolmentRoute, ControllerError> {
+    let mut tx = conn.begin().await?;
     let current =
-        build_my_enrolment_route(conn, user_id, SubjectRef::CourseModule(course_module_id)).await?;
-    change_answers(conn, user_id, current, change).await
+        build_my_enrolment_route(&mut tx, user_id, SubjectRef::CourseModule(course_module_id))
+            .await?;
+    let answer = change_answers(&mut tx, user_id, current, change).await?;
+    tx.commit().await?;
+    Ok(answer)
 }
 
 /// The answers of every code `moocfi_completion_id` registers under whose answers can still
@@ -2123,9 +2306,18 @@ pub async fn get_my_moocfi_completion_registration(
     let mut earlier_attempts = Vec::new();
     for row in my_registering_moocfi_rows(&mut conn, user.id, moocfi_completion_id).await? {
         let subject = SubjectRef::ExternalCompletion(row.id);
-        let current = build_my_enrolment_route(&mut conn, user.id, subject).await?;
         let registration =
             build_my_credit_registration_for_subject(&mut conn, user.id, subject).await?;
+        let has_standing_verdict = registration
+            .as_ref()
+            .is_some_and(|found| found.registration.enrolment_verdict.is_some());
+        let current = build_my_enrolment_route_with_verdict(
+            &mut conn,
+            user.id,
+            subject,
+            Some(has_standing_verdict),
+        )
+        .await?;
         codes.push(MyMoocfiCodeRegistration {
             external_completion_id: row.id,
             registration: registration.map(|found| {
@@ -2150,6 +2342,11 @@ pub async fn get_my_moocfi_completion_registration(
         .or(answered.registration.as_ref())
         .cloned();
     let enrolment_route = answered.enrolment_route.clone();
+    let notices = notices_for(
+        &mut conn,
+        codes.iter().filter_map(|code| code.registration.as_ref()),
+    )
+    .await?;
 
     token.authorized_ok(web::Json(MyMoocfiCompletionRegistration {
         moocfi_completion_id,
@@ -2157,6 +2354,7 @@ pub async fn get_my_moocfi_completion_registration(
         enrolment_route,
         codes,
         earlier_attempts,
+        notices,
     }))
 }
 

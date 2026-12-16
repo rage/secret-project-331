@@ -6,6 +6,7 @@ use headless_lms_base::config::MoocfiDelegationConfiguration;
 use headless_lms_models::credit_registration_phase_state::{self, PhaseRunOutcome};
 use headless_lms_models::library::credit_registration::scrub::scrub_text;
 use headless_lms_models::library::credit_registration::sisu_day_gap;
+use headless_lms_utils::services::sisu::kori::KoriClient;
 use headless_lms_utils::services::suotar::SuotarClient;
 use sqlx::PgPool;
 use tokio_util::sync::CancellationToken;
@@ -21,7 +22,7 @@ use crate::use_cases::batch_flow::BatchFlowContext;
 use crate::use_cases::{
     config_validation, enrolment_discovery, import, ledger_snapshot, legacy_mirror, link_emails,
     materialize, moocfi_recheck, moocfi_report, preconditions, resolve_enrolments, retention_sweep,
-    student_notifications, verify,
+    sisu_catalog, student_notifications, verify,
 };
 use crate::workflow::Counts;
 use headless_lms_models::credit_registrations::RegistrationScope;
@@ -45,6 +46,8 @@ pub enum PhaseSkipReason {
     SisuDayGap,
     /// The deployment has no mooc.fi organization credentials.
     MoocfiDelegationDisabled,
+    /// Sisu answered 429 or 503 and its wait is not over.
+    SisuBackOff,
 }
 
 /// Who runs a phase iteration.
@@ -79,6 +82,8 @@ impl Runner<'_> {
 pub struct PhaseContext<'a> {
     pub pool: &'a PgPool,
     pub suotar_client: &'a SuotarClient,
+    /// Sisu's public catalog, for the `sisu-catalog` phase.
+    pub kori_client: &'a KoriClient,
     /// Shortens the circuit breaker's cooldown to something a test can wait out.
     pub test_mode: bool,
     pub runner: Runner<'a>,
@@ -99,12 +104,14 @@ impl<'a> PhaseContext<'a> {
     pub fn from_app(
         pool: &'a PgPool,
         suotar_client: &'a SuotarClient,
+        kori_client: &'a KoriClient,
         app_conf: &'a headless_lms_base::config::ApplicationConfiguration,
         runner: Runner<'a>,
     ) -> Self {
         Self {
             pool,
             suotar_client,
+            kori_client,
             test_mode: app_conf.test_mode,
             runner,
             base_url: &app_conf.base_url,
@@ -157,6 +164,9 @@ pub async fn run_phase_once(
         return Ok(PhaseTick::Skipped(
             PhaseSkipReason::MoocfiDelegationDisabled,
         ));
+    }
+    if phase == CreditRegistrationPhase::SisuCatalog && sisu_catalog::is_backing_off(Utc::now()) {
+        return Ok(PhaseTick::Skipped(PhaseSkipReason::SisuBackOff));
     }
     // Not in test mode: the system tests run at every hour, the gap's included.
     if phase.spec().waits_out_sisu_day_gap
@@ -306,6 +316,9 @@ async fn run_body(
         CreditRegistrationPhase::RetentionSweep => retention_sweep::run(pool).await,
         CreditRegistrationPhase::LedgerSnapshot => {
             ledger_snapshot::run(pool, ctx.account_linking_since).await
+        }
+        CreditRegistrationPhase::SisuCatalog => {
+            sisu_catalog::run(pool, scope, ctx.kori_client, ctx.test_mode, ctx.shutdown).await
         }
     }
 }

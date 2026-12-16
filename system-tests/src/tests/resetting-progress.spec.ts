@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
 import { test } from "@playwright/test"
 
 import { respondToConfirmDialog } from "@/utils/dialogs"
@@ -12,6 +12,11 @@ test.use({
   storageState: "src/states/teacher@example.com.json",
 })
 
+// Exercise iframes mount as their data loads, so the first iframe on the page may belong to a
+// different exercise than the first Submit button.
+const exerciseOnPage = (page: Page) =>
+  page.getByRole("region").filter({ has: page.getByRole("heading", { name: "Exercise 1.2" }) })
+
 test("Resetting teacher's own progress resets points", async ({ page }) => {
   await page.goto("http://project-331.local/organizations")
   await selectOrganization(page, "University of Helsinki, Department of Mathematics and Statistics")
@@ -20,8 +25,9 @@ test("Resetting teacher's own progress resets points", async ({ page }) => {
   const chapterSelector = new ChapterSelector(page)
   await chapterSelector.clickChapter(1)
   await page.getByRole("link", { name: "2 Page 2" }).click()
-  await getExerciseTaskFrame(page, 1).getByRole("checkbox", { name: "b" }).click()
-  await page.getByRole("button", { name: "Submit" }).first().click()
+  const exercise = exerciseOnPage(page)
+  await getExerciseTaskFrame(exercise, 1).getByRole("checkbox", { name: "b" }).click()
+  await exercise.getByRole("button", { name: "Submit" }).click()
   await page.getByText("Good job!").waitFor()
   // await page.getByText("Points:1/1").waitFor()
   await page.locator('div.points:has-text("1/1")').waitFor()
@@ -56,8 +62,9 @@ test("Teacher can reset progress for all students on draft courses", async ({ pa
     const studentChapterSelector = new ChapterSelector(studentPage)
     await studentChapterSelector.clickChapter(1)
     await studentPage.getByRole("link", { name: "2 Page 2" }).click()
-    await getExerciseTaskFrame(studentPage, 1).getByRole("checkbox", { name: "b" }).click()
-    await studentPage.getByRole("button", { name: "Submit" }).first().click()
+    const exercise = exerciseOnPage(studentPage)
+    await getExerciseTaskFrame(exercise, 1).getByRole("checkbox", { name: "b" }).click()
+    await exercise.getByRole("button", { name: "Submit" }).click()
     await studentPage.getByText("Good job!").waitFor()
     await studentPage.getByText("1/1").waitFor()
     await page.goto("http://project-331.local/org/uh-mathstat")

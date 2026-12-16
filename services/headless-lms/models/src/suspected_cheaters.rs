@@ -406,6 +406,34 @@ WHERE course_id = $1
     Ok(count)
 }
 
+/// Counts the suspected cheaters in a given review state and time period for a course.
+pub async fn get_count_in_course_by_status_custom_time_period(
+    conn: &mut PgConnection,
+    course_id: Uuid,
+    status: SuspectedCheaterStatus,
+    start_date: DateTime<Utc>,
+    end_date: DateTime<Utc>,
+) -> ModelResult<i64> {
+    let count = sqlx::query_scalar!(
+        r#"
+SELECT COUNT(*) AS "count!"
+FROM suspected_cheaters
+WHERE course_id = $1
+  AND status = $2
+  AND created_at >= $3
+  AND created_at <= $4
+  AND deleted_at IS NULL
+        "#,
+        course_id,
+        status as SuspectedCheaterStatus,
+        start_date,
+        end_date
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(count)
+}
+
 /// Guards the invariant that a stored threshold is never negative. `progressing.rs` treats a
 /// stored value of `<= 0` as "duration check disabled", so a stray negative write would silently
 /// turn off cheater detection; rejecting it here protects every writer, not just the HTTP handler.

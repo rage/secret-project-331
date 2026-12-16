@@ -1,6 +1,7 @@
 //! The Needs attention tab, and the error codes the System tab shows.
 
 use headless_lms_base::config::ApplicationConfiguration;
+use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget,
     CreditRegistrationNote, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
@@ -8,9 +9,10 @@ use headless_lms_models::credit_registration_admin_actions::{
 use headless_lms_models::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute;
 use headless_lms_models::credit_registration_events::{self, ErrorCodeWindowCounts};
 use headless_lms_models::credit_registrations::{
-    self, AttentionDismissal, AttentionReason, AttentionRegistration, AttentionStanding,
-    BlockingProblem, BlockingProblems, CreditRegistrationErrorCode, CreditRegistrationState,
-    HandActionAvailability, ResubmissionStrictness, StuckThresholds,
+    self, AttentionDismissal, AttentionReason, AttentionRegistration, AttentionSection,
+    AttentionStanding, BlockingProblem, BlockingProblems, CreditRegistrationErrorCode,
+    CreditRegistrationState, HandActionAvailability, ResubmissionStrictness, StuckThresholds,
+    is_reacted_to_since,
 };
 use headless_lms_models::library::credit_registration::classification::{
     Retryability, retryability,
@@ -19,8 +21,12 @@ use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejec
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
+use headless_lms_models::library::sisu_catalog::checks::{
+    SisuCatalogCheck, SisuRowCause, row_cause,
+};
 use headless_lms_models::suotar_api_calls::SuotarEndpoint;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use headless_lms_models::{sisu_catalog_codes, sisu_catalog_findings};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use utoipa::ToSchema;
 
 use crate::domain::credit_registration::health::stuck_thresholds;
@@ -28,8 +34,9 @@ use crate::prelude::*;
 use headless_lms_utils::secret_string::expose_option;
 
 use super::{
-    AdminManualLinkingEmailSend, attention_rules, authorize_credit_registration_admin,
-    insert_admin_action_event, manual_linking_email_sends_by_registration, required_reason,
+    AdminManualLinkingEmailSend, add_admin_note, attention_rules,
+    authorize_credit_registration_admin, insert_admin_action_event,
+    manual_linking_email_sends_by_registration, required_reason,
 };
 
 const RECENT_DISMISSAL_DAYS: i64 = 14;
@@ -87,19 +94,26 @@ pub struct CreditRegistrationAttentionItem {
     pub manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     /// Newest first.
     pub notes: Vec<CreditRegistrationNote>,
+    /// For the Sisu links. `None` until the row resolves a Sisu person.
+    pub sisu_person_id: Option<String>,
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
+    /// Set on rows partly registered for too long.
+    pub sisu_cause: Option<SisuRowCause>,
 }
 
 impl CreditRegistrationAttentionItem {
-    /// Someone has done something about the row since it entered its phase, without taking it off
-    /// the queue. An older reaction was to a problem the row may no longer have.
+    /// See [`is_reacted_to_since`].
     fn is_reacted_to(&self) -> bool {
-        self.notes
-            .iter()
-            .any(|note| note.created_at >= self.phase_started_at)
-            || self
-                .manual_linking_email_sends
-                .iter()
-                .any(|send| send.sent_at >= self.phase_started_at)
+        is_reacted_to_since(
+            self.phase_started_at,
+            self.notes.iter().map(|note| note.created_at).chain(
+                self.manual_linking_email_sends
+                    .iter()
+                    .map(|send| send.sent_at),
+            ),
+        )
     }
 }
 
@@ -330,7 +344,7 @@ pub async fn get_credit_registration_attention_items(
     .map(to_dismissal)
     .collect();
 
-    let mut needing: Vec<CreditRegistrationAttentionItem> = Vec::new();
+    let mut needing: Vec<(TimelinePhase, CreditRegistrationAttentionItem)> = Vec::new();
     let mut running_late = Vec::new();
     let mut explained_by_problem: Vec<CreditRegistrationBlockingProblemRows> = Vec::new();
     let matches_reacted = |item: &CreditRegistrationAttentionItem| {
@@ -342,11 +356,12 @@ pub async fn get_credit_registration_attention_items(
         reacted_count: 0,
         not_reacted_count: 0,
     };
-    for item in rows.into_iter().map(|row| {
+    let sisu_facts = SisuRowFacts::load(&mut conn, &rows).await?;
+    for row in rows {
+        let section = row.section(&rules.blocking);
         let row_sends = sends.remove(&row.id).unwrap_or_default();
         let row_notes = notes.remove(&row.id).unwrap_or_default();
-        to_attention_item(row, &rules.blocking, row_sends, row_notes)
-    }) {
+        let item = to_attention_item(row, &rules.blocking, &sisu_facts, row_sends, row_notes);
         if item.standing != AttentionStanding::Dismissed {
             if item.is_reacted_to() {
                 reaction_counts.reacted_count += 1;
@@ -359,13 +374,10 @@ pub async fn get_credit_registration_attention_items(
         if item.standing != AttentionStanding::NeedsAttention && !matches_reacted(&item) {
             continue;
         }
-        match item.standing {
-            AttentionStanding::NeedsAttention => needing.push(item),
-            AttentionStanding::RunningLate => running_late.push(item),
-            AttentionStanding::ExplainedByProblem => {
-                let Some(problem) = item.blocking_problem.clone() else {
-                    continue;
-                };
+        match section {
+            AttentionSection::Phase(phase) => needing.push((phase, item)),
+            AttentionSection::RunningLate => running_late.push(item),
+            AttentionSection::Problem(problem) => {
                 match explained_by_problem
                     .iter_mut()
                     .find(|group| group.problem == problem)
@@ -377,11 +389,11 @@ pub async fn get_credit_registration_attention_items(
                     }),
                 }
             }
-            AttentionStanding::Dismissed => {}
+            AttentionSection::Dismissed => {}
         }
     }
     let mut reason_counts: BTreeMap<AttentionReason, i64> = BTreeMap::new();
-    for reason in needing.iter().flat_map(|item| item.reasons.iter()) {
+    for reason in needing.iter().flat_map(|(_, item)| item.reasons.iter()) {
         *reason_counts.entry(*reason).or_insert(0) += 1;
     }
     let counts_by_reason = reason_counts
@@ -392,11 +404,11 @@ pub async fn get_credit_registration_attention_items(
 
     let mut by_phase: BTreeMap<TimelinePhase, Vec<CreditRegistrationAttentionItem>> =
         BTreeMap::new();
-    for item in needing.into_iter().filter(|item| {
+    for (phase, item) in needing.into_iter().filter(|(_, item)| {
         (reasons.is_empty() || item.reasons.iter().any(|reason| reasons.contains(reason)))
             && matches_reacted(item)
     }) {
-        by_phase.entry(item.phase).or_default().push(item);
+        by_phase.entry(phase).or_default().push(item);
     }
     let phases = by_phase
         .into_iter()
@@ -526,24 +538,7 @@ pub async fn admin_add_credit_registration_note(
     // Refuses an unknown id with a 404 rather than an orphan audit row.
     credit_registrations::get_by_id(&mut conn, id).await?;
 
-    let mut tx = conn.begin().await?;
-    insert_admin_action_event(&mut tx, id, user.id, note).await?;
-    models::credit_registration_admin_actions::record(
-        &mut tx,
-        &NewCreditRegistrationAdminAction {
-            target_id: Some(id),
-            reason: Some(note.to_string()),
-            affected_row_count: Some(1),
-            ..NewCreditRegistrationAdminAction::new(
-                CreditRegistrationAdminAction::AddNote,
-                CreditRegistrationAdminActionTarget::CreditRegistration,
-                user.id,
-                GLOBAL_ADMIN_ROLE,
-            )
-        },
-    )
-    .await?;
-    tx.commit().await?;
+    add_admin_note(&mut conn, id, user.id, note).await?;
 
     token.authorized_ok(web::Json(()))
 }
@@ -610,14 +605,78 @@ pub async fn get_credit_registration_errors_by_code(
     }))
 }
 
+/// What the stored Sisu catalog says about the codes of partly registered rows.
+#[derive(Default)]
+pub(super) struct SisuRowFacts {
+    open_confirmed_checks_by_code: HashMap<String, Vec<SisuCatalogCheck>>,
+    codes_needing_study_plan: HashSet<String>,
+}
+
+impl SisuRowFacts {
+    pub(super) async fn load(
+        conn: &mut PgConnection,
+        rows: &[AttentionRegistration],
+    ) -> ModelResult<Self> {
+        let codes: Vec<String> = rows
+            .iter()
+            .filter(|row| {
+                row.reasons
+                    .contains(&AttentionReason::PartlyRegisteredOverdue)
+            })
+            .filter_map(|row| row.uh_course_code.as_deref().map(course_code_match_key))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        if codes.is_empty() {
+            return Ok(Self::default());
+        }
+        let open_confirmed_checks_by_code =
+            sisu_catalog_findings::get_setup_problems_by_code(conn, Some(&codes))
+                .await?
+                .into_iter()
+                .map(|(code, problems)| {
+                    let checks = problems.iter().map(|problem| problem.check_id).collect();
+                    (code, checks)
+                })
+                .collect();
+        Ok(Self {
+            open_confirmed_checks_by_code,
+            codes_needing_study_plan: sisu_catalog_codes::get_codes_needing_study_plan(
+                conn, &codes,
+            )
+            .await?,
+        })
+    }
+
+    pub(super) fn cause(&self, row: &AttentionRegistration) -> Option<SisuRowCause> {
+        if !row
+            .reasons
+            .contains(&AttentionReason::PartlyRegisteredOverdue)
+        {
+            return None;
+        }
+        let code = course_code_match_key(row.uh_course_code.as_deref()?);
+        Some(row_cause(
+            row.selected_enrolment_kind.as_deref(),
+            self.open_confirmed_checks_by_code
+                .get(&code)
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
+            self.codes_needing_study_plan.contains(&code),
+        ))
+    }
+}
+
 pub(super) fn to_attention_item(
     row: AttentionRegistration,
     problems: &BlockingProblems,
+    sisu_facts: &SisuRowFacts,
     manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     notes: Vec<CreditRegistrationNote>,
 ) -> CreditRegistrationAttentionItem {
     let position = row.position();
-    let standing = row.standing(problems);
+    let section = row.section(problems);
+    let standing = section.standing();
     let sisu_rejection_reasons = row.sisu_rejection_reasons();
     let waits_on = WaitsOn::of(
         position.step,
@@ -625,10 +684,16 @@ pub(super) fn to_attention_item(
         standing == AttentionStanding::NeedsAttention,
         row.needs_course_setup(),
     );
+    let sisu_cause = sisu_facts.cause(&row);
     CreditRegistrationAttentionItem {
-        blocking_problem: (standing == AttentionStanding::ExplainedByProblem)
-            .then(|| row.blocking_problem(problems))
-            .flatten(),
+        sisu_cause,
+        sisu_person_id: expose_option(&row.sisu_person_id).map(str::to_owned),
+        selected_enrolment_realisation_id: row.selected_enrolment_realisation_id.clone(),
+        selected_enrolment_kind: row.selected_enrolment_kind.clone(),
+        blocking_problem: match section {
+            AttentionSection::Problem(problem) => Some(problem),
+            _ => None,
+        },
         hand_actions: row
             .resubmission_facts()
             .hand_actions(ResubmissionStrictness::AnyExceptSubmissionUncertain),

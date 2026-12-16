@@ -4,12 +4,17 @@ import { css } from "@emotion/css"
 import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import type { PageVisitDatumSummaryByCourse } from "@/generated/api/types.generated"
 import useCoursePageVisitDatumSummary from "@/hooks/useCoursePageVisitDatumSummary"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Disclosure, QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  VISIT_DATE: "visitDate",
+  REFERRER: "referrer",
+  VISITORS: "visitors",
+} as const
 
 export interface DailyVisitCountsGroupedByReferrerProps {
   courseId: string
@@ -81,13 +86,24 @@ const DailyVisitCountsGroupedByReferrer: React.FC<
               >
                 <Table
                   caption={t("header-grouped-by-referrer")}
-                  density={DENSITY_COMPACT}
                   rows={aggregatedData}
                   rowKey={rowToGroupingKey}
                   columns={[
-                    { header: t("header-visit-date"), cell: (row) => row.visit_date },
-                    { header: t("header-referrer"), cell: (row) => row.referrer },
-                    { header: t("header-number-of-visitors"), cell: (row) => row.num_visitors },
+                    {
+                      id: COLUMN_ID.VISIT_DATE,
+                      header: t("header-visit-date"),
+                      cell: ({ row }) => row.original.visit_date,
+                    },
+                    {
+                      id: COLUMN_ID.REFERRER,
+                      header: t("header-referrer"),
+                      cell: ({ row }) => row.original.referrer,
+                    },
+                    {
+                      id: COLUMN_ID.VISITORS,
+                      header: t("header-number-of-visitors"),
+                      cell: ({ row }) => row.original.num_visitors,
+                    },
                   ]}
                 />
               </Disclosure>

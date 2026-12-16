@@ -170,7 +170,8 @@ WHERE id = ANY($1)
 /// `uq_credit_registrations_person_course_code` is taken. Of two rows for the same student and
 /// course code claimed together only the first comes back; the other stays claimable where it is.
 ///
-/// A mooc.fi row is claimed only while its completion is live and was read from mooc.fi within
+/// A row is claimed only while its completion is fully eligible, and a mooc.fi row only while its
+/// completion is live and was read from mooc.fi within
 /// [`MOOCFI_IMPORT_MAX_CHECK_AGE`]; a stale one waits where it is for the next re-check. One whose
 /// code's prerequisite the student does not have yet (`credit_registration_prerequisite_met`)
 /// waits where it is too, and is claimed on the first tick after they get it.
@@ -340,16 +341,17 @@ WITH due AS (
     AND (
       NOT $7::boolean
       OR (
-        (
+        -- Withdrawal and lost eligibility act on a row only on the next precondition recompute; a
+        -- completion deleted or no longer eligible before then must not be sent meanwhile.
+        NOT s.is_withdrawn
+        AND s.fully_eligible
+        AND (
           cr.external_completion_id IS NULL
-          OR (
-            NOT s.is_withdrawn
-            AND EXISTS (
-              SELECT 1
-              FROM external_completions ec
-              WHERE ec.id = cr.external_completion_id
-                AND ec.upstream_checked_at > now() - $14::interval
-            )
+          OR EXISTS (
+            SELECT 1
+            FROM external_completions ec
+            WHERE ec.id = cr.external_completion_id
+              AND ec.upstream_checked_at > now() - $14::interval
           )
         )
         AND NOT EXISTS (

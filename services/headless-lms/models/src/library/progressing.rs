@@ -204,8 +204,9 @@ async fn create_automatic_course_module_completion_if_eligible(
     }
 }
 
+/// Whether the user currently meets the module's requirements for an automatic completion.
 #[instrument(skip_all, fields(user_id = ?user_id))]
-async fn user_is_eligible_for_automatic_completion(
+pub async fn user_is_eligible_for_automatic_completion(
     conn: &mut PgConnection,
     course_module: &CourseModule,
     user_id: Uuid,

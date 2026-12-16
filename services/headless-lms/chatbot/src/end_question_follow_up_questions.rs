@@ -96,7 +96,7 @@ pub async fn generate_follow_up_end_questions(
     end_questions: Vec<CourseModuleEndingQuestionWithAnswer>,
 ) -> ChatbotResult<Vec<String>> {
     let prompt = SYSTEM_PROMPT.to_owned()
-        + &"Questions and student's answers:\n\n"
+        + "Questions and student's answers:\n\n"
         + &format_end_questions_answers(end_questions);
 
     let system_prompt = APIInputMessage {

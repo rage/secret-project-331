@@ -72,11 +72,7 @@ export const creditRegistrationCellText = (
   if (!registration) {
     return ""
   }
-  const label = registrationStatusTeacherLabel(
-    t,
-    registration.student_facing_status,
-    registration.is_partial_attainment,
-  )
+  const label = registrationStatusTeacherLabel(t, registration)
   const reason = reasonLine(t, registration, locale)
   return reason && reason.length > label.length ? reason : label
 }
@@ -139,11 +135,7 @@ const CHEVRON_RIGHT = "right" as const
 const CreditRegistrationStatusCell: React.FC<Props> = ({ registration, isCourseWide }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
   const [open, setOpen] = useState(false)
-  const label = registrationStatusTeacherLabel(
-    t,
-    registration.student_facing_status,
-    registration.is_partial_attainment,
-  )
+  const label = registrationStatusTeacherLabel(t, registration)
   const reason = reasonLine(t, registration, i18n.language)
 
   return (

@@ -84,7 +84,7 @@ import {
   previousStep,
   settledAccount,
   settledStudentNumber,
-  skipReason,
+  isSkippedForNoteOnly,
   STEP,
   stepAnswer,
   TYPED_NUMBER_FIELD,
@@ -948,7 +948,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       state,
       answer:
         state === "skipped"
-          ? skipReason(answers, step) === "note_only"
+          ? isSkippedForNoteOnly(answers, step)
             ? t("credit-registration-look-into-answer-skipped")
             : t("credit-registration-look-into-answer-not-needed")
           : answer

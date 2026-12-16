@@ -252,6 +252,12 @@ export const myRegistrationStatusLabel = (
   return registrationStatusLabel(t, registration.student_facing_status)
 }
 
+/** What the teacher-facing status copy reads from a registration. */
+type TeacherStatusFacts = Pick<
+  MyCreditRegistration,
+  "student_facing_status" | "is_partial_attainment"
+>
+
 /**
  * The status as a teacher or an administrator reads it: third person, and short enough for a
  * roster column.
@@ -261,12 +267,16 @@ export const myRegistrationStatusLabel = (
  */
 export const registrationStatusTeacherLabel = (
   t: CreditRegistrationTFunction,
-  status: StudentFacingCreditRegistrationStatus,
-  isPartialAttainment = false,
+  registration: TeacherStatusFacts,
 ): string =>
-  isPartialAttainment
+  registration.is_partial_attainment
     ? t("credit-registration-teacher-status-registered-as-partial-attainment")
-    : labelFrom(t, TEACHER_STATUS_LABEL_KEYS, status, TEACHER_STATUS_LABEL_UNKNOWN_KEY)
+    : labelFrom(
+        t,
+        TEACHER_STATUS_LABEL_KEYS,
+        registration.student_facing_status,
+        TEACHER_STATUS_LABEL_UNKNOWN_KEY,
+      )
 
 /** A status this client does not know reads as not started, never as done. */
 const UNKNOWN_STATUS_STATE: RegistrationStatusState = "upcoming"
@@ -316,13 +326,13 @@ export const myRegistrationExplanation = (
  */
 export const registrationTeacherExplanation = (
   t: CreditRegistrationTFunction,
-  status: StudentFacingCreditRegistrationStatus,
+  registration: TeacherStatusFacts,
   isCourseOnlyModule: boolean,
-  isPartialAttainment = false,
 ): string => {
-  if (isPartialAttainment) {
+  if (registration.is_partial_attainment) {
     return t("credit-registration-teacher-explanation-registered-as-partial-attainment")
   }
+  const status = registration.student_facing_status
   const courseKey = isCourseOnlyModule ? TEACHER_STATUS_EXPLANATION_COURSE_KEYS[status] : undefined
   return courseKey
     ? translateKey(t, courseKey)

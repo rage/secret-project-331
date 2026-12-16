@@ -16,7 +16,7 @@ import {
   previewKeyOf,
   offeredSummaryKind,
   previousStep,
-  skipReason,
+  isSkippedForNoteOnly,
   STEP,
   stepAnswer,
   stepStates,
@@ -389,8 +389,8 @@ describe("only adding a note", () => {
       { step: STEP.checkAccount, state: "skipped" },
       { step: STEP.summary, state: "current" },
     ])
-    expect(skipReason(fromAccount, STEP.checkEnrollment)).toBe("not_needed")
-    expect(skipReason(fromAccount, STEP.checkAccount)).toBe("note_only")
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkEnrollment)).toBe(false)
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkAccount)).toBe(true)
     expect(previousStep(fromAccount, STEP.summary)).toBe(STEP.checkAccount)
     expect(previousStep(fromFirstStep, STEP.summary)).toBe(STEP.findPerson)
   })

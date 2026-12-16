@@ -310,15 +310,11 @@ const DismissalNote: React.FC<{ attention: AdminCreditRegistrationDetails["atten
 }
 
 /** The hand actions on a registration the Needs attention queue does not hold. */
-const ActionsSection: React.FC<{
-  details: AdminCreditRegistrationDetails
-  hasProblem: boolean
-}> = ({ details, hasProblem }) => {
+const ActionsSection: React.FC<{ details: AdminCreditRegistrationDetails }> = ({ details }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
     <SectionCard title={t("label-actions")} titleId={headingId}>
-      {!hasProblem && <DismissalNote attention={details.attention} />}
       <AdminTransitionBlock registration={details.registration} />
     </SectionCard>
   )
@@ -908,8 +904,8 @@ const RegistrationDetailPage: React.FC = () => {
                 updatedAt={detailsQuery.dataUpdatedAt}
               />
               {loaded.registration.superseded && <SupersededCard details={loaded} />}
-              {/* A queue row with no problem box has nowhere else to say it was dismissed. */}
-              {!loaded.registration.superseded && loaded.attention_item && !problem && (
+              {/* With a problem box, the note sits beside the problem instead. */}
+              {!loaded.registration.superseded && !problem && (
                 <DismissalNote attention={loaded.attention} />
               )}
               <RegistrationJourney
@@ -932,7 +928,7 @@ const RegistrationDetailPage: React.FC = () => {
                 }
               />
               {!loaded.registration.superseded && !loaded.attention_item && (
-                <ActionsSection details={loaded} hasProblem={problem !== null} />
+                <ActionsSection details={loaded} />
               )}
               <EnrolmentVerdictsSection
                 registration={loaded.registration}

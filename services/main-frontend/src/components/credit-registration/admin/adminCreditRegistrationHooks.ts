@@ -46,7 +46,7 @@ import type {
 import { STUDENT_NUMBERS_QUERY_KEY } from "@/hooks/useStudentNumbers"
 import { useIsDocumentHidden } from "@/shared-module/common/hooks/useIsDocumentHidden"
 import { includeIf } from "@/shared-module/common/utils/nullability"
-import { isRecord } from "@/shared-module/common/utils/objects"
+import { generatedQueryId } from "@/utils/generatedQueryId"
 
 import { REGISTRATIONS_BY_USER_IDS_QUERY_KEY } from "../teacherCreditRegistrations"
 
@@ -441,7 +441,7 @@ export const useInvalidateAfterLinkingChange = () => {
       queryClient.invalidateQueries({ queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY] }),
       // A linking change concerns a person, not one registration, so any open detail page refreshes.
       queryClient.invalidateQueries({
-        predicate: ({ queryKey }) => isRecord(queryKey[0]) && queryKey[0]._id === detailsQueryId,
+        predicate: (query) => generatedQueryId(query) === detailsQueryId,
       }),
     ])
   }

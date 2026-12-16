@@ -171,7 +171,7 @@ export const previousStep = (answers: LookIntoAnswers, current: Step): Step => {
 }
 
 /** Whether `step` was passed over by choosing to only add a note. */
-const isSkippedForNoteOnly = (answers: LookIntoAnswers, step: Step): boolean =>
+export const isSkippedForNoteOnly = (answers: LookIntoAnswers, step: Step): boolean =>
   answers.noteOnlyFrom !== null && step >= answers.noteOnlyFrom && step < STEP.summary
 
 /** Each step with its state for the stepper: steps behind the current one are done or skipped. */
@@ -192,10 +192,6 @@ export const stepStates = (
         isStepNeeded(answers, step) && !isSkippedForNoteOnly(answers, step) ? "done" : "skipped",
     }
   })
-
-/** Why a skipped step was skipped, for its answer line. */
-export const skipReason = (answers: LookIntoAnswers, step: Step): "note_only" | "not_needed" =>
-  isSkippedForNoteOnly(answers, step) ? "note_only" : "not_needed"
 
 /** The answer line under a passed step, or `null` for one without an answer. */
 export const stepAnswer = (answers: LookIntoAnswers, step: Step): StepAnswer | null => {

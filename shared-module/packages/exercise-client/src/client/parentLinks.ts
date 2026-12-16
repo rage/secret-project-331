@@ -1,4 +1,5 @@
 import type {
+  DownloadAnswerFileMessage,
   DownloadFileMessage,
   OpenLinkMessage,
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
@@ -70,6 +71,22 @@ export const requestFileDownload = (
     url: request.url,
     filename: request.filename ?? null,
   }
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- postMessage has no targetOrigin param
+  port.postMessage(message)
+}
+
+/** Which answer file to download, and the choices to offer the user for it. */
+export type AnswerFileDownloadRequest = Omit<DownloadAnswerFileMessage, "message">
+
+/**
+ * Asks the parent to download one of the answer's files. The parent asks the user how, when the
+ * request offers choices, and reports a failure itself; it ignores a file it did not hand this iframe.
+ */
+export const requestAnswerFileDownload = (
+  port: LinkCapableMessagePort,
+  request: AnswerFileDownloadRequest,
+): void => {
+  const message: DownloadAnswerFileMessage = { message: "download-answer-file", ...request }
   // oxlint-disable-next-line unicorn/require-post-message-target-origin -- postMessage has no targetOrigin param
   port.postMessage(message)
 }

@@ -54,7 +54,7 @@ use headless_lms_utils::http::REQWEST_CLIENT;
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection};
 use tracing::info;
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use crate::mock_suotar::fixtures::*;
 use crate::programs::seed::builder::{
@@ -74,19 +74,18 @@ use headless_lms_models::sisu_tracked_realisations::{self, ListedRealisation};
 
 /// The certificate detour's own course. Not in `mock_suotar::fixtures` with the others: this one
 /// never reaches Suotar, so the mock registry knows nothing about it.
-pub const CERTIFICATE_DETOUR_COURSE_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0010_4a5e_9e6e_c0de00000010);
+pub const CERTIFICATE_DETOUR_COURSE_ID: Uuid = uuid!("c5ed17ea-0010-4a5e-9e6e-c0de00000010");
 pub const CERTIFICATE_DETOUR_COURSE_SLUG: &str = "credit-registration-certificate-detour";
 pub const CRS_DETOUR_101: &str = "CRS-DETOUR-101";
 
 /// A study registry registrar whose key a spec can present, so the legacy pull stream is readable
 /// from a test. Every other registrar's key is random by design.
-pub const PULL_REGISTRAR_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0008_4a5e_9e6e_c0de00000008);
+pub const PULL_REGISTRAR_ID: Uuid = uuid!("c5ed17ea-0008-4a5e-9e6e-c0de00000008");
 pub const PULL_REGISTRAR_SECRET_KEY: &str = "credit-registration-system-tests-pull-registrar";
 
 /// The seeded attempt chain, by fixed id so a spec can open the detail page without searching.
-pub const SUPERSEDED_ATTEMPT_1_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0901_4a5e_9e6e_c0de00000901);
-pub const SUPERSEDED_ATTEMPT_2_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0902_4a5e_9e6e_c0de00000902);
+pub const SUPERSEDED_ATTEMPT_1_ID: Uuid = uuid!("c5ed17ea-0901-4a5e-9e6e-c0de00000901");
+pub const SUPERSEDED_ATTEMPT_2_ID: Uuid = uuid!("c5ed17ea-0902-4a5e-9e6e-c0de00000902");
 
 /// Linking tokens for `suotar-account-linking.spec.ts`, seeded rather than mailed.
 ///
@@ -121,31 +120,29 @@ pub const LINKING_TOKEN_CONFLICT: &str = concat!(
 
 /// The mooc.fi handler courses the seeded external credit targets register, as the mock mooc.fi
 /// keys its completions on them.
-pub const MOOCFI_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0011_4a5e_9e6e_c0de00000011);
+pub const MOOCFI_COURSE_ID: Uuid = uuid!("c5ed17ea-0011-4a5e-9e6e-c0de00000011");
 /// Tier 2 earns the intermediate code, tier 3 the advanced one as well; tier 1 earns none.
-pub const MOOCFI_TIERED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0012_4a5e_9e6e_c0de00000012);
-pub const MOOCFI_PAUSED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0013_4a5e_9e6e_c0de00000013);
+pub const MOOCFI_TIERED_COURSE_ID: Uuid = uuid!("c5ed17ea-0012-4a5e-9e6e-c0de00000012");
+pub const MOOCFI_PAUSED_COURSE_ID: Uuid = uuid!("c5ed17ea-0013-4a5e-9e6e-c0de00000013");
 /// Graded numerically, unlike the other pass/fail targets.
-pub const MOOCFI_GRADED_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0014_4a5e_9e6e_c0de00000014);
+pub const MOOCFI_GRADED_COURSE_ID: Uuid = uuid!("c5ed17ea-0014-4a5e-9e6e-c0de00000014");
 
-pub const MOOCFI_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a01_4a5e_9e6e_c0de00000a01);
-pub const MOOCFI_TIERED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a02_4a5e_9e6e_c0de00000a02);
+pub const MOOCFI_TARGET_ID: Uuid = uuid!("c5ed17ea-0a01-4a5e-9e6e-c0de00000a01");
+pub const MOOCFI_TIERED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a02-4a5e-9e6e-c0de00000a02");
 /// Enabled but paused, with one completion and ledger row nothing may move, which also makes its
 /// cutoff fixed.
-pub const MOOCFI_PAUSED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a04_4a5e_9e6e_c0de00000a04);
-pub const MOOCFI_GRADED_TARGET_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0a05_4a5e_9e6e_c0de00000a05);
-pub const MOOCFI_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b01_4a5e_9e6e_c0de00000b01);
-pub const MOOCFI_TIER_2_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b02_4a5e_9e6e_c0de00000b02);
+pub const MOOCFI_PAUSED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a04-4a5e-9e6e-c0de00000a04");
+pub const MOOCFI_GRADED_TARGET_ID: Uuid = uuid!("c5ed17ea-0a05-4a5e-9e6e-c0de00000a05");
+pub const MOOCFI_CODE_ID: Uuid = uuid!("c5ed17ea-0b01-4a5e-9e6e-c0de00000b01");
+pub const MOOCFI_TIER_2_CODE_ID: Uuid = uuid!("c5ed17ea-0b02-4a5e-9e6e-c0de00000b02");
 /// Waits for [`MOOCFI_TIER_2_CODE_ID`] in Sisu, which [`CRS_MOOCFI_TIER_2_OLD`] also counts as.
-pub const MOOCFI_TIER_3_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b03_4a5e_9e6e_c0de00000b03);
-pub const MOOCFI_PAUSED_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b04_4a5e_9e6e_c0de00000b04);
-pub const MOOCFI_GRADED_CODE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0b05_4a5e_9e6e_c0de00000b05);
+pub const MOOCFI_TIER_3_CODE_ID: Uuid = uuid!("c5ed17ea-0b03-4a5e-9e6e-c0de00000b03");
+pub const MOOCFI_PAUSED_CODE_ID: Uuid = uuid!("c5ed17ea-0b04-4a5e-9e6e-c0de00000b04");
+pub const MOOCFI_GRADED_CODE_ID: Uuid = uuid!("c5ed17ea-0b05-4a5e-9e6e-c0de00000b05");
 /// The paused target's completion on mooc.fi. A spec must seed the mock with it before syncing, or
 /// the sync marks the row removed upstream.
-pub const MOOCFI_PAUSED_COMPLETION_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0a11_4a5e_9e6e_c0de00000a11);
-pub const MOOCFI_PAUSED_REGISTRATION_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0a21_4a5e_9e6e_c0de00000a21);
+pub const MOOCFI_PAUSED_COMPLETION_ID: Uuid = uuid!("c5ed17ea-0a11-4a5e-9e6e-c0de00000a11");
+pub const MOOCFI_PAUSED_REGISTRATION_ID: Uuid = uuid!("c5ed17ea-0a21-4a5e-9e6e-c0de00000a21");
 
 /// Every seeded target's cutoff. Fixed rather than relative to the seed, so a spec's dates fall on
 /// the side of it they mean to whenever the database was seeded.

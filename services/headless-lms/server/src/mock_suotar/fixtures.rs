@@ -11,7 +11,7 @@
 //! the leading `9` keeping them clear of real UH numbers.
 
 use chrono::{DateTime, Duration, Utc};
-use uuid::Uuid;
+use uuid::{Uuid, uuid};
 
 use super::commands::{
     AttainmentUpsert, CourseUnitUpsert, EnrolmentUpsert, PersonUpsert, RealisationUpsert,
@@ -23,35 +23,33 @@ use super::world::{
 };
 
 /// The general Suotar course, and the only one with a chapter page to read.
-pub const SUOTAR_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0001_4a5e_9e6e_c0de00000001);
+pub const SUOTAR_COURSE_ID: Uuid = uuid!("c5ed17ea-0001-4a5e-9e6e-c0de00000001");
 /// A second general Suotar course, so one account can serve a spec on each.
-pub const SUOTAR_B_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0003_4a5e_9e6e_c0de00000003);
+pub const SUOTAR_B_COURSE_ID: Uuid = uuid!("c5ed17ea-0003-4a5e-9e6e-c0de00000003");
 /// A course left on the legacy open-university pull flow, for the coexistence specs.
-pub const OLD_FLOW_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0002_4a5e_9e6e_c0de00000002);
+pub const OLD_FLOW_COURSE_ID: Uuid = uuid!("c5ed17ea-0002-4a5e-9e6e-c0de00000002");
 /// Owned by `suotar-import-outcomes.spec.ts`; its modules are the failing shapes.
-pub const IMPORT_OUTCOMES_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0004_4a5e_9e6e_c0de00000004);
+pub const IMPORT_OUTCOMES_COURSE_ID: Uuid = uuid!("c5ed17ea-0004-4a5e-9e6e-c0de00000004");
 /// Owned by `suotar-grade-improvement.spec.ts`, and the only graded module here.
-pub const GRADE_IMPROVEMENT_COURSE_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0005_4a5e_9e6e_c0de00000005);
+pub const GRADE_IMPROVEMENT_COURSE_ID: Uuid = uuid!("c5ed17ea-0005-4a5e-9e6e-c0de00000005");
 /// Owned by `suotar-admin-dashboard.spec.ts`: discovery and the linking mails tick by course, so the
 /// spec that ticks them needs a roster no other spec's unlinked people are on.
-pub const ADMIN_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0006_4a5e_9e6e_c0de00000006);
+pub const ADMIN_COURSE_ID: Uuid = uuid!("c5ed17ea-0006-4a5e-9e6e-c0de00000006");
 /// One frozen ledger row per registration state and per error code, on paused modules. Read by
 /// `suotar-teacher-views.spec.ts` and the admin explorer, written by neither.
-pub const STATES_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0007_4a5e_9e6e_c0de00000007);
+pub const STATES_COURSE_ID: Uuid = uuid!("c5ed17ea-0007-4a5e-9e6e-c0de00000007");
 /// Owned by `suotar-teacher-views.spec.ts`'s retry half, and swept by its bulk retry.
-pub const RETRY_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0009_4a5e_9e6e_c0de00000009);
+pub const RETRY_COURSE_ID: Uuid = uuid!("c5ed17ea-0009-4a5e-9e6e-c0de00000009");
 /// Owned by `sisu-course-setup.spec.ts`: one module on a sound Sisu code and one on a broken one.
-pub const SISU_SETUP_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0015_4a5e_9e6e_c0de00000015);
+pub const SISU_SETUP_COURSE_ID: Uuid = uuid!("c5ed17ea-0015-4a5e-9e6e-c0de00000015");
 pub const SISU_SETUP_COURSE_SLUG: &str = "credit-registration-sisu-setup";
 /// Owned by `look-into.spec.ts`: rows stuck waiting for a student number, to look into and to mark
 /// not enrolled. A course of its own, because one linking email on a course unsticks every row on it.
-pub const LOOK_INTO_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0016_4a5e_9e6e_c0de00000016);
+pub const LOOK_INTO_COURSE_ID: Uuid = uuid!("c5ed17ea-0016-4a5e-9e6e-c0de00000016");
 /// Owned by `look-into.spec.ts`: the stuck row whose linking email the spec sends.
-pub const LOOK_INTO_LINKING_COURSE_ID: Uuid =
-    Uuid::from_u128(0xc5ed17ea_0017_4a5e_9e6e_c0de00000017);
+pub const LOOK_INTO_LINKING_COURSE_ID: Uuid = uuid!("c5ed17ea-0017-4a5e-9e6e-c0de00000017");
 /// Owned by `look-into.spec.ts`: the stuck rows its bulk change marks not enrolled.
-pub const LOOK_INTO_BULK_COURSE_ID: Uuid = Uuid::from_u128(0xc5ed17ea_0018_4a5e_9e6e_c0de00000018);
+pub const LOOK_INTO_BULK_COURSE_ID: Uuid = uuid!("c5ed17ea-0018-4a5e-9e6e-c0de00000018");
 
 pub const CRS_101: &str = "CRS-101";
 pub const CRS_B_101: &str = "CRS-B-101";

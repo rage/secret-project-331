@@ -2,13 +2,14 @@
 //! verbatim instead, and the seed does for anything a spec asserts on.
 
 use crate::prelude::*;
+use uuid::uuid;
 
 use headless_lms_models::library::sisu_catalog::fixtures::FIXTURES;
 
 use super::world::RealisationKind;
 
 /// Namespaces every derived id, so the same inputs reproduce the same id across restarts and CI runs.
-const MOCK_NAMESPACE: Uuid = Uuid::from_u128(0x005c_07a2_0001_4a5e_9e6e_c0de_0000_0001);
+const MOCK_NAMESPACE: Uuid = uuid!("005c07a2-0001-4a5e-9e6e-c0de00000001");
 
 pub fn person_id(student_number: &str) -> String {
     format!("hy-hlo-{student_number}")

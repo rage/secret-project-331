@@ -527,22 +527,34 @@ impl Walk<'_, '_> {
         self.fetch_batch(SisuDocumentKind::CourseUnitRealisation, &unrefreshed)
             .await?;
 
-        // Versions outside the group that hold one of our items.
+        // Versions outside the group that hold one of our items: the ones our versions borrow it
+        // from, or other course units that use an item of our own.
         let group_items: HashSet<&str> = group_versions
             .iter()
             .flat_map(|version| &version.completion_methods)
             .flat_map(|method| &method.assessment_item_ids)
             .map(AssessmentItemId::as_str)
             .collect();
+        let mut other_course_unit_ids: HashSet<String> = HashSet::new();
         for item in &our_items {
-            if !group_items.contains(item.as_str()) {
-                self.next_call().await?;
-                let borrowing = self
-                    .kori
-                    .course_units_by_assessment_item(CALLER, item)
-                    .await?;
-                course_unit_ids.extend(self.store(SisuDocumentKind::CourseUnit, &borrowing).await?);
+            self.next_call().await?;
+            let holders = self
+                .kori
+                .course_units_by_assessment_item(CALLER, item)
+                .await?;
+            let outside_group: Vec<Value> = holders
+                .into_iter()
+                .filter(|holder| {
+                    holder.get("groupId").and_then(Value::as_str) != Some(group_id.as_str())
+                })
+                .collect();
+            let ids = self
+                .store(SisuDocumentKind::CourseUnit, &outside_group)
+                .await?;
+            if group_items.contains(item.as_str()) {
+                other_course_unit_ids.extend(ids.iter().cloned());
             }
+            course_unit_ids.extend(ids);
         }
         course_unit_ids.sort();
         course_unit_ids.dedup();
@@ -554,6 +566,9 @@ impl Walk<'_, '_> {
                 .stored(SisuDocumentKind::CourseUnit, &course_unit_ids)
                 .await?
             {
+                if other_course_unit_ids.contains(&version.sisu_id) {
+                    continue;
+                }
                 let Some(unit) = version.document.as_ref().and_then(readable::<CourseUnit>) else {
                     continue;
                 };

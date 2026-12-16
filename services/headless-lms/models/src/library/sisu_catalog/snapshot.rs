@@ -71,6 +71,17 @@ pub fn build_snapshot(stored: StoredCatalog<'_>) -> Result<CatalogSnapshot, Unre
             SisuDocumentKind::Person | SisuDocumentKind::Organisation => {}
         }
     }
+    let group_items: Vec<AssessmentItemId> = course_units
+        .iter()
+        .filter(|unit| is_in_group(unit, stored.group_id))
+        .flat_map(|unit| &unit.completion_methods)
+        .flat_map(|method| method.assessment_item_ids.iter().cloned())
+        .collect();
+    let (other_course_units, course_units): (Vec<CourseUnit>, Vec<CourseUnit>) =
+        course_units.into_iter().partition(|unit| {
+            !is_in_group(unit, stored.group_id)
+                && group_items.iter().any(|item| unit.contains(item))
+        });
     let mut products = Vec::new();
     for id in product_ids {
         if let Some(product) = products_by_id.remove(id) {
@@ -83,6 +94,7 @@ pub fn build_snapshot(stored: StoredCatalog<'_>) -> Result<CatalogSnapshot, Unre
         group_id: stored.group_id.map(|id| CourseUnitGroupId(id.to_string())),
         group_count: stored.group_count,
         course_units,
+        other_course_units,
         assessment_items,
         realisations,
         realisations_by_item,
@@ -90,4 +102,10 @@ pub fn build_snapshot(stored: StoredCatalog<'_>) -> Result<CatalogSnapshot, Unre
         tracked: stored.tracked,
         credit_units: stored.credit_units,
     })
+}
+
+fn is_in_group(unit: &CourseUnit, group_id: Option<&str>) -> bool {
+    unit.group_id
+        .as_ref()
+        .is_some_and(|id| Some(id.as_str()) == group_id)
 }

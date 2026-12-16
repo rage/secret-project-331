@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use super::documents::{
     AssessmentItem, AssessmentItemId, CourseUnit, CourseUnitGroupId, DocumentState, FlowState,
-    Product, Realisation, RealisationId, StudyType,
+    Product, Realisation, RealisationId, StudyType, TypeOfRequire,
 };
 use crate::credit_registrations::{CreditRegistrationErrorCode, CreditRegistrationState};
 use crate::library::credit_registration::enrolment_selection::credits_fit;
@@ -89,6 +89,8 @@ pub enum SisuCatalogCheck {
     UnexpectedRealisation,
     ModuleCreditsOutsideAssessmentItem,
     AttainmentLanguageNotAllowed,
+    AssessmentItemUsedByOtherCourseUnit,
+    MethodNeedsOtherAssessmentItems,
 }
 
 /// Whether a check is backed by a documented failure reason seen in real data, or only worth
@@ -160,7 +162,7 @@ pub struct CheckSpec {
 }
 
 impl SisuCatalogCheck {
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 35] = [
         Self::OpenUniversityMethodNotAutomatic,
         Self::DegreeMethodNotAutomatic,
         Self::NoResponsibleTeacher,
@@ -194,6 +196,8 @@ impl SisuCatalogCheck {
         Self::UnexpectedRealisation,
         Self::ModuleCreditsOutsideAssessmentItem,
         Self::AttainmentLanguageNotAllowed,
+        Self::AssessmentItemUsedByOtherCourseUnit,
+        Self::MethodNeedsOtherAssessmentItems,
     ];
 
     /// Promoting a check is changing its tier here and deciding what it explains: see
@@ -277,6 +281,12 @@ impl SisuCatalogCheck {
             }
             Self::AttainmentLanguageNotAllowed => {
                 (Informational, CourseModuleSettings, All, CreditUnit)
+            }
+            Self::AssessmentItemUsedByOtherCourseUnit => {
+                (Informational, StudyServices, All, AssessmentItem)
+            }
+            Self::MethodNeedsOtherAssessmentItems => {
+                (Informational, StudyServices, All, CompletionMethod)
             }
         };
         CheckSpec {
@@ -375,6 +385,9 @@ pub struct CatalogSnapshot {
     pub group_count: usize,
     /// The group's versions, then the versions found to contain our items from another group.
     pub course_units: Vec<CourseUnit>,
+    /// Versions of other course units whose methods use an item the group's versions also use. A
+    /// student enrolling through one gets the attainment recorded under that course unit.
+    pub other_course_units: Vec<CourseUnit>,
     /// `None` when Sisu has no such item.
     pub assessment_items: HashMap<AssessmentItemId, Option<AssessmentItem>>,
     /// `None` when Sisu has no such realisation.
@@ -647,6 +660,28 @@ fn check_methods(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec
                 unit.id,
                 method.local_id.as_deref().unwrap_or_default()
             );
+            let other_items: Vec<&AssessmentItemId> = method
+                .assessment_item_ids
+                .iter()
+                .filter(|item| !our_items.contains(*item))
+                .collect();
+            if method.type_of_require == TypeOfRequire::AllSelectedRequired
+                && !other_items.is_empty()
+            {
+                findings.push(Finding {
+                    check: SisuCatalogCheck::MethodNeedsOtherAssessmentItems,
+                    subject_id: subject_id.clone(),
+                    evidence: json!({
+                        "courseUnitId": unit.id.as_str(),
+                        "methodLocalId": method.local_id,
+                        "studyType": format!("{:?}", method.study_type),
+                        "otherAssessmentItems": other_items.iter().map(|id| json!({
+                            "assessmentItemId": id.as_str(),
+                            "credits": snapshot.item(id).and_then(|item| item.credits.as_ref()).map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                        })).collect::<Vec<_>>(),
+                    }),
+                });
+            }
             if method.study_type == StudyType::DegreeStudies && !method.is_automatic() {
                 findings.push(Finding {
                     check: SisuCatalogCheck::DegreeMethodNotAutomatic,
@@ -763,6 +798,44 @@ fn check_items(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<F
                     }),
                 });
             }
+        }
+        let users: Vec<Value> = snapshot
+            .other_course_units
+            .iter()
+            .filter(|unit| {
+                unit.document_state == DocumentState::Active && unit.is_valid_on(snapshot.today)
+            })
+            .flat_map(|unit| {
+                unit.completion_methods
+                    .iter()
+                    .filter(|method| method.contains(item_id))
+                    .map(move |method| {
+                        json!({
+                            "courseUnitId": unit.id.as_str(),
+                            "code": unit.code,
+                            "methodLocalId": method.local_id,
+                            "studyType": format!("{:?}", method.study_type),
+                            "otherAssessmentItemIds": method
+                                .assessment_item_ids
+                                .iter()
+                                .filter(|other| *other != item_id)
+                                .map(AssessmentItemId::as_str)
+                                .collect::<Vec<_>>(),
+                            "courseUnitCredits": unit.credits.as_ref().map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                        })
+                    })
+            })
+            .collect();
+        if !users.is_empty() {
+            findings.push(Finding {
+                check: SisuCatalogCheck::AssessmentItemUsedByOtherCourseUnit,
+                subject_id: subject_id.clone(),
+                evidence: json!({
+                    "assessmentItemId": item_id.as_str(),
+                    "assessmentItemCredits": item.credits.as_ref().map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                    "courseUnits": users,
+                }),
+            });
         }
         let live_holders = live_versions
             .iter()
@@ -1131,23 +1204,25 @@ fn check_credit_units(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mu
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct DegreeMethodSelection {
     pub degree_method_count: usize,
-    /// Some degree method can be told apart from every other method by its items, so Sisu can
-    /// compose the attainment without the student's plan picking it.
+    /// Some degree method can be told apart from every other method a degree student could use by
+    /// its items, so Sisu can compose the attainment without the student's plan picking it. Open
+    /// university methods never compete: Sisu picks between the two kinds by the study right.
     pub has_unambiguous_degree_method: bool,
 }
 
 /// See [`DegreeMethodSelection`].
 pub fn degree_method_selection(unit: &CourseUnit) -> DegreeMethodSelection {
-    let degree_methods: Vec<_> = unit
+    let degree_student_methods: Vec<_> = unit
         .completion_methods
         .iter()
-        .filter(|method| method.study_type == StudyType::DegreeStudies && method.is_automatic())
+        .filter(|method| method.study_type != StudyType::OpenUniversityStudies)
         .collect();
-    let has_unambiguous_degree_method = unit.completion_methods.len() == 1
-        && !degree_methods.is_empty()
-        || degree_methods.iter().any(|method| {
+    let has_unambiguous_degree_method = degree_student_methods
+        .iter()
+        .filter(|method| method.study_type == StudyType::DegreeStudies && method.is_automatic())
+        .any(|method| {
             method.assessment_item_ids.iter().all(|item| {
-                unit.completion_methods
+                degree_student_methods
                     .iter()
                     .filter(|other| other.contains(item))
                     .count()
@@ -1170,7 +1245,7 @@ mod tests {
 
     use super::*;
     use crate::library::sisu_catalog::documents::RealisationId;
-    use crate::library::sisu_catalog::fixtures::FIXTURES;
+    use crate::library::sisu_catalog::fixtures::{FIXTURES, SHARED_ITEM_CODE};
     use crate::library::sisu_catalog::snapshot::{StoredCatalog, build_snapshot};
 
     fn snapshot(course_code: &str, credit_units: Vec<CreditUnitFacts>) -> CatalogSnapshot {
@@ -1261,7 +1336,43 @@ mod tests {
         let unit = healthy.current_version().expect("current version");
         let selection = degree_method_selection(unit);
         assert_eq!(selection.degree_method_count, 1);
+        assert!(selection.has_unambiguous_degree_method);
+
+        let mut two_degree_methods = unit.clone();
+        for method in &mut two_degree_methods.completion_methods {
+            method.study_type = StudyType::DegreeStudies;
+        }
+        let selection = degree_method_selection(&two_degree_methods);
+        assert_eq!(selection.degree_method_count, 2);
         assert!(!selection.has_unambiguous_degree_method);
+    }
+
+    #[test]
+    fn an_item_shared_with_another_course_unit_trips_both_shared_item_checks() {
+        let checks: Vec<SisuCatalogCheck> = run_checks(&snapshot(SHARED_ITEM_CODE, Vec::new()))
+            .into_iter()
+            .map(|finding| finding.check)
+            .collect();
+        assert!(checks.contains(&SisuCatalogCheck::AssessmentItemUsedByOtherCourseUnit));
+        assert!(!checks.contains(&SisuCatalogCheck::MethodNeedsOtherAssessmentItems));
+        assert!(!checks.contains(&SisuCatalogCheck::BorrowedAssessmentItem));
+        assert_eq!(confirmed(SHARED_ITEM_CODE), Vec::new());
+    }
+
+    #[test]
+    fn the_course_unit_using_the_item_sees_its_method_needing_other_items() {
+        let mut other_side = snapshot(SHARED_ITEM_CODE, Vec::new());
+        std::mem::swap(
+            &mut other_side.course_units,
+            &mut other_side.other_course_units,
+        );
+        other_side.group_id = other_side.course_units[0].group_id.clone();
+        let checks: Vec<SisuCatalogCheck> = run_checks(&other_side)
+            .into_iter()
+            .map(|finding| finding.check)
+            .collect();
+        assert!(checks.contains(&SisuCatalogCheck::MethodNeedsOtherAssessmentItems));
+        assert!(checks.contains(&SisuCatalogCheck::AssessmentItemUsedByOtherCourseUnit));
     }
 }
 

@@ -131,6 +131,11 @@ const progress: UserCourseProgress = {
   per_chapter: { points_percentage: 70, exercises_attempted_percentage: 80 },
   chapter_requirement_counts: { met: 1, total: 4, unmet_chapter_numbers: [2, 3, 5] },
   chapters,
+  completion_attained: false,
+  ending_questionnaire_answered: false,
+  exam_passed: false,
+  ready_to_answer_ending_questionnaire: false,
+  requires_ending_questionnaire: false,
 }
 
 let mockProgress: UserCourseProgress[] | undefined = [progress]

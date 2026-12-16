@@ -570,6 +570,17 @@ export const zCourseModuleEndingQuestion = z.object({
   updated_at: z.iso.datetime(),
 })
 
+export const zCourseModuleEndingQuestionsFollowUp = z.object({
+  course_module_id: z.uuid(),
+  created_at: z.iso.datetime(),
+  deleted_at: z.iso.datetime().nullish(),
+  id: z.uuid(),
+  question: z.string(),
+  student_answer: z.string().nullish(),
+  updated_at: z.iso.datetime(),
+  user_id: z.uuid(),
+})
+
 export const zCustomViewExerciseTaskGrading = z.object({
   created_at: z.iso.datetime(),
   exercise_id: z.uuid(),
@@ -2152,7 +2163,32 @@ export const zSaveCourseModuleEndQuestionnaireAnswersPath = z.object({
 /**
  * Course module end questionnaire
  */
-export const zSaveCourseModuleEndQuestionnaireAnswersResponse = z.array(z.string())
+export const zSaveCourseModuleEndQuestionnaireAnswersResponse = z.array(
+  zCourseModuleEndingQuestionsFollowUp,
+)
+
+export const zGetCourseModuleEndQuestionnaireAnswersFollowUpBody = z.unknown().default(null)
+
+export const zGetCourseModuleEndQuestionnaireAnswersFollowUpPath = z.object({
+  course_id: z.uuid(),
+  course_module_id: z.uuid(),
+})
+
+/**
+ * Course module end questionnaire
+ */
+export const zGetCourseModuleEndQuestionnaireAnswersFollowUpResponse = z.array(
+  zCourseModuleEndingQuestionsFollowUp,
+)
+
+export const zSaveCourseModuleEndQuestionnaireAnswersFollowUpBody = z.array(
+  z.tuple([z.uuid(), z.string()]),
+)
+
+export const zSaveCourseModuleEndQuestionnaireAnswersFollowUpPath = z.object({
+  course_id: z.uuid(),
+  course_module_id: z.uuid(),
+})
 
 export const zGetCourseMaterialExerciseTasksByModuleAndTypePath = z.object({
   course_module_id: z.uuid(),

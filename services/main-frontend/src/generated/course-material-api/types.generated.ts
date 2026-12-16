@@ -805,6 +805,17 @@ export type CourseModuleEndingQuestion = {
   updated_at: string
 }
 
+export type CourseModuleEndingQuestionsFollowUp = {
+  course_module_id: string
+  created_at: string
+  deleted_at?: string | null
+  id: string
+  question: string
+  student_answer?: string | null
+  updated_at: string
+  user_id: string
+}
+
 export type CoursePageWithUserData = {
   course?: CourseMaterialCourse | null
   instance?: CourseInstance | null
@@ -2464,11 +2475,60 @@ export type SaveCourseModuleEndQuestionnaireAnswersResponses = {
   /**
    * Course module end questionnaire
    */
-  200: Array<string>
+  200: Array<CourseModuleEndingQuestionsFollowUp>
 }
 
 export type SaveCourseModuleEndQuestionnaireAnswersResponse =
   SaveCourseModuleEndQuestionnaireAnswersResponses[keyof SaveCourseModuleEndQuestionnaireAnswersResponses]
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpData = {
+  body: unknown
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/follow_questions"
+}
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: Array<CourseModuleEndingQuestionsFollowUp>
+}
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpResponse =
+  GetCourseModuleEndQuestionnaireAnswersFollowUpResponses[keyof GetCourseModuleEndQuestionnaireAnswersFollowUpResponses]
+
+export type SaveCourseModuleEndQuestionnaireAnswersFollowUpData = {
+  body: Array<[string, string]>
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/follow_questions"
+}
+
+export type SaveCourseModuleEndQuestionnaireAnswersFollowUpResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: unknown
+}
 
 export type GetCourseMaterialExerciseTasksByModuleAndTypeData = {
   body?: never

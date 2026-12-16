@@ -43,6 +43,7 @@ const renderView = (
   onRetryModelSolution = vi.fn(),
   createPaste = vi.fn(),
   removePaste = vi.fn(),
+  downloadAnswer = vi.fn(),
 ) =>
   render(
     <ViewSubmission
@@ -51,6 +52,7 @@ const renderView = (
       onRetryModelSolution={onRetryModelSolution}
       createPaste={createPaste}
       removePaste={removePaste}
+      downloadAnswer={downloadAnswer}
     />,
   )
 
@@ -112,6 +114,13 @@ describe("<ViewSubmission /> files", () => {
       expect(screen.getByRole("button", { name: "download-answer-files" })).toBeInTheDocument()
       unmount()
     }
+  })
+
+  it("asks the parent to download the answer's archive", () => {
+    const downloadAnswer = vi.fn()
+    renderView(viewSubmissionState(), false, vi.fn(), vi.fn(), vi.fn(), downloadAnswer)
+    fireEvent.click(screen.getByRole("button", { name: "download-answer-files" }))
+    expect(downloadAnswer).toHaveBeenCalledWith("archive-1")
   })
 
   it("offers no download where the viewer may not download the answer", () => {
@@ -344,6 +353,7 @@ describe("<ViewSubmission /> asking for help", () => {
         onRetryModelSolution={vi.fn()}
         createPaste={createPaste}
         removePaste={vi.fn()}
+        downloadAnswer={vi.fn()}
       />
     )
     const { rerender } = render(view(failed))
@@ -377,6 +387,7 @@ describe("<ViewSubmission /> asking for help", () => {
         onRetryModelSolution={vi.fn()}
         createPaste={createPaste}
         removePaste={vi.fn()}
+        downloadAnswer={vi.fn()}
       />
     )
     const { rerender } = render(view(failed))

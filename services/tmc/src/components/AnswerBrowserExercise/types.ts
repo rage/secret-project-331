@@ -1,4 +1,5 @@
 import type { PasteHelpProps } from "@/components/PasteHelp"
+import type { OpenDialogOptions } from "@/shared-module/exercise-client/client/parentDialog"
 import type { BrowserTestOutcome, SendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, PublicSpec } from "@/util/stateInterfaces"
 
@@ -22,4 +23,6 @@ export interface AnswerBrowserExerciseProps {
   focusTestButtonRequest: number
   /** Offered with failing tests; null when the host cannot make pastes. */
   pasteHelp: PasteHelpProps | null
+  /** Asks the parent to show a dialog, which unlike one in the iframe is never cut off. */
+  openParentDialog: (options: OpenDialogOptions) => Promise<boolean>
 }

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import ReactDOM from "react-dom"
 import { v4 } from "uuid"
 
+import { requestAnswerFileDownload } from "@/shared-module/exercise-client/client/parentLinks"
 import type {
   AnswerPreparedMessage,
   CreatePasteMessage,
@@ -15,6 +16,7 @@ import type {
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import { isMessageToIframe } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 import useExerciseServiceParentConnection from "@/shared-module/exercise-react/react/hooks/useExerciseServiceParentConnection"
+import useParentDialog from "@/shared-module/exercise-react/react/hooks/useParentDialog"
 import { fetchStudentFiles, initialEditorFiles } from "@/util/answerArchive"
 import { packAnswerArchive } from "@/util/canonicalArchive"
 import type { ExerciseTaskSubmission } from "@/util/exerciseServiceApi"
@@ -345,6 +347,8 @@ export function useIframeProtocol() {
           }
           return oldState
         })
+      } else if (messageData.message === "dialog-response") {
+        // Answered by the useParentDialog client, which listens on the same port.
       } else if (messageData.message === "test-results") {
         // Answers are tested in the browser; the host's test service is not used.
       } else if (messageData.message === "focus-first-invalid") {
@@ -543,11 +547,27 @@ export function useIframeProtocol() {
     }
   }
 
+  const openParentDialog = useParentDialog(port)
+
+  /** Asks the parent to download the answer file `fileId`, in any form the archive endpoint repacks to. */
+  const downloadAnswer = (fileId: string) => {
+    if (port !== null) {
+      requestAnswerFileDownload(port, {
+        fileId,
+        // oxlint-disable-next-line i18next/no-literal-string -- format names
+        formats: ["tar.zst", "zip"],
+        canIncludeTemplate: true,
+      })
+    }
+  }
+
   return {
     port,
     state,
     createPaste,
     removePaste,
+    downloadAnswer,
+    openParentDialog,
     archiveError,
     retryArchiveOperation: () => retryLoadRef.current?.(),
     setStateAndSend: setState,

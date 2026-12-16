@@ -99,6 +99,7 @@ Communication between the parent page and the IFrame is restricted to specific m
 | `set-language`                 | Parent | IFrame | Informs the IFrame of the user's preferred language using IETF BCP 47 language tags.                                                                                                                                                                                                                                                                                                                                            |
 | `open-link`                    | Iframe | Parent | The IFrame asks the parent to open a link in a new browser tab. The parent confirms with the user first. See below.                                                                                                                                                                                                                                                                                                             |
 | `download-file`                | Iframe | Parent | The IFrame asks the parent to download a file for the user. Carries the `url` and an optional suggested `filename`. The parent confirms with the user first. See below.                                                                                                                                                                                                                                                         |
+| `download-answer-file`         | Iframe | Parent | The IFrame asks the parent to download one of the answer's files. Carries the file's `fileId` and the choices to offer (`formats`, `canIncludeTemplate`). The parent asks how in its own dialog and downloads it. See below.                                                                                                                                                                                                    |
 | `request-iframe-reload`        | Iframe | Parent | The IFrame encountered a serious client-side problem (for example, a failed chunk load) and asks the parent to reload it.                                                                                                                                                                                                                                                                                                       |
 | `file-upload`                  | Iframe | Parent | The IFrame asks the parent to upload files on its behalf (plugins never store data themselves). Carries a `requestId` and an ordered `File[]`; it never sends file ids. See below.                                                                                                                                                                                                                                              |
 | `upload-result`                | Parent | IFrame | The parent's reply to `file-upload`, echoing the `requestId`; on success carries ordered `{ id, url }[]` entries whose `id` is the host's own file id, on failure an error.                                                                                                                                                                                                                                                     |
@@ -150,6 +151,13 @@ Communication between the parent page and the IFrame is restricted to specific m
 > parent never reports back what the user chose, so a plugin must not put any UI into a pending state
 > waiting for the outcome. Use `requestOpenLink` / `requestFileDownload` (`exercise-client`) or the
 > `useParentLinks(port)` hook (`exercise-react`) rather than posting the messages by hand.
+>
+> To download one of the answer's own files, send `download-answer-file` with its `AnswerFileRef.id`
+> instead. The parent ignores a file without a `download_url` in the state it sent, asks in its own
+> dialog for the archive format (from `formats`) and whether to include the exercise template (when
+> `canIncludeTemplate`), downloads the file from its lasting link and tells the user if that fails.
+> With nothing to choose it downloads at once. Use `requestAnswerFileDownload` or
+> `useParentLinks(port).downloadAnswerFile`.
 
 ### Views
 

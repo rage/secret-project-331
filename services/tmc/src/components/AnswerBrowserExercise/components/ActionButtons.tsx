@@ -69,7 +69,6 @@ interface ActionButtonsProps {
   onReset?: (() => void) | undefined
   resetDisabled: boolean
   testButtonRef: React.Ref<HTMLButtonElement>
-  resetButtonRef: React.Ref<HTMLButtonElement>
 }
 
 /**
@@ -119,7 +118,6 @@ export const ActionButtons: React.FC<ActionButtonsProps> = (p) => {
         {p.onReset !== undefined && (
           <span className={resetSlotCss}>
             <Button
-              ref={p.resetButtonRef}
               variant="tertiary"
               size="medium"
               disabled={p.resetDisabled}

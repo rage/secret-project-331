@@ -3,6 +3,7 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { usePasteLink } from "@/hooks/usePasteLink"
+import { Button } from "@/shared-module/components/components/Button"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
 import { linesByFilepath } from "@/util/citedLines"
@@ -12,7 +13,6 @@ import type { ExerciseFile, ViewSubmissionState } from "@/util/stateInterfaces"
 import { filesShownFor } from "@/util/studentFiles"
 import { styleErrorLines } from "@/util/styleErrors"
 
-import DownloadAnswer from "./DownloadAnswer"
 import GradingFeedback from "./GradingFeedback"
 import GradingSummary, { type AnswerSource, hasFullPoints } from "./GradingSummary"
 import ModelSolution from "./ModelSolution"
@@ -41,6 +41,8 @@ interface Props {
   onRetryModelSolution: () => void
   createPaste: () => Promise<PasteLink>
   removePaste: (pasteId: string) => Promise<void>
+  /** Asks the parent to download an answer file, by its id. */
+  downloadAnswer: (fileId: string) => void
 }
 
 /**
@@ -53,6 +55,7 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
   onRetryModelSolution,
   createPaste,
   removePaste,
+  downloadAnswer,
 }) => {
   const { t } = useTranslation()
   const pasteLink = usePasteLink(createPaste, removePaste, state.submitted_archive_id)
@@ -68,8 +71,14 @@ const ViewSubmission: React.FC<React.PropsWithChildren<Props>> = ({
     )
   }, [feedbackJson, submittedFiles])
 
-  const downloadLink = state.submitted_archive_download_url !== null && (
-    <DownloadAnswer className={downloadCss} downloadUrl={state.submitted_archive_download_url} />
+  const archiveId = state.submitted_archive_id
+  // The host downloads through its own link; a missing one means the viewer may not download.
+  const downloadLink = state.submitted_archive_download_url !== null && archiveId !== null && (
+    <div className={downloadCss}>
+      <Button variant="secondary" onPress={() => downloadAnswer(archiveId)}>
+        {t("download-answer-files")}
+      </Button>
+    </div>
   )
 
   const hasShownFiles = filesShownFor(submittedFiles, state.public_spec).length > 0

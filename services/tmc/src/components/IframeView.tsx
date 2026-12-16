@@ -23,6 +23,8 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
     state,
     createPaste,
     removePaste,
+    downloadAnswer,
+    openParentDialog,
     archiveError,
     retryArchiveOperation,
     setStateAndSend,
@@ -73,6 +75,8 @@ const IframeView: React.FC<IframeViewProps> = ({ maxWidth }) => {
           requestRepositoryExercises={requestRepositoryExercises}
           createPaste={createPaste}
           removePaste={removePaste}
+          downloadAnswer={downloadAnswer}
+          openParentDialog={openParentDialog}
         />
       </div>
     </HeightTrackingContainer>

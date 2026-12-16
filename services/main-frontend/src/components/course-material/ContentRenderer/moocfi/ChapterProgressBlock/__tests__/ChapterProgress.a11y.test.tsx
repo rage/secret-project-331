@@ -74,6 +74,11 @@ const moduleWith = (
   per_chapter: isPerChapter ? { points_percentage: 70, exercises_attempted_percentage: 80 } : null,
   chapter_requirement_counts: { met: 0, total: 1, unmet_chapter_numbers: [2] },
   chapters: [chapterProgress],
+  completion_attained: false,
+  ending_questionnaire_answered: false,
+  exam_passed: false,
+  ready_to_answer_ending_questionnaire: false,
+  requires_ending_questionnaire: false,
 })
 
 jest.mock("@/hooks/course-material/useChapterProgress", () => ({

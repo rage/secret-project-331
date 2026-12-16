@@ -835,10 +835,10 @@ import type {
   IntrospectOauthTokenResponses,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponses,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponses,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponses,
-  ListAccountLinkingEmailsToAddressData,
-  ListAccountLinkingEmailsToAddressResponses,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponses,
   ListCreditRegistrationIdsForAdminData,
@@ -1400,8 +1400,8 @@ import {
   zGetUserStudentNumbersResponse,
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
+  zListAccountLinkingEmailHistoryResponse,
   zListAccountLinkingEmailsResponse,
-  zListAccountLinkingEmailsToAddressResponse,
   zListCreditRegistrationAdminActionsResponse,
   zListCreditRegistrationIdsForAdminResponse,
   zListCreditRegistrationPhasesResponse,
@@ -6142,24 +6142,24 @@ export const listAccountLinkingEmails = <ThrowOnError extends boolean = true>(
   )
 
 /**
- * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
- * linking email ever sent to one address, newest first.
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
  *
  * A POST so the address stays out of URLs and access logs.
  */
-export const listAccountLinkingEmailsToAddress = <ThrowOnError extends boolean = true>(
-  options: Options<ListAccountLinkingEmailsToAddressData, ThrowOnError>,
-): RequestResult<ListAccountLinkingEmailsToAddressResponses, unknown, ThrowOnError, "data"> =>
+export const listAccountLinkingEmailHistory = <ThrowOnError extends boolean = true>(
+  options: Options<ListAccountLinkingEmailHistoryData, ThrowOnError>,
+): RequestResult<ListAccountLinkingEmailHistoryResponses, unknown, ThrowOnError, "data"> =>
   (options.client ?? client).post<
-    ListAccountLinkingEmailsToAddressResponses,
+    ListAccountLinkingEmailHistoryResponses,
     unknown,
     ThrowOnError,
     "data"
   >({
     responseValidator: async (data) =>
-      await zListAccountLinkingEmailsToAddressResponse.parseAsync(data),
+      await zListAccountLinkingEmailHistoryResponse.parseAsync(data),
     responseStyle: "data",
-    url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address",
+    url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -1467,6 +1467,7 @@
   "credit-registration-look-into-linking-history-created-at": "Luotu <time/>",
   "credit-registration-look-into-linking-history-empty": "Tähän osoitteeseen ei ole vielä lähetetty liittämisviestejä.",
   "credit-registration-look-into-linking-history-intro": "Osoitteeseen <email/> jo lähetetyt liittämisviestit, uusin ensin.",
+  "credit-registration-look-into-linking-history-intro-student-number": "Tästä opiskelijanumerosta jo lähetetyt liittämisviestit, uusin ensin.",
   "credit-registration-look-into-linking-history-link-used": "Linkki käytetty",
   "credit-registration-look-into-linking-history-replaced": "Korvattu myöhemmällä viestillä",
   "credit-registration-look-into-mark-not-enrolled": "Merkitse: ei ilmoittautunut Sisussa",

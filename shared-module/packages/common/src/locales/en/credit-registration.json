@@ -1467,6 +1467,7 @@
   "credit-registration-look-into-linking-history-created-at": "Created <time/>",
   "credit-registration-look-into-linking-history-empty": "No linking emails sent to this address yet.",
   "credit-registration-look-into-linking-history-intro": "Linking emails already sent to <email/>, newest first.",
+  "credit-registration-look-into-linking-history-intro-student-number": "Linking emails already sent about this student number, newest first.",
   "credit-registration-look-into-linking-history-link-used": "Link used",
   "credit-registration-look-into-linking-history-replaced": "Replaced by a later email",
   "credit-registration-look-into-mark-not-enrolled": "Mark as not enrolled in Sisu",

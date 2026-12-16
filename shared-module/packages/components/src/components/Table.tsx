@@ -59,7 +59,9 @@ import React, {
 } from "react"
 import {
   type AriaCheckboxProps,
+  mergeProps,
   useCheckbox,
+  useFocusVisible,
   useTable,
   useTableCell,
   useTableColumnHeader,
@@ -317,14 +319,19 @@ export interface TableRowVirtualizer {
 /**
  * A hook the table body calls to render only the rows near the viewport, for a table too long to
  * render whole. The caller owns scrolling and row offsets, so this package needs no
- * virtualization library, and a scroll re-renders only the body. `keptIndex` is the row with
- * keyboard focus, which must stay rendered wherever the viewport is so arrow keys and
- * Ctrl+Home/End can reach rows that were off screen. Find in page only sees the rendered rows.
+ * virtualization library, and a scroll re-renders only the body. Find in page only sees the
+ * rendered rows.
+ *
+ * `rowKeys` names the row at each index; a measured height belongs to the key, so it follows a row
+ * that moves when rows above it come or go. `keptIndexes` must stay rendered wherever the
+ * viewport is, in any order: the row with keyboard focus, so arrow keys and Ctrl+Home/End reach
+ * rows that were off screen, and a row whose menu or dialog holds focus, which unmounting the row
+ * would close.
  */
 export type UseTableRowVirtualizer = (
-  rowCount: number,
+  rowKeys: readonly Key[],
   body: React.RefObject<HTMLTableSectionElement | null>,
-  keptIndex: number | null,
+  keptIndexes: readonly number[],
 ) => TableRowVirtualizer
 
 /**
@@ -850,12 +857,17 @@ function BodyRowView({
   view,
   virtualIndex,
   measureRow,
+  onFocusWithin,
+  onBlurWithin,
 }: {
   node: GridNode
   view: TableView
   /** Set on a virtualized body's rows; also turns on React Aria's row count and indexes. */
   virtualIndex?: number
   measureRow?: (element: HTMLTableRowElement | null) => void
+  /** Focus entered the row's React tree, which includes the menus and dialogs it portals out. */
+  onFocusWithin?: (rowKey: Key) => void
+  onBlurWithin?: () => void
 }) {
   const state = useTableStateContext()
   const ref = useRef<HTMLTableRowElement>(null)
@@ -873,7 +885,10 @@ function BodyRowView({
   const toggleExpanded = rowView?.toggleExpanded
   const isPickable = rowView?.isPickable === true
   const isPressable = toggleExpanded !== undefined || isPickable
-  const ariaRowProps = withoutPointerSelection(rowProps)
+  const ariaRowProps = mergeProps(withoutPointerSelection(rowProps), {
+    onFocus: onFocusWithin && (() => onFocusWithin(node.key)),
+    onBlur: onBlurWithin,
+  })
 
   const handleClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
     const interactive = (event.target as Element).closest(INTERACTIVE_SELECTOR)
@@ -940,28 +955,57 @@ function VirtualTableBody({
   rowNodes,
   view,
   columnCount,
-  keptIndex,
+  focusedRowKey,
   useRowVirtualizer,
 }: {
   rowGroupProps: React.HTMLAttributes<HTMLTableSectionElement>
   rowNodes: GridNode[]
   view: TableView
   columnCount: number
-  keptIndex: number | null
+  /** The row holding the grid's focus, if any. */
+  focusedRowKey: Key | null
   useRowVirtualizer: UseTableRowVirtualizer
 }) {
   const bodyRef = useRef<HTMLTableSectionElement>(null)
-  const { rows, totalSize, measureRow } = useRowVirtualizer(rowNodes.length, bodyRef, keptIndex)
+  const [heldRowKey, setHeldRowKey] = useState<Key | null>(null)
+  const releaseTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const holdRow = useCallback((rowKey: Key) => {
+    clearTimeout(releaseTimer.current)
+    setHeldRowKey(rowKey)
+  }, [])
+  // Focus moving inside a row's dialog blurs before it focuses again; releasing at once would
+  // unmount an off-screen row, and the dialog with it, in between.
+  const releaseRow = useCallback(() => {
+    releaseTimer.current = setTimeout(() => setHeldRowKey(null))
+  }, [])
+  useEffect(() => () => clearTimeout(releaseTimer.current), [])
+
+  const rowKeys = useMemo(() => rowNodes.map((node) => node.key), [rowNodes])
+  const keptIndexes = useMemo(
+    () =>
+      [focusedRowKey, heldRowKey].flatMap((rowKey) => {
+        const index = rowKey === null ? -1 : rowKeys.indexOf(rowKey)
+        return index === -1 ? [] : [index]
+      }),
+    [rowKeys, focusedRowKey, heldRowKey],
+  )
+  const { rows, totalSize, measureRow } = useRowVirtualizer(rowKeys, bodyRef, keptIndexes)
+  const { isFocusVisible } = useFocusVisible()
   // React Aria scrolls a newly focused row into view only if it was rendered when focus moved;
-  // a row Ctrl+End brings in from far away mounts later.
+  // a row Ctrl+End brings in from far away mounts later. Keyed by row, not index, and only for
+  // keyboard focus as React Aria does, so a poll moving or removing rows above does not scroll the
+  // reader back.
   useEffect(() => {
-    if (keptIndex === null) {
+    if (focusedRowKey === null || !isFocusVisible) {
       return
     }
-    bodyRef.current
-      ?.querySelector(`:scope > tr[data-index="${keptIndex}"]`)
+    ;[...(bodyRef.current?.children ?? [])]
+      .find(
+        (element) =>
+          element instanceof HTMLElement && element.dataset.rowKey === String(focusedRowKey),
+      )
       ?.scrollIntoView(SCROLL_TO_KEPT_ROW)
-  }, [keptIndex])
+  }, [focusedRowKey, isFocusVisible])
   const rendered: React.ReactNode[] = []
   let renderedUpTo = 0
   for (const row of rows) {
@@ -985,13 +1029,19 @@ function VirtualTableBody({
         view={view}
         virtualIndex={row.index}
         measureRow={measureRow}
+        onFocusWithin={holdRow}
+        onBlurWithin={releaseRow}
       />,
     )
     renderedUpTo = Math.max(renderedUpTo, row.end)
   }
   if (totalSize > renderedUpTo) {
     rendered.push(
-      <SpacerRow key={SPACER_ROW_PREFIX} columnCount={columnCount} height={totalSize - renderedUpTo} />,
+      <SpacerRow
+        key={SPACER_ROW_PREFIX}
+        columnCount={columnCount}
+        height={totalSize - renderedUpTo}
+      />,
     )
   }
   return (
@@ -1645,11 +1695,8 @@ export function Table<Row extends RowData>({
   // Focus may be on a cell, whose row is what has to stay rendered.
   const focusedKey = state.selectionManager.isFocused ? state.selectionManager.focusedKey : null
   const focusedNode = focusedKey === null ? null : state.collection.getItem(focusedKey)
-  const focusedRowKey = focusedNode?.type === "cell" ? focusedNode.parentKey : focusedNode?.key
-  const focusedIndex =
-    isVirtualized && focusedRowKey !== undefined && focusedRowKey !== null
-      ? rowNodes.findIndex((node) => node.key === focusedRowKey)
-      : -1
+  const focusedRowKey =
+    (focusedNode?.type === "cell" ? focusedNode.parentKey : focusedNode?.key) ?? null
 
   const { gridProps } = useTable(
     {
@@ -1724,7 +1771,7 @@ export function Table<Row extends RowData>({
                 rowNodes={rowNodes}
                 view={view}
                 columnCount={totalColumnCount}
-                keptIndex={focusedIndex === -1 ? null : focusedIndex}
+                focusedRowKey={focusedRowKey}
                 useRowVirtualizer={useRowVirtualizer}
               />
             ) : (

@@ -33,6 +33,7 @@ use headless_lms_models::verified_student_numbers::{
     self, LinkConflict, NewVerifiedStudentNumber, StudentNumberVerificationMethod,
 };
 use headless_lms_utils::secret_string::expose_option;
+use headless_lms_utils::strings::non_empty_trimmed;
 use indexmap::IndexMap;
 use secrecy::{ExposeSecret, SecretString};
 use utoipa::ToSchema;
@@ -257,11 +258,14 @@ pub struct AccountLinkingEmailRow {
     pub claimed_by_email: Option<String>,
 }
 
-/// The address whose linking email history is asked for.
+/// Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+/// both together. At least one is required.
 #[derive(Debug, Deserialize, ToSchema)]
-pub struct LinkingEmailsToAddressPayload {
-    #[schema(value_type = String)]
-    pub address: SecretString,
+pub struct LinkingEmailHistoryPayload {
+    #[schema(value_type = Option<String>)]
+    pub address: Option<SecretString>,
+    #[schema(value_type = Option<String>)]
+    pub student_number: Option<SecretString>,
 }
 
 /// Filters and paging for the list of every linking email; see
@@ -2250,34 +2254,46 @@ pub async fn list_account_linking_emails(
 }
 
 /**
-POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
-linking email ever sent to one address, newest first.
+POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+linking email ever sent to an address or about a student number, newest first.
 
 A POST so the address stays out of URLs and access logs.
 */
 #[instrument(skip_all)]
 #[utoipa::path(
     post,
-    path = "/account-linking/emails/to-address",
-    operation_id = "listAccountLinkingEmailsToAddress",
+    path = "/account-linking/emails/history",
+    operation_id = "listAccountLinkingEmailHistory",
     tag = "credit-registration-admin",
-    request_body = LinkingEmailsToAddressPayload,
+    request_body = LinkingEmailHistoryPayload,
     responses(
-        (status = 200, description = "The address's linking emails, newest first", body = Vec<LinkingEmailToAddress>)
+        (status = 200, description = "The matching linking emails, newest first", body = Vec<LinkingEmailToAddress>)
     )
 )]
-pub async fn list_account_linking_emails_to_address(
+pub async fn list_account_linking_email_history(
     user: AuthUser,
     pool: web::Data<PgPool>,
-    payload: web::Json<LinkingEmailsToAddressPayload>,
+    payload: web::Json<LinkingEmailHistoryPayload>,
 ) -> ControllerResult<web::Json<Vec<LinkingEmailToAddress>>> {
     let mut conn = pool.acquire().await?;
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
-    let emails = credit_registration_account_linking_emails::get_all_for_address(
-        &mut conn,
-        payload.address.expose_secret(),
-    )
-    .await?;
+    let address = payload
+        .address
+        .as_ref()
+        .and_then(|address| non_empty_trimmed(address.expose_secret()));
+    let student_number = payload
+        .student_number
+        .as_ref()
+        .and_then(|number| non_empty_trimmed(number.expose_secret()));
+    if address.is_none() && student_number.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Name an address or a student number.".to_string()
+        ));
+    }
+    let emails =
+        credit_registration_account_linking_emails::get_history(&mut conn, address, student_number)
+            .await?;
     token.authorized_ok(web::Json(emails))
 }
 
@@ -2319,8 +2335,8 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
             web::get().to(list_account_linking_emails),
         )
         .route(
-            "/account-linking/emails/to-address",
-            web::post().to(list_account_linking_emails_to_address),
+            "/account-linking/emails/history",
+            web::post().to(list_account_linking_email_history),
         )
         .route(
             "/account-linking/resend",

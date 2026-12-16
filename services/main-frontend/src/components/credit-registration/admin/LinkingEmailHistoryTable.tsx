@@ -9,12 +9,13 @@ import type { TableColumnDef } from "@/shared-module/components"
 import { ErrorNotice, Spinner, Table } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS, DENSITY_COMPACT } from "../constants"
-import { sentenceWithEmailAddress } from "../EmailAddress"
+import { EmailAddress, sentenceWithEmailAddress } from "../EmailAddress"
 import { breakAnywhereCss, noteCss, subsectionCss } from "../styles"
 import { sentenceWithTimestamp } from "../ZonedTimestamp"
 import LinkingEmailSendStatus from "./LinkingEmailSendStatus"
 import { LOOK_INTO_COLUMN } from "./lookIntoColumnIds"
-import { useLinkingEmailsToAddress } from "./lookIntoHooks"
+import type { LinkingEmailHistoryKey } from "./lookIntoHooks"
+import { useLinkingEmailHistory } from "./lookIntoHooks"
 
 const SENT = "sent"
 const LINK_USED_AT = "credit-registration-admin-link-used-at"
@@ -66,18 +67,24 @@ const SentCell: React.FC<{ email: LinkingEmailToAddress }> = ({ email }) => {
 }
 
 /**
- * Every linking email we have sent to `address`, so an admin about to send another sees what the
- * inbox has already received. Admin-only: it shows the address in full.
+ * Every linking email we have sent to an address or about a student number, so an admin about to
+ * send another sees what has already gone out. Admin-only: it shows addresses in full.
  */
-const LinkingEmailHistoryTable: React.FC<{ address: string }> = ({ address }) => {
+const LinkingEmailHistoryTable: React.FC<{ of: LinkingEmailHistoryKey }> = ({ of }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const query = useLinkingEmailsToAddress(address)
+  const query = useLinkingEmailHistory(of)
   const columns: TableColumnDef<LinkingEmailToAddress>[] = [
     {
       id: LOOK_INTO_COLUMN.sent,
       header: t("credit-registration-admin-column-sent"),
       meta: { minWidth: "10rem" },
       cell: ({ row: { original } }) => <SentCell email={original} />,
+    },
+    {
+      id: LOOK_INTO_COLUMN.to,
+      header: t("credit-registration-look-into-column-to"),
+      meta: { breakAnywhere: true },
+      cell: ({ row: { original } }) => <EmailAddress address={original.emailed_to} />,
     },
     {
       id: LOOK_INTO_COLUMN.course,
@@ -98,7 +105,13 @@ const LinkingEmailHistoryTable: React.FC<{ address: string }> = ({ address }) =>
     <div className={subsectionCss}>
       <div className={introCss}>
         <p className={noteCss}>
-          <span>{sentenceWithEmailAddress(t, INTRO, address)}</span>
+          <span>
+            {"address" in of ? (
+              sentenceWithEmailAddress(t, INTRO, of.address)
+            ) : (
+              <span>{t("credit-registration-look-into-linking-history-intro-student-number")}</span>
+            )}
+          </span>
         </p>
         {query.isFetching && <Spinner size="sm" />}
       </div>

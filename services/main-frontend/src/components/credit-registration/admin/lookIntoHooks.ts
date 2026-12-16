@@ -10,7 +10,7 @@ import {
   adminCheckSamePersonForLookInto,
   adminLookIntoCreditRegistration,
   adminSearchAccountsForLookInto,
-  listAccountLinkingEmailsToAddress,
+  listAccountLinkingEmailHistory,
 } from "@/generated/api/sdk.generated"
 import type {
   AdminLookIntoOutcome,
@@ -106,11 +106,20 @@ export const useLookIntoPreview = (registrationId: string, outcome: AdminLookInt
     ...LIVE_LOOKUP,
   })
 
-/** Every linking email ever sent to `address`, newest first. */
-export const useLinkingEmailsToAddress = (address: string) =>
+export const LINKING_EMAIL_HISTORY_KEY = "credit-registration-linking-email-history"
+
+/** Whose history to list: one address, or one student number whose address is not known yet. */
+export type LinkingEmailHistoryKey = { address: string } | { studentNumber: string }
+
+/** Linking emails sent to an address or about a student number, newest first. */
+export const useLinkingEmailHistory = (of: LinkingEmailHistoryKey) =>
   useQuery({
-    queryKey: ["credit-registration-look-into-linking-emails-to-address", address],
+    queryKey: [LINKING_EMAIL_HISTORY_KEY, of],
     queryFn: ({ signal }) =>
-      listAccountLinkingEmailsToAddress({ body: { address }, signal, throwOnError: true }),
+      listAccountLinkingEmailHistory({
+        body: "address" in of ? { address: of.address } : { student_number: of.studentNumber },
+        signal,
+        throwOnError: true,
+      }),
     ...LIVE_LOOKUP,
   })

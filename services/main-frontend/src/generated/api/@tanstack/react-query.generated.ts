@@ -397,8 +397,8 @@ import {
   hideCourseFromMyCourses,
   introspectOauthToken,
   joinCourseWithJoinCode,
+  listAccountLinkingEmailHistory,
   listAccountLinkingEmails,
-  listAccountLinkingEmailsToAddress,
   listCreditRegistrationAdminActions,
   listCreditRegistrationIdsForAdmin,
   listCreditRegistrationPhases,
@@ -1225,10 +1225,10 @@ import type {
   IntrospectOauthTokenData,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponse,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponse,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponse,
-  ListAccountLinkingEmailsToAddressData,
-  ListAccountLinkingEmailsToAddressResponse,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponse,
   ListCreditRegistrationIdsForAdminData,
@@ -7793,25 +7793,25 @@ export const listAccountLinkingEmailsInfiniteOptions = (
 }
 
 /**
- * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
- * linking email ever sent to one address, newest first.
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
  *
  * A POST so the address stays out of URLs and access logs.
  */
-export const listAccountLinkingEmailsToAddressMutation = (
-  options?: Partial<Options<ListAccountLinkingEmailsToAddressData>>,
+export const listAccountLinkingEmailHistoryMutation = (
+  options?: Partial<Options<ListAccountLinkingEmailHistoryData>>,
 ): UseMutationOptions<
-  ListAccountLinkingEmailsToAddressResponse,
+  ListAccountLinkingEmailHistoryResponse,
   DefaultError,
-  Options<ListAccountLinkingEmailsToAddressData>
+  Options<ListAccountLinkingEmailHistoryData>
 > => {
   const mutationOptions: UseMutationOptions<
-    ListAccountLinkingEmailsToAddressResponse,
+    ListAccountLinkingEmailHistoryResponse,
     DefaultError,
-    Options<ListAccountLinkingEmailsToAddressData>
+    Options<ListAccountLinkingEmailHistoryData>
   > = {
     mutationFn: async (fnOptions) =>
-      await listAccountLinkingEmailsToAddress({
+      await listAccountLinkingEmailHistory({
         ...options,
         ...fnOptions,
         throwOnError: true,

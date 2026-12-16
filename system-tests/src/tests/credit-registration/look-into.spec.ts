@@ -10,6 +10,7 @@ import {
 import { attentionItems, listedAttentionItems } from "@/utils/creditRegistrationAdmin"
 import { ADMIN_STORAGE_STATE, expect, testThatCanFail as test } from "@/utils/nonBlockingTest"
 import expectScreenshotsToMatchSnapshots from "@/utils/screenshot"
+import { scrollToTableRow } from "@/utils/tableRows"
 import { pollUntil } from "@/utils/waitingUtils"
 
 /**
@@ -49,26 +50,33 @@ const BULK_EMAILS = ["look-into-bulk-1@example.com", "look-into-bulk-2@example.c
 
 const LOOK_INTO_SLUG = "credit-registration-look-into"
 
-/** The seeded row, once the attention list carries it; the workers materialize nothing here. */
-const waitForAttentionRow = (page: Page, email: string) =>
+/**
+ * The timeline phase whose section lists the seeded row, once the attention list carries it; the
+ * workers materialize nothing here.
+ */
+const waitForAttentionPhase = (page: Page, email: string): Promise<string> =>
   pollUntil(
-    async () => {
-      return (
-        listedAttentionItems(await attentionItems(page.request)).find(
+    async () =>
+      (await attentionItems(page.request)).phases.find((phase) =>
+        phase.items.some(
           (item) => item.email === email && item.reasons.includes("student_number_stuck"),
-        ) ?? null
-      )
-    },
+        ),
+      )?.phase ?? null,
     { description: `${email} to be stuck in Needs attention` },
   )
+
+const attentionSection = (page: Page, phase: string): Locator =>
+  page.locator(`#needs-attention-${phase}`)
 
 const attentionRow = (page: Page, email: string): Locator =>
   page.getByRole("row").filter({ hasText: email })
 
 const openLookInto = async (page: Page, account: { email: string; name: string }) => {
-  await waitForAttentionRow(page, account.email)
+  const phase = await waitForAttentionPhase(page, account.email)
   await page.goto(NEEDS_ATTENTION_URL)
-  await attentionRow(page, account.email).getByRole("button", { name: "Look into this" }).click()
+  const table = attentionSection(page, phase).getByRole("grid")
+  const row = await scrollToTableRow(table, attentionRow(page, account.email))
+  await row.getByRole("button", { name: "Look into this" }).click()
   const dialog = page.getByRole("dialog", { name: `Look into this: ${account.name}` })
   await expect(dialog).toBeVisible()
   return dialog
@@ -82,7 +90,10 @@ test("Look into this: a person on the enrollment list gets the linking email", a
   const people = dialog.getByRole("grid", {
     name: "People on the CRS-LOOK-LINK-101 enrollment list",
   })
-  const person = people.getByRole("row").filter({ hasText: LINKING_ACCOUNT.studentNumber })
+  const person = await scrollToTableRow(
+    people,
+    people.getByRole("row").filter({ hasText: LINKING_ACCOUNT.studentNumber }),
+  )
   await expect(person).toContainText(LINKING_ACCOUNT.sisuEmail)
   await expect(person).toContainText("Not linked")
   await expect(dialog.getByRole("button", { name: "Next" })).toBeDisabled()
@@ -173,10 +184,11 @@ test("Look into this: the account search finds the old account holding the numbe
   page,
 }) => {
   const dialog = await openLookInto(page, OLD_ACCOUNT_WAITING)
-  const person = dialog
-    .getByRole("grid", { name: "People on the CRS-LOOK-101 enrollment list" })
-    .getByRole("row")
-    .filter({ hasText: OLD_ACCOUNT_HOLDER.studentNumber })
+  const people = dialog.getByRole("grid", { name: "People on the CRS-LOOK-101 enrollment list" })
+  const person = await scrollToTableRow(
+    people,
+    people.getByRole("row").filter({ hasText: OLD_ACCOUNT_HOLDER.studentNumber }),
+  )
   await expect(person).toContainText(OLD_ACCOUNT_HOLDER.email)
   await person.getByRole("radio").check()
   await dialog.getByRole("button", { name: "Next" }).click()
@@ -217,16 +229,15 @@ test("Look into this: the account search finds the old account holding the numbe
 test("Select these opens the bulk picker on exactly the section, and a bulk verdict applies", async ({
   page,
 }) => {
-  for (const email of BULK_EMAILS) {
-    await waitForAttentionRow(page, email)
-  }
+  const phase = await waitForAttentionPhase(page, BULK_EMAILS[0])
+  await waitForAttentionPhase(page, BULK_EMAILS[1])
   await page.goto(NEEDS_ATTENTION_URL)
-  const section = page
-    .getByRole("region")
-    .filter({ has: page.getByRole("row").filter({ hasText: BULK_EMAILS[0] }) })
-  const sectionRows = section.getByRole("row").filter({ hasText: "@" })
-  await expect(sectionRows.first()).toBeVisible()
-  const sectionEmails = await rowEmails(sectionRows)
+  const section = attentionSection(page, phase)
+  await expect(section.getByRole("row").filter({ hasText: "@" }).first()).toBeVisible()
+  // The section renders only the rows near the viewport, so its full list comes from the API.
+  const sectionEmails = (await attentionItems(page.request)).phases
+    .filter((candidate) => candidate.phase === phase)
+    .flatMap((candidate) => candidate.items.flatMap((item) => (item.email ? [item.email] : [])))
   expect(sectionEmails).toStrictEqual(expect.arrayContaining([...BULK_EMAILS]))
 
   await section.getByRole("link", { name: "Select these" }).click()

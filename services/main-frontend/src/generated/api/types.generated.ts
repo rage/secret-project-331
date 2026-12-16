@@ -6956,6 +6956,15 @@ export type LinkedPagePair = {
 export type LinkingCandidateSimilarity = "email" | "email_username" | "last_name" | "first_name"
 
 /**
+ * Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+ * both together. At least one is required.
+ */
+export type LinkingEmailHistoryPayload = {
+  address?: string | null
+  student_number?: string | null
+}
+
+/**
  * Whether the link in a linking mail can still be opened, and if not, whether a new mail can
  * replace it.
  */
@@ -6982,7 +6991,7 @@ export type LinkingEmailStatus = {
 }
 
 /**
- * One linking email ever sent to an address, as the "Look into this" dialog lists it.
+ * One linking email from an address or student number's history, as the admin dialogs list it.
  */
 export type LinkingEmailToAddress = {
   /**
@@ -6993,18 +7002,15 @@ export type LinkingEmailToAddress = {
    * The course's name, or "mooc.fi: " and the target's name.
    */
   course_name: string
+  /**
+   * In full: admins read it to see where the mail went.
+   */
+  emailed_to: string
   id: string
   link_expires_at?: string | null
   link_used_at?: string | null
   outcome: LinkingEmailOutcome
   send_status?: EmailSendStatusReport | null
-}
-
-/**
- * The address whose linking email history is asked for.
- */
-export type LinkingEmailsToAddressPayload = {
-  address: string
 }
 
 /**
@@ -16534,22 +16540,22 @@ export type ListAccountLinkingEmailsResponses = {
 export type ListAccountLinkingEmailsResponse =
   ListAccountLinkingEmailsResponses[keyof ListAccountLinkingEmailsResponses]
 
-export type ListAccountLinkingEmailsToAddressData = {
-  body: LinkingEmailsToAddressPayload
+export type ListAccountLinkingEmailHistoryData = {
+  body: LinkingEmailHistoryPayload
   path?: never
   query?: never
-  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address"
+  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history"
 }
 
-export type ListAccountLinkingEmailsToAddressResponses = {
+export type ListAccountLinkingEmailHistoryResponses = {
   /**
-   * The address's linking emails, newest first
+   * The matching linking emails, newest first
    */
   200: Array<LinkingEmailToAddress>
 }
 
-export type ListAccountLinkingEmailsToAddressResponse =
-  ListAccountLinkingEmailsToAddressResponses[keyof ListAccountLinkingEmailsToAddressResponses]
+export type ListAccountLinkingEmailHistoryResponse =
+  ListAccountLinkingEmailHistoryResponses[keyof ListAccountLinkingEmailHistoryResponses]
 
 export type AdminRequestEnrolmentListFetchData = {
   body: AdminRequestEnrolmentListFetchPayload

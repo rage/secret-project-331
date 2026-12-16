@@ -4,12 +4,9 @@ import { act, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { axe, toHaveNoViolations } from "jest-axe"
 import { useState } from "react"
+import { createPortal } from "react-dom"
 
-import type {
-  TableColumnDef,
-  TableProps,
-  UseTableRowVirtualizer,
-} from "../src/components/Table"
+import type { TableColumnDef, TableProps, UseTableRowVirtualizer } from "../src/components/Table"
 import { createTableColumnHelper, Table } from "../src/components/Table"
 import { domClick, renderUi } from "./testUtils"
 
@@ -849,15 +846,15 @@ describe("Table", () => {
     /** Renders the rows at `indexes`, each `ROW_HEIGHT_PX` tall. */
     const fixedRows =
       (indexes: number[]): UseTableRowVirtualizer =>
-      (rowCount) => ({
+      (rowKeys) => ({
         rows: indexes
-          .filter((index) => index < rowCount)
+          .filter((index) => index < rowKeys.length)
           .map((index) => ({
             index,
             start: index * ROW_HEIGHT_PX,
             end: (index + 1) * ROW_HEIGHT_PX,
           })),
-        totalSize: rowCount * ROW_HEIGHT_PX,
+        totalSize: rowKeys.length * ROW_HEIGHT_PX,
         measureRow: () => {},
       })
 
@@ -881,6 +878,72 @@ describe("Table", () => {
       renderTable({ useRowVirtualizer: fixedRows([1]), rowGroup })
 
       expect(bodyRowTexts()).toHaveLength(5)
+    })
+
+    describe("with scrollIntoView", () => {
+      const scrollIntoView = jest.fn()
+      // jsdom has no scrollIntoView to spy on.
+      beforeEach(() => {
+        scrollIntoView.mockClear()
+        Object.defineProperty(Element.prototype, "scrollIntoView", {
+          value: scrollIntoView,
+          configurable: true,
+        })
+      })
+      afterEach(() => {
+        delete (Element.prototype as Partial<Element>).scrollIntoView
+      })
+
+      test("scrolls to the row the keyboard moves to, not when rows above it go away", async () => {
+        const user = userEvent.setup()
+        const virtualizer = fixedRows([0, 1, 2])
+        const { rerender } = renderTable({ useRowVirtualizer: virtualizer })
+        act(() => screen.getByRole("row", { name: /Part 2/ }).focus())
+        await user.keyboard("{ArrowDown}")
+        scrollIntoView.mockClear()
+        await user.keyboard("{ArrowUp}{ArrowDown}")
+        expect(scrollIntoView).toHaveBeenCalledTimes(2)
+
+        rerender(
+          <Table
+            caption="Completions"
+            columns={columns}
+            rowKey={(row) => row.id}
+            rows={rows.slice(1)}
+            useRowVirtualizer={virtualizer}
+          />,
+        )
+
+        expect(screen.getByRole("row", { name: /Part 3/ })).toHaveFocus()
+        expect(scrollIntoView).toHaveBeenCalledTimes(2)
+      })
+    })
+
+    test("keeps a row rendered while focus is in a dialog it opened", () => {
+      const keptIndexes: (readonly number[])[] = []
+      const virtualizer: UseTableRowVirtualizer = (rowKeys, body, kept) => {
+        keptIndexes.push(kept)
+        return fixedRows([0])(rowKeys, body, kept)
+      }
+      renderTable({
+        useRowVirtualizer: virtualizer,
+        columns: [
+          ...columns,
+          columnHelper.display({
+            id: "dialog",
+            header: "Dialog",
+            cell: ({ row }) =>
+              createPortal(
+                <input aria-label={`Reason for ${row.original.module}`} />,
+                document.body,
+              ),
+          }),
+        ],
+      })
+
+      act(() => screen.getByRole("textbox", { name: "Reason for Part 1" }).focus())
+
+      expect(keptIndexes.at(-1)).toEqual([0])
     })
   })
 

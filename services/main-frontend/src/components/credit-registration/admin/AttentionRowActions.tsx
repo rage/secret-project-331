@@ -24,6 +24,7 @@ import AdminManualLinkDialog from "./AdminManualLinkDialog"
 import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import type { ActionResult } from "./AdminTransitionBlock"
 import { CHECK_NOW_COPY, TransitionAction } from "./AdminTransitionBlock"
+import { useAttentionRowResult } from "./attentionRowResults"
 import { AUDIT_ACTION } from "./auditActions"
 import EnrollmentVerdictDialog from "./EnrollmentVerdictDialog"
 import { VERDICT_KIND } from "./enrollmentVerdicts"
@@ -84,7 +85,7 @@ const AttentionRowActions: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   const stuckActions = useStudentNumberStuckActions()
-  const [lastResult, setLastResult] = useState<ActionResult | null>(null)
+  const [lastResult, setLastResult] = useAttentionRowResult(item.credit_registration_id)
   // A verdict or a look-into outcome takes the row off the list, and the message beside it with it.
   const reportLeavingResult = (result: ActionResult) => {
     if (result.isApplied) {

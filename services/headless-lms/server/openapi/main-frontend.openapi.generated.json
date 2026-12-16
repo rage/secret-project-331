@@ -9122,16 +9122,16 @@
         }
       }
     },
-    "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address": {
+    "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history": {
       "post": {
         "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every\nlinking email ever sent to one address, newest first.\n\nA POST so the address stays out of URLs and access logs.",
-        "operationId": "listAccountLinkingEmailsToAddress",
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every\nlinking email ever sent to an address or about a student number, newest first.\n\nA POST so the address stays out of URLs and access logs.",
+        "operationId": "listAccountLinkingEmailHistory",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/LinkingEmailsToAddressPayload"
+                "$ref": "#/components/schemas/LinkingEmailHistoryPayload"
               }
             }
           },
@@ -9139,7 +9139,7 @@
         },
         "responses": {
           "200": {
-            "description": "The address's linking emails, newest first",
+            "description": "The matching linking emails, newest first",
             "content": {
               "application/json": {
                 "schema": {
@@ -34279,6 +34279,18 @@
         "description": "Something a listed person shares with the student's account, strongest first.",
         "enum": ["email", "email_username", "last_name", "first_name"]
       },
+      "LinkingEmailHistoryPayload": {
+        "type": "object",
+        "description": "Whose linking email history is asked for: mails to `address`, mails about `student_number`, or\nboth together. At least one is required.",
+        "properties": {
+          "address": {
+            "type": ["string", "null"]
+          },
+          "student_number": {
+            "type": ["string", "null"]
+          }
+        }
+      },
       "LinkingEmailLinkState": {
         "type": "string",
         "description": "Whether the link in a linking mail can still be opened, and if not, whether a new mail can\nreplace it.",
@@ -34316,8 +34328,8 @@
       },
       "LinkingEmailToAddress": {
         "type": "object",
-        "description": "One linking email ever sent to an address, as the \"Look into this\" dialog lists it.",
-        "required": ["id", "course_name", "claimed_at", "outcome"],
+        "description": "One linking email from an address or student number's history, as the admin dialogs list it.",
+        "required": ["id", "course_name", "emailed_to", "claimed_at", "outcome"],
         "properties": {
           "claimed_at": {
             "type": "string",
@@ -34327,6 +34339,10 @@
           "course_name": {
             "type": "string",
             "description": "The course's name, or \"mooc.fi: \" and the target's name."
+          },
+          "emailed_to": {
+            "type": "string",
+            "description": "In full: admins read it to see where the mail went."
           },
           "id": {
             "type": "string",
@@ -34353,16 +34369,6 @@
                 "type": "null"
               }
             ]
-          }
-        }
-      },
-      "LinkingEmailsToAddressPayload": {
-        "type": "object",
-        "description": "The address whose linking email history is asked for.",
-        "required": ["address"],
-        "properties": {
-          "address": {
-            "type": "string"
           }
         }
       },

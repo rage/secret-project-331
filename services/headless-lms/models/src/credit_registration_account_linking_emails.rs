@@ -1460,12 +1460,14 @@ pub enum LinkingEmailOutcome {
     Usable,
 }
 
-/// One linking email ever sent to an address, as the "Look into this" dialog lists it.
+/// One linking email from an address or student number's history, as the admin dialogs list it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
 pub struct LinkingEmailToAddress {
     pub id: Uuid,
     /// The course's name, or "mooc.fi: " and the target's name.
     pub course_name: String,
+    /// In full: admins read it to see where the mail went.
+    pub emailed_to: String,
     /// When the right to mail was claimed.
     pub claimed_at: DateTime<Utc>,
     /// `None` while the mail has no delivery yet.
@@ -1475,17 +1477,21 @@ pub struct LinkingEmailToAddress {
     pub link_expires_at: Option<DateTime<Utc>>,
 }
 
-/// Every linking email ever claimed for `address`, newest first, replaced and removed ones included.
+/// Every linking email ever claimed for `address` or `student_number`, newest first, replaced and
+/// removed ones included. A `None` key matches nothing.
 ///
-/// Matches `address` trimmed and ignoring case, as the dedup key does, whichever person it was for.
-pub async fn get_all_for_address(
+/// `address` matches ignoring case and surrounding spaces, whichever person the mail was for.
+/// `student_number` is the number the mail was about when it went out.
+pub async fn get_history(
     conn: &mut PgConnection,
-    address: &str,
+    address: Option<&str>,
+    student_number: Option<&str>,
 ) -> ModelResult<Vec<LinkingEmailToAddress>> {
     let rows = sqlx::query!(
         r#"
 SELECT e.id,
   COALESCE(c.name, 'mooc.fi: ' || target.name) AS "course_name!",
+  e.emailed_to,
   e.sent_at AS claimed_at,
   e.email_delivery_id,
   (
@@ -1502,11 +1508,19 @@ FROM credit_registration_account_linking_emails e
   LEFT JOIN courses c ON c.id = e.course_id
   LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id
   LEFT JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id
-WHERE LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))
+WHERE (
+    $1::text IS NOT NULL
+    AND LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))
+  )
+  OR (
+    $2::text IS NOT NULL
+    AND e.student_number = $2
+  )
 ORDER BY e.sent_at DESC,
   e.id
         "#,
         address,
+        student_number,
     )
     .fetch_all(&mut *conn)
     .await?;
@@ -1530,6 +1544,7 @@ ORDER BY e.sent_at DESC,
             LinkingEmailToAddress {
                 id: row.id,
                 course_name: row.course_name,
+                emailed_to: row.emailed_to.expose_secret().to_owned(),
                 claimed_at: row.claimed_at,
                 send_status: row.email_delivery_id.and_then(|id| deliveries.remove(&id)),
                 outcome,

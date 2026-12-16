@@ -57,6 +57,7 @@ import {
   RUNNING_LATE_ANCHOR,
 } from "./adminLinks"
 import AttentionRowActions from "./AttentionRowActions"
+import { AttentionRowResultsProvider } from "./attentionRowResults"
 import { booleanParam, bulkPickerHref } from "./bulkPicker"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 import { moduleSubtitleParts } from "./moduleSubtitle"
@@ -520,71 +521,80 @@ const AttentionQueueSection: React.FC = () => {
   const hash = useHashTarget(attentionQuery.isSuccess)
 
   return (
-    <QueryResult
-      query={attentionQuery}
-      refreshIndicator={QUIET_REFRESH}
-      contentClassName={sectionCardsCss}
-    >
-      {(attention) => {
-        // A link to a phase with nothing in it still lands on that phase's heading.
-        const phases = TIMELINE_PHASES.flatMap((phase): CreditRegistrationAttentionPhaseRows[] => {
-          const rows = attention.phases.find((candidate) => candidate.phase === phase)
-          if (rows) {
-            return [rows]
-          }
-          return hash === attentionPhaseAnchorId(phase) ? [{ phase, items: [] }] : []
-        })
-        return (
-          <>
-            <ReactedFilter
-              counts={attention.reaction_counts}
-              selected={reacted}
-              onSelect={(next) => filters.applyParams({ [REACTED_PARAM]: next?.toString() })}
-              isUpdating={attentionQuery.isPlaceholderData}
-            />
-            {attention.total_count > 0 && (
-              <p className={noteCss}>
-                <Link
-                  href={registrationsListHref({ needsAttention: true, includeNotStarted: true })}
-                >
-                  {t("credit-registration-admin-needs-attention-in-list", {
-                    count: attention.total_count,
-                  })}
-                </Link>
-              </p>
-            )}
-            {attention.explained_by_problem.length > 0 && (
-              <BlockingProblemsSection groups={attention.explained_by_problem} reacted={reacted} />
-            )}
-            {phases.length === 0 ? (
-              <SectionCard>
-                <EmptyState
-                  title={t(
-                    reacted === undefined
-                      ? "credit-registration-admin-nothing-needs-a-human"
-                      : "credit-registration-admin-no-rows-match-filter",
-                  )}
+    <AttentionRowResultsProvider>
+      <QueryResult
+        query={attentionQuery}
+        refreshIndicator={QUIET_REFRESH}
+        contentClassName={sectionCardsCss}
+      >
+        {(attention) => {
+          // A link to a phase with nothing in it still lands on that phase's heading.
+          const phases = TIMELINE_PHASES.flatMap(
+            (phase): CreditRegistrationAttentionPhaseRows[] => {
+              const rows = attention.phases.find((candidate) => candidate.phase === phase)
+              if (rows) {
+                return [rows]
+              }
+              return hash === attentionPhaseAnchorId(phase) ? [{ phase, items: [] }] : []
+            },
+          )
+          return (
+            <>
+              <ReactedFilter
+                counts={attention.reaction_counts}
+                selected={reacted}
+                onSelect={(next) => filters.applyParams({ [REACTED_PARAM]: next?.toString() })}
+                isUpdating={attentionQuery.isPlaceholderData}
+              />
+              {attention.total_count > 0 && (
+                <p className={noteCss}>
+                  <Link
+                    href={registrationsListHref({ needsAttention: true, includeNotStarted: true })}
+                  >
+                    {t("credit-registration-admin-needs-attention-in-list", {
+                      count: attention.total_count,
+                    })}
+                  </Link>
+                </p>
+              )}
+              {attention.explained_by_problem.length > 0 && (
+                <BlockingProblemsSection
+                  groups={attention.explained_by_problem}
+                  reacted={reacted}
                 />
-              </SectionCard>
-            ) : (
-              phases.map((rows) => <PhaseSection key={rows.phase} rows={rows} reacted={reacted} />)
-            )}
-            {attention.running_late.length > 0 && (
-              <RunningLateSection
-                items={attention.running_late}
-                isOpen={hash === RUNNING_LATE_ANCHOR}
-              />
-            )}
-            {attention.dismissed_recently.length > 0 && (
-              <DismissedRecentlySection
-                dismissals={attention.dismissed_recently}
-                isOpen={hash === DISMISSED_RECENTLY_ANCHOR}
-              />
-            )}
-          </>
-        )
-      }}
-    </QueryResult>
+              )}
+              {phases.length === 0 ? (
+                <SectionCard>
+                  <EmptyState
+                    title={t(
+                      reacted === undefined
+                        ? "credit-registration-admin-nothing-needs-a-human"
+                        : "credit-registration-admin-no-rows-match-filter",
+                    )}
+                  />
+                </SectionCard>
+              ) : (
+                phases.map((rows) => (
+                  <PhaseSection key={rows.phase} rows={rows} reacted={reacted} />
+                ))
+              )}
+              {attention.running_late.length > 0 && (
+                <RunningLateSection
+                  items={attention.running_late}
+                  isOpen={hash === RUNNING_LATE_ANCHOR}
+                />
+              )}
+              {attention.dismissed_recently.length > 0 && (
+                <DismissedRecentlySection
+                  dismissals={attention.dismissed_recently}
+                  isOpen={hash === DISMISSED_RECENTLY_ANCHOR}
+                />
+              )}
+            </>
+          )
+        }}
+      </QueryResult>
+    </AttentionRowResultsProvider>
   )
 }
 

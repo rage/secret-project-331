@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT e.id,\n  COALESCE(c.name, 'mooc.fi: ' || target.name) AS \"course_name!\",\n  e.sent_at AS claimed_at,\n  e.email_delivery_id,\n  (\n    e.replaced_at IS NOT NULL\n    OR e.deleted_at IS NOT NULL\n  ) AS \"is_replaced!\",\n  (\n    e.student_number_verification_token_id IS NULL\n    OR is_usable_verification_token(t)\n  ) AS \"is_usable!\",\n  t.used_at AS \"link_used_at?\",\n  t.expires_at AS \"link_expires_at?\"\nFROM credit_registration_account_linking_emails e\n  LEFT JOIN courses c ON c.id = e.course_id\n  LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id\n  LEFT JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id\nWHERE LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))\nORDER BY e.sent_at DESC,\n  e.id\n        ",
+  "query": "\nSELECT e.id,\n  COALESCE(c.name, 'mooc.fi: ' || target.name) AS \"course_name!\",\n  e.emailed_to,\n  e.sent_at AS claimed_at,\n  e.email_delivery_id,\n  (\n    e.replaced_at IS NOT NULL\n    OR e.deleted_at IS NOT NULL\n  ) AS \"is_replaced!\",\n  (\n    e.student_number_verification_token_id IS NULL\n    OR is_usable_verification_token(t)\n  ) AS \"is_usable!\",\n  t.used_at AS \"link_used_at?\",\n  t.expires_at AS \"link_expires_at?\"\nFROM credit_registration_account_linking_emails e\n  LEFT JOIN courses c ON c.id = e.course_id\n  LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id\n  LEFT JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id\nWHERE (\n    $1::text IS NOT NULL\n    AND LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))\n  )\n  OR (\n    $2::text IS NOT NULL\n    AND e.student_number = $2\n  )\nORDER BY e.sent_at DESC,\n  e.id\n        ",
   "describe": {
     "columns": [
       {
@@ -22,6 +22,17 @@
       },
       {
         "ordinal": 2,
+        "name": "emailed_to",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "emailed_to"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "claimed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -32,7 +43,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "email_delivery_id",
         "type_info": "Uuid",
         "origin": {
@@ -43,19 +54,19 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "is_replaced!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "is_usable!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "link_used_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -66,7 +77,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "link_expires_at?",
         "type_info": "Timestamptz",
         "origin": {
@@ -79,12 +90,14 @@
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Text"
       ]
     },
     "nullable": [
       false,
       null,
+      false,
       false,
       true,
       null,
@@ -93,5 +106,5 @@
       false
     ]
   },
-  "hash": "0e08bd5eee1ed6c2930cd4713e6defe97b780474f01ad03662e988411a026c74"
+  "hash": "be9f9a0b1182d1d26752b2757eefd0f4296d36acc01070879aa0d08afa6ee163"
 }

@@ -1467,6 +1467,7 @@
   "credit-registration-look-into-linking-history-created-at": "Skapad <time/>",
   "credit-registration-look-into-linking-history-empty": "Inga kopplingsmeddelanden har skickats till den här adressen ännu.",
   "credit-registration-look-into-linking-history-intro": "Kopplingsmeddelanden som redan skickats till <email/>, de nyaste först.",
+  "credit-registration-look-into-linking-history-intro-student-number": "Kopplingsmeddelanden som redan skickats om det här studentnumret, de nyaste först.",
   "credit-registration-look-into-linking-history-link-used": "Länken har använts",
   "credit-registration-look-into-linking-history-replaced": "Ersatt av ett senare meddelande",
   "credit-registration-look-into-mark-not-enrolled": "Markera som inte anmäld i Sisu",

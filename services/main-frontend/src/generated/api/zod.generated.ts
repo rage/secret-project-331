@@ -5063,6 +5063,15 @@ export const zAdminUnlinkedEnrolees = z.object({
 })
 
 /**
+ * Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+ * both together. At least one is required.
+ */
+export const zLinkingEmailHistoryPayload = z.object({
+  address: z.string().nullish(),
+  student_number: z.string().nullish(),
+})
+
+/**
  * Whether the link in a linking mail can still be opened, and if not, whether a new mail can
  * replace it.
  */
@@ -5094,23 +5103,17 @@ export const zLinkingEmailStatus = z.object({
 })
 
 /**
- * One linking email ever sent to an address, as the "Look into this" dialog lists it.
+ * One linking email from an address or student number's history, as the admin dialogs list it.
  */
 export const zLinkingEmailToAddress = z.object({
   claimed_at: z.iso.datetime(),
   course_name: z.string(),
+  emailed_to: z.string(),
   id: z.uuid(),
   link_expires_at: z.iso.datetime().nullish(),
   link_used_at: z.iso.datetime().nullish(),
   outcome: zLinkingEmailOutcome,
   send_status: zEmailSendStatusReport.nullish(),
-})
-
-/**
- * The address whose linking email history is asked for.
- */
-export const zLinkingEmailsToAddressPayload = z.object({
-  address: z.string(),
 })
 
 /**
@@ -13522,12 +13525,12 @@ export const zListAccountLinkingEmailsQuery = z.object({
  */
 export const zListAccountLinkingEmailsResponse = zPageAccountLinkingEmailRow
 
-export const zListAccountLinkingEmailsToAddressBody = zLinkingEmailsToAddressPayload
+export const zListAccountLinkingEmailHistoryBody = zLinkingEmailHistoryPayload
 
 /**
- * The address's linking emails, newest first
+ * The matching linking emails, newest first
  */
-export const zListAccountLinkingEmailsToAddressResponse = z.array(zLinkingEmailToAddress)
+export const zListAccountLinkingEmailHistoryResponse = z.array(zLinkingEmailToAddress)
 
 export const zAdminRequestEnrolmentListFetchBody = zAdminRequestEnrolmentListFetchPayload
 

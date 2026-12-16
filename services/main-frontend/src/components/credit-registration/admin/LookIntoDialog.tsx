@@ -788,7 +788,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       <>
         <EmailRecipientsTable emails={previewEmails} note={note} />
         {linkingAddresses.map((address) => (
-          <LinkingEmailHistoryTable key={address} address={address} />
+          <LinkingEmailHistoryTable key={address} of={{ address }} />
         ))}
       </>
     ) : previewQuery.isFetching ? (

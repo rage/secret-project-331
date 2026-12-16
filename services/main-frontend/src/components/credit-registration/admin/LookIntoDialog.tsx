@@ -61,6 +61,7 @@ import { AUDIT_ACTION } from "./auditActions"
 import EmailRecipientsTable from "./EmailRecipientsTable"
 import EnrollmentListPicker from "./EnrollmentListPicker"
 import { candidateFullName, candidateName } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
 import {
   blockerLabel,
   confidenceLabel,
@@ -775,9 +776,21 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   const previewEmails =
     previewQuery.data && !previewQuery.data.refusal ? previewQuery.data.emails : null
+  const linkingAddresses = [
+    ...new Set(
+      (previewEmails ?? [])
+        .filter((email) => email.kind === "linking_email")
+        .map((email) => email.to),
+    ),
+  ]
   const recipients = (note?: React.ReactNode) =>
     previewEmails ? (
-      <EmailRecipientsTable emails={previewEmails} note={note} />
+      <>
+        <EmailRecipientsTable emails={previewEmails} note={note} />
+        {linkingAddresses.map((address) => (
+          <LinkingEmailHistoryTable key={address} address={address} />
+        ))}
+      </>
     ) : previewQuery.isFetching ? (
       <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
     ) : previewQuery.isError ? (

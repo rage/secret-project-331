@@ -5079,6 +5079,11 @@ export const zLinkingEmailLinkState = z.enum([
 export const zLinkingEmailListStatus = z.enum(["unused", "used", "expired", "not_sent"])
 
 /**
+ * What became of one linking email, the most telling fact first.
+ */
+export const zLinkingEmailOutcome = z.enum(["link_used", "replaced", "expired", "usable"])
+
+/**
  * What we can honestly say about the linking mail: our send status, never a delivery.
  */
 export const zLinkingEmailStatus = z.object({
@@ -5086,6 +5091,26 @@ export const zLinkingEmailStatus = z.object({
   emailed_to_masked: z.string(),
   link_state: zLinkingEmailLinkState,
   sent_at: z.iso.datetime().nullish(),
+})
+
+/**
+ * One linking email ever sent to an address, as the "Look into this" dialog lists it.
+ */
+export const zLinkingEmailToAddress = z.object({
+  claimed_at: z.iso.datetime(),
+  course_name: z.string(),
+  id: z.uuid(),
+  link_expires_at: z.iso.datetime().nullish(),
+  link_used_at: z.iso.datetime().nullish(),
+  outcome: zLinkingEmailOutcome,
+  send_status: zEmailSendStatusReport.nullish(),
+})
+
+/**
+ * The address whose linking email history is asked for.
+ */
+export const zLinkingEmailsToAddressPayload = z.object({
+  address: z.string(),
 })
 
 /**
@@ -13496,6 +13521,13 @@ export const zListAccountLinkingEmailsQuery = z.object({
  * A page of linking emails
  */
 export const zListAccountLinkingEmailsResponse = zPageAccountLinkingEmailRow
+
+export const zListAccountLinkingEmailsToAddressBody = zLinkingEmailsToAddressPayload
+
+/**
+ * The address's linking emails, newest first
+ */
+export const zListAccountLinkingEmailsToAddressResponse = z.array(zLinkingEmailToAddress)
 
 export const zAdminRequestEnrolmentListFetchBody = zAdminRequestEnrolmentListFetchPayload
 

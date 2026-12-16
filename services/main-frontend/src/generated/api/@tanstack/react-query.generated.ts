@@ -398,6 +398,7 @@ import {
   introspectOauthToken,
   joinCourseWithJoinCode,
   listAccountLinkingEmails,
+  listAccountLinkingEmailsToAddress,
   listCreditRegistrationAdminActions,
   listCreditRegistrationIdsForAdmin,
   listCreditRegistrationPhases,
@@ -1226,6 +1227,8 @@ import type {
   JoinCourseWithJoinCodeResponse,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponse,
+  ListAccountLinkingEmailsToAddressData,
+  ListAccountLinkingEmailsToAddressResponse,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponse,
   ListCreditRegistrationIdsForAdminData,
@@ -7787,6 +7790,34 @@ export const listAccountLinkingEmailsInfiniteOptions = (
     },
   )
   return opts as Omit<typeof opts, "initialData">
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
+ * linking email ever sent to one address, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailsToAddressMutation = (
+  options?: Partial<Options<ListAccountLinkingEmailsToAddressData>>,
+): UseMutationOptions<
+  ListAccountLinkingEmailsToAddressResponse,
+  DefaultError,
+  Options<ListAccountLinkingEmailsToAddressData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ListAccountLinkingEmailsToAddressResponse,
+    DefaultError,
+    Options<ListAccountLinkingEmailsToAddressData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await listAccountLinkingEmailsToAddress({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
 }
 
 /**

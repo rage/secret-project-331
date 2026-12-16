@@ -9122,6 +9122,38 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every\nlinking email ever sent to one address, newest first.\n\nA POST so the address stays out of URLs and access logs.",
+        "operationId": "listAccountLinkingEmailsToAddress",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkingEmailsToAddressPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The address's linking emails, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkingEmailToAddress"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -34257,6 +34289,11 @@
         "description": "Which linking emails a [`get_page`] lists, by what became of their link and their send.",
         "enum": ["unused", "used", "expired", "not_sent"]
       },
+      "LinkingEmailOutcome": {
+        "type": "string",
+        "description": "What became of one linking email, the most telling fact first.",
+        "enum": ["link_used", "replaced", "expired", "usable"]
+      },
       "LinkingEmailStatus": {
         "type": "object",
         "description": "What we can honestly say about the linking mail: our send status, never a delivery.",
@@ -34274,6 +34311,58 @@
           "sent_at": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "LinkingEmailToAddress": {
+        "type": "object",
+        "description": "One linking email ever sent to an address, as the \"Look into this\" dialog lists it.",
+        "required": ["id", "course_name", "claimed_at", "outcome"],
+        "properties": {
+          "claimed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the right to mail was claimed."
+          },
+          "course_name": {
+            "type": "string",
+            "description": "The course's name, or \"mooc.fi: \" and the target's name."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "link_expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "link_used_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LinkingEmailOutcome"
+          },
+          "send_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailSendStatusReport",
+                "description": "`None` while the mail has no delivery yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LinkingEmailsToAddressPayload": {
+        "type": "object",
+        "description": "The address whose linking email history is asked for.",
+        "required": ["address"],
+        "properties": {
+          "address": {
+            "type": "string"
           }
         }
       },

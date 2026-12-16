@@ -6967,6 +6967,11 @@ export type LinkingEmailLinkState = "usable" | "expired_can_resend" | "expired_n
 export type LinkingEmailListStatus = "unused" | "used" | "expired" | "not_sent"
 
 /**
+ * What became of one linking email, the most telling fact first.
+ */
+export type LinkingEmailOutcome = "link_used" | "replaced" | "expired" | "usable"
+
+/**
  * What we can honestly say about the linking mail: our send status, never a delivery.
  */
 export type LinkingEmailStatus = {
@@ -6974,6 +6979,32 @@ export type LinkingEmailStatus = {
   emailed_to_masked: string
   link_state: LinkingEmailLinkState
   sent_at?: string | null
+}
+
+/**
+ * One linking email ever sent to an address, as the "Look into this" dialog lists it.
+ */
+export type LinkingEmailToAddress = {
+  /**
+   * When the right to mail was claimed.
+   */
+  claimed_at: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
+  course_name: string
+  id: string
+  link_expires_at?: string | null
+  link_used_at?: string | null
+  outcome: LinkingEmailOutcome
+  send_status?: EmailSendStatusReport | null
+}
+
+/**
+ * The address whose linking email history is asked for.
+ */
+export type LinkingEmailsToAddressPayload = {
+  address: string
 }
 
 /**
@@ -16502,6 +16533,23 @@ export type ListAccountLinkingEmailsResponses = {
 
 export type ListAccountLinkingEmailsResponse =
   ListAccountLinkingEmailsResponses[keyof ListAccountLinkingEmailsResponses]
+
+export type ListAccountLinkingEmailsToAddressData = {
+  body: LinkingEmailsToAddressPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address"
+}
+
+export type ListAccountLinkingEmailsToAddressResponses = {
+  /**
+   * The address's linking emails, newest first
+   */
+  200: Array<LinkingEmailToAddress>
+}
+
+export type ListAccountLinkingEmailsToAddressResponse =
+  ListAccountLinkingEmailsToAddressResponses[keyof ListAccountLinkingEmailsToAddressResponses]
 
 export type AdminRequestEnrolmentListFetchData = {
   body: AdminRequestEnrolmentListFetchPayload

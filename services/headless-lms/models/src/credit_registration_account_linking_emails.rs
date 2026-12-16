@@ -1446,3 +1446,96 @@ ORDER BY page.sent_at DESC,
         })
         .collect())
 }
+
+/// What became of one linking email, the most telling fact first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkingEmailOutcome {
+    LinkUsed,
+    /// A later mail took its place, or the person was unlinked before the link was used.
+    Replaced,
+    /// The link expired unused.
+    Expired,
+    /// The link can still be used; also a mail with no link.
+    Usable,
+}
+
+/// One linking email ever sent to an address, as the "Look into this" dialog lists it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+pub struct LinkingEmailToAddress {
+    pub id: Uuid,
+    /// The course's name, or "mooc.fi: " and the target's name.
+    pub course_name: String,
+    /// When the right to mail was claimed.
+    pub claimed_at: DateTime<Utc>,
+    /// `None` while the mail has no delivery yet.
+    pub send_status: Option<EmailSendStatusReport>,
+    pub outcome: LinkingEmailOutcome,
+    pub link_used_at: Option<DateTime<Utc>>,
+    pub link_expires_at: Option<DateTime<Utc>>,
+}
+
+/// Every linking email ever claimed for `address`, newest first, replaced and removed ones included.
+///
+/// Matches `address` trimmed and ignoring case, as the dedup key does, whichever person it was for.
+pub async fn get_all_for_address(
+    conn: &mut PgConnection,
+    address: &str,
+) -> ModelResult<Vec<LinkingEmailToAddress>> {
+    let rows = sqlx::query!(
+        r#"
+SELECT e.id,
+  COALESCE(c.name, 'mooc.fi: ' || target.name) AS "course_name!",
+  e.sent_at AS claimed_at,
+  e.email_delivery_id,
+  (
+    e.replaced_at IS NOT NULL
+    OR e.deleted_at IS NOT NULL
+  ) AS "is_replaced!",
+  (
+    e.student_number_verification_token_id IS NULL
+    OR is_usable_verification_token(t)
+  ) AS "is_usable!",
+  t.used_at AS "link_used_at?",
+  t.expires_at AS "link_expires_at?"
+FROM credit_registration_account_linking_emails e
+  LEFT JOIN courses c ON c.id = e.course_id
+  LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id
+  LEFT JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id
+WHERE LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))
+ORDER BY e.sent_at DESC,
+  e.id
+        "#,
+        address,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let delivery_ids: Vec<Uuid> = rows
+        .iter()
+        .filter_map(|row| row.email_delivery_id)
+        .collect();
+    let mut deliveries = get_send_statuses(conn, &delivery_ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let outcome = if row.link_used_at.is_some() {
+                LinkingEmailOutcome::LinkUsed
+            } else if row.is_replaced {
+                LinkingEmailOutcome::Replaced
+            } else if row.is_usable {
+                LinkingEmailOutcome::Usable
+            } else {
+                LinkingEmailOutcome::Expired
+            };
+            LinkingEmailToAddress {
+                id: row.id,
+                course_name: row.course_name,
+                claimed_at: row.claimed_at,
+                send_status: row.email_delivery_id.and_then(|id| deliveries.remove(&id)),
+                outcome,
+                link_used_at: row.link_used_at,
+                link_expires_at: row.link_expires_at,
+            }
+        })
+        .collect())
+}

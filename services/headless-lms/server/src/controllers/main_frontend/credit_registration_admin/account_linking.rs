@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use headless_lms_models::course_module_suotar_configurations;
 use headless_lms_models::credit_registration_account_linking_emails::{
-    self, LinkingEmailListRow, LinkingEmailListStatus, LinkingMailLinkState, LinkingMailSend,
-    LinkingMailSource, StaleUnclaimedLinkingMails,
+    self, LinkingEmailListRow, LinkingEmailListStatus, LinkingEmailToAddress, LinkingMailLinkState,
+    LinkingMailSend, LinkingMailSource, StaleUnclaimedLinkingMails,
 };
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
@@ -255,6 +255,13 @@ pub struct AccountLinkingEmailRow {
     pub link_used_at: Option<DateTime<Utc>>,
     pub claimed_by_user_id: Option<Uuid>,
     pub claimed_by_email: Option<String>,
+}
+
+/// The address whose linking email history is asked for.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct LinkingEmailsToAddressPayload {
+    #[schema(value_type = String)]
+    pub address: SecretString,
 }
 
 /// Filters and paging for the list of every linking email; see
@@ -2242,6 +2249,38 @@ pub async fn list_account_linking_emails(
     )))
 }
 
+/**
+POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
+linking email ever sent to one address, newest first.
+
+A POST so the address stays out of URLs and access logs.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    post,
+    path = "/account-linking/emails/to-address",
+    operation_id = "listAccountLinkingEmailsToAddress",
+    tag = "credit-registration-admin",
+    request_body = LinkingEmailsToAddressPayload,
+    responses(
+        (status = 200, description = "The address's linking emails, newest first", body = Vec<LinkingEmailToAddress>)
+    )
+)]
+pub async fn list_account_linking_emails_to_address(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    payload: web::Json<LinkingEmailsToAddressPayload>,
+) -> ControllerResult<web::Json<Vec<LinkingEmailToAddress>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+    let emails = credit_registration_account_linking_emails::get_all_for_address(
+        &mut conn,
+        payload.address.expose_secret(),
+    )
+    .await?;
+    token.authorized_ok(web::Json(emails))
+}
+
 /// The admin list row for a mail, with the Sisu name joined and the student's secrets exposed.
 fn to_linking_email_row(row: LinkingEmailListRow) -> AccountLinkingEmailRow {
     let sisu_full_name = [
@@ -2278,6 +2317,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/account-linking/emails",
             web::get().to(list_account_linking_emails),
+        )
+        .route(
+            "/account-linking/emails/to-address",
+            web::post().to(list_account_linking_emails_to_address),
         )
         .route(
             "/account-linking/resend",

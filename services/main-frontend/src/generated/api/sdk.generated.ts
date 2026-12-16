@@ -837,6 +837,8 @@ import type {
   JoinCourseWithJoinCodeResponses,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponses,
+  ListAccountLinkingEmailsToAddressData,
+  ListAccountLinkingEmailsToAddressResponses,
   ListCreditRegistrationAdminActionsData,
   ListCreditRegistrationAdminActionsResponses,
   ListCreditRegistrationIdsForAdminData,
@@ -1399,6 +1401,7 @@ import {
   zGetUserSuspectedCheatersResponse,
   zJoinCourseWithJoinCodeResponse,
   zListAccountLinkingEmailsResponse,
+  zListAccountLinkingEmailsToAddressResponse,
   zListCreditRegistrationAdminActionsResponse,
   zListCreditRegistrationIdsForAdminResponse,
   zListCreditRegistrationPhasesResponse,
@@ -6137,6 +6140,32 @@ export const listAccountLinkingEmails = <ThrowOnError extends boolean = true>(
       ...options,
     },
   )
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address` - Every
+ * linking email ever sent to one address, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailsToAddress = <ThrowOnError extends boolean = true>(
+  options: Options<ListAccountLinkingEmailsToAddressData, ThrowOnError>,
+): RequestResult<ListAccountLinkingEmailsToAddressResponses, unknown, ThrowOnError, "data"> =>
+  (options.client ?? client).post<
+    ListAccountLinkingEmailsToAddressResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zListAccountLinkingEmailsToAddressResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/to-address",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list` - Makes

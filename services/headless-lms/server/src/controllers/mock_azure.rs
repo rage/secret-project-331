@@ -293,7 +293,7 @@ const SCENARIOS: &[Scenario] = &[
     Scenario {
         name: "the follow up questions generation",
         matches: |request| request.wants_json_object_for(QUESTION_FOLLOW_UP_FORMAT),
-        respond: |_, _| blocking_response(&FOLLOW_UP_QUESTION_PAYLOAD),
+        respond: |_, _| blocking_response(FOLLOW_UP_QUESTION_PAYLOAD),
         example: || MockRequest::json_object(QUESTION_FOLLOW_UP_FORMAT),
     },
     Scenario {

@@ -47,7 +47,8 @@ const REQUEST_SPACING: Duration = Duration::from_secs(1);
 /// of hundreds of codes never looks like a hung phase.
 const ITERATION_BUDGET: Duration = Duration::from_secs(5 * 60);
 /// More requests than this for one code means something is odd about it; it is left unchecked.
-const CALLS_PER_CODE: usize = 12;
+/// Each of our assessment items takes two, so about ten fit beside the group, batches and products.
+const CALLS_PER_CODE: usize = 24;
 /// This many failed codes in a row look like Sisu being down rather than the codes being odd.
 const MAX_CONSECUTIVE_FAILURES: usize = 5;
 /// How long after a 429 or 503 without `Retry-After` the phase waits.
@@ -535,7 +536,7 @@ impl Walk<'_, '_> {
             .flat_map(|method| &method.assessment_item_ids)
             .map(AssessmentItemId::as_str)
             .collect();
-        let mut other_course_unit_ids: HashSet<String> = HashSet::new();
+        let mut other_course_unit_ids: BTreeSet<String> = BTreeSet::new();
         for item in &our_items {
             self.next_call().await?;
             let holders = self
@@ -552,12 +553,16 @@ impl Walk<'_, '_> {
                 .store(SisuDocumentKind::CourseUnit, &outside_group)
                 .await?;
             if group_items.contains(item.as_str()) {
-                other_course_unit_ids.extend(ids.iter().cloned());
+                other_course_unit_ids.extend(ids);
+            } else {
+                course_unit_ids.extend(ids);
             }
-            course_unit_ids.extend(ids);
         }
         course_unit_ids.sort();
         course_unit_ids.dedup();
+        // Kept out of `course_unit_ids`, which readers take as this code's own versions.
+        other_course_unit_ids.retain(|id| course_unit_ids.binary_search(id).is_err());
+        let other_course_unit_ids: Vec<String> = other_course_unit_ids.into_iter().collect();
 
         // Products of the live versions and of ours.
         let mut product_versions: BTreeSet<String> = BTreeSet::new();
@@ -566,9 +571,6 @@ impl Walk<'_, '_> {
                 .stored(SisuDocumentKind::CourseUnit, &course_unit_ids)
                 .await?
             {
-                if other_course_unit_ids.contains(&version.sisu_id) {
-                    continue;
-                }
                 let Some(unit) = version.document.as_ref().and_then(readable::<CourseUnit>) else {
                     continue;
                 };
@@ -609,6 +611,10 @@ impl Walk<'_, '_> {
         let mut documents = self
             .stored(SisuDocumentKind::CourseUnit, &course_unit_ids)
             .await?;
+        documents.extend(
+            self.stored(SisuDocumentKind::CourseUnit, &other_course_unit_ids)
+                .await?,
+        );
         for version in &mut documents {
             // A product list from an earlier check may be stale.
             if !product_versions.contains(&version.sisu_id) {

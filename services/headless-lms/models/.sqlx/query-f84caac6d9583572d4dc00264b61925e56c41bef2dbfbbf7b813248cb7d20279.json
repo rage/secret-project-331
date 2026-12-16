@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT conf.course_module_id AS \"id!\",\n  UPPER(TRIM(cm.uh_course_code)) AS \"course_code!\"\nFROM course_module_suotar_configurations conf\n  JOIN course_modules cm ON cm.id = conf.course_module_id\n  AND cm.deleted_at IS NULL\nWHERE conf.course_module_id = ANY($1)\n  AND conf.deleted_at IS NULL\n  AND conf.completes_as_partial_attainment\n  AND cm.uh_course_code IS NOT NULL\nUNION\nSELECT code.id AS \"id!\",\n  UPPER(TRIM(code.uh_course_code)) AS \"course_code!\"\nFROM external_credit_target_codes code\nWHERE code.id = ANY($1)\n  AND code.deleted_at IS NULL\n  AND code.completes_as_partial_attainment\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "course_code!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "f84caac6d9583572d4dc00264b61925e56c41bef2dbfbbf7b813248cb7d20279"
+}

@@ -77,6 +77,9 @@ pub struct AdminCreditRegistration {
     pub credits: Option<f32>,
     pub submitted_attainment_id: Option<String>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub submit_retry_count: i32,
     pub verify_attempt_count: i32,
     pub attempt_number: i32,
@@ -293,6 +296,11 @@ SELECT cr.id,
   cr.credits,
   cr.submitted_attainment_id,
   cr.sisu_attainment_id,
+  COALESCE(
+    cr.state = 'registered'
+    AND cr.sisu_attainment_type <> 'CourseUnitAttainment',
+    FALSE
+  ) AS "is_partial_attainment!",
   cr.submit_retry_count,
   cr.verify_attempt_count,
   cr.attempt_number,

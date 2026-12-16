@@ -56,6 +56,8 @@ pub enum CreditRegistrationAdminAction {
     CancelHandledAnotherWay,
     /// Sent the instructions for removing a student number from an older account.
     SendOldAccountInstructions,
+    /// Turned on or off that a module's registrations end as an assessment item attainment.
+    SetCourseModulePartialAttainment,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]

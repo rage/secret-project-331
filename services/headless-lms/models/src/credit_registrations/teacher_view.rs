@@ -165,6 +165,9 @@ pub struct TeacherCreditRegistration {
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
     pub attempt_number: i32,
@@ -267,6 +270,11 @@ SELECT cr.id,
   cr.next_attempt_at,
   cr.registered_at,
   cr.sisu_attainment_id,
+  COALESCE(
+    cr.state = 'registered'
+    AND cr.sisu_attainment_type <> 'CourseUnitAttainment',
+    FALSE
+  ) AS "is_partial_attainment!",
   cr.grade_id,
   cr.credits,
   cr.attempt_number,

@@ -37,6 +37,7 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
   next_attempt_at: "2026-09-08T08:40:00Z",
   registered_at: null,
   sisu_attainment_id: null,
+  is_partial_attainment: false,
   student_number: null,
   grade_id: null,
   grade_scale_id: null,
@@ -189,4 +190,34 @@ describe.each(SUBJECTS)("the stepper for %s, which earns one course", (_kind, su
       "p:credit-registration-you-told-us-you-enrolled-sisu",
     ])
   })
+
+  test.each([
+    ["university_of_helsinki", "credit-registration-explanation-registered-as-partial-attainment"],
+    [
+      "open_university",
+      "credit-registration-registered-as-partial-attainment-see-it-in-oma-opintopolku",
+    ],
+  ] as const)(
+    "says a partial completion is one part of a course unit on %s",
+    (enrolmentRoute, key) => {
+      const elements = pageElements(
+        subject,
+        route({ route: enrolmentRoute, enrolment_confirmed_at: CONFIRMED_AT }),
+        {
+          verifiedNumber: STUDENT_NUMBER,
+          registration: registration({
+            student_facing_status: "registered",
+            student_number: STUDENT_NUMBER.student_number,
+            registered_at: "2026-09-10T00:00:00Z",
+            status_is_moving: false,
+            is_partial_attainment: true,
+          }),
+        },
+      )
+      expect(elements.slice(0, 2)).toStrictEqual([
+        "h2:credit-registration-registered-heading",
+        expect.stringMatching(new RegExp(`^p:${key}`)),
+      ])
+    },
+  )
 })

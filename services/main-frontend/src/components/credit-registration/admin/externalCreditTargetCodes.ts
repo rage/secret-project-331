@@ -24,6 +24,7 @@ export interface CodeFields {
   prerequisite_code_id: string
   equivalent_course_codes: string[]
   equivalent_draft: string
+  completes_as_partial_attainment: boolean
 }
 
 export const emptyCodeFields = (): CodeFields => ({
@@ -37,6 +38,7 @@ export const emptyCodeFields = (): CodeFields => ({
   prerequisite_code_id: NO_PREREQUISITE,
   equivalent_course_codes: [],
   equivalent_draft: "",
+  completes_as_partial_attainment: false,
 })
 
 export const codeFieldsFrom = (code: ExternalCreditTargetCode): CodeFields => ({
@@ -50,6 +52,7 @@ export const codeFieldsFrom = (code: ExternalCreditTargetCode): CodeFields => ({
   prerequisite_code_id: code.prerequisite_code_id ?? NO_PREREQUISITE,
   equivalent_course_codes: code.equivalent_course_codes,
   equivalent_draft: "",
+  completes_as_partial_attainment: code.completes_as_partial_attainment,
 })
 
 /** `row`'s equivalent codes with its unsaved draft added, unless it is blank or already listed. */
@@ -73,6 +76,7 @@ const toPayload = (row: CodeFields): AdminExternalCreditTargetCodePayload => {
     equivalent_course_codes: withDraftEquivalent(row),
     prerequisite_code_id:
       row.prerequisite_code_id === NO_PREREQUISITE ? null : row.prerequisite_code_id,
+    completes_as_partial_attainment: row.completes_as_partial_attainment,
   }
 }
 

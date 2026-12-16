@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cr.id,\n  cr.course_id,\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  c.slug AS \"course_slug?\",\n  cr.course_module_id,\n  subj.unit_name AS \"course_module_name?\",\n  subj.uh_course_code,\n  subj.ects_credits,\n  cr.course_module_completion_id,\n  cr.external_completion_id,\n  cr.external_credit_target_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\",\n  cr.subject_id,\n  cr.created_at,\n  subj.completion_date AS \"completion_date!\",\n  cr.state,\n  cr.error_code AS \"error_code?\",\n  cr.next_attempt_at,\n  cr.registered_at,\n  cr.sisu_attainment_id,\n  cr.student_number,\n  cr.credits,\n  cr.grade_id,\n  cr.grade_scale_id,\n  cr.attempt_number,\n  cr.superseded_by_id,\n  cr.superseded_at,\n  cr.enrolment_checked_at,\n  cr.enrolment_check_requested_at,\n  cr.no_usable_enrolment_since,\n  cr.enrolment_check_anchor_at,\n  cr.enrolment_check_source,\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  COALESCE(\n    cr.selected_enrolment_realisation_name->>'fi',\n    cr.selected_enrolment_realisation_name->>'en',\n    cr.selected_enrolment_realisation_name->>'sv'\n  ) AS \"enrolment_realisation_name?\",\n  cr.submitted_at,\n  cr.submitted_attainment_id IS NOT NULL AS \"has_submitted_attainment!\",\n  cr.partially_registered_at,\n  subj.enrolment_link AS \"enrolment_link?\",\n  p.completion_eligible AS \"completion_eligible!\",\n  p.has_verified_student_number AS \"has_verified_student_number!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  p.prerequisite_met AS \"prerequisite_met!\"\nFROM credit_registrations cr\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN course_modules cm ON cm.id = cr.course_module_id\n  LEFT JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN external_completions ec ON ec.id = cr.external_completion_id\n  -- Joined plainly, the view's relations push this past from_collapse_limit and Postgres computes\n  -- it for every registration; OFFSET 0 keeps it a per-row lookup by id.\n  CROSS JOIN LATERAL (\n    SELECT *\n    FROM credit_registration_preconditions p0\n    WHERE p0.credit_registration_id = cr.id\n    OFFSET 0\n  ) p\nWHERE cr.user_id = $1\n  AND cr.deleted_at IS NULL\n  AND c.deleted_at IS NULL\n  AND cm.deleted_at IS NULL\n  AND cmc.deleted_at IS NULL\n  AND t.deleted_at IS NULL\n  AND ec.deleted_at IS NULL\n  AND ($2::uuid IS NULL OR cr.course_module_id = $2)\n  AND ($3::uuid IS NULL OR cr.course_id = $3)\n  AND ($5::uuid IS NULL OR cr.external_completion_id = $5)\n  AND ($6::uuid IS NULL OR t.moocfi_course_id = $6)\n  AND (\n    NOT $4::boolean\n    OR (\n      cr.state = 'no_usable_enrolment'\n      AND cr.enrolment_banner_dismissed_at IS NULL\n    )\n  )\nORDER BY subj.completion_date DESC,\n  cr.attempt_number DESC\n        ",
+  "query": "\nSELECT cr.id,\n  cr.course_id,\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  c.slug AS \"course_slug?\",\n  cr.course_module_id,\n  subj.unit_name AS \"course_module_name?\",\n  subj.uh_course_code,\n  subj.ects_credits,\n  cr.course_module_completion_id,\n  cr.external_completion_id,\n  cr.external_credit_target_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\",\n  cr.subject_id,\n  cr.created_at,\n  subj.completion_date AS \"completion_date!\",\n  cr.state,\n  cr.error_code AS \"error_code?\",\n  cr.next_attempt_at,\n  cr.registered_at,\n  cr.sisu_attainment_id,\n  COALESCE(\n    cr.state = 'registered'\n    AND cr.sisu_attainment_type <> 'CourseUnitAttainment',\n    FALSE\n  ) AS \"is_partial_attainment!\",\n  cr.student_number,\n  cr.credits,\n  cr.grade_id,\n  cr.grade_scale_id,\n  cr.attempt_number,\n  cr.superseded_by_id,\n  cr.superseded_at,\n  cr.enrolment_checked_at,\n  cr.enrolment_check_requested_at,\n  cr.no_usable_enrolment_since,\n  cr.enrolment_check_anchor_at,\n  cr.enrolment_check_source,\n  cr.selected_enrolment_id IS NOT NULL AS \"enrolment_resolved!\",\n  COALESCE(\n    cr.selected_enrolment_realisation_name->>'fi',\n    cr.selected_enrolment_realisation_name->>'en',\n    cr.selected_enrolment_realisation_name->>'sv'\n  ) AS \"enrolment_realisation_name?\",\n  cr.submitted_at,\n  cr.submitted_attainment_id IS NOT NULL AS \"has_submitted_attainment!\",\n  cr.partially_registered_at,\n  subj.enrolment_link AS \"enrolment_link?\",\n  p.completion_eligible AS \"completion_eligible!\",\n  p.has_verified_student_number AS \"has_verified_student_number!\",\n  p.course_code_allowed AS \"course_code_allowed!\",\n  p.prerequisite_met AS \"prerequisite_met!\"\nFROM credit_registrations cr\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN course_modules cm ON cm.id = cr.course_module_id\n  LEFT JOIN course_module_completions cmc ON cmc.id = cr.course_module_completion_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN external_completions ec ON ec.id = cr.external_completion_id\n  -- Joined plainly, the view's relations push this past from_collapse_limit and Postgres computes\n  -- it for every registration; OFFSET 0 keeps it a per-row lookup by id.\n  CROSS JOIN LATERAL (\n    SELECT *\n    FROM credit_registration_preconditions p0\n    WHERE p0.credit_registration_id = cr.id\n    OFFSET 0\n  ) p\nWHERE cr.user_id = $1\n  AND cr.deleted_at IS NULL\n  AND c.deleted_at IS NULL\n  AND cm.deleted_at IS NULL\n  AND cmc.deleted_at IS NULL\n  AND t.deleted_at IS NULL\n  AND ec.deleted_at IS NULL\n  AND ($2::uuid IS NULL OR cr.course_module_id = $2)\n  AND ($3::uuid IS NULL OR cr.course_id = $3)\n  AND ($5::uuid IS NULL OR cr.external_completion_id = $5)\n  AND ($6::uuid IS NULL OR t.moocfi_course_id = $6)\n  AND (\n    NOT $4::boolean\n    OR (\n      cr.state = 'no_usable_enrolment'\n      AND cr.enrolment_banner_dismissed_at IS NULL\n    )\n  )\nORDER BY subj.completion_date DESC,\n  cr.attempt_number DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -276,6 +276,12 @@
       },
       {
         "ordinal": 20,
+        "name": "is_partial_attainment!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 21,
         "name": "student_number",
         "type_info": "Varchar",
         "origin": {
@@ -286,7 +292,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "credits",
         "type_info": "Float4",
         "origin": {
@@ -297,7 +303,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "grade_id",
         "type_info": "Varchar",
         "origin": {
@@ -308,7 +314,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "grade_scale_id",
         "type_info": "Varchar",
         "origin": {
@@ -319,7 +325,7 @@
         }
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "attempt_number",
         "type_info": "Int4",
         "origin": {
@@ -330,7 +336,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "superseded_by_id",
         "type_info": "Uuid",
         "origin": {
@@ -341,7 +347,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "superseded_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -352,7 +358,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "enrolment_checked_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -363,7 +369,7 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "enrolment_check_requested_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -374,7 +380,7 @@
         }
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "no_usable_enrolment_since",
         "type_info": "Timestamptz",
         "origin": {
@@ -385,7 +391,7 @@
         }
       },
       {
-        "ordinal": 30,
+        "ordinal": 31,
         "name": "enrolment_check_anchor_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -396,7 +402,7 @@
         }
       },
       {
-        "ordinal": 31,
+        "ordinal": 32,
         "name": "enrolment_check_source",
         "type_info": {
           "Custom": {
@@ -421,19 +427,19 @@
         }
       },
       {
-        "ordinal": 32,
+        "ordinal": 33,
         "name": "enrolment_resolved!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 33,
+        "ordinal": 34,
         "name": "enrolment_realisation_name?",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 34,
+        "ordinal": 35,
         "name": "submitted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -444,13 +450,13 @@
         }
       },
       {
-        "ordinal": 35,
+        "ordinal": 36,
         "name": "has_submitted_attainment!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 36,
+        "ordinal": 37,
         "name": "partially_registered_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -461,7 +467,7 @@
         }
       },
       {
-        "ordinal": 37,
+        "ordinal": 38,
         "name": "enrolment_link?",
         "type_info": "Text",
         "origin": {
@@ -472,7 +478,7 @@
         }
       },
       {
-        "ordinal": 38,
+        "ordinal": 39,
         "name": "completion_eligible!",
         "type_info": "Bool",
         "origin": {
@@ -483,7 +489,7 @@
         }
       },
       {
-        "ordinal": 39,
+        "ordinal": 40,
         "name": "has_verified_student_number!",
         "type_info": "Bool",
         "origin": {
@@ -494,7 +500,7 @@
         }
       },
       {
-        "ordinal": 40,
+        "ordinal": 41,
         "name": "course_code_allowed!",
         "type_info": "Bool",
         "origin": {
@@ -505,7 +511,7 @@
         }
       },
       {
-        "ordinal": 41,
+        "ordinal": 42,
         "name": "prerequisite_met!",
         "type_info": "Bool",
         "origin": {
@@ -547,6 +553,7 @@
       false,
       true,
       true,
+      null,
       true,
       true,
       true,
@@ -571,5 +578,5 @@
       true
     ]
   },
-  "hash": "8f969757f3d4ebe4cb632d08feda666167160ae33473f249a8d65d576b25bd90"
+  "hash": "0fd482ffa0e5bfd90248c49b777c9781d5230fe5e69765012a8086647d1602fd"
 }

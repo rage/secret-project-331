@@ -5,8 +5,9 @@ use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registration_account_linking_emails;
 use headless_lms_models::credit_registration_admin_actions::{
     CreditRegistrationAdminAction, CreditRegistrationAdminActionFilters,
-    CreditRegistrationAdminActionRecord, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
-    NewCreditRegistrationAdminAction, RegistrationAuditRow,
+    CreditRegistrationAdminActionRecord, CreditRegistrationAdminActionTarget,
+    CreditRegistrationNote, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
+    RegistrationAuditRow,
 };
 use headless_lms_models::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute;
 use headless_lms_models::credit_registration_events::{
@@ -19,9 +20,10 @@ use headless_lms_models::credit_registration_verdicts::{
 };
 use headless_lms_models::credit_registrations::{
     self, AdminCreditRegistration, AdminCreditRegistrationFilters, AdminCreditRegistrationSort,
-    AttentionReason, AttentionSection, AttentionSectionSelector, AttentionStanding,
-    BlockingProblem, BlockingProblemKind, CreditRegistrationErrorCode, CreditRegistrationState,
-    HandActionAvailability, ResubmissionRefusal, ResubmissionStrictness, Transition,
+    AttentionReason, AttentionRegistration, AttentionSection, AttentionSectionSelector,
+    AttentionStanding, BlockingProblem, BlockingProblemKind, BlockingProblems,
+    CreditRegistrationErrorCode, CreditRegistrationState, HandActionAvailability,
+    ResubmissionRefusal, ResubmissionStrictness, Transition,
 };
 use headless_lms_models::email_deliveries::EmailSendStatusReport;
 use headless_lms_models::library::credit_registration::CreditRegistrationPendingReason;
@@ -160,7 +162,8 @@ pub struct AdminCreditRegistrationRow {
     pub credits: Option<f32>,
     pub submitted_attainment_id: Option<String>,
     pub sisu_attainment_id: Option<String>,
-    /// Registered as an assessment item attainment, because the course's Sisu setup ends there.
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
     pub is_partial_attainment: bool,
     pub submit_retry_count: i32,
     pub verify_attempt_count: i32,
@@ -712,7 +715,7 @@ pub async fn list_credit_registrations_for_admin(
         Some(queue) => queue,
         None => {
             let page_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids), false).await?
+            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids), false, None).await?
         }
     };
     let marks = HandCheckMarks::load(&mut conn, &rows).await?;
@@ -841,7 +844,8 @@ pub async fn get_credit_registrations_for_admin_by_ids(
     )
     .await?;
     let row_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-    let attention = AttentionLookup::load(&mut conn, &app_conf, Some(&row_ids), false).await?;
+    let attention =
+        AttentionLookup::load(&mut conn, &app_conf, Some(&row_ids), false, None).await?;
     let marks = HandCheckMarks::load(&mut conn, &rows).await?;
     let data = rows
         .into_iter()
@@ -889,8 +893,14 @@ impl ListSelection {
         let whole_queue =
             if is_selected_by_attention || sort == AdminCreditRegistrationSort::LastActivity {
                 Some(
-                    AttentionLookup::load(conn, app_conf, None, query.attention_reacted.is_some())
-                        .await?,
+                    AttentionLookup::load(
+                        conn,
+                        app_conf,
+                        None,
+                        query.attention_reacted.is_some(),
+                        None,
+                    )
+                    .await?,
                 )
             } else {
                 None
@@ -1028,8 +1038,8 @@ pub async fn get_credit_registration_for_admin(
     )
     .await?;
     let attempt_ids: Vec<Uuid> = attempts.iter().map(|attempt| attempt.id).collect();
-    let attention_lookup =
-        AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids), false).await?;
+    let mut attention_lookup =
+        AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids), false, Some(id)).await?;
     let newest_attempt_id = attempts.first().map_or(id, |attempt| attempt.id);
     let marks = HandCheckMarks::load(&mut conn, &attempts).await?;
     let attempts: Vec<AdminCreditRegistrationRow> = attempts
@@ -1246,7 +1256,10 @@ pub async fn get_credit_registration_for_admin(
             dismissal_reason: row.dismissal_reason.clone(),
         });
 
-    let attention_item = load_attention_item(&mut conn, &app_conf, id).await?;
+    let notes =
+        models::credit_registration_admin_actions::get_notes_by_registrations(&mut conn, &[id])
+            .await?;
+    let attention_item = attention_lookup.take_item(manual_linking_email_sends.clone(), notes);
 
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
@@ -1854,42 +1867,21 @@ pub(super) async fn one_admin_row(
 }
 
 /// The Needs attention queue as one request saw it, for marking rows of the ledger.
-/// The queue's view of one registration, standing and all, or `None` if it is not a candidate.
-async fn load_attention_item(
-    conn: &mut PgConnection,
-    app_conf: &ApplicationConfiguration,
-    id: Uuid,
-) -> Result<Option<CreditRegistrationAttentionItem>, ControllerError> {
-    let rules = attention_rules(conn, app_conf).await?;
-    let Some(row) = credit_registrations::get_attention_items(conn, &rules, Some(&[id]))
-        .await?
-        .into_iter()
-        .next()
-    else {
-        return Ok(None);
-    };
-    let sisu_facts = SisuRowFacts::load(conn, std::slice::from_ref(&row)).await?;
-    let sends = manual_linking_email_sends_by_registration(conn, &[row.course_or_target_id])
-        .await?
-        .remove(&id)
-        .unwrap_or_default();
-    let notes =
-        models::credit_registration_admin_actions::get_notes_by_registrations(conn, &[id]).await?;
-    Ok(Some(to_attention_item(
-        row,
-        &rules.blocking,
-        &sisu_facts,
-        sends,
-        notes,
-    )))
-}
-
 struct AttentionLookup {
     /// Queue order, which `ids` preserves.
     rows: Vec<AttentionLookupRow>,
     index_by_id: HashMap<Uuid, usize>,
     /// Empty unless loaded with reactions.
     reacted_ids: HashSet<Uuid>,
+    /// The row asked for with `keep_id`, if the queue holds it.
+    kept: Option<KeptAttentionRow>,
+}
+
+/// What [`to_attention_item`] needs for one row, kept from the lookup's own load.
+struct KeptAttentionRow {
+    row: AttentionRegistration,
+    blocking: BlockingProblems,
+    sisu_facts: SisuRowFacts,
 }
 
 struct AttentionLookupRow {
@@ -1911,15 +1903,18 @@ struct AttentionLookupRow {
 
 impl AttentionLookup {
     /// `only_ids` narrows the lookup to those rows; `None` loads the whole queue.
-    /// `with_reactions` also loads which rows someone has reacted to.
+    /// `with_reactions` also loads which rows someone has reacted to. `keep_id` keeps that row for
+    /// [`Self::take_item`].
     async fn load(
         conn: &mut PgConnection,
         app_conf: &ApplicationConfiguration,
         only_ids: Option<&[Uuid]>,
         with_reactions: bool,
+        keep_id: Option<Uuid>,
     ) -> Result<Self, ControllerError> {
         let rules = attention_rules(conn, app_conf).await?;
         let rows = credit_registrations::get_attention_items(conn, &rules, only_ids).await?;
+        let kept_row = keep_id.and_then(|id| rows.iter().find(|row| row.id == id).cloned());
         let reacted_ids = if with_reactions {
             credit_registrations::get_reacted_ids(conn, &rows).await?
         } else {
@@ -1959,7 +1954,35 @@ impl AttentionLookup {
             rows,
             index_by_id,
             reacted_ids,
+            kept: kept_row.map(|row| KeptAttentionRow {
+                row,
+                blocking: rules.blocking,
+                sisu_facts,
+            }),
         })
+    }
+
+    /// The queue's view of the kept row, standing and all, or `None` if it is not a candidate. Its
+    /// `hand_actions` are the single-row ones, which may resubmit a `submission_uncertain` row.
+    fn take_item(
+        &mut self,
+        manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
+        notes: Vec<CreditRegistrationNote>,
+    ) -> Option<CreditRegistrationAttentionItem> {
+        let kept = self.kept.take()?;
+        let hand_actions = kept
+            .row
+            .resubmission_facts()
+            .hand_actions(ResubmissionStrictness::Any);
+        let mut item = to_attention_item(
+            kept.row,
+            &kept.blocking,
+            &kept.sisu_facts,
+            manual_linking_email_sends,
+            notes,
+        );
+        item.hand_actions = hand_actions;
+        Some(item)
     }
 
     fn ids(&self, keep: impl Fn(&AttentionLookupRow) -> bool) -> Vec<Uuid> {

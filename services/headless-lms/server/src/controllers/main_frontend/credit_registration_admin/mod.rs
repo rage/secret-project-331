@@ -70,6 +70,7 @@ use secrecy::ExposeSecret;
     courses::get_credit_registration_stats_by_course,
     courses::admin_pause_course_module_credit_registration,
     courses::admin_resume_course_module_credit_registration,
+    courses::admin_set_course_module_partial_attainment,
     courses::admin_create_external_credit_target,
     courses::admin_update_external_credit_target,
     courses::admin_delete_external_credit_target,

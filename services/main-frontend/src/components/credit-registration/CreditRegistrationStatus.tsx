@@ -6,8 +6,8 @@ import { useTranslation } from "react-i18next"
 
 import { CREDIT_REGISTRATION_NS, QUIET_REFRESH } from "@/components/credit-registration/constants"
 import {
+  myRegistrationStatusLabel,
   registrationGradeLabel,
-  registrationStatusLabel,
 } from "@/components/credit-registration/creditRegistrationCopy"
 import type {
   CertificateOffer,
@@ -255,7 +255,7 @@ const EarlierAttempts: React.FC<{ attempts: MyCreditRegistration[] }> = ({ attem
               ? t("credit-registration-earlier-attempt-summary", summary)
               : t("credit-registration-earlier-attempt-summary-with-status", {
                   ...summary,
-                  status: registrationStatusLabel(t, attempt.student_facing_status),
+                  status: myRegistrationStatusLabel(t, attempt),
                 })}
           </p>
         )

@@ -341,21 +341,30 @@ const CourseStatus: React.FC<{
       if (!registration?.registered_at) {
         return <p>{t("credit-registration-course-already-in-sisu")}</p>
       }
+      const partialNote = registration.is_partial_attainment ? (
+        <p>{t("credit-registration-status-registered-as-partial-attainment")}</p>
+      ) : null
       if (isAllRegistered) {
         return (
-          <RegistrationFacts registration={registration} moduleEctsCredits={course.ectsCredits} />
+          <>
+            {partialNote}
+            <RegistrationFacts registration={registration} moduleEctsCredits={course.ectsCredits} />
+          </>
         )
       }
       return (
-        <p>
-          <Trans
-            t={t}
-            i18nKey="credit-registration-course-registered-on"
-            components={{
-              date: <RelativeTime at={registration.registered_at} absoluteTime={TIME_DATE} />,
-            }}
-          />
-        </p>
+        <>
+          {partialNote}
+          <p>
+            <Trans
+              t={t}
+              i18nKey="credit-registration-course-registered-on"
+              components={{
+                date: <RelativeTime at={registration.registered_at} absoluteTime={TIME_DATE} />,
+              }}
+            />
+          </p>
+        </>
       )
     }
     case "registering":

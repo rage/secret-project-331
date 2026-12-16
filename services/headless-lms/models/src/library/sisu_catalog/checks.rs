@@ -461,7 +461,7 @@ impl CatalogSnapshot {
     fn group_versions(&self) -> impl Iterator<Item = &CourseUnit> {
         self.course_units
             .iter()
-            .filter(|unit| unit.group_id.is_some() && unit.group_id == self.group_id)
+            .filter(|unit| unit.is_in_group(self.group_id.as_ref()))
     }
 
     /// The version a student finds today: the latest-starting one valid today, else the one that
@@ -677,7 +677,7 @@ fn check_methods(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec
                         "studyType": format!("{:?}", method.study_type),
                         "otherAssessmentItems": other_items.iter().map(|id| json!({
                             "assessmentItemId": id.as_str(),
-                            "credits": snapshot.item(id).and_then(|item| item.credits.as_ref()).map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                            "credits": snapshot.item(id).and_then(|item| item.credits.as_ref()),
                         })).collect::<Vec<_>>(),
                     }),
                 });
@@ -821,7 +821,7 @@ fn check_items(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<F
                                 .filter(|other| *other != item_id)
                                 .map(AssessmentItemId::as_str)
                                 .collect::<Vec<_>>(),
-                            "courseUnitCredits": unit.credits.as_ref().map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                            "courseUnitCredits": unit.credits,
                         })
                     })
             })
@@ -832,7 +832,7 @@ fn check_items(snapshot: &CatalogSnapshot, ours: &Ours<'_>, findings: &mut Vec<F
                 subject_id: subject_id.clone(),
                 evidence: json!({
                     "assessmentItemId": item_id.as_str(),
-                    "assessmentItemCredits": item.credits.as_ref().map(|credits| json!({ "min": credits.min, "max": credits.max })),
+                    "assessmentItemCredits": item.credits,
                     "courseUnits": users,
                 }),
             });

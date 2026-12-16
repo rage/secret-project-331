@@ -422,22 +422,22 @@ export const useInvalidateCourseStats = () => {
     queryClient.invalidateQueries({ queryKey: getCreditRegistrationStatsByCourseQueryKey() })
 }
 
-/** `_id` of the registration details query in the generated query keys. */
-const REGISTRATION_DETAILS_QUERY_ID = "getCreditRegistrationForAdmin"
-
 /** Both the unlink and manual-link mutations recompute linking preconditions, so they invalidate the same surfaces. */
 export const useInvalidateAfterLinkingChange = () => {
   const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
+  return () => {
+    const detailsQueryId = getCreditRegistrationForAdminQueryKey({
+      path: { credit_registration_id: "" },
+    })[0]._id
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: listVerifiedStudentNumbersForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getAccountLinkingStatsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
       // A linking change concerns a person, not one registration, so any open detail page refreshes.
       queryClient.invalidateQueries({
-        predicate: ({ queryKey }) =>
-          isRecord(queryKey[0]) && queryKey[0]._id === REGISTRATION_DETAILS_QUERY_ID,
+        predicate: ({ queryKey }) => isRecord(queryKey[0]) && queryKey[0]._id === detailsQueryId,
       }),
     ])
+  }
 }

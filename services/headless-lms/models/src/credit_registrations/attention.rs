@@ -563,7 +563,28 @@ FROM credit_registrations cr
       cr.state = 'submission_uncertain' AS outcome_uncertain,
       COALESCE(
         cr.state = 'partially_registered'
-        AND cr.partially_registered_at <= now() - ($4::bigint * INTERVAL '1 second'),
+        AND cr.partially_registered_at <= now() - ($4::bigint * INTERVAL '1 second')
+        -- A setup that ends in a partial attainment has verify settle the row on its next poll;
+        -- one it cannot settle still shows up when verification gives up. Matches verify's own
+        -- condition in `get_credit_units_completing_as_partial_attainment`.
+        AND NOT EXISTS (
+          SELECT 1
+          FROM course_module_suotar_configurations conf
+            JOIN course_modules cm ON cm.id = conf.course_module_id
+            AND cm.deleted_at IS NULL
+          WHERE conf.course_module_id = cr.credit_unit_id
+            AND conf.deleted_at IS NULL
+            AND conf.completes_as_partial_attainment
+            AND UPPER(TRIM(cm.uh_course_code)) = UPPER(TRIM(cr.uh_course_code))
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM external_credit_target_codes code
+          WHERE code.id = cr.credit_unit_id
+            AND code.deleted_at IS NULL
+            AND code.completes_as_partial_attainment
+            AND UPPER(TRIM(code.uh_course_code)) = UPPER(TRIM(cr.uh_course_code))
+        ),
         FALSE
       ) AS partly_registered_overdue,
       COALESCE(

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nUPDATE external_credit_target_codes\nSET uh_course_code = $2,\n  minimum_tier = $3,\n  ects_credits = $4,\n  grading = $5,\n  enrolment_link = $6,\n  prerequisite_code_id = $7,\n  equivalent_course_codes = $8,\n  name = $9\nWHERE id = $1\n  AND deleted_at IS NULL\nRETURNING id\n        ",
+  "query": "\nUPDATE external_credit_target_codes\nSET uh_course_code = $2,\n  minimum_tier = $3,\n  ects_credits = $4,\n  grading = $5,\n  enrolment_link = $6,\n  prerequisite_code_id = $7,\n  equivalent_course_codes = $8,\n  name = $9,\n  completes_as_partial_attainment = $10\nWHERE id = $1\n  AND deleted_at IS NULL\nRETURNING id\n        ",
   "describe": {
     "columns": [
       {
@@ -35,12 +35,13 @@
         "Text",
         "Uuid",
         "TextArray",
-        "Varchar"
+        "Varchar",
+        "Bool"
       ]
     },
     "nullable": [
       false
     ]
   },
-  "hash": "8f1871e37fd5c6fef8fc91176415e6051e1ee9ccab7c36e0c7e9bf94a95d22fd"
+  "hash": "e17c3e87b7d45c01a5f7026c08391056458b302bd3ebf859d8523180f5b20309"
 }

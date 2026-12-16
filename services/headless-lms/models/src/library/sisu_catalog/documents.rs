@@ -4,7 +4,7 @@
 
 use chrono::{NaiveDate, NaiveDateTime};
 use headless_lms_utils::services::sisu;
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 use crate::library::credit_registration::study_registry::{CreditRange, DatePeriod};
@@ -137,7 +137,7 @@ impl KoriDateTimePeriod {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, Serialize)]
 pub struct KoriCredits {
     pub min: Option<f64>,
     pub max: Option<f64>,
@@ -255,6 +255,11 @@ pub struct CourseUnit {
 impl CourseUnit {
     pub fn is_valid_on(&self, date: NaiveDate) -> bool {
         self.validity_period.period().contains(date)
+    }
+
+    /// `None` matches no group.
+    pub fn is_in_group(&self, group_id: Option<&CourseUnitGroupId>) -> bool {
+        group_id.is_some() && self.group_id.as_ref() == group_id
     }
 
     pub fn contains(&self, assessment_item_id: &AssessmentItemId) -> bool {

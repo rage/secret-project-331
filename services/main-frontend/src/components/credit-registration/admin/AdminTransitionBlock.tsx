@@ -20,7 +20,6 @@ import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
   APPLIED,
-  BUTTON_DANGER,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   BUTTON_TERTIARY,
@@ -53,11 +52,6 @@ import {
 
 interface Props {
   registration: AdminCreditRegistrationRow
-  /**
-   * Buttons in one row with housekeeping ones set apart on the right, for a box that already says
-   * what is wrong.
-   */
-  isCompact?: boolean
 }
 
 interface Fields {
@@ -104,20 +98,6 @@ const actionRowCss = css`
 const housekeepingStartCss = css`
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-clear-300);
-`
-
-const compactCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-`
-
-/** Pushed to the far end: neither dismissing nor cancelling moves the registration forward. */
-const compactHousekeepingCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-left: auto;
 `
 
 const explanationCss = css`
@@ -266,26 +246,19 @@ const ActionRow: React.FC<{
   control: React.ReactNode
   explanation: React.ReactNode
   className?: string | undefined
-}> = ({ control, explanation, className }) => {
-  const isCompact = React.useContext(CompactContext)
-  return isCompact ? (
-    control
-  ) : (
-    <li className={cx(actionRowCss, className)}>
-      <div>{control}</div>
-      <div className={explanationCss}>{explanation}</div>
-    </li>
-  )
-}
-
-const CompactContext = React.createContext(false)
+}> = ({ control, explanation, className }) => (
+  <li className={cx(actionRowCss, className)}>
+    <div>{control}</div>
+    <div className={explanationCss}>{explanation}</div>
+  </li>
+)
 
 /**
  * The hand actions an admin has on one row, each beside what it does, led by the one that could
  * fix this failure. Dismissing the flag and cancelling come last, under a rule: neither is a
  * remedy, and cancelling is the only action that ends the registration.
  */
-const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false }) => {
+const AdminTransitionBlock: React.FC<Props> = ({ registration }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   // Kept here rather than under its button: an applied action usually changes which actions the
@@ -504,7 +477,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
             label={t("credit-registration-admin-target-cancel")}
             explanation={cancelExplanation}
             appliedMessage={t("credit-registration-admin-cancel-applied")}
-            triggerVariant={isCompact ? BUTTON_DANGER : BUTTON_TERTIARY}
+            triggerVariant={BUTTON_TERTIARY}
             isDestructive
             onResult={setLastResult}
           />
@@ -518,30 +491,6 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
   const noActionsNote = !hasActions && (
     <p className={noteCss}>{t("credit-registration-admin-actions-none")}</p>
   )
-
-  if (isCompact) {
-    return (
-      <CompactContext.Provider value>
-        <div className={subsectionCss}>
-          {lastResult && (
-            <Infobox tone={lastResult.isApplied ? TONE.INFO : TONE.WARNING}>
-              {lastResult.message}
-            </Infobox>
-          )}
-          {noActionsNote}
-          {hasActions && (
-            <div className={compactCss}>
-              {remedies}
-              {housekeeping.length > 0 && (
-                <span className={compactHousekeepingCss}>{housekeeping}</span>
-              )}
-            </div>
-          )}
-          {resubmitWaitNote !== null && <p className={noteCss}>{resubmitWaitNote}</p>}
-        </div>
-      </CompactContext.Provider>
-    )
-  }
 
   return (
     <div className={subsectionCss}>

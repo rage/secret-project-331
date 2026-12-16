@@ -127,8 +127,11 @@ pub(crate) enum VerificationReading {
     Registered {
         attainment: RegistryAttainment,
     },
-    /// Registered, but with no course unit attainment yet.
-    PartiallyRegistered,
+    /// Registered, but with no course unit attainment yet. `attainment` is the assessment item
+    /// attainment, when Suotar named it.
+    PartiallyRegistered {
+        attainment: Option<RegistryAttainment>,
+    },
     /// Sisu has not finished; `resubmit_not_before` bounds when resending becomes safe.
     Pending {
         resubmit_not_before: Option<DateTime<Utc>>,

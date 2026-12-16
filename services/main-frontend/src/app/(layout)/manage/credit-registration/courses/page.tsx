@@ -614,6 +614,11 @@ const CoursesPage: React.FC = () => {
                             {isPaused && row.pause_reason && (
                               <span className={noteCss}>{row.pause_reason}</span>
                             )}
+                            {row.completes_as_partial_attainment && (
+                              <span className={noteCss}>
+                                {t("credit-registration-admin-partial-attainment-expected")}
+                              </span>
+                            )}
                             {row.check.message && (
                               <span className={noteCss}>
                                 {configFailureReasonLabel(t, configFailureReasonOrOther(row))}{" "}
@@ -745,6 +750,7 @@ const CoursesPage: React.FC = () => {
                             courseModuleId={row.course_module_id}
                             courseModuleName={row.course_module_name ?? row.course_name}
                             paused={row.paused_at !== null}
+                            completesAsPartialAttainment={row.completes_as_partial_attainment}
                           />
                         ) : null
                       },

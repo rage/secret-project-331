@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT code.id,\n  code.created_at,\n  code.updated_at,\n  code.deleted_at,\n  code.external_credit_target_id,\n  code.name,\n  code.uh_course_code,\n  code.minimum_tier,\n  code.ects_credits,\n  code.grading,\n  code.enrolment_link,\n  code.prerequisite_code_id,\n  code.equivalent_course_codes,\n  code.config_checked_at,\n  code.checked_course_code,\n  code.course_code_allowed,\n  code.course_code_rejection,\n  code.config_check_message,\n  code.last_listing_attempted_at,\n  code.last_listed_at,\n  code.last_listing_error,\n  code.consecutive_listing_failures\nFROM external_credit_target_codes code\n  JOIN external_credit_targets t ON t.id = code.external_credit_target_id\nWHERE code.deleted_at IS NULL\n  AND t.deleted_at IS NULL\nORDER BY t.name,\n  code.minimum_tier NULLS FIRST,\n  code.uh_course_code\n        ",
+  "query": "\nSELECT code.id,\n  code.created_at,\n  code.updated_at,\n  code.deleted_at,\n  code.external_credit_target_id,\n  code.name,\n  code.uh_course_code,\n  code.minimum_tier,\n  code.ects_credits,\n  code.grading,\n  code.enrolment_link,\n  code.prerequisite_code_id,\n  code.equivalent_course_codes,\n  code.config_checked_at,\n  code.checked_course_code,\n  code.course_code_allowed,\n  code.course_code_rejection,\n  code.config_check_message,\n  code.last_listing_attempted_at,\n  code.last_listed_at,\n  code.last_listing_error,\n  code.consecutive_listing_failures,\n  code.completes_as_partial_attainment\nFROM external_credit_target_codes code\n  JOIN external_credit_targets t ON t.id = code.external_credit_target_id\nWHERE code.deleted_at IS NULL\n  AND t.deleted_at IS NULL\nORDER BY t.name,\n  code.minimum_tier NULLS FIRST,\n  code.uh_course_code\n        ",
   "describe": {
     "columns": [
       {
@@ -285,6 +285,17 @@
             "name": "consecutive_listing_failures"
           }
         }
+      },
+      {
+        "ordinal": 22,
+        "name": "completes_as_partial_attainment",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "external_credit_target_codes",
+            "name": "completes_as_partial_attainment"
+          }
+        }
       }
     ],
     "parameters": {
@@ -312,8 +323,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "668658f57322047e60fd871aa55f5bffb19b55cbe6d73d93f94e8eaa28dc32ed"
+  "hash": "d10c808e5186781ba5e16561d182a6f3002d27ac280f4410c0a8b17f958a160a"
 }

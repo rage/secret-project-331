@@ -5,6 +5,7 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import type {
+  SisuCatalogCheck,
   SisuCheckDefinition,
   SisuCodeSetup,
   SisuFindingView,
@@ -26,6 +27,12 @@ const evidenceCss = css`
   gap: var(--space-3);
 `
 
+/** The checks that fire when a registration is meant to stay an assessment item attainment. */
+const PARTIAL_ATTAINMENT_CHECKS: ReadonlySet<SisuCatalogCheck> = new Set([
+  "assessment_item_used_by_other_course_unit",
+  "method_needs_other_assessment_items",
+])
+
 /** A check's row with the open findings behind it. */
 interface CodeCheckRow extends ChecksTableRow {
   findings: SisuFindingView[]
@@ -43,6 +50,14 @@ const ChecksSection: React.FC<{
     const byCheck = findingsByCheck(setup.findings)
     return checks.map((check) => {
       const findings = byCheck.get(check.check_id) ?? []
+      const partialAttainmentHint =
+        findings.length > 0 && PARTIAL_ATTAINMENT_CHECKS.has(check.check_id)
+          ? t(
+              setup.completes_as_partial_attainment
+                ? "credit-registration-sisu-partial-attainment-expected"
+                : "credit-registration-sisu-partial-attainment-not-expected",
+            )
+          : null
       return {
         checkId: check.check_id,
         spec: check.spec,
@@ -52,6 +67,7 @@ const ChecksSection: React.FC<{
         detail:
           findings.length > 0 ? (
             <div className={evidenceCss}>
+              {partialAttainmentHint && <p>{partialAttainmentHint}</p>}
               {findings.map((finding) => (
                 <JsonViewer
                   key={finding.id}
@@ -63,7 +79,7 @@ const ChecksSection: React.FC<{
           ) : null,
       }
     })
-  }, [checks, setup.course_code, setup.findings, t])
+  }, [checks, setup.completes_as_partial_attainment, setup.course_code, setup.findings, t])
 
   const columns = useMemo<TableColumnDef<CodeCheckRow>[]>(() => {
     const columnHelper = createTableColumnHelper<CodeCheckRow>()

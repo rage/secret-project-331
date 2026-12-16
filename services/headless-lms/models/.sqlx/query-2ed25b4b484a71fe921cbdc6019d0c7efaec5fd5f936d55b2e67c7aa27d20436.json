@@ -43,7 +43,9 @@
                 "study_group_required",
                 "unexpected_realisation",
                 "module_credits_outside_assessment_item",
-                "attainment_language_not_allowed"
+                "attainment_language_not_allowed",
+                "assessment_item_used_by_other_course_unit",
+                "method_needs_other_assessment_items"
               ]
             }
           }

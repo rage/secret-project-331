@@ -634,6 +634,14 @@ export const zAdminResumeCourseModulePayload = z.object({
 })
 
 /**
+ * The body of `POST /courses/{course_module_id}/partial-attainment`.
+ */
+export const zAdminSetCourseModulePartialAttainmentPayload = z.object({
+  completes_as_partial_attainment: z.boolean(),
+  reason: z.string(),
+})
+
+/**
  * The Sisu person a student number belongs to.
  */
 export const zAdminSisuPerson = z.object({
@@ -2298,6 +2306,7 @@ export const zCreditRegistrationAdminAction = z.enum([
   "withdraw_enrolment_verdict",
   "cancel_handled_another_way",
   "send_old_account_instructions",
+  "set_course_module_partial_attainment",
 ])
 
 export const zCreditRegistrationAdminActionTarget = z.enum([
@@ -4433,6 +4442,7 @@ export const zExternalGrading = z.enum(["pass_fail", "numeric"])
  * One course code of a mooc.fi target as the admin form sends it.
  */
 export const zAdminExternalCreditTargetCodePayload = z.object({
+  completes_as_partial_attainment: z.boolean().optional(),
   ects_credits: z.number(),
   enrolment_link: z.string().nullish(),
   equivalent_course_codes: z.array(z.string()).optional(),
@@ -4462,6 +4472,7 @@ export const zAdminExternalCreditTargetCodesPayload = z.object({
  */
 export const zExternalCreditTargetCode = z.object({
   checked_course_code: z.string().nullish(),
+  completes_as_partial_attainment: z.boolean(),
   config_check_message: z.string().nullish(),
   config_checked_at: z.iso.datetime().nullish(),
   consecutive_listing_failures: z
@@ -7734,6 +7745,8 @@ export const zSisuCatalogCheck = z.enum([
   "unexpected_realisation",
   "module_credits_outside_assessment_item",
   "attainment_language_not_allowed",
+  "assessment_item_used_by_other_course_unit",
+  "method_needs_other_assessment_items",
 ])
 
 export const zSisuCatalogCheckOutcome = z.enum(["checked", "not_in_sisu", "could_not_check"])
@@ -8805,6 +8818,7 @@ export const zMyCreditRegistration = z.object({
   grade_scale_id: z.string().nullish(),
   id: z.uuid(),
   is_handled_another_way: z.boolean(),
+  is_partial_attainment: z.boolean(),
   is_processing_in_sisu: z.boolean(),
   is_student_number_on_other_account: z.boolean(),
   linking_email: zLinkingEmailStatus.nullish(),
@@ -9680,6 +9694,7 @@ export const zCourseCreditRegistration = z.object({
   grade_id: z.string().nullish(),
   id: z.uuid(),
   is_handled_another_way: z.boolean(),
+  is_partial_attainment: z.boolean(),
   last_name: z.string().nullish(),
   linking_email: zTeacherLinkingEmailStatus.nullish(),
   needs_admin_attention: z.boolean(),
@@ -9876,6 +9891,7 @@ export const zCreditRegistrationCourseStats = z.object({
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
   check: zCreditRegistrationCourseConfigCheck,
+  completes_as_partial_attainment: z.boolean(),
   config_checked_at: z.iso.datetime().nullish(),
   course_id: z.uuid().nullish(),
   course_module_id: z.uuid().nullish(),
@@ -10188,6 +10204,7 @@ export const zTrackedRealisation = z.object({
  */
 export const zSisuCodeSetup = z.object({
   check: zSisuCatalogCode.nullish(),
+  completes_as_partial_attainment: z.boolean(),
   course_code: z.string(),
   findings: z.array(zSisuFindingView),
   next_check_at: z.iso.datetime().nullish(),
@@ -10903,6 +10920,7 @@ export const zAdminCreditRegistrationRow = z.object({
   hand_actions: zHandActionAvailability,
   handled_another_way: zCreditRegistrationVerdict.nullish(),
   id: z.uuid(),
+  is_partial_attainment: z.boolean(),
   is_waiting_for_enrolment: z.boolean(),
   last_attempt_at: z.iso.datetime().nullish(),
   last_name: z.string().nullish(),
@@ -11091,6 +11109,7 @@ export const zPageAdminCreditRegistrationRow = z.object({
       hand_actions: zHandActionAvailability,
       handled_another_way: zCreditRegistrationVerdict.nullish(),
       id: z.uuid(),
+      is_partial_attainment: z.boolean(),
       is_waiting_for_enrolment: z.boolean(),
       last_attempt_at: z.iso.datetime().nullish(),
       last_name: z.string().nullish(),
@@ -13674,6 +13693,13 @@ export const zAdminResumeExternalCreditTargetBody = zAdminResumeCourseModulePayl
 
 export const zAdminResumeExternalCreditTargetPath = z.object({
   external_credit_target_id: z.uuid(),
+})
+
+export const zAdminSetCourseModulePartialAttainmentBody =
+  zAdminSetCourseModulePartialAttainmentPayload
+
+export const zAdminSetCourseModulePartialAttainmentPath = z.object({
+  course_module_id: z.uuid(),
 })
 
 export const zAdminPauseCourseModuleCreditRegistrationBody = zAdminPauseCourseModulePayload

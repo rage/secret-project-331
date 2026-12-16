@@ -242,10 +242,15 @@ export const registrationStatusLabel = (
 export const myRegistrationStatusLabel = (
   t: CreditRegistrationTFunction,
   registration: MyCreditRegistration,
-): string =>
-  registration.is_processing_in_sisu
-    ? t("credit-registration-status-processing-in-sisu")
-    : registrationStatusLabel(t, registration.student_facing_status)
+): string => {
+  if (registration.is_processing_in_sisu) {
+    return t("credit-registration-status-processing-in-sisu")
+  }
+  if (registration.is_partial_attainment) {
+    return t("credit-registration-status-registered-as-partial-attainment")
+  }
+  return registrationStatusLabel(t, registration.student_facing_status)
+}
 
 /**
  * The status as a teacher or an administrator reads it: third person, and short enough for a
@@ -257,7 +262,11 @@ export const myRegistrationStatusLabel = (
 export const registrationStatusTeacherLabel = (
   t: CreditRegistrationTFunction,
   status: StudentFacingCreditRegistrationStatus,
-): string => labelFrom(t, TEACHER_STATUS_LABEL_KEYS, status, TEACHER_STATUS_LABEL_UNKNOWN_KEY)
+  isPartialAttainment = false,
+): string =>
+  isPartialAttainment
+    ? t("credit-registration-teacher-status-registered-as-partial-attainment")
+    : labelFrom(t, TEACHER_STATUS_LABEL_KEYS, status, TEACHER_STATUS_LABEL_UNKNOWN_KEY)
 
 /** A status this client does not know reads as not started, never as done. */
 const UNKNOWN_STATUS_STATE: RegistrationStatusState = "upcoming"
@@ -309,7 +318,11 @@ export const registrationTeacherExplanation = (
   t: CreditRegistrationTFunction,
   status: StudentFacingCreditRegistrationStatus,
   isCourseOnlyModule: boolean,
+  isPartialAttainment = false,
 ): string => {
+  if (isPartialAttainment) {
+    return t("credit-registration-teacher-explanation-registered-as-partial-attainment")
+  }
   const courseKey = isCourseOnlyModule ? TEACHER_STATUS_EXPLANATION_COURSE_KEYS[status] : undefined
   return courseKey
     ? translateKey(t, courseKey)

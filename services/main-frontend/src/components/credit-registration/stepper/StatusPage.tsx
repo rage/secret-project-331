@@ -22,6 +22,7 @@ import {
   TIME_IN_TITLE,
 } from "../constants"
 import {
+  myRegistrationStatusLabel,
   registrationExplanation,
   registrationGradeLabel,
   registrationStatusLabel,
@@ -396,13 +397,21 @@ const RegistrationStatus: React.FC<
           {isDegreeStudent ? (
             <Trans
               t={t}
-              i18nKey="credit-registration-registered-see-it-in-sisu"
+              i18nKey={
+                registration.is_partial_attainment
+                  ? "credit-registration-explanation-registered-as-partial-attainment"
+                  : "credit-registration-registered-see-it-in-sisu"
+              }
               components={{ sisuLink }}
             />
           ) : (
             <Trans
               t={t}
-              i18nKey="credit-registration-registered-see-it-in-oma-opintopolku"
+              i18nKey={
+                registration.is_partial_attainment
+                  ? "credit-registration-registered-as-partial-attainment-see-it-in-oma-opintopolku"
+                  : "credit-registration-registered-see-it-in-oma-opintopolku"
+              }
               components={{ omaOpintopolkuLink }}
             />
           )}
@@ -419,9 +428,7 @@ const RegistrationStatus: React.FC<
 
   return (
     <div className={pageCss}>
-      <StatusHeading mark={null}>
-        {registrationStatusLabel(t, registration.student_facing_status)}
-      </StatusHeading>
+      <StatusHeading mark={null}>{myRegistrationStatusLabel(t, registration)}</StatusHeading>
       <StudentRegistrationExplanation registration={registration} />
       <RegistrationActions primaryAction={primaryAction} secondaryActions={secondaryActions} />
       <RegistrationFacts registration={registration} moduleEctsCredits={moduleEctsCredits} />

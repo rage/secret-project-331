@@ -12,6 +12,7 @@ import type {
   AdminCourseEnrolees,
   AdminResendAccountLinkingEmailResult,
 } from "@/generated/api/types.generated"
+import { useTableRowVirtualizer } from "@/hooks/useTableRowVirtualizer"
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
 import { creditRegistrationItemRoute, manageUserRoute } from "@/shared-module/common/utils/routes"
 import type { TableColumnDef } from "@/shared-module/components"
@@ -336,6 +337,7 @@ const CourseEnroleesDialog: React.FC<Props> = ({
               rows={shownPeople}
               emptyState={t("credit-registration-admin-send-linking-email-no-match")}
               columns={columns}
+              useRowVirtualizer={useTableRowVirtualizer}
             />
           </>
         )}

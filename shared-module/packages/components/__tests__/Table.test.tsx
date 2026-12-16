@@ -5,7 +5,11 @@ import userEvent from "@testing-library/user-event"
 import { axe, toHaveNoViolations } from "jest-axe"
 import { useState } from "react"
 
-import type { TableColumnDef, TableProps } from "../src/components/Table"
+import type {
+  TableColumnDef,
+  TableProps,
+  UseTableRowVirtualizer,
+} from "../src/components/Table"
 import { createTableColumnHelper, Table } from "../src/components/Table"
 import { domClick, renderUi } from "./testUtils"
 
@@ -837,6 +841,46 @@ describe("Table", () => {
 
       expect(bodyRowTexts()).toHaveLength(30)
       expect(screen.queryByRole("navigation")).not.toBeInTheDocument()
+    })
+  })
+
+  describe("row virtualization", () => {
+    const ROW_HEIGHT_PX = 40
+    /** Renders the rows at `indexes`, each `ROW_HEIGHT_PX` tall. */
+    const fixedRows =
+      (indexes: number[]): UseTableRowVirtualizer =>
+      (rowCount) => ({
+        rows: indexes
+          .filter((index) => index < rowCount)
+          .map((index) => ({
+            index,
+            start: index * ROW_HEIGHT_PX,
+            end: (index + 1) * ROW_HEIGHT_PX,
+          })),
+        totalSize: rowCount * ROW_HEIGHT_PX,
+        measureRow: () => {},
+      })
+
+    test("renders only the rows the hook asks for, and names the full row count", () => {
+      renderTable({ useRowVirtualizer: fixedRows([1]) })
+
+      expect(bodyRowTexts()).toEqual(["Part 22"])
+      const grid = screen.getByRole("grid")
+      expect(grid).toHaveAttribute("aria-rowcount", "4")
+      expect(screen.getByRole("row", { name: /Part 2/ })).toHaveAttribute("aria-rowindex", "3")
+    })
+
+    test("holds the place of the rows it leaves out", () => {
+      const { container } = renderTable({ useRowVirtualizer: fixedRows([1]) })
+
+      const spacers = container.querySelectorAll<HTMLElement>('tr[data-table-row="spacer"] > td')
+      expect([...spacers].map((cell) => cell.style.height)).toEqual(["40px", "40px"])
+    })
+
+    test("renders every row while the table has groups", () => {
+      renderTable({ useRowVirtualizer: fixedRows([1]), rowGroup })
+
+      expect(bodyRowTexts()).toHaveLength(5)
     })
   })
 

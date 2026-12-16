@@ -18,6 +18,7 @@ import type {
   CreditRegistrationAttentionReactionCounts,
   CreditRegistrationBlockingProblemRows,
 } from "@/generated/api/types.generated"
+import { useTableRowVirtualizer } from "@/hooks/useTableRowVirtualizer"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import { creditRegistrationItemRoute } from "@/shared-module/common/utils/routes"
@@ -175,6 +176,7 @@ const AttentionItemsTable: React.FC<{
         rowKey={(row) => row.credit_registration_id}
         rows={items}
         columns={columns}
+        useRowVirtualizer={useTableRowVirtualizer}
       />
       {sisuDataItem && (
         <SisuDataDialog
@@ -399,6 +401,7 @@ const DismissedRecentlySection: React.FC<{
         responsive={TABLE_STACK}
         rowKey={(row) => `${row.credit_registration_id}:${row.dismissed_at}`}
         rows={dismissals}
+        useRowVirtualizer={useTableRowVirtualizer}
         columns={[
           {
             id: COLUMN_ID.student,

@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { AdminLinkingCandidate } from "@/generated/api/types.generated"
+import { useTableRowVirtualizer } from "@/hooks/useTableRowVirtualizer"
 import type { TableColumnDef } from "@/shared-module/components"
 import { Button, DescriptionList, Table } from "@/shared-module/components"
 
@@ -160,6 +161,7 @@ const EnrollmentListPicker: React.FC<{
           columns={columns}
           rows={shown}
           rowKey={(candidate) => candidate.student_number}
+          useRowVirtualizer={useTableRowVirtualizer}
           selection={{
             mode: SINGLE_SELECTION,
             selectedKeys: pickedNumber === null ? [] : [pickedNumber],

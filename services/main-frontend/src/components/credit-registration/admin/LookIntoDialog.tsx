@@ -102,6 +102,10 @@ const introCss = css`
   padding-bottom: var(--space-5);
 `
 
+const dialogWidthCss = css`
+  --dialog-width-cap: 1440px;
+`
+
 const howToItemCss = css`
   display: flex;
   flex-wrap: wrap;
@@ -805,9 +809,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         )
       case "wrong_course":
         return (
-          <div className={lookIntoProseCss}>
-            <WrongCourseField control={control} />
-            <VerdictMessageFields control={control} />
+          <div className={lookIntoStepCss}>
+            <div className={lookIntoProseCss}>
+              <WrongCourseField control={control} />
+              <VerdictMessageFields control={control} />
+            </div>
             {recipients()}
           </div>
         )
@@ -923,6 +929,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       onClose={close}
       size="wide"
       placement="top"
+      className={dialogWidthCss}
       title={t("credit-registration-look-into-title", { name: studentName || item.email })}
       footerStart={
         <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>

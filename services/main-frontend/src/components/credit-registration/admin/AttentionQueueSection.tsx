@@ -55,6 +55,7 @@ import {
   RUNNING_LATE_ANCHOR,
 } from "./adminLinks"
 import AttentionRowActions from "./AttentionRowActions"
+import { booleanParam, bulkPickerHref } from "./bulkPicker"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 import { moduleSubtitleParts } from "./moduleSubtitle"
 import RegistrationNoteLines from "./RegistrationNoteLines"
@@ -117,6 +118,55 @@ const AttentionItemsTable: React.FC<{
     setSisuDataItem(item)
     setIsSisuDataOpen(true)
   }
+  const columns: TableColumnDef<CreditRegistrationAttentionItem>[] = [
+    {
+      id: COLUMN_ID.student,
+      header: t("label-student"),
+      meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
+      cell: ({ row: { original: row } }) => (
+        <span className={stackedCellCss}>
+          <StudentCell row={row} href={creditRegistrationItemRoute(row.credit_registration_id)} />
+          <ManualLinkingEmailSendLines
+            sends={row.manual_linking_email_sends}
+            variant="registration"
+          />
+          <RegistrationNoteLines notes={row.notes} />
+        </span>
+      ),
+    },
+    {
+      id: COLUMN_ID.course,
+      header: t("label-course"),
+      meta: { grow: 1, minWidth: "11rem" },
+      cell: ({ row: { original: row } }) => <CourseCell item={row} />,
+    },
+    {
+      id: COLUMN_ID.status,
+      header: t("label-status"),
+      meta: { grow: 2, minWidth: "16rem" },
+      cell: ({ row: { original: row } }) => (
+        <StatusCell item={row} onOpenSisuData={() => openSisuData(row)} />
+      ),
+    },
+    {
+      id: COLUMN_ID.creditRegistrationInPhaseSince,
+      header: t("label-credit-registration-in-phase-since"),
+      meta: { minWidth: "7rem", nowrap: true },
+      cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.phase_started_at} />,
+    },
+    ...(hasActions
+      ? ([
+          {
+            id: COLUMN_ID.actions,
+            header: t("label-actions"),
+            meta: { minWidth: "14rem" },
+            cell: ({ row: { original: row } }) => (
+              <AttentionRowActions item={row} onOpenSisuData={() => openSisuData(row)} />
+            ),
+          },
+        ] satisfies TableColumnDef<CreditRegistrationAttentionItem>[])
+      : []),
+  ]
   return (
     <>
       <Table
@@ -124,58 +174,7 @@ const AttentionItemsTable: React.FC<{
         responsive={TABLE_STACK}
         rowKey={(row) => row.credit_registration_id}
         rows={items}
-        columns={[
-          {
-            id: COLUMN_ID.student,
-            header: t("label-student"),
-            meta: { grow: 1, minWidth: STUDENT_COLUMN_MIN_WIDTH },
-            cell: ({ row: { original: row } }) => (
-              <span className={stackedCellCss}>
-                <StudentCell
-                  row={row}
-                  href={creditRegistrationItemRoute(row.credit_registration_id)}
-                />
-                <ManualLinkingEmailSendLines
-                  sends={row.manual_linking_email_sends}
-                  variant="registration"
-                />
-                <RegistrationNoteLines notes={row.notes} />
-              </span>
-            ),
-          },
-          {
-            id: COLUMN_ID.course,
-            header: t("label-course"),
-            meta: { grow: 1, minWidth: "11rem" },
-            cell: ({ row: { original: row } }) => <CourseCell item={row} />,
-          },
-          {
-            id: COLUMN_ID.status,
-            header: t("label-status"),
-            meta: { grow: 2, minWidth: "16rem" },
-            cell: ({ row: { original: row } }) => (
-              <StatusCell item={row} onOpenSisuData={() => openSisuData(row)} />
-            ),
-          },
-          {
-            id: COLUMN_ID.creditRegistrationInPhaseSince,
-            header: t("label-credit-registration-in-phase-since"),
-            meta: { minWidth: "7rem", nowrap: true },
-            cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.phase_started_at} />,
-          },
-          ...(hasActions
-            ? ([
-                {
-                  id: COLUMN_ID.actions,
-                  header: t("label-actions"),
-                  meta: { minWidth: "14rem" },
-                  cell: ({ row: { original: row } }) => (
-                    <AttentionRowActions item={row} onOpenSisuData={() => openSisuData(row)} />
-                  ),
-                },
-              ] satisfies TableColumnDef<CreditRegistrationAttentionItem>[])
-            : []),
-        ]}
+        columns={columns}
       />
       {sisuDataItem && (
         <SisuDataDialog
@@ -185,6 +184,18 @@ const AttentionItemsTable: React.FC<{
         />
       )}
     </>
+  )
+}
+
+/** Opens the System tab's bulk picker narrowed to exactly this section's rows. */
+const SelectTheseRowsLink: React.FC<{ href: string }> = ({ href }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  return (
+    <p className={noteCss}>
+      <Link href={href} prefetch={false}>
+        {t("credit-registration-admin-select-these-rows")}
+      </Link>
+    </p>
   )
 }
 
@@ -241,9 +252,10 @@ const BlockingProblemLine: React.FC<{
   }
 }
 
-const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemRows }> = ({
-  group,
-}) => {
+const BlockingProblemGroup: React.FC<{
+  group: CreditRegistrationBlockingProblemRows
+  reacted: boolean | undefined
+}> = ({ group, reacted }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   const sisuProblem = group.problem.sisu_setup_problem
@@ -255,6 +267,14 @@ const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemR
         registrationCount={group.items.length}
         courseOrTargetId={group.items[0]?.course_or_target_id ?? null}
       >
+        <SelectTheseRowsLink
+          href={bulkPickerHref({
+            needsAttention: true,
+            sisuCheck: sisuProblem.check_id,
+            sisuCourseCode: group.problem.subject,
+            ...omitUndefined({ reacted }),
+          })}
+        />
         <Disclosure
           title={<span id={headingId}>{t("credit-registration-sisu-registrations")}</span>}
           variant={PLAIN_DISCLOSURE}
@@ -282,9 +302,10 @@ const BlockingProblemGroup: React.FC<{ group: CreditRegistrationBlockingProblemR
 }
 
 /** Problems that hold up many registrations at once; their rows are not counted below. */
-const BlockingProblemsSection: React.FC<{ groups: CreditRegistrationBlockingProblemRows[] }> = ({
-  groups,
-}) => {
+const BlockingProblemsSection: React.FC<{
+  groups: CreditRegistrationBlockingProblemRows[]
+  reacted: boolean | undefined
+}> = ({ groups, reacted }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
@@ -293,13 +314,17 @@ const BlockingProblemsSection: React.FC<{ groups: CreditRegistrationBlockingProb
         <BlockingProblemGroup
           key={`${group.problem.kind}:${group.problem.subject}:${group.problem.sisu_setup_problem?.check_id ?? ""}`}
           group={group}
+          reacted={reacted}
         />
       ))}
     </SectionCard>
   )
 }
 
-const PhaseSection: React.FC<{ rows: CreditRegistrationAttentionPhaseRows }> = ({ rows }) => {
+const PhaseSection: React.FC<{
+  rows: CreditRegistrationAttentionPhaseRows
+  reacted: boolean | undefined
+}> = ({ rows, reacted }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
@@ -314,7 +339,16 @@ const PhaseSection: React.FC<{ rows: CreditRegistrationAttentionPhaseRows }> = (
       {rows.items.length === 0 ? (
         <EmptyState title={t("credit-registration-admin-nothing-needs-a-human")} />
       ) : (
-        <AttentionItemsTable items={rows.items} labelledBy={headingId} />
+        <>
+          <SelectTheseRowsLink
+            href={bulkPickerHref({
+              needsAttention: true,
+              phase: rows.phase,
+              ...omitUndefined({ reacted }),
+            })}
+          />
+          <AttentionItemsTable items={rows.items} labelledBy={headingId} />
+        </>
       )}
     </SectionCard>
   )
@@ -434,9 +468,6 @@ const DismissedRecentlySection: React.FC<{
 
 const REACTED_PARAM = "reacted"
 
-const reactedFilter = (value: string | undefined): boolean | undefined =>
-  value === "true" ? true : value === "false" ? false : undefined
-
 /** Narrows every list on the page to the rows someone has, or has not, reacted to. */
 const ReactedFilter: React.FC<{
   counts: CreditRegistrationAttentionReactionCounts
@@ -477,7 +508,7 @@ const ReactedFilter: React.FC<{
 const AttentionQueueSection: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const filters = useQueryParamFilters()
-  const reacted = reactedFilter(filters.param(REACTED_PARAM))
+  const reacted = booleanParam(filters.param(REACTED_PARAM))
   const attentionQuery = useCreditRegistrationAttentionItems(omitUndefined({ reacted }))
   const hash = useHashTarget(attentionQuery.isSuccess)
 
@@ -515,7 +546,7 @@ const AttentionQueueSection: React.FC = () => {
               </p>
             )}
             {attention.explained_by_problem.length > 0 && (
-              <BlockingProblemsSection groups={attention.explained_by_problem} />
+              <BlockingProblemsSection groups={attention.explained_by_problem} reacted={reacted} />
             )}
             {phases.length === 0 ? (
               <SectionCard>
@@ -528,7 +559,7 @@ const AttentionQueueSection: React.FC = () => {
                 />
               </SectionCard>
             ) : (
-              phases.map((rows) => <PhaseSection key={rows.phase} rows={rows} />)
+              phases.map((rows) => <PhaseSection key={rows.phase} rows={rows} reacted={reacted} />)
             )}
             {attention.running_late.length > 0 && (
               <RunningLateSection

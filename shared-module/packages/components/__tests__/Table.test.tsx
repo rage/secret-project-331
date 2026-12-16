@@ -31,6 +31,16 @@ const columns: TableColumnDef<Row>[] = [
   columnHelper.accessor("credits", { header: "Credits", meta: { align: "end" } }),
 ]
 
+/** A fresh columns array with an uncontrolled input per row, as a parent rebuilding it would pass. */
+const noteColumns = (): TableColumnDef<Row>[] => [
+  columnHelper.accessor("module", { header: "Module" }),
+  columnHelper.display({
+    id: "note",
+    header: "Note",
+    cell: ({ row }) => <input aria-label={`Note for ${row.original.module}`} />,
+  }),
+]
+
 type RenderTableProps = Partial<Omit<TableProps<Row>, "caption" | "labelledBy" | "showCaption">> & {
   showCaption?: boolean
 }
@@ -83,6 +93,42 @@ function SelectableTable(props: { initial?: string[]; onChange?: (keys: Set<stri
         isRowSelectable: (row) => row.id !== "c",
       }}
     />
+  )
+}
+
+/** Single selection with the picked row's detail open under it, as a step's picker does. */
+function PickerTable(props: { initial?: string | null; onChange?: (keys: Set<string>) => void }) {
+  const [picked, setPicked] = useState<string | null>(props.initial ?? null)
+  return (
+    <>
+      <Table
+        caption="People on the list"
+        columns={[
+          ...columns,
+          columnHelper.display({
+            id: "open",
+            header: "Open",
+            cell: ({ row }) => <a href={`#${row.original.id}`}>Open {row.original.module}</a>,
+          }),
+        ]}
+        rowKey={(row) => row.id}
+        rows={rows}
+        selection={{
+          mode: "single",
+          selectedKeys: picked === null ? [] : [picked],
+          onChange: (keys) => {
+            setPicked([...keys][0] ?? null)
+            props.onChange?.(keys)
+          },
+          isRowSelectable: (row) => row.id !== "c",
+        }}
+        expandableRow={(row) => `Detail of ${row.module}`}
+        expandedRowKeys={picked === null ? [] : [picked]}
+      />
+      <button type="button" onClick={() => setPicked(null)}>
+        None of these
+      </button>
+    </>
   )
 }
 
@@ -348,6 +394,30 @@ describe("Table", () => {
 
       expect(input).toHaveFocus()
     })
+
+    test("keeps a cell's state when the columns array is rebuilt", async () => {
+      const user = userEvent.setup()
+      const { rerender } = renderUi(
+        <Table
+          caption="Completions"
+          columns={noteColumns()}
+          rowKey={(row) => row.id}
+          rows={rows}
+        />,
+      )
+      await user.type(screen.getByRole("textbox", { name: "Note for Part 1" }), "typed")
+
+      rerender(
+        <Table
+          caption="Completions"
+          columns={noteColumns()}
+          rowKey={(row) => row.id}
+          rows={rows}
+        />,
+      )
+
+      expect(screen.getByRole("textbox", { name: "Note for Part 1" })).toHaveValue("typed")
+    })
   })
 
   describe("sorting", () => {
@@ -598,6 +668,85 @@ describe("Table", () => {
       await user.click(screen.getByRole("checkbox", { name: "Select every row on this page" }))
 
       expect(onChange).toHaveBeenCalledWith(new Set(["c", "a", "b"]))
+    })
+  })
+
+  describe("single selection", () => {
+    test("draws a radio per row under a named pick column, with no select-all", () => {
+      renderUi(<PickerTable />)
+
+      expect(screen.getByRole("columnheader", { name: "Pick" })).toBeInTheDocument()
+      expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
+      const radios = screen.getAllByRole("radio")
+      expect(radios).toHaveLength(3)
+      expect(screen.getByRole("radio", { name: "Select row Part 1" })).not.toBeChecked()
+      expect(screen.getByRole("radio", { name: "Select row Part 3" })).toBeDisabled()
+    })
+
+    test("picks one row at a time from its radio, a press on the row, or Space", async () => {
+      const user = userEvent.setup()
+      const onChange = jest.fn()
+      renderUi(<PickerTable onChange={onChange} />)
+
+      await user.click(screen.getByRole("radio", { name: "Select row Part 1" }))
+      expect(onChange).toHaveBeenLastCalledWith(new Set(["a"]))
+      expect(screen.getByRole("row", { name: "Part 1" })).toHaveAttribute("aria-selected", "true")
+
+      await user.click(screen.getByRole("rowheader", { name: "Part 2" }))
+      expect(onChange).toHaveBeenLastCalledWith(new Set(["b"]))
+      expect(screen.getByRole("radio", { name: "Select row Part 2" })).toBeChecked()
+      expect(screen.getByRole("radio", { name: "Select row Part 1" })).not.toBeChecked()
+
+      act(() => screen.getByRole("row", { name: "Part 1" }).focus())
+      await user.keyboard(" ")
+      expect(onChange).toHaveBeenLastCalledWith(new Set(["a"]))
+    })
+
+    test("keeps the pick on a second press and leaves links and unpickable rows alone", async () => {
+      const user = userEvent.setup()
+      const onChange = jest.fn()
+      renderUi(<PickerTable initial="a" onChange={onChange} />)
+
+      await user.click(screen.getByRole("rowheader", { name: "Part 1" }))
+      act(() => screen.getByRole("row", { name: "Part 1" }).focus())
+      await user.keyboard(" ")
+      await user.click(screen.getByRole("link", { name: "Open Part 2" }))
+      await user.click(screen.getByRole("rowheader", { name: "Part 3" }))
+
+      expect(onChange).not.toHaveBeenCalled()
+      expect(screen.getByRole("radio", { name: "Select row Part 1" })).toBeChecked()
+    })
+
+    test("opens the picked row's detail only, without a toggle, and clears with the pick", async () => {
+      const user = userEvent.setup()
+      renderUi(<PickerTable />)
+
+      expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument()
+      expect(screen.queryByRole("columnheader", { name: "Details" })).not.toBeInTheDocument()
+      expect(screen.queryByText(/Detail of/)).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("rowheader", { name: "Part 2" }))
+      const detail = screen.getByRole("gridcell", { name: "Detail of Part 2" })
+      expect(detail).toHaveAttribute("colspan", "4")
+      expect(screen.queryByText("Detail of Part 1")).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "None of these" }))
+      expect(screen.queryByText(/Detail of/)).not.toBeInTheDocument()
+      expect(screen.getByRole("radio", { name: "Select row Part 2" })).not.toBeChecked()
+    })
+
+    test("starts the detail at the first data column", () => {
+      renderUi(<PickerTable initial="a" />)
+
+      const detail = screen.getByRole("gridcell", { name: "Detail of Part 1" })
+      expect(getComputedStyle(detail).paddingInlineStart).toBe(
+        "calc(2.5rem * 1 + var(--table-cell-padding-x))",
+      )
+    })
+
+    test("has no axe violations with a pick and its detail open", async () => {
+      const { container } = renderUi(<PickerTable initial="b" />)
+      expect(await axe(container)).toHaveNoViolations()
     })
   })
 

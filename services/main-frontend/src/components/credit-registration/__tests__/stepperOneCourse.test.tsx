@@ -49,6 +49,8 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
   enrolment_realisation_name: null,
   submitted_at: null,
   is_processing_in_sisu: false,
+  is_handled_another_way: false,
+  is_student_number_on_other_account: false,
   enrolment_link: null,
   linking_email: null,
   notification_email: null,

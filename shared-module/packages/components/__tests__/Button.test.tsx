@@ -12,6 +12,8 @@ expect.extend(toHaveNoViolations)
 type Variant = "primary" | "secondary" | "tertiary" | "icon" | "danger"
 type Size = "small" | "medium" | "large"
 
+const buttonStyle = (name: string) => window.getComputedStyle(screen.getByRole("button", { name }))
+
 describe("Button", () => {
   test("renders label and icon", () => {
     renderUi(
@@ -111,6 +113,63 @@ describe("Button", () => {
     pressEnter(button)
     fireEvent.click(button)
     expect(onPress).not.toHaveBeenCalled()
+  })
+
+  test("a disabled filled button turns gray instead of fading, but a loading one keeps its color", () => {
+    renderUi(
+      <>
+        <Button disabled>Primary</Button>
+        <Button variant="danger" disabledReason="Write a reason first">
+          Danger
+        </Button>
+        <Button variant="tertiary" disabled>
+          Tertiary
+        </Button>
+        <Button isLoading>Loading</Button>
+      </>,
+    )
+
+    for (const name of ["Primary", "Danger"]) {
+      expect(buttonStyle(name).background).toBe("var(--btn-disabled-surface)")
+      expect(buttonStyle(name).color).toBe("var(--btn-disabled-fg)")
+      expect(buttonStyle(name).opacity).toBe("1")
+    }
+    expect(buttonStyle("Tertiary").background).toBe("var(--btn-tertiary-bg)")
+    expect(buttonStyle("Loading").background).toBe("var(--btn-primary-bg)")
+  })
+
+  test("disabledReasonDisplay beside shows the reason before the button and describes it", async () => {
+    const onPress = jest.fn()
+    const { container } = renderUi(
+      <Button
+        disabledReason="Check the box to continue."
+        disabledReasonDisplay="beside"
+        onPress={onPress}
+      >
+        Next
+      </Button>,
+    )
+
+    const button = screen.getByRole("button", { name: "Next" })
+    const reason = screen.getByText("Check the box to continue.")
+    expect(button).toHaveAttribute("aria-disabled", "true")
+    expect(button).toHaveAccessibleDescription("Check the box to continue.")
+    expect(button).not.toContainElement(reason)
+    expect(reason.nextElementSibling).toBe(button)
+    expect(screen.getAllByText("Check the box to continue.")).toHaveLength(1)
+    fireEvent.click(button)
+    expect(onPress).not.toHaveBeenCalled()
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  test("disabledReasonDisplay beside shows nothing extra once the button is enabled", () => {
+    const { container } = renderUi(
+      <Button disabledReason={undefined} disabledReasonDisplay="beside">
+        Next
+      </Button>,
+    )
+    expect(container.childElementCount).toBe(1)
+    expect(screen.getByRole("button", { name: "Next" })).not.toHaveAttribute("aria-describedby")
   })
 
   test("fires both onPress and onClick handlers", () => {

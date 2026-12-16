@@ -16,9 +16,10 @@ export const useSisuCatalogChecks = () =>
   useQuery({ ...getSisuCatalogChecksOptions(), staleTime: Infinity })
 
 /** One course code's stored Sisu setup. */
-export const useSisuCodeSetup = (courseCode: string) =>
+export const useSisuCodeSetup = (courseCode: string, isEnabled = true) =>
   useQuery({
     ...getSisuCodeSetupOptions({ path: { course_code: courseCode } }),
+    enabled: isEnabled,
     staleTime: STORED_RESULT_STALE_MS,
   })
 
@@ -46,7 +47,10 @@ export const useSisuCatalogSystem = (days: number) =>
     staleTime: STORED_RESULT_STALE_MS,
   })
 
-/** A course's confirmed Sisu setup problems per module, for teachers. */
+/**
+ * A course's confirmed Sisu setup problems per module; empty unless the user administrates credit
+ * registrations.
+ */
 export const useCourseSisuSetupProblems = (courseId: string) =>
   useQuery({
     ...getCourseSisuSetupProblemsOptions({ path: { course_id: courseId } }),

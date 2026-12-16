@@ -21,7 +21,7 @@ import { dialogFormCss, noteCss, proseCss, rowCss, stackedCellCss } from "../sty
 import { useActionResult } from "../useActionResult"
 import type { DialogOpenState } from "./AdminActionDialog"
 import { linkingSimilarityLabel } from "./adminCreditRegistrationCopy"
-import { useLinkingCandidates } from "./adminCreditRegistrationHooks"
+import { linkingCandidatesRequest, useLinkingCandidates } from "./adminCreditRegistrationHooks"
 import {
   candidateFacts,
   candidateListCss,
@@ -47,15 +47,16 @@ interface Fields {
 const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, registrationId }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const queryClient = useQueryClient()
-  const candidatesQuery = useLinkingCandidates(registrationId, isOpen)
+  const candidatesQuery = useLinkingCandidates(registrationId, isOpen, true)
   const { control, handleSubmit, watch, reset } = useForm<Fields>({
     defaultValues: { student_number: "" },
   })
   const data = candidatesQuery.data
-  const picked = data?.candidates.find(
+  const candidates = data?.candidates ?? []
+  const picked = candidates.find(
     (candidate) => candidate.student_number === watch("student_number"),
   )
-  const isNotEmailedShown = showsNotEmailed(data?.candidates ?? [])
+  const isNotEmailedShown = showsNotEmailed(candidates)
 
   const { result, setResult, mutation } = useActionResult(
     ({ fields, courseOrTargetId }: { fields: Fields; courseOrTargetId: string }) =>
@@ -70,9 +71,9 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
       }),
     (sent, { fields }) => {
       queryClient.setQueryData<AdminLinkingCandidates>(
-        getCreditRegistrationLinkingCandidatesQueryKey({
-          path: { credit_registration_id: registrationId },
-        }),
+        getCreditRegistrationLinkingCandidatesQueryKey(
+          linkingCandidatesRequest(registrationId, true),
+        ),
         (current) =>
           current && {
             ...current,
@@ -100,7 +101,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
     }
   }
 
-  const hasCandidates = Boolean(data && data.candidates.length > 0)
+  const hasCandidates = candidates.length > 0
   const submit = handleSubmit((fields) => {
     if (data) {
       mutation.mutate({ fields, courseOrTargetId: data.course_or_target_id })
@@ -154,7 +155,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
               isRequired
               rules={{ required: t("credit-registration-admin-linking-candidates-pick-one") }}
             >
-              {data.candidates.map((candidate) => (
+              {candidates.map((candidate) => (
                 <Radio
                   key={candidate.student_number}
                   value={candidate.student_number}

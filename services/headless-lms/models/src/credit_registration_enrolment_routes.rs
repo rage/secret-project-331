@@ -165,21 +165,22 @@ RETURNING COALESCE(course_module_completion_id, external_completion_id) AS "subj
     Ok(res)
 }
 
-/// Sets or clears the Done the student pressed to say they had enrolled.
+/// Sets or clears the Done the student pressed to say they had enrolled. `Some` keeps an earlier
+/// press's time; `None` clears it.
 ///
 /// Errors with not-found when the student has not answered yet.
 pub async fn set_enrolment_confirmed(
     conn: &mut PgConnection,
     subject: SubjectId,
-    confirmed: bool,
+    confirmed_at: Option<DateTime<Utc>>,
 ) -> ModelResult<EnrolmentRouteAnswer> {
     let res = sqlx::query_as!(
         EnrolmentRouteAnswer,
         r#"
 UPDATE credit_registration_enrolment_routes
 SET enrolment_confirmed_at = CASE
-    WHEN $2 THEN COALESCE(enrolment_confirmed_at, now())
-    ELSE NULL
+    WHEN $2::timestamptz IS NULL THEN NULL
+    ELSE COALESCE(enrolment_confirmed_at, $2)
   END
 WHERE COALESCE(course_module_completion_id, external_completion_id) = $1
   AND deleted_at IS NULL
@@ -193,7 +194,38 @@ RETURNING COALESCE(course_module_completion_id, external_completion_id) AS "subj
   certificate_chosen_at
         "#,
         subject.id(),
-        confirmed,
+        confirmed_at,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
+/// Moves the press to now: the student pressed again after an admin's verdict, which is a new claim
+/// to check rather than the one the verdict answered.
+///
+/// Errors with not-found when the student has not answered yet.
+pub async fn repress_enrolment_confirmed(
+    conn: &mut PgConnection,
+    subject: SubjectId,
+) -> ModelResult<EnrolmentRouteAnswer> {
+    let res = sqlx::query_as!(
+        EnrolmentRouteAnswer,
+        r#"
+UPDATE credit_registration_enrolment_routes
+SET enrolment_confirmed_at = now()
+WHERE COALESCE(course_module_completion_id, external_completion_id) = $1
+  AND deleted_at IS NULL
+RETURNING COALESCE(course_module_completion_id, external_completion_id) AS "subject_id!",
+  route AS "route: _",
+  has_finnish_personal_identity_code,
+  need AS "need: _",
+  identification AS "identification: _",
+  need_after_reconsider AS "need_after_reconsider: _",
+  enrolment_confirmed_at,
+  certificate_chosen_at
+        "#,
+        subject.id(),
     )
     .fetch_one(conn)
     .await?;

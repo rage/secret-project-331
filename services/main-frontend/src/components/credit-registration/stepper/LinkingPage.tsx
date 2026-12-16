@@ -122,6 +122,18 @@ export const LinkingPage: React.FC<LinkingPageProps> = ({
             />
           </ul>
         )
+      case "on-other-account":
+        return (
+          <ul className={factsCss}>
+            <Fact
+              icon={<Envelope size={ICON_SIZE} />}
+              title={t("credit-registration-student-number-on-other-account-heading")}
+            >
+              {t("credit-registration-student-number-on-other-account-steps")}
+            </Fact>
+            {linkFact}
+          </ul>
+        )
       case "contact-support":
         return (
           <ul className={factsCss}>

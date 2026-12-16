@@ -21,8 +21,6 @@ export const BUTTON_MEDIUM = "medium" as const
 /** The status group a collapsed Passed stub stands for. */
 export const PASSED_GROUP = "passed" as const
 
-export const SINGLE_SELECTION = "single" as const
-
 /** The kinds of stored Sisu documents the panels link to. */
 export const SISU_DOCUMENT = {
   assessmentItem: "assessment_item",

@@ -125,7 +125,7 @@ export const tokensGlobal = injectGlobal`
     --focus-ring-offset-color: transparent;
     --focus-ring-color: rgb(31, 105, 100);
 
-    /* disabled */
+    /* disabled: unfilled controls fade; filled buttons take the --btn-disabled-* colors */
     --btn-disabled-opacity: 0.55;
 
     /* loading */
@@ -366,6 +366,11 @@ export const tokensGlobal = injectGlobal`
     --filter-chip-selected-border: var(--border-selected);
     --filter-chip-focus-ring: var(--focus-ring-color);
 
+    /* form section */
+    --form-section-title-fg: var(--text-primary);
+    --form-section-description-fg: var(--text-secondary);
+    --form-section-rule: var(--border-subtle);
+
     /* json viewer */
     --json-viewer-fg: var(--code-fg);
     --json-viewer-surface: var(--code-surface);
@@ -397,6 +402,20 @@ export const tokensGlobal = injectGlobal`
     --section-card-trigger-fg: var(--icon-default);
     --section-card-trigger-surface-hover: var(--surface-hover);
     --section-card-focus-ring: var(--focus-ring-color);
+
+    /* stepper */
+    --stepper-fg: var(--text-secondary);
+    --stepper-fg-reached: var(--text-primary);
+    --stepper-answer-fg: var(--text-secondary);
+    --stepper-circle-surface: var(--surface-raised);
+    --stepper-circle-border: var(--status-neutral-border);
+    --stepper-circle-fg: var(--text-secondary);
+    --stepper-reached: var(--status-success-fg);
+    --stepper-done-fg: var(--text-on-strong);
+    --stepper-current-fg: var(--color-green-700);
+    --stepper-current-halo: var(--status-success-surface);
+    --stepper-connector: var(--color-gray-100);
+    --stepper-connector-reached: var(--color-green-600);
 
     /* status text */
     --status-text-neutral-fg: var(--text-secondary);
@@ -490,6 +509,11 @@ export const tokensGlobal = injectGlobal`
     --btn-danger-bg-hover: var(--color-crimson-800);
     --btn-danger-bg-pressed: var(--color-crimson-900);
 
+    /* disabled filled buttons */
+    --btn-disabled-surface: var(--color-gray-100);
+    --btn-disabled-fg: var(--text-secondary);
+    --btn-disabled-reason-fg: var(--text-secondary);
+
     /* link */
     --btn-link-fg: var(--link-fg);
     --btn-link-fg-hover: var(--link-fg-hover);
@@ -522,7 +546,7 @@ export const tokensGlobal = injectGlobal`
     --field-fg: var(--field-text-color);
     --field-label: var(--field-label-color);
     --field-description: var(--field-message-color);
-    --field-placeholder: var(--color-gray-400);
+    --field-placeholder: var(--text-secondary);
     --field-chrome: var(--field-icon-color);
     --field-border: var(--field-border-color);
     --field-border-focus: var(--field-border-color-focus);
@@ -542,7 +566,6 @@ export const tokensGlobal = injectGlobal`
 
     /* switch-specific */
     --switch-thumb: var(--color-primary-100);
-    --switch-focus-ring: rgba(31, 105, 100, 0.18);
 
     /* query result */
     --query-skeleton-surface-light:

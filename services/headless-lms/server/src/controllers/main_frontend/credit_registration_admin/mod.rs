@@ -15,6 +15,7 @@ mod enrolment_checks;
 mod errors;
 mod history;
 mod ledger;
+mod look_into;
 mod materialize;
 mod phases;
 mod reconciliation;
@@ -27,13 +28,17 @@ use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_models::credit_registration_account_linking_emails::{
     self, CreditRegistrationAccountLinkingEmail,
 };
-use headless_lms_models::credit_registration_admin_actions::{self, ManualLinkingEmailSend};
+use headless_lms_models::credit_registration_admin_actions::{
+    self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
+    ManualLinkingEmailSend, NewCreditRegistrationAdminAction,
+};
 use headless_lms_models::credit_registration_events::{
     self, CreditRegistrationEventKind, NewCreditRegistrationEvent,
 };
 use headless_lms_models::credit_registrations::AttentionRules;
 use headless_lms_models::email_deliveries::EmailSendStatusReport;
 use headless_lms_models::student_number_verification_tokens;
+use headless_lms_utils::strings::non_empty_trimmed;
 use utoipa::{OpenApi, ToSchema};
 
 use crate::domain::authorization::AuthorizationToken;
@@ -48,6 +53,8 @@ use secrecy::ExposeSecret;
     dashboard::admin_resume_phase,
     dashboard::admin_run_phase_now,
     ledger::list_credit_registrations_for_admin,
+    ledger::list_credit_registration_ids_for_admin,
+    ledger::get_credit_registrations_for_admin_by_ids,
     ledger::get_credit_registration_for_admin,
     ledger::admin_transition_credit_registration,
     ledger::admin_bulk_transition_credit_registrations,
@@ -73,6 +80,7 @@ use secrecy::ExposeSecret;
     reconciliation::get_credit_registration_reconciliation,
     audit::list_credit_registration_admin_actions,
     audit::get_credit_registration_earlier_reasons,
+    audit::get_credit_registration_earlier_entries,
     history::get_credit_registration_pipeline_history,
     enrolment_checks::get_credit_registration_enrolment_checks,
     account_linking::get_account_linking_stats,
@@ -83,6 +91,9 @@ use secrecy::ExposeSecret;
     account_linking::admin_request_enrolment_list_fetch,
     account_linking::admin_dismiss_study_registry_conflict,
     account_linking::get_credit_registration_linking_candidates,
+    look_into::admin_search_accounts_for_look_into,
+    look_into::admin_check_same_person_for_look_into,
+    look_into::admin_look_into_credit_registration,
     account_linking::get_account_linking_courses,
     account_linking::get_account_linking_unlinked_enrolees,
     account_linking::get_account_linking_course_enrolees,
@@ -96,8 +107,12 @@ use secrecy::ExposeSecret;
     sisu_catalog::get_sisu_catalog_checks,
     sisu_catalog::get_sisu_catalog_system
 ), components(schemas(
-    // Only a query parameter names it, and utoipa takes schemas from bodies alone.
-    headless_lms_models::credit_registration_account_linking_emails::LinkingEmailListStatus
+    // Only query parameters name these, and utoipa takes schemas from bodies alone.
+    headless_lms_models::credit_registration_account_linking_emails::LinkingEmailListStatus,
+    audit::EarlierEntrySource,
+    headless_lms_models::library::credit_registration::timeline::TimelinePhase,
+    headless_lms_models::library::sisu_catalog::checks::SisuCatalogCheck,
+    headless_lms_models::credit_registration_verdicts::CreditRegistrationVerdictKind
 )))]
 pub(crate) struct MainFrontendCreditRegistrationAdminApiDoc;
 
@@ -142,6 +157,12 @@ fn required_reason(reason: &str) -> Result<&str, ControllerError> {
     Ok(trimmed)
 }
 
+/// Refuses an empty or whitespace student number, and returns it trimmed.
+fn required_student_number(raw: &str) -> Result<&str, ControllerError> {
+    non_empty_trimmed(raw)
+        .ok_or_else(|| controller_err!(BadRequest, "Name a student number.".to_string()))
+}
+
 /// Records an admin action on the row's timeline without moving its state.
 async fn insert_admin_action_event(
     tx: &mut PgConnection,
@@ -158,6 +179,34 @@ async fn insert_admin_action_event(
         },
     )
     .await?;
+    Ok(())
+}
+
+/// Adds an admin note to the row's timeline and audit log in one transaction.
+async fn add_admin_note(
+    conn: &mut PgConnection,
+    id: Uuid,
+    actor_user_id: Uuid,
+    note: &str,
+) -> Result<(), ControllerError> {
+    let mut tx = conn.begin().await?;
+    insert_admin_action_event(&mut tx, id, actor_user_id, note).await?;
+    credit_registration_admin_actions::record(
+        &mut tx,
+        &NewCreditRegistrationAdminAction {
+            target_id: Some(id),
+            reason: Some(note.to_string()),
+            affected_row_count: Some(1),
+            ..NewCreditRegistrationAdminAction::new(
+                CreditRegistrationAdminAction::AddNote,
+                CreditRegistrationAdminActionTarget::CreditRegistration,
+                actor_user_id,
+                GLOBAL_ADMIN_ROLE,
+            )
+        },
+    )
+    .await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -275,6 +324,7 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     history::_add_routes(cfg);
     enrolment_checks::_add_routes(cfg);
     account_linking::_add_routes(cfg);
+    look_into::_add_routes(cfg);
     student_numbers::_add_routes(cfg);
     materialize::_add_routes(cfg);
 }

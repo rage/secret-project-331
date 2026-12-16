@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT ucs.created_at AS \"course_started_at?\",\n  CASE\n    WHEN sig.last_visited_at IS NOT NULL THEN LEAST(sig.created_at, sig.last_visited_at)\n  END AS \"first_visited_at?\",\n  sig.last_visited_at AS \"last_visited_at?\",\n  sig.last_check_requested_at AS \"last_check_requested_at?\",\n  sig.check_request_source AS \"check_request_source?: EnrolmentCheckSource\",\n  route.route AS \"enrolment_route?: CreditRegistrationEnrolmentRoute\",\n  route.enrolment_confirmed_at AS \"pressed_at?\",\n  (\n    SELECT o.enrolled_at\n    FROM credit_registration_enrolment_check_outcomes o\n      JOIN credit_registrations attempt ON attempt.id = o.credit_registration_id\n    WHERE attempt.subject_id = cr.subject_id\n      AND o.is_enrolment_found\n      AND o.enrolled_at IS NOT NULL\n    ORDER BY o.checked_at DESC\n    LIMIT 1\n  ) AS \"checked_enrolled_at?\",\n  (\n    SELECT found.value #>> '{}'\n    FROM credit_registration_events e\n      CROSS JOIN LATERAL jsonb_path_query_first(\n        e.details,\n        'lax $.** ? (@.id == $id).enrolmentDateTime',\n        jsonb_build_object('id', cr.selected_enrolment_id)\n      ) AS found(value)\n    WHERE e.credit_registration_id = cr.id\n      AND e.deleted_at IS NULL\n      AND cr.selected_enrolment_id IS NOT NULL\n      AND found.value IS NOT NULL\n    ORDER BY e.created_at DESC\n    LIMIT 1\n  ) AS \"selected_enrolment_date_time?\"\nFROM credit_registrations cr\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN user_course_settings ucs ON ucs.user_id = cr.user_id\n  AND ucs.course_language_group_id = c.course_language_group_id\n  AND ucs.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(\n    sig.course_module_completion_id,\n    sig.external_completion_id\n  ) = cr.subject_id\n  AND sig.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(\n    route.course_module_completion_id,\n    route.external_completion_id\n  ) = cr.subject_id\n  AND route.deleted_at IS NULL\nWHERE cr.id = $1\n  AND cr.deleted_at IS NULL\n        ",
+  "query": "\nSELECT ucs.created_at AS \"course_started_at?\",\n  CASE\n    WHEN sig.last_visited_at IS NOT NULL THEN LEAST(sig.created_at, sig.last_visited_at)\n  END AS \"first_visited_at?\",\n  sig.last_visited_at AS \"last_visited_at?\",\n  sig.last_check_requested_at AS \"last_check_requested_at?\",\n  sig.check_request_source AS \"check_request_source?: EnrolmentCheckSource\",\n  route.route AS \"enrolment_route?: CreditRegistrationEnrolmentRoute\",\n  CASE WHEN sv.id IS NULL THEN route.enrolment_confirmed_at END AS \"pressed_at?\",\n  (\n    SELECT o.enrolled_at\n    FROM credit_registration_enrolment_check_outcomes o\n      JOIN credit_registrations attempt ON attempt.id = o.credit_registration_id\n    WHERE attempt.subject_id = cr.subject_id\n      AND o.is_enrolment_found\n      AND o.enrolled_at IS NOT NULL\n    ORDER BY o.checked_at DESC\n    LIMIT 1\n  ) AS \"checked_enrolled_at?\",\n  (\n    SELECT found.value #>> '{}'\n    FROM credit_registration_events e\n      CROSS JOIN LATERAL jsonb_path_query_first(\n        e.details,\n        'lax $.** ? (@.id == $id).enrolmentDateTime',\n        jsonb_build_object('id', cr.selected_enrolment_id)\n      ) AS found(value)\n    WHERE e.credit_registration_id = cr.id\n      AND e.deleted_at IS NULL\n      AND cr.selected_enrolment_id IS NOT NULL\n      AND found.value IS NOT NULL\n    ORDER BY e.created_at DESC\n    LIMIT 1\n  ) AS \"selected_enrolment_date_time?\"\nFROM credit_registrations cr\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN user_course_settings ucs ON ucs.user_id = cr.user_id\n  AND ucs.course_language_group_id = c.course_language_group_id\n  AND ucs.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(\n    sig.course_module_completion_id,\n    sig.external_completion_id\n  ) = cr.subject_id\n  AND sig.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(\n    route.course_module_completion_id,\n    route.external_completion_id\n  ) = cr.subject_id\n  AND route.deleted_at IS NULL\n  LEFT JOIN LATERAL (\n    SELECT standing.id\n    FROM credit_registration_standing_verdicts standing\n    WHERE standing.credit_registration_id = cr.id\n    ORDER BY standing.created_at DESC\n    LIMIT 1\n  ) sv ON TRUE\nWHERE cr.id = $1\n  AND cr.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -92,12 +92,7 @@
         "ordinal": 6,
         "name": "pressed_at?",
         "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_enrolment_routes",
-            "name": "enrolment_confirmed_at"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 7,
@@ -124,10 +119,10 @@
       true,
       true,
       true,
-      true,
+      null,
       null,
       null
     ]
   },
-  "hash": "204ea0fbb619ccc437142edc7da997d5e2d81da6e50b0e064c55b5b57537e260"
+  "hash": "f7a64b0c04a670be1dbbc59c0872c5698dea1198a6c1bd87a1aa7d4e69539e27"
 }

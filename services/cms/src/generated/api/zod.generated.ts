@@ -287,6 +287,11 @@ export const zEmailTemplateType = z.enum([
   "teacher_newsletter",
   "verify_network",
   "course_designer_weekly_digest",
+  "credit_registration_not_enrolled",
+  "credit_registration_wrong_course",
+  "credit_registration_old_account_sisu_address",
+  "credit_registration_old_account_confirmed",
+  "credit_registration_old_account_unconfirmed",
 ])
 
 export const zEmailTemplate = z.object({

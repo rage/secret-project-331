@@ -157,6 +157,16 @@ const EmailTemplatesList: React.FC = () => {
           return t("email-template-type-teacher-newsletter")
         case "course_designer_weekly_digest":
           return t("email-template-type-course-designer-weekly-digest")
+        case "credit_registration_not_enrolled":
+          return t("email-template-type-credit-registration-not-enrolled")
+        case "credit_registration_wrong_course":
+          return t("email-template-type-credit-registration-wrong-course")
+        case "credit_registration_old_account_sisu_address":
+          return t("email-template-type-credit-registration-old-account-sisu-address")
+        case "credit_registration_old_account_confirmed":
+          return t("email-template-type-credit-registration-old-account-confirmed")
+        case "credit_registration_old_account_unconfirmed":
+          return t("email-template-type-credit-registration-old-account-unconfirmed")
       }
     },
     [t],

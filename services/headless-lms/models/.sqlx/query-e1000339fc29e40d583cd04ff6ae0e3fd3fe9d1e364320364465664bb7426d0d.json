@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT cr.id AS credit_registration_id,\n  cr.user_id,\n  ud.email AS \"email?\",\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  COALESCE(cr.course_id, cr.external_credit_target_id) AS \"course_or_target_id!\",\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  cm.name AS \"course_module_name?\",\n  subj.uh_course_code AS \"uh_course_code?\",\n  subj.completion_date AS \"completion_date!\",\n  sig.last_visited_at AS \"last_visited_at?\",\n  CASE\n    WHEN sig.check_request_source = 'student_request' THEN sig.last_check_requested_at\n  END AS \"last_check_requested_at?\",\n  route.enrolment_confirmed_at AS \"pressed_at?\",\n  COUNT(*) OVER () AS \"total!\"\nFROM credit_registrations cr\n  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  AND NOT subj.is_withdrawn\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN course_modules cm ON cm.id = cr.course_module_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\n  LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(\n    sig.course_module_completion_id,\n    sig.external_completion_id\n  ) = cr.subject_id\n  AND sig.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(\n    route.course_module_completion_id,\n    route.external_completion_id\n  ) = cr.subject_id\n  AND route.deleted_at IS NULL\nWHERE cr.state = 'pending'\n  AND cr.superseded_by_id IS NULL\n  AND cr.deleted_at IS NULL\n  AND c.deleted_at IS NULL\n  AND cm.deleted_at IS NULL\n  AND t.deleted_at IS NULL\n  AND p.completion_eligible\n  AND NOT p.has_verified_student_number\n  AND ($1::timestamptz IS NULL OR subj.completion_date >= $1)\nORDER BY subj.completion_date,\n  cr.id\nLIMIT $2\n        ",
+  "query": "\nSELECT cr.id AS credit_registration_id,\n  cr.user_id,\n  ud.email AS \"email?\",\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  COALESCE(cr.course_id, cr.external_credit_target_id) AS \"course_or_target_id!\",\n  COALESCE(c.name, 'mooc.fi: ' || t.name) AS \"course_name!\",\n  cm.name AS \"course_module_name?\",\n  subj.uh_course_code AS \"uh_course_code?\",\n  subj.completion_date AS \"completion_date!\",\n  sig.last_visited_at AS \"last_visited_at?\",\n  CASE\n    WHEN sig.check_request_source = 'student_request' THEN sig.last_check_requested_at\n  END AS \"last_check_requested_at?\",\n  CASE WHEN sv.id IS NULL THEN route.enrolment_confirmed_at END AS \"pressed_at?\",\n  COUNT(*) OVER () AS \"total!\"\nFROM credit_registrations cr\n  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id\n  JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id\n  AND NOT subj.is_withdrawn\n  LEFT JOIN courses c ON c.id = cr.course_id\n  LEFT JOIN course_modules cm ON cm.id = cr.course_module_id\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\n  LEFT JOIN user_details ud ON ud.user_id = cr.user_id\n  LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(\n    sig.course_module_completion_id,\n    sig.external_completion_id\n  ) = cr.subject_id\n  AND sig.deleted_at IS NULL\n  LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(\n    route.course_module_completion_id,\n    route.external_completion_id\n  ) = cr.subject_id\n  AND route.deleted_at IS NULL\n  LEFT JOIN LATERAL (\n    SELECT standing.id\n    FROM credit_registration_standing_verdicts standing\n    WHERE standing.credit_registration_id = cr.id\n    ORDER BY standing.created_at DESC\n    LIMIT 1\n  ) sv ON TRUE\nWHERE cr.state = 'pending'\n  AND cr.superseded_by_id IS NULL\n  AND cr.deleted_at IS NULL\n  AND c.deleted_at IS NULL\n  AND cm.deleted_at IS NULL\n  AND t.deleted_at IS NULL\n  AND p.completion_eligible\n  AND NOT p.has_verified_student_number\n  AND ($1::timestamptz IS NULL OR subj.completion_date >= $1)\nORDER BY subj.completion_date,\n  cr.id\nLIMIT $2\n        ",
   "describe": {
     "columns": [
       {
@@ -124,12 +124,7 @@
         "ordinal": 12,
         "name": "pressed_at?",
         "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_enrolment_routes",
-            "name": "enrolment_confirmed_at"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 13,
@@ -157,9 +152,9 @@
       true,
       true,
       null,
-      true,
+      null,
       null
     ]
   },
-  "hash": "f138571d05afc5873033d0abe5f419bbfba48bfda9904c2adc5c9c43bda09c3e"
+  "hash": "e1000339fc29e40d583cd04ff6ae0e3fd3fe9d1e364320364465664bb7426d0d"
 }

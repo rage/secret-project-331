@@ -1,6 +1,6 @@
 "use client"
 
-import { cx } from "@emotion/css"
+import { css, cx } from "@emotion/css"
 import type { FocusableElement } from "@react-types/shared"
 import React from "react"
 import { mergeProps, useButton, useObjectRef, VisuallyHidden } from "react-aria"
@@ -51,8 +51,12 @@ type OwnedButtonDomKeys =
   | "loadingLabel"
   | "autoFocus"
   | "disabledReason"
+  | "disabledReasonDisplay"
   | "isFullWidth"
   | "appearance"
+
+/** Whether a `Button`'s `disabledReason` is only announced or also shown. */
+export type ButtonDisabledReasonDisplay = "hidden" | "beside"
 
 export type ButtonDomProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, OwnedButtonDomKeys>
 
@@ -73,6 +77,12 @@ export type ButtonProps = PressHandlers & {
    * description, so keyboard and screen reader users can find out why.
    */
   disabledReason?: string | undefined
+  /**
+   * `beside` also shows `disabledReason` as text just before the button, for a step that cannot
+   * go on until something is done. The text is a sibling of the button, so `className` does not
+   * reach it. Defaults to `hidden`: announced only.
+   */
+  disabledReasonDisplay?: ButtonDisabledReasonDisplay
   type?: "button" | "submit" | "reset"
   name?: string
   value?: string | number | readonly string[]
@@ -102,11 +112,20 @@ export type ButtonProps = PressHandlers & {
   "data-testid"?: string | undefined
 }
 
+const disabledReasonBesideCss = css`
+  color: var(--btn-disabled-reason-fg);
+  font-size: var(--font-size-1);
+  line-height: 1.4;
+`
+
 /**
  * Button on react-aria `useButton`, in the house variants and sizes.
  *
  * @example
  * <Button variant="link" appearance="quiet" onPress={showAll}>Show all 32 items</Button>
+ * <Button disabledReason={t("check-the-box")} disabledReasonDisplay="beside" onPress={next}>
+ *   {t("next")}
+ * </Button>
  */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   function Button(props, forwardedRef) {
@@ -121,6 +140,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       appearance,
       disabled = false,
       disabledReason,
+      disabledReasonDisplay = "hidden",
       children,
       onPress,
       onPressStart,
@@ -214,7 +234,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabledReasonProps,
     )
 
-    return (
+    const button = (
       <button
         {...mergedButtonProps}
         ref={ref}
@@ -244,10 +264,22 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             <VisuallyHidden id={loadingDescId}>{loadingLabel}</VisuallyHidden>
           </>
         ) : null}
-        {hasDisabledReason ? (
+        {hasDisabledReason && disabledReasonDisplay === "hidden" ? (
           <VisuallyHidden id={disabledReasonId}>{disabledReason}</VisuallyHidden>
         ) : null}
       </button>
+    )
+
+    if (!hasDisabledReason || disabledReasonDisplay === "hidden") {
+      return button
+    }
+    return (
+      <>
+        <span id={disabledReasonId} className={disabledReasonBesideCss}>
+          {disabledReason}
+        </span>
+        {button}
+      </>
     )
   },
 )

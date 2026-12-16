@@ -35,6 +35,10 @@ impl EmailBlock for QuoteEmailBlock {
         } else {
             inner_html.to_string()
         };
+        // An empty quote, such as an unfilled optional placeholder, is dropped with its citation.
+        if html_to_text(&body).trim().is_empty() {
+            return String::new();
+        }
         format!(
             r#"<table role="presentation" class="email-quote" width="100%" cellpadding="0" cellspacing="0" border="0" style="width: 100%; margin: 0 0 18px;"><tr><td style="padding: 0 0 0 16px; border: 0; border-left: 4px solid {QUOTE_BORDER_COLOR}; font-size: 16px; line-height: 26px; color: {QUOTE_TEXT_COLOR};">{body}{citation}</td></tr></table>"#
         )
@@ -48,6 +52,9 @@ impl EmailBlock for QuoteEmailBlock {
         } else {
             inner_text.to_owned()
         };
+        if body.trim().is_empty() {
+            return String::new();
+        }
         let mut lines: Vec<String> = body
             .lines()
             .map(|line| format!("> {line}").trim_end().to_string())

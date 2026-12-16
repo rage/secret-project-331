@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH due AS (\n  SELECT id\n  FROM credit_registrations\n  WHERE state = 'failed_retryable'\n    AND next_attempt_at > now()\n    AND superseded_by_id IS NULL\n    AND deleted_at IS NULL\n    AND ($2::uuid IS NULL OR course_id = $2)\n    AND ($4::uuid IS NULL OR external_credit_target_id = $4)\n    AND ($3::uuid IS NULL OR credit_unit_id = $3)\n  ORDER BY next_attempt_at\n  LIMIT $1\n)\nUPDATE credit_registrations cr\nSET next_attempt_at = now()\nFROM due\nWHERE cr.id = due.id\nRETURNING cr.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "eaa26514edd18832cd9f859ef8e95f1738c4a92a8c082e686c40d63b67989505"
+}

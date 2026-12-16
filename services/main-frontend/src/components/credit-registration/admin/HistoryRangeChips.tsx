@@ -5,10 +5,8 @@ import { useTranslation } from "react-i18next"
 
 import { FilterChipGroup } from "@/shared-module/components"
 
-import { CREDIT_REGISTRATION_NS } from "../constants"
+import { CREDIT_REGISTRATION_NS, SINGLE_SELECTION } from "../constants"
 import { HISTORY_RANGES } from "./historyChart"
-
-const SINGLE_SELECTION = "single"
 
 /** How many days of daily snapshots a history chart covers. */
 const HistoryRangeChips: React.FC<{ days: number; onChange: (days: number) => void }> = ({

@@ -2,6 +2,7 @@
 
 import { css } from "@emotion/css"
 import type { Meta, StoryObj } from "@storybook/react-vite"
+import { useState } from "react"
 
 import {
   Badge,
@@ -115,4 +116,28 @@ export const Sorted = {
 export const Empty = {
   args: { ...Default.args, rows: [], emptyState: "No registrations on this course yet." },
   render: Default.render,
+} satisfies Story
+
+function SingleSelectionTable(args: CaptionedTableProps) {
+  const [picked, setPicked] = useState<string | null>("2")
+  return (
+    <div className={wrapCss}>
+      <Table
+        {...args}
+        selection={{
+          mode: "single",
+          selectedKeys: picked === null ? [] : [picked],
+          onChange: (keys) => setPicked([...keys][0] ?? null),
+        }}
+        expandableRow={(row) => `Last updated ${row.updated} for ${row.student}.`}
+        expandedRowKeys={picked === null ? [] : [picked]}
+      />
+    </div>
+  )
+}
+
+/** One row picked with a radio or a press on the row; its detail opens under it. */
+export const SingleSelection = {
+  args: Default.args,
+  render: (args) => <SingleSelectionTable {...args} />,
 } satisfies Story

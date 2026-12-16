@@ -50,7 +50,7 @@ export function ThrottledChildRenderer({
   )
 
   return (
-    <div ref={ref} data-testid={`throttled-renderer-${id}`}>
+    <div ref={ref} data-testid={`throttled-renderer-${id}`} data-load-slot={status}>
       {hasStarted
         ? content
         : (placeholder ?? (

@@ -226,6 +226,18 @@ describe("role contrast", () => {
     }
   })
 
+  test.each([
+    ["--btn-disabled-fg", "--btn-disabled-surface"],
+    ["--btn-disabled-reason-fg", "--dialog-surface"],
+    ["--field-placeholder", "--field-bg"],
+    ["--stepper-answer-fg", "--stepper-circle-surface"],
+    ["--stepper-done-fg", "--stepper-reached"],
+  ])("%s keeps 4.5:1 on %s", (foreground, surface) => {
+    expect(contrastRatio(resolveColor(foreground), resolveColor(surface))).toBeGreaterThanOrEqual(
+      4.5,
+    )
+  })
+
   test("component tokens map only to roles", () => {
     const root = rootDeclarations()
     const prefixes = [
@@ -235,6 +247,7 @@ describe("role contrast", () => {
       "--dialog-",
       "--empty-state-",
       "--filter-chip-",
+      "--form-section-",
       "--json-viewer-",
       "--notice-",
       "--section-card-",

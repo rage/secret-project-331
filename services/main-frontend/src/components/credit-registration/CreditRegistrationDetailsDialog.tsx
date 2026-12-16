@@ -37,6 +37,7 @@ import {
   registrationTeacherExplanation,
 } from "./creditRegistrationCopy"
 import EnrolmentRecheckBlock from "./EnrolmentRecheckBlock"
+import { verdictStatusLine } from "./enrolmentVerdictCopy"
 import RetryCreditRegistrationBlock from "./RetryCreditRegistrationBlock"
 import {
   codeValueCss,
@@ -86,6 +87,11 @@ const supportReferenceValueCss = css`
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+`
+
+// The message is shown to the student exactly as written, line breaks included.
+const verdictMessageCss = css`
+  white-space: pre-wrap;
 `
 
 const CreditRegistrationDetailsDialog: React.FC<Props> = ({
@@ -141,6 +147,35 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
       ),
     },
   ]
+  const verdict = registration.enrolment_verdict
+  if (verdict && verdict.kind !== "handled_another_way") {
+    items.push({
+      label: t("label-credit-registration-enrolment-check"),
+      value: (
+        <span className={stackedCellCss}>
+          <span>{verdictStatusLine(t, verdict.kind, verdict.checked_at, i18n.language)}</span>
+          {verdict.wrong_course && (
+            <span>
+              {t("credit-registration-teacher-verdict-wrong-course", {
+                course: verdict.wrong_course,
+              })}
+            </span>
+          )}
+          {verdict.message && (
+            <span className={verdictMessageCss}>
+              {t("credit-registration-teacher-verdict-message", { message: verdict.message })}
+            </span>
+          )}
+        </span>
+      ),
+    })
+  }
+  if (registration.is_handled_another_way) {
+    items.push({
+      label: t("label-credit-registration-enrolment-check"),
+      value: t("credit-registration-teacher-handled-another-way"),
+    })
+  }
   if (registration.enrolment_realisation_name) {
     items.push({
       label: t("label-credit-registration-sisu-course-instance"),

@@ -73,6 +73,7 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { useControllableState } from "../lib/utils/controllable"
+import { includeIf } from "../lib/utils/nullability"
 import { Pagination } from "./Pagination"
 import {
   checkableInputCss,
@@ -80,6 +81,7 @@ import {
   choiceMarkCss,
   choiceMarkVisibleCss,
   indeterminateMarkCss,
+  radioMarkCss,
   resolveChoiceIndicatorCss,
 } from "./primitives/checkableStyles"
 import { ChevronIcon } from "./primitives/ChevronIcon"
@@ -94,6 +96,7 @@ import {
   controlCellCss,
   controlColumnWidthCss,
   detailCellCss,
+  detailCellInsetCss,
   emptyStateCellCss,
   expandIconCss,
   expandLabelCss,
@@ -225,22 +228,51 @@ export type TableColumnFiltersState = ColumnFiltersState
 /** Column ids mapped to whether they show; a column left out shows. */
 export type TableColumnVisibilityState = ColumnVisibilityState
 
-/** Row selection through a leading checkbox column. Controlled: hand it the picked keys. */
+/**
+ * `multiple` picks rows with checkboxes and a select-all in the header. `single` picks one row
+ * with a radio, or a press anywhere on the row outside its controls, and has no select-all.
+ */
+export type TableSelectionMode = "multiple" | "single"
+
+/**
+ * Row selection through a leading checkbox or radio column. Controlled: hand it the picked keys.
+ *
+ * @example
+ * <Table
+ *   caption={t("people-on-the-list")}
+ *   columns={columns}
+ *   rows={people}
+ *   rowKey={(person) => person.id}
+ *   selection={{
+ *     mode: "single",
+ *     selectedKeys: picked === null ? [] : [picked],
+ *     onChange: (keys) => setPicked([...keys][0] ?? null),
+ *   }}
+ *   expandableRow={(person) => <PersonDetail person={person} />}
+ *   expandedRowKeys={picked === null ? [] : [picked]}
+ * />
+ */
 export interface TableSelection<Row> {
+  /** Defaults to `multiple`. */
+  mode?: TableSelectionMode
   /**
    * The picked rows, keyed by `String(rowKey(row, index))`. Keys of rows not on screen are kept
    * through a select-all, which only adds or drops the keys on screen.
    */
   selectedKeys: Iterable<string>
-  /** Called with every picked key, on this page and off it. */
+  /**
+   * Called with every picked key, on this page and off it. In `single` mode, the table never
+   * empties the set once a row is picked; clear it through `selectedKeys`, e.g. when a "None of
+   * these" option outside the table is picked.
+   */
   onChange: (selectedKeys: Set<string>) => void
   /** Rows that cannot be picked. Their box is disabled and select-all passes over them. */
   isRowSelectable?: (row: Row) => boolean
-  /** Accessible name for the header checkbox. Defaults to a shared-module string. */
+  /** Accessible name for the select-all checkbox of `multiple` mode. Defaults to a shared string. */
   selectAllLabel?: string
   /**
-   * Accessible name for one row's checkbox. Defaults to "Select row" followed by the row header
-   * cell's text.
+   * Accessible name for one row's checkbox or radio. Defaults to "Select row" followed by the row
+   * header cell's text.
    */
   rowLabel?: (row: Row) => string
 }
@@ -310,6 +342,13 @@ export interface TableOptions<Row extends RowData> {
   expandableRow?: (row: Row) => React.ReactNode
   /** Rows whose detail is open on first render, e.g. the row a deep link points at. */
   defaultExpandedRowKeys?: Iterable<React.Key>
+  /**
+   * Rows whose detail is open, for a caller that ties the detail to something else, such as the
+   * picked row in `single` selection. The caller then owns expansion: there is no toggle column,
+   * `defaultExpandedRowKeys` and `expandOnRowPress` are ignored, and the detail starts at the
+   * first data column so it reads as part of its row.
+   */
+  expandedRowKeys?: Iterable<React.Key>
   /** Lets a press anywhere on an expandable row, outside its controls, toggle its detail. */
   expandOnRowPress?: boolean
   /** An icon placed before the first data cell's content, such as the row's status. */
@@ -366,6 +405,8 @@ const CHECKBOX_SHAPE = "checkbox" as const
 const CHEVRON_RIGHT = "right" as const
 const SPAN_ELEMENT = "span" as const
 const SELECTION_MULTIPLE = "multiple" as const
+const SELECTION_SINGLE = "single" as const
+const RADIO_SHAPE = "radio" as const
 const SELECTION_NONE = "none" as const
 const SELECTION_BEHAVIOR_TOGGLE = "toggle" as const
 const DISABLED_BEHAVIOR_SELECTION = "selection" as const
@@ -389,6 +430,8 @@ type RowKind =
 interface RowView {
   kind: RowKind
   toggleExpanded?: () => void
+  /** A press on the row, outside its controls, picks it. */
+  isPickable?: boolean
 }
 
 interface ColumnView {
@@ -401,6 +444,8 @@ interface TableView {
   columns: Map<Key, ColumnView>
   stickyClassFor: (columnKey: Key) => string | undefined
   isStacking: boolean
+  /** Control columns a detail row's content is indented past; 0 runs it from the table's edge. */
+  detailInsetColumns: number
 }
 
 type GridNode = TableState<unknown>["collection"]["headerRows"][number]
@@ -470,6 +515,33 @@ const NAVIGATION_KEY_HANDLERS = ["onKeyDown", "onKeyDownCapture"] as const
 type KeyboardHandler = (event: React.KeyboardEvent) => void
 
 /**
+ * Renders a column's `cell` through one component per column id that calls the newest `cell`
+ * function. TanStack mounts a `cell` function as a component of its own, so a `columns` array
+ * built anew on every render would otherwise remount every cell and lose its state. So a `cell`
+ * that calls hooks itself must call the same ones whatever function a column passes later; put
+ * mode-dependent state in a component the cell returns.
+ */
+function useStableCellRenderer() {
+  const latestRenderers = useRef(new Map<string, (context: unknown) => React.ReactNode>())
+  const components = useRef(new Map<string, React.FC<{ context: unknown }>>())
+  return (columnId: string, renderer: unknown, context: unknown): React.ReactNode => {
+    if (typeof renderer !== "function") {
+      // oxlint-disable-next-line typescript/no-explicit-any -- a string or nothing, rendered as is
+      return flexRender(renderer as any, context as any)
+    }
+    latestRenderers.current.set(columnId, renderer as (context: unknown) => React.ReactNode)
+    let Cell = components.current.get(columnId)
+    if (Cell === undefined) {
+      Cell = function ColumnCell({ context: cellContext }) {
+        return latestRenderers.current.get(columnId)?.(cellContext) ?? null
+      }
+      components.current.set(columnId, Cell)
+    }
+    return <Cell context={context} />
+  }
+}
+
+/**
  * Drops React Aria's press-to-select from a row or cell: only the checkbox picks a row, so a
  * press on a link or button in a cell must not toggle the row as well.
  */
@@ -526,39 +598,58 @@ function withoutTextEntryNavigation<P extends object>(props: P): P {
 const INTERACTIVE_SELECTOR =
   'a, button, input, select, textarea, label, summary, [role="button"], [role="link"], [role="checkbox"]'
 
-function TableCheckbox(props: AriaCheckboxProps) {
+/**
+ * A row's or the header's selection control. The radio shape is a native radio driven by React
+ * Aria's checkbox props: it only ever turns on, which is all single selection asks of it.
+ */
+function TableCheckbox({
+  shape = CHECKBOX_SHAPE,
+  ...props
+}: AriaCheckboxProps & { shape?: typeof CHECKBOX_SHAPE | typeof RADIO_SHAPE }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const toggleState = useToggleState(props)
   const { inputProps, isSelected, isDisabled } = useCheckbox(props, toggleState, inputRef)
   const isIndeterminate = props.isIndeterminate ?? false
+  const isRadio = shape === RADIO_SHAPE
 
   return (
     // The indicator below is positioned, so it paints over the transparent input and eats the
     // click; a label ancestor is what forwards that click to the input.
     // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the input is the child
     <label className={checkboxShellCss} data-disabled={isDisabled ? "true" : "false"}>
-      <input {...inputProps} className={checkableInputCss} ref={inputRef} />
+      <input
+        {...inputProps}
+        className={checkableInputCss}
+        ref={inputRef}
+        type={isRadio ? RADIO_SHAPE : CHECKBOX_SHAPE}
+      />
       <span
         aria-hidden="true"
-        className={resolveChoiceIndicatorCss(CHECKBOX_SIZE, CHECKBOX_SHAPE)}
+        className={resolveChoiceIndicatorCss(CHECKBOX_SIZE, shape)}
         data-disabled={isDisabled ? "true" : "false"}
         data-indeterminate={isIndeterminate ? "true" : "false"}
         data-selected={isSelected ? "true" : "false"}
       >
-        <span
-          className={cx(
-            choiceMarkCss,
-            checkboxMarkCss,
-            isSelected && !isIndeterminate && choiceMarkVisibleCss,
-          )}
-        />
-        <span
-          className={cx(
-            choiceMarkCss,
-            indeterminateMarkCss,
-            isIndeterminate && choiceMarkVisibleCss,
-          )}
-        />
+        {isRadio ? (
+          <span className={cx(choiceMarkCss, radioMarkCss, isSelected && choiceMarkVisibleCss)} />
+        ) : (
+          <>
+            <span
+              className={cx(
+                choiceMarkCss,
+                checkboxMarkCss,
+                isSelected && !isIndeterminate && choiceMarkVisibleCss,
+              )}
+            />
+            <span
+              className={cx(
+                choiceMarkCss,
+                indeterminateMarkCss,
+                isIndeterminate && choiceMarkVisibleCss,
+              )}
+            />
+          </>
+        )}
       </span>
     </label>
   )
@@ -570,16 +661,25 @@ function SelectAllCheckbox({ label }: { label: string }) {
   return <TableCheckbox {...checkboxProps} aria-label={label} />
 }
 
-function RowCheckbox({ rowKey, label }: { rowKey: Key; label: string | undefined }) {
+function RowCheckbox({
+  rowKey,
+  label,
+  isRadio,
+}: {
+  rowKey: Key
+  label: string | undefined
+  isRadio: boolean
+}) {
   const state = useTableStateContext()
   const { t } = useTranslation("shared-module")
   const { checkboxProps } = useTableSelectionCheckbox({ key: rowKey }, state)
+  const shape = isRadio ? RADIO_SHAPE : CHECKBOX_SHAPE
   if (label === undefined) {
     // React Aria labels the box by itself plus the row header cell, so this reads "Select row Ada".
-    return <TableCheckbox {...checkboxProps} aria-label={t("table.selectRow")} />
+    return <TableCheckbox {...checkboxProps} aria-label={t("table.selectRow")} shape={shape} />
   }
   const { "aria-labelledby": _rowHeaderLabel, ...unlabeled } = checkboxProps
-  return <TableCheckbox {...unlabeled} aria-label={label} />
+  return <TableCheckbox {...unlabeled} aria-label={label} shape={shape} />
 }
 
 /**
@@ -659,6 +759,9 @@ function BodyCellView({
   const className = isFullWidth
     ? cx(
         rowKind === ROW_DETAIL && detailCellCss,
+        rowKind === ROW_DETAIL &&
+          view.detailInsetColumns > 0 &&
+          detailCellInsetCss(view.detailInsetColumns),
         rowKind === ROW_GROUP && groupHeaderCellCss,
         rowKind === ROW_STUB && groupStubCellCss,
         rowKind === ROW_EMPTY && cx(cellCss, emptyStateCellCss),
@@ -710,12 +813,17 @@ function BodyRowView({ node, view }: { node: GridNode; view: TableView }) {
   const kind = rowView?.kind ?? ROW_DATA
   const isSelected = kind === ROW_DATA && state.selectionManager.isSelected(node.key)
   const toggleExpanded = rowView?.toggleExpanded
+  const isPickable = rowView?.isPickable === true
+  const isPressable = toggleExpanded !== undefined || isPickable
   const ariaRowProps = withoutPointerSelection(rowProps)
 
   const handleClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
     const interactive = (event.target as Element).closest(INTERACTIVE_SELECTOR)
     if (interactive === null || !event.currentTarget.contains(interactive)) {
       toggleExpanded?.()
+      if (isPickable) {
+        state.selectionManager.replaceSelection(node.key)
+      }
     }
   }
 
@@ -736,14 +844,10 @@ function BodyRowView({ node, view }: { node: GridNode; view: TableView }) {
   return (
     <tr
       {...ariaRowProps}
-      className={cx(
-        rowFocusCss,
-        isSelected && selectedRowCss,
-        toggleExpanded !== undefined && pressableRowCss,
-      )}
+      className={cx(rowFocusCss, isSelected && selectedRowCss, isPressable && pressableRowCss)}
       data-row-key={kind === ROW_DATA ? String(node.key) : undefined}
       data-table-row={kind}
-      onClick={toggleExpanded === undefined ? undefined : handleClick}
+      onClick={isPressable ? handleClick : undefined}
       onKeyDown={handleKeyDown}
       ref={ref}
     >
@@ -840,6 +944,7 @@ export function Table<Row extends RowData>({
   onCollapsedGroupKeysChange,
   expandableRow,
   defaultExpandedRowKeys,
+  expandedRowKeys,
   expandOnRowPress = false,
   rowStatusIcon,
   selection,
@@ -891,9 +996,15 @@ export function Table<Row extends RowData>({
   })
   // Keyed like the selection, not by row index: the rows under a paged or re-sorted table are not
   // the ones an index pointed at, and an expanded index would open a different row's detail.
-  const [expandedRowIds, setExpandedRowIds] = useState<ReadonlySet<string>>(
+  const [uncontrolledExpandedRowIds, setExpandedRowIds] = useState<ReadonlySet<string>>(
     () => new Set([...(defaultExpandedRowKeys ?? [])].map(String)),
   )
+  const isExpansionControlled = expandedRowKeys !== undefined
+  const controlledExpandedRowIds = useMemo(
+    () => (expandedRowKeys === undefined ? undefined : new Set([...expandedRowKeys].map(String))),
+    [expandedRowKeys],
+  )
+  const expandedRowIds = controlledExpandedRowIds ?? uncontrolledExpandedRowIds
   const [paginationState, setPaginationState] = useState<PaginationState>(() => ({
     pageIndex: 0,
     pageSize: pagination?.pageSize ?? Number.POSITIVE_INFINITY,
@@ -979,6 +1090,8 @@ export function Table<Row extends RowData>({
     ],
   )
 
+  const renderCell = useStableCellRenderer()
+
   const table = useTanStackTable({
     features,
     columns: allColumns,
@@ -990,7 +1103,7 @@ export function Table<Row extends RowData>({
     onExpandedChange: (updater) => {
       const next = functionalUpdate(updater, expanded)
       const isExpanded = (id: string) => next === true || next[id] === true
-      if (next !== true) {
+      if (next !== true && !isExpansionControlled) {
         setExpandedRowIds(
           new Set(
             Object.keys(next).filter((id) => next[id] === true && !id.startsWith(GROUP_ROW_PREFIX)),
@@ -1034,8 +1147,10 @@ export function Table<Row extends RowData>({
 
   const isStacking = responsive === "stack"
   const hasSelection = selection !== undefined
+  const isSingleSelection = selection?.mode === SELECTION_SINGLE
   const hasExpandable = expandableRow !== undefined
-  const controlColumnCount = (hasSelection ? 1 : 0) + (hasExpandable ? 1 : 0)
+  const hasExpandToggle = hasExpandable && !isExpansionControlled
+  const controlColumnCount = (hasSelection ? 1 : 0) + (hasExpandToggle ? 1 : 0)
   const leafColumns = table.getVisibleLeafColumns()
   const totalColumnCount = leafColumns.length + controlColumnCount
 
@@ -1109,7 +1224,7 @@ export function Table<Row extends RowData>({
     if (hasSelection) {
       stickyByColumn.set(SELECT_COLUMN_ID, stickyClassAt(0))
     }
-    if (hasExpandable) {
+    if (hasExpandToggle) {
       stickyByColumn.set(EXPAND_COLUMN_ID, stickyClassAt(hasSelection ? 1 : 0))
     }
     const firstColumn = leafColumns[0]
@@ -1156,7 +1271,13 @@ export function Table<Row extends RowData>({
   }
 
   const ariaColumns: ColumnElement[] = []
-  if (hasSelection) {
+  if (isSingleSelection) {
+    ariaColumns.push(
+      <AriaColumn key={SELECT_COLUMN_ID} textValue={t("table.pickColumn")}>
+        <VisuallyHidden elementType={SPAN_ELEMENT}>{t("table.pickColumn")}</VisuallyHidden>
+      </AriaColumn>,
+    )
+  } else if (hasSelection) {
     const selectAllLabel = selection.selectAllLabel ?? t("table.selectAllRows")
     ariaColumns.push(
       <AriaColumn key={SELECT_COLUMN_ID} textValue={selectAllLabel}>
@@ -1164,7 +1285,7 @@ export function Table<Row extends RowData>({
       </AriaColumn>,
     )
   }
-  if (hasExpandable) {
+  if (hasExpandToggle) {
     ariaColumns.push(
       <AriaColumn key={EXPAND_COLUMN_ID} textValue={t("table.detailsColumn")}>
         <VisuallyHidden elementType={SPAN_ELEMENT}>{t("table.detailsColumn")}</VisuallyHidden>
@@ -1207,11 +1328,15 @@ export function Table<Row extends RowData>({
     if (hasSelection) {
       cells.push(
         <AriaCell key={`${row.id}::${SELECT_COLUMN_ID}`}>
-          <RowCheckbox label={selection.rowLabel?.(row.original)} rowKey={row.id} />
+          <RowCheckbox
+            isRadio={isSingleSelection}
+            label={selection.rowLabel?.(row.original)}
+            rowKey={row.id}
+          />
         </AriaCell>,
       )
     }
-    if (hasExpandable) {
+    if (hasExpandToggle) {
       cells.push(
         <AriaCell key={`${row.id}::${EXPAND_COLUMN_ID}`}>
           {row.getCanExpand() ? (
@@ -1226,7 +1351,7 @@ export function Table<Row extends RowData>({
       )
     }
     row.getVisibleCells().forEach((cell, cellIndex) => {
-      let content = flexRender(cell.column.columnDef.cell, cell.getContext())
+      let content = renderCell(cell.column.id, cell.column.columnDef.cell, cell.getContext())
       if (cellIndex === 0 && rowStatusIcon !== undefined) {
         content = (
           <span className={statusCellContentCss}>
@@ -1270,7 +1395,10 @@ export function Table<Row extends RowData>({
     }
     rowViews.set(row.id, {
       kind: ROW_DATA,
-      ...(expandOnRowPress && canExpand ? { toggleExpanded: () => row.toggleExpanded() } : {}),
+      ...includeIf(expandOnRowPress && hasExpandToggle && canExpand, {
+        toggleExpanded: () => row.toggleExpanded(),
+      }),
+      ...includeIf(isSingleSelection && row.getCanSelect(), { isPickable: true }),
     })
     ariaRows.push(
       <AriaRow key={row.id} textValue="">
@@ -1320,6 +1448,11 @@ export function Table<Row extends RowData>({
   const ariaSelectedKeys = new Set([...dataIdsOnPage].filter((id) => selectedKeys.has(id)))
 
   const handleSelectionChange = (keys: Selection) => {
+    if (isSingleSelection) {
+      const picked = keys === "all" ? undefined : [...keys].map(String)[0]
+      table.setRowSelection(picked === undefined ? {} : { [picked]: true })
+      return
+    }
     const pickedOnPage =
       keys === "all"
         ? selectableIdsOnPage
@@ -1342,8 +1475,13 @@ export function Table<Row extends RowData>({
       <AriaTableHeader key="header">{ariaColumns}</AriaTableHeader>,
       <AriaTableBody key="body">{ariaRows}</AriaTableBody>,
     ],
-    selectionMode: hasSelection ? SELECTION_MULTIPLE : SELECTION_NONE,
+    selectionMode: isSingleSelection
+      ? SELECTION_SINGLE
+      : hasSelection
+        ? SELECTION_MULTIPLE
+        : SELECTION_NONE,
     selectionBehavior: SELECTION_BEHAVIOR_TOGGLE,
+    disallowEmptySelection: isSingleSelection,
     selectedKeys: ariaSelectedKeys,
     onSelectionChange: handleSelectionChange,
     disabledKeys,
@@ -1369,6 +1507,7 @@ export function Table<Row extends RowData>({
     columns: columnViews,
     stickyClassFor: (columnKey) => stickyByColumn.get(columnKey),
     isStacking,
+    detailInsetColumns: isExpansionControlled ? controlColumnCount : 0,
   }
 
   const bodyNodes = [...state.collection.body.childNodes]
@@ -1401,7 +1540,7 @@ export function Table<Row extends RowData>({
             {isSized ? (
               <colgroup>
                 {hasSelection ? <col className={controlColumnWidthCss} /> : null}
-                {hasExpandable ? <col className={controlColumnWidthCss} /> : null}
+                {hasExpandToggle ? <col className={controlColumnWidthCss} /> : null}
                 {leafColumns.map((column) => (
                   <col className={colClassById.get(column.id)} key={column.id} />
                 ))}

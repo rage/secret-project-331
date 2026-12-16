@@ -224,21 +224,6 @@ fn unlinked_enrolled_before<'a>(
         .collect()
 }
 
-/// [`unlinked_enrolled_before`] over a whole roster, each person once with their latest enrolment.
-pub(crate) async fn list_unlinked_enrolled_before(
-    conn: &mut PgConnection,
-    people: &[RosterPerson],
-    since: DateTime<Utc>,
-) -> CreditRegistrationResult<Vec<RosterPerson>> {
-    let distinct = distinct_people(people);
-    let linked_rows = load_linked_accounts(conn, &distinct).await?;
-    let linked = LinkedAccounts::new(&linked_rows);
-    Ok(unlinked_enrolled_before(&distinct, &linked, since)
-        .into_iter()
-        .cloned()
-        .collect())
-}
-
 /// A person on a course's rosters with the account linked to them, if any.
 #[derive(Debug, Clone)]
 pub struct ListedEnrolee {

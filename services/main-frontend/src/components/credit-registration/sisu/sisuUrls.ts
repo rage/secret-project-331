@@ -1,4 +1,4 @@
-import type { SisuDocumentKind } from "@/generated/api/types.generated"
+import type { SisuDocumentKind, SisuVersionSummary } from "@/generated/api/types.generated"
 import {
   creditRegistrationCourseRoute,
   creditRegistrationCoursesRoute,
@@ -33,6 +33,19 @@ export const sisuCourseUnitStaffUrl = (
 export const sisuCourseUnitStudentUrl = (courseUnitId: string): string =>
   `${SISU_ORIGIN}/student/courseunit/${segment(courseUnitId)}/brochure`
 
+/** The version of a course unit that is valid today. */
+export const currentSisuVersion = (
+  versions: readonly SisuVersionSummary[],
+): SisuVersionSummary | undefined => versions.find((version) => version.is_current)
+
+/** A version's course unit links, as staff and as students see it. */
+export const courseUnitVersionUrls = (
+  version: SisuVersionSummary,
+): { staffUrl: string | null; studentUrl: string } => ({
+  staffUrl: sisuCourseUnitStaffUrl(version.id, version.first_curriculum_period_id),
+  studentUrl: sisuCourseUnitStudentUrl(version.id),
+})
+
 /** A student's basic information in Sisu's staff view. */
 export const sisuStudentStaffUrl = (sisuPersonId: string): string =>
   `${SISU_ORIGIN}/tutor/role/staff/student/${segment(sisuPersonId)}/basic/basic-info`
@@ -40,6 +53,9 @@ export const sisuStudentStaffUrl = (sisuPersonId: string): string =>
 /** A realisation's enrolled students in Sisu's staff view. */
 export const sisuRealisationStaffUrl = (realisationId: string): string =>
   `${SISU_ORIGIN}/teacher/role/staff/teaching/course-unit-realisations/view/${segment(realisationId)}/enrolment/enrolled`
+
+/** Sisu's staff search for students by name or number. */
+export const sisuStudentSearchUrl = (): string => `${SISU_ORIGIN}/tutor/role/staff/search/students`
 
 // Only the forms confirmed to render; Swedish readers get the English page.
 const STUDIES_SERVICE_REALISATION_PATHS: Record<string, string> = {

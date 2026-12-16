@@ -11,6 +11,7 @@ import { phaseAnchorId } from "@/components/credit-registration/admin/adminLinks
 import AdminPhaseActions from "@/components/credit-registration/admin/AdminPhaseActions"
 import ApiLogSection from "@/components/credit-registration/admin/ApiLogSection"
 import BulkChangesSection from "@/components/credit-registration/admin/BulkChangesSection"
+import { BULK_CHANGES_ANCHOR, BULK_PARAM } from "@/components/credit-registration/admin/bulkPicker"
 import CircuitBreakerSection from "@/components/credit-registration/admin/CircuitBreakerSection"
 import EndpointSummarySection from "@/components/credit-registration/admin/EndpointSummarySection"
 import ErrorCodeSection from "@/components/credit-registration/admin/ErrorCodeSection"
@@ -21,6 +22,7 @@ import {
   phaseHealthLabel,
 } from "@/components/credit-registration/admin/phaseStatus"
 import QueueSizeByStateSection from "@/components/credit-registration/admin/QueueSizeByStateSection"
+import { useQueryParamFilters } from "@/components/credit-registration/admin/useQueryParamFilters"
 import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ALIGN_END,
@@ -253,19 +255,25 @@ const SystemPage: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const phasesQuery = useCreditRegistrationPhases()
   const [isHistoryOpen, setIsHistoryOpen] = useState(false)
-  const [isBulkOpen, setIsBulkOpen] = useState(false)
-  const [bulkErrorCode, setBulkErrorCode] = useState<CreditRegistrationErrorCode | null>(null)
+  const filters = useQueryParamFilters()
+  // A link that narrows the picker opens it, so the rows it names are in view.
+  const [isBulkOpen, setIsBulkOpen] = useState(() =>
+    Object.values(BULK_PARAM).some((name) => filters.param(name) !== undefined),
+  )
   const bulkSectionRef = useRef<HTMLDivElement>(null)
+  const [scrollToBulk, setScrollToBulk] = useState(isBulkOpen)
 
   useEffect(() => {
-    if (bulkErrorCode) {
+    if (scrollToBulk) {
       bulkSectionRef.current?.scrollIntoView()
+      setScrollToBulk(false)
     }
-  }, [bulkErrorCode])
+  }, [scrollToBulk])
 
   const selectRowsWithErrorCode = (errorCode: CreditRegistrationErrorCode) => {
-    setBulkErrorCode(errorCode)
+    filters.applyParams({ [BULK_PARAM.errorCode]: errorCode })
     setIsBulkOpen(true)
+    setScrollToBulk(true)
   }
 
   return (
@@ -287,14 +295,14 @@ const SystemPage: React.FC = () => {
           </div>
         )}
       </SectionCard>
-      <div ref={bulkSectionRef}>
+      <div ref={bulkSectionRef} id={BULK_CHANGES_ANCHOR}>
         <SectionCard
           collapsible
           title={t("credit-registration-heading-bulk-changes")}
           expanded={isBulkOpen}
           onExpandedChange={setIsBulkOpen}
         >
-          {isBulkOpen && <BulkChangesSection prefilledErrorCode={bulkErrorCode} />}
+          {isBulkOpen && <BulkChangesSection />}
         </SectionCard>
       </div>
       <CircuitBreakerSection />

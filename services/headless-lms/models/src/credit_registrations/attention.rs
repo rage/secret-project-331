@@ -6,7 +6,7 @@
 //! Registrations filter, daily snapshot) is [`count_needing_attention`] or a grouping of the same
 //! rows, so none can disagree.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::TimeDelta;
 use utoipa::ToSchema;
@@ -23,8 +23,10 @@ use crate::library::credit_registration::moocfi_report::MOOCFI_REPORT_OVERDUE_AF
 use crate::library::credit_registration::sisu_rejection::{
     SisuRejectionReason, rejection_reasons_of,
 };
-use crate::library::credit_registration::timeline::{Engagement, TimelinePosition};
-use crate::library::sisu_catalog::checks::{RegistrationFacts, bearing_on_registration};
+use crate::library::credit_registration::timeline::{Engagement, TimelinePhase, TimelinePosition};
+use crate::library::sisu_catalog::checks::{
+    RegistrationFacts, SisuCatalogCheck, bearing_on_registration,
+};
 use crate::prelude::*;
 use crate::sisu_catalog_findings::SisuSetupProblem;
 
@@ -98,6 +100,61 @@ pub enum AttentionStanding {
     /// A blocking problem accounts for every reason it carries, so it is listed under that problem
     /// instead of in the badge.
     ExplainedByProblem,
+}
+
+/// Where the Needs attention tab lists a picked row: the finer split of [`AttentionStanding`].
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
+pub enum AttentionSection {
+    /// Counted in the badge, under the row's timeline phase.
+    Phase(TimelinePhase),
+    RunningLate,
+    Dismissed,
+    /// Grouped under the problem that accounts for every reason the row carries.
+    Problem(BlockingProblem),
+}
+
+impl AttentionSection {
+    /// The row's standing; the section only adds which phase or problem.
+    pub fn standing(&self) -> AttentionStanding {
+        match self {
+            Self::Phase(_) => AttentionStanding::NeedsAttention,
+            Self::RunningLate => AttentionStanding::RunningLate,
+            Self::Dismissed => AttentionStanding::Dismissed,
+            Self::Problem(_) => AttentionStanding::ExplainedByProblem,
+        }
+    }
+
+    /// Whether `selector` names this section.
+    pub fn is_selected_by(&self, selector: AttentionSectionSelector<'_>) -> bool {
+        match (self, selector) {
+            (Self::Phase(phase), AttentionSectionSelector::Phase(selected)) => *phase == selected,
+            (
+                Self::Problem(problem),
+                AttentionSectionSelector::SisuProblem { check, course_code },
+            ) => {
+                problem.kind == BlockingProblemKind::SisuCourseSetup
+                    && problem.subject == course_code
+                    && problem
+                        .sisu_setup_problem
+                        .as_ref()
+                        .is_some_and(|setup| setup.check_id == check)
+            }
+            _ => false,
+        }
+    }
+}
+
+/// A Needs attention section a list can be narrowed to, so that "select these rows" picks exactly
+/// what the section shows.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum AttentionSectionSelector<'a> {
+    Phase(TimelinePhase),
+    /// A Sisu setup problem group. `course_code` is the group's subject as the tab gives it, compared
+    /// exactly.
+    SisuProblem {
+        check: SisuCatalogCheck,
+        course_code: &'a str,
+    },
 }
 
 /// What kind of thing a [`BlockingProblem`] is, which decides what its `subject` names.
@@ -362,16 +419,22 @@ impl AttentionRegistration {
             .is_some_and(|dismissed| self.reasons.iter().all(|reason| dismissed.contains(reason)))
     }
 
-    /// Which Needs attention section the row is listed in under `problems`.
+    /// The row's standing under `problems`; see [`Self::section`].
     pub fn standing(&self, problems: &BlockingProblems) -> AttentionStanding {
+        self.section(problems).standing()
+    }
+
+    /// Where the Needs attention tab lists the row under `problems`. The tab and every list
+    /// narrowed to one of its sections place rows by this alone.
+    pub fn section(&self, problems: &BlockingProblems) -> AttentionSection {
         if self.is_dismissed() {
-            AttentionStanding::Dismissed
-        } else if self.blocking_problem(problems).is_some() {
-            AttentionStanding::ExplainedByProblem
+            AttentionSection::Dismissed
+        } else if let Some(problem) = self.blocking_problem(problems) {
+            AttentionSection::Problem(problem)
         } else if self.reasons.iter().any(|reason| reason.is_person_level()) {
-            AttentionStanding::NeedsAttention
+            AttentionSection::Phase(self.position().step.phase())
         } else {
-            AttentionStanding::RunningLate
+            AttentionSection::RunningLate
         }
     }
 }
@@ -379,6 +442,9 @@ impl AttentionRegistration {
 /// Every live row at least one detector picks, oldest phase start first, narrowed to `only_ids`
 /// when given. A superseded row is picked only when its report-back is late: acting on a replaced
 /// attempt is never right, but mooc.fi still has to learn of its registration.
+///
+/// A row with a standing enrollment verdict is never picked, and nor is a student-number wait whose
+/// student has an old-account case: both wait on the student.
 pub async fn get_attention_items(
     conn: &mut PgConnection,
     rules: &AttentionRules,
@@ -513,6 +579,12 @@ FROM credit_registrations cr
         AND NOT p.has_verified_student_number
         AND subj.completion_date >= $7::timestamptz
         AND s.last_mailing_fetch_started_at >= route.enrolment_confirmed_at + ($8::bigint * INTERVAL '1 second')
+        AND NOT EXISTS (
+          SELECT 1
+          FROM credit_registration_old_account_cases oac
+          WHERE oac.user_id = cr.user_id
+            AND oac.deleted_at IS NULL
+        )
         AND (
           s.linking_unlinked_enrolled_before_count > 0
           OR NOT EXISTS (
@@ -575,6 +647,11 @@ WHERE (
     OR d.report_back_overdue
   )
   AND cr.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM credit_registration_standing_verdicts sv
+    WHERE sv.credit_registration_id = cr.id
+  )
   AND (
     $9::uuid [] IS NULL
     OR cr.id = ANY($9)
@@ -610,6 +687,46 @@ ORDER BY cr.phase_started_at,
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// Whether someone has done something about a row since it entered its phase, without taking it off
+/// the queue: a reaction is a note or a linking email sent by hand. An older reaction was to a
+/// problem the row may no longer have.
+pub fn is_reacted_to_since(
+    phase_started_at: DateTime<Utc>,
+    reaction_times: impl IntoIterator<Item = DateTime<Utc>>,
+) -> bool {
+    reaction_times
+        .into_iter()
+        .any(|reacted_at| reacted_at >= phase_started_at)
+}
+
+/// The ids of `rows` someone has reacted to, by [`is_reacted_to_since`]. For a caller that has not
+/// loaded the notes and the hand-sent linking emails itself.
+pub async fn get_reacted_ids(
+    conn: &mut PgConnection,
+    rows: &[AttentionRegistration],
+) -> ModelResult<HashSet<Uuid>> {
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let source_ids: Vec<Uuid> = rows
+        .iter()
+        .map(|row| row.course_or_target_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let reaction_times = crate::credit_registration_admin_actions::get_latest_reaction_times(
+        conn,
+        &ids,
+        &source_ids,
+    )
+    .await?;
+    Ok(rows
+        .iter()
+        .filter(|row| {
+            is_reacted_to_since(row.phase_started_at, reaction_times.get(&row.id).copied())
+        })
+        .map(|row| row.id)
+        .collect())
 }
 
 /// The canonical Needs attention count: what the tab badge, the overview and the daily snapshot

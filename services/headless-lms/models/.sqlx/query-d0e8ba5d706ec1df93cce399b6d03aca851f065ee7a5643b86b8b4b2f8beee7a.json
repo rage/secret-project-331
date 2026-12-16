@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM credit_registration_standing_verdicts v\n      JOIN credit_registrations cr ON cr.id = v.credit_registration_id\n    WHERE cr.subject_id = $1\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d0e8ba5d706ec1df93cce399b6d03aca851f065ee7a5643b86b8b4b2f8beee7a"
+}

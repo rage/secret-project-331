@@ -378,6 +378,11 @@ async fn template_replacements(
         | EmailTemplateType::CreditRegistrationAccountLinking
         | EmailTemplateType::CreditRegistrationActionNeeded
         | EmailTemplateType::CreditRegistrationRegistered
+        | EmailTemplateType::CreditRegistrationNotEnrolled
+        | EmailTemplateType::CreditRegistrationWrongCourse
+        | EmailTemplateType::CreditRegistrationOldAccountSisuAddress
+        | EmailTemplateType::CreditRegistrationOldAccountConfirmed
+        | EmailTemplateType::CreditRegistrationOldAccountUnconfirmed
         | EmailTemplateType::CourseDesignerWeeklyDigest => None,
     };
 

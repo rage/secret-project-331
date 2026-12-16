@@ -9,7 +9,7 @@ import React, { useContext } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { UserCourseProgress } from "@/generated/api/types.generated"
-import useUserCourseProgress from "@/hooks/course-material/useUserCourseProgress"
+import { useOwnCourseProgress } from "@/hooks/course-material/useOwnCourseProgress"
 import SkipLink from "@/shared-module/common/components/SkipLink"
 import LoginStateContext from "@/shared-module/common/contexts/LoginStateContext"
 import { baseTheme } from "@/shared-module/common/styles"
@@ -149,7 +149,7 @@ const Topbar: React.FC<TopbarProps> = ({
   const menuState = useOverlayTriggerState({})
   const courseInstanceId = useAtomValue(materialInstanceAtom)?.id
   const organizationSlug = useAtomValue(organizationSlugAtom)
-  const userCourseProgress = useUserCourseProgress(courseInstanceId).data
+  const userCourseProgress = useOwnCourseProgress(courseInstanceId).data
   const showEndQuestionnaireModuleId = needsToShowEndQuestionnaire(userCourseProgress)
 
   return (

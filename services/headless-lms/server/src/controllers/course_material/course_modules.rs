@@ -1,11 +1,8 @@
 use headless_lms_models::{
-    application_task_default_language_models::ApplicationTask,
-    course_instances,
+    application_task_default_language_models::ApplicationTask, course_instances,
     course_module_ending_questions::CourseModuleEndingQuestion,
     course_module_ending_questions_answers::NewCourseModuleEndingQuestionsAnswer,
-    course_module_ending_questions_follow_up::{
-        CourseModuleEndingQuestionsFollowUp, NewCourseModuleEndingQuestionsFollowUp,
-    },
+    course_module_ending_questions_follow_up::CourseModuleEndingQuestionsFollowUp,
     user_course_exercise_service_variables,
 };
 use models::{course_modules, library::custom_view_exercises::CustomViewExerciseSubmissions};
@@ -255,11 +252,11 @@ async fn save_course_module_end_questionnaire_answers(
         &mut tx,
         &user.id,
         &course_module_id,
-        follow_up,
+        questions,
     )
     .await?;
 
-    tx.commit();
+    tx.commit().await?;
 
     token.authorized_ok(web::Json(follow_up))
 }
@@ -270,7 +267,7 @@ GET `/api/v0/course-material/course-modules/course/:course_id/:course_module_id/
 Gets more course module end questions.
 */
 #[utoipa::path(
-    post,
+    get,
 path = "/course/{course_id}/{course_module_id}/follow_questions",    operation_id = "getCourseModuleEndQuestionnaireAnswersFollowUp",
     tag = "course-material-course-modules",
     params(
@@ -315,7 +312,7 @@ path = "/course/{course_id}/{course_module_id}/follow_questions",    operation_i
         ("course_id" = Uuid, Path, description = "Course id"),
         ("course_module_id" = Uuid, Path, description = "Course module id")
     ),
-    request_body = Vec<NewCourseModuleEndingQuestionsFollowUp>,
+    request_body = Vec<(Uuid, String)>,
     responses(
         (status = 200, description = "Course module end questionnaire", body = ())
     )
@@ -331,8 +328,12 @@ async fn save_course_module_end_questionnaire_follow_up(
     let mut conn = pool.acquire().await?;
     let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
 
-    models::course_module_ending_questions_follow_up::update_answers(&mut conn, &user.id, *payload)
-        .await?;
+    let follow_up = models::course_module_ending_questions_follow_up::update_answers(
+        &mut conn,
+        &user.id,
+        payload.to_owned(),
+    )
+    .await?;
 
     token.authorized_ok(web::Json(follow_up))
 }

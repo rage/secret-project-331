@@ -3360,6 +3360,7 @@ dependencies = [
  "tracing",
  "tracing-error",
  "tracing-subscriber",
+ "unicode-normalization",
  "url",
  "utoipa",
  "uuid",

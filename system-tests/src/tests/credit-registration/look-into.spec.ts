@@ -273,5 +273,30 @@ test("Select these opens the bulk picker on exactly the section, and a bulk verd
   expect(remaining).toHaveLength(0)
 })
 
+test("Look into this: only adding a note skips the remaining questions", async ({ page }) => {
+  const dialog = await openLookInto(page, OLD_ACCOUNT_WAITING)
+  await dialog.getByRole("button", { name: "Only add a note" }).click()
+  const steps = dialog.getByRole("list", { name: "Steps" })
+  await expect(steps).toContainText("Skipped")
+  await expect(dialog.getByText("What was found")).toBeHidden()
+
+  await dialog.getByRole("button", { name: "Back" }).click()
+  await expect(
+    dialog.getByRole("grid", { name: "People on the CRS-LOOK-101 enrollment list" }),
+  ).toBeVisible()
+  await dialog.getByRole("button", { name: "Only add a note" }).click()
+
+  const note = "Asked the student which account they use."
+  await dialog.getByRole("textbox", { name: "Note" }).fill(note)
+  await dialog.getByRole("button", { name: "Save a note" }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText("Saved the note.")).toBeVisible()
+
+  const item = listedAttentionItems(await attentionItems(page.request)).find(
+    (candidate) => candidate.email === OLD_ACCOUNT_WAITING.email,
+  )
+  expect(item?.reasons).toContain("student_number_stuck")
+})
+
 const rowEmails = async (rows: Locator): Promise<string[]> =>
   (await rows.allInnerTexts()).map((text) => text.match(/[\w.+-]+@[\w.-]+/)?.[0] ?? text)

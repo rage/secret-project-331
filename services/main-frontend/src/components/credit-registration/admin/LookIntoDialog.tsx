@@ -84,6 +84,7 @@ import {
   previousStep,
   settledAccount,
   settledStudentNumber,
+  skipReason,
   STEP,
   stepAnswer,
   TYPED_NUMBER_FIELD,
@@ -135,10 +136,13 @@ interface FlowState {
   searchSeed: string
   /** The picked account's user id, `NONE_PICK`, or `null`. */
   accountPick: string | null
+  /** See `LookIntoAnswers.noteOnlyFrom`. */
+  noteOnlyFrom: Step | null
 }
 
 type FlowEvent =
   | { type: "go"; step: Step }
+  | { type: "noteOnly" }
   | { type: "pickPerson"; person: PersonAnswer }
   | { type: "checkNumber"; number: string }
   | { type: "search"; query: string; seed?: string }
@@ -153,12 +157,15 @@ const INITIAL_FLOW: FlowState = {
   searchedQuery: "",
   searchSeed: "",
   accountPick: null,
+  noteOnlyFrom: null,
 }
 
 const flowReducer = (state: FlowState, event: FlowEvent): FlowState => {
   switch (event.type) {
     case "go":
-      return { ...state, step: event.step }
+      return { ...state, step: event.step, noteOnlyFrom: null }
+    case "noteOnly":
+      return { ...state, step: STEP.summary, noteOnlyFrom: state.step }
     case "pickPerson":
       return { ...state, person: event.person, accountPick: null }
     case "checkNumber":
@@ -307,6 +314,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     enrollment: fields.enrollment === "" ? null : fields.enrollment,
     account,
     isJudgedSamePerson: fields.isJudgedSamePerson,
+    noteOnlyFrom: flow.noteOnlyFrom,
   }
 
   const kind = summaryKind(answers)
@@ -382,6 +390,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     }
     setSubmitRefusal(null)
     dispatch({ type: "go", step: next })
+  }
+
+  const goNoteOnly = () => {
+    setSubmitRefusal(null)
+    dispatch({ type: "noteOnly" })
   }
 
   const goBack = () => {
@@ -828,6 +841,16 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
             <ReasonField control={control} auditAction={AUDIT_ACTION.CANCEL_HANDLED_ANOTHER_WAY} />
           </div>
         )
+      case "note_only":
+        return (
+          <div className={lookIntoProseCss}>
+            <ReasonField
+              control={control}
+              auditAction={AUDIT_ACTION.ADD_NOTE}
+              description={t("credit-registration-look-into-note-description")}
+            />
+          </div>
+        )
       case "note":
         return (
           <div className={lookIntoProseCss}>
@@ -848,9 +871,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   const summaryStep = (
     <>
-      <FormSection title={t("credit-registration-look-into-what-was-found")}>
-        <DescriptionList items={summaryFacts()} />
-      </FormSection>
+      {effectiveKind !== "note_only" && (
+        <FormSection title={t("credit-registration-look-into-what-was-found")}>
+          <DescriptionList items={summaryFacts()} />
+        </FormSection>
+      )}
       <FormSection title={t("credit-registration-look-into-action")}>
         <div className={lookIntoStepCss}>
           {mutation.isError && <ErrorNotice error={mutation.error} density={DENSITY_COMPACT} />}
@@ -873,6 +898,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       case "handled_another_way":
         return t("credit-registration-look-into-cancel-registration")
       case "note":
+      case "note_only":
         return t("credit-registration-look-into-save-note")
     }
   }
@@ -922,7 +948,9 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       state,
       answer:
         state === "skipped"
-          ? t("credit-registration-look-into-answer-not-needed")
+          ? skipReason(answers, step) === "note_only"
+            ? t("credit-registration-look-into-answer-skipped")
+            : t("credit-registration-look-into-answer-not-needed")
           : answer
             ? stepAnswerLabel(t, answer)
             : undefined,
@@ -938,9 +966,21 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       className={dialogWidthCss}
       title={t("credit-registration-look-into-title", { name: studentName || item.email })}
       footerStart={
-        <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>
-          {t("credit-registration-look-into-close")}
-        </Button>
+        <>
+          <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>
+            {t("credit-registration-look-into-close")}
+          </Button>
+          {!(isOnSummary && (effectiveKind === "note" || effectiveKind === "note_only")) && (
+            <Button
+              variant={BUTTON_SECONDARY}
+              size="medium"
+              disabled={mutation.isPending}
+              onPress={goNoteOnly}
+            >
+              {t("credit-registration-look-into-note-only")}
+            </Button>
+          )}
+        </>
       }
       actions={actions}
     >

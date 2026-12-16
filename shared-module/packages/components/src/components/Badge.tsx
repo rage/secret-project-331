@@ -11,10 +11,13 @@ export type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger"
 export type BadgeSize = "default" | "compact"
 
 export interface BadgeProps {
-  /** Semantic tone. Colour alone never carries meaning — pair with text (ideally an icon). */
+  /** Semantic tone. Color alone never carries meaning — pair with text (ideally an icon). */
   tone?: BadgeTone
+  /** Defaults to `default`. */
   size?: BadgeSize
+  /** A decorative glyph before the text; hidden from assistive tech. */
   icon?: React.ReactNode
+  /** The status text. */
   children: React.ReactNode
   className?: string
   /** Optional hover-only text. Not reachable on touch and not announced — use `description` for anything the reader needs rather than a nicety. */
@@ -27,33 +30,33 @@ export interface BadgeProps {
   "data-testid"?: string | undefined
 }
 
-// Tinted chips: pale bg, darker border, dark text. The yellow ramp is not contrast-safe as text, so
-// warning carries its hue in the background and border only.
+// Tinted chips: pale ground, darker border, dark text. Warning carries its hue in the ground and
+// border only, because the yellow ramp is not contrast-safe as text.
 const toneCss: Record<BadgeTone, string> = {
   neutral: css`
-    background: var(--color-gray-50);
-    border-color: var(--color-gray-200);
-    color: var(--color-gray-700);
+    background: var(--badge-neutral-surface);
+    border-color: var(--badge-neutral-border);
+    color: var(--badge-neutral-fg);
   `,
   info: css`
-    background: var(--color-blue-50);
-    border-color: var(--color-blue-200);
-    color: var(--color-blue-700);
+    background: var(--badge-info-surface);
+    border-color: var(--badge-info-border);
+    color: var(--badge-info-fg);
   `,
   success: css`
-    background: var(--color-green-100);
-    border-color: var(--color-green-300);
-    color: var(--color-green-700);
+    background: var(--badge-success-surface);
+    border-color: var(--badge-success-border);
+    color: var(--badge-success-fg);
   `,
   warning: css`
-    background: var(--color-yellow-100);
-    border-color: var(--color-yellow-700);
-    color: var(--color-gray-800);
+    background: var(--badge-warning-surface);
+    border-color: var(--badge-warning-border);
+    color: var(--badge-warning-fg);
   `,
   danger: css`
-    background: var(--color-crimson-100);
-    border-color: var(--color-crimson-300);
-    color: var(--color-crimson-800);
+    background: var(--badge-danger-surface);
+    border-color: var(--badge-danger-border);
+    color: var(--badge-danger-fg);
   `,
 }
 
@@ -65,7 +68,7 @@ const rootCss = css`
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: var(--font-size-1);
   font-weight: 600;
   line-height: 1.2;
@@ -95,10 +98,15 @@ const wrapCss = css`
 const descriptionCss = css`
   font-size: var(--font-size-1);
   font-weight: 400;
-  color: var(--color-gray-500);
+  color: var(--badge-description-fg);
 `
 
-/** Status pill. Statuses only: a count or a plain fact reads better as text than as a chip. */
+/**
+ * Status pill. Statuses only: a count or a plain fact reads better as text than as a chip.
+ *
+ * @example
+ * <Badge tone="warning" size="compact">1 problem</Badge>
+ */
 export const Badge: React.FC<BadgeProps> = ({
   tone = "neutral",
   size = "default",

@@ -25,7 +25,10 @@ use utoipa::{OpenApi, ToSchema};
 use crate::domain::authorization::{
     fetch_user_roles, is_permitted_on_course, is_permitted_on_exam,
 };
-use headless_lms_utils::{services::sisu::SisuClient, strings::is_ietf_language_code_like};
+use headless_lms_utils::{
+    services::sisu::{self, kori::SisuCaller},
+    strings::is_ietf_language_code_like,
+};
 use models::{
     chapters::Chapter,
     course_instances::{CourseInstance, CourseInstanceForm, NewCourseInstance},
@@ -3004,7 +3007,6 @@ async fn get_sisu_course_llm_descriptions(
     pool: web::Data<PgPool>,
     app_conf: web::Data<ApplicationConfiguration>,
     user: AuthUser,
-    sisu_client: web::Data<SisuClient>,
 ) -> ControllerResult<web::Json<SisuDescriptionResponse>> {
     let (course_modules, course_lang, message_suggest_llm, token) = {
         let mut conn = pool.acquire().await?;
@@ -3028,10 +3030,16 @@ async fn get_sisu_course_llm_descriptions(
         .into_iter()
         .filter_map(|course_module| course_module.uh_course_code)
         .collect::<Vec<String>>();
-    let course_ids = SisuClient::get_course_ids(&sisu_client, uh_course_codes).await?;
-    let course_info = SisuClient::get_course_info(&sisu_client, course_ids).await?;
-
-    let parsed_course_info = SisuClient::parse_course_info(course_info, course_lang);
+    let parsed_course_info = {
+        let mut conn = pool.acquire().await?;
+        let mut documents = models::sisu_catalog_read_through::SisuReadThrough::new(
+            &mut conn,
+            &app_conf.base_url,
+            SisuCaller::CourseDescriptions,
+            SISU_DESCRIPTIONS_FETCH_BUDGET,
+        );
+        sisu::course_descriptions(&mut documents, &uh_course_codes, &course_lang).await?
+    };
 
     let llm_descriptions = headless_lms_chatbot::course_description_summary::generate_description(
         &app_conf,
@@ -3041,6 +3049,9 @@ async fn get_sisu_course_llm_descriptions(
     .await?;
     token.authorized_ok(web::Json(llm_descriptions))
 }
+
+/// How long the description generator may spend asking Sisu before it uses what is stored.
+const SISU_DESCRIPTIONS_FETCH_BUDGET: std::time::Duration = std::time::Duration::from_secs(30);
 
 /**
 POST `/api/v0/main-frontend/courses/:course_id/update-metadata` - Update metadata.

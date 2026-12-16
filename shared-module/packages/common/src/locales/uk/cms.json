@@ -190,6 +190,7 @@
   "exercise-max-points": "Максимальна кількість балів",
   "exercise-name": "Назва вправи",
   "exercise-title": "Вправа",
+  "exercise-title-with-number": "Вправа {{number}}",
   "exercises-in-chapter-placeholder": "Заповнювач вправ у розділі",
   "exercises-in-chapter-placeholder-explanation": "Цей блок розташований на кожній головній сторінці розділу, наприклад, /розділ-1/ для переліку та переходу до різних вправ у розділі.",
   "expandable-content-explanation": "Цей блок має один або кілька заголовків, кожен з яких має контент, який можна розгорнути/згорнути",

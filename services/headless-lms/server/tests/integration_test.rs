@@ -24,10 +24,7 @@ use headless_lms_server::{
     domain::models_requests::JwtKey,
     setup_tracing,
 };
-use headless_lms_utils::{
-    file_store::local_file_store::LocalFileStore, services::sisu::SisuClient,
-    services::tmc::TmcClient,
-};
+use headless_lms_utils::{file_store::local_file_store::LocalFileStore, services::tmc::TmcClient};
 use secrecy::SecretString;
 use sqlx::{Connection, PgConnection, PgPool, Postgres, migrate::MigrateDatabase};
 use tokio::sync::Mutex;
@@ -47,7 +44,6 @@ pub async fn init_db() -> String {
     if let Some(db) = DB_URL.lock().await.as_ref() {
         return db.clone();
     }
-    dotenvy::dotenv().ok();
     let db = test_database_url();
     if Postgres::database_exists(&db)
         .await
@@ -95,6 +91,7 @@ async fn test_runtime_config() -> &'static ServerRuntimeConfig {
             altcha_hmac_secret: SecretString::new("integration-test-intentionally-public".into()),
             form_context_secret: SecretString::new("integration-test-intentionally-public".into()),
             altcha_cost: 1,
+            answer_proof_settings: Default::default(),
             test_mode: app_conf.test_mode,
             allow_no_https_for_development: true,
             host: "0.0.0.0".to_string(),
@@ -135,7 +132,8 @@ pub async fn test_config() -> ServerConfig {
         redis_url: runtime_config.redis_url.clone(),
         mock_suotar_redis_db_index: runtime_config.mock_suotar_redis_db_index,
         tmc_client: TmcClient::mock_for_test(),
-        sisu_client: SisuClient::mock_for_test(),
+        altcha_hmac_secret: runtime_config.altcha_hmac_secret.clone(),
+        answer_proof_settings: runtime_config.answer_proof_settings.clone(),
     }
     .build()
     .await

@@ -31,6 +31,16 @@ import {
   useDialog,
 } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  GRADE: "grade",
+  QUESTION: "question",
+  STATUS: "status",
+  ANSWERED: "answered",
+  GRADED: "graded",
+  UNPUBLISHED_GRADINGS: "unpublishedGradings",
+  POINTS: "points",
+} as const
+
 const GradingPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
@@ -198,8 +208,9 @@ const GradingPage: React.FC = () => {
         `}
         columns={[
           {
+            id: COLUMN_ID.GRADE,
             header: t("label-grade"),
-            cell: (exercise) => (
+            cell: ({ row: { original: exercise } }) => (
               <Button
                 variant={"primary"}
                 size={"small"}
@@ -212,23 +223,37 @@ const GradingPage: React.FC = () => {
             ),
           },
           {
+            id: COLUMN_ID.QUESTION,
             header: t("question"),
-            cell: (exercise) => t("question-n", { n: exercise.order_number + 1 }),
+            meta: { isRowHeader: true },
+            cell: ({ row: { original: exercise } }) =>
+              t("question-n", { n: exercise.order_number + 1 }),
           },
-          { header: t("status"), cell: (exercise) => exercise.id && gradedCheck(exercise.id) },
           {
+            id: COLUMN_ID.STATUS,
+            header: t("status"),
+            cell: ({ row: { original: exercise } }) => exercise.id && gradedCheck(exercise.id),
+          },
+          {
+            id: COLUMN_ID.ANSWERED,
             header: t("number-of-answered"),
-            cell: (exercise) => exercise.id && totalAnswered(exercise.id),
+            cell: ({ row: { original: exercise } }) => exercise.id && totalAnswered(exercise.id),
           },
           {
+            id: COLUMN_ID.GRADED,
             header: t("number-of-graded"),
-            cell: (exercise) => exercise.id && totalGraded(exercise.id),
+            cell: ({ row: { original: exercise } }) => exercise.id && totalGraded(exercise.id),
           },
           {
+            id: COLUMN_ID.UNPUBLISHED_GRADINGS,
             header: t("number-of-unpublished-gradings"),
-            cell: (exercise) => exercise.id && totalPublished(exercise.id),
+            cell: ({ row: { original: exercise } }) => exercise.id && totalPublished(exercise.id),
           },
-          { header: t("points"), cell: (exercise) => exercise.score_maximum },
+          {
+            id: COLUMN_ID.POINTS,
+            header: t("points"),
+            cell: ({ row: { original: exercise } }) => exercise.score_maximum,
+          },
         ]}
       />
       {getExam.data?.grade_manually && (

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO sisu_catalog_codes (course_code, check_requested_at)\nVALUES ($1, now()) ON CONFLICT (course_code, deleted_at) DO\nUPDATE\nSET check_requested_at = now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Varchar"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bac8e52c206f53c89a79eb8484ae1f46f7d79ab5d2e98d39b10cc98d25a7ca53"
+}

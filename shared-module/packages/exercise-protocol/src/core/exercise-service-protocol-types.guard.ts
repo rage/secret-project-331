@@ -2,7 +2,7 @@
  * Generated type guards for "exercise-service-protocol-types.ts".
  * WARNING: Do not manually change this file.
  */
-import type { MessageFromIframe, CurrentStateMessage, HeightChangedMessage, OpenLinkMessage, DownloadFileMessage, FileUploadMessage, FileUploadResultEntry, RequestRepositoryExercisesMessage, RequestIframeReloadMessage, OpenDialogMessage, CreatePasteMessage, RemovePasteMessage, MessageToIframe, SetLanguageMessage, SetStateMessage, UploadResultMessage, RepositoryExercisesMessage, TestResultsMessage, DialogResponseMessage, PasteResultMessage, RemovePasteResultMessage, FocusFirstInvalidMessage, UserInformation, UserVariablesMap, AnswerFileRef, AnswerExerciseIframeState, ViewSubmissionIframeState, ExerciseEditorIframeState, CustomViewIframeState, ExerciseIframeState, ExtendedIframeState, IframeViewType, NonGenericGradingRequest, NonGenericGradingResult } from "./exercise-service-protocol-types";
+import type { MessageFromIframe, CurrentStateMessage, HeightChangedMessage, OpenLinkMessage, DownloadFileMessage, FileUploadMessage, FileUploadResultEntry, RequestRepositoryExercisesMessage, RequestIframeReloadMessage, OpenDialogMessage, CreatePasteMessage, RemovePasteMessage, AnswerPreparedMessage, MessageToIframe, SetLanguageMessage, SetStateMessage, UploadResultMessage, RepositoryExercisesMessage, TestResultsMessage, DialogResponseMessage, PasteResultMessage, RemovePasteResultMessage, FocusFirstInvalidMessage, PrepareAnswerMessage, UserInformation, UserVariablesMap, AnswerFileRef, AnswerExerciseIframeState, ViewSubmissionIframeState, ExerciseEditorIframeState, CustomViewIframeState, ExerciseIframeState, ExtendedIframeState, IframeViewType, NonGenericGradingRequest, NonGenericGradingResult } from "./exercise-service-protocol-types";
 
 export function isMessageFromIframe(obj: unknown): obj is MessageFromIframe {
     const typedObj = obj as MessageFromIframe
@@ -16,7 +16,26 @@ export function isMessageFromIframe(obj: unknown): obj is MessageFromIframe {
             isRequestIframeReloadMessage(typedObj) as boolean ||
             isOpenDialogMessage(typedObj) as boolean ||
             isCreatePasteMessage(typedObj) as boolean ||
-            isRemovePasteMessage(typedObj) as boolean)
+            isRemovePasteMessage(typedObj) as boolean ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "answer-prepared" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "answer-prepared" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string")
     )
 }
 
@@ -181,6 +200,31 @@ export function isRemovePasteMessage(obj: unknown): obj is RemovePasteMessage {
     )
 }
 
+export function isAnswerPreparedMessage(obj: unknown): obj is AnswerPreparedMessage {
+    const typedObj = obj as AnswerPreparedMessage
+    return (
+        ((typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+            typedObj["message"] === "answer-prepared" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === true ||
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["message"] === "answer-prepared" &&
+            typeof typedObj["requestId"] === "string" &&
+            (typedObj !== null &&
+                typeof typedObj === "object" ||
+                typeof typedObj === "function") &&
+            typedObj["success"] === false &&
+            typeof typedObj["error"] === "string")
+    )
+}
+
 export function isMessageToIframe(obj: unknown): obj is MessageToIframe {
     const typedObj = obj as MessageToIframe
     return (
@@ -273,7 +317,8 @@ export function isMessageToIframe(obj: unknown): obj is MessageToIframe {
                 typeof typedObj === "function") &&
             typedObj["success"] === false &&
             typeof typedObj["error"] === "string" ||
-            isFocusFirstInvalidMessage(typedObj) as boolean)
+            isFocusFirstInvalidMessage(typedObj) as boolean ||
+            isPrepareAnswerMessage(typedObj) as boolean)
     )
 }
 
@@ -455,6 +500,17 @@ export function isFocusFirstInvalidMessage(obj: unknown): obj is FocusFirstInval
     )
 }
 
+export function isPrepareAnswerMessage(obj: unknown): obj is PrepareAnswerMessage {
+    const typedObj = obj as PrepareAnswerMessage
+    return (
+        (typedObj !== null &&
+            typeof typedObj === "object" ||
+            typeof typedObj === "function") &&
+        typedObj["message"] === "prepare-answer" &&
+        typeof typedObj["requestId"] === "string"
+    )
+}
+
 export function isUserInformation(obj: unknown): obj is UserInformation {
     const typedObj = obj as UserInformation
     return (
@@ -485,6 +541,8 @@ export function isAnswerFileRef(obj: unknown): obj is AnswerFileRef {
             typeof typedObj === "function") &&
         typeof typedObj["id"] === "string" &&
         typeof typedObj["url"] === "string" &&
+        (typeof typedObj["download_url"] === "undefined" ||
+            typeof typedObj["download_url"] === "string") &&
         typeof typedObj["name"] === "string" &&
         typeof typedObj["mime"] === "string" &&
         (typeof typedObj["size_bytes"] === "undefined" ||

@@ -65,7 +65,7 @@ test("Managing permissions works", async ({ page, headless }, testInfo) => {
     "Role added for admin@example.com",
   )
 
-  await page.getByRole("columnheader", { name: "Email" }).getByRole("button").click()
+  await page.getByRole("columnheader", { name: "Email" }).click()
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/a2002fc3-2c87-4aae-a5e5-9d14617aad2b/permissions?sort=email",
   )
@@ -78,7 +78,7 @@ test("Managing permissions works", async ({ page, headless }, testInfo) => {
     clearNotifications: true,
   })
 
-  await page.getByRole("columnheader", { name: "Role" }).getByRole("button").click()
+  await page.getByRole("columnheader", { name: "Role" }).click()
   await expect(page).toHaveURL(
     "http://project-331.local/manage/courses/a2002fc3-2c87-4aae-a5e5-9d14617aad2b/permissions?sort=role",
   )

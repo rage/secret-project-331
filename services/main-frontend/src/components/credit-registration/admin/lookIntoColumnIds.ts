@@ -1,0 +1,20 @@
+/** Column ids of the "Look into this" dialog's tables; TSX literals trip `i18next/no-literal-string`. */
+export const LOOK_INTO_COLUMN = {
+  person: "person",
+  sisuEmail: "sisuEmail",
+  matches: "matches",
+  enrolled: "enrolled",
+  account: "account",
+  sisu: "sisu",
+  name: "name",
+  email: "email",
+  studentNumber: "studentNumber",
+  created: "created",
+  completion: "completion",
+  fact: "fact",
+  sisuPerson: "sisuPerson",
+  thisAccount: "thisAccount",
+  otherAccount: "otherAccount",
+  to: "to",
+  reveals: "reveals",
+} as const

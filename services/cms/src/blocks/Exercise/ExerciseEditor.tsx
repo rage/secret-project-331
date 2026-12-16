@@ -2,18 +2,22 @@
 
 import { css } from "@emotion/css"
 import styled from "@emotion/styled"
+import { useQuery } from "@tanstack/react-query"
 import { useBlockProps } from "@wordpress/block-editor"
 import { useContext } from "react"
 
+import { getCmsCourseExerciseNumbersOptions } from "@/generated/api/@tanstack/react-query.generated"
 import BreakFromCentered from "@/shared-module/common/components/Centering/BreakFromCentered"
 import Centered from "@/shared-module/common/components/Centering/Centered"
 import { baseTheme, primaryFont, typography } from "@/shared-module/common/styles"
+import { exerciseNumberLabel } from "@/shared-module/common/utils/exerciseNumbers"
 import { Button } from "@/shared-module/components"
 import RegisteredInnerBlocks from "@/utils/Gutenberg/RegisteredInnerBlocks"
 import type { BlockEditProps } from "@/utils/Gutenberg/types"
 import { useTranslation } from "@/utils/useCmsTranslation"
 
 import type { ExerciseAttributes } from "."
+import CourseContext from "../../contexts/CourseContext"
 import { EditorContentDispatch } from "../../contexts/EditorContentContext"
 import ExerciseBlockContext from "../../contexts/ExerciseBlockContext"
 import breakFromCenteredProps from "../../utils/breakfromCenteredProps"
@@ -32,6 +36,13 @@ const ExerciseEditor: React.FC<React.PropsWithChildren<BlockEditProps<ExerciseAt
   setAttributes,
 }) => {
   const dispatch = useContext(EditorContentDispatch)
+  const courseId = useContext(CourseContext)?.courseId
+  const numbersQuery = useQuery({
+    ...getCmsCourseExerciseNumbersOptions({ path: { course_id: courseId ?? "" } }),
+    enabled: Boolean(courseId),
+  })
+  // Numbers come from the saved material, so a new or moved exercise shows its number after saving.
+  const exerciseNumber = exerciseNumberLabel(numbersQuery.data, attributes.id)
 
   const { t } = useTranslation()
   const blockProps = useBlockProps()
@@ -60,7 +71,9 @@ const ExerciseEditor: React.FC<React.PropsWithChildren<BlockEditProps<ExerciseAt
                     margin-bottom: 1.5rem;
                   `}
                 >
-                  {t("exercise-title")}
+                  {exerciseNumber
+                    ? t("exercise-title-with-number", { number: exerciseNumber })
+                    : t("exercise-title")}
                 </div>
 
                 <RegisteredInnerBlocks />

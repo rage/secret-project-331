@@ -139,7 +139,6 @@ pub async fn main() -> anyhow::Result<()> {
 }
 
 async fn setup_seed_environment() -> anyhow::Result<Pool<Postgres>> {
-    dotenvy::dotenv().ok();
     ProgramConfig::ensure_default_rust_log("info,sqlx=warn,headless_lms_models=info");
     setup_tracing()?;
 

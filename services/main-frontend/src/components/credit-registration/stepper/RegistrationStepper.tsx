@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import type {
   MyCreditRegistration,
+  MyCreditRegistrationNotice,
   MyEnrolmentRoute,
   MyVerifiedStudentNumber,
   StudentFacingCreditRegistrationStatus,
@@ -25,6 +26,8 @@ import { enrolmentConfirmedSentence, myRegistrationStatusLabel } from "../credit
 import type { CertificateOffer, CreditRegistrationSubject } from "../creditRegistrationSubject"
 import { useRecordEnrolmentPageVisitOnce } from "../enrolmentActions"
 import { EnrolmentCheck } from "../EnrolmentCheck"
+import { EnrolmentVerdictNotice, isNoticeVerdict } from "../EnrolmentVerdictNotice"
+import { RegistrationNotices } from "../RegistrationNotices"
 import { missingSisuCourseCodeSupportMail } from "../studentSupportMail"
 import { bandedCardCss } from "../styles"
 import { studentNumberLinkBand, wasListedByTheRegistry } from "../trackerView"
@@ -85,6 +88,8 @@ export interface RegistrationStepperProps {
    * picks among several. `null` before the pipeline has created it.
    */
   registration: MyCreditRegistration | null
+  /** Notices staff have put up for the registrations' statuses. */
+  notices: readonly MyCreditRegistrationNotice[]
   statusBeforeRegistration: StudentFacingCreditRegistrationStatus
   /** While a taken-over completion waits for the pipeline to start on it, when it will. */
   registrationStartsAt?: string | null | undefined
@@ -113,6 +118,7 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
   moduleName,
   courses,
   registration,
+  notices,
   statusBeforeRegistration,
   registrationStartsAt,
   enrolmentRoute,
@@ -146,7 +152,15 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
     hasSavedJustification: Boolean(certificate?.creditJustification) || hasSavedJustificationHere,
   }
   const courseStages = courses.map((course) => courseStageOf(course, input))
-  const statusPage = hasSeveralCourses ? coursesStatusPageOf(courseStages) : statusPageOf(input)
+  const verdictCourses = courses.flatMap((course) => {
+    const verdict = course.registration?.enrolment_verdict
+    return verdict && isNoticeVerdict(verdict)
+      ? [{ courseCode: courseCodeOf(course), verdict }]
+      : []
+  })
+  const statusPage = hasSeveralCourses
+    ? coursesStatusPageOf(courseStages, verdictCourses.length > 0)
+    : statusPageOf(input)
   const page: StepperPage | StatusPageKind =
     statusPage ??
     (requestedPage && isReachable(requestedPage, input) ? requestedPage : landingPage(input))
@@ -384,6 +398,10 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({
                 date: dateToString(registrationStartsAt),
               })}
             </Infobox>
+          ) : null}
+          <RegistrationNotices notices={notices} />
+          {verdictCourses.length > 0 && (page === "enrolment" || page === "courses") ? (
+            <EnrolmentVerdictNotice verdicts={verdictCourses} />
           ) : null}
           {content}
         </section>

@@ -24,6 +24,7 @@ import {
   runMaterializeTick,
   runPhasesUpToSubmission,
   runResolveEnrolmentsTick,
+  setTestExclusiveHold,
 } from "@/utils/suotarControl"
 import { pollUntil } from "@/utils/waitingUtils"
 
@@ -41,6 +42,8 @@ const TWO_ENROLMENTS_STUDENT_NUMBER = CREDIT_REGISTRATION_STUDENT_1.studentNumbe
 const PRIOR_CREDIT_EMAIL = CREDIT_REGISTRATION_STUDENT_5.email
 const PRIOR_CREDIT_STUDENT_NUMBER = CREDIT_REGISTRATION_STUDENT_5.studentNumber
 
+/** Covers the whole per-test timeout, so the live worker never touches this spec's rows. */
+const HOLD_SECS = 120
 const YEAR = 365 * 24 * 60 * 60 * 1000
 const isoDate = (offsetMs: number) =>
   new Date(Date.now() + offsetMs).toISOString().slice(0, "2026-01-01".length)
@@ -53,6 +56,9 @@ test.describe("A student the University has no enrolment for", () => {
     page,
   }) => {
     const scope = { userEmail: NO_ENROLMENT_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    // Saying they have enrolled makes a check due at once; run by the live worker before the
+    // enrolment exists, it would park the row out of this spec's ticks' reach.
+    await setTestExclusiveHold(page.request, NO_ENROLMENT_EMAIL, HOLD_SECS, SUOTAR_B_COURSE_ID)
 
     await runMaterializeTick(page.request, scope)
     await runEnrolmentCheckNow(page.request, scope)
@@ -143,6 +149,7 @@ test.describe("A student enrolled both as a degree student and through the Open 
     page,
   }) => {
     const scope = { userEmail: TWO_ENROLMENTS_EMAIL, courseSlug: SUOTAR_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, TWO_ENROLMENTS_EMAIL, HOLD_SECS, SUOTAR_COURSE_ID)
 
     await runPhasesUpToSubmission(page.request, scope)
     await waitForRegistrationState(page.request, adminApi, SUOTAR_COURSE_SLUG, [
@@ -188,6 +195,7 @@ test.describe("A student the study registry already credited, with no enrolment"
     adminApi,
   }) => {
     const scope = { userEmail: PRIOR_CREDIT_EMAIL, courseSlug: SUOTAR_B_COURSE_SLUG }
+    await setTestExclusiveHold(page.request, PRIOR_CREDIT_EMAIL, HOLD_SECS, SUOTAR_B_COURSE_ID)
 
     await runMaterializeTick(page.request, scope)
     await runEnrolmentCheckNow(page.request, scope)

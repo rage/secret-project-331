@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
+import { dialogAtTopCss, dialogTopPx } from "@/components/dialogPosition"
 import { Dialog } from "@/shared-module/components/components/Dialog"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { hasRunnableBrowserTest } from "@/util/sendGate"
@@ -31,21 +32,9 @@ const EDITOR_LOADING: AnswerActivity = "editor-loading"
 
 /** Room the reset dialog needs below its top edge, so it is not cut off at the iframe's bottom. */
 const RESET_DIALOG_HEIGHT_PX = 280
-const RESET_DIALOG_MIN_TOP_PX = 16
 
 const notPythonNoteCss = css`
   margin-top: var(--space-4);
-`
-
-/**
- * The iframe is as tall as its content, so a centred dialog would open far from Reset in a long
- * answer. It opens level with the button instead.
- */
-const resetDialogPositionCss = (topPx: number) => css`
-  align-self: flex-start;
-  margin-top: ${topPx}px;
-  max-height: calc(100vh - ${topPx}px - ${RESET_DIALOG_MIN_TOP_PX}px);
-  overflow-y: auto;
 `
 
 const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerciseProps>> = ({
@@ -176,13 +165,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
   })()
 
   const openResetDialog = () => {
-    const buttonTopPx = resetButtonRef.current?.getBoundingClientRect().top ?? 0
-    setResetDialogTopPx(
-      Math.max(
-        RESET_DIALOG_MIN_TOP_PX,
-        Math.min(buttonTopPx, window.innerHeight - RESET_DIALOG_HEIGHT_PX),
-      ),
-    )
+    setResetDialogTopPx(dialogTopPx(resetButtonRef.current, RESET_DIALOG_HEIGHT_PX))
     setResetDialogOpen(true)
   }
 
@@ -236,7 +219,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           open={resetDialogOpen}
           onClose={() => setResetDialogOpen(false)}
           title={t("reset-confirm-title")}
-          className={resetDialogPositionCss(resetDialogTopPx)}
+          className={dialogAtTopCss(resetDialogTopPx)}
           onExitComplete={() => {
             // Reset is disabled once the code is back at the start, so focus cannot return there.
             if (resetConfirmedRef.current) {

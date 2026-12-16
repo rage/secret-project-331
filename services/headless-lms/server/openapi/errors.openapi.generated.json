@@ -84,6 +84,10 @@
           },
           {
             "type": "string",
+            "enum": ["conflict"]
+          },
+          {
+            "type": "string",
             "enum": ["rate_limited"]
           },
           {
@@ -202,6 +206,11 @@
           },
           {
             "type": "string",
+            "description": "Another account already uses the email address.",
+            "enum": ["email_already_used_by_another_account"]
+          },
+          {
+            "type": "string",
             "description": "The mooc.fi course already has a live target.",
             "enum": ["external_credit_target_moocfi_course_taken"]
           },
@@ -234,6 +243,26 @@
             "type": "string",
             "description": "The form's proof-of-work solution was missing, wrong, expired or already used.",
             "enum": ["form_verification_failed"]
+          },
+          {
+            "type": "string",
+            "description": "An answer was sent without the solved proof-of-work challenge it needs.",
+            "enum": ["answer_proof_missing"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work solution was malformed, wrong, expired, for another user or\nexercise, or already used. Fetch a new challenge.",
+            "enum": ["answer_proof_invalid"]
+          },
+          {
+            "type": "string",
+            "description": "An answer's proof-of-work challenge was issued at a lower difficulty than sending answers\nnow takes. Fetch a new challenge and send the answer again.",
+            "enum": ["answer_proof_stale"]
+          },
+          {
+            "type": "string",
+            "description": "An answer names an upload made with a proof-of-work challenge that the answer does not\nspend and that no other stored answer has spent.",
+            "enum": ["upload_awaits_answer_proof"]
           },
           {
             "type": "string",

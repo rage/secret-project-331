@@ -3,11 +3,11 @@
 import React, { useId } from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import type { EnrolmentCheckPopulation } from "@/generated/api/types.generated"
-import { Table } from "@/shared-module/components"
+import { SectionCard, Table } from "@/shared-module/components"
 
-import { ALIGN_END, CREDIT_REGISTRATION_NS, DENSITY_COMPACT, TABLE_STACK } from "../constants"
-import { headingCss, sectionCardCss, sectionCardHeaderCss } from "../styles"
+import { ALIGN_END, CREDIT_REGISTRATION_NS, TABLE_STACK } from "../constants"
 import { enrolmentCheckGroupLabel, enrolmentCheckStepLabel } from "./adminCreditRegistrationCopy"
 
 /** How many registrations are on a check schedule, by schedule and check. */
@@ -18,48 +18,46 @@ const EnrolmentCheckPopulationSection: React.FC<{ rows: EnrolmentCheckPopulation
   const headingId = useId()
 
   return (
-    <section className={sectionCardCss} aria-labelledby={headingId}>
-      <div className={sectionCardHeaderCss}>
-        <h2 id={headingId} className={headingCss}>
-          {t("credit-registration-heading-enrolment-check-population")}
-        </h2>
-      </div>
+    <SectionCard
+      title={t("credit-registration-heading-enrolment-check-population")}
+      titleId={headingId}
+    >
       <Table
         labelledBy={headingId}
-        density={DENSITY_COMPACT}
         responsive={TABLE_STACK}
         rowKey={(row) => `${row.enrolment_check_group}-${row.enrolment_check_step}`}
         rows={rows}
         emptyState={t("credit-registration-admin-no-enrolment-check-population")}
         columns={[
           {
+            id: COLUMN_ID.checkSchedule,
             header: t("credit-registration-admin-column-check-schedule"),
-            minWidth: "10rem",
-            cell: (row) => enrolmentCheckGroupLabel(t, row.enrolment_check_group),
+            meta: { minWidth: "10rem" },
+            cell: ({ row: { original: row } }) =>
+              enrolmentCheckGroupLabel(t, row.enrolment_check_group),
           },
           {
+            id: COLUMN_ID.check,
             header: t("credit-registration-admin-column-check"),
-            minWidth: "6rem",
-            nowrap: true,
-            cell: (row) => enrolmentCheckStepLabel(t, row.enrolment_check_step),
+            meta: { minWidth: "6rem", nowrap: true },
+            cell: ({ row: { original: row } }) =>
+              enrolmentCheckStepLabel(t, row.enrolment_check_step),
           },
           {
+            id: COLUMN_ID.rows,
             header: t("credit-registration-admin-column-rows"),
-            align: ALIGN_END,
-            minWidth: "5rem",
-            nowrap: true,
-            cell: (row) => row.row_count,
+            meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.row_count,
           },
           {
+            id: COLUMN_ID.neverChecked,
             header: t("credit-registration-admin-column-never-checked"),
-            align: ALIGN_END,
-            minWidth: "8rem",
-            nowrap: true,
-            cell: (row) => row.never_checked_count,
+            meta: { align: ALIGN_END, minWidth: "8rem", nowrap: true },
+            cell: ({ row: { original: row } }) => row.never_checked_count,
           },
         ]}
       />
-    </section>
+    </SectionCard>
   )
 }
 

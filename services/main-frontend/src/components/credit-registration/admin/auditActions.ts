@@ -3,6 +3,7 @@ import type { CreditRegistrationAdminAction } from "@/generated/api/types.genera
 /** The audit actions the reason dialogs record under, which also pick the earlier reasons offered. */
 export const AUDIT_ACTION = {
   ADD_NOTE: "add_note",
+  CANCEL_HANDLED_ANOTHER_WAY: "cancel_handled_another_way",
   CONFIGURE_EXTERNAL_CREDIT_TARGET: "configure_external_credit_target",
   DISMISS_ATTENTION: "dismiss_attention",
   DISMISS_STUDY_REGISTRY_CONFLICT: "dismiss_study_registry_conflict",

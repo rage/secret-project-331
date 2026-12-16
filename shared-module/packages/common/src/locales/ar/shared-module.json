@@ -106,6 +106,8 @@
   "fileField.empty": "لم يتم اختيار ملف",
   "fileField.moreFiles": "+{{count}} إضافية",
   "fileField.unnamed": "ملف بدون اسم",
+  "find": "بحث",
+  "find-and-replace": "بحث واستبدال",
   "go-to-next-page": "الانتقال إلى الصفحة التالية",
   "go-to-page-x": "الانتقال إلى الصفحة {{number}}",
   "go-to-previous-page": "الانتقال إلى الصفحة السابقة",

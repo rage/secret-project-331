@@ -17,7 +17,7 @@ test("Removing a course from the language versions moves its students with it", 
   headless,
 }, testInfo) => {
   await page.goto(languageVersionsTabUrl(SPLIT_SET.finnishCourseId))
-  const courses = page.getByRole("table", { name: "Courses" })
+  const courses = page.getByRole("grid", { name: "Courses" })
   await expect(courses.getByRole("link", { name: SPLIT_SET.swedishName })).toBeVisible()
 
   await page

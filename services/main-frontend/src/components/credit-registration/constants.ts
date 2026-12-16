@@ -3,7 +3,7 @@
 import type { DateFormatter } from "@internationalized/date"
 import type { TFunction } from "i18next"
 
-import type { EmailSendStatus } from "@/generated/api/types.generated"
+import type { AdminTransitionOutcome, EmailSendStatus } from "@/generated/api/types.generated"
 
 export { TONE } from "@/shared-module/components"
 
@@ -25,14 +25,11 @@ export const ID_PREFIX_LENGTH = 8
 
 export const STACKED = "stacked" as const
 
-/** `TableColumn.align` for numeric columns. */
+/** `TableColumnMeta.align` for numeric columns. */
 export const ALIGN_END = "end" as const
 
-/** `TableColumn.align` for a column of icons or short controls. */
+/** `TableColumnMeta.align` for a column of icons or short controls. */
 export const ALIGN_CENTER = "center" as const
-
-/** `TableColumn.sortDirection` for the column a table is currently sorted by. */
-export const SORT_ASCENDING = "ascending" as const
 
 /** `QueryResult.refreshIndicator` for polled views: a poll must not blank or freeze the page. */
 export const QUIET_REFRESH = "quiet" as const
@@ -52,9 +49,6 @@ export const TIME_DURATION = "duration" as const
 /** `SupportMailLink.appearance` for one inside a sentence rather than beside the buttons. */
 export const SUPPORT_MAIL_INLINE = "link" as const
 
-/** `Table.density` for the operator tables: logs and queues, where rows matter more than air. */
-export const DENSITY_COMPACT = "compact" as const
-
 /** `Link.appearance` for a link that is the whole content of a table cell. */
 export const LINK_QUIET = "quiet" as const
 
@@ -68,6 +62,21 @@ export const PLAIN_DISCLOSURE = "plain" as const
 export const STATE_ACTION_NEEDED = "action-needed" as const
 export const STATE_FAILED = "failed" as const
 export const STATE_SUPERSEDED = "superseded" as const
+
+/** `ErrorNotice.density` for an error inside a dialog step or beside a control. */
+export const DENSITY_COMPACT = "compact" as const
+
+/** `Table.selection.mode`, `SelectableChips.selectionMode` and the like for a single pick. */
+export const SINGLE_SELECTION = "single" as const
+
+/** `useForm` mode for a form whose disabled reason must follow the admin's typing. */
+export const VALIDATE_ON_CHANGE = "onChange" as const
+
+/** `DialogAction.disabledReasonDisplay` for a disabled primary action. */
+export const REASON_BESIDE = "beside" as const
+
+/** The `AdminTransitionOutcome` of a hand action that changed the row. */
+export const APPLIED: AdminTransitionOutcome = "applied"
 
 /** `Badge.size` for a badge that is a dense table cell's content rather than a chip in a row. */
 export const BADGE_COMPACT = "compact" as const

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM exercise_answer_uploads\n    WHERE file_upload_id = ANY($1)\n      AND deleted_at IS NULL\n      AND awaiting_answer_proof_digest <> $2\n      AND awaiting_answer_proof_expires_at > NOW()\n      AND NOT EXISTS (\n        SELECT 1\n        FROM altcha_spent_challenges\n        WHERE signature_digest = awaiting_answer_proof_digest\n      )\n  ) AS \"is_awaiting!\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_awaiting!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "52a29462f99402e03c1d523fb64073199b466c0d1d7802d4f564b4842adecc7d"
+}

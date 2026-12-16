@@ -2,17 +2,16 @@ import type { HandActionAvailability } from "@/generated/api/types.generated"
 
 import type { BulkTransitionRow } from "../admin/bulkTransitionActions"
 import {
+  bulkAction,
+  CANCEL_HANDLED_ANOTHER_WAY,
   countResubmissionRisk,
-  countSkipped,
   groupSelectionByState,
-  isBulkActionAllowed,
+  MARK_NOT_ENROLLED,
+  MARK_WRONG_COURSE,
+  requiresReason,
+  WITHDRAW_VERDICT,
 } from "../admin/bulkTransitionActions"
-import {
-  CANCELLED,
-  CHECK_NOW,
-  CLEAR_ATTENTION,
-  READY_TO_SUBMIT,
-} from "../admin/TransitionTargetSelect"
+import { CANCELLED, READY_TO_SUBMIT } from "../admin/TransitionTargetSelect"
 
 const REFUSED_RESEND: HandActionAvailability["resubmission"] = {
   kind: "refused",
@@ -33,37 +32,7 @@ const row = (
   },
 })
 
-describe("which bulk moves a selection allows", () => {
-  test("follows the server's rule for each row", () => {
-    expect(isBulkActionAllowed(READY_TO_SUBMIT, row("failed_permanent"))).toBe(true)
-    expect(
-      isBulkActionAllowed(
-        READY_TO_SUBMIT,
-        row("submission_uncertain", { resubmission: REFUSED_RESEND }),
-      ),
-    ).toBe(false)
-    expect(
-      isBulkActionAllowed(CHECK_NOW, row("awaiting_verification", { check_now: "attainment" })),
-    ).toBe(true)
-    expect(isBulkActionAllowed(CHECK_NOW, row("failed_permanent"))).toBe(false)
-    expect(
-      isBulkActionAllowed(CANCELLED, row("submitting", { cancel_refusal: "already_submitted" })),
-    ).toBe(false)
-    expect(isBulkActionAllowed(CLEAR_ATTENTION, row("submission_uncertain"))).toBe(true)
-  })
-
-  test("counts the rows an action would skip", () => {
-    const selection = [
-      row("failed_permanent"),
-      row("submission_uncertain", { resubmission: REFUSED_RESEND }),
-      row("misregistered", {
-        resubmission: { kind: "allowed", risk: "replaces_reversed_attainment" },
-      }),
-    ]
-    expect(countSkipped(READY_TO_SUBMIT, selection)).toBe(1)
-    expect(countSkipped(CLEAR_ATTENTION, selection)).toBe(0)
-  })
-
+describe("bulk action warnings", () => {
   test("counts resend risks among the rows a resend goes to", () => {
     const selection = [
       row("failed_permanent", { resubmission: { kind: "allowed", risk: "likely_rejected_again" } }),
@@ -89,5 +58,39 @@ describe("summarising a selection", () => {
       { state: "blocked", count: 3 },
       { state: "failed_permanent", count: 1 },
     ])
+  })
+})
+
+describe("the action sent to the bulk endpoint", () => {
+  const verdict = { message: "  ", emailStudent: true, wrongCourse: " TKT20001 " }
+
+  test("sends a blank message as none and trims the wrong course", () => {
+    expect(bulkAction(MARK_NOT_ENROLLED, verdict)).toEqual({
+      kind: "mark_not_enrolled",
+      message: null,
+      email_student: true,
+    })
+    expect(bulkAction(MARK_WRONG_COURSE, { ...verdict, message: "See the guide" })).toEqual({
+      kind: "mark_wrong_course",
+      wrong_course: "TKT20001",
+      message: "See the guide",
+      email_student: true,
+    })
+  })
+
+  test("keeps the state moves in the shape the endpoint already took", () => {
+    expect(bulkAction(READY_TO_SUBMIT, verdict)).toEqual({
+      kind: "state_move",
+      to_state: "ready_to_submit",
+    })
+    expect(bulkAction(WITHDRAW_VERDICT, verdict)).toEqual({ kind: "withdraw_enrolment_verdict" })
+  })
+
+  test("asks for a reason except on the verdicts and their withdrawal", () => {
+    expect(requiresReason(CANCELLED)).toBe(true)
+    expect(requiresReason(CANCEL_HANDLED_ANOTHER_WAY)).toBe(true)
+    expect(requiresReason(MARK_NOT_ENROLLED)).toBe(false)
+    expect(requiresReason(MARK_WRONG_COURSE)).toBe(false)
+    expect(requiresReason(WITHDRAW_VERDICT)).toBe(false)
   })
 })

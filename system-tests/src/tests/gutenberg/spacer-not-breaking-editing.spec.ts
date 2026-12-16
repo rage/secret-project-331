@@ -1,6 +1,7 @@
 /* oxlint-disable playwright/no-wait-for-timeout */
 import { test } from "@playwright/test"
 
+import { openCoursePageInEditor } from "@/utils/manageCoursePages"
 import { selectOrganization } from "@/utils/organizationUtils"
 import waitForSpinnersToDisappear from "@/utils/waitForSpinnersToDisappear"
 
@@ -22,11 +23,7 @@ test.describe("Gutenberg spacer editing", () => {
     await page.getByRole("link", { name: "Manage course 'Permission management'" }).click()
     await page.getByRole("tab", { name: "Pages" }).click()
     await waitForSpinnersToDisappear(page)
-    await page
-      .getByRole("row", { name: "The Basics /chapter-1" })
-      .getByRole("link", { name: "Edit page" })
-      .first()
-      .click()
+    await openCoursePageInEditor(page, "The Basics", { chapterNumber: 1 })
 
     await page.getByRole("button", { name: "Add block" }).waitFor()
     await waitForFooterTranslationsToLoad(page)

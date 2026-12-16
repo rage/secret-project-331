@@ -19,7 +19,8 @@ export function reviewerAnswerFields(
   }
   return {
     ...fields,
-    user_answer_files: fields.user_answer_files.map((file, index) => ({
+    // The download link would save under the submitter's own filename.
+    user_answer_files: fields.user_answer_files.map(({ download_url: _, ...file }, index) => ({
       ...file,
       name: `file-${index + 1}`,
     })),

@@ -3915,7 +3915,8 @@ WHERE page_id IN (
             let page_id = page.id;
             let mut exercises = page_to_exercises.remove(&page_id).unwrap_or_default();
 
-            exercises.sort_by_key(|a| a.order_number);
+            // Ties by id, as in `exercise_numbers`, so the list order matches the numbers.
+            exercises.sort_by_key(|a| (a.order_number, a.id));
             PageWithExercises { page, exercises }
         })
         .collect();
@@ -5161,6 +5162,27 @@ WHERE id = ANY($1)
     .fetch_all(conn)
     .await?;
     Ok(pages)
+}
+
+/// The ids among `ids` of live public pages, as [`get_by_ids_and_visibility`] with
+/// [`PageVisibility::Public`] would return them, without loading the pages.
+pub async fn get_public_ids_by_ids(
+    conn: &mut PgConnection,
+    ids: &[Uuid],
+) -> ModelResult<Vec<Uuid>> {
+    let page_ids = sqlx::query_scalar!(
+        "
+SELECT id
+FROM pages
+WHERE id = ANY($1)
+  AND hidden IS DISTINCT FROM TRUE
+  AND deleted_at IS NULL
+    ",
+        ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(page_ids)
 }
 
 pub async fn get_by_ids_deleted_and_visibility(

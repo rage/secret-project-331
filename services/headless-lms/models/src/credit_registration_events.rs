@@ -6,6 +6,9 @@ use utoipa::ToSchema;
 
 use crate::credit_registrations::{CreditRegistrationErrorCode, CreditRegistrationState};
 use crate::library::credit_registration::scrub::scrub_suotar_body;
+use crate::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
 use crate::prelude::*;
 use crate::suotar_api_calls::SuotarEndpoint;
 
@@ -62,6 +65,18 @@ pub struct CreditRegistrationEvent {
     pub suotar_answer: Option<SuotarAnswer>,
     /// `None` while `details` still hold what Suotar was sent and answered.
     pub details_redacted_at: Option<DateTime<Utc>>,
+}
+
+impl CreditRegistrationEvent {
+    /// What Sisu objected to, read from the Suotar answer in `details`; see [`rejection_reasons_of`].
+    pub fn sisu_rejection_reasons(&self) -> Vec<SisuRejectionReason> {
+        let message = self
+            .details
+            .as_ref()
+            .and_then(|details| details.pointer("/response/error/message"))
+            .and_then(Value::as_str);
+        rejection_reasons_of(self.error_code, message)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

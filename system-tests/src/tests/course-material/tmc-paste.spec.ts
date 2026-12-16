@@ -57,7 +57,8 @@ test("a student shares failing code for help, staff open it and the student remo
     })
     const teacherPage = await teacher.newPage()
     await teacherPage.goto(url)
-    await expect(teacherPage.getByText("Shared copy")).toBeVisible()
+    // The page title is also announced in a hidden live region for a moment.
+    await expect(teacherPage.locator("#maincontent").getByText("Shared copy")).toBeVisible()
     await expect(teacherPage.getByTestId("shared-submission-not-graded")).toBeVisible()
     await teacher.close()
   })

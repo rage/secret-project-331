@@ -17,6 +17,7 @@ import type {
   AnswerRequiringAttentionWithTasks,
   NewTeacherGradingDecision,
 } from "@/generated/api/types.generated"
+import { useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { extractUserDetail, formatUserName, useUserDetails } from "@/hooks/useUserDetails"
 import useToastMutationOptions from "@/shared-module/common/hooks/useToastMutationOptions"
 import { baseTheme, headingFont, primaryFont } from "@/shared-module/common/styles"
@@ -47,6 +48,7 @@ const AnswersRequiringAttentionItem: React.FC<Props> = ({
   )
   const studentName = formatUserName(userDetail) || userDetail?.email || t("student-name")
   const [updatedPoints, setUpdatedPoints] = useState<number | null>(null)
+  const exerciseNumber = useExerciseNumbers(courseId)(answerRequiringAttention.exercise_id)
 
   const submitMutation = useToastMutationOptions(
     createTeacherGradingDecisionMutation(),
@@ -107,6 +109,12 @@ const AnswersRequiringAttentionItem: React.FC<Props> = ({
                   padding-bottom: 0.2rem;
                 `}
               >
+                {exerciseNumber && (
+                  <>
+                    {t("exercise-with-number", { number: exerciseNumber })}
+                    <br />
+                  </>
+                )}
                 <UserDisplay userId={answerRequiringAttention.user_id} courseId={courseId} />
                 <br />
                 {dateToString(answerRequiringAttention.created_at)}

@@ -3,10 +3,23 @@
 import type { UseQueryResult } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import type { DomainCompletionStats } from "@/generated/api/types.generated"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Button, QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  EMAIL_DOMAIN: "emailDomain",
+  TOTAL_COMPLETIONS: "totalCompletions",
+  UNIQUE_USERS: "uniqueUsers",
+  REGISTERED_PERCENTAGE: "registeredPercentage",
+  REGISTERED_COMPLETIONS: "registeredCompletions",
+  UNREGISTERED_COMPLETIONS: "unregisteredCompletions",
+  USERS_WITH_REGISTERED: "usersWithRegistered",
+  USERS_WITH_UNREGISTERED: "usersWithUnregistered",
+  REGISTERED_ECTS: "registeredEcts",
+  UNREGISTERED_ECTS: "unregisteredEcts",
+  ACTIONS: "actions",
+} as const
 
 interface DomainCompletionStatsTableProps {
   query: UseQueryResult<DomainCompletionStats[]>
@@ -22,59 +35,76 @@ const DomainCompletionStatsTable: React.FC<DomainCompletionStatsTableProps> = ({
   const renderTable = (data: DomainCompletionStats[]) => (
     <Table
       caption={t("email-domain")}
-      density={DENSITY_COMPACT}
       rows={data}
       rowKey={(domain) => domain.email_domain}
       columns={[
-        { header: t("email-domain"), cell: (domain) => domain.email_domain },
         {
+          id: COLUMN_ID.EMAIL_DOMAIN,
+          header: t("email-domain"),
+          cell: ({ row }) => row.original.email_domain,
+        },
+        {
+          id: COLUMN_ID.TOTAL_COMPLETIONS,
           header: t("total-completions"),
-          nowrap: false,
-          cell: (domain) => domain.total_completions,
+          cell: ({ row }) => row.original.total_completions,
+          meta: { nowrap: false },
         },
-        { header: t("unique-users"), nowrap: false, cell: (domain) => domain.unique_users },
         {
+          id: COLUMN_ID.UNIQUE_USERS,
+          header: t("unique-users"),
+          cell: ({ row }) => row.original.unique_users,
+          meta: { nowrap: false },
+        },
+        {
+          id: COLUMN_ID.REGISTERED_PERCENTAGE,
           header: t("registered-percentage"),
-          nowrap: false,
-          cell: (domain) => `${domain.registered_completion_percentage?.toFixed(2) || "-"}%`,
+          cell: ({ row }) => `${row.original.registered_completion_percentage?.toFixed(2) || "-"}%`,
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.REGISTERED_COMPLETIONS,
           header: t("registered-completions"),
-          nowrap: false,
-          cell: (domain) => domain.registered_completions,
+          cell: ({ row }) => row.original.registered_completions,
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.UNREGISTERED_COMPLETIONS,
           header: t("unregistered-completions"),
-          nowrap: false,
-          cell: (domain) => domain.not_registered_completions,
+          cell: ({ row }) => row.original.not_registered_completions,
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.USERS_WITH_REGISTERED,
           header: t("users-with-registered"),
-          nowrap: false,
-          cell: (domain) => domain.users_with_some_registered_completions,
+          cell: ({ row }) => row.original.users_with_some_registered_completions,
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.USERS_WITH_UNREGISTERED,
           header: t("users-with-unregistered"),
-          nowrap: false,
-          cell: (domain) => domain.users_with_some_unregistered_completions,
+          cell: ({ row }) => row.original.users_with_some_unregistered_completions,
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.REGISTERED_ECTS,
           header: t("registered-ects"),
-          nowrap: false,
-          cell: (domain) => domain.registered_ects_credits.toFixed(1),
+          cell: ({ row }) => row.original.registered_ects_credits.toFixed(1),
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.UNREGISTERED_ECTS,
           header: t("unregistered-ects"),
-          nowrap: false,
-          cell: (domain) => domain.not_registered_ects_credits.toFixed(1),
+          cell: ({ row }) => row.original.not_registered_ects_credits.toFixed(1),
+          meta: { nowrap: false },
         },
         {
+          id: COLUMN_ID.ACTIONS,
           header: t("actions"),
-          cell: (domain) => (
+          cell: ({ row }) => (
             <Button
               variant="secondary"
               size="small"
-              onClick={() => onDomainSelect(domain.email_domain)}
+              onClick={() => onDomainSelect(row.original.email_domain)}
             >
               {t("view-courses")}
             </Button>

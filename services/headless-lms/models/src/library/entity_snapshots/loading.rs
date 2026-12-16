@@ -184,6 +184,7 @@ pub async fn course_settings_of(
         course_material_ai_instructions: course.course_material_ai_instructions,
         base_module_completion_requires_n_submodule_completions: course
             .base_module_completion_requires_n_submodule_completions,
+        exercise_numbering: course.exercise_numbering,
         audiences,
     })
 }

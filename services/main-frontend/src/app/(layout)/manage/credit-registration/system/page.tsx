@@ -11,6 +11,7 @@ import { phaseAnchorId } from "@/components/credit-registration/admin/adminLinks
 import AdminPhaseActions from "@/components/credit-registration/admin/AdminPhaseActions"
 import ApiLogSection from "@/components/credit-registration/admin/ApiLogSection"
 import BulkChangesSection from "@/components/credit-registration/admin/BulkChangesSection"
+import { BULK_CHANGES_ANCHOR, BULK_PARAM } from "@/components/credit-registration/admin/bulkPicker"
 import CircuitBreakerSection from "@/components/credit-registration/admin/CircuitBreakerSection"
 import EndpointSummarySection from "@/components/credit-registration/admin/EndpointSummarySection"
 import ErrorCodeSection from "@/components/credit-registration/admin/ErrorCodeSection"
@@ -21,26 +22,24 @@ import {
   phaseHealthLabel,
 } from "@/components/credit-registration/admin/phaseStatus"
 import QueueSizeByStateSection from "@/components/credit-registration/admin/QueueSizeByStateSection"
+import { useQueryParamFilters } from "@/components/credit-registration/admin/useQueryParamFilters"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ALIGN_END,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
-  PLAIN_DISCLOSURE,
   QUIET_REFRESH,
   TABLE_STACK,
   TONE,
 } from "@/components/credit-registration/constants"
 import { formatIntervalInWords } from "@/components/credit-registration/durationWords"
 import ScheduledTime from "@/components/credit-registration/ScheduledTime"
+import SisuSystemSections from "@/components/credit-registration/sisu/SisuSystemSections"
 import {
-  headingCss,
   inlineTooltipTriggerCss,
   codeValueCss,
   noteCss,
   proseCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCardsCss,
   sectionCss,
   stackedCellCss,
@@ -55,9 +54,9 @@ import type {
 } from "@/generated/api/types.generated"
 import {
   Badge,
-  Disclosure,
   Link,
   QueryResult,
+  SectionCard,
   StatTile,
   StatTileList,
   Table,
@@ -74,15 +73,15 @@ const PhaseTable: React.FC<{
   return (
     <Table
       caption={caption}
-      density={DENSITY_COMPACT}
       responsive={TABLE_STACK}
       rowKey={(row) => row.phase}
       rows={phases}
       columns={[
         {
+          id: COLUMN_ID.phase,
           header: t("credit-registration-admin-column-phase"),
-          minWidth: "12rem",
-          cell: (row) => (
+          meta: { minWidth: "12rem" },
+          cell: ({ row: { original: row } }) => (
             <span id={phaseAnchorId(row.phase)} className={rowCss}>
               <code className={codeValueCss}>{row.phase}</code>
               {row.owned_states.length > 0 && (
@@ -110,9 +109,10 @@ const PhaseTable: React.FC<{
           ),
         },
         {
+          id: COLUMN_ID.status,
           header: t("label-status"),
-          minWidth: "11rem",
-          cell: (row) => {
+          meta: { minWidth: "11rem" },
+          cell: ({ row: { original: row } }) => {
             const health = phaseHealth(row)
             // `failing` already implies at least one consecutive failure, so the count badge
             // carries the health label too rather than doubling up on red.
@@ -146,15 +146,16 @@ const PhaseTable: React.FC<{
           },
         },
         {
+          id: COLUMN_ID.phaseLastRun,
           header: t("credit-registration-admin-phase-last-run"),
-          minWidth: "8rem",
-          nowrap: true,
-          cell: (row) => <ZonedTimestamp at={row.last_run_finished_at} />,
+          meta: { minWidth: "8rem", nowrap: true },
+          cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.last_run_finished_at} />,
         },
         {
+          id: COLUMN_ID.due,
           header: t("credit-registration-admin-column-due"),
-          minWidth: "10rem",
-          cell: (row) => (
+          meta: { minWidth: "10rem" },
+          cell: ({ row: { original: row } }) => (
             <span className={stackedCellCss}>
               {/* A paused phase keeps a stale next_run_at; the status column says why it will not run. */}
               {row.paused_at ? <AbsentValue /> : <ScheduledTime at={row.next_run_at} />}
@@ -167,16 +168,16 @@ const PhaseTable: React.FC<{
           ),
         },
         {
+          id: COLUMN_ID.queue,
           header: t("credit-registration-admin-column-queue"),
-          align: ALIGN_END,
-          minWidth: "5rem",
-          nowrap: true,
-          cell: (row) => row.queue_depth ?? <AbsentValue />,
+          meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+          cell: ({ row: { original: row } }) => row.queue_depth ?? <AbsentValue />,
         },
         {
+          id: COLUMN_ID.actions,
           header: t("label-actions"),
-          minWidth: "4rem",
-          cell: (row) => (
+          meta: { minWidth: "4rem" },
+          cell: ({ row: { original: row } }) => (
             <AdminPhaseActions
               phase={row.phase}
               paused={row.paused_at !== null}
@@ -210,10 +211,7 @@ const PhaseSection: React.FC<{ list: CreditRegistrationPhaseList }> = ({ list })
   const counts = countPhasesByHealth(list.phases)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-phases")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-heading-phases")}>
       <p className={cx(noteCss, proseCss)}>
         {t("credit-registration-admin-phase-late-note", {
           multiplier: list.heartbeat_interval_multiplier,
@@ -247,28 +245,35 @@ const PhaseSection: React.FC<{ list: CreditRegistrationPhaseList }> = ({ list })
       {list.phases.length === 0 && (
         <p className={noteCss}>{t("credit-registration-admin-no-phases")}</p>
       )}
-    </section>
+    </SectionCard>
   )
 }
 
 /** The machinery: the phases that move the ledger, their history, the tools that act on many rows at
- * once, and the calls they make to the study registry. */
+ * once, the calls they make to the study registry, and the Sisu course setup checks. */
 const SystemPage: React.FC = () => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const phasesQuery = useCreditRegistrationPhases()
-  const [isBulkOpen, setIsBulkOpen] = useState(false)
-  const [bulkErrorCode, setBulkErrorCode] = useState<CreditRegistrationErrorCode | null>(null)
-  const bulkSectionRef = useRef<HTMLElement>(null)
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false)
+  const filters = useQueryParamFilters()
+  // A link that narrows the picker opens it, so the rows it names are in view.
+  const [isBulkOpen, setIsBulkOpen] = useState(() =>
+    Object.values(BULK_PARAM).some((name) => filters.param(name) !== undefined),
+  )
+  const bulkSectionRef = useRef<HTMLDivElement>(null)
+  const [scrollToBulk, setScrollToBulk] = useState(isBulkOpen)
 
   useEffect(() => {
-    if (bulkErrorCode) {
+    if (scrollToBulk) {
       bulkSectionRef.current?.scrollIntoView()
+      setScrollToBulk(false)
     }
-  }, [bulkErrorCode])
+  }, [scrollToBulk])
 
   const selectRowsWithErrorCode = (errorCode: CreditRegistrationErrorCode) => {
-    setBulkErrorCode(errorCode)
+    filters.applyParams({ [BULK_PARAM.errorCode]: errorCode })
     setIsBulkOpen(true)
+    setScrollToBulk(true)
   }
 
   return (
@@ -276,28 +281,34 @@ const SystemPage: React.FC = () => {
       <QueryResult query={phasesQuery} refreshIndicator={QUIET_REFRESH}>
         {(list) => <PhaseSection list={list} />}
       </QueryResult>
-      <section className={sectionCardCss}>
+      <SectionCard
+        collapsible
+        title={t("credit-registration-heading-history")}
+        expanded={isHistoryOpen}
+        onExpandedChange={setIsHistoryOpen}
+      >
         {/* Mounted only when opened, so the history is fetched only for a reader who wants it. */}
-        <Disclosure title={t("credit-registration-heading-history")} variant={PLAIN_DISCLOSURE}>
+        {isHistoryOpen && (
           <div className={sectionCss}>
             <ErrorCodeSection onSelectRows={selectRowsWithErrorCode} />
             <QueueSizeByStateSection />
           </div>
-        </Disclosure>
-      </section>
-      <section ref={bulkSectionRef} className={sectionCardCss}>
-        <Disclosure
+        )}
+      </SectionCard>
+      <div ref={bulkSectionRef} id={BULK_CHANGES_ANCHOR}>
+        <SectionCard
+          collapsible
           title={t("credit-registration-heading-bulk-changes")}
-          variant={PLAIN_DISCLOSURE}
           expanded={isBulkOpen}
           onExpandedChange={setIsBulkOpen}
         >
-          <BulkChangesSection prefilledErrorCode={bulkErrorCode} />
-        </Disclosure>
-      </section>
+          {isBulkOpen && <BulkChangesSection />}
+        </SectionCard>
+      </div>
       <CircuitBreakerSection />
       <EndpointSummarySection />
       <ApiLogSection />
+      <SisuSystemSections />
     </div>
   )
 }

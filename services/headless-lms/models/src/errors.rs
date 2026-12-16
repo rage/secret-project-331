@@ -58,6 +58,7 @@ pub enum MessageKey {
     ValidationError,
     ObsoleteClient,
     NotFound,
+    Conflict,
     RateLimited,
     Unauthorized,
     Forbidden,
@@ -94,6 +95,8 @@ pub enum MessageKey {
     ShareRateLimited,
     /// The answer is for a slide other than the one the user was given to answer.
     WrongExerciseSlide,
+    /// Another account already uses the email address.
+    EmailAlreadyUsedByAnotherAccount,
     /// The mooc.fi course already has a live target.
     ExternalCreditTargetMoocfiCourseTaken,
     /// The mooc.fi target already has a live code with this course code.
@@ -108,6 +111,17 @@ pub enum MessageKey {
     StaleVersion,
     /// The form's proof-of-work solution was missing, wrong, expired or already used.
     FormVerificationFailed,
+    /// An answer was sent without the solved proof-of-work challenge it needs.
+    AnswerProofMissing,
+    /// An answer's proof-of-work solution was malformed, wrong, expired, for another user or
+    /// exercise, or already used. Fetch a new challenge.
+    AnswerProofInvalid,
+    /// An answer's proof-of-work challenge was issued at a lower difficulty than sending answers
+    /// now takes. Fetch a new challenge and send the answer again.
+    AnswerProofStale,
+    /// An answer names an upload made with a proof-of-work challenge that the answer does not
+    /// spend and that no other stored answer has spent.
+    UploadAwaitsAnswerProof,
     /// The AI could not draft the texts of a course created from a course design plan, so no
     /// course was created.
     CourseDraftingFailed,

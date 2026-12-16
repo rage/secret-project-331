@@ -36,7 +36,7 @@ export const ThingLinkEmbedBlock: React.FC<React.PropsWithChildren<EmbedAttribut
             overflow: hidden;
           `}
           src={embedUrl.href}
-          allow="fullscreen"
+          allow="fullscreen; autoplay 'none'"
           title={THINGLINK}
           // Cross-origin ThingLink embed; both flags are required and the frame runs under thinglink.com, not our origin.
           // oxlint-disable-next-line react/iframe-missing-sandbox

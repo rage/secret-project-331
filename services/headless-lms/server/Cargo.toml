@@ -18,6 +18,7 @@ headless-lms-utils = { path = "../utils" }
 headless-lms-chatbot = { path = "../chatbot" }
 headless-lms-credit-registration = { path = "../credit-registration" }
 headless-lms-mcp = { path = "../mcp" }
+headless-lms-email = { path = "../email" }
 exercise-services-api = { path = "../exercise-services-api", features = ["openapi"] }
 doc-macro = { path = "../doc-macro" }
 
@@ -39,8 +40,6 @@ tokio-stream = "0.1.19"
 futures = "0.3.34"
 # Common utilities and extension traits for the futures-rs library.
 futures-util = "0.3.34"
-# A `dotenv` implementation for Rust
-dotenvy = "0.15"
 # A simple library to work with listenfds passed from the outside (systemd/catflap socket activation)
 listenfd = "1.0.2"
 # Flexible concrete Error type built on std::error::Error

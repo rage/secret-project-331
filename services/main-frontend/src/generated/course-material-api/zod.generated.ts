@@ -22,6 +22,7 @@ export const zActivityProgress = z.enum([
  * One host-stored file that an answer consists of.
  */
 export const zAnswerFile = z.object({
+  download_url: z.string(),
   id: z.uuid(),
   mime: z.string(),
   name: z.string(),
@@ -440,38 +441,6 @@ export const zCourseLanguageVersionNavigationInfo = z.object({
   page_path: z.string(),
 })
 
-/**
- * A subset of the `Course` struct that contains the fields that are allowed to be shown to all students on the course materials.
- */
-export const zCourseMaterialCourse = z.object({
-  ai_policy: zCourseAiPolicy,
-  ask_marketing_consent: z.boolean(),
-  base_module_completion_requires_n_submodule_completions: z
-    .int()
-    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
-    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
-  chapter_locking_enabled: z.boolean(),
-  chapter_unlock_rule: zChapterUnlockRule,
-  chapters_open_by_points: z.boolean(),
-  closed_additional_message: z.string().nullish(),
-  closed_at: z.iso.datetime().nullish(),
-  closed_course_successor_id: z.uuid().nullish(),
-  content_search_language: z.string().nullish(),
-  copied_from: z.uuid().nullish(),
-  course_language_group_id: z.uuid(),
-  course_material_ai_instructions: z.boolean().nullish(),
-  description: z.string().nullish(),
-  id: z.uuid(),
-  is_draft: z.boolean(),
-  is_joinable_by_code_only: z.boolean(),
-  is_test_mode: z.boolean(),
-  is_unlisted: z.boolean(),
-  language_code: z.string(),
-  name: z.string(),
-  organization_id: z.uuid(),
-  slug: z.string(),
-})
-
 export const zCourseMaterialCourseModule = z.object({
   chapters: z.array(zChapterWithStatus),
   id: z.uuid(),
@@ -673,6 +642,69 @@ export const zExercise = z.object({
 })
 
 /**
+ * One exercise's number in its course.
+ */
+export const zExerciseNumber = z.object({
+  chapter_number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  exercise_id: z.uuid(),
+  number: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+})
+
+/**
+ * How a course numbers its exercises, in its material and to native clients. Numbers are derived
+ * from material order by [`crate::exercise_numbers`], never stored.
+ */
+export const zExerciseNumbering = z.enum(["per_chapter", "course_wide", "off"])
+
+/**
+ * A course's numbering mode and the numbers of its numbered exercises, in material order. Empty
+ * when the mode is `off`.
+ */
+export const zCourseExerciseNumbers = z.object({
+  exercise_numbering: zExerciseNumbering,
+  numbers: z.array(zExerciseNumber),
+})
+
+/**
+ * A subset of the `Course` struct that contains the fields that are allowed to be shown to all students on the course materials.
+ */
+export const zCourseMaterialCourse = z.object({
+  ai_policy: zCourseAiPolicy,
+  ask_marketing_consent: z.boolean(),
+  base_module_completion_requires_n_submodule_completions: z
+    .int()
+    .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  chapter_locking_enabled: z.boolean(),
+  chapter_unlock_rule: zChapterUnlockRule,
+  chapters_open_by_points: z.boolean(),
+  closed_additional_message: z.string().nullish(),
+  closed_at: z.iso.datetime().nullish(),
+  closed_course_successor_id: z.uuid().nullish(),
+  content_search_language: z.string().nullish(),
+  copied_from: z.uuid().nullish(),
+  course_language_group_id: z.uuid(),
+  course_material_ai_instructions: z.boolean().nullish(),
+  description: z.string().nullish(),
+  exercise_numbering: zExerciseNumbering,
+  id: z.uuid(),
+  is_draft: z.boolean(),
+  is_joinable_by_code_only: z.boolean(),
+  is_test_mode: z.boolean(),
+  is_unlisted: z.boolean(),
+  language_code: z.string(),
+  name: z.string(),
+  organization_id: z.uuid(),
+  slug: z.string(),
+})
+
+/**
  * Where a user's answer to an exercise stands, as far as the student may know.
  *
  * Collapses the exercise state into what the exercise block itself tells the student, so the
@@ -798,6 +830,7 @@ export const zCourseMaterialExerciseTask = z.object({
     .int()
     .min(-2147483648, { error: "Invalid value: Expected int32 to be >= -2147483648" })
     .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  prepares_answers: z.boolean(),
   previous_submission: zExerciseTaskSubmission.nullish(),
   previous_submission_grading: zExerciseTaskGrading.nullish(),
   pseudonumous_user_id: z.uuid().nullish(),
@@ -845,6 +878,7 @@ export const zMessageKey = z.union([
   z.enum(["validation_error"]),
   z.enum(["obsolete_client"]),
   z.enum(["not_found"]),
+  z.enum(["conflict"]),
   z.enum(["rate_limited"]),
   z.enum(["unauthorized"]),
   z.enum(["forbidden"]),
@@ -876,6 +910,7 @@ export const zMessageKey = z.union([
   z.enum(["paste_rate_limited"]),
   z.enum(["share_rate_limited"]),
   z.enum(["wrong_exercise_slide"]),
+  z.enum(["email_already_used_by_another_account"]),
   z.enum(["external_credit_target_moocfi_course_taken"]),
   z.enum(["external_credit_target_course_code_taken"]),
   z.enum(["external_credit_target_moocfi_course_fixed"]),
@@ -883,6 +918,10 @@ export const zMessageKey = z.union([
   z.enum(["external_credit_target_code_prerequisites_circular"]),
   z.enum(["stale_version"]),
   z.enum(["form_verification_failed"]),
+  z.enum(["answer_proof_missing"]),
+  z.enum(["answer_proof_invalid"]),
+  z.enum(["answer_proof_stale"]),
+  z.enum(["upload_awaits_answer_proof"]),
   z.enum(["course_drafting_failed"]),
   z.enum(["authentication_required_for_exam_exercise"]),
   z.enum(["response_validation_error"]),
@@ -1343,6 +1382,35 @@ export const zSendChatbotMessage = z.object({
 
 export const zShowExerciseAnswers = z.object({
   show_exercise_answers: z.boolean(),
+})
+
+/**
+ * How much slower than usual an answer is to send.
+ */
+export const zSlowdown = z.enum(["none", "mild", "strong"])
+
+/**
+ * Why sending an answer is slower than usual.
+ */
+export const zSlowdownReason = z.enum(["user", "surge"])
+
+/**
+ * A proof-of-work challenge to solve before storing an answer to one exercise. One solution is
+ * accepted once, by the user it was issued to, for that exercise, until `expires_at`.
+ */
+export const zAnswerChallenge = z.object({
+  challenge: z.unknown(),
+  expected_work: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  expires_at: z.iso.datetime(),
+  expires_in_seconds: z
+    .int()
+    .gte(0)
+    .max(2147483647, { error: "Invalid value: Expected int32 to be <= 2147483647" }),
+  reason: zSlowdownReason.nullish(),
+  slowdown: zSlowdown,
 })
 
 export const zStreamEventError = z.object({
@@ -2290,6 +2358,15 @@ export const zGetCourseMaterialCustomPrivacyPolicyCheckboxTextsResponse = z.arra
   zCourseCustomPrivacyPolicyCheckboxText,
 )
 
+export const zGetCourseMaterialExerciseNumbersPath = z.object({
+  course_id: z.uuid(),
+})
+
+/**
+ * The course's numbering mode and its exercises' numbers
+ */
+export const zGetCourseMaterialExerciseNumbersResponse = zCourseExerciseNumbers
+
 export const zPostFeedbackBody = z.array(zNewFeedback)
 
 export const zPostFeedbackPath = z.object({
@@ -2572,6 +2649,15 @@ export const zGetCourseMaterialExercisePath = z.object({
  */
 export const zGetCourseMaterialExerciseResponse = zCourseMaterialExercise
 
+export const zGetCourseMaterialAnswerChallengePath = z.object({
+  exercise_id: z.uuid(),
+})
+
+/**
+ * A challenge bound to the user and the exercise
+ */
+export const zGetCourseMaterialAnswerChallengeResponse = zAnswerChallenge
+
 export const zFetchPeerReviewDataReceivedByExerciseIdPath = z.object({
   exercise_id: z.uuid(),
   exercise_slide_submission_id: z.uuid(),
@@ -2594,6 +2680,10 @@ export const zPostFlagAnswerInPeerReviewPath = z.object({
 export const zPostFlagAnswerInPeerReviewResponse = zFlaggedAnswer
 
 export const zPostAnswerPasteBody = zStudentExerciseSlideSubmission
+
+export const zPostAnswerPasteHeaders = z.object({
+  "X-Answer-Proof": z.string().nullish(),
+})
 
 export const zPostAnswerPastePath = z.object({
   exercise_id: z.uuid(),
@@ -2635,6 +2725,10 @@ export const zFetchPeerOrSelfReviewDataByExerciseIdResponse =
   zCourseMaterialPeerOrSelfReviewDataWithToken
 
 export const zPostSubmissionBody = zStudentExerciseSlideSubmission
+
+export const zPostSubmissionHeaders = z.object({
+  "X-Answer-Proof": z.string().nullish(),
+})
 
 export const zPostSubmissionPath = z.object({
   exercise_id: z.uuid(),

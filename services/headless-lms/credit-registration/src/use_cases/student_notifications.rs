@@ -7,8 +7,7 @@
 
 use headless_lms_models::email_deliveries::insert_email_delivery_with_placeholders;
 use headless_lms_models::library::credit_registration::student_notifications::{
-    RegistrationStatusPage, STUDENT_NOTIFICATION_LIMIT, StudentNotificationToQueue,
-    claim_unnotified, set_email_delivery_id,
+    STUDENT_NOTIFICATION_LIMIT, StudentNotificationToQueue, claim_unnotified, set_email_delivery_id,
 };
 use serde_json::json;
 use sqlx::{Connection, PgPool};
@@ -81,7 +80,7 @@ fn placeholders(
             .map(|credits| format_credits(credits, language))
             .unwrap_or_default(),
         "ENROLMENT_LINK": notification.enrolment_link.as_deref().unwrap_or_default(),
-        "STATUS_LINK": status_page_url(base_url, notification.status_page),
+        "STATUS_LINK": notification.status_page.url(base_url),
     })
 }
 
@@ -93,18 +92,5 @@ fn format_credits(credits: f32, language: &str) -> String {
     match language {
         "fi" | "sv" => formatted.replace('.', ","),
         _ => formatted.to_string(),
-    }
-}
-
-/// The page the mail sends the student to, which is where every next step already lives.
-fn status_page_url(base_url: &str, status_page: RegistrationStatusPage) -> String {
-    let base_url = base_url.trim_end_matches('/');
-    match status_page {
-        RegistrationStatusPage::CourseModule { course_module_id } => {
-            format!("{base_url}/completion-registration/{course_module_id}")
-        }
-        RegistrationStatusPage::Moocfi { moocfi_course_id } => {
-            format!("{base_url}/completion-registration/mooc-fi/{moocfi_course_id}")
-        }
     }
 }

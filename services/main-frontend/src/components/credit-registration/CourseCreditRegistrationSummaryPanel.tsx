@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   getCourseCreditRegistrationModuleConfigsOptions,
   getCourseCreditRegistrationSummaryOptions,
@@ -16,7 +17,7 @@ import type {
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { manageCourseModulesRoute } from "@/shared-module/common/utils/routes"
-import type { RegistrationStatusState } from "@/shared-module/components"
+import type { RegistrationStatusState, TableColumnDef } from "@/shared-module/components"
 import {
   Badge,
   Button,
@@ -33,7 +34,6 @@ import {
   BADGE_COMPACT,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   PLAIN_DISCLOSURE,
   QUIET_REFRESH,
   TIME_COMPACT,
@@ -526,27 +526,30 @@ const CourseCreditRegistrationSummaryPanel: React.FC<Props> = ({
                     ? t("credit-registration-heading-exact-counts-course")
                     : t("credit-registration-heading-exact-counts")
                 }
-                density={DENSITY_COMPACT}
                 rowKey={(module) => module.course_module_id}
                 rows={shownModules}
                 responsive={STACKED_TABLE}
                 columns={[
                   {
+                    id: COLUMN_ID.module,
                     header: t("module"),
-                    grow: true,
-                    nowrap: false,
-                    cell: (module) => nameOf(module),
+                    meta: { grow: true, nowrap: false },
+                    cell: ({ row: { original: module } }) => nameOf(module),
                   },
                   {
+                    id: COLUMN_ID.registrations,
                     header: t("credit-registration-column-registrations"),
-                    align: ALIGN_END,
-                    cell: (module) => module.registration_count,
+                    meta: { align: ALIGN_END },
+                    cell: ({ row: { original: module } }) => module.registration_count,
                   },
-                  ...SEGMENTS.map(({ view, count }) => ({
-                    header: registrationStatusViewLabel(t, view),
-                    align: ALIGN_END,
-                    cell: count,
-                  })),
+                  ...SEGMENTS.map(
+                    ({ view, count }): TableColumnDef<CourseCreditRegistrationModuleSummary> => ({
+                      id: view,
+                      header: registrationStatusViewLabel(t, view),
+                      meta: { align: ALIGN_END },
+                      cell: ({ row: { original: module } }) => count(module),
+                    }),
+                  ),
                 ]}
               />
             </Disclosure>

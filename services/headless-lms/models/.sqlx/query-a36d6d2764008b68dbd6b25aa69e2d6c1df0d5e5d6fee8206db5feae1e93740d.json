@@ -1,0 +1,49 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO sisu_api_calls (\n    endpoint,\n    caller,\n    http_status,\n    duration_ms,\n    succeeded,\n    error_message,\n    started_at\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "sisu_endpoint",
+            "kind": {
+              "Enum": [
+                "course_unit_search",
+                "course_units_by_group",
+                "course_units_by_assessment_item",
+                "course_unit",
+                "assessment_items",
+                "course_unit_realisations",
+                "realisations_by_assessment_item",
+                "open_university_products",
+                "person",
+                "organisation"
+              ]
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "sisu_caller",
+            "kind": {
+              "Enum": [
+                "background",
+                "course_descriptions",
+                "chatbot"
+              ]
+            }
+          }
+        },
+        "Int4",
+        "Int4",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a36d6d2764008b68dbd6b25aa69e2d6c1df0d5e5d6fee8206db5feae1e93740d"
+}

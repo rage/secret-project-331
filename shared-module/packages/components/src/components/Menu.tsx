@@ -2,6 +2,7 @@
 
 import { css, cx } from "@emotion/css"
 import { useOverlayTriggerState } from "@react-stately/overlays"
+import { DotsHorizontal } from "@vectopus/atlas-icons-react"
 import NextLink from "next/link"
 import React, { useEffect, useId, useMemo, useRef, useState } from "react"
 import type { Placement } from "react-aria"
@@ -12,7 +13,6 @@ import type { ButtonSize } from "./primitives/buttonStyles"
 import { Popover } from "./primitives/popover"
 import { comboChevronCss } from "./primitives/selectStyles"
 
-const OVERFLOW_SYMBOL = "⋯"
 const ICON_END = "end" as const
 
 // The rotated square's visible corner sits below its box centre; lift it onto the label's line.
@@ -208,7 +208,11 @@ export const Menu: React.FC<MenuProps> = ({
         }}
         data-testid={dataTestId}
       >
-        {label === undefined ? <span aria-hidden="true">{OVERFLOW_SYMBOL}</span> : label}
+        {label === undefined ? (
+          <DotsHorizontal size={18} weight="bold" aria-hidden="true" />
+        ) : (
+          label
+        )}
       </Button>
       {state.isOpen ? (
         <Popover

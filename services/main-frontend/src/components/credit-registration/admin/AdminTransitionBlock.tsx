@@ -1,18 +1,10 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import { useQueryClient } from "@tanstack/react-query"
 import React, { useState } from "react"
 import type { Control } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import {
-  getCreditRegistrationAttentionItemsQueryKey,
-  getCreditRegistrationForAdminQueryKey,
-  getCreditRegistrationOverviewQueryKey,
-  listCreditRegistrationAdminActionsQueryKey,
-  listCreditRegistrationsForAdminQueryKey,
-} from "@/generated/api/@tanstack/react-query.generated"
 import { adminTransitionCreditRegistration } from "@/generated/api/sdk.generated"
 import type {
   AdminCreditRegistrationRow,
@@ -27,6 +19,7 @@ import type { ButtonVariant } from "@/shared-module/components"
 import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
+  APPLIED,
   BUTTON_DANGER,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
@@ -41,6 +34,7 @@ import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { AdminActionDialog } from "./AdminActionDialog"
 import type { DialogOpenState } from "./AdminActionDialog"
+import { useInvalidateAttentionItems } from "./adminCreditRegistrationHooks"
 import { unitConfigurationHref } from "./adminLinks"
 import AdminManualLinkButton from "./AdminManualLinkButton"
 import AdminResendLinkingEmailButton from "./AdminResendLinkingEmailButton"
@@ -72,7 +66,6 @@ interface Fields {
   riskUnderstood: boolean
 }
 
-const APPLIED = "applied" as const
 const REFUSED = "refused" as const
 const RISK_FIELD = "riskUnderstood" as const
 
@@ -207,7 +200,8 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
   openState,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const queryClient = useQueryClient()
+  // The action log on this very page, which the transition has just written a row to.
+  const invalidate = useInvalidateAttentionItems({ registrationId, shouldRefreshActionLog: true })
   const riskCopy = RISK_COPY[risk]
 
   return (
@@ -231,22 +225,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
           isApplied: result.outcome === APPLIED,
           message: result.outcome === REFUSED ? refusalSentence(t, result.refusal) : appliedMessage,
         })
-        void Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: getCreditRegistrationForAdminQueryKey({
-              path: { credit_registration_id: registrationId },
-            }),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getCreditRegistrationAttentionItemsQueryKey(),
-          }),
-          queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
-          queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
-          // The action log on this very page, which the transition has just written a row to.
-          queryClient.invalidateQueries({
-            queryKey: listCreditRegistrationAdminActionsQueryKey(),
-          }),
-        ])
+        void invalidate()
       }}
       renderFields={(control: Control<Fields>) => (
         <>

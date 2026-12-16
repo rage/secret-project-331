@@ -140,7 +140,11 @@ const usePlaygroundQueriesAndMutations = (args: UsePlaygroundQueriesArguments) =
   // Mutations
   type submitAnswerMutationParam =
     // Submits the data to the exercise service and sets the returned grading as the data
-    | { type: "submit"; data: unknown; files: GradingRequestFile[] }
+    | {
+        type: "submit"
+        /** The answer to grade, prepared first when the service asks for that. */
+        answer: () => Promise<{ data: unknown; files: GradingRequestFile[] }>
+      }
     // Directly sets the grading received from a websocket as the mutation's data
     | { type: "fromWebsocket"; data: ExerciseTaskGradingResult }
   const submitAnswerMutation = useToastMutation<
@@ -151,6 +155,7 @@ const usePlaygroundQueriesAndMutations = (args: UsePlaygroundQueriesArguments) =
   >(
     async (param) => {
       if (param.type === "submit") {
+        const answer = await param.answer()
         if (
           !serviceInfoQuery.data ||
           !isValidServiceInfo ||
@@ -169,10 +174,10 @@ const usePlaygroundQueriesAndMutations = (args: UsePlaygroundQueriesArguments) =
             playgroundGradingCallbackClaim,
           )}`,
           exercise_spec: args.parsedPrivateSpec.parsedPrivateSpec,
-          submission_data: param.data,
-          submission_files: param.files,
+          submission_data: answer.data,
+          submission_files: answer.files,
         }
-        args.setUserAnswer(param.data)
+        args.setUserAnswer(answer.data)
         const res = await fetch(
           `${exerciseServiceHost}${serviceInfoQuery.data.grade_endpoint_path}`,
           {

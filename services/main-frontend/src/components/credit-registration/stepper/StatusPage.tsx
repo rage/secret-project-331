@@ -315,7 +315,12 @@ export const StatusPage: React.FC<StatusPageProps> = ({
     return (
       <div className={pageCss}>
         <StatusHeading mark={null}>{registrationStatusLabel(t, status)}</StatusHeading>
-        <p>{registrationExplanation(t, status)}</p>
+        {/* The general sentence sends the student to support; this one was canceled on purpose. */}
+        <p>
+          {registration?.is_handled_another_way
+            ? t("credit-registration-handled-another-way-line")
+            : registrationExplanation(t, status)}
+        </p>
         {children}
       </div>
     )

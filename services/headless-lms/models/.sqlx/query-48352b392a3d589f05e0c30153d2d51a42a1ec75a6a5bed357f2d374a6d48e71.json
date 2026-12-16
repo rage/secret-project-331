@@ -1,0 +1,121 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO credit_registration_admin_actions (\n    action,\n    target_kind,\n    target_id,\n    actor_user_id,\n    actor_role,\n    reason,\n    before_state,\n    after_state,\n    details,\n    affected_row_count\n  )\nSELECT $1,\n  'credit_registration',\n  row.target_id,\n  $2,\n  $3,\n  $4,\n  row.before_state,\n  row.after_state,\n  row.details,\n  1\nFROM UNNEST(\n    $5::uuid [],\n    $6::credit_registration_state [],\n    $7::credit_registration_state [],\n    $8::jsonb []\n  ) AS row(target_id, before_state, after_state, details)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "credit_registration_admin_action",
+            "kind": {
+              "Enum": [
+                "retry_item",
+                "retry_failed_for_course",
+                "force_recheck",
+                "mark_resolved",
+                "requeue_batch",
+                "transition_item",
+                "cancel_registration",
+                "pause_course_module",
+                "resume_course_module",
+                "pause_phase",
+                "resume_phase",
+                "run_phase_now",
+                "resend_link_email",
+                "unlink_student_number",
+                "manual_link_student_number",
+                "override_rate_cap",
+                "request_enrolment_list_fetch",
+                "dismiss_study_registry_conflict",
+                "dismiss_attention",
+                "add_note",
+                "configure_external_credit_target",
+                "pause_external_credit_target",
+                "resume_external_credit_target",
+                "mark_not_enrolled",
+                "mark_wrong_course",
+                "withdraw_enrolment_verdict",
+                "cancel_handled_another_way",
+                "send_old_account_instructions"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Varchar",
+        "Text",
+        "UuidArray",
+        {
+          "Custom": {
+            "name": "credit_registration_state[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "credit_registration_state",
+                  "kind": {
+                    "Enum": [
+                      "pending",
+                      "ready_to_submit",
+                      "resolving_enrolment",
+                      "checking_enrolment",
+                      "no_usable_enrolment",
+                      "submitting",
+                      "submission_uncertain",
+                      "awaiting_verification",
+                      "partially_registered",
+                      "registered",
+                      "duplicate",
+                      "not_improved",
+                      "misregistered",
+                      "failed_retryable",
+                      "failed_permanent",
+                      "blocked",
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "Custom": {
+            "name": "credit_registration_state[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "credit_registration_state",
+                  "kind": {
+                    "Enum": [
+                      "pending",
+                      "ready_to_submit",
+                      "resolving_enrolment",
+                      "checking_enrolment",
+                      "no_usable_enrolment",
+                      "submitting",
+                      "submission_uncertain",
+                      "awaiting_verification",
+                      "partially_registered",
+                      "registered",
+                      "duplicate",
+                      "not_improved",
+                      "misregistered",
+                      "failed_retryable",
+                      "failed_permanent",
+                      "blocked",
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "JsonbArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "48352b392a3d589f05e0c30153d2d51a42a1ec75a6a5bed357f2d374a6d48e71"
+}

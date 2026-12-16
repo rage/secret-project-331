@@ -23,7 +23,7 @@ test("The admin tool opens the language versions of the course picked by name", 
   await picker.chooseOption(`${ADMIN_SET.finnishName} (${ADMIN_SET.finnishSlug})`)
   await expect(page).toHaveURL(`/manage/language-versions?course=${ADMIN_SET.finnishCourseId}`)
 
-  const courses = page.getByRole("table", { name: "Courses" })
+  const courses = page.getByRole("grid", { name: "Courses" })
   await expect(courses.getByRole("link", { name: ADMIN_SET.finnishName })).toBeVisible()
   await expect(courses.getByRole("link", { name: ADMIN_SET.swedishName })).toBeVisible()
   await expect(

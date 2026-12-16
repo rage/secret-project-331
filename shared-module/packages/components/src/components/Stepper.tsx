@@ -1,17 +1,27 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
+import type React from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
 import { CheckIcon } from "./primitives/CheckIcon"
 
-export type StepState = "done" | "current" | "upcoming"
+/** `skipped` is a step the flow passed over because an earlier answer made it unnecessary. */
+export type StepState = "done" | "current" | "upcoming" | "skipped"
 
 export interface StepperStep {
   label: string
-  /** Overrides the state derived from `currentStep`, e.g. to mark a later step as done. */
+  /**
+   * Overrides the state derived from `currentStep`, e.g. to mark a later step as done or an
+   * earlier one as skipped.
+   */
   state?: StepState
+  /**
+   * What was settled at this step, shown under the label of a done or skipped step, such as
+   * "Not on the list". Ignored on the current and upcoming steps.
+   */
+  answer?: React.ReactNode
 }
 
 export interface StepperProps {
@@ -27,6 +37,8 @@ export interface StepperProps {
 const DONE = "done" as const
 const CURRENT = "current" as const
 const UPCOMING = "upcoming" as const
+const SKIPPED = "skipped" as const
+const SKIPPED_SYMBOL = "–"
 
 const CIRCLE_SIZE = "28px"
 
@@ -50,7 +62,7 @@ const itemCss = css`
   line-height: 1.35;
   text-align: center;
   overflow-wrap: anywhere;
-  color: var(--color-gray-500);
+  color: var(--stepper-fg);
 
   @media (min-width: 600px) {
     font-size: var(--font-size-1);
@@ -65,7 +77,7 @@ const itemCss = css`
     right: calc(50% + ${CIRCLE_SIZE} / 2 + var(--space-3));
     height: 2px;
     border-radius: 1px;
-    background: var(--color-gray-100);
+    background: var(--stepper-connector);
   }
 `
 
@@ -75,41 +87,53 @@ const circleCss = css`
   box-sizing: border-box;
   width: ${CIRCLE_SIZE};
   height: ${CIRCLE_SIZE};
-  border: 2px solid var(--color-gray-200);
+  border: 2px solid var(--stepper-circle-border);
   border-radius: 50%;
-  background: #fff;
-  color: var(--color-gray-500);
+  background: var(--stepper-circle-surface);
+  color: var(--stepper-circle-fg);
   font-size: var(--font-size-1);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 `
 
-const reachedItemCss = css`
+const joinedItemCss = css`
   &:not(:first-child)::before {
-    background: var(--color-green-600);
+    background: var(--stepper-connector-reached);
   }
 `
 
 const doneItemCss = css`
-  color: var(--color-gray-700);
+  color: var(--stepper-fg-reached);
 `
 
 const doneCircleCss = css`
-  border-color: var(--color-green-600);
-  background: var(--color-green-600);
-  color: #fff;
+  border-color: var(--stepper-reached);
+  background: var(--stepper-reached);
+  color: var(--stepper-done-fg);
   font-size: 14px;
 `
 
 const currentItemCss = css`
-  color: var(--color-gray-700);
+  color: var(--stepper-fg-reached);
   font-weight: 600;
 `
 
 const currentCircleCss = css`
-  border-color: var(--color-green-600);
-  color: var(--color-green-700);
-  box-shadow: 0 0 0 3px var(--color-green-100);
+  border-color: var(--stepper-reached);
+  color: var(--stepper-current-fg);
+  box-shadow: 0 0 0 3px var(--stepper-current-halo);
+`
+
+const skippedCircleCss = css`
+  border-style: dashed;
+`
+
+const answerCss = css`
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--stepper-answer-fg);
+  font-size: var(--font-size-0);
+  font-weight: 400;
 `
 
 function resolveStepState(step: StepperStep, index: number, currentStep: number): StepState {
@@ -122,9 +146,26 @@ function resolveStepState(step: StepperStep, index: number, currentStep: number)
   return index === currentStep ? CURRENT : UPCOMING
 }
 
+function isReached(state: StepState): boolean {
+  return state === DONE || state === CURRENT
+}
+
 /**
- * Numbered progress through a fixed sequence of steps: done steps show a check, the current one
- * is outlined and bold. Display only; the page decides when to move between steps.
+ * Numbered progress through a fixed sequence of steps: done steps show a check, skipped ones a
+ * dashed circle, and the current one is outlined and bold. Display only; the page decides when to
+ * move between steps.
+ *
+ * @example
+ * <Stepper
+ *   aria-label={t("steps")}
+ *   currentStep={3}
+ *   steps={[
+ *     { label: t("find-the-person"), answer: t("not-on-the-list") },
+ *     { label: t("check-the-enrollment"), answer: t("not-enrolled") },
+ *     { label: t("check-for-another-account"), state: "skipped", answer: t("not-needed") },
+ *     { label: t("summary") },
+ *   ]}
+ * />
  */
 export function Stepper({
   steps,
@@ -134,33 +175,49 @@ export function Stepper({
   "data-testid": dataTestId,
 }: StepperProps) {
   const { t } = useTranslation("shared-module")
+  const items = steps.map((step, index) => ({
+    step,
+    state: resolveStepState(step, index, currentStep),
+  }))
 
   return (
     <ol aria-label={ariaLabel} className={cx(listCss, className)} data-testid={dataTestId}>
-      {steps.map((step, index) => {
-        const state = resolveStepState(step, index, currentStep)
+      {items.map(({ step, state }, index) => {
         const isDone = state === DONE
         const isCurrent = state === CURRENT
+        const isSkipped = state === SKIPPED
+        const previous = items[index - 1]?.state
+        const isJoined = previous !== undefined && isReached(previous) && isReached(state)
         return (
           <li
             key={index}
             aria-current={isCurrent ? "step" : undefined}
             className={cx(
               itemCss,
-              (isDone || isCurrent) && reachedItemCss,
+              isJoined && joinedItemCss,
               isDone && doneItemCss,
               isCurrent && currentItemCss,
             )}
+            data-state={state}
           >
             <span
               aria-hidden="true"
-              className={cx(circleCss, isDone && doneCircleCss, isCurrent && currentCircleCss)}
+              className={cx(
+                circleCss,
+                isDone && doneCircleCss,
+                isCurrent && currentCircleCss,
+                isSkipped && skippedCircleCss,
+              )}
             >
-              {isDone ? <CheckIcon /> : index + 1}
+              {isDone ? <CheckIcon /> : isSkipped ? SKIPPED_SYMBOL : index + 1}
             </span>
             <span>
               {step.label}
               {isDone && <VisuallyHidden> ({t("stepper.completed")})</VisuallyHidden>}
+              {isSkipped && <VisuallyHidden> ({t("stepper.notNeeded")})</VisuallyHidden>}
+              {(isDone || isSkipped) && step.answer !== undefined && (
+                <span className={answerCss}>{step.answer}</span>
+              )}
             </span>
           </li>
         )

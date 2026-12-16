@@ -10,7 +10,6 @@ import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/c
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
 import type { PasteLink } from "@/util/paste"
-import { answerSaveStatus, archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
@@ -26,11 +25,6 @@ const loadingCss = css`
 
 const loadErrorCss = css`
   margin-bottom: var(--space-4);
-`
-
-// Last in the view, right above the parent's Submit button that it keeps unavailable.
-const saveErrorCss = css`
-  margin-top: var(--space-4);
 `
 
 interface Props {
@@ -109,7 +103,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
           sendGate={sendGateStatus(state)}
-          isSubmitAvailable={archiveSendBlocker(state, archiveError) === null}
+          isSubmitAvailable={archiveError !== "load"}
           onTestRunFinished={recordBrowserTestRun}
           onAllowSendingAnyway={allowSendingAnyway}
           onActivityChange={setAnswerActivity}
@@ -117,19 +111,12 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           pasteHelp={
             state.can_create_paste
               ? {
-                  answerSaveStatus: answerSaveStatus(state, archiveError),
+                  hasLoadFailed: archiveError === "load",
                   pasteLink,
                 }
               : null
           }
         />
-        {archiveError === "save" && isBrowser && (
-          <ArchiveErrorNotice
-            className={saveErrorCss}
-            error={archiveError}
-            onRetry={retryArchiveOperation}
-          />
-        )}
       </div>
     )
   } else if (state.view_type === "view-submission") {

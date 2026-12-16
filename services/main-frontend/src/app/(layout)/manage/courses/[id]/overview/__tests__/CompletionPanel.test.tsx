@@ -8,6 +8,7 @@ import type {
   Course,
   CourseCompletionOverview,
   CourseModuleCompletionOverview,
+  SisuSetupProblem,
 } from "@/generated/api/types.generated"
 
 import CompletionPanel from "../CompletionPanel"
@@ -38,6 +39,7 @@ const course = { id: "course-1", is_draft: false } as Course
 const moduleWith = (
   overrides: Partial<CourseModuleCompletionOverview>,
 ): CourseModuleCompletionOverview => ({
+  sisu_setup_problems: [],
   course_module_id: "module-1",
   name: null,
   order_number: 0,
@@ -59,6 +61,21 @@ const moduleWith = (
   credit_registration_paused_at: null,
   credit_registration_pause_reason: null,
   ...overrides,
+})
+
+const sisuProblem = (
+  check_id: SisuSetupProblem["check_id"],
+  spec: Partial<SisuSetupProblem["spec"]> = {},
+): SisuSetupProblem => ({
+  check_id,
+  first_seen_at: "2026-12-01T06:00:00Z",
+  spec: {
+    tier: "confirmed",
+    fixed_by: "study_services",
+    affects: "all",
+    subject_kind: "assessment_item",
+    ...spec,
+  },
 })
 
 const NO_EXAMS = { count: 0, any_has_pass_mark: false } as const
@@ -174,5 +191,35 @@ describe("CompletionPanel", () => {
     expect(screen.getByText("check-examinarium-access")).toBeInTheDocument()
     // An external route registers nothing here, so its course code check is moot.
     expect(screen.queryByText("problem-course-code-not-accepted")).not.toBeInTheDocument()
+  })
+
+  it("flags confirmed Sisu setup problems and leaves informational ones out", async () => {
+    renderPanel({
+      modules: [
+        moduleWith({
+          course_module_id: "a",
+          sisu_setup_problems: [
+            sisuProblem("no_live_realisation"),
+            sisuProblem("open_university_method_not_automatic"),
+            sisuProblem("study_field_count", { tier: "informational" }),
+          ],
+        }),
+        moduleWith({
+          course_module_id: "b",
+          name: "Project",
+          sisu_setup_problems: [
+            sisuProblem("module_grade_scale_mismatch", { fixed_by: "course_module_settings" }),
+          ],
+        }),
+      ],
+      exams: NO_EXAMS,
+      can_view_registrations: true,
+    })
+    expect(await screen.findByText("completion-things-need-action")).toBeInTheDocument()
+    // One line for the two problems out of the teacher's reach, one for the fixable grading.
+    expect(screen.getAllByRole("link", { name: "problem-sisu-setup-details" })).toHaveLength(1)
+    expect(screen.getAllByRole("link", { name: "problem-sisu-grading-mismatch-fix" })).toHaveLength(
+      1,
+    )
   })
 })

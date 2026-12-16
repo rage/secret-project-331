@@ -1,11 +1,15 @@
 "use client"
 
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { axe, toHaveNoViolations } from "jest-axe"
 import React from "react"
 
+import { Button } from "../src/components/Button"
 import { Dialog } from "../src/components/Dialog"
 import { testI18n } from "../tests/test-i18n"
 import { domClick, renderUi } from "./testUtils"
+
+expect.extend(toHaveNoViolations)
 
 // The real key lives in the canonical shared-module locale files.
 testI18n.addResource("en", "shared-module", "close", "Close")
@@ -46,6 +50,9 @@ function clickUnderlay() {
   fireEvent.mouseUp(underlay)
   fireEvent.click(underlay)
 }
+
+const underlayAlignment = () =>
+  getComputedStyle(screen.getByRole("dialog").parentElement!).alignItems
 
 describe("Dialog", () => {
   test("renders nothing when closed", () => {
@@ -242,6 +249,76 @@ describe("Dialog", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled()
   })
 
+  test("placement top aligns the surface to the top and leaves center as the default", () => {
+    const { rerender } = renderUi(
+      <Dialog open onClose={jest.fn()} title="Steps">
+        <p>Content</p>
+      </Dialog>,
+    )
+    expect(underlayAlignment()).toBe("center")
+    rerender(
+      <Dialog open onClose={jest.fn()} title="Steps" placement="top">
+        <p>Content</p>
+      </Dialog>,
+    )
+    expect(underlayAlignment()).toBe("flex-start")
+    expect(getComputedStyle(screen.getByRole("dialog")).maxHeight).toBe(
+      "calc(100vh - var(--space-7) * 2)",
+    )
+  })
+
+  test("footerStart sits first in the footer, before the footer content", async () => {
+    const onClose = jest.fn()
+    const { baseElement } = renderUi(
+      <Dialog
+        open
+        onClose={onClose}
+        title="Look into this"
+        footerStart={
+          <Button variant="secondary" onPress={onClose}>
+            Close the flow
+          </Button>
+        }
+        footer={
+          <>
+            <Button variant="secondary">Back</Button>
+            <Button disabledReason="Check the box to continue." disabledReasonDisplay="beside">
+              Next
+            </Button>
+          </>
+        }
+      >
+        <p>Content</p>
+      </Dialog>,
+    )
+    const close = screen.getByRole("button", { name: "Close the flow" })
+    const back = screen.getByRole("button", { name: "Back" })
+    expect(close.parentElement!.parentElement).toBe(back.parentElement)
+    expect(close.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(getComputedStyle(close.parentElement!).marginInlineEnd).toBe("auto")
+    fireEvent.click(close)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(await axe(baseElement)).toHaveNoViolations()
+  })
+
+  test("footerStart works with actions, which then keep their own widths", () => {
+    renderUi(
+      <Dialog
+        open
+        onClose={jest.fn()}
+        title="Steps"
+        footerStart={<Button variant="secondary">Close the flow</Button>}
+        actions={[{ label: "Back", variant: "secondary" }, { label: "Next" }]}
+      >
+        <p>Content</p>
+      </Dialog>,
+    )
+    const close = screen.getByRole("button", { name: "Close the flow" })
+    const next = screen.getByRole("button", { name: "Next" })
+    expect(close.parentElement!.parentElement).toBe(next.parentElement)
+    expect(getComputedStyle(next).flexGrow).not.toBe("1")
+  })
+
   test("padding defaults to normal", () => {
     renderUi(
       <Dialog open onClose={jest.fn()} title="Padded">
@@ -292,5 +369,45 @@ describe("Dialog", () => {
     const description = describedBy ? document.querySelector(`[id="${describedBy}"]`) : null
     expect(description).not.toBeNull()
     expect(description).toHaveTextContent("This cannot be undone.")
+  })
+})
+
+describe("Dialog description", () => {
+  test("renders under the title and describes the dialog", async () => {
+    const { baseElement } = render(
+      <Dialog
+        open
+        onClose={() => {}}
+        title="Raw Sisu data: AYTKT21018"
+        description="14 documents, 3 fetched at the last check"
+        size="wide"
+        padding="none"
+      >
+        <div>
+          <ul aria-label="Documents">
+            <li>Course unit</li>
+          </ul>
+          <pre>{"{}"}</pre>
+        </div>
+      </Dialog>,
+    )
+    const dialog = screen.getByRole("dialog", { name: "Raw Sisu data: AYTKT21018" })
+    expect(dialog).toHaveAccessibleDescription("14 documents, 3 fetched at the last check")
+    expect(await axe(baseElement)).toHaveNoViolations()
+  })
+
+  test("an alertdialog with a description is described by it, not by its body", () => {
+    render(
+      <Dialog
+        open
+        onClose={() => {}}
+        title="Delete"
+        description="This removes 3 rows."
+        role="alertdialog"
+      >
+        <p>Body text</p>
+      </Dialog>,
+    )
+    expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription("This removes 3 rows.")
   })
 })

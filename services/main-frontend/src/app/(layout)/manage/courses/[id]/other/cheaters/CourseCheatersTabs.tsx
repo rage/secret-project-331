@@ -30,6 +30,13 @@ import {
   useFocusAfterRemoval,
 } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  STUDENT_ID: "studentId",
+  POINTS: "points",
+  DURATION: "duration",
+  ACTIONS: "actions",
+} as const
+
 interface CourseCheatersProps {
   courseId: string
   status: SuspectedCheaterStatus
@@ -220,12 +227,25 @@ const CourseCheaterTabs: React.FC<React.PropsWithChildren<CourseCheatersProps>> 
             columns={[
               {
                 header: t("label-student"),
-                cell: ({ user_id }) => <UserDisplay userId={user_id} courseId={courseId} />,
+                cell: ({
+                  row: {
+                    original: { user_id },
+                  },
+                }) => <UserDisplay userId={user_id} courseId={courseId} />,
               },
-              { header: t("points"), cell: ({ total_points }) => total_points },
               {
+                id: COLUMN_ID.POINTS,
+                header: t("points"),
+                cell: ({ row }) => row.original.total_points,
+              },
+              {
+                id: COLUMN_ID.DURATION,
                 header: t("duration"),
-                cell: ({ total_duration_seconds }) => {
+                cell: ({
+                  row: {
+                    original: { total_duration_seconds },
+                  },
+                }) => {
                   const durationHours = total_duration_seconds
                     ? Math.round((total_duration_seconds / 3600) * 10) / 10
                     : 0
@@ -244,8 +264,15 @@ const CourseCheaterTabs: React.FC<React.PropsWithChildren<CourseCheatersProps>> 
               ...(showActions
                 ? [
                     {
+                      id: COLUMN_ID.ACTIONS,
                       header: t("actions"),
-                      cell: ({ user_id }: { user_id: string }) => (
+                      cell: ({
+                        row: {
+                          original: { user_id },
+                        },
+                      }: {
+                        row: { original: { user_id: string } }
+                      }) => (
                         <>
                           {canConfirm && (
                             <Button

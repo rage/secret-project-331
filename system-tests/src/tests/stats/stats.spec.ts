@@ -1,5 +1,7 @@
 import { test } from "@playwright/test"
 
+import { tableCell } from "@/utils/tableRows"
+
 test.use({
   storageState: "src/states/teacher@example.com.json",
 })
@@ -16,6 +18,6 @@ test("Can visit the stats page", async ({ page }) => {
   await page.getByRole("tab", { name: "Visitors" }).click()
   await page.getByRole("heading", { name: "Course Visitors" }).waitFor()
   await page.getByRole("tab", { name: "Course instances" }).nth(1).click()
-  await page.getByRole("cell", { name: "Default instance" }).waitFor()
+  await tableCell(page, "Default instance").waitFor()
   await page.getByRole("heading", { name: "Students Starting the Course" }).waitFor()
 })

@@ -5,7 +5,7 @@ import styled from "@emotion/styled"
 import { useQuery } from "@tanstack/react-query"
 import { BellXmark, CheckCircle, MoveUpDownArrows } from "@vectopus/atlas-icons-react"
 import _ from "lodash"
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
@@ -45,7 +45,10 @@ import type { PlaygroundUploadedFiles } from "@/utils/playgroundUploadedFiles"
 import { playgroundSubmissionFiles, recordPlaygroundUploads } from "@/utils/playgroundUploadedFiles"
 
 import PlaygroundExerciseEditorIframe from "./PlaygroundExerciseEditorIframe"
-import PlaygroundExerciseIframe from "./PlaygroundExerciseIframe"
+import PlaygroundExerciseIframe, {
+  type PlaygroundExerciseIframeHandle,
+  playgroundAnswerToGrade,
+} from "./PlaygroundExerciseIframe"
 import PlaygroundViewSubmissionIframe from "./PlaygroundViewSubmissionIframe"
 
 interface PlaygroundFields {
@@ -183,7 +186,9 @@ const IframeViewPlayground: React.FC = () => {
 
   const [currentStateReceivedFromIframe, setCurrentStateReceivedFromIframe] =
     useState<CurrentStateMessage | null>(null)
-  const [uploadedFiles, setUploadedFiles] = useState<PlaygroundUploadedFiles>({})
+  // A ref, not state: files uploaded while preparing an answer must be known to that same submit.
+  const uploadedFilesRef = useRef<PlaygroundUploadedFiles>({})
+  const answerIframeRef = useRef<PlaygroundExerciseIframeHandle>(null)
   // oxlint-disable-next-line i18next/no-literal-string
   const [currentView, setCurrentView] = useState<IframeViewType>("exercise-editor")
   const [refreshKey, setRefreshKey] = useState(0)
@@ -290,7 +295,11 @@ const IframeViewPlayground: React.FC = () => {
   const [userAnswer, setUserAnswer] = useState<unknown>(null)
   type submitAnswerMutationParam =
     // Submits the data to the exercise service and sets the returned grading as the data
-    | { type: "submit"; data: unknown; files: GradingRequestFile[] }
+    | {
+        type: "submit"
+        /** The answer to grade, prepared first when the service asks for that. */
+        answer: () => Promise<{ data: unknown; files: GradingRequestFile[] }>
+      }
     // Directly sets the grading received from a websocket as the mutation's data
     | { type: "fromWebsocket"; data: ExerciseTaskGradingResult }
   const submitAnswerMutation = useToastMutation<
@@ -301,6 +310,7 @@ const IframeViewPlayground: React.FC = () => {
   >(
     async (param) => {
       if (param.type === "submit") {
+        const answer = await param.answer()
         if (!serviceInfoQuery.data || !isValidServiceInfo || !privateSpecValidJson) {
           throw new Error("Requirements for the mutation not satisfied.")
         }
@@ -315,10 +325,10 @@ const IframeViewPlayground: React.FC = () => {
             playgroundGradingCallbackClaim,
           )}`,
           exercise_spec: privateSpecParsed,
-          submission_data: param.data,
-          submission_files: param.files,
+          submission_data: answer.data,
+          submission_files: answer.files,
         }
-        setUserAnswer(param.data)
+        setUserAnswer(answer.data)
         const res = await fetch(
           `${exerciseServiceHost}${serviceInfoQuery.data.grade_endpoint_path}`,
           {
@@ -754,9 +764,14 @@ const IframeViewPlayground: React.FC = () => {
                     disableSandbox={disableSandbox}
                     userInformation={userInformation}
                     userAnswer={answerExerciseViewSendPreviousSubmission ? userAnswer : null}
-                    onFilesUploaded={(files, entries) =>
-                      setUploadedFiles((known) => recordPlaygroundUploads(known, files, entries))
-                    }
+                    handleRef={answerIframeRef}
+                    onFilesUploaded={(files, entries) => {
+                      uploadedFilesRef.current = recordPlaygroundUploads(
+                        uploadedFilesRef.current,
+                        files,
+                        entries,
+                      )
+                    }}
                   />
                   <Button
                     variant={"primary"}
@@ -767,16 +782,19 @@ const IframeViewPlayground: React.FC = () => {
                       submitAnswerMutation.isPending
                     }
                     onClick={() => {
-                      if (!currentStateReceivedFromIframe) {
-                        throw new Error("No current state received from the iframe")
-                      }
                       submitAnswerMutation.mutate({
                         type: "submit",
-                        data: currentStateReceivedFromIframe.data,
-                        files: playgroundSubmissionFiles(
-                          currentStateReceivedFromIframe.files,
-                          uploadedFiles,
-                        ),
+                        answer: async () => {
+                          const state = await playgroundAnswerToGrade(
+                            answerIframeRef.current,
+                            serviceInfoQuery.data?.prepares_answers === true,
+                            currentStateReceivedFromIframe,
+                          )
+                          return {
+                            data: state.data,
+                            files: playgroundSubmissionFiles(state.files, uploadedFilesRef.current),
+                          }
+                        },
                       })
                     }}
                   >

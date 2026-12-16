@@ -22,6 +22,7 @@ pub const PHASES: &[&str] = &[
     "config-validation",
     "retention-sweep",
     "ledger-snapshot",
+    "sisu-catalog",
 ];
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]

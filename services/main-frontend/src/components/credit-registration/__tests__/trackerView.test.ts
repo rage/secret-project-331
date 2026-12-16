@@ -35,6 +35,8 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
   enrolment_realisation_name: null,
   submitted_at: null,
   is_processing_in_sisu: false,
+  is_handled_another_way: false,
+  is_student_number_on_other_account: false,
   enrolment_link: null,
   linking_email: null,
   notification_email: null,
@@ -133,6 +135,16 @@ describe("what the linking band says", () => {
         linkingOn,
       ),
     ).toBeNull()
+  })
+
+  test("says the number may be on another account instead of promising a linking email", () => {
+    expect(
+      studentNumberLinkBand(
+        registration({ is_student_number_on_other_account: true }),
+        null,
+        linkingOn,
+      ),
+    ).toEqual({ kind: "on-other-account" })
   })
 
   test("explains the wait before any mail can exist", () => {

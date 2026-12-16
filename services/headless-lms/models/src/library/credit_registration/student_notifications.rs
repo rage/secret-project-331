@@ -57,6 +57,33 @@ pub enum RegistrationStatusPage {
     Moocfi { moocfi_course_id: Uuid },
 }
 
+impl RegistrationStatusPage {
+    /// The module's page, else the mooc.fi course's; `None` when the row has neither.
+    pub fn from_ids(
+        course_module_id: Option<Uuid>,
+        moocfi_course_id: Option<Uuid>,
+    ) -> Option<Self> {
+        match (course_module_id, moocfi_course_id) {
+            (Some(course_module_id), _) => Some(Self::CourseModule { course_module_id }),
+            (None, Some(moocfi_course_id)) => Some(Self::Moocfi { moocfi_course_id }),
+            (None, None) => None,
+        }
+    }
+
+    /// The page's absolute address under `base_url`, which is where every next step already lives.
+    pub fn url(self, base_url: &str) -> String {
+        let base_url = base_url.trim_end_matches('/');
+        match self {
+            Self::CourseModule { course_module_id } => {
+                format!("{base_url}/completion-registration/{course_module_id}")
+            }
+            Self::Moocfi { moocfi_course_id } => {
+                format!("{base_url}/completion-registration/mooc-fi/{moocfi_course_id}")
+            }
+        }
+    }
+}
+
 /// One row owed a mail, with everything the message renders.
 #[derive(Debug, Clone, PartialEq)]
 pub struct StudentNotificationToQueue {
@@ -195,15 +222,8 @@ LIMIT $1
     Ok(res
         .into_iter()
         .filter_map(|row| {
-            let status_page = match (row.course_module_id, row.moocfi_course_id) {
-                (Some(course_module_id), _) => {
-                    RegistrationStatusPage::CourseModule { course_module_id }
-                }
-                (None, Some(moocfi_course_id)) => {
-                    RegistrationStatusPage::Moocfi { moocfi_course_id }
-                }
-                (None, None) => return None,
-            };
+            let status_page =
+                RegistrationStatusPage::from_ids(row.course_module_id, row.moocfi_course_id)?;
             Some((row, status_page))
         })
         .map(|(row, status_page)| StudentNotificationToQueue {

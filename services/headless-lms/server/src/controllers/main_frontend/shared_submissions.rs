@@ -50,7 +50,7 @@ async fn get_shared_submission_info(
     let mut conn = pool.acquire().await?;
     let share = models::exercise_slide_submission_shares::get_by_id(&mut conn, *token).await?;
     let auth_token = authorize_share_view(&mut conn, user.id, &share).await?;
-    let res = match (
+    let mut res = match (
         share.exercise_slide_submission_id,
         share.exercise_answer_snapshot_id,
     ) {
@@ -108,13 +108,29 @@ async fn get_shared_submission_info(
         }
     };
 
+    add_share_to_download_urls(&mut res.tasks, *token);
     auth_token.authorized_ok(web::Json(res))
+}
+
+/// Lets a share-link viewer, who is neither the student nor staff, download the shared files.
+fn add_share_to_download_urls(
+    tasks: &mut [models::exercise_tasks::CourseMaterialExerciseTask],
+    share: Uuid,
+) {
+    let files = tasks
+        .iter_mut()
+        .filter_map(|task| task.previous_submission.as_mut())
+        .filter_map(|submission| submission.data_files.as_mut())
+        .flatten();
+    for file in files {
+        file.download_url = format!("{}?share={share}", file.download_url);
+    }
 }
 
 /// Lets the viewer open the share: its creator and the course's staff always, anyone else only with
 /// the exercise open to them in the course material, and for an answer that had passed, only after
 /// passing the exercise themselves.
-async fn authorize_share_view(
+pub(crate) async fn authorize_share_view(
     conn: &mut PgConnection,
     viewer_id: Uuid,
     share: &models::exercise_slide_submission_shares::ExerciseSlideSubmissionShare,

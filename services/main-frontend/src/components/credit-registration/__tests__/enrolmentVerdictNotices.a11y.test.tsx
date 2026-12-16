@@ -1,37 +1,18 @@
 "use client"
 
 import "@testing-library/jest-dom"
-import { render, screen } from "@testing-library/react"
+import { screen } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
 
 import type { MyCreditRegistration } from "@/generated/api/types.generated"
 
 import { EnrolmentVerdictNotice } from "../EnrolmentVerdictNotice"
 import { StudentRegistrationExplanation } from "../StudentRegistrationExplanation"
+import { renderWithTranslations } from "../testing/renderWithTranslations"
 
 expect.extend(toHaveNoViolations)
 
-// Resolves the real English strings, so assertions read as the student would.
-jest.mock("react-i18next", () => {
-  const en: Record<string, string> = {
-    ...jest.requireActual("@/shared-module/common/locales/en/main-frontend.json"),
-    ...jest.requireActual("@/shared-module/common/locales/en/credit-registration.json"),
-  }
-  const t = (key: string, options: Record<string, string | number> = {}) => {
-    const count = options.count
-    const pluralKey =
-      typeof count === "number" ? `${key}_${new Intl.PluralRules("en").select(count)}` : null
-    const template = (pluralKey && en[pluralKey]) ?? en[key] ?? key
-    return template.replaceAll(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options[name]))
-  }
-  return {
-    useTranslation: () => ({
-      t,
-      i18n: { language: "en", changeLanguage: () => Promise.resolve() },
-    }),
-    Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
-  }
-})
+jest.unmock("react-i18next")
 
 jest.mock("../useIsAccountLinkingEnabled", () => ({ useIsAccountLinkingEnabled: () => true }))
 
@@ -77,7 +58,7 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
 
 describe("the notice after a hand check of Sisu", () => {
   test("says the enrollment was not found, on which code and day, with the team's message", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <EnrolmentVerdictNotice
         verdicts={[
           {
@@ -105,7 +86,7 @@ describe("the notice after a hand check of Sisu", () => {
   })
 
   test("names the course enrolled on and the right code, and leaves out a missing message", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <EnrolmentVerdictNotice
         verdicts={[
           {
@@ -124,7 +105,7 @@ describe("the notice after a hand check of Sisu", () => {
   })
 
   test("names only the codes the check found missing", () => {
-    render(
+    renderWithTranslations(
       <EnrolmentVerdictNotice
         verdicts={[
           { courseCode: "TKT10002", verdict: { kind: "not_enrolled", checked_at: CHECKED_AT } },
@@ -138,7 +119,7 @@ describe("the notice after a hand check of Sisu", () => {
 
 describe("what a student's registration says", () => {
   test("a registration canceled because the credits come another way says so, not to contact support", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <StudentRegistrationExplanation
         registration={registration({
           student_facing_status: "not_registering",
@@ -156,7 +137,7 @@ describe("what a student's registration says", () => {
   })
 
   test("a number on another account gets the generic notice", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <StudentRegistrationExplanation
         registration={registration({ is_student_number_on_other_account: true })}
       />,

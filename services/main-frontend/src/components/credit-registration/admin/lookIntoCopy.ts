@@ -44,17 +44,16 @@ const ACTION_BLOCKER_KEYS = {
   write_wrong_course: "credit-registration-look-into-blocker-write-wrong-course",
 } as const satisfies Record<ActionBlocker, string>
 
+const BLOCKER_KEYS = {
+  ...NEXT_BLOCKER_KEYS,
+  ...ACTION_BLOCKER_KEYS,
+} as const
+
 /** Why a disabled Next or action button can't be pressed yet, shown beside it. */
 export const blockerLabel = (
   t: CreditRegistrationTFunction,
   blocker: NextBlocker | ActionBlocker,
-): string =>
-  translateKey(
-    t,
-    blocker in NEXT_BLOCKER_KEYS
-      ? NEXT_BLOCKER_KEYS[blocker as NextBlocker]
-      : ACTION_BLOCKER_KEYS[blocker as ActionBlocker],
-  )
+): string => translateKey(t, BLOCKER_KEYS[blocker])
 
 const CONFIDENCE_UNKNOWN_KEY = "credit-registration-look-into-confidence-unknown"
 const CONFIDENCE_KEYS = {
@@ -128,17 +127,14 @@ const revelationPart = (t: CreditRegistrationTFunction, revelation: EmailRevelat
   }
 }
 
-/** What an email tells its reader beyond the standard text, as one line. */
-export const revealsLine = (
+/** What an email tells its reader beyond the standard text, one item per line. */
+export const revealsLines = (
   t: CreditRegistrationTFunction,
   reveals: readonly EmailRevelation[],
-): string => {
-  if (reveals.length === 0) {
-    return t("credit-registration-look-into-reveals-nothing")
-  }
-  const line = reveals.map((revelation) => revelationPart(t, revelation)).join(", ")
-  return line.charAt(0).toLocaleUpperCase() + line.slice(1)
-}
+): string[] =>
+  reveals.length === 0
+    ? [t("credit-registration-look-into-reveals-nothing")]
+    : reveals.map((revelation) => revelationPart(t, revelation))
 
 /** Why the server would not take the outcome, as a sentence the admin can act on. */
 export const lookIntoRefusalSentence = (

@@ -787,6 +787,7 @@
       "files": [
         "system-tests/**/*",
         "**/*.test.tsx",
+        "**/credit-registration/testing/renderWithTranslations.tsx",
         "**/*.test.ts",
         "storybook/**/*",
         "**/*.stories.*",

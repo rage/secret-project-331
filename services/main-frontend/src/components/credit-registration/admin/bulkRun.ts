@@ -62,7 +62,6 @@ interface RunInBatchesOptions {
   send: (batchIds: string[]) => Promise<AdminBulkTransitionResult>
   /** After each batch that went through, with how many of `ids` are sent in all. */
   onProgress?: (sentCount: number, totalCount: number) => void
-  batchSize?: number
 }
 
 /**
@@ -77,12 +76,11 @@ export const runInBatches = async ({
   earlierTotals = EMPTY_TOTALS,
   send,
   onProgress,
-  batchSize = BULK_BATCH_SIZE,
 }: RunInBatchesOptions): Promise<BulkRunOutcome> => {
   const sentIds = ids.filter((id) => alreadySentIds.has(id))
   let totals = earlierTotals
   const remaining = ids.filter((id) => !alreadySentIds.has(id))
-  for (const batch of chunk(remaining, batchSize)) {
+  for (const batch of chunk(remaining, BULK_BATCH_SIZE)) {
     try {
       totals = addBatchResult(totals, await send(batch))
     } catch (error) {

@@ -70,14 +70,12 @@ const SisuLinks: React.FC<SisuLinksProps> = ({
   ]
     .filter((link) => link !== null)
     .map((link) => {
-      const name = "name" in link ? link.name : link.label
+      const name = "name" in link ? link.name : undefined
       return {
         ...link,
         accessibleName: subject
-          ? t("credit-registration-sisu-link-about", { link: name, subject })
-          : "name" in link
-            ? link.name
-            : undefined,
+          ? t("credit-registration-sisu-link-about", { link: name ?? link.label, subject })
+          : name,
       }
     })
   if (links.length === 0) {

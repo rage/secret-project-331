@@ -1,7 +1,7 @@
 //! The emails an admin's enrollment verdict sends the student, and the old-account instruction
 //! emails, queued in the transaction that records the action.
 
-use chrono::{Datelike, NaiveDate};
+use chrono::NaiveDate;
 use serde_json::json;
 
 use super::old_account::PlannedInstructionEmail;
@@ -74,34 +74,14 @@ WHERE cr.id = $1
     })
 }
 
-/// The date as the email's language writes it.
-pub fn format_date(date: NaiveDate, language: &str) -> String {
-    match language {
-        "fi" => format!("{}.{}.{}", date.day(), date.month(), date.year()),
-        "sv" => {
-            const MONTHS: [&str; 12] = [
-                "januari",
-                "februari",
-                "mars",
-                "april",
-                "maj",
-                "juni",
-                "juli",
-                "augusti",
-                "september",
-                "oktober",
-                "november",
-                "december",
-            ];
-            format!(
-                "{} {} {}",
-                date.day(),
-                MONTHS[date.month0() as usize],
-                date.year()
-            )
-        }
-        _ => date.format("%B %-d, %Y").to_string(),
-    }
+/// The date as the email's language writes it; Finland Swedish writes dates like Finnish.
+fn format_date(date: NaiveDate, language: &str) -> String {
+    let format = if matches!(language, "fi" | "sv") {
+        "%-d.%-m.%Y"
+    } else {
+        "%B %-d, %Y"
+    };
+    date.format(format).to_string()
 }
 
 async fn template_id(

@@ -2,7 +2,7 @@
 
 import "@testing-library/jest-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
 
 import type {
@@ -14,41 +14,11 @@ import type {
 
 import EmailRecipientsTable from "../admin/EmailRecipientsTable"
 import LookIntoDialog from "../admin/LookIntoDialog"
+import { renderWithTranslations } from "../testing/renderWithTranslations"
 
 expect.extend(toHaveNoViolations)
 
-jest.mock("react-i18next", () => {
-  const en: Record<string, string> = {
-    ...jest.requireActual("@/shared-module/common/locales/en/main-frontend.json"),
-    ...jest.requireActual("@/shared-module/common/locales/en/credit-registration.json"),
-    ...Object.fromEntries(
-      Object.entries(
-        jest.requireActual("@/shared-module/common/locales/en/shared-module.json") as Record<
-          string,
-          unknown
-        >,
-      ).flatMap(([group, entries]) =>
-        typeof entries === "object" && entries !== null
-          ? Object.entries(entries).map(([key, value]) => [`${group}.${key}`, value])
-          : [[group, entries]],
-      ),
-    ),
-  }
-  const t = (key: string, options: Record<string, string | number> = {}) => {
-    const count = options.count
-    const pluralKey =
-      typeof count === "number" ? `${key}_${new Intl.PluralRules("en").select(count)}` : null
-    const template = (pluralKey && en[pluralKey]) ?? en[key] ?? key
-    return template.replaceAll(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options[name]))
-  }
-  return {
-    useTranslation: () => ({
-      t,
-      i18n: { language: "en", changeLanguage: () => Promise.resolve() },
-    }),
-    Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
-  }
-})
+jest.unmock("react-i18next")
 
 const mockLinkingCandidates = jest.fn<Promise<AdminLinkingCandidates>, [unknown]>()
 const mockLookInto = jest.fn<Promise<AdminLookIntoResult>, [unknown]>()
@@ -98,7 +68,7 @@ const renderDialog = (onDone = jest.fn()) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  render(
+  renderWithTranslations(
     <QueryClientProvider client={queryClient}>
       <LookIntoDialog item={item} isOpen onClose={jest.fn()} onDone={onDone} />
     </QueryClientProvider>,
@@ -232,7 +202,7 @@ describe("LookIntoDialog", () => {
 
 describe("EmailRecipientsTable", () => {
   test("lists each email with its full address and what it reveals", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <EmailRecipientsTable
         emails={[
           {
@@ -256,11 +226,13 @@ describe("EmailRecipientsTable", () => {
     expect(
       within(rows[1] as HTMLElement).getByText("Instructions for the Sisu address"),
     ).toBeVisible()
-    expect(
-      within(rows[1] as HTMLElement).getByText(
-        "Course name, old address in full, new address masked: m*****n@example.com",
-      ),
-    ).toBeVisible()
+    for (const line of [
+      "Course name",
+      "Old address in full",
+      "New address masked: m*****n@example.com",
+    ]) {
+      expect(within(rows[1] as HTMLElement).getByText(line)).toBeVisible()
+    }
     expect(rows[2]).toHaveTextContent("maija.meikalainen@example.com")
     expect(rows[2]).toHaveTextContent("Old address masked: m*****n@example.com")
     expect(await axe(container)).toHaveNoViolations()

@@ -1755,14 +1755,13 @@ async fn apply_transition(
             unchanged(AdminTransitionOutcome::Applied)
         }
         AdminCreditRegistrationAction::WithdrawEnrolmentVerdict => {
-            if credit_registration_verdicts::withdraw_standing(tx, id, actor_user_id)
-                .await?
-                .is_some()
-            {
-                unchanged(AdminTransitionOutcome::Applied)
+            let withdrawn =
+                credit_registration_verdicts::withdraw_standing(tx, id, actor_user_id).await?;
+            unchanged(if withdrawn.is_some() {
+                AdminTransitionOutcome::Applied
             } else {
-                unchanged(AdminTransitionOutcome::NoChange)
-            }
+                AdminTransitionOutcome::NoChange
+            })
         }
     })
 }
@@ -1947,11 +1946,12 @@ impl AttentionLookupRow {
         check: Option<SisuCatalogCheck>,
         course_code_key: Option<&str>,
     ) -> bool {
-        let from_group = self.blocking_problem.as_ref().and_then(|problem| {
-            (problem.kind == BlockingProblemKind::SisuCourseSetup)
-                .then(|| problem.sisu_setup_problem.as_ref().map(|p| p.check_id))
-                .flatten()
-        });
+        let from_group = self
+            .blocking_problem
+            .as_ref()
+            .filter(|problem| problem.kind == BlockingProblemKind::SisuCourseSetup)
+            .and_then(|problem| problem.sisu_setup_problem.as_ref())
+            .map(|problem| problem.check_id);
         let from_cause: &[SisuCatalogCheck] = match &self.sisu_cause {
             Some(SisuRowCause::KnownProblem { check_ids }) => check_ids,
             _ => &[],

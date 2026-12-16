@@ -11,7 +11,7 @@ import { CREDIT_REGISTRATION_NS } from "../constants"
 import { EmailAddress } from "../EmailAddress"
 import { noteCss, subsectionCss } from "../styles"
 import { LOOK_INTO_COLUMN } from "./lookIntoColumnIds"
-import { emailKindLabel, revealsLine } from "./lookIntoCopy"
+import { emailKindLabel, revealsLines } from "./lookIntoCopy"
 
 /**
  * One row per email an action sends: which email, the full address it goes to, and what it tells
@@ -39,7 +39,8 @@ const EmailRecipientsTable: React.FC<{
       id: LOOK_INTO_COLUMN.reveals,
       header: t("credit-registration-look-into-column-reveals"),
       meta: { grow: true },
-      cell: ({ row: { original } }) => revealsLine(t, original.reveals),
+      cell: ({ row: { original } }) =>
+        revealsLines(t, original.reveals).map((line) => <div key={line}>{line}</div>),
     },
   ]
   return (

@@ -1,7 +1,7 @@
 "use client"
 
 import "@testing-library/jest-dom"
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, renderHook, screen, waitFor } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
 
 import type {
@@ -12,28 +12,11 @@ import type {
 import { BulkOutcome } from "../admin/AdminBulkTransitionDialog"
 import { READY_TO_SUBMIT } from "../admin/TransitionTargetSelect"
 import { useBulkRun } from "../admin/useBulkRun"
+import { renderWithTranslations } from "../testing/renderWithTranslations"
 
 expect.extend(toHaveNoViolations)
 
-jest.mock("react-i18next", () => {
-  const en: Record<string, string> = {
-    ...jest.requireActual("@/shared-module/common/locales/en/main-frontend.json"),
-    ...jest.requireActual("@/shared-module/common/locales/en/credit-registration.json"),
-  }
-  const t = (key: string, options: Record<string, string | number> = {}) => {
-    const count = options.count
-    const pluralKey =
-      typeof count === "number" ? `${key}_${new Intl.PluralRules("en").select(count)}` : null
-    const template = (pluralKey && en[pluralKey]) ?? en[key] ?? key
-    return template.replaceAll(/\{\{(\w+)\}\}/g, (_match, name: string) => String(options[name]))
-  }
-  return {
-    useTranslation: () => ({
-      t,
-      i18n: { language: "en", changeLanguage: () => Promise.resolve() },
-    }),
-  }
-})
+jest.unmock("react-i18next")
 
 const row = (id: string, firstName: string): AdminCreditRegistrationRow =>
   ({
@@ -51,7 +34,7 @@ const rowsById = new Map([
 
 describe("the bulk preview", () => {
   test("counts what will change and what is skipped, and each group opens to its students", async () => {
-    const { container } = render(
+    const { container } = renderWithTranslations(
       <BulkOutcome
         isPreview
         choice={READY_TO_SUBMIT}
@@ -73,7 +56,7 @@ describe("the bulk preview", () => {
   })
 
   test("says when selected rows no longer exist", () => {
-    render(
+    renderWithTranslations(
       <BulkOutcome
         isPreview
         choice={READY_TO_SUBMIT}

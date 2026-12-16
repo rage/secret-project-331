@@ -27,11 +27,6 @@ pub enum CreditRegistrationVerdictKind {
     HandledAnotherWay,
 }
 
-impl CreditRegistrationVerdictKind {
-    /// The kinds that answer a press and stand until something ends them.
-    pub const ENROLMENT_KINDS: [Self; 2] = [Self::NotEnrolled, Self::WrongCourse];
-}
-
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct CreditRegistrationVerdict {
     pub id: Uuid,

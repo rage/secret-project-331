@@ -1167,6 +1167,7 @@ export type AdminLookIntoEmailKind =
   | "not_enrolled"
   | "wrong_course"
   | "old_account_sisu_address"
+  | "old_account_holder_address"
   | "old_account_confirmed"
   | "old_account_unconfirmed"
 
@@ -5532,6 +5533,7 @@ export type EmailTemplateType =
   | "credit_registration_not_enrolled"
   | "credit_registration_wrong_course"
   | "credit_registration_old_account_sisu_address"
+  | "credit_registration_old_account_holder_address"
   | "credit_registration_old_account_confirmed"
   | "credit_registration_old_account_unconfirmed"
 

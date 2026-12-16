@@ -1706,6 +1706,7 @@
   "email-template-type-credit-registration-action-needed": "Credit registration: action needed",
   "email-template-type-credit-registration-not-enrolled": "Credit registration: Sisu enrollment not complete",
   "email-template-type-credit-registration-old-account-confirmed": "Credit registration: number on an old account, same person confirmed",
+  "email-template-type-credit-registration-old-account-holder-address": "Credit registration: number on an old account, to the old account",
   "email-template-type-credit-registration-old-account-sisu-address": "Credit registration: number on an old account, to the Sisu address",
   "email-template-type-credit-registration-old-account-unconfirmed": "Credit registration: number on an old account, staff judgment",
   "email-template-type-credit-registration-registered": "Credit registration: registered",

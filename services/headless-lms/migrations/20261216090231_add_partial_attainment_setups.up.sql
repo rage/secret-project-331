@@ -13,3 +13,6 @@ ADD VALUE IF NOT EXISTS 'method_needs_other_assessment_items';
 
 ALTER TYPE credit_registration_admin_action
 ADD VALUE IF NOT EXISTS 'set_course_module_partial_attainment';
+
+ALTER TYPE email_template_type
+ADD VALUE IF NOT EXISTS 'credit_registration_old_account_holder_address';

@@ -26,6 +26,9 @@ pub enum EmailTemplateType {
     CreditRegistrationWrongCourse,
     /// To the Sisu address of a student whose number is linked to an older account.
     CreditRegistrationOldAccountSisuAddress,
+    /// To the older account's own address when it is not the Sisu address: the new linking email
+    /// goes to the Sisu address instead.
+    CreditRegistrationOldAccountHolderAddress,
     /// To the waiting account when the two accounts are confirmed to be one person.
     CreditRegistrationOldAccountConfirmed,
     /// To the waiting account when only an admin judged the two accounts to be one person: names no
@@ -46,6 +49,7 @@ impl EmailTemplateType {
                 | Self::CreditRegistrationNotEnrolled
                 | Self::CreditRegistrationWrongCourse
                 | Self::CreditRegistrationOldAccountSisuAddress
+                | Self::CreditRegistrationOldAccountHolderAddress
                 | Self::CreditRegistrationOldAccountConfirmed
                 | Self::CreditRegistrationOldAccountUnconfirmed
         )
@@ -104,6 +108,7 @@ impl EmailTemplateType {
                 ),
             ],
             Self::CreditRegistrationOldAccountSisuAddress
+            | Self::CreditRegistrationOldAccountHolderAddress
             | Self::CreditRegistrationOldAccountConfirmed
             | Self::CreditRegistrationOldAccountUnconfirmed => vec![
                 ("COURSE_NAME", "Introduction to Programming".to_string()),

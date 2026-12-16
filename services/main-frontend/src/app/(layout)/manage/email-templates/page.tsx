@@ -163,6 +163,8 @@ const EmailTemplatesList: React.FC = () => {
           return t("email-template-type-credit-registration-wrong-course")
         case "credit_registration_old_account_sisu_address":
           return t("email-template-type-credit-registration-old-account-sisu-address")
+        case "credit_registration_old_account_holder_address":
+          return t("email-template-type-credit-registration-old-account-holder-address")
         case "credit_registration_old_account_confirmed":
           return t("email-template-type-credit-registration-old-account-confirmed")
         case "credit_registration_old_account_unconfirmed":

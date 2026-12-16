@@ -802,11 +802,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       case "send_linking_email":
         return recipients(t("credit-registration-look-into-linking-email-note"))
       case "old_account_instructions":
-        return recipients(
-          previewEmails?.length === 1
-            ? t("credit-registration-look-into-one-email-note")
-            : undefined,
-        )
+        return recipients()
       case "not_enrolled":
         return (
           <div className={lookIntoStepCss}>

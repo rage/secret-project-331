@@ -213,14 +213,16 @@ test("Look into this: the account search finds the old account holding the numbe
   await dialog.getByRole("button", { name: "Next" }).click()
 
   const recipients = dialog.getByRole("grid", { name: "Emails the action sends" })
-  await expect(recipients.getByRole("row")).toHaveCount(3)
+  await expect(recipients.getByRole("row")).toHaveCount(4)
+  await expect(
+    recipients.getByRole("row").filter({ hasText: "Instructions for the other account" }),
+  ).toContainText(OLD_ACCOUNT_HOLDER.email)
   await expect(
     recipients.getByRole("row").filter({ hasText: "Instructions for the Sisu address" }),
   ).toContainText(OLD_ACCOUNT_HOLDER.sisuEmail)
   await expect(
     recipients.getByRole("row").filter({ hasText: "Instructions for this account" }),
   ).toContainText(OLD_ACCOUNT_WAITING.email)
-  await expect(recipients).not.toContainText(`To${OLD_ACCOUNT_HOLDER.email}`)
   await expect(dialog.getByRole("button", { name: "Send the instructions" })).toBeEnabled()
   await dialog.getByRole("button", { name: "Close" }).first().click()
   await expect(dialog).toBeHidden()

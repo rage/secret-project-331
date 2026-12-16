@@ -437,6 +437,7 @@ pub enum AdminLookIntoEmailKind {
     NotEnrolled,
     WrongCourse,
     OldAccountSisuAddress,
+    OldAccountHolderAddress,
     OldAccountConfirmed,
     OldAccountUnconfirmed,
 }
@@ -445,6 +446,7 @@ impl From<InstructionEmailKind> for AdminLookIntoEmailKind {
     fn from(kind: InstructionEmailKind) -> Self {
         match kind {
             InstructionEmailKind::SisuAddress => Self::OldAccountSisuAddress,
+            InstructionEmailKind::HolderAddress => Self::OldAccountHolderAddress,
             InstructionEmailKind::Confirmed => Self::OldAccountConfirmed,
             InstructionEmailKind::Unconfirmed => Self::OldAccountUnconfirmed,
         }

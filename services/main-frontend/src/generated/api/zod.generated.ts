@@ -10667,6 +10667,7 @@ export const zRoleUser = z.object({
  * An account's live verified student number.
  */
 export const zUserStudentNumber = z.object({
+  id: z.uuid(),
   student_number: z.string(),
   user_id: z.uuid(),
   verified_via: zStudentNumberVerificationMethod,

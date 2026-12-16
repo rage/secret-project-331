@@ -10961,6 +10961,10 @@ export type UserRole =
  * An account's live verified student number.
  */
 export type UserStudentNumber = {
+  /**
+   * The link itself, as the admin unlink endpoint takes it.
+   */
+  id: string
   student_number: string
   user_id: string
   verified_via: StudentNumberVerificationMethod

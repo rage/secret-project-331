@@ -158,7 +158,12 @@ describe("SearchUsersResults", () => {
         studentNumbers: new Map([
           [
             "linked",
-            { user_id: "linked", student_number: "012345678", verified_via: "emailed_link" },
+            {
+              id: "link-1",
+              user_id: "linked",
+              student_number: "012345678",
+              verified_via: "emailed_link",
+            },
           ],
         ]),
       },

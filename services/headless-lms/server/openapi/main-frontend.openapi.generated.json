@@ -43845,8 +43845,13 @@
       "UserStudentNumber": {
         "type": "object",
         "description": "An account's live verified student number.",
-        "required": ["user_id", "student_number", "verified_via"],
+        "required": ["id", "user_id", "student_number", "verified_via"],
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link itself, as the admin unlink endpoint takes it."
+          },
           "student_number": {
             "type": "string"
           },

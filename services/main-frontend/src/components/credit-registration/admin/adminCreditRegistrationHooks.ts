@@ -43,9 +43,12 @@ import type {
   ListSuotarApiCallsData,
   ListVerifiedStudentNumbersForAdminData,
 } from "@/generated/api/types.generated"
+import { STUDENT_NUMBERS_QUERY_KEY } from "@/hooks/useStudentNumbers"
 import { useIsDocumentHidden } from "@/shared-module/common/hooks/useIsDocumentHidden"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { isRecord } from "@/shared-module/common/utils/objects"
+
+import { REGISTRATIONS_BY_USER_IDS_QUERY_KEY } from "../teacherCreditRegistrations"
 
 /** Group-bys over the ledger, so not a cheap read. */
 const OVERVIEW_REFETCH_INTERVAL_MS = 30_000
@@ -434,6 +437,8 @@ export const useInvalidateAfterLinkingChange = () => {
       queryClient.invalidateQueries({ queryKey: getAccountLinkingStatsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: [STUDENT_NUMBERS_QUERY_KEY] }),
+      queryClient.invalidateQueries({ queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY] }),
       // A linking change concerns a person, not one registration, so any open detail page refreshes.
       queryClient.invalidateQueries({
         predicate: ({ queryKey }) => isRecord(queryKey[0]) && queryKey[0]._id === detailsQueryId,

@@ -277,7 +277,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     flow.checkedNumber === null ? null : { student_number: flow.checkedNumber, is_typed: true },
   )
   const searchQuery = useLookIntoAccountSearch(registrationId, flow.searchedQuery)
-  const accounts = (searchQuery.data ?? []).filter((result) => isPickableAccount(result))
+  const accounts = (searchQuery.data?.results ?? []).filter((result) => isPickableAccount(result))
   const pickedAccount =
     flow.accountPick !== null && flow.accountPick !== NONE_PICK
       ? accounts.find((result) => result.account.user_id === flow.accountPick)
@@ -427,6 +427,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
             variant={BUTTON_SECONDARY}
             size="medium"
             className={fieldActionCss}
+            isLoading={typedLookupQuery.isFetching}
             onPress={() => void checkTypedNumber()}
           >
             {t("credit-registration-look-into-check-in-sisu")}
@@ -438,9 +439,6 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
           />
         </span>
       </div>
-      {typedLookupQuery.isFetching && (
-        <p className={noteCss}>{t("credit-registration-look-into-checking")}</p>
-      )}
       {typedLookupQuery.isError && (
         <ErrorNotice error={typedLookupQuery.error} density={DENSITY_COMPACT} />
       )}
@@ -558,7 +556,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   )
 
   const resultsTitle = t("credit-registration-look-into-accounts-for", {
-    query: flow.searchedQuery,
+    query: searchQuery.data?.query ?? flow.searchedQuery,
   })
   const checkAccountStep = (
     <>
@@ -583,6 +581,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
               variant={BUTTON_SECONDARY}
               size="medium"
               className={fieldActionCss}
+              isLoading={searchQuery.isFetching}
             >
               {t("credit-registration-look-into-search")}
             </Button>
@@ -608,9 +607,6 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
               : undefined
           }
         >
-          {searchQuery.isFetching && !searchQuery.data && (
-            <p className={noteCss}>{t("credit-registration-look-into-searching")}</p>
-          )}
           {searchQuery.isError && (
             <ErrorNotice error={searchQuery.error} density={DENSITY_COMPACT} />
           )}
@@ -898,6 +894,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
           {
             label: t("credit-registration-look-into-back"),
             variant: BUTTON_SECONDARY,
+            disabled: mutation.isPending,
             onPress: goBack,
           },
           primary,

@@ -55,7 +55,7 @@ const FetchEnrolmentListNowButton: React.FC<{ courseCode: string }> = ({ courseC
     <Button
       variant={BUTTON_TERTIARY}
       size="medium"
-      disabled={isPending}
+      isLoading={isPending}
       aria-label={t("credit-registration-admin-fetch-enrolment-list-of", { code: courseCode })}
       onClick={() => void run()}
     >

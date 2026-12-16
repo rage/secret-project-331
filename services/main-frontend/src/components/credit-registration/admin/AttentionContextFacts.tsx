@@ -5,6 +5,7 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import type { CreditRegistrationAttentionItem } from "@/generated/api/types.generated"
+import { formatUserName } from "@/hooks/useUserDetails"
 import type { DescriptionListItem } from "@/shared-module/components"
 import { DescriptionList } from "@/shared-module/components"
 
@@ -63,7 +64,9 @@ const AttentionContextFacts: React.FC<{
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const code = item.uh_course_code
   const realisationId = item.selected_enrolment_realisation_id
+  const name = formatUserName(item)
   const personFacts: DescriptionListItem[] = [
+    ...(name ? [{ label: t("label-name"), value: name }] : []),
     {
       label: t("credit-registration-admin-column-account"),
       value: item.email ? (

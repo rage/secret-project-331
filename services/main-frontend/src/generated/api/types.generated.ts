@@ -4269,6 +4269,10 @@ export type CreditRegistrationAttentionItem = {
    * What the bulk hand transition would allow on this row.
    */
   hand_actions: HandActionAvailability
+  /**
+   * The account holds a verified student number and the row has picked a usable enrolment.
+   */
+  has_linked_number_and_enrolment: boolean
   is_enrolment_list_empty: boolean
   /**
    * When the code's latest enrolment list fetch that could send a linking email started.

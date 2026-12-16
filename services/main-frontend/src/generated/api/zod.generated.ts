@@ -10964,6 +10964,7 @@ export const zCreditRegistrationAttentionItem = z.object({
   error_code: zCreditRegistrationErrorCode.nullish(),
   first_name: z.string().nullish(),
   hand_actions: zHandActionAvailability,
+  has_linked_number_and_enrolment: z.boolean(),
   is_enrolment_list_empty: z.boolean(),
   last_mailing_fetch_started_at: z.iso.datetime().nullish(),
   last_name: z.string().nullish(),

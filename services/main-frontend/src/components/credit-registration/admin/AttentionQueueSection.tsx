@@ -30,6 +30,7 @@ import {
   Link,
   QueryResult,
   SectionCard,
+  Spinner,
   Table,
 } from "@/shared-module/components"
 
@@ -476,7 +477,9 @@ const ReactedFilter: React.FC<{
   counts: CreditRegistrationAttentionReactionCounts
   selected: boolean | undefined
   onSelect: (reacted: boolean | undefined) => void
-}> = ({ counts, selected, onSelect }) => {
+  /** The rows of a new pick are on their way; the old ones stay up meanwhile. */
+  isUpdating: boolean
+}> = ({ counts, selected, onSelect, isUpdating }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   if (counts.reacted_count + counts.not_reacted_count === 0) {
     return null
@@ -498,6 +501,7 @@ const ReactedFilter: React.FC<{
           counts.not_reacted_count,
         )}
         {chip(true, t("credit-registration-admin-filter-reacted-to"), counts.reacted_count)}
+        {isUpdating && <Spinner size="sm" />}
       </div>
       <p className={noteCss}>{t("credit-registration-admin-filter-reacted-to-note")}</p>
     </div>
@@ -536,6 +540,7 @@ const AttentionQueueSection: React.FC = () => {
               counts={attention.reaction_counts}
               selected={reacted}
               onSelect={(next) => filters.applyParams({ [REACTED_PARAM]: next?.toString() })}
+              isUpdating={attentionQuery.isPlaceholderData}
             />
             {attention.total_count > 0 && (
               <p className={noteCss}>

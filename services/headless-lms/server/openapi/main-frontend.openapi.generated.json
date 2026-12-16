@@ -27978,6 +27978,7 @@
           "next_attempt_at",
           "reasons",
           "standing",
+          "has_linked_number_and_enrolment",
           "is_enrolment_list_empty",
           "needs_admin_attention",
           "hand_actions",
@@ -28065,6 +28066,10 @@
           "hand_actions": {
             "$ref": "#/components/schemas/HandActionAvailability",
             "description": "What the bulk hand transition would allow on this row."
+          },
+          "has_linked_number_and_enrolment": {
+            "type": "boolean",
+            "description": "The account holds a verified student number and the row has picked a usable enrolment."
           },
           "is_enrolment_list_empty": {
             "type": "boolean"

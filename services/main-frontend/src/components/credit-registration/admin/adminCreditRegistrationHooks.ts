@@ -45,6 +45,7 @@ import type {
 } from "@/generated/api/types.generated"
 import { useIsDocumentHidden } from "@/shared-module/common/hooks/useIsDocumentHidden"
 import { includeIf } from "@/shared-module/common/utils/nullability"
+import { isRecord } from "@/shared-module/common/utils/objects"
 
 /** Group-bys over the ledger, so not a cheap read. */
 const OVERVIEW_REFETCH_INTERVAL_MS = 30_000
@@ -421,6 +422,9 @@ export const useInvalidateCourseStats = () => {
     queryClient.invalidateQueries({ queryKey: getCreditRegistrationStatsByCourseQueryKey() })
 }
 
+/** `_id` of the registration details query in the generated query keys. */
+const REGISTRATION_DETAILS_QUERY_ID = "getCreditRegistrationForAdmin"
+
 /** Both the unlink and manual-link mutations recompute linking preconditions, so they invalidate the same surfaces. */
 export const useInvalidateAfterLinkingChange = () => {
   const queryClient = useQueryClient()
@@ -430,5 +434,10 @@ export const useInvalidateAfterLinkingChange = () => {
       queryClient.invalidateQueries({ queryKey: getAccountLinkingStatsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
+      // A linking change concerns a person, not one registration, so any open detail page refreshes.
+      queryClient.invalidateQueries({
+        predicate: ({ queryKey }) =>
+          isRecord(queryKey[0]) && queryKey[0]._id === REGISTRATION_DETAILS_QUERY_ID,
+      }),
     ])
 }

@@ -10955,25 +10955,6 @@ export const zAdminCreditRegistrationRow = z.object({
   waits_on: zWaitsOn,
 })
 
-export const zAdminCreditRegistrationDetails = z.object({
-  actions: z.array(zCreditRegistrationAdminActionRecord),
-  attempts: z.array(zAdminCreditRegistrationRow),
-  attention: zAdminRegistrationAttention.nullish(),
-  attention_thresholds: zAdminAttentionThresholds,
-  events: z.array(zAdminCreditRegistrationEvent),
-  journey: zAdminCreditRegistrationJourney,
-  linking_emails: z.array(zAdminLinkingEmail),
-  linking_schedule: zAdminLinkingSchedule.nullish(),
-  manual_linking_email_sends: z.array(zAdminManualLinkingEmailSend),
-  moocfi_completion: zAdminMoocfiCompletion.nullish(),
-  not_improved_attainment: zNotImprovedAttainment.nullish(),
-  notification_emails: z.array(zAdminNotificationEmail),
-  registration: zAdminCreditRegistrationRow,
-  sisu_setup: zRegistrationSisuSetup.nullish(),
-  suotar_api_calls: z.array(zAdminSuotarApiCall),
-  verdicts: z.array(zCreditRegistrationVerdict),
-})
-
 export const zCreditRegistrationAttentionItem = z.object({
   attempt_count: z
     .int()
@@ -11013,10 +10994,31 @@ export const zCreditRegistrationAttentionItem = z.object({
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
   student_number: z.string().nullish(),
+  submitted_at: z.iso.datetime().nullish(),
   timeline_step: zTimelineStep,
   uh_course_code: z.string().nullish(),
   user_id: z.uuid(),
   waits_on: zWaitsOn,
+})
+
+export const zAdminCreditRegistrationDetails = z.object({
+  actions: z.array(zCreditRegistrationAdminActionRecord),
+  attempts: z.array(zAdminCreditRegistrationRow),
+  attention: zAdminRegistrationAttention.nullish(),
+  attention_item: zCreditRegistrationAttentionItem.nullish(),
+  attention_thresholds: zAdminAttentionThresholds,
+  events: z.array(zAdminCreditRegistrationEvent),
+  journey: zAdminCreditRegistrationJourney,
+  linking_emails: z.array(zAdminLinkingEmail),
+  linking_schedule: zAdminLinkingSchedule.nullish(),
+  manual_linking_email_sends: z.array(zAdminManualLinkingEmailSend),
+  moocfi_completion: zAdminMoocfiCompletion.nullish(),
+  not_improved_attainment: zNotImprovedAttainment.nullish(),
+  notification_emails: z.array(zAdminNotificationEmail),
+  registration: zAdminCreditRegistrationRow,
+  sisu_setup: zRegistrationSisuSetup.nullish(),
+  suotar_api_calls: z.array(zAdminSuotarApiCall),
+  verdicts: z.array(zCreditRegistrationVerdict),
 })
 
 /**

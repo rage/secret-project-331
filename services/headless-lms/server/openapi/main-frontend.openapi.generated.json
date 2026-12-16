@@ -19449,6 +19449,17 @@
               }
             ]
           },
+          "attention_item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditRegistrationAttentionItem",
+                "description": "The Needs attention row for this registration, so the page offers the actions the queue does."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attention_thresholds": {
             "$ref": "#/components/schemas/AdminAttentionThresholds"
           },
@@ -28197,6 +28208,11 @@
           },
           "student_number": {
             "type": ["string", "null"]
+          },
+          "submitted_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the row was last sent to Sisu; `None` if it never was."
           },
           "timeline_step": {
             "$ref": "#/components/schemas/TimelineStep"

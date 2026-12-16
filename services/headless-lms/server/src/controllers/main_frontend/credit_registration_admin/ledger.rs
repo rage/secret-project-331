@@ -53,7 +53,7 @@ use headless_lms_utils::secret_string::expose_option;
 use headless_lms_utils::strings::non_empty_trimmed;
 use secrecy::{ExposeSecret, SecretString};
 
-use super::errors::SisuRowFacts;
+use super::errors::{CreditRegistrationAttentionItem, SisuRowFacts, to_attention_item};
 use super::sisu_catalog::{
     RegistrationSisuFacts, RegistrationSisuSetup, load_registration_sisu_setup,
 };
@@ -160,6 +160,8 @@ pub struct AdminCreditRegistrationRow {
     pub credits: Option<f32>,
     pub submitted_attainment_id: Option<String>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered as an assessment item attainment, because the course's Sisu setup ends there.
+    pub is_partial_attainment: bool,
     pub submit_retry_count: i32,
     pub verify_attempt_count: i32,
     pub attempt_number: i32,
@@ -306,6 +308,8 @@ pub struct AdminCreditRegistrationDetails {
     pub registration: AdminCreditRegistrationRow,
     /// `None` when nothing picks the row.
     pub attention: Option<AdminRegistrationAttention>,
+    /// The Needs attention row for this registration, so the page offers the actions the queue does.
+    pub attention_item: Option<CreditRegistrationAttentionItem>,
     /// Read from the newest attempt, whichever attempt was asked for.
     pub journey: AdminCreditRegistrationJourney,
     /// Of the newest attempt, as `journey` is, and only while it waits for a student number after an
@@ -1242,11 +1246,14 @@ pub async fn get_credit_registration_for_admin(
             dismissal_reason: row.dismissal_reason.clone(),
         });
 
+    let attention_item = load_attention_item(&mut conn, &app_conf, id).await?;
+
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
         registration: to_admin_row(registration, &attention_lookup, &marks),
         verdicts,
         attention,
+        attention_item,
         journey,
         linking_schedule,
         attempts,
@@ -1847,6 +1854,36 @@ pub(super) async fn one_admin_row(
 }
 
 /// The Needs attention queue as one request saw it, for marking rows of the ledger.
+/// The queue's view of one registration, standing and all, or `None` if it is not a candidate.
+async fn load_attention_item(
+    conn: &mut PgConnection,
+    app_conf: &ApplicationConfiguration,
+    id: Uuid,
+) -> Result<Option<CreditRegistrationAttentionItem>, ControllerError> {
+    let rules = attention_rules(conn, app_conf).await?;
+    let Some(row) = credit_registrations::get_attention_items(conn, &rules, Some(&[id]))
+        .await?
+        .into_iter()
+        .next()
+    else {
+        return Ok(None);
+    };
+    let sisu_facts = SisuRowFacts::load(conn, std::slice::from_ref(&row)).await?;
+    let sends = manual_linking_email_sends_by_registration(conn, &[row.course_or_target_id])
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    let notes =
+        models::credit_registration_admin_actions::get_notes_by_registrations(conn, &[id]).await?;
+    Ok(Some(to_attention_item(
+        row,
+        &rules.blocking,
+        &sisu_facts,
+        sends,
+        notes,
+    )))
+}
+
 struct AttentionLookup {
     /// Queue order, which `ids` preserves.
     rows: Vec<AttentionLookupRow>,
@@ -2191,6 +2228,7 @@ fn to_admin_row(
         credits: row.credits,
         submitted_attainment_id: row.submitted_attainment_id,
         sisu_attainment_id: row.sisu_attainment_id,
+        is_partial_attainment: row.is_partial_attainment,
         submit_retry_count: row.submit_retry_count,
         verify_attempt_count: row.verify_attempt_count,
         attempt_number: row.attempt_number,

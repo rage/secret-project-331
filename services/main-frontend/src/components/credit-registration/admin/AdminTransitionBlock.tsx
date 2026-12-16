@@ -247,6 +247,21 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
 
 const prose = (text: React.ReactNode) => <p className={proseCss}>{text}</p>
 
+/** What cancelling does, and whether the row can still reach Sisu afterwards. */
+export const CancelExplanation: React.FC<{ isSent: boolean }> = ({ isSent }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  return (
+    <>
+      {prose(t("credit-registration-admin-cancel-description"))}
+      <p className={noteCss}>
+        {isSent
+          ? t("credit-registration-admin-cancel-sent-note")
+          : t("credit-registration-admin-cancel-unsent-note")}
+      </p>
+    </>
+  )
+}
+
 const ActionRow: React.FC<{
   control: React.ReactNode
   explanation: React.ReactNode
@@ -449,16 +464,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
     )
   }
 
-  const cancelExplanation = (
-    <>
-      {prose(t("credit-registration-admin-cancel-description"))}
-      <p className={noteCss}>
-        {registration.submitted_at
-          ? t("credit-registration-admin-cancel-sent-note")
-          : t("credit-registration-admin-cancel-unsent-note")}
-      </p>
-    </>
-  )
+  const cancelExplanation = <CancelExplanation isSent={Boolean(registration.submitted_at)} />
   const clearAttentionExplanation = prose(
     t("credit-registration-admin-clear-attention-description"),
   )

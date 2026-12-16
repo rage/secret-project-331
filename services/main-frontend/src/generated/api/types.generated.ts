@@ -614,6 +614,7 @@ export type AdminCreditRegistrationDetails = {
    */
   attempts: Array<AdminCreditRegistrationRow>
   attention?: AdminRegistrationAttention | null
+  attention_item?: CreditRegistrationAttentionItem | null
   attention_thresholds: AdminAttentionThresholds
   /**
    * Every attempt's events, oldest first, so one timeline covers the whole completion.
@@ -4323,6 +4324,10 @@ export type CreditRegistrationAttentionItem = {
    */
   state_changed_at: string
   student_number?: string | null
+  /**
+   * When the row was last sent to Sisu; `None` if it never was.
+   */
+  submitted_at?: string | null
   timeline_step: TimelineStep
   uh_course_code?: string | null
   user_id: string

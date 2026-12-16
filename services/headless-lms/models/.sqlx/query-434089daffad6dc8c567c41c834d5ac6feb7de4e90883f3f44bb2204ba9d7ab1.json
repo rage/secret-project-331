@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT *\nFROM course_module_ending_questions\nWHERE course_id = $1 OR course_id IS NULL\n    AND deleted_at IS NULL\n        ",
+  "query": "\nSELECT *\nFROM course_module_ending_questions\nWHERE (\n    course_id = $1\n    OR course_id IS NULL\n  )\n  AND deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -132,5 +132,5 @@
       true
     ]
   },
-  "hash": "36dd668db1aa7a941c21d3c21b17a380d3eb670ddef5200a299ac1ef439dcb92"
+  "hash": "434089daffad6dc8c567c41c834d5ac6feb7de4e90883f3f44bb2204ba9d7ab1"
 }

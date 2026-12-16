@@ -48,7 +48,12 @@ CREATE TABLE course_module_ending_questions_answers (
   answer_text_value VARCHAR(32376),
   answer_select_value VARCHAR(255),
   answer_multi_select_value TEXT ARRAY,
-  UNIQUE NULLS NOT DISTINCT (user_id, question_id, deleted_at)
+  UNIQUE NULLS NOT DISTINCT (
+    user_id,
+    course_module_id,
+    question_id,
+    deleted_at
+  )
 );
 
 CREATE TRIGGER set_timestamp BEFORE

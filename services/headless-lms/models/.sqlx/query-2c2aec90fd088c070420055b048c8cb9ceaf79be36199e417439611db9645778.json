@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT q.id AS question_id,\n  a.id AS answer_id,\n  a.created_at AS answer_created_at,\n  a.updated_at AS answer_updated_at,\n  a.deleted_at AS answer_deleted_at,\n  a.user_id,\n  a.course_module_id,\n  q.question_serial_number,\n  q.question_text,\n  q.question_free_text_instruction,\n  q.select_labels,\n  q.multi_select_labels,\n  a.answer_text_value,\n  a.answer_select_value,\n  a.answer_multi_select_value\nFROM course_module_ending_questions_answers AS a\n  JOIN course_module_ending_questions AS q ON a.question_id = q.id\nWHERE q.course_id = $1\n  OR q.course_id IS NULL\n  AND a.user_id = $2\n  AND q.deleted_at IS NULL\n  AND a.deleted_at IS NULL\n        ",
+  "query": "\nSELECT q.id AS question_id,\n  a.id AS answer_id,\n  a.created_at AS answer_created_at,\n  a.updated_at AS answer_updated_at,\n  a.deleted_at AS answer_deleted_at,\n  a.user_id,\n  a.course_module_id,\n  q.question_serial_number,\n  q.question_text,\n  q.question_free_text_instruction,\n  q.select_labels,\n  q.multi_select_labels,\n  a.answer_text_value,\n  a.answer_select_value,\n  a.answer_multi_select_value\nFROM course_module_ending_questions_answers AS a\n  JOIN course_module_ending_questions AS q ON a.question_id = q.id\n  JOIN suspected_cheaters AS sc ON sc.user_id = a.user_id\n  JOIN course_modules AS cm ON cm.course_id = sc.course_id\nWHERE (\n    q.course_id = $1\n    OR q.course_id IS NULL\n  )\n  AND sc.course_id = $1\n  AND a.course_module_id = cm.id\n  AND q.deleted_at IS NULL\n  AND a.deleted_at IS NULL\n  AND sc.deleted_at IS NULL\n  AND cm.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -171,7 +171,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
@@ -193,5 +192,5 @@
       true
     ]
   },
-  "hash": "de37d3ee7177bca2d52a74f36c9ad7767e9d6db9b5c41f429f638e7ffa23df7e"
+  "hash": "2c2aec90fd088c070420055b048c8cb9ceaf79be36199e417439611db9645778"
 }

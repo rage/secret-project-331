@@ -72,8 +72,11 @@ pub async fn get_by_course_id(
         r#"
 SELECT *
 FROM course_module_ending_questions
-WHERE course_id = $1 OR course_id IS NULL
-    AND deleted_at IS NULL
+WHERE (
+    course_id = $1
+    OR course_id IS NULL
+  )
+  AND deleted_at IS NULL
         "#,
         course_id,
     )

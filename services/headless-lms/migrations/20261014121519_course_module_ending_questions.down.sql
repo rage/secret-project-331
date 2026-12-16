@@ -1,3 +1,4 @@
 DROP TABLE course_module_ending_questions_answers;
 DROP TABLE course_module_ending_questions;
+DROP TABLE course_module_ending_questions_follow_up;
 ALTER TABLE course_modules DROP COLUMN IF EXISTS ending_questions_required;

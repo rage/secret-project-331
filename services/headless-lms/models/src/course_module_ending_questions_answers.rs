@@ -60,9 +60,9 @@ pub async fn insert(
         && (input.answer_multi_select_value.is_some() != question.multi_select_labels.is_none())
         // if the question has no select or multi select labels, then the answer
         // text value has to be some
-        && (question.select_labels.is_none()
-            && question.multi_select_labels.is_none()
-            && input.answer_text_value.is_some());
+        && (!(question.select_labels.is_none()
+            && question.multi_select_labels.is_none())
+            || input.answer_text_value.is_some());
 
     if !valid {
         return Err(model_err!(
@@ -190,7 +190,10 @@ pub async fn user_has_answered_all_questions_for_module_id(
     // a transaction, so the n of answers should always be 0 or the n on questions
     let res = sqlx::query!(
         r#"
-SELECT (COUNT(required = true) = 0 OR COUNT(questions) = COUNT(user_answers)) AS has_answered
+SELECT (
+    COUNT(required = TRUE) = 0
+    OR COUNT(questions) = COUNT(user_answers)
+  ) AS has_answered
 FROM (
     SELECT DISTINCT q.id AS questions,
       a.question_id AS user_answers,
@@ -200,8 +203,10 @@ FROM (
       LEFT JOIN course_module_ending_questions_answers AS a ON a.question_id = q.id
       AND a.user_id = $1
       AND a.course_module_id = $3
-    WHERE q.course_id = $2
-      OR q.course_id IS NULL
+    WHERE (
+        q.course_id = $2
+        OR q.course_id IS NULL
+      )
       AND q.deleted_at IS NULL
       AND a.deleted_at IS NULL
       AND cm.deleted_at IS NULL
@@ -278,11 +283,16 @@ SELECT q.id AS question_id,
   a.answer_multi_select_value
 FROM course_module_ending_questions_answers AS a
   JOIN course_module_ending_questions AS q ON a.question_id = q.id
-WHERE q.course_id = $1
-  OR q.course_id IS NULL
+  JOIN course_modules AS cm ON cm.id = a.course_module_id
+WHERE (
+    q.course_id = $1
+    OR q.course_id IS NULL
+  )
+  AND cm.course_id = $1
   AND a.user_id = $2
   AND q.deleted_at IS NULL
   AND a.deleted_at IS NULL
+  AND cm.deleted_at IS NULL
         "#,
         course_id,
         user_id
@@ -356,11 +366,18 @@ SELECT q.id AS question_id,
   a.answer_multi_select_value
 FROM course_module_ending_questions_answers AS a
   JOIN course_module_ending_questions AS q ON a.question_id = q.id
-  JOIN suspected_cheaters as sc ON sc.user_id = a.user_id
-WHERE q.course_id = $1
-  OR q.course_id IS NULL
+  JOIN suspected_cheaters AS sc ON sc.user_id = a.user_id
+  JOIN course_modules AS cm ON cm.course_id = sc.course_id
+WHERE (
+    q.course_id = $1
+    OR q.course_id IS NULL
+  )
+  AND sc.course_id = $1
+  AND a.course_module_id = cm.id
   AND q.deleted_at IS NULL
   AND a.deleted_at IS NULL
+  AND sc.deleted_at IS NULL
+  AND cm.deleted_at IS NULL
         "#,
         course_id,
     )

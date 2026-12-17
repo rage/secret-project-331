@@ -237,11 +237,13 @@ const ActionFields: React.FC<{
   return (
     <>
       <p className={proseCss}>{t(ACTION_DESCRIPTION_KEYS[action])}</p>
-      {(action === READY_TO_SUBMIT || action === CANCELLED) && uncertainCount > 0 && (
-        <p className={noteCss}>
-          {t("credit-registration-admin-bulk-uncertain-note", { count: uncertainCount })}
-        </p>
-      )}
+      {(action === READY_TO_SUBMIT || action === CANCELLED) &&
+        uncertainCount > 0 &&
+        !includesUncertain(action, includeUncertain) && (
+          <p className={noteCss}>
+            {t("credit-registration-admin-bulk-uncertain-note", { count: uncertainCount })}
+          </p>
+        )}
       {action === READY_TO_SUBMIT && uncertainCount > 0 && (
         <Checkbox
           name="includeUncertain"

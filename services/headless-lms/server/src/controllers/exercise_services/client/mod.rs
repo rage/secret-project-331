@@ -440,7 +440,7 @@ async fn get_course_exercises(
     let locking = chapter_locking(&mut conn, user.id, &course, Some(&all_chapters)).await?;
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
-    let pages = models::pages::get_pages_by_course_id(&mut conn, course.id).await?;
+    let pages = models::pages::get_page_placements_by_course_id(&mut conn, course.id).await?;
     let page_order_numbers: HashMap<Uuid, i32> = pages
         .iter()
         .map(|page| (page.id, page.order_number))

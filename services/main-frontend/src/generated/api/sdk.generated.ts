@@ -6983,7 +6983,9 @@ export const listCreditRegistrationsForAdmin = <ThrowOnError extends boolean = t
  * made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
  * here would put a second attainment on every one of them. Those rows are reported back untouched, to
  * be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
- * (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+ * (`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+ * would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+ * item's `hand_actions` says in advance what this skips.
  */
 export const adminBulkTransitionCreditRegistrations = <ThrowOnError extends boolean = true>(
   options: Options<AdminBulkTransitionCreditRegistrationsData, ThrowOnError>,
@@ -7309,7 +7311,8 @@ export const adminCheckSamePersonForLookInto = <ThrowOnError extends boolean = t
  * The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
  * re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
  * while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
- * `submission_pending`). The row's `hand_actions` says in advance what this refuses.
+ * `submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+ * safe. The row's `hand_actions` says in advance what this refuses.
  */
 export const adminTransitionCreditRegistration = <ThrowOnError extends boolean = true>(
   options: Options<AdminTransitionCreditRegistrationData, ThrowOnError>,

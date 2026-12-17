@@ -646,6 +646,7 @@ pub async fn admin_look_into_credit_registration(
         &action,
         reason,
         &app_conf.base_url,
+        false,
         dry_run,
     )
     .await?;

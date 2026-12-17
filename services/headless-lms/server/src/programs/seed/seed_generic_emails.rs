@@ -619,9 +619,11 @@ async fn seed_credit_registration_hand_check_templates(
     .await
 }
 
-/// The linking mail and the emails to a student judged likely to be ignoring it. A migration cannot
-/// insert a template row using an enum value it adds itself, so in dev and tests they come only
-/// from here.
+/// The linking mail and the emails to a student judged likely to be ignoring it. They are
+/// unsolicited, so the "You got this email because you are enrolled" line has to stay.
+///
+/// A migration cannot insert a template row using an enum value it adds itself, so in dev and tests
+/// they come only from here.
 async fn seed_credit_registration_likely_ignoring_templates(
     conn: &mut sqlx::PgConnection,
 ) -> anyhow::Result<()> {

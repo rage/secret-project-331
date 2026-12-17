@@ -48,6 +48,7 @@ import {
   CANCEL_HANDLED_ANOTHER_WAY,
   countResubmissionRisk,
   groupSelectionByState,
+  includesUncertain,
   isVerdictChoice,
   MARK_NOT_ENROLLED,
   MARK_WRONG_COURSE,
@@ -75,6 +76,7 @@ interface Fields {
   wrongCourse: string
   cancelUnderstood: boolean
   repeatUnderstood: boolean
+  includeUncertain: boolean
 }
 
 const DEFAULT_FIELDS: Fields = {
@@ -85,6 +87,7 @@ const DEFAULT_FIELDS: Fields = {
   wrongCourse: "",
   cancelUnderstood: false,
   repeatUnderstood: false,
+  includeUncertain: false,
 }
 
 const ACTION_LABEL_KEYS = {
@@ -225,6 +228,7 @@ const ActionFields: React.FC<{
 }> = ({ control, rows }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const action = useWatch({ control, name: "action" })
+  const includeUncertain = useWatch({ control, name: "includeUncertain" })
   if (action === NO_ACTION) {
     return null
   }
@@ -233,10 +237,24 @@ const ActionFields: React.FC<{
   return (
     <>
       <p className={proseCss}>{t(ACTION_DESCRIPTION_KEYS[action])}</p>
-      {(action === READY_TO_SUBMIT || action === CANCELLED) && uncertainCount > 0 && (
-        <p className={noteCss}>
-          {t("credit-registration-admin-bulk-uncertain-note", { count: uncertainCount })}
-        </p>
+      {(action === READY_TO_SUBMIT || action === CANCELLED) &&
+        uncertainCount > 0 &&
+        !includesUncertain(action, includeUncertain) && (
+          <p className={noteCss}>
+            {t("credit-registration-admin-bulk-uncertain-note", { count: uncertainCount })}
+          </p>
+        )}
+      {action === READY_TO_SUBMIT && uncertainCount > 0 && (
+        <Checkbox
+          name="includeUncertain"
+          control={control}
+          label={t("credit-registration-admin-bulk-include-uncertain", { count: uncertainCount })}
+        />
+      )}
+      {includesUncertain(action, includeUncertain) && uncertainCount > 0 && (
+        <Infobox tone={TONE.WARNING}>
+          {t("credit-registration-admin-include-uncertain-warning")}
+        </Infobox>
       )}
       {action === READY_TO_SUBMIT && reversedCount > 0 && (
         <Infobox tone={TONE.INFO}>
@@ -358,6 +376,7 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({
           action: bulkAction(choice, fields),
           credit_registration_ids: batchIds,
           dry_run: isDryRun,
+          include_uncertain: includesUncertain(choice, fields.includeUncertain),
           ...includeIf(requiresReason(choice), { reason: fields.reason }),
         },
       })

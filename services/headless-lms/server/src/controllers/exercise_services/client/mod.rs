@@ -440,7 +440,7 @@ async fn get_course_exercises(
     let locking = chapter_locking(&mut conn, user.id, &course, Some(&all_chapters)).await?;
     let organization =
         models::organizations::get_organization(&mut conn, course.organization_id).await?;
-    let pages = models::pages::get_pages_by_course_id(&mut conn, course.id).await?;
+    let pages = models::pages::get_page_placements_by_course_id(&mut conn, course.id).await?;
     let page_order_numbers: HashMap<Uuid, i32> = pages
         .iter()
         .map(|page| (page.id, page.order_number))
@@ -489,14 +489,14 @@ async fn get_course_exercises(
     )
     .await?;
     let exercise_ids: Vec<Uuid> = exercises.iter().map(|e| e.id).collect();
-    let scores: HashMap<Uuid, f32> =
-        models::user_exercise_states::get_all_for_user_and_course_or_exam(
-            &mut conn,
-            user.id,
-            CourseOrExamId::Course(course.id),
-        )
-        .await?
-        .into_iter()
+    let states = models::user_exercise_states::get_all_for_user_and_course_or_exam(
+        &mut conn,
+        user.id,
+        CourseOrExamId::Course(course.id),
+    )
+    .await?;
+    let scores: HashMap<Uuid, f32> = states
+        .iter()
         .filter_map(|state| Some((state.exercise_id, state.score_given?)))
         .collect();
     let mut slide_submission_counts =
@@ -511,6 +511,7 @@ async fn get_course_exercises(
         &mut conn,
         user.id,
         course.id,
+        &states,
         &exercises,
         &capable_slugs,
         file_store.as_ref(),
@@ -593,11 +594,14 @@ struct UserSlide {
 /// needs a selection and the client submits straight from this list. Only an exercise with several
 /// slides and none selected goes through `get_or_select_exercise_slide`, which stores a random pick
 /// for an enrolled user so the course material shows them the same slide. A user with no settings
-/// for the course goes through it too, and is refused there.
+/// for the course goes through it too, and is refused there. `states` are the user's exercise
+/// states on the course.
+#[allow(clippy::too_many_arguments)]
 async fn user_course_exercise_slides(
     conn: &mut PgConnection,
     user_id: Uuid,
     course_id: Uuid,
+    states: &[models::user_exercise_states::UserExerciseState],
     exercises: &[models::exercises::Exercise],
     capable_slugs: &[String],
     file_store: &dyn FileStore,
@@ -611,15 +615,10 @@ async fn user_course_exercise_slides(
     let has_course_settings = course_settings.is_some();
     let is_enrolled_on_course = course_settings.is_some_and(|s| s.current_course_id == course_id);
     let selected_slides: HashMap<Uuid, Uuid> = if has_course_settings {
-        models::user_exercise_states::get_all_for_user_and_course_or_exam(
-            conn,
-            user_id,
-            CourseOrExamId::Course(course_id),
-        )
-        .await?
-        .into_iter()
-        .filter_map(|state| Some((state.exercise_id, state.selected_exercise_slide_id?)))
-        .collect()
+        states
+            .iter()
+            .filter_map(|state| Some((state.exercise_id, state.selected_exercise_slide_id?)))
+            .collect()
     } else {
         HashMap::new()
     };

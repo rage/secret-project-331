@@ -455,6 +455,11 @@ export type AdminBulkTransitionPayload = {
    */
   dry_run?: boolean
   /**
+   * Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without
+   * waiting out `submission_uncertain_too_recent`.
+   */
+  include_uncertain?: boolean
+  /**
    * Required for every action but the verdicts and withdrawing one.
    */
   reason?: string
@@ -1760,6 +1765,11 @@ export type AdminSuotarApiCall = {
 
 export type AdminTransitionCreditRegistrationPayload = {
   action: AdminCreditRegistrationAction
+  /**
+   * Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting
+   * out `submission_uncertain_too_recent`.
+   */
+  include_uncertain?: boolean
   /**
    * Required for every action but the verdicts and withdrawing one.
    */

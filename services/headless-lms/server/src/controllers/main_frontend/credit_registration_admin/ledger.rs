@@ -542,6 +542,10 @@ pub struct AdminTransitionCreditRegistrationPayload {
     /// Required for every action but the verdicts and withdrawing one.
     #[serde(default)]
     pub reason: String,
+    /// Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting
+    /// out `submission_uncertain_too_recent`.
+    #[serde(default)]
+    pub include_uncertain: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, ToSchema)]
@@ -579,6 +583,10 @@ pub struct AdminBulkTransitionPayload {
     /// Judges every row as the real run would and changes nothing: the preview.
     #[serde(default)]
     pub dry_run: bool,
+    /// Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without
+    /// waiting out `submission_uncertain_too_recent`.
+    #[serde(default)]
+    pub include_uncertain: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -1289,7 +1297,8 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
 re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
 while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
-`submission_pending`). The row's `hand_actions` says in advance what this refuses.
+`submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+safe. The row's `hand_actions` says in advance what this refuses.
 */
 #[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
@@ -1322,7 +1331,10 @@ pub async fn admin_transition_credit_registration(
         &payload.action,
         &payload.reason,
         &app_conf.base_url,
-        TransitionOptions::default(),
+        TransitionOptions {
+            include_uncertain: payload.include_uncertain,
+            ..TransitionOptions::default()
+        },
     )
     .await?;
     token.authorized_ok(web::Json(result))
@@ -1331,6 +1343,8 @@ pub async fn admin_transition_credit_registration(
 /// How [`transition_one`] runs.
 #[derive(Debug, Clone, Copy, Default)]
 pub(super) struct TransitionOptions {
+    /// Lets a `submission_uncertain` row through once Suotar has confirmed it is safe.
+    pub include_uncertain: bool,
     /// Only whether the action would be refused.
     pub dry_run: bool,
     /// Ties the audit row to the other rows of one batch run.
@@ -1372,7 +1386,12 @@ pub(super) async fn transition_one(
 
     // `Any`: a human is already looking at this one row, so unlike the bulk transition below it is
     // not refused for being `submission_uncertain`.
-    if let Some(refusal) = action.refusal(hand_row, ResubmissionStrictness::Any) {
+    let strictness = if options.include_uncertain {
+        ResubmissionStrictness::AnyConfirmedSafeBySuotar
+    } else {
+        ResubmissionStrictness::Any
+    };
+    if let Some(refusal) = action.refusal(hand_row, strictness) {
         return Ok(AdminTransitionCreditRegistrationResult {
             outcome: AdminTransitionOutcome::Refused,
             refusal: Some(refusal),
@@ -1401,6 +1420,7 @@ pub(super) async fn transition_one(
     let mut details = serde_json::json!({
         "outcome": applied.outcome,
         "action": action,
+        "include_uncertain": options.include_uncertain,
     });
     if let Some(batch_id) = options.batch_id {
         details["batch"] = serde_json::json!({ "id": batch_id });
@@ -1442,7 +1462,9 @@ said. Taking one of those back to `ready_to_submit` is a decision about one stud
 made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
 here would put a second attainment on every one of them. Those rows are reported back untouched, to
 be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
-(`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+(`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+item's `hand_actions` says in advance what this skips.
 */
 #[instrument(skip_all)]
 #[utoipa::path(
@@ -1496,16 +1518,18 @@ pub async fn admin_bulk_transition_credit_registrations(
     let rows = credit_registrations::get_by_ids_for_update(&mut tx, &ids).await?;
     let hand_rows = hand_action_rows(&mut tx, &rows).await?;
 
+    let strictness = if payload.include_uncertain {
+        ResubmissionStrictness::AnyConfirmedSafeBySuotar
+    } else {
+        ResubmissionStrictness::AnyExceptSubmissionUncertain
+    };
     let mut applied_ids = Vec::new();
     let mut applied_rows = Vec::new();
     let mut due_now_ids = Vec::new();
     let mut skipped: HashMap<ResubmissionRefusal, Vec<Uuid>> = HashMap::new();
     for hand_row in &hand_rows {
         let row = hand_row.registration;
-        match payload.action.refusal(
-            hand_row,
-            ResubmissionStrictness::AnyExceptSubmissionUncertain,
-        ) {
+        match payload.action.refusal(hand_row, strictness) {
             Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
             None if payload.dry_run => applied_ids.push(row.id),
             None => {
@@ -1572,6 +1596,7 @@ pub async fn admin_bulk_transition_credit_registrations(
                 "outcome": applied.outcome,
                 "action": payload.action,
                 "batch": batch,
+                "include_uncertain": payload.include_uncertain,
             }),
         })
         .collect();

@@ -262,7 +262,7 @@ impl CreditRegistrationState {
             // Sisu reversed the attainment, so a resend cannot count twice; Suotar asks for one.
             Self::Misregistered => true,
             // Whether the attainment landed is for someone looking at this one row to have checked.
-            Self::SubmissionUncertain => strictness == ResubmissionStrictness::Any,
+            Self::SubmissionUncertain => strictness.may_resend_submission_uncertain(),
             // `cancelled` may be a hand cancellation of a row still awaiting verification.
             Self::Submitting
             | Self::AwaitingVerification
@@ -385,7 +385,7 @@ impl ResubmissionFacts {
         ) {
             return Some(ResubmissionRefusal::AlreadySubmitted);
         }
-        if strictness != ResubmissionStrictness::Any && state == State::SubmissionUncertain {
+        if !strictness.may_resend_submission_uncertain() && state == State::SubmissionUncertain {
             return Some(ResubmissionRefusal::SubmissionUncertain);
         }
         if self.submitted_at.is_some() && !state.may_resend_after_sending(strictness) {
@@ -408,9 +408,10 @@ impl ResubmissionFacts {
         ) {
             return Some(ResubmissionRefusal::StillInPipeline);
         }
-        if self
-            .uncertain_pending_window_end()
-            .is_some_and(|window_end| now < window_end)
+        if strictness != ResubmissionStrictness::AnyConfirmedSafeBySuotar
+            && self
+                .uncertain_pending_window_end()
+                .is_some_and(|window_end| now < window_end)
         {
             return Some(ResubmissionRefusal::SubmissionUncertainTooRecent);
         }
@@ -589,6 +590,18 @@ pub enum ResubmissionStrictness {
     /// An admin's single-row hand transition: a human is already looking at this one row, so even
     /// `submission_uncertain` may be resubmitted once Suotar no longer holds it as pending.
     Any,
+    /// An admin's resend, single-row or bulk, after Suotar has confirmed it would reject a duplicate
+    /// of the earlier submission: [`Self::Any`] without waiting out [`SUOTAR_PENDING_WINDOW`].
+    /// Cancelling stays as strict as [`Self::AnyExceptSubmissionUncertain`].
+    ///
+    /// [`SUOTAR_PENDING_WINDOW`]: crate::library::credit_registration::backoff::SUOTAR_PENDING_WINDOW
+    AnyConfirmedSafeBySuotar,
+}
+
+impl ResubmissionStrictness {
+    fn may_resend_submission_uncertain(self) -> bool {
+        matches!(self, Self::Any | Self::AnyConfirmedSafeBySuotar)
+    }
 }
 
 /// Why [`ResubmissionFacts`] refuses a hand action on a row.

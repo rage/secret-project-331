@@ -347,6 +347,7 @@ export const zAdminBulkTransitionPayload = z.object({
   action: zAdminCreditRegistrationAction,
   credit_registration_ids: z.array(z.uuid()),
   dry_run: z.boolean().optional(),
+  include_uncertain: z.boolean().optional(),
   reason: z.string().optional(),
 })
 
@@ -765,6 +766,7 @@ export const zAdminSamePersonCheckPayload = z.object({
 
 export const zAdminTransitionCreditRegistrationPayload = z.object({
   action: zAdminCreditRegistrationAction,
+  include_uncertain: z.boolean().optional(),
   reason: z.string().optional(),
 })
 

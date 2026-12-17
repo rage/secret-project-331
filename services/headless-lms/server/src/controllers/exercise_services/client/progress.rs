@@ -344,7 +344,7 @@ pub(super) async fn get_course_progress(
     let mut course_exercises =
         models::exercises::get_exercises_by_course_id(&mut conn, course.id).await?;
     let page_order_numbers: HashMap<Uuid, i32> =
-        models::pages::get_pages_by_course_id(&mut conn, course.id)
+        models::pages::get_page_placements_by_course_id(&mut conn, course.id)
             .await?
             .into_iter()
             .map(|page| (page.id, page.order_number))

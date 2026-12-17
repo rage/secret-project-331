@@ -10642,7 +10642,7 @@
     "/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition": {
       "post": {
         "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition` - Moves a\nselection of rows by hand, one transaction for the lot.\n\nResubmitting or cancelling refuses every row in `submission_uncertain`, whatever the selection\nsaid. Taking one of those back to `ready_to_submit` is a decision about one student's transcript,\nmade after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click\nhere would put a second attainment on every one of them. Those rows are reported back untouched, to\nbe dealt with one at a time, as is a row whose earlier submission Suotar still holds open\n(`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.",
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition` - Moves a\nselection of rows by hand, one transaction for the lot.\n\nResubmitting or cancelling refuses every row in `submission_uncertain`, whatever the selection\nsaid. Taking one of those back to `ready_to_submit` is a decision about one student's transcript,\nmade after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click\nhere would put a second attainment on every one of them. Those rows are reported back untouched, to\nbe dealt with one at a time, as is a row whose earlier submission Suotar still holds open\n(`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it\nwould reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention\nitem's `hand_actions` says in advance what this skips.",
         "operationId": "adminBulkTransitionCreditRegistrations",
         "requestBody": {
           "content": {
@@ -11309,7 +11309,7 @@
     "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition": {
       "post": {
         "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`\n- Moves one row by hand.\n\nThe escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because\nre-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted\nwhile Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,\n`submission_pending`). The row's `hand_actions` says in advance what this refuses.",
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`\n- Moves one row by hand.\n\nThe escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because\nre-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted\nwhile Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,\n`submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is\nsafe. The row's `hand_actions` says in advance what this refuses.",
         "operationId": "adminTransitionCreditRegistration",
         "parameters": [
           {
@@ -19251,6 +19251,10 @@
             "type": "boolean",
             "description": "Judges every row as the real run would and changes nothing: the preview."
           },
+          "include_uncertain": {
+            "type": "boolean",
+            "description": "Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without\nwaiting out `submission_uncertain_too_recent`."
+          },
           "reason": {
             "type": "string",
             "description": "Required for every action but the verdicts and withdrawing one."
@@ -22044,6 +22048,10 @@
         "properties": {
           "action": {
             "$ref": "#/components/schemas/AdminCreditRegistrationAction"
+          },
+          "include_uncertain": {
+            "type": "boolean",
+            "description": "Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting\nout `submission_uncertain_too_recent`."
           },
           "reason": {
             "type": "string",

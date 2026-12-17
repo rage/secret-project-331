@@ -3,6 +3,7 @@
 import { css, cx } from "@emotion/css"
 import React, { useState } from "react"
 import type { Control } from "react-hook-form"
+import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { adminTransitionCreditRegistration } from "@/generated/api/sdk.generated"
@@ -58,10 +59,12 @@ interface Fields {
   action: TransitionChoice
   reason: string
   riskUnderstood: boolean
+  includeUncertain: boolean
 }
 
 const REFUSED = "refused" as const
 const RISK_FIELD = "riskUnderstood" as const
+const INCLUDE_UNCERTAIN_FIELD = "includeUncertain" as const
 
 /**
  * Button on the left, what it does on the right, from `md` up; stacked below that. One grid holds
@@ -162,8 +165,30 @@ interface TransitionActionProps {
   triggerVariant: ButtonVariant
   risk?: ResubmissionRisk
   isDestructive?: boolean
+  /** Asks to send a `submission_uncertain` row before its 24-hour wait is over. */
+  isUncertainOverride?: boolean
   onResult: (result: ActionResult) => void
   openState?: DialogOpenState
+}
+
+const UncertainOverrideFields: React.FC<{ control: Control<Fields> }> = ({ control }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  const isChecked = useWatch({ control, name: INCLUDE_UNCERTAIN_FIELD })
+  return (
+    <>
+      <Checkbox
+        name={INCLUDE_UNCERTAIN_FIELD}
+        control={control}
+        rules={{ required: t("required-field") }}
+        label={t("credit-registration-admin-resubmit-include-uncertain")}
+      />
+      {isChecked && (
+        <Infobox tone={TONE.WARNING}>
+          {t("credit-registration-admin-include-uncertain-warning")}
+        </Infobox>
+      )}
+    </>
+  )
 }
 
 /** One hand transition on one registration: its button, and the reason dialog it opens. */
@@ -176,6 +201,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
   triggerVariant,
   risk = "normal",
   isDestructive = false,
+  isUncertainOverride = false,
   onResult,
   openState,
 }) => {
@@ -192,12 +218,16 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
       dialogTitle={label}
       description={explanation}
       confirmLabel={label}
-      isDestructive={isDestructive || risk === "possible_duplicate"}
-      defaultValues={{ action: choice, reason: "", riskUnderstood: false }}
+      isDestructive={isDestructive || isUncertainOverride || risk === "possible_duplicate"}
+      defaultValues={{ action: choice, reason: "", riskUnderstood: false, includeUncertain: false }}
       mutationFn={(fields) =>
         adminTransitionCreditRegistration({
           path: { credit_registration_id: registrationId },
-          body: { action: transitionAction(fields.action), reason: fields.reason },
+          body: {
+            action: transitionAction(fields.action),
+            reason: fields.reason,
+            include_uncertain: isUncertainOverride && fields.includeUncertain,
+          },
         })
       }
       onSuccess={(result) => {
@@ -218,6 +248,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
               label={t(riskCopy.confirm)}
             />
           )}
+          {isUncertainOverride && <UncertainOverrideFields control={control} />}
           <ReasonField control={control} auditAction={AUDIT_ACTION.TRANSITION_ITEM} />
         </>
       )}
@@ -424,15 +455,32 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration }) => {
         })
       : null
   if (resubmitWaitNote !== null) {
+    const explanation = prose(resubmitWaitNote)
+    // Only the 24-hour wait can be overridden; Suotar's own retryAfter cannot.
+    const isUncertainWait =
+      resubmission.kind === "refused" && resubmission.refusal === "submission_uncertain_too_recent"
     rows.push(
       <ActionRow
         key={RESUBMIT}
         control={
-          <Button variant={BUTTON_SECONDARY} size="medium" disabled>
-            {t("credit-registration-admin-target-resubmit")}
-          </Button>
+          isUncertainWait ? (
+            <TransitionAction
+              registrationId={registration.id}
+              choice={READY_TO_SUBMIT}
+              label={t("credit-registration-admin-target-resubmit")}
+              explanation={explanation}
+              appliedMessage={t("credit-registration-admin-resubmit-applied")}
+              triggerVariant={BUTTON_SECONDARY}
+              isUncertainOverride
+              onResult={setLastResult}
+            />
+          ) : (
+            <Button variant={BUTTON_SECONDARY} size="medium" disabled>
+              {t("credit-registration-admin-target-resubmit")}
+            </Button>
+          )
         }
-        explanation={prose(resubmitWaitNote)}
+        explanation={explanation}
       />,
     )
   }

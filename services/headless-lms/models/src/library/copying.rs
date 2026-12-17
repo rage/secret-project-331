@@ -184,6 +184,7 @@ RETURNING id,
 
     content_rewrite.course_module_ids =
         copy_course_modules(&mut tx, copied_course.id, src_course_id).await?;
+    copy_course_end_questions(&mut tx, copied_course.id, src_course_id).await?;
     copy_course_chapters(&mut tx, copied_course.id, src_course_id).await?;
 
     if new_course.copy_user_permissions {
@@ -1082,7 +1083,8 @@ INSERT INTO course_modules (
     chapter_unlock_points_percentage,
     requirement_scope,
     chapter_points_percentage_threshold,
-    chapter_exercises_attempted_percentage_threshold
+    chapter_exercises_attempted_percentage_threshold,
+    ending_questions_required
   )
 SELECT uuid_generate_v5($1, id::text),
   $1,
@@ -1102,7 +1104,8 @@ SELECT uuid_generate_v5($1, id::text),
   chapter_unlock_points_percentage,
   requirement_scope,
   chapter_points_percentage_threshold,
-  chapter_exercises_attempted_percentage_threshold
+  chapter_exercises_attempted_percentage_threshold,
+  ending_questions_required
 FROM course_modules
 WHERE course_id = $2
   AND deleted_at IS NULL
@@ -1117,6 +1120,41 @@ RETURNING id
     .map(|record| record.id)
     .collect();
     Ok(copied_ids)
+}
+
+async fn copy_course_end_questions(
+    tx: &mut PgConnection,
+    new_course_id: Uuid,
+    old_course_id: Uuid,
+) -> ModelResult<()> {
+    sqlx::query!(
+        r#"
+INSERT INTO course_module_ending_questions (
+    id,
+    course_id,
+    question_serial_number,
+    question_text,
+    question_free_text_instruction,
+    select_labels,
+    multi_select_labels
+  )
+SELECT uuid_generate_v5($1, id::text),
+  $1,
+  question_serial_number,
+  question_text,
+  question_free_text_instruction,
+  select_labels,
+  multi_select_labels
+FROM course_module_ending_questions
+WHERE course_id = $2
+  AND deleted_at IS NULL
+        "#,
+        new_course_id,
+        old_course_id,
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
 }
 
 /// After this one `set_chapter_front_pages` needs to be called to get these to point to the correct front pages.

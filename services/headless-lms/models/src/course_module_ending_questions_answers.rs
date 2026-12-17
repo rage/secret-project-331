@@ -191,7 +191,7 @@ pub async fn user_has_answered_all_questions_for_module_id(
     let res = sqlx::query!(
         r#"
 SELECT (
-    COUNT(required = TRUE) = 0
+    COUNT(CASE WHEN required THEN 1 END) = 0
     OR COUNT(questions) = COUNT(user_answers)
   ) AS has_answered
 FROM (

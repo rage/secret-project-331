@@ -38,7 +38,7 @@ type AnswersData = Record<string, Answer>
 const multiSelectAnswerMap = (multi: Record<string, boolean> | undefined) => {
   let answers: string[] = []
   if (!multi) {
-    return answers
+    return null
   }
   for (let key in multi) {
     if (Object.prototype.hasOwnProperty.call(multi, key) && multi[key]) {

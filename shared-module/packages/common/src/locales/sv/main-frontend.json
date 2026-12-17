@@ -1693,6 +1693,7 @@
   "email-template-type-credit-registration-action-needed": "Poängregistrering: åtgärd krävs",
   "email-template-type-credit-registration-not-enrolled": "Poängregistrering: anmälan i Sisu är inte klar",
   "email-template-type-credit-registration-old-account-confirmed": "Poängregistrering: numret på ett gammalt konto, samma person bekräftad",
+  "email-template-type-credit-registration-old-account-holder-address": "Poängregistrering: numret på ett gammalt konto, till det gamla kontot",
   "email-template-type-credit-registration-old-account-sisu-address": "Poängregistrering: numret på ett gammalt konto, till Sisu-adressen",
   "email-template-type-credit-registration-old-account-unconfirmed": "Poängregistrering: numret på ett gammalt konto, personalens bedömning",
   "email-template-type-credit-registration-registered": "Poängregistrering: registrerad",

@@ -14,7 +14,9 @@ import {
   nextStep,
   NOBODY,
   previewKeyOf,
+  offeredSummaryKind,
   previousStep,
+  isSkippedForNoteOnly,
   STEP,
   stepAnswer,
   stepStates,
@@ -83,6 +85,7 @@ const answers = (overrides: Partial<LookIntoAnswers> = {}): LookIntoAnswers => (
   enrollment: null,
   account: null,
   isJudgedSamePerson: false,
+  noteOnlyFrom: null,
   ...overrides,
 })
 
@@ -355,5 +358,40 @@ describe("the summary's action", () => {
   test("asks the server again only when a message appears or goes, not on every keystroke", () => {
     expect(previewKeyOf(notEnrolled("a"))).toEqual(previewKeyOf(notEnrolled("ab")))
     expect(previewKeyOf(notEnrolled("a"))).not.toEqual(previewKeyOf(notEnrolled(null)))
+  })
+})
+
+describe("only adding a note", () => {
+  const fromFirstStep = answers({
+    person: candidatePick(linkedElsewhere),
+    noteOnlyFrom: STEP.findPerson,
+  })
+
+  test("leads to a note whatever the answers so far, and posts only the note", () => {
+    expect(summaryKind(fromFirstStep)).toBe("note_only")
+    expect(offeredSummaryKind("note_only", true)).toBe("note_only")
+    expect(canPreview("note_only", { ...FIELDS, reason: "x" })).toBe(false)
+    expect(actionBlocker("note_only", FIELDS)).toBe("write_note")
+    expect(lookIntoOutcome(fromFirstStep, { ...FIELDS, reason: " Called them. " })).toEqual({
+      kind: "note",
+      note: "Called them.",
+    })
+  })
+
+  test("shows the steps from where it was chosen as skipped, and Back returns there", () => {
+    const fromAccount = answers({
+      person: candidatePick(linkedElsewhere),
+      noteOnlyFrom: STEP.checkAccount,
+    })
+    expect(stepStates(fromAccount, STEP.summary)).toEqual([
+      { step: STEP.findPerson, state: "done" },
+      { step: STEP.checkEnrollment, state: "skipped" },
+      { step: STEP.checkAccount, state: "skipped" },
+      { step: STEP.summary, state: "current" },
+    ])
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkEnrollment)).toBe(false)
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkAccount)).toBe(true)
+    expect(previousStep(fromAccount, STEP.summary)).toBe(STEP.checkAccount)
+    expect(previousStep(fromFirstStep, STEP.summary)).toBe(STEP.findPerson)
   })
 })

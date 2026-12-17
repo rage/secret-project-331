@@ -91,6 +91,7 @@ const EMAIL_KIND_KEYS = {
   not_enrolled: "credit-registration-look-into-email-not-enrolled",
   wrong_course: "credit-registration-look-into-email-wrong-course",
   old_account_sisu_address: "credit-registration-look-into-email-old-account-sisu-address",
+  old_account_holder_address: "credit-registration-look-into-email-old-account-holder-address",
   old_account_confirmed: "credit-registration-look-into-email-old-account-this-account",
   old_account_unconfirmed: "credit-registration-look-into-email-old-account-this-account",
   unknown: EMAIL_KIND_UNKNOWN_KEY,

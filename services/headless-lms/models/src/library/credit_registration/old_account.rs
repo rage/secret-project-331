@@ -1,8 +1,7 @@
 //! The rules for a student number linked to an older account of the student: how sure it is that
 //! the two accounts are one person, and which instruction emails go where, revealing what.
 //!
-//! The old account's own address is never emailed: only the Sisu address and the waiting account's
-//! address are, and each address gets at most one email.
+//! The old account, the waiting account and a third Sisu address each get one email.
 
 use utoipa::ToSchema;
 
@@ -115,11 +114,13 @@ pub enum EmailRevelation {
     WrongCourse,
 }
 
-/// Which of the three instruction emails one is.
+/// Which of the four instruction emails one is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InstructionEmailKind {
-    /// To the Sisu address, which belongs to neither account.
+    /// To a Sisu address that belongs to neither account.
     SisuAddress,
+    /// To the old account's address.
+    HolderAddress,
     /// To the waiting account, with the old address in full.
     Confirmed,
     /// To the waiting account, with the old address masked.
@@ -131,6 +132,7 @@ impl InstructionEmailKind {
     pub fn template_type(self) -> EmailTemplateType {
         match self {
             Self::SisuAddress => EmailTemplateType::CreditRegistrationOldAccountSisuAddress,
+            Self::HolderAddress => EmailTemplateType::CreditRegistrationOldAccountHolderAddress,
             Self::Confirmed => EmailTemplateType::CreditRegistrationOldAccountConfirmed,
             Self::Unconfirmed => EmailTemplateType::CreditRegistrationOldAccountUnconfirmed,
         }
@@ -141,14 +143,15 @@ impl InstructionEmailKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlannedInstructionEmail {
     pub kind: InstructionEmailKind,
-    /// In full; never the old account's address.
+    /// In full.
     pub to: String,
     /// `true` when it goes to the waiting account, whose language and name we know.
     pub is_to_this_account: bool,
     pub reveals: Vec<EmailRevelation>,
     /// The old account's address as this email shows it, in full or masked.
     pub old_address: String,
-    /// The waiting account's address as this email shows it; only the Sisu address email shows it.
+    /// The waiting account's address as this email shows it; the email to the waiting account does
+    /// not show it.
     pub new_address: Option<String>,
 }
 
@@ -167,13 +170,16 @@ fn shown_address(
     }
 }
 
-/// The instruction emails for a case, the one to the Sisu address first.
+/// The instruction emails for a case: the old account's, then one to a Sisu address belonging to
+/// neither account, then the waiting account's.
 ///
-/// `sisu_address` is the address the linking email would use (primary, else secondary). At the
-/// confirmed level every email names the course and shows both addresses in full; under staff
-/// judgment only the Sisu address email names the course, and each email masks the address of the
-/// account its reader may not own. A Sisu address that is the waiting account's address gets one
-/// email, with the old address in full; one that is the old account's address gets none.
+/// `sisu_address` is the address the linking email would use (primary, else secondary). The old
+/// account always gets the holder address email, which also fits when the Sisu address is its own.
+/// The emails to the old account and to a third Sisu address name the course and show the old
+/// address in full; they show the waiting account's address in full only at the confirmed level.
+/// The email to the waiting account names the course and shows the old address in full at the
+/// confirmed level or when the Sisu address is its own, and otherwise masks the old address and
+/// names no course.
 pub fn plan_instruction_emails(
     sisu_address: Option<&str>,
     this_account_email: &str,
@@ -181,31 +187,41 @@ pub fn plan_instruction_emails(
     confidence: SamePersonConfidence,
 ) -> Vec<PlannedInstructionEmail> {
     let confirmed = confidence == SamePersonConfidence::Confirmed;
-    let mut emails = Vec::new();
     let sisu_is_this_account =
         sisu_address.is_some_and(|sisu| is_same_address(sisu, this_account_email));
+    let sisu_is_other_account =
+        sisu_address.is_some_and(|sisu| is_same_address(sisu, other_account_email));
+    let (new_address_shown, new_address_revelation) = shown_address(
+        this_account_email,
+        confirmed,
+        EmailRevelation::NewAddressInFull,
+        |masked| EmailRevelation::NewAddressMasked { masked },
+    );
+    let to_other_than_this_account = |kind, to: &str| PlannedInstructionEmail {
+        kind,
+        to: to.trim().to_owned(),
+        is_to_this_account: false,
+        reveals: vec![
+            EmailRevelation::CourseName,
+            EmailRevelation::OldAddressInFull,
+            new_address_revelation.clone(),
+        ],
+        old_address: other_account_email.to_owned(),
+        new_address: Some(new_address_shown.clone()),
+    };
+
+    let mut emails = vec![to_other_than_this_account(
+        InstructionEmailKind::HolderAddress,
+        other_account_email,
+    )];
     if let Some(sisu) = sisu_address
         && !sisu_is_this_account
-        && !is_same_address(sisu, other_account_email)
+        && !sisu_is_other_account
     {
-        let (new_address_shown, new_address_revelation) = shown_address(
-            this_account_email,
-            confirmed,
-            EmailRevelation::NewAddressInFull,
-            |masked| EmailRevelation::NewAddressMasked { masked },
-        );
-        emails.push(PlannedInstructionEmail {
-            kind: InstructionEmailKind::SisuAddress,
-            to: sisu.trim().to_owned(),
-            is_to_this_account: false,
-            reveals: vec![
-                EmailRevelation::CourseName,
-                EmailRevelation::OldAddressInFull,
-                new_address_revelation,
-            ],
-            old_address: other_account_email.to_owned(),
-            new_address: Some(new_address_shown),
-        });
+        emails.push(to_other_than_this_account(
+            InstructionEmailKind::SisuAddress,
+            sisu,
+        ));
     }
     let old_in_full = confirmed || sisu_is_this_account;
     let (old_address_shown, old_address_revelation) = shown_address(

@@ -74,6 +74,8 @@ pub struct CreditRegistrationAttentionItem {
     pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub attempt_count: i32,
     pub next_attempt_at: DateTime<Utc>,
+    /// When the row was last sent to Sisu; `None` if it never was.
+    pub submitted_at: Option<DateTime<Utc>>,
     pub student_number: Option<String>,
     /// Every reason that picked this row.
     pub reasons: Vec<AttentionReason>,
@@ -722,6 +724,7 @@ pub(super) fn to_attention_item(
         error_code: row.error_code,
         attempt_count: row.attempt_count,
         next_attempt_at: row.next_attempt_at,
+        submitted_at: row.submitted_at,
         student_number: expose_option(&row.student_number).map(str::to_owned),
         reasons: row.reasons,
         pressed_at: row.pressed_at,

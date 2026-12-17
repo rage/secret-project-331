@@ -461,6 +461,8 @@ export const ADMIN_ACTION_KEYS = {
   withdraw_enrolment_verdict: "credit-registration-admin-action-withdraw-enrolment-verdict",
   cancel_handled_another_way: "credit-registration-admin-action-cancel-handled-another-way",
   send_old_account_instructions: "credit-registration-admin-action-send-old-account-instructions",
+  set_course_module_partial_attainment:
+    "credit-registration-admin-action-set-course-module-partial-attainment",
 } as const satisfies Record<CreditRegistrationAdminAction, string>
 
 const ADMIN_ACTION_UNKNOWN_KEY = "credit-registration-admin-action-unknown"

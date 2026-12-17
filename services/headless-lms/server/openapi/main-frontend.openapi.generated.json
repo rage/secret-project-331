@@ -9847,6 +9847,43 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`\n- Sets whether the module's registrations end as an assessment item attainment by design.\n\nTakes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment\nfor is then registered on it instead of waiting for a course unit attainment.",
+        "operationId": "adminSetCourseModulePartialAttainment",
+        "parameters": [
+          {
+            "name": "course_module_id",
+            "in": "path",
+            "description": "Course module id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetCourseModulePartialAttainmentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Set"
+          },
+          "400": {
+            "description": "No reason given, or the module has no Suotar configuration"
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/pause": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -19449,6 +19486,17 @@
               }
             ]
           },
+          "attention_item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditRegistrationAttentionItem",
+                "description": "The Needs attention row for this registration, so the page offers the actions the queue does."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attention_thresholds": {
             "$ref": "#/components/schemas/AdminAttentionThresholds"
           },
@@ -19741,6 +19789,7 @@
           "next_attempt_at",
           "not_registered_reimport_count",
           "is_waiting_for_enrolment",
+          "is_partial_attainment",
           "submit_retry_count",
           "verify_attempt_count",
           "attempt_number",
@@ -19920,6 +19969,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "is_waiting_for_enrolment": {
             "type": "boolean"
@@ -20194,6 +20247,10 @@
         "description": "One course code of a mooc.fi target as the admin form sends it.",
         "required": ["id", "name", "uh_course_code", "ects_credits", "grading"],
         "properties": {
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "See [`ExternalCreditTargetCode::completes_as_partial_attainment`]."
+          },
           "ects_credits": {
             "type": "number",
             "format": "float"
@@ -20613,6 +20670,7 @@
           "not_enrolled",
           "wrong_course",
           "old_account_sisu_address",
+          "old_account_holder_address",
           "old_account_confirmed",
           "old_account_unconfirmed"
         ]
@@ -21465,6 +21523,19 @@
         "properties": {
           "student_number": {
             "$ref": "#/components/schemas/AdminStudentNumberChoice"
+          }
+        }
+      },
+      "AdminSetCourseModulePartialAttainmentPayload": {
+        "type": "object",
+        "description": "The body of `POST /courses/{course_module_id}/partial-attainment`.",
+        "required": ["completes_as_partial_attainment", "reason"],
+        "properties": {
+          "completes_as_partial_attainment": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -25356,6 +25427,7 @@
           "sisu_rejection_reasons",
           "needs_admin_attention",
           "next_attempt_at",
+          "is_partial_attainment",
           "attempt_number",
           "superseded",
           "can_request_enrolment_recheck",
@@ -25437,6 +25509,10 @@
           "is_handled_another_way": {
             "type": "boolean",
             "description": "Canceled by support because the credits are handled another way."
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "last_name": {
             "type": ["string", "null"]
@@ -27665,7 +27741,8 @@
           "mark_wrong_course",
           "withdraw_enrolment_verdict",
           "cancel_handled_another_way",
-          "send_old_account_instructions"
+          "send_old_account_instructions",
+          "set_course_module_partial_attainment"
         ]
       },
       "CreditRegistrationAdminActionRecord": {
@@ -28198,6 +28275,11 @@
           "student_number": {
             "type": ["string", "null"]
           },
+          "submitted_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the row was last sent to Sisu; `None` if it never was."
+          },
           "timeline_step": {
             "$ref": "#/components/schemas/TimelineStep"
           },
@@ -28420,6 +28502,7 @@
           "credit_unit_id",
           "course_or_target_id",
           "course_name",
+          "completes_as_partial_attainment",
           "check",
           "eligible_completion_count",
           "registration_count",
@@ -28441,6 +28524,10 @@
           "check": {
             "$ref": "#/components/schemas/CreditRegistrationCourseConfigCheck",
             "description": "What the current facts say. Recomputed on read, so a configuration fixed a minute ago no\nlonger shows as broken."
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "A registration ends as an assessment item attainment by design; see\n[`course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment`]."
           },
           "config_checked_at": {
             "type": ["string", "null"],
@@ -29732,7 +29819,7 @@
           },
           "has_unambiguous_degree_method": {
             "type": "boolean",
-            "description": "Some degree method can be told apart from every other method by its items, so Sisu can\ncompose the attainment without the student's plan picking it."
+            "description": "Some degree method can be told apart from every other method a degree student could use by\nits items, so Sisu can compose the attainment without the student's plan picking it. Open\nuniversity methods never compete: Sisu picks between the two kinds by the study right."
           }
         }
       },
@@ -30610,6 +30697,7 @@
           "credit_registration_not_enrolled",
           "credit_registration_wrong_course",
           "credit_registration_old_account_sisu_address",
+          "credit_registration_old_account_holder_address",
           "credit_registration_old_account_confirmed",
           "credit_registration_old_account_unconfirmed"
         ]
@@ -32410,12 +32498,17 @@
           "ects_credits",
           "grading",
           "equivalent_course_codes",
-          "consecutive_listing_failures"
+          "consecutive_listing_failures",
+          "completes_as_partial_attainment"
         ],
         "properties": {
           "checked_course_code": {
             "type": ["string", "null"],
             "description": "The course code `course_code_allowed` is a verdict on."
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "Sisu is not expected to compose a course unit attainment from this code's registrations, so\nverify accepts the assessment item attainment as final."
           },
           "config_check_message": {
             "type": ["string", "null"]
@@ -35319,6 +35412,7 @@
           "registry_already_held_equal_or_better",
           "status_is_moving",
           "next_attempt_at",
+          "is_partial_attainment",
           "attempt_number",
           "superseded",
           "can_request_enrolment_recheck",
@@ -35422,6 +35516,10 @@
           "is_handled_another_way": {
             "type": "boolean",
             "description": "Canceled because the credits for the course are handled another way."
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "is_processing_in_sisu": {
             "type": "boolean",
@@ -37609,6 +37707,7 @@
                 "next_attempt_at",
                 "not_registered_reimport_count",
                 "is_waiting_for_enrolment",
+                "is_partial_attainment",
                 "submit_retry_count",
                 "verify_attempt_count",
                 "attempt_number",
@@ -37788,6 +37887,10 @@
                 "id": {
                   "type": "string",
                   "format": "uuid"
+                },
+                "is_partial_attainment": {
+                  "type": "boolean",
+                  "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
                 },
                 "is_waiting_for_enrolment": {
                   "type": "boolean"
@@ -40839,7 +40942,9 @@
           "study_group_required",
           "unexpected_realisation",
           "module_credits_outside_assessment_item",
-          "attainment_language_not_allowed"
+          "attainment_language_not_allowed",
+          "assessment_item_used_by_other_course_unit",
+          "method_needs_other_assessment_items"
         ]
       },
       "SisuCatalogCheckOutcome": {
@@ -41068,7 +41173,13 @@
       "SisuCodeSetup": {
         "type": "object",
         "description": "One course code's Sisu setup, as the last check stored it.",
-        "required": ["course_code", "findings", "tracked_realisations", "versions"],
+        "required": [
+          "course_code",
+          "findings",
+          "tracked_realisations",
+          "versions",
+          "completes_as_partial_attainment"
+        ],
         "properties": {
           "check": {
             "oneOf": [
@@ -41080,6 +41191,10 @@
                 "type": "null"
               }
             ]
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "Some module or mooc.fi code with this code expects its registrations to end as an\nassessment item attainment, which the checks about shared assessment items point to."
           },
           "course_code": {
             "type": "string"
@@ -43732,8 +43847,13 @@
       "UserStudentNumber": {
         "type": "object",
         "description": "An account's live verified student number.",
-        "required": ["user_id", "student_number", "verified_via"],
+        "required": ["id", "user_id", "student_number", "verified_via"],
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link itself, as the admin unlink endpoint takes it."
+          },
           "student_number": {
             "type": "string"
           },

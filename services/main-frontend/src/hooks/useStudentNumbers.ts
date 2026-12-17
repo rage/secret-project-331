@@ -12,6 +12,9 @@ const VIEW_STUDENT_NUMBERS: ActionOnResource[] = [
   },
 ]
 
+/** Every student number lookup's query key starts with this. */
+export const STUDENT_NUMBERS_QUERY_KEY = "user-student-numbers"
+
 /** Module scope keeps the reference stable, so `select` runs only when the data changes. */
 const byUserId = (links: UserStudentNumber[]): Map<string, UserStudentNumber> =>
   new Map(links.map((link) => [link.user_id, link]))
@@ -40,7 +43,7 @@ const useStudentNumbers = (userIds: string[]): StudentNumbersLookup => {
   const sortedUserIds = [...new Set(userIds)].toSorted()
 
   const query = useQuery({
-    queryKey: ["user-student-numbers", sortedUserIds],
+    queryKey: [STUDENT_NUMBERS_QUERY_KEY, sortedUserIds],
     queryFn: ({ signal }) => getUserStudentNumbers({ body: { user_ids: sortedUserIds }, signal }),
     enabled: canSeeStudentNumbers && sortedUserIds.length > 0,
     select: byUserId,

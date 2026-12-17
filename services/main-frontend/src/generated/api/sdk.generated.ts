@@ -93,6 +93,9 @@ import type {
   AdminSearchAccountsForLookIntoData,
   AdminSearchAccountsForLookIntoErrors,
   AdminSearchAccountsForLookIntoResponses,
+  AdminSetCourseModulePartialAttainmentData,
+  AdminSetCourseModulePartialAttainmentErrors,
+  AdminSetCourseModulePartialAttainmentResponses,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationErrors,
   AdminTransitionCreditRegistrationResponses,
@@ -6612,6 +6615,36 @@ export const adminResumeExternalCreditTarget = <ThrowOnError extends boolean = t
   >({
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registration-admin/courses/external-targets/{external_credit_target_id}/resume",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+ * - Sets whether the module's registrations end as an assessment item attainment by design.
+ *
+ * Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+ * for is then registered on it instead of waiting for a course unit attainment.
+ */
+export const adminSetCourseModulePartialAttainment = <ThrowOnError extends boolean = true>(
+  options: Options<AdminSetCourseModulePartialAttainmentData, ThrowOnError>,
+): RequestResult<
+  AdminSetCourseModulePartialAttainmentResponses,
+  AdminSetCourseModulePartialAttainmentErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminSetCourseModulePartialAttainmentResponses,
+    AdminSetCourseModulePartialAttainmentErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment",
     ...options,
     headers: {
       "Content-Type": "application/json",

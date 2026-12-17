@@ -19,7 +19,7 @@ import { emailKindLabel, revealsLines } from "./lookIntoCopy"
  */
 const EmailRecipientsTable: React.FC<{
   emails: readonly AdminLookIntoEmail[]
-  /** A line under the table, e.g. why only one email goes out. */
+  /** A line under the table, e.g. what the student does with the email. */
   note?: React.ReactNode
 }> = ({ emails, note }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)

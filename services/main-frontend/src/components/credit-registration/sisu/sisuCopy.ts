@@ -147,6 +147,14 @@ const SISU_CHECK_KEYS = {
     name: "credit-registration-sisu-check-attainment-language-not-allowed-name",
     meaning: "credit-registration-sisu-check-attainment-language-not-allowed-meaning",
   },
+  assessment_item_used_by_other_course_unit: {
+    name: "credit-registration-sisu-check-assessment-item-used-by-other-course-unit-name",
+    meaning: "credit-registration-sisu-check-assessment-item-used-by-other-course-unit-meaning",
+  },
+  method_needs_other_assessment_items: {
+    name: "credit-registration-sisu-check-method-needs-other-assessment-items-name",
+    meaning: "credit-registration-sisu-check-method-needs-other-assessment-items-meaning",
+  },
 } as const satisfies Record<SisuCatalogCheck, { name: string; meaning: string }>
 
 /** The check's name; the raw id for a check newer than this build. */

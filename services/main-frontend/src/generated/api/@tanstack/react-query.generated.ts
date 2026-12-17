@@ -42,6 +42,7 @@ import {
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
   adminSearchAccountsForLookInto,
+  adminSetCourseModulePartialAttainment,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -555,6 +556,7 @@ import type {
   AdminSaveExternalCreditTargetCodesData,
   AdminSearchAccountsForLookIntoData,
   AdminSearchAccountsForLookIntoResponse,
+  AdminSetCourseModulePartialAttainmentData,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -8321,6 +8323,35 @@ export const adminResumeExternalCreditTargetMutation = (
   > = {
     mutationFn: async (fnOptions) =>
       await adminResumeExternalCreditTarget({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+ * - Sets whether the module's registrations end as an assessment item attainment by design.
+ *
+ * Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+ * for is then registered on it instead of waiting for a course unit attainment.
+ */
+export const adminSetCourseModulePartialAttainmentMutation = (
+  options?: Partial<Options<AdminSetCourseModulePartialAttainmentData>>,
+): UseMutationOptions<
+  unknown,
+  DefaultError,
+  Options<AdminSetCourseModulePartialAttainmentData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<AdminSetCourseModulePartialAttainmentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminSetCourseModulePartialAttainment({
         ...options,
         ...fnOptions,
         throwOnError: true,

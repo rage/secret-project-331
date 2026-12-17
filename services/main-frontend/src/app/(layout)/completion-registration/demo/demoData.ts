@@ -125,6 +125,7 @@ const registrationFor = (
     id: DEMO_REGISTRATION_ID,
     is_processing_in_sisu: false,
     is_handled_another_way: false,
+    is_partial_attainment: false,
     is_student_number_on_other_account: false,
     linking_email: null,
     next_attempt_at: iso(nowMs + HOUR_MS),

@@ -37,6 +37,9 @@ pub struct StudentCreditRegistration {
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     /// The number frozen on the row before it was sent, which is the one a student would check a
     /// registration against; `None` until the row leaves `checking_enrolment`.
     pub student_number: Option<DbSecret>,
@@ -155,6 +158,11 @@ SELECT cr.id,
   cr.next_attempt_at,
   cr.registered_at,
   cr.sisu_attainment_id,
+  COALESCE(
+    cr.state = 'registered'
+    AND cr.sisu_attainment_type <> 'CourseUnitAttainment',
+    FALSE
+  ) AS "is_partial_attainment!",
   cr.student_number,
   cr.credits,
   cr.grade_id,

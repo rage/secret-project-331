@@ -63,6 +63,11 @@ export interface LookIntoAnswers {
   enrollment: EnrollmentAnswer | null
   account: AccountAnswer | null
   isJudgedSamePerson: boolean
+  /**
+   * The step the admin chose to only add a note on: the summary then offers nothing else, the
+   * steps in between count as skipped, and Back returns there. `null` on the usual path.
+   */
+  noteOnlyFrom: Step | null
 }
 
 /** What a step's answer line says, for the stepper; the dialog turns each into its own words. */
@@ -83,7 +88,10 @@ export type NextBlocker =
   | "checking_account"
   | "check_the_box"
 
-/** Which ending the summary offers. */
+/**
+ * Which ending the summary offers. `note` is where the answers lead when nothing else can be done;
+ * `note_only` is the admin's own choice to skip the rest.
+ */
 type SummaryKind =
   | "send_linking_email"
   | "old_account_instructions"
@@ -91,6 +99,7 @@ type SummaryKind =
   | "wrong_course"
   | "handled_another_way"
   | "note"
+  | "note_only"
 
 /** The summary's free-text and toggle fields. */
 export interface SummaryFields {
@@ -152,8 +161,18 @@ export const nextStep = (answers: LookIntoAnswers, current: Step): Step =>
   STEP_ORDER.find((step) => step > current && isStepNeeded(answers, step)) ?? STEP.summary
 
 /** The step Back returns to from `current`. */
-export const previousStep = (answers: LookIntoAnswers, current: Step): Step =>
-  STEP_ORDER.findLast((step) => step < current && isStepNeeded(answers, step)) ?? STEP.findPerson
+export const previousStep = (answers: LookIntoAnswers, current: Step): Step => {
+  if (current === STEP.summary && answers.noteOnlyFrom !== null) {
+    return answers.noteOnlyFrom
+  }
+  return (
+    STEP_ORDER.findLast((step) => step < current && isStepNeeded(answers, step)) ?? STEP.findPerson
+  )
+}
+
+/** Whether `step` was passed over by choosing to only add a note. */
+export const isSkippedForNoteOnly = (answers: LookIntoAnswers, step: Step): boolean =>
+  answers.noteOnlyFrom !== null && step >= answers.noteOnlyFrom && step < STEP.summary
 
 /** Each step with its state for the stepper: steps behind the current one are done or skipped. */
 export const stepStates = (
@@ -167,7 +186,11 @@ export const stepStates = (
     if (step > current) {
       return { step, state: "upcoming" }
     }
-    return { step, state: isStepNeeded(answers, step) ? "done" : "skipped" }
+    return {
+      step,
+      state:
+        isStepNeeded(answers, step) && !isSkippedForNoteOnly(answers, step) ? "done" : "skipped",
+    }
   })
 
 /** The answer line under a passed step, or `null` for one without an answer. */
@@ -269,6 +292,9 @@ export const isBlockedByOtherCompletion = (answers: LookIntoAnswers): boolean =>
 
 /** Which ending the answers lead to. */
 export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
+  if (answers.noteOnlyFrom !== null) {
+    return "note_only"
+  }
   if (settledAccount(answers)?.kind === "account") {
     return isBlockedByOtherCompletion(answers) ? "note" : "old_account_instructions"
   }
@@ -291,6 +317,7 @@ export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
 export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionBlocker | null => {
   switch (kind) {
     case "note":
+    case "note_only":
       return fields.reason.trim() === "" ? "write_note" : null
     case "handled_another_way":
       return fields.reason.trim() === "" ? "write_reason" : null
@@ -303,7 +330,7 @@ export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionB
 
 /** The ending actually offered: a note whenever the server refuses the planned one. */
 export const offeredSummaryKind = (kind: SummaryKind, isRefused: boolean): SummaryKind =>
-  isRefused ? "note" : kind
+  isRefused && kind !== "note_only" ? "note" : kind
 
 /**
  * The outcome the summary's action posts for `kind`. A typed number is never proof that the
@@ -343,7 +370,8 @@ export const lookIntoOutcome = (
     case "handled_another_way":
       return { kind, reason: fields.reason.trim() }
     case "note":
-      return { kind, note: fields.reason.trim() }
+    case "note_only":
+      return { kind: "note", note: fields.reason.trim() }
   }
 }
 
@@ -352,7 +380,7 @@ export const lookIntoOutcome = (
  * once its required text is written, as the server refuses an empty one even on a dry run.
  */
 export const canPreview = (kind: SummaryKind, fields: SummaryFields): boolean =>
-  kind !== "note" && actionBlocker(kind, fields) === null
+  kind !== "note" && kind !== "note_only" && actionBlocker(kind, fields) === null
 
 /** The dialog's react-hook-form fields; the picks in its tables live outside the form. */
 export interface LookIntoFormFields extends SummaryFields {

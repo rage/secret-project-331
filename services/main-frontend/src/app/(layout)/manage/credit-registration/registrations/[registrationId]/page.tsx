@@ -19,12 +19,13 @@ import {
 } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
 import { auditForStudentHref } from "@/components/credit-registration/admin/adminLinks"
 import AdminTransitionBlock from "@/components/credit-registration/admin/AdminTransitionBlock"
+import AttentionRowActions from "@/components/credit-registration/admin/AttentionRowActions"
+import { AttentionRowResultsProvider } from "@/components/credit-registration/admin/attentionRowResults"
 import EnrolmentVerdictsSection from "@/components/credit-registration/admin/EnrolmentVerdictsSection"
 import { buildJourney } from "@/components/credit-registration/admin/journeyPhases"
 import LinkingMethodLabel from "@/components/credit-registration/admin/LinkingMethodLabel"
 import ManualLinkingEmailSendLines from "@/components/credit-registration/admin/ManualLinkingEmailSendLines"
 import RegistrationJourney from "@/components/credit-registration/admin/RegistrationJourney"
-import RegistrationProblemActions from "@/components/credit-registration/admin/RegistrationProblemActions"
 import { RegistrationCallItem } from "@/components/credit-registration/admin/SuotarApiCallDetail"
 import { CallStatusCell } from "@/components/credit-registration/admin/suotarCallColumns"
 import {
@@ -74,6 +75,7 @@ import type {
   AdminNotificationEmail,
   AdminSuotarApiCall,
   CreditRegistrationAdminActionRow,
+  CreditRegistrationAttentionItem,
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
@@ -184,9 +186,10 @@ const IdentifierList: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
 
 const HeaderSection: React.FC<{
   row: AdminCreditRegistrationRow
+  actionItem: CreditRegistrationAttentionItem | null
   isLive: boolean
   updatedAt: number
-}> = ({ row, isLive, updatedAt }) => {
+}> = ({ row, actionItem, isLive, updatedAt }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
     <div className={sectionHeaderCss}>
@@ -222,6 +225,7 @@ const HeaderSection: React.FC<{
           </span>
         )}
       </span>
+      {actionItem && <AttentionRowActions item={actionItem} isRegistrationPage />}
     </div>
   )
 }
@@ -305,13 +309,12 @@ const DismissalNote: React.FC<{ attention: AdminCreditRegistrationDetails["atten
   )
 }
 
-/** The hand actions on a registration with no problem box to carry them. */
+/** The hand actions on a registration the Needs attention queue does not hold. */
 const ActionsSection: React.FC<{ details: AdminCreditRegistrationDetails }> = ({ details }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
     <SectionCard title={t("label-actions")} titleId={headingId}>
-      <DismissalNote attention={details.attention} />
       <AdminTransitionBlock registration={details.registration} />
     </SectionCard>
   )
@@ -892,57 +895,61 @@ const RegistrationDetailPage: React.FC = () => {
       {(loaded) => {
         const problem = phases.find((phase) => phase.problem)?.problem ?? null
         return (
-          <div className={sectionCardsCss}>
-            <HeaderSection
-              row={loaded.registration}
-              isLive={!loaded.registration.terminal_at}
-              updatedAt={detailsQuery.dataUpdatedAt}
-            />
-            {loaded.registration.superseded && <SupersededCard details={loaded} />}
-            <RegistrationJourney
-              phases={phases}
-              attempts={{
-                currentId: loaded.registration.id,
-                count: loaded.attempts.length,
-                numberOf: context.attemptNumber,
-              }}
-              problemActions={
-                problem && !loaded.registration.superseded ? (
-                  <>
-                    <DismissalNote attention={loaded.attention} />
-                    <ManualLinkingEmailSendLines
-                      sends={loaded.manual_linking_email_sends}
-                      variant="registration"
-                    />
-                    <RegistrationProblemActions
-                      registration={loaded.registration}
-                      isStudentNumberStuck={problem.isStudentNumberStuck}
-                      isDismissed={loaded.attention?.standing === "dismissed"}
-                    />
-                  </>
-                ) : null
-              }
-            />
-            {!problem && !loaded.registration.superseded && <ActionsSection details={loaded} />}
-            <EnrolmentVerdictsSection
-              registration={loaded.registration}
-              verdicts={loaded.verdicts}
-            />
-            {loaded.sisu_setup && (
-              <RegistrationSisuCard details={loaded} setup={loaded.sisu_setup} />
-            )}
-            <FactsSection details={loaded} context={context} />
-            {loaded.moocfi_completion && (
-              <MoocfiCompletionSection completion={loaded.moocfi_completion} />
-            )}
-            <ApiCallSection
-              calls={loaded.suotar_api_calls}
-              events={loaded.events}
-              context={context}
-            />
-            <LinkingSection mails={loaded.linking_emails} />
-            <NotificationSection mails={loaded.notification_emails} />
-          </div>
+          <AttentionRowResultsProvider>
+            <div className={sectionCardsCss}>
+              <HeaderSection
+                row={loaded.registration}
+                actionItem={loaded.registration.superseded ? null : (loaded.attention_item ?? null)}
+                isLive={!loaded.registration.terminal_at}
+                updatedAt={detailsQuery.dataUpdatedAt}
+              />
+              {loaded.registration.superseded && <SupersededCard details={loaded} />}
+              {/* With a problem box, the note sits beside the problem instead. */}
+              {!loaded.registration.superseded && !problem && (
+                <DismissalNote attention={loaded.attention} />
+              )}
+              <RegistrationJourney
+                phases={phases}
+                attempts={{
+                  currentId: loaded.registration.id,
+                  count: loaded.attempts.length,
+                  numberOf: context.attemptNumber,
+                }}
+                problemActions={
+                  problem && !loaded.registration.superseded ? (
+                    <>
+                      <DismissalNote attention={loaded.attention} />
+                      <ManualLinkingEmailSendLines
+                        sends={loaded.manual_linking_email_sends}
+                        variant="registration"
+                      />
+                    </>
+                  ) : null
+                }
+              />
+              {!loaded.registration.superseded && !loaded.attention_item && (
+                <ActionsSection details={loaded} />
+              )}
+              <EnrolmentVerdictsSection
+                registration={loaded.registration}
+                verdicts={loaded.verdicts}
+              />
+              {loaded.sisu_setup && (
+                <RegistrationSisuCard details={loaded} setup={loaded.sisu_setup} />
+              )}
+              <FactsSection details={loaded} context={context} />
+              {loaded.moocfi_completion && (
+                <MoocfiCompletionSection completion={loaded.moocfi_completion} />
+              )}
+              <ApiCallSection
+                calls={loaded.suotar_api_calls}
+                events={loaded.events}
+                context={context}
+              />
+              <LinkingSection mails={loaded.linking_emails} />
+              <NotificationSection mails={loaded.notification_emails} />
+            </div>
+          </AttentionRowResultsProvider>
         )
       }}
     </QueryResult>

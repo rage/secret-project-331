@@ -147,6 +147,9 @@ pub struct MyCreditRegistration {
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     /// The student number we submitted this registration under, so a `registered` row can be
     /// checked against the student's own card; `None` before the row was ready to send.
     pub student_number: Option<String>,
@@ -1093,6 +1096,7 @@ fn to_my_credit_registration(
         next_attempt_at: row.next_attempt_at,
         registered_at: row.registered_at,
         sisu_attainment_id: row.sisu_attainment_id,
+        is_partial_attainment: row.is_partial_attainment,
         student_number: expose_option(&row.student_number).map(str::to_owned),
         grade_id: row.grade_id,
         grade_scale_id: row.grade_scale_id,

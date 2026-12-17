@@ -3,6 +3,8 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
+use headless_lms_models::course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment;
+use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registrations::{
     VerifyFlow, claim_due_for_verify, increment_verify_attempt_counts, schedule_next_attempts,
 };
@@ -25,6 +27,8 @@ pub(super) type Leased = Claimed<VerifyAttempt>;
 pub(super) struct VerifyAttempt {
     count: i32,
     course_unit_poll_at: Option<DateTime<Utc>>,
+    /// See [`get_credit_units_completing_as_partial_attainment`].
+    pub(super) accepts_partial_attainment: bool,
 }
 
 /// The row's facts under the attempt the lease counted, not the count the row was claimed with, so
@@ -73,6 +77,14 @@ pub(super) async fn claim_and_lease(
         } else {
             HashMap::new()
         };
+    let completing_as_partial = get_credit_units_completing_as_partial_attainment(
+        conn,
+        &claimed
+            .iter()
+            .map(|row| row.credit_unit_id)
+            .collect::<Vec<_>>(),
+    )
+    .await?;
     let leased: Vec<Leased> = claimed
         .into_iter()
         .filter_map(|row| {
@@ -86,11 +98,18 @@ pub(super) async fn claim_and_lease(
                 return None;
             };
             let course_unit_poll_at = course_unit_polls.get(&row.id).copied();
+            let accepts_partial_attainment = completing_as_partial
+                .get(&row.credit_unit_id)
+                .is_some_and(|code| {
+                    row.uh_course_code.as_deref().map(course_code_match_key)
+                        == Some(course_code_match_key(code))
+                });
             Some(Claimed {
                 claim: ClaimedRegistration::left_in_place(row),
                 extra: VerifyAttempt {
                     count: attempt,
                     course_unit_poll_at,
+                    accepts_partial_attainment,
                 },
             })
         })

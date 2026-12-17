@@ -614,6 +614,7 @@ export type AdminCreditRegistrationDetails = {
    */
   attempts: Array<AdminCreditRegistrationRow>
   attention?: AdminRegistrationAttention | null
+  attention_item?: CreditRegistrationAttentionItem | null
   attention_thresholds: AdminAttentionThresholds
   /**
    * Every attempt's events, oldest first, so one timeline covers the whole completion.
@@ -779,6 +780,11 @@ export type AdminCreditRegistrationRow = {
   hand_actions: HandActionAvailability
   handled_another_way?: CreditRegistrationVerdict | null
   id: string
+  /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
   is_waiting_for_enrolment: boolean
   last_attempt_at?: string | null
   last_name?: string | null
@@ -907,6 +913,10 @@ export type AdminDismissStudyRegistryConflictPayload = {
  * One course code of a mooc.fi target as the admin form sends it.
  */
 export type AdminExternalCreditTargetCodePayload = {
+  /**
+   * See [`ExternalCreditTargetCode::completes_as_partial_attainment`].
+   */
+  completes_as_partial_attainment?: boolean
   ects_credits: number
   enrolment_link?: string | null
   /**
@@ -1157,6 +1167,7 @@ export type AdminLookIntoEmailKind =
   | "not_enrolled"
   | "wrong_course"
   | "old_account_sisu_address"
+  | "old_account_holder_address"
   | "old_account_confirmed"
   | "old_account_unconfirmed"
 
@@ -1527,6 +1538,14 @@ export type AdminSamePersonCheck = {
 
 export type AdminSamePersonCheckPayload = {
   student_number: AdminStudentNumberChoice
+}
+
+/**
+ * The body of `POST /courses/{course_module_id}/partial-attainment`.
+ */
+export type AdminSetCourseModulePartialAttainmentPayload = {
+  completes_as_partial_attainment: boolean
+  reason: string
 }
 
 /**
@@ -3115,6 +3134,11 @@ export type CourseCreditRegistration = {
    * Canceled by support because the credits are handled another way.
    */
   is_handled_another_way: boolean
+  /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
   last_name?: string | null
   linking_email?: TeacherLinkingEmailStatus | null
   needs_admin_attention: boolean
@@ -4088,6 +4112,7 @@ export type CreditRegistrationAdminAction =
   | "withdraw_enrolment_verdict"
   | "cancel_handled_another_way"
   | "send_old_account_instructions"
+  | "set_course_module_partial_attainment"
 
 export type CreditRegistrationAdminActionRecord = {
   action: CreditRegistrationAdminAction
@@ -4323,6 +4348,10 @@ export type CreditRegistrationAttentionItem = {
    */
   state_changed_at: string
   student_number?: string | null
+  /**
+   * When the row was last sent to Sisu; `None` if it never was.
+   */
+  submitted_at?: string | null
   timeline_step: TimelineStep
   uh_course_code?: string | null
   user_id: string
@@ -4468,6 +4497,11 @@ export type CreditRegistrationCourseStats = {
    * longer shows as broken.
    */
   check: CreditRegistrationCourseConfigCheck
+  /**
+   * A registration ends as an assessment item attainment by design; see
+   * [`course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment`].
+   */
+  completes_as_partial_attainment: boolean
   /**
    * When the `config-validation` phase last stamped its verdict on the row. `None` means never,
    * which the stored verdict beside it cannot express on its own.
@@ -5127,8 +5161,9 @@ export type DatabaseChapter = {
 export type DegreeMethodSelection = {
   degree_method_count: number
   /**
-   * Some degree method can be told apart from every other method by its items, so Sisu can
-   * compose the attainment without the student's plan picking it.
+   * Some degree method can be told apart from every other method a degree student could use by
+   * its items, so Sisu can compose the attainment without the student's plan picking it. Open
+   * university methods never compete: Sisu picks between the two kinds by the study right.
    */
   has_unambiguous_degree_method: boolean
 }
@@ -5498,6 +5533,7 @@ export type EmailTemplateType =
   | "credit_registration_not_enrolled"
   | "credit_registration_wrong_course"
   | "credit_registration_old_account_sisu_address"
+  | "credit_registration_old_account_holder_address"
   | "credit_registration_old_account_confirmed"
   | "credit_registration_old_account_unconfirmed"
 
@@ -6221,6 +6257,11 @@ export type ExternalCreditTargetCode = {
    * The course code `course_code_allowed` is a verdict on.
    */
   checked_course_code?: string | null
+  /**
+   * Sisu is not expected to compose a course unit attainment from this code's registrations, so
+   * verify accepts the assessment item attainment as final.
+   */
+  completes_as_partial_attainment: boolean
   config_check_message?: string | null
   config_checked_at?: string | null
   consecutive_listing_failures: number
@@ -7445,6 +7486,11 @@ export type MyCreditRegistration = {
    */
   is_handled_another_way: boolean
   /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
+  /**
    * A `waiting_for_sisu` row Sisu has received but not finished processing into credits.
    */
   is_processing_in_sisu: boolean
@@ -8409,6 +8455,11 @@ export type PageAdminCreditRegistrationRow = {
     hand_actions: HandActionAvailability
     handled_another_way?: CreditRegistrationVerdict | null
     id: string
+    /**
+     * Registered on an attainment other than a course unit attainment, because the course's Sisu
+     * setup ends there.
+     */
+    is_partial_attainment: boolean
     is_waiting_for_enrolment: boolean
     last_attempt_at?: string | null
     last_name?: string | null
@@ -9599,6 +9650,8 @@ export type SisuCatalogCheck =
   | "unexpected_realisation"
   | "module_credits_outside_assessment_item"
   | "attainment_language_not_allowed"
+  | "assessment_item_used_by_other_course_unit"
+  | "method_needs_other_assessment_items"
 
 export type SisuCatalogCheckOutcome = "checked" | "not_in_sisu" | "could_not_check"
 
@@ -9683,6 +9736,11 @@ export type SisuCheckDefinition = {
  */
 export type SisuCodeSetup = {
   check?: SisuCatalogCode | null
+  /**
+   * Some module or mooc.fi code with this code expects its registrations to end as an
+   * assessment item attainment, which the checks about shared assessment items point to.
+   */
+  completes_as_partial_attainment: boolean
   course_code: string
   /**
    * Open findings, confirmed and informational.
@@ -10905,6 +10963,10 @@ export type UserRole =
  * An account's live verified student number.
  */
 export type UserStudentNumber = {
+  /**
+   * The link itself, as the admin unlink endpoint takes it.
+   */
+  id: string
   student_number: string
   user_id: string
   verified_via: StudentNumberVerificationMethod
@@ -17005,6 +17067,32 @@ export type AdminResumeExternalCreditTargetData = {
 export type AdminResumeExternalCreditTargetResponses = {
   /**
    * Resumed
+   */
+  200: unknown
+}
+
+export type AdminSetCourseModulePartialAttainmentData = {
+  body: AdminSetCourseModulePartialAttainmentPayload
+  path: {
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment"
+}
+
+export type AdminSetCourseModulePartialAttainmentErrors = {
+  /**
+   * No reason given, or the module has no Suotar configuration
+   */
+  400: unknown
+}
+
+export type AdminSetCourseModulePartialAttainmentResponses = {
+  /**
+   * Set
    */
   200: unknown
 }

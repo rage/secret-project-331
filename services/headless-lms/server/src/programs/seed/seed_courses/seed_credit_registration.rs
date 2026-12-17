@@ -21,7 +21,7 @@ use headless_lms_models::library::credit_registration::preconditions::{
 use headless_lms_models::{
     PKeyPolicy,
     course_module_completions::{self, NewCourseModuleCompletionSeed},
-    course_module_suotar_configurations::SuotarPause,
+    course_module_suotar_configurations::{self, SuotarPause},
     course_modules,
     credit_registration_account_linking_emails::{self, LinkingMailSource, NewAccountLinkingEmail},
     credit_registration_admin_actions::{
@@ -69,7 +69,9 @@ use crate::programs::seed::builder::{
 use crate::programs::seed::seed_courses::CommonCourseData;
 use crate::programs::seed::seed_helpers::enroll;
 use crate::programs::seed::seed_helpers::paragraph;
-use headless_lms_models::library::sisu_catalog::fixtures::{FIXTURES, HEALTHY_CODE};
+use headless_lms_models::library::sisu_catalog::fixtures::{
+    FIXTURES, HEALTHY_CODE, SHARED_ITEM_CODE,
+};
 use headless_lms_models::sisu_tracked_realisations::{self, ListedRealisation};
 
 /// The certificate detour's own course. Not in `mock_suotar::fixtures` with the others: this one
@@ -1127,7 +1129,8 @@ async fn seed_frozen_registration(
     Ok(())
 }
 
-/// A sound Sisu code and one whose open university method is manual, each with the realisations
+/// A sound Sisu code, one whose open university method is manual, and one whose assessment item
+/// another course unit also uses, set to end in partial attainments, each with the realisations
 /// enrolment discovery would have recorded, so a `sisu-catalog` tick has something to find.
 async fn seed_sisu_setup_course(
     conn: &mut PgConnection,
@@ -1140,7 +1143,7 @@ async fn seed_sisu_setup_course(
         org,
         base_course_ns: SISU_SETUP_COURSE_ID,
     };
-    let codes = [HEALTHY_CODE, "MOCK101"];
+    let codes = [HEALTHY_CODE, "MOCK101", SHARED_ITEM_CODE];
     let mut course = CourseBuilder::new("Credit registration Sisu setup", SISU_SETUP_COURSE_SLUG)
         .desc("Fixture course whose modules use the mock Sisu catalog's codes.")
         .course_id(SISU_SETUP_COURSE_ID)
@@ -1157,7 +1160,15 @@ async fn seed_sisu_setup_course(
         }
         course = course.module(module);
     }
-    course.seed(conn, app_config, &cx).await?;
+    let (course, _, _) = course.seed(conn, app_config, &cx).await?;
+    for module in course_modules::get_by_course_id(conn, course.id).await? {
+        if module.uh_course_code.as_deref() == Some(SHARED_ITEM_CODE) {
+            course_module_suotar_configurations::set_completes_as_partial_attainment(
+                conn, module.id, true,
+            )
+            .await?;
+        }
+    }
     for course_code in codes {
         let fixture = FIXTURES
             .code(course_code)
@@ -1396,6 +1407,7 @@ async fn seed_moocfi(
         enrolment_link: Some(seeded_enrolment_link(uh_course_code)),
         prerequisite_code_id: None,
         equivalent_course_codes: Vec::new(),
+        completes_as_partial_attainment: false,
     };
     for (id, configuration) in [
         (

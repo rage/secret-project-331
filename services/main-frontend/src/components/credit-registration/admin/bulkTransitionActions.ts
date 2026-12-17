@@ -71,6 +71,10 @@ export const bulkAction = (
   }
 }
 
+/** Whether a run sends the `submission_uncertain` rows too; only a resend can, and only when asked. */
+export const includesUncertain = (choice: BulkActionChoice, includeUncertain: boolean): boolean =>
+  choice === READY_TO_SUBMIT && includeUncertain
+
 /** The part of a queue row a bulk action's warnings depend on. */
 export interface BulkTransitionRow {
   state: CreditRegistrationState

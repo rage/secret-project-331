@@ -37,3 +37,22 @@ export const contrastRatio = (a: string, b: string): number | undefined => {
   }
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
+
+const ROUNDING_NOISE_PER_CHANNEL = 2
+
+/**
+ * Whether two colors `parseRgb` accepts look different, `undefined` when either cannot be parsed.
+ * Unlike `contrastRatio`, a change of hue at the same lightness counts, such as pale yellow on white.
+ */
+export const colorsDiffer = (a: string, b: string): boolean | undefined => {
+  const ra = parseRgb(a)
+  const rb = parseRgb(b)
+  if (!ra || !rb) {
+    return undefined
+  }
+  const [r1, g1, b1] = ra
+  const [r2, g2, b2] = rb
+  return (
+    Math.max(Math.abs(r1 - r2), Math.abs(g1 - g2), Math.abs(b1 - b2)) > ROUNDING_NOISE_PER_CHANNEL
+  )
+}

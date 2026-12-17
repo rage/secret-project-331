@@ -1,11 +1,11 @@
 "use client"
 
 import { css } from "@emotion/css"
-import React from "react"
+import React, { createContext, useContext } from "react"
 
 import { baseTheme } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
-import { contrastRatio } from "@/shared-module/common/utils/color"
+import { colorsDiffer } from "@/shared-module/common/utils/color"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 
 import type { BlockRendererProps } from ".."
@@ -16,18 +16,19 @@ interface AsideBlockProps {
   separatorColor: string
 }
 
-const PAGE_BACKGROUND_COLOR = baseTheme.colors.clear[50]
-const MIN_CONTRAST_AGAINST_PAGE = 1.05
+/** The background an aside is drawn on: the page, or the background of the aside around it. */
+const SurfaceColorContext = createContext<string>(baseTheme.colors.clear[50])
 
-const showsAgainstPage = (color: string | undefined) =>
-  !!color && (contrastRatio(color, PAGE_BACKGROUND_COLOR) ?? 0) >= MIN_CONTRAST_AGAINST_PAGE
+const standsOutFrom = (surfaceColor: string, color: string | undefined) =>
+  !!color && colorsDiffer(color, surfaceColor) === true
 
 const AsideBLock: React.FC<React.PropsWithChildren<BlockRendererProps<AsideBlockProps>>> = (
   props,
 ) => {
+  const surfaceColor = useContext(SurfaceColorContext)
   const { backgroundColor, separatorColor } = props.data.attributes
-  const hasBackground = showsAgainstPage(backgroundColor)
-  const hasSeparator = showsAgainstPage(separatorColor)
+  const hasBackground = standsOutFrom(surfaceColor, backgroundColor)
+  const hasSeparator = standsOutFrom(surfaceColor, separatorColor)
   const isMarked = hasBackground || hasSeparator
 
   return (
@@ -63,7 +64,9 @@ const AsideBLock: React.FC<React.PropsWithChildren<BlockRendererProps<AsideBlock
         }
       `}
     >
-      <InnerBlocks parentBlockProps={props} dontAllowInnerBlocksToBeWiderThanParentBlock />
+      <SurfaceColorContext.Provider value={hasBackground ? backgroundColor : surfaceColor}>
+        <InnerBlocks parentBlockProps={props} dontAllowInnerBlocksToBeWiderThanParentBlock />
+      </SurfaceColorContext.Provider>
     </div>
   )
 }

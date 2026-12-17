@@ -1,4 +1,4 @@
-import { contrastRatio, parseRgb, relativeLuminance } from "../color"
+import { colorsDiffer, contrastRatio, parseRgb, relativeLuminance } from "../color"
 
 describe("color", () => {
   test("parses hex and rgb() colours", () => {
@@ -17,5 +17,12 @@ describe("color", () => {
     expect(contrastRatio("#000", "#fff")).toBeCloseTo(21)
     expect(contrastRatio("#fff", "#1f6964")).toBeCloseTo(6.44, 2)
     expect(contrastRatio("#fff", "nope")).toBeUndefined()
+  })
+
+  test("tells colors apart by hue as well as lightness", () => {
+    expect(colorsDiffer("#feffca", "#ffffff")).toBe(true)
+    expect(colorsDiffer("#FFFFFF", "#fff")).toBe(false)
+    expect(colorsDiffer("#fefefe", "#ffffff")).toBe(false)
+    expect(colorsDiffer("#fff", "nope")).toBeUndefined()
   })
 })

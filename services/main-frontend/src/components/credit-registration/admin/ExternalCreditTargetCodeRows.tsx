@@ -6,7 +6,7 @@ import { useFieldArray, useFormContext } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import type { ExternalGrading } from "@/generated/api/types.generated"
-import { Button, Chip, NumberField, Select, TextField } from "@/shared-module/components"
+import { Button, Checkbox, Chip, NumberField, Select, TextField } from "@/shared-module/components"
 
 import { BUTTON_SECONDARY, BUTTON_TERTIARY, CREDIT_REGISTRATION_NS } from "../constants"
 import { noteCss, subheadingCss } from "../styles"
@@ -250,6 +250,12 @@ const ExternalCreditTargetCodeRows: React.FC = () => {
                 </div>
               </div>
             </div>
+            <Checkbox
+              name={`codes.${index}.completes_as_partial_attainment`}
+              control={control}
+              label={t("credit-registration-admin-code-partial-attainment")}
+              description={t("credit-registration-admin-code-partial-attainment-description")}
+            />
           </div>
         )
       })}

@@ -9,7 +9,9 @@ use headless_lms_models::chatbot_configurations::ToolCategory;
 use headless_lms_models::{
     certificate_configurations, course_module_completion_registered_to_study_registries,
     course_module_completions::{self, CourseModuleCompletion},
-    course_modules, exercise_reset_logs,
+    course_modules,
+    exercise_numbers::{self, CourseExerciseNumbers},
+    exercise_reset_logs,
     exercise_slide_submissions::{self, UserCourseSubmissionTime},
     exercises::{self, Exercise},
     generated_certificates,
@@ -327,7 +329,7 @@ impl ChatbotTool for UserCourseStateTool {
                 UserCourseStateFacet::Submissions | UserCourseStateFacet::Reviews
             )
         }) {
-            Some(exercises::get_exercises_by_course_id(conn, arguments.course_id).await?)
+            Some(ExerciseIndex::load(conn, arguments.course_id).await?)
         } else {
             None
         };
@@ -374,7 +376,7 @@ impl ChatbotTool for UserCourseStateTool {
                     )
                 }
                 UserCourseStateFacet::Submissions => {
-                    let course_exercises = course_exercises.as_ref().ok_or_else(|| {
+                    let exercise_index = course_exercises.as_ref().ok_or_else(|| {
                         chatbot_err!(
                             ToolUseError,
                             "expected course_exercises to have been prefetched".to_string()
@@ -386,13 +388,13 @@ impl ChatbotTool for UserCourseStateTool {
                             arguments.user_id,
                             arguments.course_id,
                             arguments.exercise_id,
-                            course_exercises,
+                            exercise_index,
                         )
                         .await?,
                     )
                 }
                 UserCourseStateFacet::Reviews => {
-                    let course_exercises = course_exercises.as_ref().ok_or_else(|| {
+                    let exercise_index = course_exercises.as_ref().ok_or_else(|| {
                         chatbot_err!(
                             ToolUseError,
                             "expected course_exercises to have been prefetched".to_string()
@@ -404,7 +406,7 @@ impl ChatbotTool for UserCourseStateTool {
                             arguments.user_id,
                             arguments.course_id,
                             arguments.exercise_id,
-                            course_exercises,
+                            exercise_index,
                         )
                         .await?,
                     )
@@ -549,7 +551,8 @@ impl ChatbotTool for UserCourseStateTool {
                 "submissions are timestamps only, with no score or answer content. An absent row can mean nothing \
                 was submitted, or that a reset soft-deleted the submissions it would have come from - cross-check \
                 the resets facet before telling anyone an answer never saved. exercise_name absent means the exercise \
-                has since been deleted from the course. exercise_attempts is present only when exercise_id was \
+                has since been deleted from the course. exercise_number is the number the course material shows \
+                (such as 3.2), absent when the course doesn't number exercises. exercise_attempts is present only when exercise_id was \
                 passed; its absence means \"not requested\", never \"no attempts\". Each row's exercise_id links to \
                 {base_url}/manage/exercises/<exercise_id>/submissions, the exercise-wide submission view.",
             ));
@@ -715,9 +718,26 @@ async fn progress_facet(
     Ok(user_exercise_states::get_user_course_progress(conn, course_id, user_id, false).await?)
 }
 
-/// Maps exercise id to name, for annotating rows that only carry an exercise id.
-fn exercise_name_index(exercises: &[Exercise]) -> HashMap<Uuid, &str> {
-    exercises.iter().map(|e| (e.id, e.name.as_str())).collect()
+/// A course's exercises and their numbers, for annotating rows that only carry an exercise id.
+struct ExerciseIndex {
+    exercises: Vec<Exercise>,
+    numbers: CourseExerciseNumbers,
+}
+
+impl ExerciseIndex {
+    async fn load(conn: &mut PgConnection, course_id: Uuid) -> ChatbotResult<Self> {
+        Ok(Self {
+            exercises: exercises::get_exercises_by_course_id(conn, course_id).await?,
+            numbers: exercise_numbers::get_course_exercise_numbers(conn, course_id).await?,
+        })
+    }
+
+    fn names(&self) -> HashMap<Uuid, &str> {
+        self.exercises
+            .iter()
+            .map(|e| (e.id, e.name.as_str()))
+            .collect()
+    }
 }
 
 #[derive(Serialize)]
@@ -802,6 +822,8 @@ const MAX_SUBMISSION_TIMESTAMPS: usize = 300;
 struct ExerciseSubmissionSummary {
     exercise_id: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
+    exercise_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     exercise_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     course_module_id: Option<Uuid>,
@@ -815,6 +837,8 @@ struct SubmissionRow {
     created_at: DateTime<Utc>,
     exercise_id: Uuid,
     #[serde(skip_serializing_if = "Option::is_none")]
+    exercise_number: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     exercise_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     course_module_id: Option<Uuid>,
@@ -825,6 +849,7 @@ struct SubmissionRow {
 fn summarize_submissions_per_exercise(
     times: &[UserCourseSubmissionTime],
     exercise_names: &HashMap<Uuid, &str>,
+    numbers: &CourseExerciseNumbers,
 ) -> Vec<ExerciseSubmissionSummary> {
     let mut per_exercise: IndexMap<Uuid, ExerciseSubmissionSummary> = IndexMap::new();
     for time in times {
@@ -838,6 +863,7 @@ fn summarize_submissions_per_exercise(
             indexmap::map::Entry::Vacant(entry) => {
                 entry.insert(ExerciseSubmissionSummary {
                     exercise_id: time.exercise_id,
+                    exercise_number: numbers.label(time.exercise_id),
                     exercise_name: exercise_names
                         .get(&time.exercise_id)
                         .map(|name| name.to_string()),
@@ -866,12 +892,12 @@ async fn submissions_facet(
     user_id: Uuid,
     course_id: Uuid,
     exercise_id: Option<Uuid>,
-    course_exercises: &[Exercise],
+    exercise_index: &ExerciseIndex,
 ) -> ChatbotResult<SubmissionsFacet> {
     let times =
         exercise_slide_submissions::get_user_course_submission_times(conn, user_id, course_id)
             .await?;
-    let exercise_names = exercise_name_index(course_exercises);
+    let exercise_names = exercise_index.names();
 
     let submissions = match exercise_id {
         Some(exercise_id) => SubmissionsView::Timestamps(CappedList::new(
@@ -881,6 +907,7 @@ async fn submissions_facet(
                 .map(|t| SubmissionRow {
                     created_at: t.created_at,
                     exercise_id: t.exercise_id,
+                    exercise_number: exercise_index.numbers.label(t.exercise_id),
                     exercise_name: exercise_names.get(&t.exercise_id).map(|s| s.to_string()),
                     course_module_id: t.course_module_id,
                 })
@@ -888,7 +915,7 @@ async fn submissions_facet(
             MAX_SUBMISSION_TIMESTAMPS,
         )),
         None => SubmissionsView::PerExercise(CappedList::new(
-            summarize_submissions_per_exercise(&times, &exercise_names),
+            summarize_submissions_per_exercise(&times, &exercise_names, &exercise_index.numbers),
             MAX_SUBMISSION_SUMMARIES,
         )),
     };
@@ -896,7 +923,10 @@ async fn submissions_facet(
     let mut exercise_attempts = None;
 
     if let Some(exercise_id) = exercise_id
-        && let Some(exercise) = course_exercises.iter().find(|e| e.id == exercise_id)
+        && let Some(exercise) = exercise_index
+            .exercises
+            .iter()
+            .find(|e| e.id == exercise_id)
     {
         let counts_per_slide =
             exercise_slide_submissions::get_exercise_slide_submission_counts_for_exercise_user(
@@ -943,6 +973,8 @@ const MAX_REVIEW_ROWS: usize = 300;
 #[derive(Serialize)]
 struct InReviewStageRow {
     exercise_id: Uuid,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exercise_number: Option<String>,
     exercise_name: String,
     reviewing_stage: ReviewingStage,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -953,6 +985,8 @@ struct InReviewStageRow {
 struct TeacherGradingDecisionRow {
     #[serde(skip_serializing_if = "Option::is_none")]
     exercise_id: Option<Uuid>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    exercise_number: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     exercise_name: Option<String>,
     teacher_decision: TeacherDecisionType,
@@ -977,7 +1011,7 @@ async fn reviews_facet(
     user_id: Uuid,
     course_id: Uuid,
     exercise_id: Option<Uuid>,
-    course_exercises: &[Exercise],
+    exercise_index: &ExerciseIndex,
 ) -> ChatbotResult<ReviewsFacet> {
     let states = user_exercise_states::get_states_in_reviewing_stages_for_user_and_course(
         conn,
@@ -996,6 +1030,7 @@ async fn reviews_facet(
             .iter()
             .map(|s| InReviewStageRow {
                 exercise_id: s.exercise_id,
+                exercise_number: exercise_index.numbers.label(s.exercise_id),
                 exercise_name: s.exercise_name.clone(),
                 reviewing_stage: s.reviewing_stage,
                 score_given: s.score_given,
@@ -1019,7 +1054,7 @@ async fn reviews_facet(
         .into_iter()
         .map(|s| (s.id, s.exercise_id))
         .collect();
-    let exercise_names = exercise_name_index(course_exercises);
+    let exercise_names = exercise_index.names();
     let teacher_grading_decisions = CappedList::new(
         decisions
             .iter()
@@ -1029,6 +1064,7 @@ async fn reviews_facet(
                     .copied();
                 TeacherGradingDecisionRow {
                     exercise_id,
+                    exercise_number: exercise_id.and_then(|id| exercise_index.numbers.label(id)),
                     exercise_name: exercise_id
                         .and_then(|id| exercise_names.get(&id))
                         .map(|s| s.to_string()),
@@ -1286,6 +1322,7 @@ async fn credit_registration_facet(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use headless_lms_models::{courses::ExerciseNumbering, exercise_numbers::ExerciseNumber};
 
     fn submission_time(exercise: Uuid, minutes: i64) -> UserCourseSubmissionTime {
         UserCourseSubmissionTime {
@@ -1312,9 +1349,19 @@ mod tests {
                 submission_time(first, 5),
             ],
             &names,
+            &CourseExerciseNumbers {
+                exercise_numbering: ExerciseNumbering::PerChapter,
+                numbers: vec![ExerciseNumber {
+                    exercise_id: first,
+                    chapter_number: 2,
+                    number: 4,
+                }],
+            },
         );
 
         assert_eq!(summaries.len(), 2);
+        assert_eq!(summaries[0].exercise_number.as_deref(), Some("2.4"));
+        assert_eq!(summaries[1].exercise_number, None);
         assert_eq!(summaries[0].exercise_id, first);
         assert_eq!(summaries[0].exercise_name.as_deref(), Some("Muuttujat"));
         assert_eq!(summaries[0].submission_count, 3);

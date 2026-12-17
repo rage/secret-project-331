@@ -277,7 +277,7 @@ const ChatbotConfigurationForm: React.FC<Props> = ({ oldChatbotConf, chatbotQuer
     await configureChatbotMutation.mutateAsync({
       body: {
         course_id: oldChatbotConf.course_id ?? null, // keep the old course id
-        chatbot_name: data.chatbot_name,
+        chatbot_name: data.chatbot_name.trim(),
         model_id: data.model_id,
         enabled_to_students: data.enabled_to_students,
         prompt: data.prompt,
@@ -352,7 +352,10 @@ const ChatbotConfigurationForm: React.FC<Props> = ({ oldChatbotConf, chatbotQuer
                 isRequired
                 label={t("label-name")}
                 name={"chatbot_name"}
-                rules={{ required: t("required-field") }}
+                rules={{
+                  required: t("required-field"),
+                  validate: (name) => name.trim() !== "" || t("required-field"),
+                }}
               />
               <TextArea
                 control={control}

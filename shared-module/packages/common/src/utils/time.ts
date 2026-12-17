@@ -126,6 +126,15 @@ export const humanReadableDate = (
   })
 }
 
+const SYSTEM_TEST_TIMESTAMP = "2026-01-01T10:00:00Z"
+
+/**
+ * `at`, or a fixed timestamp while a system test takes a screenshot, so seeded times never shift
+ * pixels. Pass `useShouldHideStuffFromSystemTestScreenshots()` as `shouldHide`.
+ */
+export const maskedTimestamp = (at: string, shouldHide: boolean): string =>
+  shouldHide ? SYSTEM_TEST_TIMESTAMP : at
+
 /**
  * Helper get time zone offset string in the format "UTC+3", "UTC-5:30", etc.
  * Minutes are only included if they are non-zero.

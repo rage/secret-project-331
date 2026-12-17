@@ -276,15 +276,19 @@ export const courseStageOf = (
 /**
  * The page for a completion that earns several courses, or `null` while every course still waits
  * on the student's steps. Once any course has moved on, one page shows every course, and a course
- * whose enrolment has not been seen asks for it there.
+ * whose enrollment has not been seen asks for it there.
+ *
+ * `hasStandingVerdict`: our team found a course's enrollment missing, so the student is sent back
+ * to the enroll step, whose press then counts for every course.
  */
 export const coursesStatusPageOf = (
   stages: readonly CourseStage[],
+  hasStandingVerdict = false,
 ): "waiting" | "courses" | null => {
   if (stages.some((stage) => !isEnrollingStage(stage))) {
     return "courses"
   }
-  return stages.includes("awaiting-enrolment") ? "waiting" : null
+  return stages.includes("awaiting-enrolment") && !hasStandingVerdict ? "waiting" : null
 }
 
 /** Whether the course's enrolment is still to be seen. */

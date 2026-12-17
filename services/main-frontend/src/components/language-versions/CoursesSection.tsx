@@ -24,6 +24,14 @@ import {
 } from "./shared"
 import SplitCourseDialog from "./SplitCourseDialog"
 
+const COLUMN_ID = {
+  LANGUAGE: "language",
+  COURSE: "course",
+  CONTENT: "content",
+  STUDENTS: "students",
+  ACTIONS: "actions",
+} as const
+
 interface Props {
   courseId: string
   mode: LanguageVersionToolMode
@@ -82,51 +90,58 @@ const CoursesSection: React.FC<Props> = ({
         responsive={RESPONSIVE_STACK}
         columns={[
           {
+            id: COLUMN_ID.LANGUAGE,
             header: t("language-versions-column-language"),
-            cell: (course) => <LanguageChip code={course.language_code} />,
-            nowrap: true,
+            cell: ({ row }) => <LanguageChip code={row.original.language_code} />,
+            meta: { nowrap: true },
           },
           {
+            id: COLUMN_ID.COURSE,
             header: t("language-versions-column-course"),
-            grow: true,
-            cell: (course) => (
+            cell: ({ row }) => (
               <>
-                <Link href={manageCourseByIdRoute(course.id)}>{course.name}</Link>
-                {course.id === courseId && (
+                <Link href={manageCourseByIdRoute(row.original.id)}>{row.original.name}</Link>
+                {row.original.id === courseId && (
                   <span className={mutedCss}> {t("language-versions-this-course")}</span>
                 )}
               </>
             ),
+            meta: { grow: true },
           },
           {
+            id: COLUMN_ID.CONTENT,
             header: t("language-versions-column-content"),
-            cell: (course) => courseContentText(t, course),
-            nowrap: true,
+            cell: ({ row }) => courseContentText(t, row.original),
+            meta: { nowrap: true },
           },
           {
+            id: COLUMN_ID.STUDENTS,
             header: t("language-versions-column-students"),
-            cell: (course) => (
-              <span className={hasStudents(course) ? undefined : mutedCss}>
-                {studentCountText(t, course)}
+            cell: ({ row }) => (
+              <span className={hasStudents(row.original) ? undefined : mutedCss}>
+                {studentCountText(t, row.original)}
               </span>
             ),
-            nowrap: true,
+            meta: { nowrap: true },
           },
           {
-            header: <span className={mutedCss}>{t("language-versions-column-actions")}</span>,
-            align: ALIGN_END,
-            cell: (course) =>
-              course.id === courseId ? null : (
+            id: COLUMN_ID.ACTIONS,
+            header: () => <span className={mutedCss}>{t("language-versions-column-actions")}</span>,
+            cell: ({ row }) =>
+              row.original.id === courseId ? null : (
                 <Button
                   variant="secondary"
                   size="small"
-                  aria-label={t("language-versions-remove-course-aria", { name: course.name })}
+                  aria-label={t("language-versions-remove-course-aria", {
+                    name: row.original.name,
+                  })}
                   disabledReason={readOnlyReason}
-                  onPress={() => setSplitCourseId(course.id)}
+                  onPress={() => setSplitCourseId(row.original.id)}
                 >
                   {t("language-versions-remove")}
                 </Button>
               ),
+            meta: { align: ALIGN_END },
           },
         ]}
       />

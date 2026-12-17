@@ -1,21 +1,20 @@
 use std::env;
 
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::open_university_config::{
     OPEN_UNIVERSITY_COURSE_URL, OPEN_UNIVERSITY_TOKEN, OpenUniversityConfig,
 };
 use crate::setup_tracing;
 use anyhow::Context;
 use chrono::{NaiveDateTime, Utc};
-use dotenvy::dotenv;
 use headless_lms_models as models;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 
 const OPEN_UNIVERSITY_REGISTRATION_BASE_URL: &str =
     "https://www.avoin.helsinki.fi/palvelut/esittely.aspx?s=";
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     let config = OpenUniversityConfig::try_from_env();
     // TODO: Audit that the environment access only happens in single-threaded code.
     if config.rust_log.is_none() {
@@ -25,7 +24,9 @@ pub async fn main() -> anyhow::Result<()> {
     match (config.course_url, config.token) {
         (Some(url), Some(token)) => {
             tracing::info!("Fetching and updating Open University completion links.");
-            let db_pool = PgPool::connect(&config.database_url).await?;
+            let db_pool = DatabasePoolConfig::WORKER
+                .connect(&config.database_url)
+                .await?;
             let mut conn = db_pool.acquire().await?;
             let res = fetch_and_update_completion_links(&mut conn, &url, &token).await;
             match res {

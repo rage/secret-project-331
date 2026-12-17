@@ -29,12 +29,12 @@ import {
   selectFilterField,
   useFilteredAdminQuery,
 } from "@/components/credit-registration/admin/useFilteredAdminQuery"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ADMIN_PAGE_SIZE_OPTIONS,
   BADGE_COMPACT,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   ID_PREFIX_LENGTH,
   LINK_QUIET,
   QUIET_REFRESH,
@@ -47,11 +47,8 @@ import {
   breakAnywhereCss,
   controlCss,
   controlsCss,
-  headingCss,
   noteCss,
   rowCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
   sectionCss,
   stackedCellCss,
   stateChangeToCss,
@@ -76,6 +73,7 @@ import {
   Link,
   Pagination,
   QueryResult,
+  SectionCard,
   Select,
   Table,
   TextField,
@@ -397,10 +395,7 @@ const AuditPage: React.FC = () => {
   }
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-audit")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-heading-audit")}>
       <form
         className={filterRowsCss}
         onSubmit={handleSubmit((fields) =>
@@ -558,7 +553,6 @@ const AuditPage: React.FC = () => {
               </div>
               <Table
                 caption={t("credit-registration-heading-audit")}
-                density={DENSITY_COMPACT}
                 responsive={TABLE_STACK}
                 rowKey={(row) => row.id}
                 rows={page.data}
@@ -582,20 +576,22 @@ const AuditPage: React.FC = () => {
                 }
                 columns={[
                   {
+                    id: COLUMN_ID.time,
                     header: t("label-time"),
-                    minWidth: "7rem",
-                    nowrap: true,
-                    cell: (row) => <ZonedTimestamp at={row.created_at} />,
+                    meta: { minWidth: "7rem", nowrap: true },
+                    cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.created_at} />,
                   },
                   {
+                    id: COLUMN_ID.actor,
                     header: t("label-actor"),
-                    minWidth: "11rem",
-                    cell: (row) => <ActorCell row={row} />,
+                    meta: { minWidth: "11rem" },
+                    cell: ({ row: { original: row } }) => <ActorCell row={row} />,
                   },
                   {
+                    id: COLUMN_ID.action,
                     header: t("credit-registration-admin-column-action"),
-                    minWidth: "12rem",
-                    cell: (row) => (
+                    meta: { minWidth: "12rem" },
+                    cell: ({ row: { original: row } }) => (
                       <span className={stackedCellCss}>
                         <span>{actionSentence(t, row.action, row.affected_row_count)}</span>
                         {isBeyondActorsRole(row) && (
@@ -611,11 +607,10 @@ const AuditPage: React.FC = () => {
                   {
                     // The widest column and the point of the log: it must never be the one that
                     // runs off the edge, so it takes twice the slack of the one beside it.
+                    id: COLUMN_ID.reason,
                     header: t("label-reason"),
-                    grow: 2,
-                    minWidth: "16rem",
-                    nowrap: false,
-                    cell: (row) =>
+                    meta: { grow: 2, minWidth: "16rem", nowrap: false },
+                    cell: ({ row: { original: row } }) =>
                       row.reason ? (
                         <span className={breakAnywhereCss}>{row.reason}</span>
                       ) : (
@@ -623,10 +618,10 @@ const AuditPage: React.FC = () => {
                       ),
                   },
                   {
+                    id: COLUMN_ID.on,
                     header: t("credit-registration-admin-column-on"),
-                    grow: 1,
-                    minWidth: "18rem",
-                    cell: (row) => <OnCell row={row} />,
+                    meta: { grow: 1, minWidth: "18rem" },
+                    cell: ({ row: { original: row } }) => <OnCell row={row} />,
                   },
                 ]}
               />
@@ -643,7 +638,7 @@ const AuditPage: React.FC = () => {
           )
         }}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 

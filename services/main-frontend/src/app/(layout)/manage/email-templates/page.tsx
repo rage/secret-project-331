@@ -19,6 +19,15 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { ErrorNotice, Link, LoadingRegion, Table } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  TEMPLATE_TYPE: "templateType",
+  SUBJECT: "subject",
+  LANGUAGE: "language",
+  COURSE: "course",
+  LAST_UPDATED: "lastUpdated",
+  ACTIONS: "actions",
+} as const
+
 interface GroupedTemplates {
   templateType: EmailTemplateType
   global: EmailTemplate[]
@@ -144,8 +153,22 @@ const EmailTemplatesList: React.FC = () => {
           return t("email-template-type-credit-registration-action-needed")
         case "credit_registration_registered":
           return t("email-template-type-credit-registration-registered")
+        case "teacher_newsletter":
+          return t("email-template-type-teacher-newsletter")
         case "course_designer_weekly_digest":
           return t("email-template-type-course-designer-weekly-digest")
+        case "credit_registration_not_enrolled":
+          return t("email-template-type-credit-registration-not-enrolled")
+        case "credit_registration_wrong_course":
+          return t("email-template-type-credit-registration-wrong-course")
+        case "credit_registration_old_account_sisu_address":
+          return t("email-template-type-credit-registration-old-account-sisu-address")
+        case "credit_registration_old_account_holder_address":
+          return t("email-template-type-credit-registration-old-account-holder-address")
+        case "credit_registration_old_account_confirmed":
+          return t("email-template-type-credit-registration-old-account-confirmed")
+        case "credit_registration_old_account_unconfirmed":
+          return t("email-template-type-credit-registration-old-account-unconfirmed")
       }
     },
     [t],
@@ -229,31 +252,41 @@ const EmailTemplatesList: React.FC = () => {
           caption={t("email-templates-title")}
           rows={allTemplates}
           rowKey={({ template }) => template.id}
-          rowHover
           columns={[
             {
+              id: COLUMN_ID.TEMPLATE_TYPE,
               header: t("label-template-type"),
-              cell: ({ templateTypeLabel }) => templateTypeLabel,
+              cell: ({ row }) => row.original.templateTypeLabel,
             },
             {
+              id: COLUMN_ID.SUBJECT,
               header: t("label-email-subject"),
-              cell: ({ template }) => template.subject || t("email-template-no-subject"),
+              cell: ({ row }) => row.original.template.subject || t("email-template-no-subject"),
             },
             {
+              id: COLUMN_ID.LANGUAGE,
               header: t("label-language"),
-              cell: ({ template }) => template.language || t("email-template-language-default"),
+              cell: ({ row }) =>
+                row.original.template.language || t("email-template-language-default"),
             },
             {
+              id: COLUMN_ID.COURSE,
               header: t("label-course") as string,
-              cell: ({ courseName }) => courseName || t("email-templates-global"),
+              cell: ({ row }) => row.original.courseName || t("email-templates-global"),
             },
             {
+              id: COLUMN_ID.LAST_UPDATED,
               header: t("email-template-last-updated"),
-              cell: ({ template }) => dateToString(template.updated_at),
+              cell: ({ row }) => dateToString(row.original.template.updated_at),
             },
             {
-              header: <VisuallyHidden>{t("label-actions")}</VisuallyHidden>,
-              cell: ({ template }) => (
+              id: COLUMN_ID.ACTIONS,
+              header: () => <VisuallyHidden>{t("label-actions")}</VisuallyHidden>,
+              cell: ({
+                row: {
+                  original: { template },
+                },
+              }) => (
                 <Link
                   href={`/cms/email-templates/${template.id}/edit`}
                   isCrossService

@@ -1364,6 +1364,7 @@ mod tests {
             exercise_service_slug: "tmc".to_string(),
             exercise_slide_id: Uuid::new_v4(),
             exercise_iframe_url: None,
+            prepares_answers: false,
             pseudonumous_user_id: Some(Uuid::new_v4()),
             assignment: serde_json::json!([]),
             public_spec: Some(serde_json::json!({ "public": true })),

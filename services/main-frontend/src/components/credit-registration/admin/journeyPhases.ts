@@ -1,3 +1,4 @@
+import { createElement, Fragment } from "react"
 import type React from "react"
 
 import type {
@@ -57,8 +58,6 @@ export interface JourneyProblem {
   since: string
   /** What is wrong, as facts. */
   summary: React.ReactNode
-  /** Stuck on a student number that never got linked, which has its own actions. */
-  isStudentNumberStuck: boolean
 }
 
 /** One of the timeline's numbered steps, as admins see it, with its substeps. */
@@ -296,12 +295,14 @@ const LINKED_VIA_KEYS = {
  * The whole completion's story as phases, whichever attempt's page is open: the newest attempt
  * decides where it stands, and every attempt's events are in it.
  *
- * `entries` is `buildTimeline` over `details.events`.
+ * `entries` is `buildTimeline` over `details.events`. `confirmationNote` goes under the current
+ * Confirmation substep's detail.
  */
 export const buildJourney = (
   t: CreditRegistrationTFunction,
   details: AdminCreditRegistrationDetails,
   entries: TimelineEntry[],
+  confirmationNote: React.ReactNode = null,
 ): JourneyPhase[] => {
   const newest = details.attempts[0] ?? details.registration
   const newestEvents = details.events.filter((event) => event.credit_registration_id === newest.id)
@@ -529,8 +530,19 @@ export const buildJourney = (
       }
       case "registering":
         return phaseSubsteps(registeringSlots, position, currentIn(phase))
-      case "confirmation":
-        return phaseSubsteps(confirmationSlots, position, currentIn(phase))
+      case "confirmation": {
+        const current = currentIn(phase)
+        return phaseSubsteps(
+          confirmationSlots,
+          position,
+          current && confirmationNote
+            ? {
+                ...current,
+                detail: createElement(Fragment, null, current.detail, confirmationNote),
+              }
+            : current,
+        )
+      }
     }
   }
 
@@ -545,7 +557,6 @@ export const buildJourney = (
       waitsOn: status.waitsOn,
       since: stoppedAt ?? newest.phase_started_at,
       summary: status.next,
-      isStudentNumberStuck,
     }
   }
 

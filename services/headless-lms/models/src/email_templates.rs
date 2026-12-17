@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::library::credit_registration::account_linking::link_student_number_url;
+use crate::library::credit_registration::hand_check_emails::student_number_settings_url;
 use crate::prelude::*;
 use utoipa::ToSchema;
 
@@ -16,8 +17,23 @@ pub enum EmailTemplateType {
     VerifyEmailAddress,
     CreditRegistrationActionNeeded,
     CreditRegistrationRegistered,
+    TeacherNewsletter,
     VerifyNetwork,
     CourseDesignerWeeklyDigest,
+    /// An admin checked Sisu by hand and found no enrollment behind the student's press.
+    CreditRegistrationNotEnrolled,
+    /// An admin checked Sisu by hand and found the student enrolled on another course.
+    CreditRegistrationWrongCourse,
+    /// To the Sisu address of a student whose number is linked to an older account.
+    CreditRegistrationOldAccountSisuAddress,
+    /// To the older account's own address when it is not the Sisu address: the new linking email
+    /// goes to the Sisu address instead.
+    CreditRegistrationOldAccountHolderAddress,
+    /// To the waiting account when the two accounts are confirmed to be one person.
+    CreditRegistrationOldAccountConfirmed,
+    /// To the waiting account when only an admin judged the two accounts to be one person: names no
+    /// course and masks the old address.
+    CreditRegistrationOldAccountUnconfirmed,
 }
 
 impl EmailTemplateType {
@@ -30,6 +46,12 @@ impl EmailTemplateType {
                 | Self::CreditRegistrationActionNeeded
                 | Self::CreditRegistrationRegistered
                 | Self::CourseDesignerWeeklyDigest
+                | Self::CreditRegistrationNotEnrolled
+                | Self::CreditRegistrationWrongCourse
+                | Self::CreditRegistrationOldAccountSisuAddress
+                | Self::CreditRegistrationOldAccountHolderAddress
+                | Self::CreditRegistrationOldAccountConfirmed
+                | Self::CreditRegistrationOldAccountUnconfirmed
         )
     }
 
@@ -40,6 +62,7 @@ impl EmailTemplateType {
         let sample_id = Uuid::nil();
         let values: Vec<(&str, String)> = match self {
             Self::Generic => vec![],
+            Self::TeacherNewsletter => vec![],
             Self::ResetPasswordEmail => vec![(
                 "RESET_LINK",
                 format!("{base_url}/reset-user-password/{sample_id}"),
@@ -69,6 +92,29 @@ impl EmailTemplateType {
                     "STATUS_LINK",
                     format!("{base_url}/completion-registration/{sample_id}"),
                 ),
+            ],
+            Self::CreditRegistrationNotEnrolled | Self::CreditRegistrationWrongCourse => vec![
+                ("COURSE_NAME", "Introduction to Programming".to_string()),
+                ("COURSE_CODE", "TKT10002".to_string()),
+                ("DATE", "December 15, 2026".to_string()),
+                ("WRONG_COURSE", "TKT10003 Advanced Course in Programming".to_string()),
+                (
+                    "TEAM_MESSAGE",
+                    "Choose the open university implementation.".to_string(),
+                ),
+                (
+                    "STATUS_LINK",
+                    format!("{base_url}/completion-registration/{sample_id}"),
+                ),
+            ],
+            Self::CreditRegistrationOldAccountSisuAddress
+            | Self::CreditRegistrationOldAccountHolderAddress
+            | Self::CreditRegistrationOldAccountConfirmed
+            | Self::CreditRegistrationOldAccountUnconfirmed => vec![
+                ("COURSE_NAME", "Introduction to Programming".to_string()),
+                ("OLD_ADDRESS", "m*****n@example.com".to_string()),
+                ("NEW_ADDRESS", "m*****n@example.com".to_string()),
+                ("SETTINGS_LINK", student_number_settings_url(base_url)),
             ],
             Self::CourseDesignerWeeklyDigest => vec![
                 ("PLAN_NAME", "Introduction to Programming".to_string()),
@@ -395,4 +441,26 @@ WHERE email_template_id = $1
     .execute(conn)
     .await?;
     Ok(deleted)
+}
+
+/// The language a course's emails are written in: `fi-FI` and `fi_FI` both mean `fi`. The course's,
+/// not the recipient's, who may have no account here and records no UI language.
+pub fn template_language(course_language_code: &str) -> String {
+    course_language_code
+        .split(['-', '_'])
+        .next()
+        .unwrap_or(course_language_code)
+        .to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_locale_narrows_to_the_language_the_templates_are_stored_under() {
+        assert_eq!(template_language("fi-FI"), "fi");
+        assert_eq!(template_language("en_US"), "en");
+        assert_eq!(template_language("en"), "en");
+    }
 }

@@ -11,11 +11,21 @@ import {
   getCoursePagesOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import type { DatabaseChapter, Exercise, Page } from "@/generated/api/types.generated"
+import { numberedExerciseName, useExerciseNumbers } from "@/hooks/useExerciseNumbers"
 import { useExercises } from "@/hooks/useExercises"
 import { baseTheme, fontWeights, secondaryFont, typography } from "@/shared-module/common/styles"
+import { compareExercisesOnPage } from "@/shared-module/common/utils/exerciseNumbers"
 import { Button, Checkbox, QueryResults, Table } from "@/shared-module/components"
 
 import type { ResetFormFields } from "./ResetExercises"
+
+const COLUMN_ID = {
+  SELECT: "select",
+  EXERCISE: "exercise",
+  PAGE: "page",
+  PEER_REVIEW: "peerReview",
+  SELF_REVIEW: "selfReview",
+} as const
 
 interface Props {
   courseId: string
@@ -33,6 +43,7 @@ const ExerciseList: React.FC<Props> = ({
   const { t } = useTranslation()
 
   const exercisesQuery = useExercises(courseId)
+  const exerciseNumber = useExerciseNumbers(courseId)
 
   const chaptersQuery = useQuery({
     ...getCourseChaptersOptions({
@@ -187,14 +198,19 @@ const ExerciseList: React.FC<Props> = ({
                         })
                         .flatMap(([pageId, exercisesForPage]) =>
                           exercisesForPage
-                            .toSorted((a, b) => a.order_number - b.order_number)
+                            .toSorted(compareExercisesOnPage)
                             .map((exercise) => ({ exercise, pageId })),
                         )}
                       rowKey={({ exercise }) => exercise.id}
                       columns={[
                         {
+                          id: COLUMN_ID.SELECT,
                           header: t("label-select"),
-                          cell: ({ exercise }) => (
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (
                             <Checkbox
                               name={`selectedExercises.${exercise.id}`}
                               control={control}
@@ -205,21 +221,42 @@ const ExerciseList: React.FC<Props> = ({
                             />
                           ),
                         },
-                        { header: t("exercise"), cell: ({ exercise }) => exercise.name },
                         {
+                          id: COLUMN_ID.EXERCISE,
+                          header: t("exercise"),
+                          meta: { isRowHeader: true },
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => numberedExerciseName(exerciseNumber(exercise.id), exercise.name),
+                        },
+                        {
+                          id: COLUMN_ID.PAGE,
                           header: t("title-page"),
-                          cell: ({ pageId }) =>
-                            `${t("title-page")} ${pageMap.get(pageId)?.order_number}`,
+                          cell: ({
+                            row: {
+                              original: { pageId },
+                            },
+                          }) => `${t("title-page")} ${pageMap.get(pageId)?.order_number}`,
                         },
                         {
+                          id: COLUMN_ID.PEER_REVIEW,
                           header: t("title-peer-review"),
-                          cell: ({ exercise }) =>
-                            exercise.needs_peer_review ? t("label-true") : t("label-false"),
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (exercise.needs_peer_review ? t("label-true") : t("label-false")),
                         },
                         {
+                          id: COLUMN_ID.SELF_REVIEW,
                           header: t("title-self-review"),
-                          cell: ({ exercise }) =>
-                            exercise.needs_self_review ? t("label-true") : t("label-false"),
+                          cell: ({
+                            row: {
+                              original: { exercise },
+                            },
+                          }) => (exercise.needs_self_review ? t("label-true") : t("label-false")),
                         },
                       ]}
                     />

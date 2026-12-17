@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use headless_lms_models::{
-    exercises,
+    exercise_numbers, exercises,
     library::{
         agent_changesets::{
             course_state::{CourseState, CourseView, ExerciseReviewConfig},
@@ -51,6 +51,10 @@ enum ReviewSource {
 #[derive(Serialize)]
 struct ListedExercise<'a> {
     id: Uuid,
+    /// The number students see now, such as `3.2`; absent when the course numbers no exercises or
+    /// the exercise isn't published.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    number: Option<String>,
     name: &'a str,
     page: ListedPage<'a>,
     /// The chapter whose deadline applies without an own one.
@@ -189,6 +193,8 @@ impl ToolHandler<McpState> for ListExercises {
                 .map(|exercise| (exercise.id, exercise))
                 .collect();
         let activity = load_student_activity(&mut conn, view.course.id).await?;
+        let numbers =
+            exercise_numbers::get_course_exercise_numbers(&mut conn, view.course.id).await?;
         drop(conn);
 
         let mut items = Vec::with_capacity(window.len());
@@ -210,6 +216,7 @@ impl ToolHandler<McpState> for ListExercises {
             let row = rows.get(exercise_id);
             items.push(ListedExercise {
                 id: exercise.id,
+                number: numbers.label(exercise.id),
                 name: &exercise.name,
                 page: ListedPage {
                     id: page.id,

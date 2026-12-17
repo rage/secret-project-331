@@ -52,9 +52,9 @@ pub async fn mint_share(
     )
     .await?;
     if let Some(wait) = retry_after(&recent, now, SHARE_LIMITS) {
-        return Err(controller_err!(
-            TooManyRequests(Some(wait)),
-            "Too many share links created recently; try again later.".to_string()
+        return Err(ControllerError::too_many_requests(
+            wait,
+            "Too many share links created recently; try again later.",
         )
         .with_message_key(MessageKey::ShareRateLimited));
     }

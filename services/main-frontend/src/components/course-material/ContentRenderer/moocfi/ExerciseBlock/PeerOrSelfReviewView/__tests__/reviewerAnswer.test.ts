@@ -8,6 +8,7 @@ import { reviewerAnswerFields, reviewerDownloadFileName } from "../reviewerAnswe
 const ESSAY: AnswerFile = {
   id: "11111111-0000-4000-8000-000000000000",
   url: "https://files.example/claimed/one?download_claim=first",
+  download_url: "https://host.example/api/v0/files/answers/11111111-0000-4000-8000-000000000000",
   name: "kaisa-virtanen-essay.pdf",
   mime: "application/pdf",
   order_number: 0,
@@ -16,6 +17,7 @@ const ESSAY: AnswerFile = {
 const SOURCES: AnswerFile = {
   id: "22222222-0000-4000-8000-000000000000",
   url: "https://files.example/claimed/two?download_claim=second",
+  download_url: "https://host.example/api/v0/files/answers/22222222-0000-4000-8000-000000000000",
   name: "kaisa-virtanen-sources.txt",
   mime: "text/plain",
   order_number: 1,
@@ -35,7 +37,7 @@ const submissionWithFiles = (files: AnswerFile[]): ExerciseTaskSubmission => ({
 })
 
 describe("reviewerAnswerFields", () => {
-  test("numbers the files in the order they were graded, keeping their URLs", () => {
+  test("numbers the files in the order they were graded, keeping only the URLs that hide the names", () => {
     const fields = reviewerAnswerFields(submissionWithFiles([ESSAY, SOURCES]))
 
     expect(fields.user_answer_files).toEqual([

@@ -343,11 +343,11 @@ WITH facts AS (
     ) AS has_payload_snapshot,
     p.is_withdrawn,
     COALESCE(
-      s.takeover_starts_at > now()
+      p.takeover_starts_at > now()
       AND cr.submitted_at IS NULL,
       FALSE
     ) AS waits_for_takeover,
-    s.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
+    p.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
     p.grade_unrecognised,
     p.completion_eligible AS eligible,
     p.has_verified_student_number AS has_student_number,
@@ -386,7 +386,7 @@ WITH facts AS (
       )
     ) AS check_group,
     GREATEST(
-      s.completion_date,
+      p.completion_date,
       vsn.verified_at,
       COALESCE(sig.last_check_requested_at, sig.last_visited_at)
     ) AS check_anchor_at,
@@ -396,7 +396,6 @@ WITH facts AS (
     END::enrolment_check_source AS check_source
   FROM credit_registrations cr
     JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
-    JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id
     LEFT JOIN verified_student_numbers vsn ON vsn.user_id = cr.user_id
     AND vsn.deleted_at IS NULL
     LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(

@@ -23,6 +23,15 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import withErrorBoundary from "@/shared-module/common/utils/withErrorBoundary"
 import { Button, EmptyState, Pagination, QueryResult, Table } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  ACTION: "action",
+  USER_ID: "userId",
+  STATUS: "status",
+  PUBLISHED: "published",
+  SUBMISSION_TIME: "submissionTime",
+  POINTS: "points",
+} as const
+
 const positiveCss = css`
   color: #32bea6;
 `
@@ -95,8 +104,9 @@ const GradingPage: React.FC = () => {
                   `}
                   columns={[
                     {
+                      id: COLUMN_ID.ACTION,
                       header: t("label-action"),
-                      cell: (submission) => {
+                      cell: ({ row: { original: submission } }) => {
                         const needsGrading =
                           getExam.data?.grade_manually && !submission.teacher_grading_decision
                         return (
@@ -115,12 +125,16 @@ const GradingPage: React.FC = () => {
                       },
                     },
                     {
+                      id: COLUMN_ID.USER_ID,
                       header: t("user-id"),
-                      cell: (submission) => submission.exercise_slide_submission.user_id,
+                      meta: { isRowHeader: true },
+                      cell: ({ row: { original: submission } }) =>
+                        submission.exercise_slide_submission.user_id,
                     },
                     {
+                      id: COLUMN_ID.STATUS,
                       header: t("status"),
-                      cell: (submission) => {
+                      cell: ({ row: { original: submission } }) => {
                         if (!getExam.data?.grade_manually) {
                           return (
                             <span className={positiveCss}>{t("label-graded-automatically")}</span>
@@ -134,8 +148,9 @@ const GradingPage: React.FC = () => {
                       },
                     },
                     {
+                      id: COLUMN_ID.PUBLISHED,
                       header: t("published"),
-                      cell: (submission) => {
+                      cell: ({ row: { original: submission } }) => {
                         if (!getExam.data?.grade_manually || !submission.teacher_grading_decision) {
                           return "-"
                         }
@@ -147,13 +162,15 @@ const GradingPage: React.FC = () => {
                       },
                     },
                     {
+                      id: COLUMN_ID.SUBMISSION_TIME,
                       header: t("label-submission-time"),
-                      cell: (submission) =>
+                      cell: ({ row: { original: submission } }) =>
                         dateToString(submission.exercise_slide_submission.created_at),
                     },
                     {
+                      id: COLUMN_ID.POINTS,
                       header: t("label-points"),
-                      cell: (submission) => {
+                      cell: ({ row: { original: submission } }) => {
                         const scoreGiven = getExam.data?.grade_manually
                           ? (submission.teacher_grading_decision?.score_given ?? 0)
                           : submission.user_exercise_state.score_given

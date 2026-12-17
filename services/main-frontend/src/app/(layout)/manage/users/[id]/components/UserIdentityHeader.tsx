@@ -5,11 +5,15 @@ import { useQuery } from "@tanstack/react-query"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import UnlinkStudentNumberAction, {
+  UNLINK_PRESENTATION,
+} from "@/components/credit-registration/admin/UnlinkStudentNumberAction"
 import { CREDIT_REGISTRATION_NS, TONE } from "@/components/credit-registration/constants"
 import { codeValueCss, noteCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   linkingEmailSentence,
   studentNumberVerificationLabel,
+  useCanAdministrateCreditRegistrations,
 } from "@/components/credit-registration/teacherCreditRegistrations"
 import DeletedUserNotice from "@/components/DeletedUserNotice"
 import { USER_ROLES } from "@/constants/roles"
@@ -104,6 +108,7 @@ const quietCopyButtonCss = css`
 /** The number the credits are registered under, or what we last did about getting one confirmed. */
 const StudentNumberValue: React.FC<{ state: StudentNumberState }> = ({ state }) => {
   const { t, i18n } = useTranslation(CREDIT_REGISTRATION_NS)
+  const canAdministrate = useCanAdministrateCreditRegistrations()
 
   if (state.studentNumber) {
     const provenance = studentNumberVerificationLabel(t, state.verifiedVia)
@@ -112,6 +117,13 @@ const StudentNumberValue: React.FC<{ state: StudentNumberState }> = ({ state }) 
         <span className={codeValueCss}>{state.studentNumber}</span>
         {/* No leading dot: this can wrap onto its own line, stranding one at the front. */}
         {provenance ? <span className={noteCss}>{provenance}</span> : null}
+        {canAdministrate && state.verifiedStudentNumberId ? (
+          <UnlinkStudentNumberAction
+            verifiedStudentNumberId={state.verifiedStudentNumberId}
+            number={state.studentNumber}
+            presentation={UNLINK_PRESENTATION.button}
+          />
+        ) : null}
       </span>
     )
   }

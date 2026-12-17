@@ -6,8 +6,8 @@ import { useTranslation } from "react-i18next"
 
 import { CREDIT_REGISTRATION_NS, QUIET_REFRESH } from "@/components/credit-registration/constants"
 import {
+  myRegistrationStatusLabel,
   registrationGradeLabel,
-  registrationStatusLabel,
 } from "@/components/credit-registration/creditRegistrationCopy"
 import type {
   CertificateOffer,
@@ -155,6 +155,7 @@ const ModuleStatus: React.FC<CreditRegistrationStatusProps & { courseModuleId: s
             statusBeforeRegistration={statusBeforeRegistration}
             courses={[{ ...course, registration, enrolmentRoute: enrolmentRoute ?? null }]}
             registration={registration}
+            notices={data?.notices ?? []}
             enrolmentRoute={enrolmentRoute ?? null}
             verifiedNumber={verifiedNumber ?? null}
             checkedAt={checkedAtOf(query.dataUpdatedAt)}
@@ -214,6 +215,7 @@ const MoocfiStatus: React.FC<CreditRegistrationStatusProps & { moocfiCompletionI
               ...courses.slice(1).map((course) => withStatus(course)),
             ]}
             registration={data.registration ?? null}
+            notices={data.notices}
             enrolmentRoute={data.enrolment_route}
             verifiedNumber={verifiedNumber ?? null}
             checkedAt={checkedAtOf(query.dataUpdatedAt)}
@@ -253,7 +255,7 @@ const EarlierAttempts: React.FC<{ attempts: MyCreditRegistration[] }> = ({ attem
               ? t("credit-registration-earlier-attempt-summary", summary)
               : t("credit-registration-earlier-attempt-summary-with-status", {
                   ...summary,
-                  status: registrationStatusLabel(t, attempt.student_facing_status),
+                  status: myRegistrationStatusLabel(t, attempt),
                 })}
           </p>
         )

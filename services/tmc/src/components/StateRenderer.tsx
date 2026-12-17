@@ -6,11 +6,11 @@ import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
 import { usePasteLink } from "@/hooks/usePasteLink"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
+import type { OpenDialogOptions } from "@/shared-module/exercise-client/client/parentDialog"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
 import type { PasteLink } from "@/util/paste"
-import { answerSaveStatus, archiveSendBlocker } from "@/util/sendBlocker"
 import { type BrowserTestOutcome, sendGateStatus } from "@/util/sendGate"
 import type { AnswerActivity, ExerciseFile, ExerciseIframeState } from "@/util/stateInterfaces"
 
@@ -28,11 +28,6 @@ const loadErrorCss = css`
   margin-bottom: var(--space-4);
 `
 
-// Last in the view, right above the parent's Submit button that it keeps unavailable.
-const saveErrorCss = css`
-  margin-top: var(--space-4);
-`
-
 interface Props {
   state: ExerciseIframeState | null
   setState: (updater: (state: ExerciseIframeState | null) => ExerciseIframeState | null) => void
@@ -44,6 +39,10 @@ interface Props {
   requestRepositoryExercises: () => void
   createPaste: () => Promise<PasteLink>
   removePaste: (pasteId: string) => Promise<void>
+  /** Asks the parent to download an answer file, by its id. */
+  downloadAnswer: (fileId: string) => void
+  /** Asks the parent to show a dialog, which unlike one in the iframe is never cut off. */
+  openParentDialog: (options: OpenDialogOptions) => Promise<boolean>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -61,6 +60,8 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   requestRepositoryExercises,
   createPaste,
   removePaste,
+  downloadAnswer,
+  openParentDialog,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
@@ -109,7 +110,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           startingFiles={state.starting_files}
           onFilesChange={setAnswerFiles}
           sendGate={sendGateStatus(state)}
-          isSubmitAvailable={archiveSendBlocker(state, archiveError) === null}
+          isSubmitAvailable={archiveError !== "load"}
           onTestRunFinished={recordBrowserTestRun}
           onAllowSendingAnyway={allowSendingAnyway}
           onActivityChange={setAnswerActivity}
@@ -117,19 +118,13 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           pasteHelp={
             state.can_create_paste
               ? {
-                  answerSaveStatus: answerSaveStatus(state, archiveError),
+                  hasLoadFailed: archiveError === "load",
                   pasteLink,
                 }
               : null
           }
+          openParentDialog={openParentDialog}
         />
-        {archiveError === "save" && isBrowser && (
-          <ArchiveErrorNotice
-            className={saveErrorCss}
-            error={archiveError}
-            onRetry={retryArchiveOperation}
-          />
-        )}
       </div>
     )
   } else if (state.view_type === "view-submission") {
@@ -141,6 +136,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           onRetryModelSolution={retryArchiveOperation}
           createPaste={createPaste}
           removePaste={removePaste}
+          downloadAnswer={downloadAnswer}
         />
       </div>
     )

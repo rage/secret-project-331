@@ -21,5 +21,6 @@ pub(crate) mod moocfi_report;
 pub(crate) mod preconditions;
 pub(crate) mod resolve_enrolments;
 pub(crate) mod retention_sweep;
+pub(crate) mod sisu_catalog;
 pub(crate) mod student_notifications;
 pub(crate) mod verify;

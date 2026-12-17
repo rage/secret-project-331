@@ -18,14 +18,7 @@ import {
   CREDIT_REGISTRATION_NS,
   QUIET_REFRESH,
 } from "@/components/credit-registration/constants"
-import {
-  controlsCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  sectionCss,
-} from "@/components/credit-registration/styles"
+import { controlsCss, noteCss, sectionCss } from "@/components/credit-registration/styles"
 import type { LinkingEmailListStatus } from "@/generated/api/types.generated"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 import {
@@ -33,6 +26,7 @@ import {
   EmptyState,
   Pagination,
   QueryResult,
+  SectionCard,
   TextField,
   ToggleButtonGroup,
   ToggleButtonGroupButton,
@@ -126,10 +120,7 @@ const LinkingEmailsPage: React.FC = () => {
   const emailsQuery = useAccountLinkingEmails(query)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-tab-linking-emails")}</h2>
-      </div>
+    <SectionCard title={t("credit-registration-tab-linking-emails")}>
       <form
         className={controlsCss}
         onSubmit={handleSubmit((fields) => applyParams({ [PARAM_ADDRESS]: fields.address.trim() }))}
@@ -208,7 +199,7 @@ const LinkingEmailsPage: React.FC = () => {
           </>
         )}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 

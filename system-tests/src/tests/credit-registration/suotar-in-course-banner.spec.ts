@@ -11,6 +11,7 @@ import {
   seededStudentStorageState,
   STUDENT_7,
   STUDENT_8,
+  SUOTAR_COURSE_ID,
   SUOTAR_COURSE_SLUG,
   waitForRegistrationState,
 } from "@/utils/creditRegistration"
@@ -22,6 +23,7 @@ import {
   runEnrolmentCheckNow,
   runMaterializeTick,
   runResolveEnrolmentsTick,
+  setTestExclusiveHold,
 } from "@/utils/suotarControl"
 
 /**
@@ -41,6 +43,9 @@ const CHAPTER_PAGE_URL = `${courseFrontPageUrl(SUOTAR_COURSE_SLUG)}/chapter-1/pa
 const CHAPTER_FRONT_PAGE_URL = `${courseFrontPageUrl(SUOTAR_COURSE_SLUG)}/chapter-1`
 const MATERIAL_TEXT = "Completing this module registers credits into Sisu."
 
+/** Covers the whole per-test timeout, so the live worker never touches this spec's rows. */
+const HOLD_SECS = 120
+
 const banner = (page: Page) => page.getByTestId("credit-registration-enrolment-banner")
 
 /** Drives the student's seeded completion to the state the banner exists for. */
@@ -50,6 +55,9 @@ const parkOnMissingEnrolment = async (
   userEmail: string,
 ) => {
   const scope = { userEmail, courseSlug: SUOTAR_COURSE_SLUG }
+  // Check requests make a check due at once, and the live worker could take it before this spec's
+  // own tick.
+  await setTestExclusiveHold(page.request, userEmail, HOLD_SECS, SUOTAR_COURSE_ID)
   await runMaterializeTick(page.request, scope)
   await runEnrolmentCheckNow(page.request, scope)
   return await waitForRegistrationState(page.request, adminApi, SUOTAR_COURSE_SLUG, [

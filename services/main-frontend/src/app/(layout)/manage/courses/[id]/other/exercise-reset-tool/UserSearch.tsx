@@ -11,6 +11,13 @@ import SearchIcon from "@/shared-module/common/img/search-icon.svg"
 import { baseTheme, fontWeights, headingFont } from "@/shared-module/common/styles"
 import { Button, Dialog, LoadingRegion, Table, TextField } from "@/shared-module/components"
 
+const COLUMN_ID = {
+  NAME: "name",
+  EMAIL: "email",
+  USER_ID: "userId",
+  ACTION: "action",
+} as const
+
 interface Props {
   users?: UserDetail[]
   isLoading: boolean
@@ -106,14 +113,25 @@ const UserSearch: React.FC<Props> = ({ users, addUser, removeUser, selectedUsers
                 rowKey={(user) => user.user_id}
                 columns={[
                   {
+                    id: COLUMN_ID.NAME,
                     header: t("text-field-label-name"),
-                    cell: (user) => `${user.first_name ?? ""} ${user.last_name ?? ""}`,
+                    cell: ({ row: { original: user } }) =>
+                      `${user.first_name ?? ""} ${user.last_name ?? ""}`,
                   },
-                  { header: t("label-email"), cell: (user) => user.email },
-                  { header: t("label-user-id"), cell: (user) => user.user_id },
                   {
-                    header: <VisuallyHidden>{t("button-add")}</VisuallyHidden>,
-                    cell: (user) => (
+                    id: COLUMN_ID.EMAIL,
+                    header: t("label-email"),
+                    cell: ({ row }) => row.original.email,
+                  },
+                  {
+                    id: COLUMN_ID.USER_ID,
+                    header: t("label-user-id"),
+                    cell: ({ row }) => row.original.user_id,
+                  },
+                  {
+                    id: COLUMN_ID.ACTION,
+                    header: () => <VisuallyHidden>{t("button-add")}</VisuallyHidden>,
+                    cell: ({ row: { original: user } }) => (
                       <Button
                         onClick={() =>
                           isAdded(user) ? handleRemoveUser(user) : handleAddUser(user)

@@ -6,6 +6,8 @@
 //! Registrations filter, daily snapshot) is [`count_needing_attention`] or a grouping of the same
 //! rows, so none can disagree.
 
+use std::collections::{HashMap, HashSet};
+
 use chrono::TimeDelta;
 use utoipa::ToSchema;
 
@@ -18,8 +20,15 @@ use crate::library::credit_registration::backoff::{
 };
 use crate::library::credit_registration::classification::{Retryability, retryability};
 use crate::library::credit_registration::moocfi_report::MOOCFI_REPORT_OVERDUE_AFTER;
-use crate::library::credit_registration::timeline::{Engagement, TimelinePosition};
+use crate::library::credit_registration::sisu_rejection::{
+    SisuRejectionReason, rejection_reasons_of,
+};
+use crate::library::credit_registration::timeline::{Engagement, TimelinePhase, TimelinePosition};
+use crate::library::sisu_catalog::checks::{
+    RegistrationFacts, SisuCatalogCheck, bearing_on_registration,
+};
 use crate::prelude::*;
+use crate::sisu_catalog_findings::SisuSetupProblem;
 
 /// Resends after which retrying is not the answer. Verify polls do not count: confirming routinely
 /// takes many.
@@ -93,6 +102,61 @@ pub enum AttentionStanding {
     ExplainedByProblem,
 }
 
+/// Where the Needs attention tab lists a picked row: the finer split of [`AttentionStanding`].
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
+pub enum AttentionSection {
+    /// Counted in the badge, under the row's timeline phase.
+    Phase(TimelinePhase),
+    RunningLate,
+    Dismissed,
+    /// Grouped under the problem that accounts for every reason the row carries.
+    Problem(BlockingProblem),
+}
+
+impl AttentionSection {
+    /// The row's standing; the section only adds which phase or problem.
+    pub fn standing(&self) -> AttentionStanding {
+        match self {
+            Self::Phase(_) => AttentionStanding::NeedsAttention,
+            Self::RunningLate => AttentionStanding::RunningLate,
+            Self::Dismissed => AttentionStanding::Dismissed,
+            Self::Problem(_) => AttentionStanding::ExplainedByProblem,
+        }
+    }
+
+    /// Whether `selector` names this section.
+    pub fn is_selected_by(&self, selector: AttentionSectionSelector<'_>) -> bool {
+        match (self, selector) {
+            (Self::Phase(phase), AttentionSectionSelector::Phase(selected)) => *phase == selected,
+            (
+                Self::Problem(problem),
+                AttentionSectionSelector::SisuProblem { check, course_code },
+            ) => {
+                problem.kind == BlockingProblemKind::SisuCourseSetup
+                    && problem.subject == course_code
+                    && problem
+                        .sisu_setup_problem
+                        .as_ref()
+                        .is_some_and(|setup| setup.check_id == check)
+            }
+            _ => false,
+        }
+    }
+}
+
+/// A Needs attention section a list can be narrowed to, so that "select these rows" picks exactly
+/// what the section shows.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum AttentionSectionSelector<'a> {
+    Phase(TimelinePhase),
+    /// A Sisu setup problem group. `course_code` is the group's subject as the tab gives it, compared
+    /// exactly.
+    SisuProblem {
+        check: SisuCatalogCheck,
+        course_code: &'a str,
+    },
+}
+
 /// What kind of thing a [`BlockingProblem`] is, which decides what its `subject` names.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -103,6 +167,9 @@ pub enum BlockingProblemKind {
     CourseCodeFailing,
     /// The module or mooc.fi code fails its configuration check. The subject is its id.
     ModuleMisconfigured,
+    /// Sisu's catalog has a confirmed problem with the course code's setup that accounts for the
+    /// rows' errors. The subject is the course code.
+    SisuCourseSetup,
 }
 
 /// A problem that holds up many registrations at once.
@@ -110,6 +177,9 @@ pub enum BlockingProblemKind {
 pub struct BlockingProblem {
     pub kind: BlockingProblemKind,
     pub subject: String,
+    /// On `sisu_course_setup` only: the problem that accounts for the rows. A code with two such
+    /// problems gives two groups.
+    pub sisu_setup_problem: Option<SisuSetupProblem>,
 }
 
 /// A processing phase that is paused or late.
@@ -131,6 +201,8 @@ pub struct BlockingProblems {
     pub failing_course_codes: Vec<String>,
     /// Modules and mooc.fi targets.
     pub misconfigured_module_ids: Vec<Uuid>,
+    /// By course code match key.
+    pub sisu_setup_problems: HashMap<String, Vec<SisuSetupProblem>>,
 }
 
 /// Whether what stopped a row carrying `error_code` is the module's configuration rather than
@@ -168,6 +240,12 @@ pub struct AttentionRegistration {
     pub credit_unit_id: Uuid,
     /// The module's or target's code now, trimmed; not the one frozen on the row.
     pub uh_course_code: Option<String>,
+    /// `None` until the row resolves a Sisu person, and on study-registry-verified rows.
+    pub sisu_person_id: Option<DbSecret>,
+    /// The realisation of the enrolment the row picked.
+    pub selected_enrolment_realisation_id: Option<String>,
+    /// `degree` or `openUniversity`.
+    pub selected_enrolment_kind: Option<String>,
     pub course_module_completion_id: Option<Uuid>,
     pub external_completion_id: Option<Uuid>,
     /// The completion, whichever kind it is.
@@ -177,6 +255,8 @@ pub struct AttentionRegistration {
     pub state_changed_at: DateTime<Utc>,
     pub phase_started_at: DateTime<Utc>,
     pub error_code: Option<CreditRegistrationErrorCode>,
+    /// See [`AdminCreditRegistration::error_message`](crate::credit_registrations::AdminCreditRegistration::error_message).
+    pub error_message: Option<String>,
     pub attempt_count: i32,
     /// The pipeline's own flag. On its own it is only [`AttentionReason::FlaggedByPipeline`].
     pub needs_admin_attention: bool,
@@ -207,6 +287,11 @@ pub struct AttentionRegistration {
 }
 
 impl AttentionRegistration {
+    /// What Sisu objected to; see [`rejection_reasons_of`].
+    pub fn sisu_rejection_reasons(&self) -> Vec<SisuRejectionReason> {
+        rejection_reasons_of(self.error_code, self.error_message.as_deref())
+    }
+
     /// What decides whether a human may move this row; see [`ResubmissionFacts`].
     pub fn resubmission_facts(&self) -> ResubmissionFacts {
         ResubmissionFacts {
@@ -253,6 +338,7 @@ impl AttentionRegistration {
                 return Some(BlockingProblem {
                     kind: BlockingProblemKind::ProcessingPhaseStopped,
                     subject: phase.phase.clone(),
+                    sisu_setup_problem: None,
                 });
             }
         }
@@ -265,6 +351,7 @@ impl AttentionRegistration {
             return Some(BlockingProblem {
                 kind: BlockingProblemKind::CourseCodeFailing,
                 subject: code.clone(),
+                sisu_setup_problem: None,
             });
         }
         if problems
@@ -281,9 +368,48 @@ impl AttentionRegistration {
             return Some(BlockingProblem {
                 kind: BlockingProblemKind::ModuleMisconfigured,
                 subject: self.credit_unit_id.to_string(),
+                sisu_setup_problem: None,
+            });
+        }
+        if let Some(code) = self.uh_course_code.as_ref()
+            && let Some(problem) = self.explaining_sisu_setup_problem(code, problems)
+            && explains_all(&|reason| {
+                matches!(
+                    reason,
+                    AttentionReason::PermanentError | AttentionReason::FlaggedByPipeline
+                )
+            })
+        {
+            return Some(BlockingProblem {
+                kind: BlockingProblemKind::SisuCourseSetup,
+                subject: code.clone(),
+                sisu_setup_problem: Some(problem),
             });
         }
         None
+    }
+
+    /// The first of the code's Sisu setup problems that holds up the row; see
+    /// [`bearing_on_registration`].
+    fn explaining_sisu_setup_problem(
+        &self,
+        code: &str,
+        problems: &BlockingProblems,
+    ) -> Option<SisuSetupProblem> {
+        let open = problems
+            .sisu_setup_problems
+            .get(&crate::course_modules::course_code_match_key(code))?;
+        let rejection_reasons = self.sisu_rejection_reasons();
+        let registration = RegistrationFacts {
+            enrolment_kind: self.selected_enrolment_kind.as_deref(),
+            state: self.state,
+            error_code: self.error_code,
+            rejection_reasons: &rejection_reasons,
+        };
+        bearing_on_registration(open, |problem| problem.check_id, &registration)
+            .into_iter()
+            .find(|(_, bearing)| bearing.holds_up_registration)
+            .map(|(problem, _)| problem.clone())
     }
 
     /// A dismissal holds while every reason the row carries is one it covered.
@@ -293,16 +419,22 @@ impl AttentionRegistration {
             .is_some_and(|dismissed| self.reasons.iter().all(|reason| dismissed.contains(reason)))
     }
 
-    /// Which Needs attention section the row is listed in under `problems`.
+    /// The row's standing under `problems`; see [`Self::section`].
     pub fn standing(&self, problems: &BlockingProblems) -> AttentionStanding {
+        self.section(problems).standing()
+    }
+
+    /// Where the Needs attention tab lists the row under `problems`. The tab and every list
+    /// narrowed to one of its sections place rows by this alone.
+    pub fn section(&self, problems: &BlockingProblems) -> AttentionSection {
         if self.is_dismissed() {
-            AttentionStanding::Dismissed
-        } else if self.blocking_problem(problems).is_some() {
-            AttentionStanding::ExplainedByProblem
+            AttentionSection::Dismissed
+        } else if let Some(problem) = self.blocking_problem(problems) {
+            AttentionSection::Problem(problem)
         } else if self.reasons.iter().any(|reason| reason.is_person_level()) {
-            AttentionStanding::NeedsAttention
+            AttentionSection::Phase(self.position().step.phase())
         } else {
-            AttentionStanding::RunningLate
+            AttentionSection::RunningLate
         }
     }
 }
@@ -310,6 +442,9 @@ impl AttentionRegistration {
 /// Every live row at least one detector picks, oldest phase start first, narrowed to `only_ids`
 /// when given. A superseded row is picked only when its report-back is late: acting on a replaced
 /// attempt is never right, but mooc.fi still has to learn of its registration.
+///
+/// A row with a standing enrollment verdict is never picked, and nor is a student-number wait whose
+/// student has an old-account case: both wait on the student.
 pub async fn get_attention_items(
     conn: &mut PgConnection,
     rules: &AttentionRules,
@@ -331,6 +466,9 @@ SELECT cr.id,
   COALESCE(cr.course_id, cr.external_credit_target_id) AS "course_or_target_id!",
   cr.credit_unit_id,
   NULLIF(TRIM(subj.uh_course_code), '') AS uh_course_code,
+  cr.sisu_person_id,
+  cr.selected_enrolment_realisation_id,
+  cr.selected_enrolment_kind,
   cr.course_module_completion_id,
   cr.external_completion_id,
   cr.subject_id,
@@ -339,6 +477,7 @@ SELECT cr.id,
   cr.state_changed_at,
   cr.phase_started_at,
   cr.error_code AS "error_code?",
+  cr.error_message,
   cr.submit_retry_count + cr.verify_attempt_count AS "attempt_count!",
   cr.needs_admin_attention,
   cr.next_attempt_at,
@@ -383,7 +522,13 @@ FROM credit_registrations cr
   LEFT JOIN courses c ON c.id = cr.course_id
   LEFT JOIN course_modules cm ON cm.id = cr.course_module_id
   LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id
-  JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+  -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+  CROSS JOIN LATERAL (
+    SELECT *
+    FROM credit_registration_preconditions p0
+    WHERE p0.credit_registration_id = cr.id
+    OFFSET 0
+  ) p
   LEFT JOIN user_details ud ON ud.user_id = cr.user_id
   LEFT JOIN credit_registration_enrolment_routes route ON COALESCE(
     route.course_module_completion_id,
@@ -418,7 +563,28 @@ FROM credit_registrations cr
       cr.state = 'submission_uncertain' AS outcome_uncertain,
       COALESCE(
         cr.state = 'partially_registered'
-        AND cr.partially_registered_at <= now() - ($4::bigint * INTERVAL '1 second'),
+        AND cr.partially_registered_at <= now() - ($4::bigint * INTERVAL '1 second')
+        -- A setup that ends in a partial attainment has verify settle the row on its next poll;
+        -- one it cannot settle still shows up when verification gives up. Matches verify's own
+        -- condition in `get_credit_units_completing_as_partial_attainment`.
+        AND NOT EXISTS (
+          SELECT 1
+          FROM course_module_suotar_configurations conf
+            JOIN course_modules cm ON cm.id = conf.course_module_id
+            AND cm.deleted_at IS NULL
+          WHERE conf.course_module_id = cr.credit_unit_id
+            AND conf.deleted_at IS NULL
+            AND conf.completes_as_partial_attainment
+            AND UPPER(TRIM(cm.uh_course_code)) = UPPER(TRIM(cr.uh_course_code))
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM external_credit_target_codes code
+          WHERE code.id = cr.credit_unit_id
+            AND code.deleted_at IS NULL
+            AND code.completes_as_partial_attainment
+            AND UPPER(TRIM(code.uh_course_code)) = UPPER(TRIM(cr.uh_course_code))
+        ),
         FALSE
       ) AS partly_registered_overdue,
       COALESCE(
@@ -434,6 +600,12 @@ FROM credit_registrations cr
         AND NOT p.has_verified_student_number
         AND subj.completion_date >= $7::timestamptz
         AND s.last_mailing_fetch_started_at >= route.enrolment_confirmed_at + ($8::bigint * INTERVAL '1 second')
+        AND NOT EXISTS (
+          SELECT 1
+          FROM credit_registration_old_account_cases oac
+          WHERE oac.user_id = cr.user_id
+            AND oac.deleted_at IS NULL
+        )
         AND (
           s.linking_unlinked_enrolled_before_count > 0
           OR NOT EXISTS (
@@ -496,6 +668,11 @@ WHERE (
     OR d.report_back_overdue
   )
   AND cr.deleted_at IS NULL
+  AND NOT EXISTS (
+    SELECT 1
+    FROM credit_registration_standing_verdicts sv
+    WHERE sv.credit_registration_id = cr.id
+  )
   AND (
     $9::uuid [] IS NULL
     OR cr.id = ANY($9)
@@ -531,6 +708,46 @@ ORDER BY cr.phase_started_at,
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// Whether someone has done something about a row since it entered its phase, without taking it off
+/// the queue: a reaction is a note or a linking email sent by hand. An older reaction was to a
+/// problem the row may no longer have.
+pub fn is_reacted_to_since(
+    phase_started_at: DateTime<Utc>,
+    reaction_times: impl IntoIterator<Item = DateTime<Utc>>,
+) -> bool {
+    reaction_times
+        .into_iter()
+        .any(|reacted_at| reacted_at >= phase_started_at)
+}
+
+/// The ids of `rows` someone has reacted to, by [`is_reacted_to_since`]. For a caller that has not
+/// loaded the notes and the hand-sent linking emails itself.
+pub async fn get_reacted_ids(
+    conn: &mut PgConnection,
+    rows: &[AttentionRegistration],
+) -> ModelResult<HashSet<Uuid>> {
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let source_ids: Vec<Uuid> = rows
+        .iter()
+        .map(|row| row.course_or_target_id)
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let reaction_times = crate::credit_registration_admin_actions::get_latest_reaction_times(
+        conn,
+        &ids,
+        &source_ids,
+    )
+    .await?;
+    Ok(rows
+        .iter()
+        .filter(|row| {
+            is_reacted_to_since(row.phase_started_at, reaction_times.get(&row.id).copied())
+        })
+        .map(|row| row.id)
+        .collect())
 }
 
 /// The canonical Needs attention count: what the tab badge, the overview and the daily snapshot

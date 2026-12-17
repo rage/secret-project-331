@@ -134,6 +134,7 @@ async fn the_files_route_stores_and_binds_every_part() {
     let uploads = store_client_uploads(
         tx.as_mut(),
         &answer_destination(course, exercise, user),
+        None,
         multipart(&[(first, "a.tar.zst", "first"), (second, "b.txt", "second")]),
         &store,
         &mut uploaded_paths,
@@ -165,13 +166,18 @@ async fn the_files_route_stores_and_binds_every_part() {
         .await
         .expect("file uploads");
     assert_eq!(stored.len(), 2);
-    // Filed under the course, exercise and student and ending in the row's own id, so a
+    // Filed under the course, exercise and student and named by the row's own id, so a
     // retention or takedown rule can find the objects without the database.
     for file in &stored {
+        let extension = if file.name == "a.tar.zst" {
+            ".tar.zst"
+        } else {
+            ""
+        };
         assert_eq!(
             file.path,
             format!(
-                "answers/v1/course/{course}/exercise/{exercise}/user/{user}/{}",
+                "answers/v1/course/{course}/exercise/{exercise}/user/{user}/{}{extension}",
                 file.id
             )
         );
@@ -195,6 +201,7 @@ async fn every_stored_object_is_recorded_for_cleanup() {
     let uploads = store_client_uploads(
         tx.as_mut(),
         &answer_destination(course, exercise, user),
+        None,
         multipart(&[
             (Uuid::new_v4(), "a.tar.zst", "first"),
             (Uuid::new_v4(), "b.txt", "second"),

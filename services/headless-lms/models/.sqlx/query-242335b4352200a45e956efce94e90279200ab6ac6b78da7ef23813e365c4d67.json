@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT TRIM(c.course_code) AS \"course_code!\"\nFROM credit_registration_old_account_cases c\nWHERE c.old_user_id = $1\n  AND c.deleted_at IS NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM verified_student_numbers vsn\n    WHERE vsn.user_id = c.user_id\n      AND vsn.deleted_at IS NULL\n  )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_code!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "242335b4352200a45e956efce94e90279200ab6ac6b78da7ef23813e365c4d67"
+}

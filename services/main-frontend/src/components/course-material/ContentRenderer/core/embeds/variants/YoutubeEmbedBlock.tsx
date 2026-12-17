@@ -434,7 +434,7 @@ export const YoutubeEmbedBlock: React.FC<EmbedAttributes> = (props) => {
                   ? `${t("title-youtube-video-player")}: ${richTextToPlainText(caption)}`
                   : t("title-youtube-video-player")
               }
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allow="accelerometer; autoplay 'none'; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               // Cross-origin YouTube player; both flags are required and the frame runs under youtube.com, not our origin.
               // oxlint-disable-next-line react/iframe-missing-sandbox
               sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation"

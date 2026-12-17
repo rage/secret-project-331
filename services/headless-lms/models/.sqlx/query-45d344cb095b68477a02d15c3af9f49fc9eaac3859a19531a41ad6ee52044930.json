@@ -1,0 +1,254 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT c.course_code,\n  c.course_unit_group_id,\n  c.course_unit_group_count,\n  c.group_resolved_at,\n  c.course_unit_ids,\n  c.checked_at,\n  c.last_outcome AS \"last_outcome: SisuCatalogCheckOutcome\",\n  c.last_attempted_at,\n  c.last_error,\n  c.consecutive_failures,\n  c.retry_not_before,\n  c.check_requested_at,\n  c.documents_fetched_last_check,\n  c.documents_reused_last_check,\n  (\n    EXISTS (\n      SELECT 1\n      FROM credit_registrations cr\n        LEFT JOIN course_modules cm ON cm.id = cr.course_module_id\n        LEFT JOIN external_credit_target_codes tc ON tc.id = cr.external_credit_target_code_id\n      WHERE UPPER(\n          TRIM(\n            COALESCE(cr.uh_course_code, cm.uh_course_code, tc.uh_course_code)\n          )\n        ) = c.course_code\n        AND (\n          cr.terminal_at IS NULL\n          OR cr.needs_admin_attention\n        )\n        AND cr.superseded_by_id IS NULL\n        AND cr.deleted_at IS NULL\n    )\n    OR EXISTS (\n      SELECT 1\n      FROM sisu_catalog_findings f\n      WHERE f.course_code = c.course_code\n        AND f.check_id = ANY($2::sisu_catalog_check [])\n        AND f.resolved_at IS NULL\n        AND f.deleted_at IS NULL\n    )\n    OR EXISTS (\n      SELECT 1\n      FROM sisu_tracked_realisations t\n      WHERE t.course_code = c.course_code\n        AND t.last_seen_at > now() - make_interval(secs => $3)\n        AND t.deleted_at IS NULL\n    )\n  ) AS \"is_busy!\"\nFROM sisu_catalog_codes c\nWHERE (\n    $1::text [] IS NULL\n    OR c.course_code = ANY($1)\n  )\n  AND c.deleted_at IS NULL\nORDER BY c.course_code\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "course_code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_unit_group_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "course_unit_group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "course_unit_group_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "course_unit_group_count"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "group_resolved_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "group_resolved_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "course_unit_ids",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "course_unit_ids"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "checked_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "checked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_outcome: SisuCatalogCheckOutcome",
+        "type_info": {
+          "Custom": {
+            "name": "sisu_catalog_check_outcome",
+            "kind": {
+              "Enum": [
+                "checked",
+                "not_in_sisu",
+                "could_not_check"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "last_outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "last_attempted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "last_attempted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "consecutive_failures",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "consecutive_failures"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "retry_not_before",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "retry_not_before"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "check_requested_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "check_requested_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "documents_fetched_last_check",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "documents_fetched_last_check"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "documents_reused_last_check",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sisu_catalog_codes",
+            "name": "documents_reused_last_check"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "is_busy!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        {
+          "Custom": {
+            "name": "sisu_catalog_check[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "sisu_catalog_check",
+                  "kind": {
+                    "Enum": [
+                      "open_university_method_not_automatic",
+                      "degree_method_not_automatic",
+                      "no_responsible_teacher",
+                      "course_unit_not_active",
+                      "assessment_item_not_active",
+                      "no_live_realisation",
+                      "tracked_realisation_ended",
+                      "product_on_other_version",
+                      "module_grade_scale_mismatch",
+                      "method_credits_mismatch",
+                      "open_university_method_without_product",
+                      "product_excludes_live_realisation",
+                      "product_validity_ends_soon",
+                      "course_unit_not_approved",
+                      "borrowed_assessment_item",
+                      "grade_scale_differs",
+                      "study_field_count",
+                      "no_responsible_organisation",
+                      "assessment_item_in_several_versions",
+                      "live_versions_differ",
+                      "realisation_on_old_version",
+                      "several_course_unit_groups",
+                      "realisation_coverage_gap",
+                      "no_continuous_enrolment",
+                      "enrolment_ends_early",
+                      "realisation_without_teacher",
+                      "realisation_shared",
+                      "course_unit_in_cooperation_network",
+                      "realisation_in_cooperation_network",
+                      "study_group_required",
+                      "unexpected_realisation",
+                      "module_credits_outside_assessment_item",
+                      "attainment_language_not_allowed",
+                      "assessment_item_used_by_other_course_unit",
+                      "method_needs_other_assessment_items"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "45d344cb095b68477a02d15c3af9f49fc9eaac3859a19531a41ad6ee52044930"
+}

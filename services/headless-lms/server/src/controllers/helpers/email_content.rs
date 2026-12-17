@@ -1,4 +1,4 @@
-use headless_lms_utils::email_processor::EmailGutenbergBlock;
+use headless_lms_email::email_processor::EmailGutenbergBlock;
 
 use crate::prelude::*;
 

@@ -26,12 +26,14 @@ pub(super) enum PollAnswer<'a> {
     NotRegistered,
 }
 
-/// Only a course unit attainment registers the row, and only `notRegistered` sends it back towards
-/// import; anything else keeps it polling.
+/// Only a course unit attainment registers the row, or an assessment item attainment when
+/// `accepts_partial_attainment` says its setup ends there, and only `notRegistered` sends it back
+/// towards import; anything else keeps it polling.
 pub(super) fn decide_poll<'a>(
     state: CreditRegistrationState,
     answer: Option<&'a VerificationAnswer>,
     facts: &RowFacts,
+    accepts_partial_attainment: bool,
 ) -> PollAnswer<'a> {
     let Some(answer) = answer else {
         return PollAnswer::Decided(Box::new(still_polling_decision(state, facts, None)));
@@ -43,7 +45,18 @@ pub(super) fn decide_poll<'a>(
             ..Outcome::to(CreditRegistrationState::Registered)
         })
         .with_sisu_attainment(Some(attainment)),
-        VerificationReading::PartiallyRegistered => return PollAnswer::PartiallyRegistered,
+        VerificationReading::PartiallyRegistered {
+            attainment: Some(attainment),
+        } if accepts_partial_attainment => Decision::new(Outcome {
+            needs_admin_attention: Some(AdminAttention::Clear),
+            ..Outcome::to(CreditRegistrationState::Registered)
+        })
+        .with_sisu_attainment(Some(attainment))
+        .with_message(
+            "Registered as an assessment item attainment, which is where this course's \
+             registrations end in Sisu.",
+        ),
+        VerificationReading::PartiallyRegistered { .. } => return PollAnswer::PartiallyRegistered,
         // `submissionPending`: polled on as usual, since the attainment usually shows up long
         // before `retryAfter`, which only bounds when a resubmission becomes safe.
         VerificationReading::Pending {
@@ -163,7 +176,7 @@ mod tests {
     }
 
     fn decided<'a>(state: State, answer: Option<&'a VerificationAnswer>) -> Decision<'a> {
-        match decide_poll(state, answer, &facts()) {
+        match decide_poll(state, answer, &facts(), false) {
             PollAnswer::Decided(decision) => *decision,
             PollAnswer::PartiallyRegistered => panic!("partially registered"),
             PollAnswer::NotRegistered => panic!("not registered"),
@@ -237,15 +250,41 @@ mod tests {
 
     #[test]
     fn partial_and_missing_registrations_are_left_to_the_row_history() {
-        let partial = answer(VerificationReading::PartiallyRegistered);
+        let partial = answer(VerificationReading::PartiallyRegistered {
+            attainment: Some(attainment("sis-0-5", "4", date(2026, 8, 1))),
+        });
         assert!(matches!(
-            decide_poll(State::AwaitingVerification, Some(&partial), &facts()),
+            decide_poll(State::AwaitingVerification, Some(&partial), &facts(), false),
             PollAnswer::PartiallyRegistered
         ));
         let missing = answer(VerificationReading::NotRegistered);
         assert!(matches!(
-            decide_poll(State::AwaitingVerification, Some(&missing), &facts()),
+            decide_poll(State::AwaitingVerification, Some(&missing), &facts(), false),
             PollAnswer::NotRegistered
+        ));
+    }
+
+    #[test]
+    fn a_setup_ending_in_a_partial_attainment_registers_the_row_on_it() {
+        let item_attainment = attainment("sis-0-5", "4", date(2026, 8, 1));
+        let partial = answer(VerificationReading::PartiallyRegistered {
+            attainment: Some(item_attainment.clone()),
+        });
+        let PollAnswer::Decided(decision) =
+            decide_poll(State::PartiallyRegistered, Some(&partial), &facts(), true)
+        else {
+            panic!("decided");
+        };
+        assert_eq!(decision.outcome.to_state, State::Registered);
+        assert_eq!(
+            decision.pre_transition.sisu_attainment,
+            Some(&item_attainment)
+        );
+
+        let unnamed = answer(VerificationReading::PartiallyRegistered { attainment: None });
+        assert!(matches!(
+            decide_poll(State::AwaitingVerification, Some(&unnamed), &facts(), true),
+            PollAnswer::PartiallyRegistered
         ));
     }
 

@@ -98,6 +98,32 @@ pub enum CourseAiPolicy {
     Required,
 }
 
+/// How a course numbers its exercises, in its material and to native clients. Numbers are derived
+/// from material order by [`crate::exercise_numbers`], never stored.
+// No `Default`: new rows get `PerChapter` from the column default, but a settings snapshot written
+// before the setting existed must read as `Off`, as every course then was migrated to `Off`.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "exercise_numbering", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ExerciseNumbering {
+    /// The chapter number, then the exercise's position in the chapter: `3.2`.
+    PerChapter,
+    /// The exercise's position among the course's chaptered exercises: `17`.
+    CourseWide,
+    Off,
+}
+
+impl ExerciseNumbering {
+    /// The value of a settings snapshot stored before the setting existed.
+    pub fn snapshot_default() -> Self {
+        Self::Off
+    }
+
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+}
+
 /// How chapters open for students when `chapter_locking_enabled` is on.
 #[derive(
     Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Default, sqlx::Type, ToSchema,
@@ -152,6 +178,7 @@ pub struct Course {
     pub ai_policy: CourseAiPolicy,
     pub course_material_ai_instructions: Option<bool>,
     pub chapter_unlock_rule: ChapterUnlockRule,
+    pub exercise_numbering: ExerciseNumbering,
 }
 impl Course {
     pub fn is_closed(&self) -> bool {
@@ -193,6 +220,7 @@ pub struct CourseMaterialCourse {
     pub chapter_unlock_rule: ChapterUnlockRule,
     /// Whether each chapter opens by the student's points in the one before it.
     pub chapters_open_by_points: bool,
+    pub exercise_numbering: ExerciseNumbering,
 }
 
 impl From<Course> for CourseMaterialCourse {
@@ -223,6 +251,7 @@ impl From<Course> for CourseMaterialCourse {
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
             chapters_open_by_points,
+            exercise_numbering: course.exercise_numbering,
         }
     }
 }
@@ -645,7 +674,7 @@ pub async fn update_course_auditing_data(
         ..live.clone()
     };
     let embeddings =
-        embed_changed_metadata(conn, app_config, course_id, &edit, &prerequisites).await?;
+        embed_changed_metadata(conn, app_config, course_id, &edit, Some(&prerequisites)).await?;
     let mut tx = conn.begin().await?;
     let live = load_settings(&mut tx, course_id).await?;
     write_settings(&mut tx, app_config, &edit(&live), &live, false, &embeddings).await?;
@@ -701,6 +730,7 @@ pub struct ClientCourse {
     pub name: String,
     pub description: Option<String>,
     pub ai_policy: CourseAiPolicy,
+    pub exercise_numbering: ExerciseNumbering,
     pub language_code: String,
     pub course_language_group_id: Uuid,
     pub closed_at: Option<DateTime<Utc>>,
@@ -731,6 +761,7 @@ SELECT c.id,
   c.name,
   c.description,
   c.ai_policy AS "ai_policy: CourseAiPolicy",
+  c.exercise_numbering,
   c.language_code,
   c.course_language_group_id,
   c.closed_at,
@@ -848,6 +879,44 @@ WHERE courses.deleted_at IS NULL
     Ok(courses)
 }
 
+pub async fn all_courses_with_role_teacher_for_user(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> ModelResult<Vec<Course>> {
+    let courses = sqlx::query_as!(
+        Course,
+        r#"
+SELECT *
+FROM courses
+WHERE courses.deleted_at IS NULL
+  AND (
+    id IN (
+      SELECT course_id
+      FROM roles
+      WHERE deleted_at IS NULL
+        AND user_id = $1
+        AND course_id IS NOT NULL
+        AND role = 'teacher'
+    )
+    OR (
+      id IN (
+        SELECT ci.course_id
+        FROM course_instances ci
+          JOIN ROLES r ON r.course_instance_id = ci.id
+        WHERE r.user_id = $1
+          AND r.deleted_at IS NULL
+          AND ci.deleted_at IS NULL
+          AND r.role = 'teacher'
+      )
+    )
+  ) "#,
+        user_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(courses)
+}
+
 pub async fn get_all_language_versions_of_course(
     conn: &mut PgConnection,
     course: &Course,
@@ -926,7 +995,8 @@ SELECT
     c.cheater_detection_enabled,
     c.ai_policy,
     c.course_material_ai_instructions,
-    c.chapter_unlock_rule
+    c.chapter_unlock_rule,
+    c.exercise_numbering
 FROM courses as c
     LEFT JOIN course_instances as ci on c.id = ci.course_id
 WHERE
@@ -1146,7 +1216,8 @@ SELECT courses.id,
   courses.cheater_detection_enabled,
   courses.ai_policy,
   courses.course_material_ai_instructions,
-  courses.chapter_unlock_rule
+  courses.chapter_unlock_rule,
+  courses.exercise_numbering
 FROM courses
 WHERE courses.organization_id = $1
   AND (
@@ -1200,7 +1271,7 @@ WHERE organization_id = $1
     })
 }
 // Represents the subset of page fields that one is allowed to update in a course
-#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, Default, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 
 pub struct CourseUpdate {
     pub name: String,
@@ -1221,6 +1292,13 @@ pub struct CourseUpdate {
     pub course_material_ai_instructions: Option<bool>,
     /// Only meaningful when `chapter_locking_enabled` is on.
     pub chapter_unlock_rule: ChapterUnlockRule,
+    pub exercise_numbering: ExerciseNumbering,
+    /// The full list to save; `None` keeps the current audiences.
+    #[serde(default)]
+    pub audiences: Option<Vec<EditCourseAudience>>,
+    /// The full list to save; `None` keeps the current prerequisites.
+    #[serde(default)]
+    pub prerequisites: Option<Vec<EditCoursePrerequisite>>,
 }
 
 /// Lets the rest of the transaction swap chapter numbers, module and page order numbers, page
@@ -1262,12 +1340,16 @@ impl From<&Course> for CourseUpdate {
             ai_policy: course.ai_policy,
             course_material_ai_instructions: course.course_material_ai_instructions,
             chapter_unlock_rule: course.chapter_unlock_rule,
+            exercise_numbering: course.exercise_numbering,
+            audiences: None,
+            prerequisites: None,
         }
     }
 }
 
-/// Saves the course's editable fields and records the result in its history. Errors with
-/// `PreconditionFailed` if the update changes `can_add_chatbot` and `can_change_chatbot` is false.
+/// Saves the course's editable fields, audiences and prerequisites, and records the result in its
+/// history. Errors with `PreconditionFailed` if the update changes `can_add_chatbot` and
+/// `can_change_chatbot` is false.
 pub async fn update_course(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
@@ -1295,7 +1377,11 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        exercise_numbering,
+        audiences,
+        prerequisites,
     } = course_update;
+    let audiences = audiences.map(audience_snapshots);
     let edit = move |live: &CourseSettingsSnapshot| CourseSettingsSnapshot {
         name: name.clone(),
         description: description.clone(),
@@ -1314,11 +1400,13 @@ pub async fn update_course(
         ai_policy,
         course_material_ai_instructions,
         chapter_unlock_rule,
+        exercise_numbering,
+        audiences: audiences.clone().unwrap_or_else(|| live.audiences.clone()),
         ..live.clone()
     };
-    let live = load_settings(conn, course_id).await?;
     let embeddings =
-        TextEmbeddings::create(app_config, changed_settings_texts(&edit(&live), &live)).await?;
+        embed_changed_metadata(conn, app_config, course_id, &edit, prerequisites.as_deref())
+            .await?;
     entity_history::save_recording(
         conn,
         ContentEntityType::CourseSettings,
@@ -1330,7 +1418,7 @@ pub async fn update_course(
                 course_id,
                 async move |tx: &mut PgConnection| {
                     let live = load_settings(&mut *tx, course_id).await?;
-                    write_settings(
+                    let course = write_settings(
                         tx,
                         app_config,
                         &edit(&live),
@@ -1338,7 +1426,12 @@ pub async fn update_course(
                         can_change_chatbot,
                         &embeddings,
                     )
-                    .await
+                    .await?;
+                    if let Some(prerequisites) = prerequisites {
+                        write_prerequisites(tx, app_config, course_id, prerequisites, &embeddings)
+                            .await?;
+                    }
+                    Ok(course)
                 },
             )
             .await
@@ -1404,8 +1497,9 @@ SET name = $1,
   ai_policy = $15,
   course_material_ai_instructions = $16,
   base_module_completion_requires_n_submodule_completions = $17,
-  chapter_unlock_rule = $18
-WHERE id = $19
+  chapter_unlock_rule = $18,
+  exercise_numbering = $19
+WHERE id = $20
   AND deleted_at IS NULL
 RETURNING *
     "#,
@@ -1427,6 +1521,7 @@ RETURNING *
         settings.course_material_ai_instructions,
         settings.base_module_completion_requires_n_submodule_completions,
         settings.chapter_unlock_rule as ChapterUnlockRule,
+        settings.exercise_numbering as ExerciseNumbering,
         course_id
     )
     .fetch_one(&mut *tx)
@@ -1805,8 +1900,14 @@ pub async fn set_metadata(
         audiences: course_audiences.clone(),
         ..live.clone()
     };
-    let embeddings =
-        embed_changed_metadata(conn, app_config, course_id, &edit, &course_prerequisites).await?;
+    let embeddings = embed_changed_metadata(
+        conn,
+        app_config,
+        course_id,
+        &edit,
+        Some(&course_prerequisites),
+    )
+    .await?;
     let course = entity_history::save_recording(
         conn,
         ContentEntityType::CourseSettings,
@@ -1918,19 +2019,22 @@ fn changed_texts<New, Old>(
         .unzip()
 }
 
-/// Embeds the settings texts that `edit` of the live settings and saving `prerequisites` would add
-/// or change.
+/// Embeds the settings texts that `edit` of the live settings and saving `prerequisites`, if given,
+/// would add or change.
 async fn embed_changed_metadata(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
     course_id: Uuid,
     edit: &impl Fn(&CourseSettingsSnapshot) -> CourseSettingsSnapshot,
-    prerequisites: &[EditCoursePrerequisite],
+    prerequisites: Option<&[EditCoursePrerequisite]>,
 ) -> ModelResult<TextEmbeddings> {
     let live = load_settings(conn, course_id).await?;
-    let old_prerequisites = crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
     let mut texts = changed_settings_texts(&edit(&live), &live);
-    texts.extend(changed_prerequisites(prerequisites, &old_prerequisites).1);
+    if let Some(prerequisites) = prerequisites {
+        let old_prerequisites =
+            crate::course_prerequisites::get_by_course_id(conn, course_id).await?;
+        texts.extend(changed_prerequisites(prerequisites, &old_prerequisites).1);
+    }
     TextEmbeddings::create(app_config, texts).await
 }
 
@@ -2344,7 +2448,7 @@ mod test {
                     flagged_answers_threshold: 3,
                     ai_policy: CourseAiPolicy::Limited,
                     course_material_ai_instructions: Some(true),
-                    ..Default::default()
+                    ..CourseUpdate::from(&created)
                 },
                 user,
                 false,
@@ -2358,6 +2462,39 @@ mod test {
             let reread = courses::get_course(tx.as_mut(), course_id).await.unwrap();
             assert_eq!(reread.ai_policy, CourseAiPolicy::Limited);
             assert_eq!(reread.course_material_ai_instructions, Some(true));
+        }
+    }
+
+    mod exercise_numbering {
+        use super::*;
+
+        #[tokio::test]
+        async fn new_courses_number_per_chapter_and_update_course_round_trips_the_mode() {
+            insert_data!(:tx, :user, :org, :course);
+            let created = get_course(tx.as_mut(), course).await.unwrap();
+            assert_eq!(created.exercise_numbering, ExerciseNumbering::PerChapter);
+
+            let updated = update_course(
+                tx.as_mut(),
+                &init_app_conf().expect("Application Configuration initialization failed"),
+                course,
+                CourseUpdate {
+                    exercise_numbering: ExerciseNumbering::Off,
+                    ..CourseUpdate::from(&created)
+                },
+                user,
+                false,
+            )
+            .await
+            .unwrap();
+            assert_eq!(updated.exercise_numbering, ExerciseNumbering::Off);
+            assert_eq!(
+                get_course(tx.as_mut(), course)
+                    .await
+                    .unwrap()
+                    .exercise_numbering,
+                ExerciseNumbering::Off
+            );
         }
     }
 

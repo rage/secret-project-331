@@ -63,18 +63,7 @@ const PRESSED_LADDER: [i64; 35] = ladder(
 /// offset into the step fixed per code. The only place that decides when within the hour a code
 /// goes out.
 pub fn fetch_slot(course_code: &str, at: DateTime<Utc>) -> DateTime<Utc> {
-    // FNV-1a: the standard library's hashers do not promise a stable output, and a code should
-    // keep its grid across processes and releases.
-    let hash = course_code
-        .bytes()
-        .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-            (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
-        });
-    let step = FETCH_GRID_STEP.num_seconds();
-    let offset = i64::try_from(hash % step.unsigned_abs()).unwrap_or(0);
-    let secs = at.timestamp() + i64::from(at.timestamp_subsec_nanos() > 0);
-    let point = (secs - offset + step - 1).div_euclid(step) * step + offset;
-    DateTime::from_timestamp(point, 0).unwrap_or(at)
+    headless_lms_utils::hashed_slot::hashed_slot(course_code, at, FETCH_GRID_STEP)
 }
 
 /// What one code's last enrolment list that fed account linking did, each person counted once in
@@ -420,7 +409,13 @@ waiting AS (
     JOIN credit_registration_active_units au ON TRIM(au.uh_course_code) = codes.course_code
     JOIN credit_registrations cr ON cr.credit_unit_id = au.credit_unit_id
     JOIN credit_registration_subjects subj ON subj.subject_id = cr.subject_id
-    JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+    -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+    CROSS JOIN LATERAL (
+      SELECT *
+      FROM credit_registration_preconditions p0
+      WHERE p0.credit_registration_id = cr.id
+      OFFSET 0
+    ) p
     LEFT JOIN credit_registration_enrolment_check_signals sig ON COALESCE(
       sig.course_module_completion_id,
       sig.external_completion_id

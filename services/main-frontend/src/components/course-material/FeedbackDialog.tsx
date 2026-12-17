@@ -510,14 +510,9 @@ const FeedbackDialog: React.FC<React.PropsWithChildren<Props>> = ({ courseId, pa
                   width: auto;
                 }
 
-                &:hover {
+                &:hover:not(:disabled) {
                   background: ${baseTheme.colors.green[700]};
                   border-color: ${baseTheme.colors.green[700]};
-                }
-
-                &:disabled {
-                  background: ${baseTheme.colors.gray[400]};
-                  border-color: ${baseTheme.colors.gray[400]};
                 }
               `}
             >

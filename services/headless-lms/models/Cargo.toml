@@ -17,8 +17,6 @@ headless-lms-utils = { path = "../utils" }
 tokio = { workspace = true, features = ["time"] }
 # An implementation of futures and streams featuring zero allocations, composability, and itera…
 futures = "0.3.34"
-# A `dotenv` implementation for Rust
-dotenvy = "0.15"
 # 🧰 The Rust SQL Toolkit. An async, pure Rust SQL crate featuring compile-time checked queries
 sqlx.workspace = true
 # A library to generate and parse UUIDs.

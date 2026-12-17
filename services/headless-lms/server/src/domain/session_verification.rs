@@ -31,9 +31,22 @@ const PURPOSE: UserEmailCodePurpose = UserEmailCodePurpose::NetworkVerification;
 const MAX_CODES_PER_DAY: i64 = 10;
 const EXPIRED_CLEANUP_PROBABILITY: f64 = 0.001;
 
+/// The seeded staff user the check applies to in development and test mode, so the feature stays
+/// testable while everyone else is spared the repeated prompts. Shared with the seed.
+pub const DEVELOPMENT_VERIFIED_USER_ID: Uuid = uuid::uuid!("a1c4e7d2-5b83-4f06-9d2a-7e3b1c8f4a60");
+
 /// Whether the user is subject to the check at all: any role at any scope counts, as for the login
-/// code, since a teacher's account is as worth stealing as an admin's.
-pub async fn applies_to(conn: &mut PgConnection, user_id: Uuid) -> ModelResult<bool> {
+/// code, since a teacher's account is as worth stealing as an admin's. With `test_mode` or
+/// `development_uuid_login` on, only [`DEVELOPMENT_VERIFIED_USER_ID`] is, and only if it has a role.
+pub async fn applies_to(
+    conn: &mut PgConnection,
+    app_conf: &ApplicationConfiguration,
+    user_id: Uuid,
+) -> ModelResult<bool> {
+    let is_development = app_conf.test_mode || app_conf.development_uuid_login;
+    if is_development && user_id != DEVELOPMENT_VERIFIED_USER_ID {
+        return Ok(false);
+    }
     models::roles::has_any_role(conn, user_id).await
 }
 
@@ -146,7 +159,7 @@ pub async fn check_session(
     user_id: Uuid,
     req: &HttpRequest,
 ) -> ModelResult<SessionCheck> {
-    if !applies_to(conn, user_id).await? {
+    if !applies_to(conn, app_conf, user_id).await? {
         return Ok(SessionCheck::Exempt);
     }
     Ok(

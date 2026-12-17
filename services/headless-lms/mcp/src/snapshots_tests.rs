@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use headless_lms_models::{
     course_modules::{CreditRegistrationRoute, ExamRequirement},
-    courses::{ChapterUnlockRule, CourseAiPolicy},
+    courses::{ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering},
     library::entity_snapshots::{ExerciseBundle, PageSnapshot},
 };
 use pretty_assertions::assert_eq;
@@ -138,6 +138,22 @@ fn settings_round_trip_and_policy_conversion() {
         CompletionPolicy::ByExam(r) if r.course_module_id == id("extra")
     ));
     assert_eq!(extra.exam_requirement, ExamRequirement::Platform);
+}
+
+#[test]
+fn exercise_numbering_round_trips() {
+    let mut state = course();
+    let mut doc = settings_document(&state, &course_row());
+    assert_eq!(
+        doc.course.exercise_numbering,
+        state.settings.exercise_numbering
+    );
+    doc.course.exercise_numbering = ExerciseNumbering::CourseWide;
+    apply_settings(&mut state, &doc);
+    assert_eq!(
+        state.settings.exercise_numbering,
+        ExerciseNumbering::CourseWide
+    );
 }
 
 #[test]

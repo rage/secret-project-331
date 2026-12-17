@@ -49,6 +49,9 @@ pub async fn record_student_number_change(
 /// the person's unused linking mails so a new one can go out. Both the student's own unlink and the
 /// admin unlink call this rather than each doing the soft-delete and the recompute themselves;
 /// callers keep owning the transaction and any admin-action row around it.
+///
+/// When a newer account of the student waits for the number (an old-account case), its course
+/// code's enrollment list is made due at once, so the linking email follows within minutes.
 pub async fn unlink_verified_student_number(
     conn: &mut PgConnection,
     verified_student_number_id: Uuid,
@@ -63,5 +66,14 @@ pub async fn unlink_verified_student_number(
     )
     .await?;
     verified_student_numbers::soft_delete(conn, verified_student_number_id).await?;
+    for course_code in
+        crate::credit_registration_old_account_cases::get_standing_course_codes_by_old_user(
+            conn,
+            subject_user_id,
+        )
+        .await?
+    {
+        crate::credit_registration_roster_schedules::request_fetch(conn, &course_code).await?;
+    }
     record_student_number_change(conn, subject_user_id, actor_user_id, event_kind, message).await
 }

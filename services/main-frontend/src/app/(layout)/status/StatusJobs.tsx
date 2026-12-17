@@ -5,10 +5,16 @@ import { CheckCircle, Clock, XmarkCircle } from "@vectopus/atlas-icons-react"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { useStatusJobs } from "@/hooks/useStatusJobs"
 import { baseTheme } from "@/shared-module/common/styles"
 import { QueryResult, Table } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  NAME: "name",
+  SUCCEEDED: "succeeded",
+  FAILED: "failed",
+  ACTIVE: "active",
+} as const
 
 const iconRowCss = css`
   display: flex;
@@ -25,37 +31,37 @@ const StatusJobs: React.FC = () => {
       {(jobs) => (
         <Table
           caption={t("status-jobs")}
-          density={DENSITY_COMPACT}
-          rowHover
           rows={jobs}
           rowKey={(job) => job.name}
           className={css`
             margin-top: 1rem;
           `}
           columns={[
-            { header: t("status-name"), cell: (job) => job.name },
+            { id: COLUMN_ID.NAME, header: t("status-name"), cell: ({ row }) => row.original.name },
             {
+              id: COLUMN_ID.SUCCEEDED,
               header: t("status-succeeded"),
-              cell: (job) => (
+              cell: ({ row }) => (
                 <div className={iconRowCss}>
-                  {(job.succeeded ?? 0) > 0 && (
+                  {(row.original.succeeded ?? 0) > 0 && (
                     <CheckCircle size={16} color={baseTheme.colors.green[600]} />
                   )}
                   <span
                     className={css`
                       color: ${baseTheme.colors.green[600]};
-                      font-weight: ${(job.succeeded ?? 0) > 0 ? "600" : "normal"};
+                      font-weight: ${(row.original.succeeded ?? 0) > 0 ? "600" : "normal"};
                     `}
                   >
-                    {job.succeeded ?? 0}
+                    {row.original.succeeded ?? 0}
                   </span>
                 </div>
               ),
             },
             {
+              id: COLUMN_ID.FAILED,
               header: t("status-failed-count"),
-              cell: (job) => {
-                const hasFailures = (job.failed ?? 0) > 0
+              cell: ({ row }) => {
+                const hasFailures = (row.original.failed ?? 0) > 0
                 return (
                   <div className={iconRowCss}>
                     {hasFailures && <XmarkCircle size={16} color={baseTheme.colors.red[600]} />}
@@ -65,16 +71,17 @@ const StatusJobs: React.FC = () => {
                         font-weight: ${hasFailures ? "600" : "normal"};
                       `}
                     >
-                      {job.failed ?? 0}
+                      {row.original.failed ?? 0}
                     </span>
                   </div>
                 )
               },
             },
             {
+              id: COLUMN_ID.ACTIVE,
               header: t("status-active"),
-              cell: (job) => {
-                const isActive = (job.active ?? 0) > 0
+              cell: ({ row }) => {
+                const isActive = (row.original.active ?? 0) > 0
                 return (
                   <div className={iconRowCss}>
                     {isActive && <Clock size={16} color={baseTheme.colors.blue[700]} />}
@@ -84,7 +91,7 @@ const StatusJobs: React.FC = () => {
                         font-weight: ${isActive ? "600" : "normal"};
                       `}
                     >
-                      {job.active ?? 0}
+                      {row.original.active ?? 0}
                     </span>
                   </div>
                 )

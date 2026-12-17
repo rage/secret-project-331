@@ -89,14 +89,7 @@ const CongratulationsLinks: React.FC<React.PropsWithChildren<CongratulationsLink
   }
 
   return (
-    <CTAWrapper
-      className={css`
-        button:disabled,
-        button[aria-disabled="true"] {
-          color: #91ac97 !important;
-        }
-      `}
-    >
+    <CTAWrapper>
       {moduleOffersCreditOrCompletionRegistration(module) && (
         <Cta
           href={`${COMPLETION_REGISTRATION_BASE_PATH}/${module.module_id}`}

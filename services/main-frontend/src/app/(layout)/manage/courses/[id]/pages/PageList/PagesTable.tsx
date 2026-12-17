@@ -17,6 +17,13 @@ import PageRowActions, {
   type MovePolicy,
 } from "./PageRowActions"
 
+const COLUMN_ID = {
+  TITLE: "title",
+  URL_PATH: "urlPath",
+  HIDDEN: "hidden",
+  ACTIONS: "actions",
+} as const
+
 interface PagesTableProps {
   pages: Page[]
   chapter: Chapter | undefined
@@ -60,12 +67,27 @@ const PagesTable: React.FC<PagesTableProps> = ({
       rowKey={(page) => page.id}
       emptyState={null}
       columns={[
-        { header: t("label-title"), cell: (page) => page.title, grow: true },
-        { header: t("label-url-path"), cell: (page) => page.url_path, grow: true },
-        { header: t("label-hidden"), cell: (page) => (page.hidden ? t("yes") : "") },
         {
-          header: <VisuallyHidden>{t("label-actions")}</VisuallyHidden>,
-          cell: (page) => (
+          id: COLUMN_ID.TITLE,
+          header: t("label-title"),
+          cell: ({ row }) => row.original.title,
+          meta: { grow: true },
+        },
+        {
+          id: COLUMN_ID.URL_PATH,
+          header: t("label-url-path"),
+          cell: ({ row }) => row.original.url_path,
+          meta: { grow: true },
+        },
+        {
+          id: COLUMN_ID.HIDDEN,
+          header: t("label-hidden"),
+          cell: ({ row }) => (row.original.hidden ? t("yes") : ""),
+        },
+        {
+          id: COLUMN_ID.ACTIONS,
+          header: () => <VisuallyHidden>{t("label-actions")}</VisuallyHidden>,
+          cell: ({ row: { original: page } }) => (
             <PageRowActions
               page={page}
               chapter={chapter}
@@ -75,7 +97,7 @@ const PagesTable: React.FC<PagesTableProps> = ({
               reload={reload}
             />
           ),
-          align: ALIGN_END,
+          meta: { align: ALIGN_END },
         },
       ]}
     />

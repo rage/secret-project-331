@@ -144,7 +144,13 @@ FROM (
       OR EXISTS (
         SELECT 1
         FROM credit_registrations cr
-          JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+          -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+          CROSS JOIN LATERAL (
+            SELECT *
+            FROM credit_registration_preconditions p0
+            WHERE p0.credit_registration_id = cr.id
+            OFFSET 0
+          ) p
           JOIN UNNEST(
               $7::credit_registration_state [],
               $8::boolean [],
@@ -256,7 +262,13 @@ WHERE cie.course_id = $1
     OR EXISTS (
       SELECT 1
       FROM credit_registrations cr
-        JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
+        -- OFFSET 0 keeps this a per-row lookup; see credit_registrations/student_view.rs.
+        CROSS JOIN LATERAL (
+          SELECT *
+          FROM credit_registration_preconditions p0
+          WHERE p0.credit_registration_id = cr.id
+          OFFSET 0
+        ) p
         JOIN UNNEST(
             $11::credit_registration_state [],
             $12::boolean [],

@@ -12,9 +12,9 @@
 
 use std::path::Path;
 
+use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::{FileStoreRuntimeConfig, program_config::ProgramConfig};
 use crate::{setup_file_store, setup_tracing};
-use dotenvy::dotenv;
 use futures::{StreamExt, stream};
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{self as models, error::TryToOptional};
@@ -25,13 +25,12 @@ use sqlx::{PgConnection, PgPool};
 const MAX_CONCURRENT_REAPS: usize = 8;
 
 pub async fn main() -> anyhow::Result<()> {
-    dotenv().ok();
     ProgramConfig::ensure_default_rust_log_for_workers();
     setup_tracing()?;
     let database_url = ProgramConfig::database_url_with_default();
     let base_url = ProgramConfig::required("BASE_URL")?;
     let file_store = setup_file_store(&FileStoreRuntimeConfig::try_from_env()?, &base_url).await;
-    let db_pool = PgPool::connect(&database_url).await?;
+    let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
     reap(&db_pool, file_store.as_ref()).await
 }
 
@@ -122,7 +121,8 @@ mod tests {
     /// Committed, because `reap` reads through a pool of its own.
     #[actix_web::test]
     async fn reaps_an_upload_whose_object_is_already_gone() {
-        insert_data!(:tx);
+        let mut conn = IsolatedConn::init().await;
+        let mut tx = conn.begin().await;
         let file_id = models::file_uploads::insert(
             tx.as_mut(),
             "vanished.png",
@@ -141,13 +141,13 @@ mod tests {
             .expect("backdate");
         tx.commit().await;
 
-        let pool = PgPool::connect(&dev_database_url())
+        let pool = PgPool::connect(&isolated_database_url().await)
             .await
             .expect("test pool");
         reap(&pool, &temp_file_store())
             .await
             .expect("a missing object must not fail the run");
-        let mut check_conn = Conn::init().await;
+        let mut check_conn = IsolatedConn::init().await;
         let mut check_tx = check_conn.begin().await;
         assert!(
             models::file_uploads::get_many(check_tx.as_mut(), &[file_id])

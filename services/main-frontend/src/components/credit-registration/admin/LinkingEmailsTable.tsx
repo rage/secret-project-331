@@ -6,9 +6,9 @@ import { useTranslation } from "react-i18next"
 
 import AdminResendLinkingEmailDialog from "@/components/credit-registration/admin/AdminResendLinkingEmailDialog"
 import LinkingEmailSendStatus from "@/components/credit-registration/admin/LinkingEmailSendStatus"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   ID_PREFIX_LENGTH,
   LINK_QUIET,
   TABLE_STACK,
@@ -27,7 +27,7 @@ import {
 } from "@/components/credit-registration/ZonedTimestamp"
 import type { AccountLinkingEmailRow } from "@/generated/api/types.generated"
 import { manageUserRoute } from "@/shared-module/common/utils/routes"
-import type { TableColumn } from "@/shared-module/components"
+import type { TableColumnDef } from "@/shared-module/components"
 import { Link, Menu, Table } from "@/shared-module/components"
 
 const RESEND_ITEM = "resend"
@@ -129,60 +129,63 @@ const LinkingEmailsTable: React.FC<LinkingEmailsTableProps> = ({
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const canResend = useIsAccountLinkingEnabled()
-  const columns: TableColumn<AccountLinkingEmailRow>[] = [
+  const columns: TableColumnDef<AccountLinkingEmailRow>[] = [
     ...(showsCourse
-      ? [
+      ? ([
           {
+            id: COLUMN_ID.course,
             header: t("label-course"),
-            grow: true,
-            minWidth: "10rem",
-            cell: (row: AccountLinkingEmailRow) => (
+            meta: { grow: true, minWidth: "10rem" },
+            cell: ({ row: { original: row } }) => (
               <span className={breakAnywhereCss}>{row.course_name}</span>
             ),
           },
-        ]
+        ] satisfies TableColumnDef<AccountLinkingEmailRow>[])
       : []),
     {
+      id: COLUMN_ID.sentTo,
       header: t("credit-registration-admin-column-sent-to"),
-      minWidth: "12rem",
-      cell: (row) => <EmailAddress address={row.emailed_to} />,
+      meta: { minWidth: "12rem" },
+      cell: ({ row: { original: row } }) => <EmailAddress address={row.emailed_to} />,
     },
     {
+      id: COLUMN_ID.sent,
       header: t("credit-registration-admin-column-sent"),
-      minWidth: "7rem",
-      nowrap: true,
-      cell: (row) => <ZonedTimestamp at={row.claimed_at} />,
+      meta: { minWidth: "7rem", nowrap: true },
+      cell: ({ row: { original: row } }) => <ZonedTimestamp at={row.claimed_at} />,
     },
     {
+      id: COLUMN_ID.student,
       header: t("label-student"),
-      minWidth: "9rem",
-      cell: (row) => <StudentCell row={row} />,
+      meta: { minWidth: "9rem" },
+      cell: ({ row: { original: row } }) => <StudentCell row={row} />,
     },
     {
+      id: COLUMN_ID.sendStatusHeader,
       header: t("credit-registration-admin-send-status-header"),
-      minWidth: "10rem",
-      nowrap: false,
-      cell: (row) => <SendCell row={row} />,
+      meta: { minWidth: "10rem", nowrap: false },
+      cell: ({ row: { original: row } }) => <SendCell row={row} />,
     },
     {
+      id: COLUMN_ID.link,
       header: t("credit-registration-admin-column-link"),
-      minWidth: "10rem",
-      cell: (row) => <LinkCell row={row} />,
+      meta: { minWidth: "10rem" },
+      cell: ({ row: { original: row } }) => <LinkCell row={row} />,
     },
     ...(canResend
-      ? [
+      ? ([
           {
+            id: COLUMN_ID.actions,
             header: t("label-actions"),
-            minWidth: "5rem",
-            cell: (row: AccountLinkingEmailRow) => <ResendAction row={row} />,
+            meta: { minWidth: "5rem" },
+            cell: ({ row: { original: row } }) => <ResendAction row={row} />,
           },
-        ]
+        ] satisfies TableColumnDef<AccountLinkingEmailRow>[])
       : []),
   ]
   return (
     <Table
       caption={t("credit-registration-tab-linking-emails")}
-      density={DENSITY_COMPACT}
       responsive={TABLE_STACK}
       rowKey={(row) => row.id}
       rows={rows}

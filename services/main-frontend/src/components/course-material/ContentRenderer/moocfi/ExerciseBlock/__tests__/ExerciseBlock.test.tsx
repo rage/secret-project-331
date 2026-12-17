@@ -27,12 +27,14 @@ interface FakeIframeProps {
   getAnswerDraft?: () => unknown
   detectLoadFailure?: boolean
   onReady?: () => void
-  ref?: React.Ref<{ focusFirstInvalid: () => void }>
+  ref?: React.Ref<{ focusFirstInvalid: () => void; postMessage: (message: unknown) => boolean }>
   title: string
 }
 
 const mockIframeProps = new Map<string, FakeIframeProps>()
 const mockFocusFirstInvalid = jest.fn<void, [string]>()
+/** What the host posted to each task's iframe; returns whether the iframe was connected. */
+const mockPostToIframe = jest.fn<boolean, [string, unknown]>()
 const mockFetchExercise = jest.fn<Promise<CourseMaterialExercise>, []>()
 const mockFetchLocks = jest.fn<Promise<unknown[]>, []>()
 const mockPostSubmission = jest.fn()
@@ -138,6 +140,7 @@ jest.mock("@/shared-module/exercise-iframe-host/MessageChannelIFrame", () => {
     mockIframeProps.set(taskId, props)
     useImperativeHandle(props.ref, () => ({
       focusFirstInvalid: () => mockFocusFirstInvalid(taskId),
+      postMessage: (message: unknown) => mockPostToIframe(taskId, message),
     }))
     return createElement("div", { "data-testid": `iframe-${taskId}` })
   }
@@ -150,12 +153,14 @@ const makeTask = (
   id: string,
   orderNumber: number,
   previousSubmission: CourseMaterialExerciseTask["previous_submission"] = null,
+  preparesAnswers = false,
 ): CourseMaterialExerciseTask =>
   ({
     id,
     order_number: orderNumber,
     exercise_slide_id: "slide-1",
     exercise_iframe_url: "https://plugin.example/iframe",
+    prepares_answers: preparesAnswers,
     exercise_service_slug: "survey",
     assignment: [],
     public_spec: { id },
@@ -328,6 +333,7 @@ beforeEach(() => {
   })
   mockIframeProps.clear()
   mockFocusFirstInvalid.mockReset()
+  mockPostToIframe.mockReset().mockReturnValue(true)
   mockFetchExercise.mockReset()
   mockFetchLocks.mockReset().mockResolvedValue([])
   mockPostSubmission.mockReset()
@@ -904,6 +910,8 @@ describe("ExerciseBlock pastes", () => {
           { exercise_task_id: "task-2", answer_kind: "json", data_json: { b: 2 } },
         ],
       },
+      // jsdom is not a secure context, so no proof is sent.
+      headers: {},
     })
     expect(reply).toEqual({
       message: "paste-result",
@@ -1021,20 +1029,262 @@ describe("ExerciseBlock pastes", () => {
     expect(mockRevokeSubmissionShare).toHaveBeenCalledWith({ path: { token: "share-1" } })
     expect(reply).toEqual({ message: "remove-paste-result", requestId: "r-2", success: true })
   })
+})
 
-  it("uploads files for a paste once the deadline has passed", async () => {
+/** The `prepare-answer` requests the host posted to the task's iframe. */
+const prepareRequests = (taskId: string) =>
+  mockPostToIframe.mock.calls
+    .filter(
+      ([id, message]) =>
+        id === taskId && (message as { message?: string }).message === "prepare-answer",
+    )
+    .map(([, message]) => message as { requestId: string })
+
+/** Answers the task's latest `prepare-answer` as an iframe would: its prepared answer, then the reply. */
+const finishPreparing = async (
+  taskId: string,
+  outcome: { answer: { data: unknown; files?: string[] } } | { error: string },
+) => {
+  const request = prepareRequests(taskId).at(-1)
+  if (!request) {
+    throw new Error(`No prepare-answer was posted to ${taskId}`)
+  }
+  await act(async () => {
+    const port = { postMessage: jest.fn() } as unknown as MessagePort
+    if ("answer" in outcome) {
+      await iframeOf(taskId).onMessageFromIframe(
+        { message: "current-state", valid: true, ...outcome.answer },
+        port,
+      )
+    }
+    await iframeOf(taskId).onMessageFromIframe(
+      "answer" in outcome
+        ? { message: "answer-prepared", requestId: request.requestId, success: true }
+        : {
+            message: "answer-prepared",
+            requestId: request.requestId,
+            success: false,
+            error: outcome.error,
+          },
+      port,
+    )
+  })
+}
+
+const UPLOAD = { message: "file-upload", requestId: "u-1", files: [new File(["x"], "a.tar")] }
+
+describe("ExerciseBlock answer preparation", () => {
+  it("prepares only the tasks whose service asks for it, and submits what they prepared", async () => {
     await renderExerciseBlock(
-      makeExercise([makeTask("task-1", 0)], {
-        exercise: {
-          ...makeExercise([]).exercise,
-          deadline: "2020-01-01T00:00:00Z",
-        },
+      makeExercise([makeTask("task-1", 0, null, true), makeTask("task-2", 1)]),
+    )
+    await reportAnswer("task-1", { data: null, valid: true })
+    await reportAnswer("task-2", { data: { b: 2 }, valid: true })
+    mockPostSubmission.mockReturnValue(new Promise(() => {}))
+
+    fireEvent.click(submitButton())
+
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    expect(prepareRequests("task-2")).toEqual([])
+    expect(mockPostSubmission).not.toHaveBeenCalled()
+
+    await finishPreparing("task-1", { answer: { data: null, files: ["upload-1"] } })
+
+    await waitFor(() =>
+      expect(mockPostSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: {
+            exercise_slide_id: "slide-1",
+            exercise_task_submissions: [
+              {
+                exercise_task_id: "task-1",
+                answer_kind: "file",
+                data_json: null,
+                data_files: ["upload-1"],
+              },
+              { exercise_task_id: "task-2", answer_kind: "json", data_json: { b: 2 } },
+            ],
+          },
+        }),
+      ),
+    )
+  })
+
+  it("submits without asking when no task's service prepares answers", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0)]))
+    await reportAnswer("task-1", { data: { a: 1 }, valid: true })
+    mockPostSubmission.mockReturnValue(new Promise(() => {}))
+
+    fireEvent.click(submitButton())
+
+    await waitFor(() => expect(mockPostSubmission).toHaveBeenCalled())
+    expect(prepareRequests("task-1")).toEqual([])
+  })
+
+  it("submits nothing when preparing fails", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    await finishPreparing("task-1", { error: "Upload failed" })
+
+    await waitFor(() => expect(submitButton()).toHaveAttribute("aria-disabled", "false"))
+    expect(mockPostSubmission).not.toHaveBeenCalled()
+  })
+
+  it("submits nothing when the iframe that must prepare is not connected", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+    mockPostToIframe.mockReturnValue(false)
+
+    fireEvent.click(submitButton())
+
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    await act(flushQueryNotifications)
+    expect(mockPostSubmission).not.toHaveBeenCalled()
+  })
+
+  it("refuses an answer upload outside a preparation, without storing anything", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+
+    const reply = await sendFromIframe("task-1", UPLOAD)
+
+    expect(reply).toMatchObject({ message: "upload-result", requestId: "u-1", success: false })
+    expect(mockUploadFiles).not.toHaveBeenCalled()
+  })
+
+  it("accepts one answer upload per preparation", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+    mockPostSubmission.mockReturnValue(new Promise(() => {}))
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+
+    const first = await sendFromIframe("task-1", UPLOAD)
+    const second = await sendFromIframe("task-1", { ...UPLOAD, requestId: "u-2" })
+
+    expect(first).toMatchObject({ requestId: "u-1", success: true })
+    expect(second).toMatchObject({ requestId: "u-2", success: false })
+    expect(mockUploadFiles).toHaveBeenCalledTimes(1)
+  })
+
+  it("submits nothing when another task's answer became invalid while one prepared", async () => {
+    await renderExerciseBlock(
+      makeExercise([makeTask("task-1", 0, null, true), makeTask("task-2", 1)]),
+    )
+    await reportAnswer("task-1", { data: null, valid: true })
+    await reportAnswer("task-2", { data: { b: 2 }, valid: true })
+
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    await reportAnswer("task-2", { data: null, valid: false, validityMessages: ["Pick one"] })
+    await finishPreparing("task-1", { answer: { data: null, files: ["upload-1"] } })
+
+    await act(flushQueryNotifications)
+    expect(mockPostSubmission).not.toHaveBeenCalled()
+  })
+
+  it("submits the prepared answer, not one the iframe posted after replying", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+    mockPostSubmission.mockReturnValue(new Promise(() => {}))
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    const requestId = prepareRequests("task-1")[0]?.requestId
+    const port = { postMessage: jest.fn() } as unknown as MessagePort
+
+    await act(async () => {
+      const iframe = iframeOf("task-1")
+      await iframe.onMessageFromIframe(
+        { message: "current-state", data: null, files: ["upload-1"], valid: true },
+        port,
+      )
+      await iframe.onMessageFromIframe(
+        { message: "answer-prepared", requestId, success: true },
+        port,
+      )
+      // Before the submit resumes: an edit the student made after the upload.
+      void iframe.onMessageFromIframe({ message: "current-state", data: null, valid: true }, port)
+    })
+
+    await waitFor(() =>
+      expect(mockPostSubmission).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            exercise_task_submissions: [expect.objectContaining({ data_files: ["upload-1"] })],
+          }),
+        }),
+      ),
+    )
+  })
+
+  it("fails a prepare at once when the iframe reloads", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: true })
+
+    fireEvent.click(submitButton())
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    reportConnection("task-1", "loading")
+
+    await waitFor(() => expect(submitButton()).toHaveAttribute("aria-disabled", "false"))
+    expect(mockPostSubmission).not.toHaveBeenCalled()
+    const reply = await sendFromIframe("task-1", UPLOAD)
+    expect(reply).toMatchObject({ success: false })
+  })
+
+  it("sends one prepare for two pastes asked at once", async () => {
+    await renderExerciseBlock(makeExercise([makeTask("task-1", 0, null, true)]))
+    await reportAnswer("task-1", { data: null, valid: false })
+    const port = { postMessage: jest.fn() } as unknown as MessagePort
+    const iframe = iframeOf("task-1")
+    let pastes: Promise<unknown> = Promise.resolve()
+    await act(async () => {
+      pastes = Promise.all([
+        iframe.onMessageFromIframe({ message: "create-paste", requestId: "r-1" }, port),
+        iframe.onMessageFromIframe({ message: "create-paste", requestId: "r-2" }, port),
+      ])
+      await flushQueryNotifications()
+    })
+    expect(prepareRequests("task-1")).toHaveLength(1)
+
+    await finishPreparing("task-1", { error: "Upload failed" })
+    await act(() => pastes)
+    expect(jest.mocked(port.postMessage).mock.calls.map(([reply]) => reply)).toEqual([
+      expect.objectContaining({ requestId: "r-1", success: false, error: "Upload failed" }),
+      expect.objectContaining({ requestId: "r-2", success: false, error: "Upload failed" }),
+    ])
+  })
+
+  it("prepares the answer before pasting it, and uploads for a paste after the deadline", async () => {
+    await renderExerciseBlock(
+      makeExercise([makeTask("task-1", 0, null, true)], {
+        exercise: { ...makeExercise([]).exercise, deadline: "2020-01-01T00:00:00Z" },
       } as Partial<CourseMaterialExercise>),
     )
-    const file = new File(["fn main() {}"], "main.rs")
+    await reportAnswer("task-1", { data: null, valid: false })
+    mockPostAnswerPaste.mockResolvedValue(PASTE_LINK)
 
-    await sendFromIframe("task-1", { message: "file-upload", requestId: "u-1", files: [file] })
+    let reply: Promise<unknown> = Promise.resolve()
+    act(() => {
+      reply = sendFromIframe("task-1", { message: "create-paste", requestId: "r-1" })
+    })
+    await waitFor(() => expect(prepareRequests("task-1")).toHaveLength(1))
+    expect(mockPostAnswerPaste).not.toHaveBeenCalled()
+    await sendFromIframe("task-1", UPLOAD)
+    await finishPreparing("task-1", { answer: { data: null, files: ["upload-1"] } })
 
-    expect(mockUploadFiles).toHaveBeenCalledWith("task-1", [file], true)
+    expect(mockUploadFiles).toHaveBeenCalledWith("task-1", UPLOAD.files, true, null)
+    await expect(reply).resolves.toMatchObject({ message: "paste-result", success: true })
+    expect(mockPostAnswerPaste).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          exercise_task_submissions: [
+            expect.objectContaining({ exercise_task_id: "task-1", data_files: ["upload-1"] }),
+          ],
+        }),
+      }),
+    )
   })
 })

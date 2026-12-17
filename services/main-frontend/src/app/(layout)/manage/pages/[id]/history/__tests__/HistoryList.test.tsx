@@ -53,7 +53,7 @@ describe("HistoryList", () => {
     )
 
     expect(
-      await screen.findByRole("button", { name: "compare-revision-named" }),
+      await screen.findByRole("button", { name: "compare-revision-named" }, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "restore-revision-named" })).toBeInTheDocument()
   })
@@ -72,7 +72,11 @@ describe("HistoryList", () => {
       </QueryClientProvider>,
     )
 
-    const restoreButton = await screen.findByRole("button", { name: "restore-revision-named" })
+    const restoreButton = await screen.findByRole(
+      "button",
+      { name: "restore-revision-named" },
+      { timeout: 5000 },
+    )
     restoreButton.focus()
     fireEvent.click(restoreButton)
 

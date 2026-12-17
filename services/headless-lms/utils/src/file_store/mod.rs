@@ -147,21 +147,35 @@ fn generate_cache_folder_dir() -> UtilResult<PathBuf> {
 }
 
 /// `Content-Disposition` that makes browsers save the file as `file_name`. The plain `filename`
-/// is an ASCII fallback for clients that ignore the RFC 6266 `filename*`.
+/// is an ASCII fallback for clients that ignore the RFC 6266 `filename*`. Signed storage URLs use
+/// [`ascii_attachment_content_disposition`] instead.
 pub fn attachment_content_disposition(file_name: &str) -> String {
+    let encoded_file_name =
+        percent_encoding::utf8_percent_encode(file_name, percent_encoding::NON_ALPHANUMERIC);
+    format!(
+        "{}; filename*=UTF-8''{encoded_file_name}",
+        ascii_attachment_content_disposition(file_name)
+    )
+}
+
+/// `Content-Disposition` with only an ASCII `filename`, for signed Cloud Storage URLs:
+/// google-cloud-storage signs a `*` in a query value unencoded while Cloud Storage verifies it as
+/// `%2A`, so a `filename*` breaks the signature. Accents are dropped (`ö` becomes `o`); other
+/// non-ASCII characters and `*` become `_`.
+pub fn ascii_attachment_content_disposition(file_name: &str) -> String {
+    use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
     let ascii_file_name: String = file_name
-        .chars()
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
         .map(|c| {
-            if c.is_ascii() && !c.is_ascii_control() && c != '"' && c != '\\' {
+            if c.is_ascii() && !c.is_ascii_control() && !matches!(c, '"' | '\\' | '*') {
                 c
             } else {
                 '_'
             }
         })
         .collect();
-    let encoded_file_name =
-        percent_encoding::utf8_percent_encode(file_name, percent_encoding::NON_ALPHANUMERIC);
-    format!("attachment; filename=\"{ascii_file_name}\"; filename*=UTF-8''{encoded_file_name}")
+    format!("attachment; filename=\"{ascii_file_name}\"")
 }
 
 fn path_to_str(path: &Path) -> UtilResult<&str> {
@@ -221,4 +235,25 @@ pub fn repository_checkout_archive_path(repository_id: Uuid, checkout_id: Uuid) 
     PathBuf::from(format!(
         "repository_exercises/{repository_id}/checkouts/{checkout_id}.tar.zst"
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ascii_disposition_has_no_star_and_drops_accents() {
+        assert_eq!(
+            ascii_attachment_content_disposition("Hymiö*\"日.tar.zst"),
+            "attachment; filename=\"Hymio___.tar.zst\""
+        );
+    }
+
+    #[test]
+    fn full_disposition_keeps_the_utf8_name() {
+        assert_eq!(
+            attachment_content_disposition("ö.zip"),
+            "attachment; filename=\"o.zip\"; filename*=UTF-8''%C3%B6%2Ezip"
+        );
+    }
 }

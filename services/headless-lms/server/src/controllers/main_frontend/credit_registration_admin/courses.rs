@@ -8,7 +8,7 @@ use headless_lms_models::course_module_suotar_configurations::SuotarConfigCheck;
 use headless_lms_models::course_module_suotar_configurations::{
     self, SuotarModuleOverview, get_config_facts_for_modules_with_course_code,
 };
-use headless_lms_models::course_modules::CourseModule;
+use headless_lms_models::course_modules::{CourseModule, course_code_match_key};
 use headless_lms_models::credit_registration_admin_actions::{
     CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
     NewCreditRegistrationAdminAction,
@@ -26,6 +26,8 @@ use headless_lms_models::external_credit_targets::{
 use headless_lms_models::library::credit_registration::config_validation::{
     CourseCodeVerdict, check_module_config, check_target_code_config,
 };
+use headless_lms_models::sisu_catalog_codes::{self, SisuCatalogCheckOutcome};
+use headless_lms_models::sisu_catalog_findings::{self, SisuSetupProblem};
 use headless_lms_utils::strings::is_ietf_language_code_like;
 use utoipa::ToSchema;
 
@@ -85,6 +87,9 @@ pub struct CreditRegistrationCourseStats {
     pub enrolment_link: Option<String>,
     pub paused_at: Option<DateTime<Utc>>,
     pub pause_reason: Option<String>,
+    /// A registration ends as an assessment item attainment by design; see
+    /// [`course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment`].
+    pub completes_as_partial_attainment: bool,
     pub last_listed_at: Option<DateTime<Utc>>,
     /// What the current facts say. Recomputed on read, so a configuration fixed a minute ago no
     /// longer shows as broken.
@@ -118,18 +123,40 @@ pub struct CreditRegistrationCourseStats {
     pub where_registrations_stand: Vec<CreditRegistrationStepCount>,
     pub last_registered_at: Option<DateTime<Utc>>,
     pub top_error_code: Option<CreditRegistrationErrorCode>,
+    /// Confirmed problems the Sisu catalog checks found with the code's setup; always empty for a
+    /// disabled mooc.fi target, which registers nothing.
+    pub sisu_setup_problems: Vec<SisuSetupProblem>,
+    /// How the code's latest Sisu catalog check ended; `None` before the first, and without a
+    /// code.
+    pub sisu_check_outcome: Option<SisuCatalogCheckOutcome>,
+}
+
+impl CreditRegistrationCourseStats {
+    /// Counted in the tab badge: the configuration fails its check, or the code has a Sisu setup
+    /// problem.
+    fn is_misconfigured(&self) -> bool {
+        self.check.message.is_some() || !self.sisu_setup_problems.is_empty()
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
 pub struct CreditRegistrationStatsByCourse {
     /// Modules first, then mooc.fi codes.
     pub credit_units: Vec<CreditRegistrationCourseStats>,
-    /// Modules and mooc.fi codes whose current facts fail the check, which is the tab badge.
+    /// Modules and mooc.fi codes whose current facts fail the check or whose code has a Sisu setup
+    /// problem, which is the tab badge.
     pub misconfigured_count: i64,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct AdminPauseCourseModulePayload {
+    pub reason: String,
+}
+
+/// The body of `POST /courses/{course_module_id}/partial-attainment`.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AdminSetCourseModulePartialAttainmentPayload {
+    pub completes_as_partial_attainment: bool,
     pub reason: String,
 }
 
@@ -191,6 +218,9 @@ pub struct AdminExternalCreditTargetCodePayload {
     /// Older course codes an attainment of which counts as holding this one.
     #[serde(default)]
     pub equivalent_course_codes: Vec<String>,
+    /// See [`ExternalCreditTargetCode::completes_as_partial_attainment`].
+    #[serde(default)]
+    pub completes_as_partial_attainment: bool,
 }
 
 /// One module that registers credits, or a mooc.fi code, with its course code.
@@ -416,10 +446,36 @@ pub async fn get_credit_registration_stats_by_course(
             .map(codeless_target_course_stats),
     );
 
+    let codes: Vec<String> = credit_units
+        .iter()
+        .filter_map(|row| row.uh_course_code.as_deref().map(course_code_match_key))
+        .collect();
+    let sisu_problems =
+        sisu_catalog_findings::get_setup_problems_by_code(&mut conn, Some(&codes)).await?;
+    let sisu_outcomes: HashMap<String, Option<SisuCatalogCheckOutcome>> =
+        sisu_catalog_codes::get(&mut conn, Some(&codes))
+            .await?
+            .into_iter()
+            .map(|code| (code.course_code, code.last_outcome))
+            .collect();
+    for row in &mut credit_units {
+        if let Some(code) = row.uh_course_code.as_deref() {
+            let key = course_code_match_key(code);
+            // Matches `get_credit_unit_ids_with_setup_problems`, so the badge and the alert agree.
+            let is_registering = row
+                .external_credit_target
+                .as_ref()
+                .is_none_or(|target| target.enabled_at.is_some());
+            if is_registering {
+                row.sisu_setup_problems = sisu_problems.get(&key).cloned().unwrap_or_default();
+            }
+            row.sisu_check_outcome = sisu_outcomes.get(&key).copied().flatten();
+        }
+    }
     token.authorized_ok(web::Json(CreditRegistrationStatsByCourse {
         misconfigured_count: credit_units
             .iter()
-            .filter(|row| row.check.message.is_some())
+            .filter(|row| row.is_misconfigured())
             .count() as i64,
         credit_units,
     }))
@@ -526,6 +582,61 @@ pub async fn admin_resume_course_module_credit_registration(
     token.authorized_ok(web::Json(true))
 }
 
+/**
+POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+- Sets whether the module's registrations end as an assessment item attainment by design.
+
+Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+for is then registered on it instead of waiting for a course unit attainment.
+*/
+#[instrument(skip_all, fields(course_module_id = ?course_module_id))]
+#[utoipa::path(
+    post,
+    path = "/courses/{course_module_id}/partial-attainment",
+    operation_id = "adminSetCourseModulePartialAttainment",
+    tag = "credit-registration-admin",
+    params(("course_module_id" = Uuid, Path, description = "Course module id")),
+    request_body = AdminSetCourseModulePartialAttainmentPayload,
+    responses(
+        (status = 200, description = "Set"),
+        (status = 400, description = "No reason given, or the module has no Suotar configuration")
+    )
+)]
+pub async fn admin_set_course_module_partial_attainment(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    course_module_id: web::Path<Uuid>,
+    payload: web::Json<AdminSetCourseModulePartialAttainmentPayload>,
+) -> ControllerResult<web::Json<bool>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+
+    let reason = required_reason(&payload.reason)?;
+    let module_id = *course_module_id;
+
+    let mut tx = conn.begin().await?;
+    if !course_module_suotar_configurations::set_completes_as_partial_attainment(
+        &mut tx,
+        module_id,
+        payload.completes_as_partial_attainment,
+    )
+    .await?
+    {
+        return Err(no_suotar_configuration());
+    }
+    record_module_action(
+        &mut tx,
+        CreditRegistrationAdminAction::SetCourseModulePartialAttainment,
+        module_id,
+        user.id,
+        Some(reason),
+    )
+    .await?;
+    tx.commit().await?;
+
+    token.authorized_ok(web::Json(true))
+}
+
 /// A module with no configuration row has nothing to pause: `set_paused` would update no rows and
 /// the call would report a pause that never happened.
 async fn require_suotar_configuration(
@@ -535,10 +646,14 @@ async fn require_suotar_configuration(
     if course_module_suotar_configurations::exists(conn, course_module_id).await? {
         return Ok(());
     }
-    Err(controller_err!(
+    Err(no_suotar_configuration())
+}
+
+fn no_suotar_configuration() -> ControllerError {
+    controller_err!(
         BadRequest,
         "This course module has no credit registration configuration.".to_string()
-    ))
+    )
 }
 
 async fn record_module_action(
@@ -587,6 +702,7 @@ fn to_course_stats(
         enrolment_link: overview.enrolment_link,
         paused_at: overview.paused_at,
         pause_reason: overview.pause_reason,
+        completes_as_partial_attainment: overview.completes_as_partial_attainment,
         last_listed_at: overview.last_listed_at,
         check,
         config_checked_at: overview.config_checked_at,
@@ -602,6 +718,8 @@ fn to_course_stats(
         where_registrations_stand: Vec::new(),
         last_registered_at: totals.last_registered_at,
         top_error_code: totals.top_error_code,
+        sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
     }
 }
 
@@ -625,6 +743,7 @@ fn target_code_course_stats(
         enrolment_link: code.enrolment_link.clone(),
         paused_at: target.paused_at,
         pause_reason: target.pause_reason.clone(),
+        completes_as_partial_attainment: code.completes_as_partial_attainment,
         last_listed_at: code.last_listed_at,
         check,
         config_checked_at: code.config_checked_at,
@@ -640,6 +759,8 @@ fn target_code_course_stats(
         where_registrations_stand: Vec::new(),
         last_registered_at: totals.last_registered_at,
         top_error_code: totals.top_error_code,
+        sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
         external_credit_target: Some(target),
         external_credit_target_code: Some(code),
     }
@@ -659,6 +780,7 @@ fn codeless_target_course_stats(target: ExternalCreditTarget) -> CreditRegistrat
         enrolment_link: None,
         paused_at: target.paused_at,
         pause_reason: target.pause_reason.clone(),
+        completes_as_partial_attainment: false,
         last_listed_at: None,
         check: NO_CHECK,
         config_checked_at: None,
@@ -674,6 +796,8 @@ fn codeless_target_course_stats(target: ExternalCreditTarget) -> CreditRegistrat
         where_registrations_stand: Vec::new(),
         last_registered_at: None,
         top_error_code: None,
+        sisu_setup_problems: Vec::new(),
+        sisu_check_outcome: None,
         external_credit_target: Some(target),
         external_credit_target_code: None,
     }
@@ -1201,6 +1325,7 @@ fn code_configuration(
         enrolment_link: enrolment_link(payload.enrolment_link.as_deref())?,
         prerequisite_code_id: payload.prerequisite_code_id,
         equivalent_course_codes,
+        completes_as_partial_attainment: payload.completes_as_partial_attainment,
     })
 }
 
@@ -1333,6 +1458,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     .route(
         "/courses/{course_module_id}/resume",
         web::post().to(admin_resume_course_module_credit_registration),
+    )
+    .route(
+        "/courses/{course_module_id}/partial-attainment",
+        web::post().to(admin_set_course_module_partial_attainment),
     )
     .route(
         "/courses/external-targets",

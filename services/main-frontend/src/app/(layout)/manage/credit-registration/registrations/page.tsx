@@ -17,6 +17,12 @@ import {
   useCreditRegistrationCourseStats,
   useCreditRegistrationOverview,
 } from "@/components/credit-registration/admin/adminCreditRegistrationHooks"
+import {
+  isPickableVerdict,
+  PICKABLE_VERDICTS,
+  type PickableVerdict,
+  verdictFilterLabel,
+} from "@/components/credit-registration/admin/bulkPicker"
 import { courseFacetOptions } from "@/components/credit-registration/admin/courseFacet"
 import {
   ALL_STATES,
@@ -48,12 +54,12 @@ import {
   selectFilterField,
   useFilteredAdminQuery,
 } from "@/components/credit-registration/admin/useFilteredAdminQuery"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import {
   ADMIN_PAGE_SIZE_OPTIONS,
   BADGE_COMPACT,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
   ID_PREFIX_LENGTH,
   PLAIN_DISCLOSURE,
   QUIET_REFRESH,
@@ -68,7 +74,6 @@ import {
   controlsCss,
   noteCss,
   rowCss,
-  sectionCardCss,
   sectionCardsCss,
   stackedCellCss,
   subsectionCss,
@@ -94,6 +99,7 @@ import {
   MultiSelect,
   Pagination,
   QueryResult,
+  SectionCard,
   Select,
   Table,
   TextField,
@@ -123,6 +129,7 @@ const NARROWING_PARAMS = [
   PARAM.state,
   PARAM.errorCode,
   PARAM.courseId,
+  PARAM.enrolmentVerdict,
   ...CHIP_PARAMS,
 ]
 
@@ -156,6 +163,7 @@ interface FilterFields {
   search: string
   sort: string
   course_id: string
+  verdict: string
   attention: boolean
   notStarted: boolean
   superseded: boolean
@@ -184,6 +192,7 @@ const FILTER_FIELDS: FilterFieldDescriptor<FilterFields>[] = [
     toParam: (value) => (value === SORT_LAST_ACTIVITY ? undefined : (value as string)),
   },
   selectFilterField(PARAM.courseId, "course_id"),
+  selectFilterField(PARAM.enrolmentVerdict, "verdict"),
   booleanField(PARAM.needsAttention, "attention"),
   booleanField(PARAM.includeNotStarted, "notStarted"),
   booleanField(PARAM.includeSuperseded, "superseded"),
@@ -246,6 +255,7 @@ const RegistrationsPage: React.FC = () => {
       const states = filters.params(PARAM.state) as CreditRegistrationState[]
       const errorCodes = filters.params(PARAM.errorCode) as CreditRegistrationErrorCode[]
       const courseId = filters.param(PARAM.courseId)
+      const verdict = filters.param(PARAM.enrolmentVerdict)
       const courseModuleId = filters.param(PARAM.courseModuleId)
       const userId = filters.param(PARAM.userId)
       const studentNumber = filters.param(PARAM.studentNumber)
@@ -264,6 +274,9 @@ const RegistrationsPage: React.FC = () => {
         ...includeIf(states.length > 0, { state: states }),
         ...includeIf(errorCodes.length > 0, { error_code: errorCodes }),
         ...includeIf(courseId, { course_id: courseId }),
+        ...includeIf(isPickableVerdict(verdict), {
+          enrolment_verdict: [verdict as PickableVerdict],
+        }),
         ...includeIf(courseModuleId, { course_module_id: courseModuleId }),
         ...includeIf(userId, { user_id: userId }),
         ...includeIf(studentNumber, { student_number: studentNumber }),
@@ -403,7 +416,7 @@ const RegistrationsPage: React.FC = () => {
     <div className={sectionCardsCss}>
       {/* No card header: this page is one card, and the layout's h1 already names it — a title
           here would only repeat it. The table keeps the same string as its caption. */}
-      <section className={sectionCardCss}>
+      <SectionCard>
         <form
           className={controlsCss}
           onSubmit={handleSubmit((fields) => applyParams({ [PARAM.search]: fields.search.trim() }))}
@@ -429,6 +442,20 @@ const RegistrationsPage: React.FC = () => {
                 ...courseOptions,
               ]}
               searchEnabled
+            />
+          </div>
+          <div className={controlCss}>
+            <Select
+              name="verdict"
+              control={control}
+              label={t("credit-registration-admin-filter-verdict")}
+              options={[
+                { value: NONE, label: t("credit-registration-admin-any-verdict") },
+                ...PICKABLE_VERDICTS.map((one) => ({
+                  value: one,
+                  label: verdictFilterLabel(t, one),
+                })),
+              ]}
             />
           </div>
           <div className={controlCss}>
@@ -586,25 +613,24 @@ const RegistrationsPage: React.FC = () => {
                 )}
                 <Table
                   caption={t("credit-registration-heading-registrations")}
-                  density={DENSITY_COMPACT}
                   rowKey={(row) => row.id}
                   rows={page.data}
                   responsive={TABLE_STACK}
                   stickyFirstColumn
-                  rowHover
                   columns={[
                     {
+                      id: COLUMN_ID.student,
                       header: t("label-student"),
-                      minWidth: STUDENT_COLUMN_MIN_WIDTH,
-                      cell: (row) => (
+                      meta: { minWidth: STUDENT_COLUMN_MIN_WIDTH },
+                      cell: ({ row: { original: row } }) => (
                         <StudentCell row={row} href={creditRegistrationItemRoute(row.id)} />
                       ),
                     },
                     {
+                      id: COLUMN_ID.course,
                       header: t("label-course"),
-                      grow: 1,
-                      minWidth: "9rem",
-                      cell: (row) => (
+                      meta: { grow: 1, minWidth: "9rem" },
+                      cell: ({ row: { original: row } }) => (
                         <span className={stackedCellCss}>
                           <span className={breakAnywhereCss}>{row.course_name}</span>
                           {row.course_id && manyModuleCourseIds.has(row.course_id) && (
@@ -617,22 +643,25 @@ const RegistrationsPage: React.FC = () => {
                       ),
                     },
                     {
+                      id: COLUMN_ID.studentNumber,
                       header: t("label-student-number"),
-                      minWidth: "8rem",
-                      nowrap: true,
-                      cell: (row) => <RegistrationStudentNumberCell row={row} />,
+                      meta: { minWidth: "8rem", nowrap: true },
+                      cell: ({ row: { original: row } }) => (
+                        <RegistrationStudentNumberCell row={row} />
+                      ),
                     },
                     {
+                      id: COLUMN_ID.status,
                       header: t("label-status"),
-                      minWidth: "10rem",
-                      cell: (row) => <RegistrationStatusCell row={row} />,
+                      meta: { minWidth: "10rem" },
+                      cell: ({ row: { original: row } }) => <RegistrationStatusCell row={row} />,
                     },
                     {
+                      id: COLUMN_ID.studentActivity,
                       header: t("credit-registration-admin-student-activity"),
-                      minWidth: "7rem",
+                      meta: { minWidth: "7rem", nowrap: false },
                       // Its badges are narrower than the label, which would leave the column mostly air.
-                      nowrap: false,
-                      cell: (row) =>
+                      cell: ({ row: { original: row } }) =>
                         row.engagement && ENGAGEMENT_STEPS.has(row.timeline_step) ? (
                           <Badge
                             tone={row.engagement === "pressed" ? TONE.INFO : TONE.NEUTRAL}
@@ -643,19 +672,21 @@ const RegistrationsPage: React.FC = () => {
                         ) : null,
                     },
                     {
+                      id: COLUMN_ID.creditRegistrationInPhaseSince,
                       header: t("label-credit-registration-in-phase-since"),
-                      minWidth: "9rem",
-                      nowrap: true,
-                      cell: (row) => <ZonedTimestamp at={row.phase_started_at} />,
+                      meta: { minWidth: "9rem", nowrap: true },
+                      cell: ({ row: { original: row } }) => (
+                        <ZonedTimestamp at={row.phase_started_at} />
+                      ),
                     },
                     {
+                      id: COLUMN_ID.creditRegistrationLastActivity,
                       header: t("label-credit-registration-last-activity"),
-                      minWidth: "9rem",
-                      nowrap: true,
+                      meta: { minWidth: "9rem", nowrap: true },
                       // A blocked row has never been attempted, but entering its current state
                       // counts as its last activity, or a None mark here would read as "nothing
                       // ever happened".
-                      cell: (row) => (
+                      cell: ({ row: { original: row } }) => (
                         <ZonedTimestamp at={row.last_attempt_at ?? row.state_entered_at} />
                       ),
                     },
@@ -674,7 +705,7 @@ const RegistrationsPage: React.FC = () => {
             )
           }
         </QueryResult>
-      </section>
+      </SectionCard>
     </div>
   )
 }

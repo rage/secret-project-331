@@ -118,7 +118,7 @@ test("Every tab renders, and the phases report heartbeats", async ({ page }) => 
   })
 
   await page.getByRole("tab", { name: "Registrations" }).click()
-  await expect(page.getByRole("table", { name: "Registrations" })).toBeVisible()
+  await expect(page.getByRole("grid", { name: "Registrations" })).toBeVisible()
   await expect(page.getByRole("columnheader", { name: "Status", exact: true })).toBeVisible()
 
   await page.getByRole("tab", { name: "Courses" }).click()
@@ -192,7 +192,7 @@ test("The explorer filters, and the attempt chain hides the replaced attempt by 
   await page.goto(
     `${REGISTRATIONS_URL}?student_number=${SUPERSEDED_STUDENT_NUMBER}&course_id=${SUOTAR_COURSE_ID}`,
   )
-  const table = page.getByRole("table", { name: "Registrations" })
+  const table = page.getByRole("grid", { name: "Registrations" })
   await expect(table.getByRole("row")).toHaveCount(2)
 
   await page.getByLabel("Show replaced attempts").check()
@@ -270,7 +270,7 @@ test("Stored Suotar bodies keep the student number they carried", async ({ page 
 
   await test.step("Each call is its own row, its expanded item names the student", async () => {
     await page.goto(`${REGISTRATIONS_URL}/${registered.id}`)
-    const calls = page.getByRole("table", { name: "Calls to Suotar" })
+    const calls = page.getByRole("grid", { name: "Calls to Suotar" })
     await expect(calls.getByRole("button", { name: "Show more" })).toHaveCount(
       details.suotar_api_calls.length,
     )
@@ -342,7 +342,7 @@ test("Manual link is refused without a preview and without a reason", async ({ p
 test("Admin resend can pass the rate cap with a reason", async ({ page }) => {
   await page.goto(LINKING_URL)
   await page.getByRole("button", { name: /Emailed \d+ times, still not linked/ }).click()
-  const staleTable = page.getByRole("table", { name: /Emailed \d+ times, still not linked/ })
+  const staleTable = page.getByRole("grid", { name: /Emailed \d+ times, still not linked/ })
   const staleRow = staleTable.getByRole("row").filter({ hasText: STALE_STUDENT_NUMBER })
   await expect(staleRow).toBeVisible()
 
@@ -462,7 +462,7 @@ test("The courses tab reports each enabled module's configuration", async ({ pag
   await expect(
     page.getByRole("heading", { name: "Modules with credit registration on" }),
   ).toBeVisible()
-  const table = page.getByRole("table", {
+  const table = page.getByRole("grid", {
     name: "Modules with credit registration on",
   })
   await expect(
@@ -518,11 +518,12 @@ test("The reconciliation badge is the sum of its detectors", async ({ page }) =>
       reconciliation.legacy_divergence_count,
   )
 
-  // The section is a collapsed disclosure while every detector is empty, a heading otherwise.
+  // The section is a collapsed disclosure while every detector is empty, a heading otherwise. The
+  // disclosure's trigger sits inside a heading of the same name, so the heading is there either way.
   await page.goto(OVERVIEW_URL)
   const sectionTitle = "Disagreements with Sisu and the old system"
   const collapsed = page.getByRole("button", { name: sectionTitle, expanded: false })
-  await expect(page.getByRole("heading", { name: sectionTitle }).or(collapsed)).toBeVisible()
+  await expect(page.getByRole("heading", { name: sectionTitle })).toBeVisible()
   for (const trigger of await collapsed.all()) {
     await trigger.click()
   }
@@ -531,7 +532,7 @@ test("The reconciliation badge is the sum of its detectors", async ({ page }) =>
 
 test("The audit tab tells the two actor kinds apart", async ({ page }) => {
   await page.goto(`${DASHBOARD_URL}/audit`)
-  await expect(page.getByRole("table", { name: "Who acted on this, and why" })).toBeVisible()
+  await expect(page.getByRole("grid", { name: "Who acted on this, and why" })).toBeVisible()
   // Exact: the descriptive note and the Select's own trigger button both also contain "actor
   // kind", so a loose match is ambiguous between three elements.
   await expect(page.getByText("Actor kind", { exact: true })).toBeVisible()
@@ -539,7 +540,7 @@ test("The audit tab tells the two actor kinds apart", async ({ page }) => {
   await test.step("Narrowing to teachers leaves only teacher actions", async () => {
     await page.goto(`${DASHBOARD_URL}/audit?actor_role=course_teacher`)
     const rows = page
-      .getByRole("table", { name: "Who acted on this, and why" })
+      .getByRole("grid", { name: "Who acted on this, and why" })
       .getByRole("row")
       .filter({ has: page.getByText("Admin", { exact: true }) })
     await expect(rows).toHaveCount(0)

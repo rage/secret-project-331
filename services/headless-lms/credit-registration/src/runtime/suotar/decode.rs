@@ -196,9 +196,9 @@ pub(super) fn verification_answer(
                         attainment: registry_attainment(registered),
                     }
                 }
-                // The assessment item attainment's id can equal the submitted one, and verify
-                // records only the final course unit attainment.
-                _ => VerificationReading::PartiallyRegistered,
+                registered => VerificationReading::PartiallyRegistered {
+                    attainment: registered.map(registry_attainment),
+                },
             }
         }
         WireOutcome::Unsettled => VerificationReading::Pending {

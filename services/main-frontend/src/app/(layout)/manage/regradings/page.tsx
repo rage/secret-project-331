@@ -7,7 +7,6 @@ import React, { useState } from "react"
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { DENSITY_COMPACT } from "@/components/credit-registration/constants"
 import { dialogFormCss, pageTitleCss } from "@/components/credit-registration/styles"
 import {
   createRegradingMutation as createNewRegradingMutationOptions,
@@ -35,6 +34,15 @@ import {
   Table,
   TextArea,
 } from "@/shared-module/components"
+
+const COLUMN_ID = {
+  CREATED: "created",
+  STARTED: "started",
+  COMPLETED: "completed",
+  GRADING_PROGRESS: "gradingProgress",
+  POINTS_UPDATE_STRATEGY: "pointsUpdateStrategy",
+  UPDATED: "updated",
+} as const
 
 interface Fields {
   ids: string
@@ -150,42 +158,49 @@ const RegradingsPage: React.FC = () => {
           <>
             <Table
               caption={t("title-regradings")}
-              density={DENSITY_COMPACT}
               rows={regradings}
               rowKey={(regrading) => regrading.id}
               columns={[
                 {
+                  id: COLUMN_ID.CREATED,
                   header: t("regradings-column-created"),
-                  nowrap: true,
-                  cell: (regrading) => (
+                  meta: { nowrap: true },
+                  cell: ({ row: { original: regrading } }) => (
                     <Link href={manageRegradingRoute(regrading.id)}>
                       {dateToString(regrading.created_at)}
                     </Link>
                   ),
                 },
                 {
+                  id: COLUMN_ID.STARTED,
                   header: t("regradings-column-started"),
-                  nowrap: true,
-                  cell: (regrading) => timestampOrAbsent(regrading.regrading_started_at),
+                  meta: { nowrap: true },
+                  cell: ({ row: { original: regrading } }) =>
+                    timestampOrAbsent(regrading.regrading_started_at),
                 },
                 {
+                  id: COLUMN_ID.COMPLETED,
                   header: t("regradings-column-completed"),
-                  nowrap: true,
-                  cell: (regrading) => timestampOrAbsent(regrading.regrading_completed_at),
+                  meta: { nowrap: true },
+                  cell: ({ row: { original: regrading } }) =>
+                    timestampOrAbsent(regrading.regrading_completed_at),
                 },
                 {
+                  id: COLUMN_ID.GRADING_PROGRESS,
                   header: t("regradings-column-grading-progress"),
-                  cell: (regrading) => regrading.total_grading_progress,
+                  cell: ({ row: { original: regrading } }) => regrading.total_grading_progress,
                 },
                 {
+                  id: COLUMN_ID.POINTS_UPDATE_STRATEGY,
                   header: t("regradings-column-points-update-strategy"),
-                  cell: (regrading) =>
+                  cell: ({ row: { original: regrading } }) =>
                     pointsUpdateStrategyLabel(regrading.user_points_update_strategy),
                 },
                 {
+                  id: COLUMN_ID.UPDATED,
                   header: t("regradings-column-updated"),
-                  nowrap: true,
-                  cell: (regrading) => dateToString(regrading.updated_at),
+                  meta: { nowrap: true },
+                  cell: ({ row: { original: regrading } }) => dateToString(regrading.updated_at),
                 },
               ]}
             />

@@ -28,7 +28,8 @@ pub struct UpdatedUserInfo {
 /// A changed email reaches TMC here only when email ownership verification is off; otherwise
 /// [`crate::controllers::main_frontend::email_verification::verify_email_ownership`] sends it once
 /// the user proves the address with a verification code. Commits only after TMC accepts, so a TMC
-/// failure leaves the profile as it was, and an address TMC refuses fails with `BadRequest`.
+/// failure leaves the profile as it was. An address another account uses, or TMC refuses, fails
+/// with `BadRequest`.
 pub async fn update_user_info(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -41,6 +42,17 @@ pub async fn update_user_info(
     let existing = models::user_details::get_user_details_by_user_id_for_update(&mut tx, user_id)
         .await
         .context("Failed to fetch existing user data")?;
+
+    let email_owner =
+        models::user_details::get_active_user_id_by_email_case_insensitive(&mut tx, &payload.email)
+            .await?;
+    if email_owner.is_some_and(|owner_id| owner_id != user_id) {
+        return Err(controller_err!(
+            BadRequest,
+            "This email address is already used by another account.".to_string()
+        )
+        .with_message_key(models::errors::MessageKey::EmailAlreadyUsedByAnotherAccount));
+    }
 
     let user_details = models::user_details::update_user_info(
         &mut tx,

@@ -4,7 +4,7 @@ use std::collections::{HashMap, hash_map::Entry};
 
 use async_trait::async_trait;
 use headless_lms_models::{
-    exercise_slide_submissions,
+    exercise_numbers, exercise_slide_submissions,
     library::{
         agent_changesets::course_state::{CourseView, ExerciseReviewConfig},
         entity_snapshots,
@@ -199,8 +199,15 @@ impl ToolHandler<McpState> for GetExercise {
             )
             .await?
             .is_empty();
+        let number = exercise_numbers::get_course_exercise_numbers(
+            &mut *connection(state).await?,
+            view.course.id,
+        )
+        .await?
+        .label(exercise_id);
         let mut summary = json!({
             "id": exercise.id,
+            "number": number,
             "name": exercise.name,
             "page": page_id,
             "deadline": ExerciseDeadline::of(&view.staged, exercise_id),

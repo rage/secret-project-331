@@ -4,25 +4,12 @@ import React from "react"
 import { useTranslation } from "react-i18next"
 
 import AbsentValue from "@/components/credit-registration/AbsentValue"
+import { COLUMN_ID } from "@/components/credit-registration/columnIds"
 import { ZonedTimestamp } from "@/components/credit-registration/ZonedTimestamp"
-import { QueryResult, Table } from "@/shared-module/components"
+import { QueryResult, SectionCard, Table } from "@/shared-module/components"
 
-import {
-  ALIGN_END,
-  CREDIT_REGISTRATION_NS,
-  DENSITY_COMPACT,
-  QUIET_REFRESH,
-  TABLE_STACK,
-} from "../constants"
-import {
-  controlCss,
-  codeValueCss,
-  headingCss,
-  noteCss,
-  sectionCardCss,
-  sectionCardHeaderCss,
-  stackedCellCss,
-} from "../styles"
+import { ALIGN_END, CREDIT_REGISTRATION_NS, QUIET_REFRESH, TABLE_STACK } from "../constants"
+import { controlCss, codeValueCss, noteCss, stackedCellCss } from "../styles"
 import { suotarEndpointLabel } from "./adminCreditRegistrationCopy"
 import { useSuotarHealth } from "./adminCreditRegistrationHooks"
 import { DAY_SECS, useWindowSecsParam, WindowSecsSelect } from "./WindowSecsSelect"
@@ -34,18 +21,18 @@ const EndpointSummarySection: React.FC = () => {
   const { control, windowSecs } = useWindowSecsParam(DAY_SECS)
 
   return (
-    <section className={sectionCardCss}>
-      <div className={sectionCardHeaderCss}>
-        <h2 className={headingCss}>{t("credit-registration-heading-endpoints")}</h2>
+    <SectionCard
+      title={t("credit-registration-heading-endpoints")}
+      actions={
         <div className={controlCss}>
           <WindowSecsSelect control={control} />
         </div>
-      </div>
+      }
+    >
       <QueryResult query={healthQuery} refreshIndicator={QUIET_REFRESH}>
         {(health) => (
           <Table
             caption={t("credit-registration-heading-endpoints")}
-            density={DENSITY_COMPACT}
             responsive={TABLE_STACK}
             rowKey={(row) => row.endpoint}
             rows={
@@ -54,41 +41,40 @@ const EndpointSummarySection: React.FC = () => {
             emptyState={t("credit-registration-admin-no-calls-in-window")}
             columns={[
               {
+                id: COLUMN_ID.endpoint,
                 header: t("label-endpoint"),
-                minWidth: "12rem",
-                cell: (row) => suotarEndpointLabel(t, row.endpoint),
+                meta: { minWidth: "12rem" },
+                cell: ({ row: { original: row } }) => suotarEndpointLabel(t, row.endpoint),
               },
               {
+                id: COLUMN_ID.calls,
                 header: t("credit-registration-admin-column-calls"),
-                align: ALIGN_END,
-                minWidth: "5rem",
-                nowrap: true,
-                cell: (row) => row.call_count,
+                meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+                cell: ({ row: { original: row } }) => row.call_count,
               },
               {
+                id: COLUMN_ID.failedCalls,
                 header: t("credit-registration-admin-column-failed-calls"),
-                align: ALIGN_END,
-                minWidth: "7rem",
-                cell: (row) => row.failed_call_count,
+                meta: { align: ALIGN_END, minWidth: "7rem" },
+                cell: ({ row: { original: row } }) => row.failed_call_count,
               },
               {
+                id: COLUMN_ID.errorItems,
                 header: t("credit-registration-admin-column-error-items"),
-                align: ALIGN_END,
-                minWidth: "6rem",
-                cell: (row) => row.error_item_count,
+                meta: { align: ALIGN_END, minWidth: "6rem" },
+                cell: ({ row: { original: row } }) => row.error_item_count,
               },
               {
+                id: COLUMN_ID.creditRegistrationP95Ms,
                 header: t("label-credit-registration-p95-ms"),
-                align: ALIGN_END,
-                minWidth: "5rem",
-                nowrap: true,
-                cell: (row) => row.p95_duration_ms ?? <AbsentValue />,
+                meta: { align: ALIGN_END, minWidth: "5rem", nowrap: true },
+                cell: ({ row: { original: row } }) => row.p95_duration_ms ?? <AbsentValue />,
               },
               {
+                id: COLUMN_ID.creditRegistrationLastFailure,
                 header: t("label-credit-registration-last-failure"),
-                grow: true,
-                minWidth: "9rem",
-                cell: (row) => (
+                meta: { grow: true, minWidth: "9rem" },
+                cell: ({ row: { original: row } }) => (
                   <span className={stackedCellCss}>
                     <ZonedTimestamp at={row.last_failure_at} />
                     {row.last_request_level_error_code && (
@@ -104,7 +90,7 @@ const EndpointSummarySection: React.FC = () => {
           />
         )}
       </QueryResult>
-    </section>
+    </SectionCard>
   )
 }
 

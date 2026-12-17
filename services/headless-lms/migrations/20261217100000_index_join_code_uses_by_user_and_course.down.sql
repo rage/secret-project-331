@@ -1,0 +1,1 @@
+DROP INDEX join_code_uses_user_course;

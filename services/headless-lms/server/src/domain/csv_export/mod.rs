@@ -274,8 +274,16 @@ pub async fn general_export(
     // spawn handle that writes the csv row by row into the sender
     let mut handle_conn = pool.acquire().await?;
     let _handle = tokio::spawn(async move {
-        let fut = data_loader.load_data(sender, &mut handle_conn, token);
-        let res = fut.await;
+        let res = async move {
+            // A statement runs until its last row is streamed, which takes as long as the client.
+            let mut tx =
+                models::statement_timeout::begin_with_statement_timeout(&mut handle_conn, None)
+                    .await?;
+            data_loader.load_data(sender, &mut tx, token).await?;
+            tx.commit().await?;
+            anyhow::Ok(())
+        }
+        .await;
         if let Err(err) = res {
             tracing::error!("Failed to export: {}", err);
         }
@@ -460,6 +468,66 @@ mod test {
             }
         }
         assert_eq!(count, 2)
+    }
+
+    #[actix_web::test]
+    async fn exercise_tasks_export_names_each_exercises_number() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module, :chapter, :page, exercise: _exercise, slide: _slide, task: _task);
+        let second = exercises::insert(
+            tx.as_mut(),
+            PKeyPolicy::Generate,
+            course,
+            "",
+            page,
+            chapter,
+            1,
+        )
+        .await
+        .unwrap();
+        let second_slide = exercise_slides::insert(tx.as_mut(), PKeyPolicy::Generate, second, 0)
+            .await
+            .unwrap();
+        exercise_tasks::insert(
+            tx.as_mut(),
+            PKeyPolicy::Generate,
+            NewExerciseTask {
+                exercise_slide_id: second_slide,
+                exercise_type: "".to_string(),
+                assignment: vec![],
+                public_spec: Some(Value::Null),
+                private_spec: Some(Value::Null),
+                model_solution_spec: Some(Value::Null),
+                order_number: 0,
+            },
+        )
+        .await
+        .unwrap();
+
+        let numbers_by_name = |buf: Vec<u8>| {
+            let mut reader = csv::Reader::from_reader(Cursor::new(buf));
+            let headers = reader.headers().unwrap().clone();
+            let column = headers.iter().position(|h| h == "exercise_number").unwrap();
+            let mut numbers: Vec<String> = reader
+                .records()
+                .map(|record| record.unwrap()[column].to_string())
+                .collect();
+            numbers.sort();
+            numbers
+        };
+        let buf = exercise_tasks_export::export_course_exercise_tasks(tx.as_mut(), course, vec![])
+            .await
+            .unwrap();
+        assert_eq!(numbers_by_name(buf), vec!["1.1", "1.2"]);
+
+        sqlx::query("UPDATE courses SET exercise_numbering = 'off' WHERE id = $1")
+            .bind(course)
+            .execute(&mut **tx.as_mut())
+            .await
+            .unwrap();
+        let buf = exercise_tasks_export::export_course_exercise_tasks(tx.as_mut(), course, vec![])
+            .await
+            .unwrap();
+        assert_eq!(numbers_by_name(buf), vec!["", ""]);
     }
 
     async fn submit_and_grade(

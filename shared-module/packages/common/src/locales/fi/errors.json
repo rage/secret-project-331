@@ -59,6 +59,18 @@
     }
   },
   "error-message-key": {
+    "answer_proof_invalid": {
+      "message": "Yritä lähettää se uudelleen.",
+      "title": "Vastaustasi ei voitu lähettää"
+    },
+    "answer_proof_missing": {
+      "message": "Lataa sivu uudelleen ja yritä uudestaan.",
+      "title": "Vastaustasi ei voitu lähettää"
+    },
+    "answer_proof_stale": {
+      "message": "Yritä lähettää se uudelleen.",
+      "title": "Vastaustasi ei voitu lähettää"
+    },
     "authentication_required_for_exam_exercise": {
       "message": "Kirjaudu sisään nähdäksesi tenttitehtävät.",
       "title": "Kirjautuminen vaaditaan"
@@ -87,6 +99,10 @@
       "message": "Luvut eivät voi avautua pisteillä, kun joitakin tehtäviä tarkistetaan lukituksen jälkeen. Niiden pisteet tulevat vasta tarkistuksen jälkeen, joten opiskelija ei voisi saavuttaa vaatimusta. Muuta ensin nämä tehtävät: {{exercises}}.",
       "title": "Luvut eivät voi avautua pisteillä"
     },
+    "conflict": {
+      "message": "Pyyntö on ristiriidassa nykyisen tilan kanssa. Yritä uudelleen.",
+      "title": "Ristiriita"
+    },
     "course_drafting_failed": {
       "message": "Tekoäly ei ehtinyt luonnostella kurssin tekstejä, joten kurssia ei luotu. Yritä uudelleen.",
       "title": "Kurssia ei voitu luonnostella"
@@ -102,6 +118,10 @@
     "duplicate_upload": {
       "message": "Sama tiedosto on liitetty palautukseen useammin kuin kerran.",
       "title": "Päällekkäinen tiedosto"
+    },
+    "email_already_used_by_another_account": {
+      "message": "Toinen tili käyttää jo tätä sähköpostiosoitetta.",
+      "title": "Virheellinen syöte"
     },
     "exercise_locked": {
       "message": "Tämä tehtävä on lukittu, etkä voi enää palauttaa siihen vastauksia.",
@@ -206,6 +226,10 @@
     "unknown_upload": {
       "message": "Et ole ladannut tätä tiedostoa kyseistä tehtävää varten.",
       "title": "Tuntematon tiedosto"
+    },
+    "upload_awaits_answer_proof": {
+      "message": "Lähetä tiedostot uudelleen.",
+      "title": "Tiedostojasi ei voitu liittää"
     },
     "upload_expired": {
       "message": "Ladattu tiedosto ei ole enää saatavilla. Lataa se uudelleen.",

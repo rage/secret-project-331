@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT cr.id\nFROM credit_registrations cr\n  JOIN credit_registration_enrolment_routes route ON COALESCE(\n    route.course_module_completion_id,\n    route.external_completion_id\n  ) = cr.subject_id\n  AND route.deleted_at IS NULL\nWHERE cr.id = ANY($1)\n  AND route.enrolment_confirmed_at IS NOT NULL\n  AND NOT EXISTS (\n    SELECT 1\n    FROM credit_registration_standing_verdicts sv\n    WHERE sv.credit_registration_id = cr.id\n  )\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "aa9ad5a3114c701fd0ab4edb686b7314ff67fcb2b0d4ebc2e2d7faf89950602d"
+}

@@ -3,6 +3,8 @@
 //! Separate from `credit_registration_events` because the targets are often not registrations at
 //! all: a phase, a course module, a mooc.fi target, a student-number link. Item-targeted actions
 //! write both tables.
+use std::collections::HashMap;
+
 use utoipa::ToSchema;
 
 use crate::credit_registrations::CreditRegistrationState;
@@ -45,6 +47,17 @@ pub enum CreditRegistrationAdminAction {
     ConfigureExternalCreditTarget,
     PauseExternalCreditTarget,
     ResumeExternalCreditTarget,
+    /// Recorded that Sisu shows no enrollment behind the student's press.
+    MarkNotEnrolled,
+    /// Recorded that the student enrolled on another course.
+    MarkWrongCourse,
+    WithdrawEnrolmentVerdict,
+    /// Canceled a registration because the credits come some other way.
+    CancelHandledAnotherWay,
+    /// Sent the instructions for removing a student number from an older account.
+    SendOldAccountInstructions,
+    /// Turned on or off that a module's registrations end as an assessment item attainment.
+    SetCourseModulePartialAttainment,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]
@@ -172,6 +185,81 @@ RETURNING id
     .fetch_one(conn)
     .await?;
     Ok(res.id)
+}
+
+/// One registration's audit row in [`record_per_registration`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct RegistrationAuditRow {
+    pub credit_registration_id: Uuid,
+    pub before_state: Option<CreditRegistrationState>,
+    pub after_state: Option<CreditRegistrationState>,
+    /// This registration's own facts; whatever the batch shares goes in once per row, not as a
+    /// list of the other rows.
+    pub details: serde_json::Value,
+}
+
+/// One registration-targeted audit row per changed registration of a batch action, in one round
+/// trip. Call in the same transaction as the effect; an empty `rows` writes nothing.
+pub async fn record_per_registration(
+    conn: &mut PgConnection,
+    action: CreditRegistrationAdminAction,
+    actor_user_id: Uuid,
+    actor_role: &str,
+    reason: Option<&str>,
+    rows: &[RegistrationAuditRow],
+) -> ModelResult<()> {
+    if rows.is_empty() {
+        return Ok(());
+    }
+    let ids: Vec<Uuid> = rows.iter().map(|row| row.credit_registration_id).collect();
+    let before_states: Vec<Option<CreditRegistrationState>> =
+        rows.iter().map(|row| row.before_state).collect();
+    let after_states: Vec<Option<CreditRegistrationState>> =
+        rows.iter().map(|row| row.after_state).collect();
+    let details: Vec<serde_json::Value> = rows.iter().map(|row| row.details.clone()).collect();
+    sqlx::query!(
+        r#"
+INSERT INTO credit_registration_admin_actions (
+    action,
+    target_kind,
+    target_id,
+    actor_user_id,
+    actor_role,
+    reason,
+    before_state,
+    after_state,
+    details,
+    affected_row_count
+  )
+SELECT $1,
+  'credit_registration',
+  row.target_id,
+  $2,
+  $3,
+  $4,
+  row.before_state,
+  row.after_state,
+  row.details,
+  1
+FROM UNNEST(
+    $5::uuid [],
+    $6::credit_registration_state [],
+    $7::credit_registration_state [],
+    $8::jsonb []
+  ) AS row(target_id, before_state, after_state, details)
+        "#,
+        action as CreditRegistrationAdminAction,
+        actor_user_id,
+        actor_role,
+        reason,
+        &ids,
+        &before_states as &[Option<CreditRegistrationState>],
+        &after_states as &[Option<CreditRegistrationState>],
+        &details,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Backs the per-actor guard on the teacher resend endpoint: one person's actions of one kind in a
@@ -312,6 +400,52 @@ ORDER BY a.created_at DESC,
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// The newest note or hand-sent linking email per registration among `credit_registration_ids`;
+/// the sends are looked for under `source_ids`, the registrations' courses or mooc.fi targets.
+pub async fn get_latest_reaction_times(
+    conn: &mut PgConnection,
+    credit_registration_ids: &[Uuid],
+    source_ids: &[Uuid],
+) -> ModelResult<HashMap<Uuid, DateTime<Utc>>> {
+    let rows = sqlx::query!(
+        r#"
+SELECT reaction.credit_registration_id AS "credit_registration_id!",
+  MAX(reaction.created_at) AS "reacted_at!"
+FROM (
+    SELECT a.target_id AS credit_registration_id,
+      a.created_at
+    FROM credit_registration_admin_actions a
+    WHERE a.target_kind = 'credit_registration'
+      AND a.target_id = ANY($1)
+      AND a.action = 'add_note'
+      AND a.reason IS NOT NULL
+      AND a.deleted_at IS NULL
+    UNION ALL
+    SELECT CASE
+        WHEN a.details->>'credit_registration_id' ~ '^[0-9a-fA-F-]{36}$' THEN (a.details->>'credit_registration_id')::uuid
+      END,
+      a.created_at
+    FROM credit_registration_admin_actions a
+    WHERE a.target_kind IN ('course', 'external_credit_target')
+      AND a.target_id = ANY($2)
+      AND a.action = 'resend_link_email'
+      AND a.details->>'outcome' = 'queued'
+      AND a.deleted_at IS NULL
+  ) reaction
+WHERE reaction.credit_registration_id = ANY($1)
+GROUP BY reaction.credit_registration_id
+        "#,
+        credit_registration_ids,
+        source_ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| (row.credit_registration_id, row.reacted_at))
+        .collect())
 }
 
 /// The distinct reasons given for `action`, most recently used first.

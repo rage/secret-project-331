@@ -149,7 +149,7 @@ SELECT cr.id AS credit_registration_id,
   CASE
     WHEN sig.check_request_source = 'student_request' THEN sig.last_check_requested_at
   END AS "last_check_requested_at?",
-  route.enrolment_confirmed_at AS "pressed_at?",
+  CASE WHEN sv.id IS NULL THEN route.enrolment_confirmed_at END AS "pressed_at?",
   COUNT(*) OVER () AS "total!"
 FROM credit_registrations cr
   JOIN credit_registration_preconditions p ON p.credit_registration_id = cr.id
@@ -169,6 +169,13 @@ FROM credit_registrations cr
     route.external_completion_id
   ) = cr.subject_id
   AND route.deleted_at IS NULL
+  LEFT JOIN LATERAL (
+    SELECT standing.id
+    FROM credit_registration_standing_verdicts standing
+    WHERE standing.credit_registration_id = cr.id
+    ORDER BY standing.created_at DESC
+    LIMIT 1
+  ) sv ON TRUE
 WHERE cr.state = 'pending'
   AND cr.superseded_by_id IS NULL
   AND cr.deleted_at IS NULL
@@ -308,6 +315,11 @@ WHERE cr.state = 'pending'
   AND NOT p.has_verified_student_number
   AND ($1::timestamptz IS NULL OR subj.completion_date >= $1)
   AND ($2::uuid IS NULL OR cr.id = $2)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM credit_registration_standing_verdicts sv
+    WHERE sv.credit_registration_id = cr.id
+  )
 ORDER BY route.enrolment_confirmed_at,
   cr.id
         "#,

@@ -17,10 +17,12 @@ import type {
   ExtendedIframeState,
   FocusFirstInvalidMessage,
   MessageFromIframe,
+  MessageToIframe,
   SetLanguageMessage,
   SetStateMessage,
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types"
 import {
+  isDownloadAnswerFileMessage,
   isDownloadFileMessage,
   isHeightChangedMessage,
   isMessageFromIframe,
@@ -30,6 +32,7 @@ import {
 } from "@/shared-module/exercise-protocol/core/exercise-service-protocol-types.guard"
 
 import type { ExerciseDialogApi } from "./exerciseDialogApi"
+import useAnswerFileDownloads from "./useAnswerFileDownloads"
 import useEventCallback from "./useEventCallback"
 import useIframeLinkRequests from "./useIframeLinkRequests"
 import useMessageChannel from "./useMessageChannel"
@@ -84,6 +87,8 @@ export interface MessageChannelIFrameHandle {
    * field. While the load has failed, focuses the reload button instead. Does not scroll.
    */
   focusFirstInvalid: () => void
+  /** Posts `message` to the iframe; false when it has not connected, so nothing was sent. */
+  postMessage: (message: MessageToIframe) => boolean
 }
 
 interface MessageChannelIFrameProps {
@@ -99,8 +104,8 @@ interface MessageChannelIFrameProps {
   onReady?: () => void
   /**
    * Host-provided dialog controller used to answer the iframe's `open-dialog` requests and to confirm
-   * its `open-link` / `download-file` requests. Every host that renders this component mounts a
-   * dialog system; pass its `useDialog()` result here.
+   * its `open-link` / `download-file` requests and ask how to download an answer file. Every host
+   * that renders this component mounts a dialog system; pass its `useDialog()` result here.
    */
   dialog: ExerciseDialogApi
   /**
@@ -175,6 +180,10 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
   const { openLinkOnRequest, downloadFileOnRequest } = useIframeLinkRequests(
     dialog,
     overrideDownloadFilename,
+  )
+  const downloadAnswerFileOnRequest = useAnswerFileDownloads(
+    dialog,
+    useEventCallback(() => postThisStateToIFrame),
   )
   const language = i18n.language
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -487,6 +496,8 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
       } else if (isDownloadFileMessage(data)) {
         console.info(`The iframe wants to download a file: ${data.url}`)
         downloadFileOnRequest(data.url, data.filename)
+      } else if (isDownloadAnswerFileMessage(data)) {
+        downloadAnswerFileOnRequest(data)
       } else if (isRequestIframeReloadMessage(data)) {
         onReloadRequested?.()
         scheduleIframeReload()
@@ -693,6 +704,13 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
           messageChannel.port1.postMessage(message)
         }
       },
+      postMessage: (message) => {
+        if (!isConnectedRef.current || !messageChannel) {
+          return false
+        }
+        messageChannel.port1.postMessage(message)
+        return true
+      },
     }),
     [messageChannel],
   )
@@ -785,6 +803,7 @@ const MessageChannelIFrame: React.FC<React.PropsWithChildren<MessageChannelIFram
         data-state-sent="false"
         data-iframe-height="0"
         sandbox={iframeSandboxAttribute}
+        allow="autoplay 'none'"
         className={css`
           overflow: hidden;
           width: 100%;

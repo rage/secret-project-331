@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT t.course_code,\n  t.realisation_id,\n  t.first_seen_at,\n  t.last_seen_at,\n  t.last_listed_enrolment_count,\n  t.last_listed_at,\n  COUNT(cr.id) FILTER (WHERE cr.selected_enrolment_kind = 'degree') AS \"degree_row_count!\",\n  COUNT(cr.id) FILTER (WHERE cr.selected_enrolment_kind IS DISTINCT FROM 'degree') AS \"open_university_row_count!\",\n  COUNT(cr.id) FILTER (\n    WHERE cr.state IN ('registered', 'duplicate', 'not_improved')\n  ) AS \"registered_row_count!\",\n  COUNT(cr.id) FILTER (\n    WHERE cr.state = 'partially_registered'\n      AND cr.partially_registered_at < now() - make_interval(secs => $2)\n  ) AS \"partial_overdue_row_count!\",\n  COUNT(cr.id) FILTER (\n    WHERE cr.state IN ('failed_permanent', 'misregistered')\n  ) AS \"refused_row_count!\"\nFROM sisu_tracked_realisations t\n  LEFT JOIN credit_registrations cr ON UPPER(TRIM(cr.uh_course_code)) = t.course_code\n  AND cr.selected_enrolment_realisation_id = t.realisation_id\n  AND cr.superseded_by_id IS NULL\n  AND cr.deleted_at IS NULL\nWHERE t.course_code = ANY($1)\n  AND t.deleted_at IS NULL\nGROUP BY t.id\nORDER BY t.course_code,\n  t.first_seen_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "course_code"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "realisation_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "realisation_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "first_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "first_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_listed_enrolment_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "last_listed_enrolment_count"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_listed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sisu_tracked_realisations",
+            "name": "last_listed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "degree_row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "open_university_row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "registered_row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "partial_overdue_row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "refused_row_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d5d602763ec324d68a6972beaf4cb005105eff65ba93dbbfe3e3bf878a2b5e24"
+}

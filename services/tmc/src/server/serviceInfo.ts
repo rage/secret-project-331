@@ -17,6 +17,11 @@ function getImpl() {
     declares_spec_files: true,
     repository_preparation_endpoint_path: `${prefix}/api/prepare-repository`,
     private_spec_schema_endpoint_path: `${prefix}/api/private-spec-schema`,
+    answer_archive_endpoint_path: `${prefix}/api/answer-archive`,
+    // Every answer starts a sandboxed test run.
+    submission_cost: 4,
+    // A browser answer's archive is packed and uploaded only when it is sent.
+    prepares_answers: true,
   })
 }
 

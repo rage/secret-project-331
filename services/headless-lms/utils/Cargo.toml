@@ -62,16 +62,14 @@ backtrace = "0.3.77"
 regex = "1.13.1"
 # Single assignment cells and lazy values.
 once_cell = "1.21.4"
-# HTML Sanitization
-ammonia = "4.2.4"
-# Moves email shells' CSS into style attributes, since many email clients drop <style>
-css-inline = { version = "0.23.1", default-features = false }
 # An LCS based slice and string diffing implementation.
 diff = "0.1.13"
 # This library provides a convenient derive macro for the standard library's std::error::Error trait.
 thiserror = "2.0.21"
 # Percent encoding and decoding
 percent-encoding = "2.3.2"
+# Unicode normalization forms, for stripping accents from ASCII file names.
+unicode-normalization = "0.1.26"
 # Provides types and useful methods for working with IPv4 and IPv6 network addresses.
 ipnet = "2.12.2"
 # Flexible concrete Error type built on std::error::Error

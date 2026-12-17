@@ -6,7 +6,7 @@ use headless_lms_models::course_modules::{
     CompletionMethod, CreditRegistrationRoute, ExamRequirement, MODULE_CHAPTER_PERCENTAGE_RANGE,
     RequirementScope,
 };
-use headless_lms_models::courses::ChapterUnlockRule;
+use headless_lms_models::courses::{ChapterUnlockRule, ExerciseNumbering};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,6 +42,8 @@ pub struct CourseSettingsCourse {
     pub chapter_unlock_rule: ChapterUnlockRule,
     pub base_module_completion_requires_n_submodule_completions: i32,
     pub ai_policy: AiPolicy,
+    /// How the course material numbers exercises; numbers follow the material order.
+    pub exercise_numbering: ExerciseNumbering,
     pub audiences: Vec<Audience>,
     pub closed_at: Option<chrono::DateTime<chrono::Utc>>,
 }
@@ -108,7 +110,7 @@ pub struct SettingsResult {
 }
 
 /// Course fields agents may set.
-pub(crate) const EDITABLE_COURSE_FIELDS: [&str; 7] = [
+pub(crate) const EDITABLE_COURSE_FIELDS: [&str; 8] = [
     "name",
     "description",
     "is_unlisted",
@@ -116,6 +118,7 @@ pub(crate) const EDITABLE_COURSE_FIELDS: [&str; 7] = [
     "chapter_unlock_rule",
     "base_module_completion_requires_n_submodule_completions",
     "ai_policy",
+    "exercise_numbering",
 ];
 /// Course fields agents see but only teachers change.
 pub(crate) const READ_ONLY_COURSE_FIELDS: [&str; 6] = [
@@ -317,6 +320,9 @@ fn course_op(
                         format!("{field} is a whole number, 0 or more"),
                     )
                 })?
+        }
+        "exercise_numbering" => {
+            course.exercise_numbering = enum_value(value, field, &EXERCISE_NUMBERINGS)?
         }
         "ai_policy" => {
             let names = ai_policy_names();
@@ -579,6 +585,7 @@ const COMPLETION_METHODS: [&str; 4] = ["not_decided", "by_requirements", "by_exa
 const CREDIT_REGISTRATION_ROUTES: [&str; 3] = ["platform", "external", "certificate_only"];
 const REQUIREMENT_SCOPES: [&str; 2] = ["overall", "per_chapter"];
 const CHAPTER_UNLOCK_RULES: [&str; 2] = ["lock_previous", "points_in_previous"];
+const EXERCISE_NUMBERINGS: [&str; 3] = ["per_chapter", "course_wide", "off"];
 
 /// The value as a whole number from 0 to `i32::MAX`.
 fn whole_number(value: &Value) -> Option<i32> {
@@ -622,6 +629,7 @@ mod tests {
                 chapter_unlock_rule: ChapterUnlockRule::LockPrevious,
                 base_module_completion_requires_n_submodule_completions: 0,
                 ai_policy: AiPolicy::NoAi,
+                exercise_numbering: ExerciseNumbering::PerChapter,
                 audiences: vec![Audience {
                     id: id("au1"),
                     name: "Upper secondary students".into(),
@@ -673,6 +681,27 @@ mod tests {
         let ops = crate::test_fixtures::ops(ops, PatchTarget::CourseSettings)?;
         let ids = SequentialIds::default();
         apply(&sample(), &ops, &ids)
+    }
+
+    #[test]
+    fn set_exercise_numbering() {
+        let result = run(json!([
+            {"op":"replace","path":"/course/exercise_numbering","value":"course_wide"},
+        ]))
+        .unwrap();
+        assert_eq!(
+            result.settings.course.exercise_numbering,
+            ExerciseNumbering::CourseWide
+        );
+        let error = run(json!([
+            {"op":"replace","path":"/course/exercise_numbering","value":"by_page"},
+        ]))
+        .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("exercise_numbering is one of per_chapter, course_wide, off")
+        );
     }
 
     #[test]

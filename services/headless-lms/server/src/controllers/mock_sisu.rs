@@ -1,211 +1,216 @@
+//! Sisu's public Kori API, served from the made-up catalog in
+//! [`headless_lms_models::library::sisu_catalog::fixtures`]. Behaves like the real endpoints where
+//! our code depends on it: the code search is a prefix match, and a batch with one unknown id is a
+//! 404 for the whole batch.
+
+use headless_lms_models::library::sisu_catalog::fixtures::FIXTURES;
+use serde_json::{Value, json};
+
 use crate::prelude::*;
-use headless_lms_utils::services::sisu::{
-    Additional, CourseUnitSearchResults, Credits, Name, Organisation, ResponsibilityInfo,
-    SearchResult, SisuCourseInfoElement, SisuCourseInfoValidityPeriod, SisuPerson,
-};
-use serde_json::json;
 
-const MOCK_COURSE_CODES: [&str; 3] = ["TEST001", "TEST002", "TEST003"];
-const MOCK_TEACHER_ID: &str = "mock-person-teacher";
-const MOCK_REALISATION_TEACHER_ID: &str = "mock-person-realisation-teacher";
-const MOCK_ORGANISATION_ID: &str = "mock-org-programme";
-const MOCK_ASSESSMENT_ITEM_ID: &str = "mock-assessment-item";
-
-#[derive(Deserialize, Debug)]
-#[serde(rename_all = "camelCase")]
-pub struct MockSisuRequest {
-    code_query: String,
+fn assert_mock_sisu(app_conf: &ApplicationConfiguration) {
+    assert!(app_conf.test_mode && app_conf.test_sisu);
 }
 
-/// Each mock code has a current version (`-1`) and an ended one (`-2`).
-async fn mock_sisu_id_query(
-    query_params: web::Query<MockSisuRequest>,
-    app_conf: web::Data<ApplicationConfiguration>,
-) -> ControllerResult<String> {
-    assert!(app_conf.test_mode && app_conf.test_sisu);
-    let code = query_params.code_query.as_str();
-    let search_results = match MOCK_COURSE_CODES.iter().position(|c| *c == code) {
-        Some(index) => (1..=2)
-            .map(|version| SearchResult {
-                id: format!("mock-id-{}-{version}", index + 1),
-                code: Some(code.to_string()),
+/// The values of a repeated query parameter, which `web::Query` cannot collect.
+fn query_values(request: &HttpRequest, key: &str) -> Vec<String> {
+    url::form_urlencoded::parse(request.query_string().as_bytes())
+        .filter(|(name, _)| name == key)
+        .map(|(_, value)| value.into_owned())
+        .collect()
+}
+
+fn id_of(document: &Value) -> Option<&str> {
+    document.get("id").and_then(Value::as_str)
+}
+
+fn has_item(document: &Value, item_id: &str) -> bool {
+    let in_list = |list: Option<&Value>| {
+        list.and_then(Value::as_array)
+            .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(item_id)))
+    };
+    in_list(document.get("assessmentItemIds"))
+        || document
+            .get("completionMethods")
+            .and_then(Value::as_array)
+            .is_some_and(|methods| {
+                methods
+                    .iter()
+                    .any(|method| in_list(method.get("assessmentItemIds")))
             })
-            .collect(),
-        None => vec![],
-    };
-    let res = serde_json::to_string(&CourseUnitSearchResults { search_results })?;
-    let token = skip_authorize();
-    token.authorized_ok(res)
 }
 
-async fn mock_sisu_course_info(
+async fn course_unit_search(
+    request: HttpRequest,
     app_conf: web::Data<ApplicationConfiguration>,
-    id: web::Path<String>,
 ) -> ControllerResult<HttpResponse> {
-    assert!(app_conf.test_mode && app_conf.test_sisu);
+    assert_mock_sisu(&app_conf);
     let token = skip_authorize();
-    let Some((index, version)) = id
-        .strip_prefix("mock-id-")
-        .and_then(|rest| rest.split_once('-'))
-        .and_then(|(index, version)| Some((index.parse::<usize>().ok()?, version)))
-        .filter(|(index, version)| {
-            (1..=MOCK_COURSE_CODES.len()).contains(index) && matches!(*version, "1" | "2")
+    let query = query_values(&request, "codeQuery")
+        .into_iter()
+        .next()
+        .unwrap_or_default()
+        .to_uppercase();
+    let search_results: Vec<Value> = FIXTURES
+        .course_units()
+        .filter(|unit| {
+            unit.get("code")
+                .and_then(Value::as_str)
+                .is_some_and(|code| code.to_uppercase().starts_with(&query))
         })
-    else {
-        return token.authorized_ok(HttpResponse::NotFound().finish());
-    };
-    let validity_period = if version == "1" {
-        SisuCourseInfoValidityPeriod {
-            start_date: Some("2020-08-01".to_string()),
-            end_date: None,
-        }
-    } else {
-        SisuCourseInfoValidityPeriod {
-            start_date: Some("2015-08-01".to_string()),
-            end_date: Some("2020-08-01".to_string()),
-        }
-    };
-    let course_unit = mock_course_unit(
-        id.as_str(),
-        MOCK_COURSE_CODES[index - 1],
-        &format!("Mock Docker {index}"),
-        validity_period,
-    );
-    token.authorized_ok(HttpResponse::Ok().json(course_unit))
-}
-
-fn mock_course_unit(
-    id: &str,
-    code: &str,
-    name: &str,
-    validity_period: SisuCourseInfoValidityPeriod,
-) -> SisuCourseInfoElement {
-    let english = |text: &str| Additional {
-        en: Some(text.to_string()),
-        fi: None,
-        sv: None,
-    };
-    SisuCourseInfoElement {
-        id: id.to_string(),
-        university_org_ids: vec!["hy-university".to_string()],
-        group_id: "hy-CU-142971304".to_string(),
-        credits: Credits {
-            min: None,
-            max: None,
-        },
-        completion_methods: vec![Some(json!({
-            "studyType": "DEGREE_STUDIES",
-            "automaticEvaluation": true,
-            "assessmentItemIds": [MOCK_ASSESSMENT_ITEM_ID],
-        }))],
-        name: Name {
-            en: Some(name.to_string()),
-            fi: None,
-            sv: None,
-        },
-        code: code.to_string(),
-        abbreviation: None,
-        validity_period,
-        grade_scale_id: "sis-hyl-hyv".to_string(),
-        tweet_text: None,
-        outcomes: Some(english("Mock outcomes")),
-        prerequisites: Some(english("Mock prerequisites")),
-        content: Some(english("Mock content")),
-        additional: Some(english("Mock additional")),
-        learning_material: Some(english("Mock learning materials")),
-        literature: vec![],
-        study_level: "".to_string(),
-        course_unit_type: "".to_string(),
-        subject: None,
-        cefr_level: None,
-        organisations: vec![Organisation {
-            organisation_id: Some(MOCK_ORGANISATION_ID.to_string()),
-            educational_institution_urn: None,
-            role_urn: "urn:code:organisation-role:responsible-organisation".to_string(),
-            share: 1.0,
-            validity_period: None,
-        }],
-        possible_attainment_languages: vec![],
-        part_of_degree: None,
-        responsibility_infos: Some(vec![ResponsibilityInfo {
-            role_urn: "urn:code:module-responsibility-info-type:responsible-teacher".to_string(),
-            person_id: Some(MOCK_TEACHER_ID.to_string()),
-            text: None,
-            validity_period: None,
-        }]),
-    }
-}
-
-async fn mock_sisu_person(
-    app_conf: web::Data<ApplicationConfiguration>,
-    id: web::Path<String>,
-) -> ControllerResult<HttpResponse> {
-    assert!(app_conf.test_mode && app_conf.test_sisu);
-    let token = skip_authorize();
-    let (first_name, last_name, email, title) = match id.as_str() {
-        MOCK_TEACHER_ID => ("Mock", "Teacher", "mock.teacher@example.com", "Professor"),
-        MOCK_REALISATION_TEACHER_ID => (
-            "Mock",
-            "Lecturer",
-            "mock.lecturer@example.com",
-            "University Lecturer",
-        ),
-        _ => return token.authorized_ok(HttpResponse::NotFound().finish()),
-    };
-    token.authorized_ok(HttpResponse::Ok().json(SisuPerson {
-        id: id.into_inner(),
-        first_name: Some(first_name.to_string()),
-        last_name: Some(last_name.to_string()),
-        email_address: Some(email.to_string()),
-        titles: vec![Additional {
-            en: Some(title.to_string()),
-            fi: None,
-            sv: None,
-        }],
-    }))
-}
-
-async fn mock_sisu_organisation(
-    app_conf: web::Data<ApplicationConfiguration>,
-    id: web::Path<String>,
-) -> ControllerResult<HttpResponse> {
-    assert!(app_conf.test_mode && app_conf.test_sisu);
-    let token = skip_authorize();
-    if id.as_str() != MOCK_ORGANISATION_ID {
-        return token.authorized_ok(HttpResponse::NotFound().finish());
-    }
+        .map(|unit| {
+            json!({
+                "id": unit.get("id"),
+                "code": unit.get("code"),
+                "groupId": unit.get("groupId"),
+                "name": unit.get("name"),
+            })
+        })
+        .collect();
     token.authorized_ok(HttpResponse::Ok().json(json!({
-        "id": MOCK_ORGANISATION_ID,
-        "name": { "en": "Mock Degree Programme" },
+        "searchResults": search_results,
+        "truncated": false,
     })))
 }
 
-async fn mock_sisu_realisations_by_assessment_item(
+async fn course_units(
+    request: HttpRequest,
     app_conf: web::Data<ApplicationConfiguration>,
 ) -> ControllerResult<HttpResponse> {
-    assert!(app_conf.test_mode && app_conf.test_sisu);
+    assert_mock_sisu(&app_conf);
     let token = skip_authorize();
-    token.authorized_ok(HttpResponse::Ok().json(json!([{
-        "id": "mock-realisation",
-        "name": { "en": "Mock implementation" },
-        "activityPeriod": { "startDate": "2020-08-01" },
-        "flowState": "PUBLISHED",
-        "responsibilityInfos": [{
-            "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
-            "personId": MOCK_REALISATION_TEACHER_ID,
-            "text": null,
-            "validityPeriod": {},
-        }],
-    }])))
+    let group_ids = query_values(&request, "groupId");
+    let item_ids = query_values(&request, "assessmentItemId");
+    let units: Vec<&Value> = FIXTURES
+        .course_units()
+        .filter(|unit| {
+            unit.get("groupId")
+                .and_then(Value::as_str)
+                .is_some_and(|group| group_ids.iter().any(|id| id == group))
+                || item_ids.iter().any(|item| has_item(unit, item))
+        })
+        .collect();
+    token.authorized_ok(HttpResponse::Ok().json(units))
+}
+
+fn one_document<'a>(mut documents: impl Iterator<Item = &'a Value>, id: &str) -> HttpResponse {
+    match documents.find(|document| id_of(document) == Some(id)) {
+        Some(document) => HttpResponse::Ok().json(document),
+        None => HttpResponse::NotFound().finish(),
+    }
+}
+
+/// All the ids, or a 404 for the whole batch when one is unknown, as Kori does.
+fn batch<'a>(documents: impl Iterator<Item = &'a Value>, ids: &[String]) -> HttpResponse {
+    let documents: Vec<&Value> = documents.collect();
+    let mut found = Vec::new();
+    for id in ids {
+        match documents
+            .iter()
+            .find(|document| id_of(document) == Some(id.as_str()))
+        {
+            Some(document) => found.push(document),
+            None => return HttpResponse::NotFound().finish(),
+        }
+    }
+    HttpResponse::Ok().json(found)
+}
+
+async fn course_unit(
+    app_conf: web::Data<ApplicationConfiguration>,
+    id: web::Path<String>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    token.authorized_ok(one_document(FIXTURES.course_units(), &id))
+}
+
+async fn assessment_items(
+    request: HttpRequest,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    token.authorized_ok(batch(
+        FIXTURES.assessment_items(),
+        &query_values(&request, "id"),
+    ))
+}
+
+async fn course_unit_realisations(
+    request: HttpRequest,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    token.authorized_ok(batch(
+        FIXTURES.realisations(),
+        &query_values(&request, "id"),
+    ))
+}
+
+async fn realisations_by_assessment_item(
+    request: HttpRequest,
+    app_conf: web::Data<ApplicationConfiguration>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    let item_ids = query_values(&request, "assessmentItemId");
+    let realisations: Vec<&Value> = FIXTURES
+        .realisations()
+        .filter(|realisation| item_ids.iter().any(|item| has_item(realisation, item)))
+        .collect();
+    token.authorized_ok(HttpResponse::Ok().json(realisations))
+}
+
+async fn products_by_course_unit(
+    app_conf: web::Data<ApplicationConfiguration>,
+    id: web::Path<String>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    let products: Vec<&Value> = FIXTURES
+        .products()
+        .filter(|product| product.get("courseUnitId").and_then(Value::as_str) == Some(id.as_str()))
+        .collect();
+    token.authorized_ok(HttpResponse::Ok().json(products))
+}
+
+async fn person(
+    app_conf: web::Data<ApplicationConfiguration>,
+    id: web::Path<String>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    token.authorized_ok(one_document(FIXTURES.persons.iter(), &id))
+}
+
+async fn organisation(
+    app_conf: web::Data<ApplicationConfiguration>,
+    id: web::Path<String>,
+) -> ControllerResult<HttpResponse> {
+    assert_mock_sisu(&app_conf);
+    let token = skip_authorize();
+    token.authorized_ok(one_document(FIXTURES.organisations.iter(), &id))
 }
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {
-    cfg.route("course-unit-search", web::get().to(mock_sisu_id_query))
-        .route("course-units/v1/{id}", web::get().to(mock_sisu_course_info))
-        .route("persons/v1/{id}", web::get().to(mock_sisu_person))
-        .route("organisations/{id}", web::get().to(mock_sisu_organisation))
+    cfg.route("course-unit-search", web::get().to(course_unit_search))
+        .route("course-units", web::get().to(course_units))
+        .route("course-units/v1/{id}", web::get().to(course_unit))
+        .route("assessment-items", web::get().to(assessment_items))
+        .route(
+            "course-unit-realisations",
+            web::get().to(course_unit_realisations),
+        )
         .route(
             "course-unit-realisations-by-assessment-item-id",
-            web::get().to(mock_sisu_realisations_by_assessment_item),
-        );
+            web::get().to(realisations_by_assessment_item),
+        )
+        .route(
+            "open-university-products/find-by-course-unit-id/{id}",
+            web::get().to(products_by_course_unit),
+        )
+        .route("persons/v1/{id}", web::get().to(person))
+        .route("organisations/{id}", web::get().to(organisation));
 }

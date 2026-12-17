@@ -1,0 +1,4761 @@
+{
+  "codes": [
+    {
+      "courseCode": "TEST001",
+      "description": "Mock Docker 1",
+      "groupId": "mock-group-test001",
+      "courseUnits": [
+        {
+          "id": "mock-cu-test001-2025",
+          "groupId": "mock-group-test001",
+          "code": "TEST001",
+          "name": {
+            "en": "Mock Docker 1"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test001-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test001"]
+            },
+            {
+              "localId": "test001-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test001"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-test001-2020",
+          "groupId": "mock-group-test001",
+          "code": "TEST001",
+          "name": {
+            "en": "Mock Docker 1"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test001-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test001-old"]
+            },
+            {
+              "localId": "test001-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test001-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-test001",
+          "name": {
+            "en": "Mock Docker 1, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test001",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-test001-old",
+          "name": {
+            "en": "Mock Docker 1, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test001",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-test001",
+          "name": {
+            "en": "Mock Docker 1, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test001"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test001-open",
+          "name": {
+            "en": "Mock Docker 1, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test001"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test001-old",
+          "name": {
+            "en": "Mock Docker 1, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test001-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-test001",
+          "name": {
+            "en": "Mock Docker 1 (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-test001-2025",
+          "completionMethodId": "test001-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-test001",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-test001", "mock-cur-test001-open"]
+    },
+    {
+      "courseCode": "TEST002",
+      "description": "Mock Docker 2",
+      "groupId": "mock-group-test002",
+      "courseUnits": [
+        {
+          "id": "mock-cu-test002-2025",
+          "groupId": "mock-group-test002",
+          "code": "TEST002",
+          "name": {
+            "en": "Mock Docker 2"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test002-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test002"]
+            },
+            {
+              "localId": "test002-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test002"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-test002-2020",
+          "groupId": "mock-group-test002",
+          "code": "TEST002",
+          "name": {
+            "en": "Mock Docker 2"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test002-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test002-old"]
+            },
+            {
+              "localId": "test002-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test002-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-test002",
+          "name": {
+            "en": "Mock Docker 2, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test002",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-test002-old",
+          "name": {
+            "en": "Mock Docker 2, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test002",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-test002",
+          "name": {
+            "en": "Mock Docker 2, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test002"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test002-open",
+          "name": {
+            "en": "Mock Docker 2, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test002"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test002-old",
+          "name": {
+            "en": "Mock Docker 2, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test002-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-test002",
+          "name": {
+            "en": "Mock Docker 2 (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-test002-2025",
+          "completionMethodId": "test002-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-test002",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-test002", "mock-cur-test002-open"]
+    },
+    {
+      "courseCode": "TEST003",
+      "description": "Mock Docker 3",
+      "groupId": "mock-group-test003",
+      "courseUnits": [
+        {
+          "id": "mock-cu-test003-2025",
+          "groupId": "mock-group-test003",
+          "code": "TEST003",
+          "name": {
+            "en": "Mock Docker 3"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test003-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test003"]
+            },
+            {
+              "localId": "test003-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test003"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-test003-2020",
+          "groupId": "mock-group-test003",
+          "code": "TEST003",
+          "name": {
+            "en": "Mock Docker 3"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "test003-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test003-old"]
+            },
+            {
+              "localId": "test003-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-test003-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-test003",
+          "name": {
+            "en": "Mock Docker 3, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test003",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-test003-old",
+          "name": {
+            "en": "Mock Docker 3, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-test003",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-test003",
+          "name": {
+            "en": "Mock Docker 3, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test003"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test003-open",
+          "name": {
+            "en": "Mock Docker 3, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test003"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-test003-old",
+          "name": {
+            "en": "Mock Docker 3, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-test003-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-test003",
+          "name": {
+            "en": "Mock Docker 3 (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-test003-2025",
+          "completionMethodId": "test003-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-test003",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-test003", "mock-cur-test003-open"]
+    },
+    {
+      "courseCode": "MOCK100",
+      "description": "Mock course with a healthy Sisu setup",
+      "groupId": "mock-group-mock100",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock100-2025",
+          "groupId": "mock-group-mock100",
+          "code": "MOCK100",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock100-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock100"]
+            },
+            {
+              "localId": "mock100-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock100"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock100-2020",
+          "groupId": "mock-group-mock100",
+          "code": "MOCK100",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock100-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock100-old"]
+            },
+            {
+              "localId": "mock100-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock100-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock100",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock100",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock100-old",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock100",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock100",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock100"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock100-open",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock100"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock100-old",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock100-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock100",
+          "name": {
+            "en": "Mock course with a healthy Sisu setup (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock100-2025",
+          "completionMethodId": "mock100-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock100",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock100", "mock-cur-mock100-open"]
+    },
+    {
+      "courseCode": "MOCK101",
+      "description": "Mock: open university method not automatic",
+      "groupId": "mock-group-mock101",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock101-2025",
+          "groupId": "mock-group-mock101",
+          "code": "MOCK101",
+          "name": {
+            "en": "Mock: open university method not automatic"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock101-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock101"]
+            },
+            {
+              "localId": "mock101-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": false,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock101"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock101-2020",
+          "groupId": "mock-group-mock101",
+          "code": "MOCK101",
+          "name": {
+            "en": "Mock: open university method not automatic"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock101-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock101-old"]
+            },
+            {
+              "localId": "mock101-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock101-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock101",
+          "name": {
+            "en": "Mock: open university method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock101",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock101-old",
+          "name": {
+            "en": "Mock: open university method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock101",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock101",
+          "name": {
+            "en": "Mock: open university method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock101"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock101-open",
+          "name": {
+            "en": "Mock: open university method not automatic, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock101"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock101-old",
+          "name": {
+            "en": "Mock: open university method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock101-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock101",
+          "name": {
+            "en": "Mock: open university method not automatic (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock101-2025",
+          "completionMethodId": "mock101-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock101",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock101", "mock-cur-mock101-open"]
+    },
+    {
+      "courseCode": "MOCK102",
+      "description": "Mock: degree method not automatic",
+      "groupId": "mock-group-mock102",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock102-2025",
+          "groupId": "mock-group-mock102",
+          "code": "MOCK102",
+          "name": {
+            "en": "Mock: degree method not automatic"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock102-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": false,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock102"]
+            },
+            {
+              "localId": "mock102-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock102"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock102-2020",
+          "groupId": "mock-group-mock102",
+          "code": "MOCK102",
+          "name": {
+            "en": "Mock: degree method not automatic"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock102-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock102-old"]
+            },
+            {
+              "localId": "mock102-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock102-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock102",
+          "name": {
+            "en": "Mock: degree method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock102",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock102-old",
+          "name": {
+            "en": "Mock: degree method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock102",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock102",
+          "name": {
+            "en": "Mock: degree method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock102"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock102-open",
+          "name": {
+            "en": "Mock: degree method not automatic, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock102"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock102-old",
+          "name": {
+            "en": "Mock: degree method not automatic, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock102-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock102",
+          "name": {
+            "en": "Mock: degree method not automatic (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock102-2025",
+          "completionMethodId": "mock102-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock102",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock102", "mock-cur-mock102-open"]
+    },
+    {
+      "courseCode": "MOCK103",
+      "description": "Mock: no responsible teacher",
+      "groupId": "mock-group-mock103",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock103-2025",
+          "groupId": "mock-group-mock103",
+          "code": "MOCK103",
+          "name": {
+            "en": "Mock: no responsible teacher"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock103-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock103"]
+            },
+            {
+              "localId": "mock103-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock103"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock103-2020",
+          "groupId": "mock-group-mock103",
+          "code": "MOCK103",
+          "name": {
+            "en": "Mock: no responsible teacher"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock103-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock103-old"]
+            },
+            {
+              "localId": "mock103-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock103-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock103",
+          "name": {
+            "en": "Mock: no responsible teacher, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock103",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock103-old",
+          "name": {
+            "en": "Mock: no responsible teacher, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock103",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock103",
+          "name": {
+            "en": "Mock: no responsible teacher, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock103"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock103-open",
+          "name": {
+            "en": "Mock: no responsible teacher, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock103"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock103-old",
+          "name": {
+            "en": "Mock: no responsible teacher, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock103-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock103",
+          "name": {
+            "en": "Mock: no responsible teacher (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock103-2025",
+          "completionMethodId": "mock103-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock103",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock103", "mock-cur-mock103-open"]
+    },
+    {
+      "courseCode": "MOCK104",
+      "description": "Mock: course unit is a draft",
+      "groupId": "mock-group-mock104",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock104-2025",
+          "groupId": "mock-group-mock104",
+          "code": "MOCK104",
+          "name": {
+            "en": "Mock: course unit is a draft"
+          },
+          "documentState": "DRAFT",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock104-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock104"]
+            },
+            {
+              "localId": "mock104-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock104"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock104-2020",
+          "groupId": "mock-group-mock104",
+          "code": "MOCK104",
+          "name": {
+            "en": "Mock: course unit is a draft"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock104-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock104-old"]
+            },
+            {
+              "localId": "mock104-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock104-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock104",
+          "name": {
+            "en": "Mock: course unit is a draft, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock104",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock104-old",
+          "name": {
+            "en": "Mock: course unit is a draft, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock104",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock104",
+          "name": {
+            "en": "Mock: course unit is a draft, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock104"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock104-open",
+          "name": {
+            "en": "Mock: course unit is a draft, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock104"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock104-old",
+          "name": {
+            "en": "Mock: course unit is a draft, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock104-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock104",
+          "name": {
+            "en": "Mock: course unit is a draft (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock104-2025",
+          "completionMethodId": "mock104-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock104",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock104", "mock-cur-mock104-open"]
+    },
+    {
+      "courseCode": "MOCK105",
+      "description": "Mock: assessment item deleted",
+      "groupId": "mock-group-mock105",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock105-2025",
+          "groupId": "mock-group-mock105",
+          "code": "MOCK105",
+          "name": {
+            "en": "Mock: assessment item deleted"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock105-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock105"]
+            },
+            {
+              "localId": "mock105-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock105"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock105-2020",
+          "groupId": "mock-group-mock105",
+          "code": "MOCK105",
+          "name": {
+            "en": "Mock: assessment item deleted"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock105-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock105-old"]
+            },
+            {
+              "localId": "mock105-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock105-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock105",
+          "name": {
+            "en": "Mock: assessment item deleted, MOOC"
+          },
+          "documentState": "DELETED",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock105",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock105-old",
+          "name": {
+            "en": "Mock: assessment item deleted, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock105",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock105",
+          "name": {
+            "en": "Mock: assessment item deleted, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock105"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock105-open",
+          "name": {
+            "en": "Mock: assessment item deleted, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock105"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock105-old",
+          "name": {
+            "en": "Mock: assessment item deleted, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock105-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock105",
+          "name": {
+            "en": "Mock: assessment item deleted (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock105-2025",
+          "completionMethodId": "mock105-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock105",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock105", "mock-cur-mock105-open"]
+    },
+    {
+      "courseCode": "MOCK106",
+      "description": "Mock: no live realisation",
+      "groupId": "mock-group-mock106",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock106-2025",
+          "groupId": "mock-group-mock106",
+          "code": "MOCK106",
+          "name": {
+            "en": "Mock: no live realisation"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock106-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock106"]
+            },
+            {
+              "localId": "mock106-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock106"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock106-2020",
+          "groupId": "mock-group-mock106",
+          "code": "MOCK106",
+          "name": {
+            "en": "Mock: no live realisation"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock106-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock106-old"]
+            },
+            {
+              "localId": "mock106-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock106-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock106",
+          "name": {
+            "en": "Mock: no live realisation, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock106",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock106-old",
+          "name": {
+            "en": "Mock: no live realisation, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock106",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock106",
+          "name": {
+            "en": "Mock: no live realisation, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2024-08-01",
+            "endDate": "2025-06-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2024-08-01T00:00:00",
+            "endDateTime": "2025-05-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock106"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock106-open",
+          "name": {
+            "en": "Mock: no live realisation, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2024-08-01",
+            "endDate": "2025-06-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2024-08-01T00:00:00",
+            "endDateTime": "2025-05-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock106"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock106-old",
+          "name": {
+            "en": "Mock: no live realisation, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock106-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock106",
+          "name": {
+            "en": "Mock: no live realisation (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock106-2025",
+          "completionMethodId": "mock106-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock106",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock106", "mock-cur-mock106-open"]
+    },
+    {
+      "courseCode": "MOCK107",
+      "description": "Mock: realisation cancelled",
+      "groupId": "mock-group-mock107",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock107-2025",
+          "groupId": "mock-group-mock107",
+          "code": "MOCK107",
+          "name": {
+            "en": "Mock: realisation cancelled"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock107-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock107"]
+            },
+            {
+              "localId": "mock107-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock107"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock107-2020",
+          "groupId": "mock-group-mock107",
+          "code": "MOCK107",
+          "name": {
+            "en": "Mock: realisation cancelled"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock107-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock107-old"]
+            },
+            {
+              "localId": "mock107-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock107-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock107",
+          "name": {
+            "en": "Mock: realisation cancelled, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock107",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock107-old",
+          "name": {
+            "en": "Mock: realisation cancelled, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock107",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock107",
+          "name": {
+            "en": "Mock: realisation cancelled, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "CANCELLED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock107"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock107-open",
+          "name": {
+            "en": "Mock: realisation cancelled, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "CANCELLED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock107"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock107-old",
+          "name": {
+            "en": "Mock: realisation cancelled, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock107-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock107",
+          "name": {
+            "en": "Mock: realisation cancelled (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock107-2025",
+          "completionMethodId": "mock107-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock107",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock107", "mock-cur-mock107-open"]
+    },
+    {
+      "courseCode": "MOCK108",
+      "description": "Mock: product on another version",
+      "groupId": "mock-group-mock108",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock108-2025",
+          "groupId": "mock-group-mock108",
+          "code": "MOCK108",
+          "name": {
+            "en": "Mock: product on another version"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock108-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock108"]
+            },
+            {
+              "localId": "mock108-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock108"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock108-2020",
+          "groupId": "mock-group-mock108",
+          "code": "MOCK108",
+          "name": {
+            "en": "Mock: product on another version"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock108-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock108-old"]
+            },
+            {
+              "localId": "mock108-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock108-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock108",
+          "name": {
+            "en": "Mock: product on another version, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock108",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock108-old",
+          "name": {
+            "en": "Mock: product on another version, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock108",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock108",
+          "name": {
+            "en": "Mock: product on another version, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock108"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock108-open",
+          "name": {
+            "en": "Mock: product on another version, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock108"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock108-old",
+          "name": {
+            "en": "Mock: product on another version, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock108-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock108",
+          "name": {
+            "en": "Mock: product on another version (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock108-2020",
+          "completionMethodId": "mock108-old-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock108",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock108", "mock-cur-mock108-open"]
+    },
+    {
+      "courseCode": "MOCK109",
+      "description": "Mock: grading does not fit",
+      "groupId": "mock-group-mock109",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock109-2025",
+          "groupId": "mock-group-mock109",
+          "code": "MOCK109",
+          "name": {
+            "en": "Mock: grading does not fit"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-0-5",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock109-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock109"]
+            },
+            {
+              "localId": "mock109-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock109"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock109-2020",
+          "groupId": "mock-group-mock109",
+          "code": "MOCK109",
+          "name": {
+            "en": "Mock: grading does not fit"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-0-5",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock109-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock109-old"]
+            },
+            {
+              "localId": "mock109-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock109-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock109",
+          "name": {
+            "en": "Mock: grading does not fit, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-0-5",
+          "primaryCourseUnitGroupId": "mock-group-mock109",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock109-old",
+          "name": {
+            "en": "Mock: grading does not fit, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-0-5",
+          "primaryCourseUnitGroupId": "mock-group-mock109",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock109",
+          "name": {
+            "en": "Mock: grading does not fit, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock109"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock109-open",
+          "name": {
+            "en": "Mock: grading does not fit, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock109"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock109-old",
+          "name": {
+            "en": "Mock: grading does not fit, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock109-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock109",
+          "name": {
+            "en": "Mock: grading does not fit (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock109-2025",
+          "completionMethodId": "mock109-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock109",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock109", "mock-cur-mock109-open"]
+    },
+    {
+      "courseCode": "MOCK110",
+      "description": "Mock: credits do not add up",
+      "groupId": "mock-group-mock110",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock110-2025",
+          "groupId": "mock-group-mock110",
+          "code": "MOCK110",
+          "name": {
+            "en": "Mock: credits do not add up"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock110-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock110"]
+            },
+            {
+              "localId": "mock110-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock110"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock110-2020",
+          "groupId": "mock-group-mock110",
+          "code": "MOCK110",
+          "name": {
+            "en": "Mock: credits do not add up"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock110-old-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock110-old"]
+            },
+            {
+              "localId": "mock110-old-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock110-old"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock110",
+          "name": {
+            "en": "Mock: credits do not add up, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 2,
+            "max": 2
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock110",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock110-old",
+          "name": {
+            "en": "Mock: credits do not add up, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 2,
+            "max": 2
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock110",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock110",
+          "name": {
+            "en": "Mock: credits do not add up, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock110"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock110-open",
+          "name": {
+            "en": "Mock: credits do not add up, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock110"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock110-old",
+          "name": {
+            "en": "Mock: credits do not add up, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2020-08-01",
+            "endDate": "2025-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2020-08-01T00:00:00",
+            "endDateTime": "2025-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock110-old"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock110",
+          "name": {
+            "en": "Mock: credits do not add up (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock110-2025",
+          "completionMethodId": "mock110-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock110",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock110", "mock-cur-mock110-open"]
+    },
+    {
+      "courseCode": "MOCK111",
+      "description": "Mock: another course unit’s degree method uses the assessment item, with an item of its own",
+      "groupId": "mock-group-mock111",
+      "courseUnits": [
+        {
+          "id": "mock-cu-mock111-2025",
+          "groupId": "mock-group-mock111",
+          "code": "MOCK111",
+          "name": {
+            "en": "Mock course whose assessment item another course unit uses"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2025-08-01"
+          },
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock111-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock111"]
+            },
+            {
+              "localId": "mock111-ou",
+              "studyType": "OPEN_UNIVERSITY_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock111"]
+            }
+          ]
+        },
+        {
+          "id": "mock-cu-mock211-2026",
+          "groupId": "mock-group-mock211",
+          "code": "MOCK211",
+          "name": {
+            "en": "Mock degree course that includes MOCK111"
+          },
+          "documentState": "ACTIVE",
+          "approvalState": "urn:code:approval-state-type:approved",
+          "curriculumPeriodIds": ["mock-lv-2025", "mock-lv-2026"],
+          "validityPeriod": {
+            "startDate": "2026-08-01"
+          },
+          "credits": {
+            "min": 7,
+            "max": 7
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "studyFields": ["urn:code:study-field:mock"],
+          "studyLevel": "urn:code:study-level:basic-studies",
+          "courseUnitType": "urn:code:course-unit-type:regular",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ],
+          "outcomes": {
+            "en": "Mock outcomes"
+          },
+          "prerequisites": {
+            "en": "Mock prerequisites"
+          },
+          "content": {
+            "en": "Mock content"
+          },
+          "additional": {
+            "en": "Mock additional"
+          },
+          "learningMaterial": {
+            "en": "Mock learning materials"
+          },
+          "universityOrgIds": ["mock-university"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:module-responsibility-info-type:responsible-teacher",
+              "personId": "mock-person-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "organisations": [
+            {
+              "organisationId": "mock-org-programme",
+              "roleUrn": "urn:code:organisation-role:responsible-organisation",
+              "share": 1.0,
+              "validityPeriod": {}
+            }
+          ],
+          "completionMethods": [
+            {
+              "localId": "mock211-degree",
+              "studyType": "DEGREE_STUDIES",
+              "automaticEvaluation": true,
+              "typeOfRequire": "ALL_SELECTED_REQUIRED",
+              "assessmentItemIds": ["mock-ai-mock111", "mock-ai-mock211-teaching"]
+            }
+          ]
+        }
+      ],
+      "assessmentItems": [
+        {
+          "id": "mock-ai-mock111",
+          "name": {
+            "en": "Mock course whose assessment item another course unit uses, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 5,
+            "max": 5
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock111",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        },
+        {
+          "id": "mock-ai-mock211-teaching",
+          "name": {
+            "en": "Mock degree course that includes MOCK111, participation in teaching"
+          },
+          "documentState": "ACTIVE",
+          "credits": {
+            "min": 2,
+            "max": 2
+          },
+          "gradeScaleId": "sis-hyl-hyv",
+          "primaryCourseUnitGroupId": "mock-group-mock211",
+          "assessmentItemType": "urn:code:assessment-item-type:teaching-participation",
+          "possibleAttainmentLanguages": [
+            "urn:code:language:en",
+            "urn:code:language:fi",
+            "urn:code:language:sv"
+          ]
+        }
+      ],
+      "realisations": [
+        {
+          "id": "mock-cur-mock111",
+          "name": {
+            "en": "Mock course whose assessment item another course unit uses, MOOC"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock111"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        },
+        {
+          "id": "mock-cur-mock111-open",
+          "name": {
+            "en": "Mock course whose assessment item another course unit uses, MOOC, open university"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "activityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "enrolmentPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "continuousEnrolment": true,
+          "teachingLanguageUrn": "urn:code:language:en",
+          "assessmentItemIds": ["mock-ai-mock111"],
+          "responsibilityInfos": [
+            {
+              "roleUrn": "urn:code:course-unit-realisation-responsibility-info-type:teacher",
+              "personId": "mock-person-realisation-teacher",
+              "validityPeriod": {}
+            }
+          ],
+          "studyGroupSets": [],
+          "cooperationNetworkDetails": {
+            "networks": []
+          }
+        }
+      ],
+      "products": [
+        {
+          "id": "mock-oup-mock111",
+          "name": {
+            "en": "Mock course whose assessment item another course unit uses (MOOC)"
+          },
+          "documentState": "ACTIVE",
+          "flowState": "PUBLISHED",
+          "price": "EUR 0.00",
+          "credits": 5,
+          "courseUnitId": "mock-cu-mock111-2025",
+          "completionMethodId": "mock111-ou",
+          "salesPeriod": {
+            "startDateTime": "2025-08-01T00:00:00",
+            "endDateTime": "2099-07-31T23:59:00"
+          },
+          "validityPeriod": {
+            "startDate": "2025-08-01",
+            "endDate": "2099-08-01"
+          },
+          "organisationId": "mock-org-programme",
+          "enrolmentConstraints": [
+            {
+              "assessmentItemId": "mock-ai-mock111",
+              "allowedCourseUnitRealisationIds": []
+            }
+          ]
+        }
+      ],
+      "trackedRealisationIds": ["mock-cur-mock111", "mock-cur-mock111-open"]
+    }
+  ],
+  "persons": [
+    {
+      "id": "mock-person-teacher",
+      "firstName": "Mock",
+      "lastName": "Teacher",
+      "emailAddress": "mock.teacher@example.com",
+      "titles": [
+        {
+          "en": "Professor"
+        }
+      ]
+    },
+    {
+      "id": "mock-person-realisation-teacher",
+      "firstName": "Mock",
+      "lastName": "Lecturer",
+      "emailAddress": "mock.lecturer@example.com",
+      "titles": [
+        {
+          "en": "University Lecturer"
+        }
+      ]
+    }
+  ],
+  "organisations": [
+    {
+      "id": "mock-org-programme",
+      "name": {
+        "en": "Mock Degree Programme"
+      }
+    }
+  ]
+}

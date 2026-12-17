@@ -73,6 +73,28 @@ pub struct Course {
     /// that have not opened yet, and model solutions whatever their own progress.
     #[serde(default)]
     pub is_staff: bool,
+    /// How `exercise_number` reads: `3.2` (chapter number, then the number) for `per_chapter`,
+    /// `17` for `course_wide`. Absent from a host that predates the field, which reads as `off`.
+    #[serde(default)]
+    pub exercise_numbering: ExerciseNumbering,
+}
+
+/// How a course numbers its exercises. The course material shows the same numbers.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ExerciseNumbering {
+    /// The chapter number, then the exercise's position among all of the chapter's exercises.
+    PerChapter,
+    /// The exercise's position among all of the course's chaptered exercises.
+    CourseWide,
+    /// No numbers.
+    #[default]
+    Off,
+    /// A value newer than this crate, to be shown as `off`. Deserialize-only: serializing it is an
+    /// error, and the OpenAPI schema omits it.
+    #[serde(other, skip_serializing)]
+    Unrecognized,
 }
 
 /// A course's AI-use policy as chosen by its teacher.
@@ -144,6 +166,18 @@ pub struct ExerciseSlide {
     /// Absent for an exercise outside any chapter, and from a host that predates the field.
     #[serde(default)]
     pub chapter: Option<ExerciseChapter>,
+    /// Whether the user may see the slide's model solution now: it has one, and the user earned
+    /// it, the course released it, or the user is course staff. `exercises/{id}` then serves it in
+    /// the tasks' `model_solution_spec`; course lists strip it. Always false for exam exercises.
+    /// Absent from a host that predates the field.
+    #[serde(default)]
+    pub model_solution_revealed: bool,
+    /// The exercise's number, formatted as the course's `exercise_numbering` says. Numbers count
+    /// every exercise of the material, including those this API does not serve, so they can have
+    /// gaps. Absent when the course does not number exercises, for exam exercises, and from a host
+    /// that predates the field.
+    #[serde(default)]
+    pub exercise_number: Option<i32>,
 }
 
 /// The chapter an exercise belongs to, for grouping a course's exercises the way its material
@@ -166,6 +200,11 @@ pub struct ExerciseChapter {
     /// be downloaded.
     #[serde(default)]
     pub lock: Option<ChapterLock>,
+    /// How many of the chapter's exercises on pages students can see the list leaves out because
+    /// this client cannot answer them. Sent by `courses/{id}/exercises` only; absent elsewhere and
+    /// from a host that predates the field.
+    #[serde(default)]
+    pub unserved_exercise_count: Option<i32>,
 }
 
 /// Why a chapter takes no submissions from the user, tagged by `reason`.
@@ -571,6 +610,11 @@ pub struct ExerciseProgress {
     /// grading, and from a host that predates the field.
     #[serde(default)]
     pub teacher_review: Option<TeacherReview>,
+    /// The exercise's current number, as on `ExerciseSlide`; also given for exercises of chapters
+    /// that are no longer open. Absent when the course does not number exercises, and from a host
+    /// that predates the field.
+    #[serde(default)]
+    pub exercise_number: Option<i32>,
 }
 
 /// Where an answer is in the review process of an exercise that uses peer, self or teacher review.
@@ -675,6 +719,69 @@ pub struct PasteResult {
     pub paste_url: String,
 }
 
+/// The header that carries an answer's solved proof-of-work challenge: the base64 JSON of
+/// `{ "challenge": <AnswerChallenge.challenge>, "solution": { "counter", "derivedKey" } }`, as the
+/// ALTCHA libraries produce it. Every stored answer and every answer upload needs one.
+pub const ANSWER_PROOF_HEADER: &str = "X-Answer-Proof";
+
+/// A proof-of-work challenge to solve before storing an answer to one exercise. One solution is
+/// accepted once, by the user it was issued to, for that exercise, until `expires_at`.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+pub struct AnswerChallenge {
+    /// An ALTCHA v2 challenge, `{ "parameters": { "algorithm", "cost", "nonce", "salt", ... },
+    /// "signature" }`; send it back unchanged inside the solution.
+    pub challenge: serde_json::Value,
+    /// Expected key derivations the solve takes, each `challenge.parameters.cost` iterations.
+    /// Multiply by the client's own time per derivation for the expected wait; solve only when
+    /// that is within `expires_in_seconds`.
+    pub expected_work: u32,
+    pub expires_at: DateTime<Utc>,
+    /// Seconds from issue to `expires_at`. Time the solve by this, not by `expires_at`, which a
+    /// client whose clock disagrees with the server's misreads.
+    pub expires_in_seconds: u32,
+    /// How much slower than usual this answer is to send, for what the client shows.
+    pub slowdown: Slowdown,
+    /// Why it is slower; absent when it is not, or when the server cannot tell.
+    pub reason: Option<SlowdownReason>,
+}
+
+/// How much slower than usual an answer is to send.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum Slowdown {
+    /// Show nothing beyond a busy indicator.
+    None,
+    /// Show a neutral note, without a reason.
+    Mild,
+    /// Explain the reason and the expected wait.
+    Strong,
+}
+
+/// Why sending an answer is slower than usual.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum SlowdownReason {
+    /// The user has sent many answers to this exercise service recently.
+    User,
+    /// Many users are sending answers to this exercise service right now.
+    Surge,
+}
+
+/// What an answer challenge is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum AnswerChallengeKind {
+    /// A submit or a paste, and the uploads they name.
+    #[default]
+    Answer,
+    /// An automatic backup, and the uploads it names.
+    Backup,
+}
+
 #[cfg(test)]
 mod test {
     #![allow(clippy::unwrap_used)]
@@ -711,6 +818,7 @@ mod test {
                 exercise_locked: false,
                 reviewing_stage: None,
                 teacher_review: None,
+                exercise_number: None,
             })),
             submission_page_url: None,
         };
@@ -737,6 +845,7 @@ mod test {
                         "exercise_locked": false,
                         "reviewing_stage": null,
                         "teacher_review": null,
+                        "exercise_number": null,
                     },
                     "submission_page_url": null,
                 }
@@ -825,12 +934,61 @@ mod test {
             successor_course_id: None,
             is_enrolled: None,
             is_staff: false,
+            exercise_numbering: ExerciseNumbering::PerChapter,
         })
         .unwrap();
         assert_eq!(value["ai_policy"], json!("full_use"));
+        assert_eq!(value["exercise_numbering"], json!("per_chapter"));
     }
 
-    /// A newer client must still read a host that predates `page_url` and `chapter`.
+    #[test]
+    fn exercise_numbering_wire_values() {
+        for (numbering, wire) in [
+            (ExerciseNumbering::PerChapter, "per_chapter"),
+            (ExerciseNumbering::CourseWide, "course_wide"),
+            (ExerciseNumbering::Off, "off"),
+        ] {
+            assert_eq!(serde_json::to_value(numbering).unwrap(), json!(wire));
+            assert_eq!(
+                serde_json::from_value::<ExerciseNumbering>(json!(wire)).unwrap(),
+                numbering
+            );
+        }
+        assert_eq!(
+            serde_json::from_value::<ExerciseNumbering>(json!("by_page")).unwrap(),
+            ExerciseNumbering::Unrecognized
+        );
+    }
+
+    /// A newer client must read a host that predates numbering as not numbering exercises.
+    #[test]
+    fn numbering_fields_absent_from_an_older_host_read_as_none() {
+        let course: Course = serde_json::from_value(json!({
+            "id": Uuid::nil(),
+            "slug": "slug",
+            "name": "name",
+            "description": null,
+            "organization_name": "org",
+        }))
+        .unwrap();
+        assert_eq!(course.exercise_numbering, ExerciseNumbering::Off);
+        let slide: ExerciseSlide = serde_json::from_value(json!({
+            "slide_id": Uuid::nil(),
+            "exercise_id": Uuid::nil(),
+            "course_id": Uuid::nil(),
+            "exercise_name": "name",
+            "exercise_order_number": 0,
+            "deadline": null,
+            "tasks": [],
+            "chapter": { "id": Uuid::nil(), "name": "c", "chapter_number": 1 },
+        }))
+        .unwrap();
+        assert_eq!(slide.exercise_number, None);
+        assert_eq!(slide.chapter.unwrap().unserved_exercise_count, None);
+    }
+
+    /// A newer client must still read a host that predates `page_url`, `chapter` and
+    /// `model_solution_revealed`.
     #[test]
     fn exercise_slide_without_page_url_or_chapter_still_parses() {
         let slide: ExerciseSlide = serde_json::from_value(json!({
@@ -846,6 +1004,7 @@ mod test {
         assert_eq!(slide.page_url, None);
         assert!(slide.chapter.is_none());
         assert_eq!(slide.exam_id, None);
+        assert!(!slide.model_solution_revealed);
     }
 
     #[test]
@@ -981,6 +1140,7 @@ mod test {
                 exercise_locked: false,
                 reviewing_stage: None,
                 teacher_review: None,
+                exercise_number: None,
             }],
             closed_chapters: Vec::new(),
         })
@@ -1113,6 +1273,7 @@ mod test {
             exercise_locked: true,
             reviewing_stage: Some(ReviewingStage::WaitingForTeacher),
             teacher_review: None,
+            exercise_number: None,
         })
         .unwrap();
         assert_eq!(value["pending_teacher_review"], json!("awaits_teacher"));

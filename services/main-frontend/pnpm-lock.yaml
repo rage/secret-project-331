@@ -173,6 +173,9 @@ overrides:
 
 packageExtensionsChecksum: sha256-G1pjLXCaQQjuPkXceFpFJjKzVUOEVZCB2WO09kFtEe4=
 
+patchedDependencies:
+  nwsapi@2.2.28: a2332952030d6066a2ed65f160933e77a92205593d6cc349655abe4829e93d86
+
 importers:
 
   .:
@@ -276,6 +279,9 @@ importers:
       '@react-stately/slider':
         specifier: ^3.8.1
         version: 3.8.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@react-stately/table':
+        specifier: ^3.16.1
+        version: 3.16.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@react-stately/tabs':
         specifier: ^3.9.1
         version: 3.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2042,6 +2048,12 @@ packages:
 
   '@react-stately/slider@3.8.1':
     resolution: {integrity: sha512-MSfiRJakgdp2FSPtDeViEgXbYjRBGXXSTvExUvDDZx2xiEmSgefEQ4WWwCWPN4tdWbRISZoCYrmG8mY04Gevpw==}
+    peerDependencies:
+      react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
+      react-dom: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
+
+  '@react-stately/table@3.16.1':
+    resolution: {integrity: sha512-p4DriyWS05M66EkKIw5VF8H8CKs7WTafmdsrEK+zO5VngKAv9CKYLl2jxlCLxT5+u9aFgkUtdafadAhKrfH/5Q==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
       react-dom: ^16.8.0 || ^17.0.0-rc.1 || ^18.0.0 || ^19.0.0-rc.1
@@ -7406,6 +7418,13 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
       react-stately: 3.51.0(react@19.3.1)
 
+  '@react-stately/table@3.16.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@swc/helpers': 0.5.23
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+      react-stately: 3.51.0(react@19.3.1)
+
   '@react-stately/tabs@3.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@swc/helpers': 0.5.23
@@ -9629,7 +9648,7 @@ snapshots:
       http-proxy-agent: 7.0.2(supports-color@10.2.2)
       https-proxy-agent: 7.0.6(supports-color@10.2.2)
       is-potential-custom-element-name: 1.0.1
-      nwsapi: 2.2.28
+      nwsapi: 2.2.28(patch_hash=a2332952030d6066a2ed65f160933e77a92205593d6cc349655abe4829e93d86)
       parse5: 7.3.0
       rrweb-cssom: 0.8.0
       saxes: 6.0.0
@@ -9864,7 +9883,7 @@ snapshots:
     dependencies:
       boolbase: 1.0.0
 
-  nwsapi@2.2.28: {}
+  nwsapi@2.2.28(patch_hash=a2332952030d6066a2ed65f160933e77a92205593d6cc349655abe4829e93d86): {}
 
   object-assign@4.1.1: {}
 
@@ -11195,6 +11214,7 @@ time:
   '@react-stately/searchfield@3.6.1': '2026-05-28T17:28:35.996Z'
   '@react-stately/select@3.10.1': '2026-05-28T17:28:35.917Z'
   '@react-stately/slider@3.8.1': '2026-05-28T17:28:36.194Z'
+  '@react-stately/table@3.16.1': '2026-05-28T17:28:36.057Z'
   '@react-stately/tabs@3.9.1': '2026-05-28T17:28:36.045Z'
   '@react-stately/toggle@3.10.1': '2026-05-28T17:28:36.333Z'
   '@react-stately/tooltip@3.6.1': '2026-05-28T17:28:36.103Z'

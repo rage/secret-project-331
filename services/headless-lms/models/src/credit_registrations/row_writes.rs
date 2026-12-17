@@ -64,8 +64,16 @@ WHERE id = $1
         snapshot.credits,
         snapshot.selected_enrolment_realisation_name,
     )
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
+    if let Some(realisation_id) = &snapshot.selected_enrolment_realisation_id {
+        crate::sisu_tracked_realisations::record_registration_seen(
+            conn,
+            &snapshot.uh_course_code,
+            realisation_id,
+        )
+        .await?;
+    }
     Ok(())
 }
 
@@ -498,7 +506,7 @@ WHERE id = $1
     Ok(())
 }
 
-/// Makes every due-later `failed_retryable` row due now; returns how many. The button pressed once
+/// Makes every due-later `failed_retryable` row due now; returns their ids. The button pressed once
 /// the study registry says an outage is over.
 ///
 /// Only `failed_retryable`: no other state's backoff means "waiting out an outage", and
@@ -510,8 +518,8 @@ pub async fn requeue_retryable_now(
     external_credit_target_id: Option<Uuid>,
     credit_unit_id: Option<Uuid>,
     limit: i64,
-) -> ModelResult<i64> {
-    let count = sqlx::query_scalar!(
+) -> ModelResult<Vec<Uuid>> {
+    let ids = sqlx::query_scalar!(
         r#"
 WITH due AS (
   SELECT id
@@ -525,23 +533,19 @@ WITH due AS (
     AND ($3::uuid IS NULL OR credit_unit_id = $3)
   ORDER BY next_attempt_at
   LIMIT $1
-),
-updated AS (
-  UPDATE credit_registrations cr
-  SET next_attempt_at = now()
-  FROM due
-  WHERE cr.id = due.id
-  RETURNING cr.id
 )
-SELECT COUNT(*) AS "count!"
-FROM updated
+UPDATE credit_registrations cr
+SET next_attempt_at = now()
+FROM due
+WHERE cr.id = due.id
+RETURNING cr.id
         "#,
         limit,
         course_id,
         credit_unit_id,
         external_credit_target_id,
     )
-    .fetch_one(conn)
+    .fetch_all(conn)
     .await?;
-    Ok(count)
+    Ok(ids)
 }

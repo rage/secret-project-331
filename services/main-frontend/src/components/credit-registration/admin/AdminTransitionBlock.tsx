@@ -1,18 +1,10 @@
 "use client"
 
 import { css, cx } from "@emotion/css"
-import { useQueryClient } from "@tanstack/react-query"
 import React, { useState } from "react"
 import type { Control } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import {
-  getCreditRegistrationAttentionItemsQueryKey,
-  getCreditRegistrationForAdminQueryKey,
-  getCreditRegistrationOverviewQueryKey,
-  listCreditRegistrationAdminActionsQueryKey,
-  listCreditRegistrationsForAdminQueryKey,
-} from "@/generated/api/@tanstack/react-query.generated"
 import { adminTransitionCreditRegistration } from "@/generated/api/sdk.generated"
 import type {
   AdminCreditRegistrationRow,
@@ -27,7 +19,7 @@ import type { ButtonVariant } from "@/shared-module/components"
 import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
-  BUTTON_DANGER,
+  APPLIED,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   BUTTON_TERTIARY,
@@ -41,6 +33,7 @@ import { useIsAccountLinkingEnabled } from "../useIsAccountLinkingEnabled"
 import { formatZonedTimestamp } from "../ZonedTimestamp"
 import { AdminActionDialog } from "./AdminActionDialog"
 import type { DialogOpenState } from "./AdminActionDialog"
+import { useInvalidateAttentionItems } from "./adminCreditRegistrationHooks"
 import { unitConfigurationHref } from "./adminLinks"
 import AdminManualLinkButton from "./AdminManualLinkButton"
 import AdminResendLinkingEmailButton from "./AdminResendLinkingEmailButton"
@@ -59,11 +52,6 @@ import {
 
 interface Props {
   registration: AdminCreditRegistrationRow
-  /**
-   * Buttons in one row with housekeeping ones set apart on the right, for a box that already says
-   * what is wrong.
-   */
-  isCompact?: boolean
 }
 
 interface Fields {
@@ -72,7 +60,6 @@ interface Fields {
   riskUnderstood: boolean
 }
 
-const APPLIED = "applied" as const
 const REFUSED = "refused" as const
 const RISK_FIELD = "riskUnderstood" as const
 
@@ -111,20 +98,6 @@ const actionRowCss = css`
 const housekeepingStartCss = css`
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-clear-300);
-`
-
-const compactCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-`
-
-/** Pushed to the far end: neither dismissing nor cancelling moves the registration forward. */
-const compactHousekeepingCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-left: auto;
 `
 
 const explanationCss = css`
@@ -207,7 +180,8 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
   openState,
 }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const queryClient = useQueryClient()
+  // The action log on this very page, which the transition has just written a row to.
+  const invalidate = useInvalidateAttentionItems({ registrationId, shouldRefreshActionLog: true })
   const riskCopy = RISK_COPY[risk]
 
   return (
@@ -231,22 +205,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
           isApplied: result.outcome === APPLIED,
           message: result.outcome === REFUSED ? refusalSentence(t, result.refusal) : appliedMessage,
         })
-        void Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: getCreditRegistrationForAdminQueryKey({
-              path: { credit_registration_id: registrationId },
-            }),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getCreditRegistrationAttentionItemsQueryKey(),
-          }),
-          queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
-          queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
-          // The action log on this very page, which the transition has just written a row to.
-          queryClient.invalidateQueries({
-            queryKey: listCreditRegistrationAdminActionsQueryKey(),
-          }),
-        ])
+        void invalidate()
       }}
       renderFields={(control: Control<Fields>) => (
         <>
@@ -268,30 +227,38 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
 
 const prose = (text: React.ReactNode) => <p className={proseCss}>{text}</p>
 
+/** What cancelling does, and whether the row can still reach Sisu afterwards. */
+export const CancelExplanation: React.FC<{ isSent: boolean }> = ({ isSent }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  return (
+    <>
+      {prose(t("credit-registration-admin-cancel-description"))}
+      <p className={noteCss}>
+        {isSent
+          ? t("credit-registration-admin-cancel-sent-note")
+          : t("credit-registration-admin-cancel-unsent-note")}
+      </p>
+    </>
+  )
+}
+
 const ActionRow: React.FC<{
   control: React.ReactNode
   explanation: React.ReactNode
   className?: string | undefined
-}> = ({ control, explanation, className }) => {
-  const isCompact = React.useContext(CompactContext)
-  return isCompact ? (
-    control
-  ) : (
-    <li className={cx(actionRowCss, className)}>
-      <div>{control}</div>
-      <div className={explanationCss}>{explanation}</div>
-    </li>
-  )
-}
-
-const CompactContext = React.createContext(false)
+}> = ({ control, explanation, className }) => (
+  <li className={cx(actionRowCss, className)}>
+    <div>{control}</div>
+    <div className={explanationCss}>{explanation}</div>
+  </li>
+)
 
 /**
  * The hand actions an admin has on one row, each beside what it does, led by the one that could
  * fix this failure. Dismissing the flag and cancelling come last, under a rule: neither is a
  * remedy, and cancelling is the only action that ends the registration.
  */
-const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false }) => {
+const AdminTransitionBlock: React.FC<Props> = ({ registration }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   // Kept here rather than under its button: an applied action usually changes which actions the
@@ -470,16 +437,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
     )
   }
 
-  const cancelExplanation = (
-    <>
-      {prose(t("credit-registration-admin-cancel-description"))}
-      <p className={noteCss}>
-        {registration.submitted_at
-          ? t("credit-registration-admin-cancel-sent-note")
-          : t("credit-registration-admin-cancel-unsent-note")}
-      </p>
-    </>
-  )
+  const cancelExplanation = <CancelExplanation isSent={Boolean(registration.submitted_at)} />
   const clearAttentionExplanation = prose(
     t("credit-registration-admin-clear-attention-description"),
   )
@@ -519,7 +477,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
             label={t("credit-registration-admin-target-cancel")}
             explanation={cancelExplanation}
             appliedMessage={t("credit-registration-admin-cancel-applied")}
-            triggerVariant={isCompact ? BUTTON_DANGER : BUTTON_TERTIARY}
+            triggerVariant={BUTTON_TERTIARY}
             isDestructive
             onResult={setLastResult}
           />
@@ -533,30 +491,6 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
   const noActionsNote = !hasActions && (
     <p className={noteCss}>{t("credit-registration-admin-actions-none")}</p>
   )
-
-  if (isCompact) {
-    return (
-      <CompactContext.Provider value>
-        <div className={subsectionCss}>
-          {lastResult && (
-            <Infobox tone={lastResult.isApplied ? TONE.INFO : TONE.WARNING}>
-              {lastResult.message}
-            </Infobox>
-          )}
-          {noActionsNote}
-          {hasActions && (
-            <div className={compactCss}>
-              {remedies}
-              {housekeeping.length > 0 && (
-                <span className={compactHousekeepingCss}>{housekeeping}</span>
-              )}
-            </div>
-          )}
-          {resubmitWaitNote !== null && <p className={noteCss}>{resubmitWaitNote}</p>}
-        </div>
-      </CompactContext.Provider>
-    )
-  }
 
   return (
     <div className={subsectionCss}>

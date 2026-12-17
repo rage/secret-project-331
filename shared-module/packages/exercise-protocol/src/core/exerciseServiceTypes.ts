@@ -54,6 +54,35 @@ export interface ExerciseServiceInfoApi {
    * a missing path or a 404 as "no schema".
    */
   private_spec_schema_endpoint_path?: string
+  /**
+   * Where the host POSTs an `AnswerArchiveRequest` to get one answer file repacked: in another
+   * archive format, or merged with the exercise template. The service answers with the archive as
+   * the body. Optional: without it, answers download only as stored.
+   */
+  answer_archive_endpoint_path?: string
+  /**
+   * Roughly how expensive grading one submission is for the platform. 1 is typical; well below 1
+   * (0.25) is trivially cheap, like a quiz answer checked in-process; about 4 runs code or tests in
+   * a container, like tmc; up to 16 is very heavy. Absent means 1; the host clamps values to
+   * 0.1–16.
+   */
+  submission_cost?: number
+  /**
+   * Whether the course material must send the iframe `PrepareAnswerMessage` right before
+   * submitting or pasting. An `answer-exercise` iframe may upload files only while preparing, so a
+   * service that uploads from the browser must declare this, or every upload is refused.
+   */
+  prepares_answers?: boolean
+}
+
+/** Request of `answer_archive_endpoint_path`. */
+export interface AnswerArchiveRequest {
+  /** The answer file; `download_url` carries a claim that expires within the hour. */
+  answer: { name: string; mime: string; download_url: string }
+  /** The answered task's public spec, which names the template the service may merge in. */
+  public_spec: unknown
+  format: "zip" | "tar.zst"
+  include_template: boolean
 }
 
 /** Response of `private_spec_schema_endpoint_path`. */

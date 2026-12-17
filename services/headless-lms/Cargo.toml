@@ -12,6 +12,7 @@ members = [
   "credit-registration",
   "exercise-services-api",
   "mcp",
+  "email",
 ]
 
 resolver = "2"

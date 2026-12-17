@@ -1,4 +1,5 @@
 use headless_lms_authorization::Action;
+use headless_lms_models::sisu_catalog_read_through::SisuReadThrough;
 use headless_lms_utils::cache::Cache;
 use std::str::FromStr;
 use std::time::Duration;
@@ -12,7 +13,7 @@ use headless_lms_models::{
         CompletionMethod, CompletionPolicy, CreditRegistrationRoute, ExamRequirement,
         RequirementScope,
     },
-    courses::{self, ChapterUnlockRule, CourseAiPolicy},
+    courses::{self, ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering},
     exams, peer_or_self_review_configs,
     peer_or_self_review_configs::PeerReviewProcessingStrategy,
     roles::{Role, UserRole, get_course_related_roles},
@@ -21,7 +22,7 @@ use headless_lms_models::{
 };
 use headless_lms_utils::{
     json_schema_types::{JSONType, JsonItem, Schema, SchemaPropertyType, string_array_property},
-    services::sisu::{SisuClient, SisuCourseContacts},
+    services::sisu::{SisuCourseContacts, course_contacts, kori::SisuCaller},
 };
 
 use crate::{
@@ -33,7 +34,7 @@ use crate::{
     user_context::ChatbotTurnContext,
 };
 
-/// Long enough for the handful of Sisu requests one uncached lookup makes, short enough that a
+/// Long enough for the handful of Sisu requests one unstored lookup makes, short enough that a
 /// hung upstream cannot stall the whole tool call.
 const SISU_LOOKUP_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -175,6 +176,7 @@ struct PoliciesInfo {
     closed_course_successor_id: Option<Uuid>,
     cheater_detection_enabled: bool,
     ai_policy: CourseAiPolicy,
+    exercise_numbering: ExerciseNumbering,
     #[serde(skip_serializing_if = "Option::is_none")]
     course_material_ai_instructions: Option<bool>,
     is_draft: bool,
@@ -338,7 +340,7 @@ impl ChatbotTool for CourseConfigurationTool {
     async fn from_db_and_arguments(
         conn: &mut PgConnection,
         app_config: &ApplicationConfiguration,
-        cache: &Cache,
+        _cache: &Cache,
         arguments: Self::Arguments,
         _user_context: &ChatbotTurnContext,
     ) -> ChatbotResult<Self> {
@@ -546,6 +548,7 @@ impl ChatbotTool for CourseConfigurationTool {
                         closed_course_successor_id: course.closed_course_successor_id,
                         cheater_detection_enabled: course.cheater_detection_enabled,
                         ai_policy: course.ai_policy,
+                        exercise_numbering: course.exercise_numbering,
                         course_material_ai_instructions: course.course_material_ai_instructions,
                         is_draft: course.is_draft,
                         is_test_mode: course.is_test_mode,
@@ -562,7 +565,7 @@ impl ChatbotTool for CourseConfigurationTool {
                         )
                     })?;
                     CourseConfigurationFacetValue::Staff(
-                        staff_facet(conn, app_config, cache, course_id, modules).await?,
+                        staff_facet(conn, app_config, course_id, modules).await?,
                     )
                 }
             };
@@ -846,7 +849,8 @@ impl ChatbotTool for CourseConfigurationTool {
             }
             notes.push(format!(
                 "closed_at, closed_additional_message, closed_course_successor_id, is_draft, \
-                 is_test_mode, is_unlisted, is_joinable_by_code_only and ai_policy can be \
+                 is_test_mode, is_unlisted, is_joinable_by_code_only, ai_policy and \
+                 exercise_numbering can be \
                  checked in the Edit dialog at {base_url}/manage/courses/{course_id}/overview; \
                  cheater_detection_enabled instead shows up as per-module thresholds at \
                  {base_url}/manage/courses/{course_id}/other/cheaters.",
@@ -944,7 +948,6 @@ fn module_to_info(module: &headless_lms_models::course_modules::CourseModule) ->
 async fn staff_facet(
     conn: &mut PgConnection,
     app_config: &ApplicationConfiguration,
-    cache: &Cache,
     course_id: Uuid,
     modules: &[headless_lms_models::course_modules::CourseModule],
 ) -> ChatbotResult<StaffInfo> {
@@ -989,13 +992,16 @@ async fn staff_facet(
         .collect();
     uh_course_codes.sort();
     uh_course_codes.dedup();
-    // Concurrent so that an unreachable Sisu costs one timeout, not one per course code.
-    let sisu_contacts = futures::future::join_all(
-        uh_course_codes
-            .iter()
-            .map(|code| sisu_lookup(app_config, cache, code)),
-    )
-    .await;
+    let mut documents = SisuReadThrough::new(
+        conn,
+        &app_config.base_url,
+        SisuCaller::Chatbot,
+        SISU_LOOKUP_TIMEOUT,
+    );
+    let mut sisu_contacts = Vec::with_capacity(uh_course_codes.len());
+    for code in &uh_course_codes {
+        sisu_contacts.push(sisu_lookup(&mut documents, code).await);
+    }
 
     Ok(StaffInfo {
         role_based_staff: role_based,
@@ -1015,31 +1021,13 @@ fn combined_name(detail: &headless_lms_models::user_details::UserDetail) -> Opti
 /// Looks the course code up in Sisu, degrading to a note rather than failing the tool call:
 /// an external HTTP hiccup must not take down a support answer that has other facets to give.
 async fn sisu_lookup(
-    app_config: &ApplicationConfiguration,
-    cache: &Cache,
+    documents: &mut SisuReadThrough<'_>,
     uh_course_code: &str,
 ) -> SisuContactsResult {
-    let client = match SisuClient::new(app_config.base_url.clone()) {
-        Ok(client) => client,
-        Err(e) => {
-            return SisuContactsResult::Error {
-                error: format!("Sisu lookup failed, look up code {uh_course_code} manually: {e}"),
-            };
-        }
-    };
-
-    match tokio::time::timeout(
-        SISU_LOOKUP_TIMEOUT,
-        client.get_course_contacts(cache, uh_course_code),
-    )
-    .await
-    {
-        Ok(Ok(contacts)) => SisuContactsResult::Contacts(contacts),
-        Ok(Err(e)) => SisuContactsResult::Error {
+    match course_contacts(documents, uh_course_code).await {
+        Ok(contacts) => SisuContactsResult::Contacts(contacts),
+        Err(e) => SisuContactsResult::Error {
             error: format!("Sisu lookup failed, look up code {uh_course_code} manually: {e}"),
-        },
-        Err(_) => SisuContactsResult::Error {
-            error: format!("Sisu lookup timed out, look up code {uh_course_code} manually."),
         },
     }
 }

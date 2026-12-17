@@ -1,5 +1,8 @@
 use crate::prelude::*;
 
+/**
+ * If returns true, this batch has not been inserted yet, and we are allowed to insert it.
+ */
 pub async fn try_insert_idempotency_key(
     conn: &mut PgConnection,
     idempotency_key: Uuid,

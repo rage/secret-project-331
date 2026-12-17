@@ -1,9 +1,10 @@
 "use client"
 
+import type { UseMutationResult } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import React from "react"
 
-import NextSectionLink from "../NextSectionLink"
+import NextSectionLink from "../../../../../../services/main-frontend/src/components/course-material/ContentRenderer/moocfi/NavigationContainer/NextSectionLink"
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -29,8 +30,10 @@ const base = {
   nextTitle: "Runestones",
   url: "/next",
   currentPageRead: false,
-  onPageReadChange: async () => {},
-  isUpdatingPageReadStatus: false,
+  pageReadStatusMutation: {
+    mutate: jest.fn(),
+    isPending: false,
+  } as unknown as UseMutationResult<void, unknown, boolean, unknown>,
 }
 
 describe("NextSectionLink", () => {

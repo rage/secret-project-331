@@ -309,7 +309,7 @@ POST `/api/v0/main-frontend/pages/:page_id/page-read-status` - Update if the pag
 )]
 async fn update_page_read_status(
     page_id: web::Path<Uuid>,
-    payload: web::Json<PageReadStatusUpdate>,
+    status: web::Json<PageReadStatusUpdate>,
     pool: web::Data<PgPool>,
     user: AuthUser,
 ) -> ControllerResult<web::Json<bool>> {
@@ -326,11 +326,7 @@ async fn update_page_read_status(
 
     let token = authorize_access_to_course_material(&mut conn, Some(user.id), course_id).await?;
 
-    let status = PageReadStatusUpdate {
-        page_read: payload.page_read,
-    };
-
-    models::page_read_statuses::upsert_page_read_status(&mut conn, user.id, *page_id, status)
+    models::page_read_statuses::upsert_page_read_status(&mut conn, user.id, *page_id, &status)
         .await?;
 
     token.authorized_ok(web::Json(true))

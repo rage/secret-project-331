@@ -23,7 +23,7 @@ COMMENT ON COLUMN page_read_statuses.user_id IS 'The user that is reading the pa
 COMMENT ON COLUMN page_read_statuses.page_id IS 'The page that is being read.';
 COMMENT ON COLUMN page_read_statuses.page_read IS 'Status whether the page has been read or not';
 COMMENT ON COLUMN page_read_statuses.read_at IS 'Timestamp when the page was read.';
-COMMENT ON COLUMN page_read_statuses.block_statuses IS 'JSON that contains information of how long each content block on page has been viewed and when were they last viewed. The format is that for each block id there is the read time as seconds and timestamp when it was last read.';
+COMMENT ON COLUMN page_read_statuses.block_statuses IS 'An JSON object with content block IDs as keys, and another object as values, where the keys are "read_units" which value is block read time as seconds, and a second key "last_seen" which value is the timestamp when the block was last read.';
 
 CREATE TABLE page_status_idempotency_keys (
   idempotency_key UUID NOT NULL PRIMARY KEY,

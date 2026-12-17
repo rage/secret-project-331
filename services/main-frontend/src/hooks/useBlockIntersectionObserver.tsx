@@ -24,7 +24,7 @@ export function useBlockIntersectionObserver() {
 
       if (tracker && node && pageId) {
         node.setAttribute("data-page-id", pageId)
-        tracker.observer.observe(node)
+        tracker.observeBlock(node)
       }
     },
     [tracker, pageId],

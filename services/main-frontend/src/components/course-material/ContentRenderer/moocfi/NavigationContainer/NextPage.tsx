@@ -9,17 +9,18 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  getCourseMaterialPageNavigationOptions,
+  getCourseMaterialPageNavigationQueryKey,
+} from "@/generated/course-material-api/@tanstack/react-query.generated"
+import {
   updatePageReadStatus,
   getCourseMaterialChapterProgress,
-  getCourseMaterialPageNavigation,
 } from "@/generated/course-material-api/sdk.generated"
 import type {
   PageNavigationInformation,
   UserCourseInstanceChapterProgress,
 } from "@/generated/course-material-api/types.generated"
 import useTime from "@/hooks/course-material/useTime"
-import type { NextSectionLinkProps } from "@/shared-module/common/components/NextSectionLink"
-import NextSectionLink from "@/shared-module/common/components/NextSectionLink"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { monospaceFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
@@ -28,6 +29,9 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult } from "@/shared-module/components"
 import { materialInstanceAtom } from "@/state/course-material/selectors"
 import { courseFrontPageRoute, coursePageRoute } from "@/utils/course-material/routing"
+
+import type { NextSectionLinkProps } from ".//NextSectionLink"
+import NextSectionLink from ".//NextSectionLink"
 
 export interface NextPageProps {
   chapterId: string | null
@@ -92,10 +96,7 @@ const ChapterProgress = styled.div`
     }
   }
 `
-type NextPageNavigationProps = Omit<
-  NextSectionLinkProps,
-  "onPageReadChange" | "isUpdatingPageReadStatus"
->
+type NextPageNavigationProps = Omit<NextSectionLinkProps, "pageReadStatusMutation">
 
 function calculatePercentage(attempted: number, total: number): string {
   if (total === 0) {
@@ -116,15 +117,13 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
   const courseInstanceId = materialInstance?.id
   const queryClient = useQueryClient()
 
-  const getPageRoutingData = useQuery({
-    queryKey: [`pages-${chapterId}-page-routing-data`, currentPageId],
-    queryFn: (): Promise<PageNavigationInformation> =>
-      getCourseMaterialPageNavigation({
-        path: {
-          current_page_id: currentPageId,
-        },
-      }),
-  })
+  const getPageRoutingData = useQuery(
+    getCourseMaterialPageNavigationOptions({
+      path: {
+        current_page_id: currentPageId,
+      },
+    }),
+  )
 
   const updatePageReadStatusMutation = useToastMutation(
     async (checked: boolean) => {
@@ -138,6 +137,15 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
       })
     },
     { method: "POST", notify: true },
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: getCourseMaterialPageNavigationQueryKey({
+            path: { current_page_id: currentPageId },
+          }),
+        })
+      },
+    },
   )
 
   // Compute `shouldFetchChapterProgress` inside `useMemo`
@@ -217,14 +225,7 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
             )}
             <NextSectionLink
               {...nextPageProps}
-              onPageReadChange={async (checked) => {
-                await updatePageReadStatusMutation.mutateAsync(checked)
-
-                await queryClient.invalidateQueries({
-                  queryKey: [`pages-${chapterId}-page-routing-data`, currentPageId],
-                })
-              }}
-              isUpdatingPageReadStatus={updatePageReadStatusMutation.isPending}
+              pageReadStatusMutation={updatePageReadStatusMutation}
             />
           </>
         )

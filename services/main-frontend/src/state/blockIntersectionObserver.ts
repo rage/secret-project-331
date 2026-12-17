@@ -5,7 +5,7 @@ import { BlockTimeTracker } from "@/utils/block-view/BlockTimeTracker"
 import { PendingBatchSender } from "@/utils/block-view/PendingBatchSender"
 
 interface BlockTracker {
-  observer: IntersectionObserver
+  observeBlock: (element: Element) => void
   unobserveBlock: (element: Element) => void
   clearAllBatches: () => void
 }
@@ -49,6 +49,10 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
     }
 
     batchSender.sendPendingBatchesBeacon()
+  }
+
+  const observeBlock = (element: Element) => {
+    observer.observe(element)
   }
 
   const unobserveBlock = (element: Element) => {
@@ -114,7 +118,7 @@ blockIntersectionObserverAtom.onMount = (setAtom) => {
   document.addEventListener("visibilitychange", handleVisibilityChange)
   window.addEventListener("pagehide", flushOnPageExit)
 
-  setAtom({ observer, unobserveBlock, clearAllBatches })
+  setAtom({ observeBlock, unobserveBlock, clearAllBatches })
 
   return () => {
     flushOnPageExit()

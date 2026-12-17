@@ -2,21 +2,21 @@
 
 import { css } from "@emotion/css"
 import styled from "@emotion/styled"
+import type { UseMutationResult } from "@tanstack/react-query"
 import { OpenBook } from "@vectopus/atlas-icons-react"
 import Link from "next/link"
-import React, { useEffect, useState } from "react"
+import React from "react"
 import { useTranslation } from "react-i18next"
 
+import ArrowSVGIcon from "@/img/course-material/arrow.svg"
+import BackArrowIcon from "@/img/course-material/backarrow.svg"
+import StrikedBook from "@/img/course-material/striked-book.svg"
+import TopArrowSVGIcon from "@/img/course-material/up-arrow.svg"
+import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
+import { baseTheme, headingFont, typography } from "@/shared-module/common/styles"
+import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { Button } from "@/shared-module/components/components/Button"
-
-import ArrowSVGIcon from "../img/arrow.svg"
-import BackArrowIcon from "../img/backarrow.svg"
-import StrikedBook from "../img/striked-book.svg"
-import TopArrowSVGIcon from "../img/up-arrow.svg"
-import { baseTheme, headingFont, typography } from "../styles"
-import { respondToOrLarger } from "../styles/respond"
-import LinkOrNoLink from "./LinkOrNoLink"
-import HideTextInSystemTests from "./system-tests/HideTextInSystemTests"
+import LinkOrNoLink from "@/shared-module/components/components/LinkOrNoLink"
 
 export interface NextSectionLinkProps {
   title: string
@@ -28,8 +28,7 @@ export interface NextSectionLinkProps {
   previousTitle?: string
   chapterFrontPageURL?: string
   currentPageRead: boolean
-  onPageReadChange: (checked: boolean) => Promise<void>
-  isUpdatingPageReadStatus: boolean
+  pageReadStatusMutation: UseMutationResult<void, unknown, boolean, unknown>
 }
 
 const Wrapper = styled.div`
@@ -96,15 +95,9 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
   previousTitle,
   chapterFrontPageURL,
   currentPageRead,
-  onPageReadChange,
-  isUpdatingPageReadStatus,
+  pageReadStatusMutation,
 }) => {
   const { t } = useTranslation()
-  const [pageRead, setPageRead] = useState(currentPageRead)
-
-  useEffect(() => {
-    setPageRead(currentPageRead)
-  }, [currentPageRead])
 
   return (
     <Wrapper>
@@ -136,19 +129,11 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
         </h2>
         <Button
           variant="tertiary"
-          icon={pageRead ? <StrikedBook /> : <OpenBook />}
-          onPress={async () => {
-            const checked = !pageRead
-            setPageRead(checked)
-            try {
-              await onPageReadChange(checked)
-            } catch {
-              setPageRead(currentPageRead)
-            }
-          }}
-          isLoading={isUpdatingPageReadStatus}
+          icon={currentPageRead ? <StrikedBook /> : <OpenBook />}
+          onPress={() => pageReadStatusMutation.mutate(!currentPageRead)}
+          isLoading={pageReadStatusMutation.isPending}
         >
-          {pageRead ? t("mark-page-as-unread") : t("mark-page-as-read")}
+          {currentPageRead ? t("mark-page-as-unread") : t("mark-page-as-read")}
         </Button>
 
         <div

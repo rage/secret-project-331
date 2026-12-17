@@ -62,7 +62,7 @@ pub async fn upsert_page_read_status(
     conn: &mut PgConnection,
     user_id: Uuid,
     page_id: Uuid,
-    status: PageReadStatusUpdate,
+    status: &PageReadStatusUpdate,
 ) -> ModelResult<PageReadStatus> {
     let res = sqlx::query_as!(
         PageReadStatus,
@@ -109,7 +109,7 @@ pub async fn upsert_block_statuses(
 ) -> ModelResult<PageReadStatus> {
     let mut tx = conn.begin().await?;
 
-    let inserted = page_status_idempotency_keys::try_insert_idempotency_key(
+    let allowed_to_insert = page_status_idempotency_keys::try_insert_idempotency_key(
         &mut tx,
         block_statuses.idempotency_key,
         user_id,
@@ -117,7 +117,7 @@ pub async fn upsert_block_statuses(
     )
     .await?;
 
-    if !inserted {
+    if !allowed_to_insert {
         let current_status = get_by_user_and_page(&mut tx, user_id, page_id)
             .await?
             .ok_or_else(|| {

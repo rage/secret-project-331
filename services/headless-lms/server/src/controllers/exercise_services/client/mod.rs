@@ -596,6 +596,7 @@ struct UserSlide {
 /// for an enrolled user so the course material shows them the same slide. A user with no settings
 /// for the course goes through it too, and is refused there. `states` are the user's exercise
 /// states on the course.
+#[allow(clippy::too_many_arguments)]
 async fn user_course_exercise_slides(
     conn: &mut PgConnection,
     user_id: Uuid,

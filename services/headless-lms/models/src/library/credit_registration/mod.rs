@@ -17,6 +17,7 @@ pub mod enrolment_selection;
 pub mod grade_mapping;
 pub mod hand_check_emails;
 pub mod legacy_mirror;
+pub mod likely_ignoring;
 pub mod materialize;
 pub mod moocfi_grade;
 pub mod moocfi_recheck;

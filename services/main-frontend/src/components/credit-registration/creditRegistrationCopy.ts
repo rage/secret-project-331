@@ -414,6 +414,7 @@ export const registrationErrorShortLabel = (
 
 const LEDGER_STATE_KEYS = {
   pending: "credit-registration-ledger-state-pending",
+  likely_ignoring_linking_emails: "credit-registration-ledger-state-likely-ignoring-linking-emails",
   ready_to_submit: "credit-registration-ledger-state-ready-to-submit",
   resolving_enrolment: "credit-registration-ledger-state-resolving-enrolment",
   checking_enrolment: "credit-registration-ledger-state-checking-enrolment",

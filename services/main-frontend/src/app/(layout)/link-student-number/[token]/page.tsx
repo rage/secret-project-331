@@ -377,7 +377,10 @@ const Confirmation: React.FC<{
             ) : null}
             <div>
               <dt className={factLabelCss}>{t("label-student-number")}</dt>
-              <dd className={studentNumberValueCss}>{preview.student_number}</dd>
+              <dd>
+                <span className={studentNumberValueCss}>{preview.student_number}</span>
+                <p className={noteCss}>{t("link-student-number-hy-number-note")}</p>
+              </dd>
             </div>
           </dl>
         </section>

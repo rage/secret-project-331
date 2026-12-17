@@ -40,6 +40,7 @@ const candidate: AdminLinkingCandidate = {
   email: "maija.meikalainen@example.com",
   enrolled_before_account_linking: false,
   linking_emails_for_course: 0,
+  can_send_linking_email: true,
   manual_sends: [],
   similarities: ["email", "first_name"],
   linked_account: null,
@@ -61,6 +62,7 @@ const item = {
 const planned = (overrides: Partial<AdminLookIntoResult> = {}): AdminLookIntoResult => ({
   is_dry_run: true,
   emails: [],
+  shares_live_link: false,
   ...overrides,
 })
 
@@ -87,6 +89,7 @@ beforeEach(() => {
     course_name: "Introduction to Data Analysis",
     course_or_target_id: "course-1",
     study_registry_unavailable: false,
+    max_mails_per_person_and_course: 3,
     account_linking_since: null,
   })
 })

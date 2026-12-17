@@ -19,6 +19,7 @@ export type QueueBucket = "waiting_on_student" | "in_progress" | "needs_a_look" 
  */
 export const BUCKET_OF_STATE = {
   pending: "waiting_on_student",
+  likely_ignoring_linking_emails: "waiting_on_student",
   no_usable_enrolment: "waiting_on_student",
   ready_to_submit: "in_progress",
   resolving_enrolment: "in_progress",

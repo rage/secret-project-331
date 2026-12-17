@@ -36,6 +36,9 @@ struct PendingMove {
     /// Withdrawn because an earlier completion with the same grade and tier is registered, which
     /// the cancel names for admins.
     has_registered_equivalent: bool,
+    /// In `likely_ignoring_linking_emails`, the judged person's student number is linked to another
+    /// account: the old-account case, which the ordinary `pending` flow handles.
+    judged_number_linked_elsewhere: bool,
     /// A mooc.fi grade we cannot read, which blocks the row for an admin rather than leaving it
     /// pending: only a fix on mooc.fi clears it.
     grade_unrecognised: bool,
@@ -45,8 +48,8 @@ struct PendingMove {
     has_payload_snapshot: bool,
     frozen_identity_stale: bool,
     payload_unweighed_against_held_credit: bool,
-    /// Set for a row that would leave `pending` or `blocked` for its first enrolment check: it
-    /// starts the check schedule instead of resolving at once.
+    /// Set for a row that would leave `pending`, `likely_ignoring_linking_emails` or `blocked` for
+    /// its first enrolment check: it starts the check schedule instead of resolving at once.
     check_start: Option<CheckStartFacts>,
 }
 
@@ -104,9 +107,19 @@ fn precondition_target(row: &PendingMove, now: DateTime<Utc>) -> Target {
         }
         State::FailedRetryable if row.next_attempt_at <= now => Target::Resume,
         State::FailedRetryable => Target::Stay,
+        State::LikelyIgnoringLinkingEmails if row.judged_number_linked_elsewhere => {
+            Target::Move(State::Pending)
+        }
+        // Left by a linked student number, or for `pending` by a completion no longer eligible, so
+        // the banner and the reminder stop; from then on it is a `pending` row like any other.
+        State::LikelyIgnoringLinkingEmails
+            if !facts.has_verified_student_number && facts.completion_eligible =>
+        {
+            Target::Stay
+        }
         // Eligibility lost after the row had already moved on is what `blocked` is for; a row still
         // waiting is simply where it belongs, and the reason it reports changes to say so.
-        state if !facts.completion_eligible && state != State::Pending => {
+        state if !facts.completion_eligible && !state.is_waiting_on_preconditions() => {
             Target::Move(State::Blocked)
         }
         _ if !facts.completion_eligible
@@ -286,6 +299,10 @@ fn precondition_move(pending: &PendingMove, target: CreditRegistrationState) -> 
                 .needing_admin(),
             "Retried for a week without success.",
         ),
+        State::Pending if pending.judged_number_linked_elsewhere => UnaskedMove::new(
+            to,
+            "The judged person's student number got linked to another account.",
+        ),
         // The ledger does not record which precondition a `pending` row waits on, so the event is
         // where the answer is kept for whoever reads the timeline later.
         State::Pending => UnaskedMove {
@@ -348,6 +365,16 @@ WITH facts AS (
       FALSE
     ) AS waits_for_takeover,
     p.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
+    cr.state = 'likely_ignoring_linking_emails'
+    AND EXISTS (
+      -- A retired mail still names the judged person.
+      SELECT 1
+      FROM credit_registration_account_linking_emails e
+        JOIN verified_student_numbers other ON other.student_number = e.student_number
+      WHERE e.id = cr.likely_ignoring_linking_email_id
+        AND other.user_id <> cr.user_id
+        AND other.deleted_at IS NULL
+    ) AS judged_number_linked_elsewhere,
     p.grade_unrecognised,
     p.completion_eligible AS eligible,
     p.has_verified_student_number AS has_student_number,
@@ -367,7 +394,11 @@ WITH facts AS (
         AND held.pending_superseded_by_id IS DISTINCT FROM cr.id
         AND held.state = ANY($8::credit_registration_state [])
     ) AS payload_unweighed_against_held_credit,
-    cr.state IN ('pending', 'blocked')
+    cr.state IN (
+      'pending',
+      'likely_ignoring_linking_emails',
+      'blocked'
+    )
     AND cr.enrolment_checked_at IS NULL AS starts_enrolment_checks,
     GREATEST(
       cr.enrolment_check_group,
@@ -436,6 +467,7 @@ SELECT id,
   is_withdrawn AS "is_withdrawn!",
   waits_for_takeover AS "waits_for_takeover!",
   has_registered_equivalent AS "has_registered_equivalent!",
+  judged_number_linked_elsewhere AS "judged_number_linked_elsewhere!",
   grade_unrecognised AS "grade_unrecognised!",
   eligible AS "eligible!",
   has_student_number AS "has_student_number!",
@@ -479,7 +511,12 @@ WHERE (
         )
       )
       OR (
-        state NOT IN ('failed_retryable', 'pending', 'blocked')
+        state NOT IN (
+          'failed_retryable',
+          'pending',
+          'likely_ignoring_linking_emails',
+          'blocked'
+        )
         AND (
           NOT eligible
           OR NOT has_student_number
@@ -495,6 +532,14 @@ WHERE (
         AND eligible
         AND has_student_number
         AND course_code_allowed
+      )
+      OR (
+        state = 'likely_ignoring_linking_emails'
+        AND (
+          has_student_number
+          OR NOT eligible
+          OR judged_number_linked_elsewhere
+        )
       )
       OR (
         state = 'checking_enrolment'
@@ -534,6 +579,7 @@ LIMIT $1
             is_withdrawn: row.is_withdrawn,
             waits_for_takeover: row.waits_for_takeover,
             has_registered_equivalent: row.has_registered_equivalent,
+            judged_number_linked_elsewhere: row.judged_number_linked_elsewhere,
             grade_unrecognised: row.grade_unrecognised,
             preconditions: PendingPreconditions {
                 completion_eligible: row.eligible,

@@ -293,6 +293,12 @@ export const zEmailTemplateType = z.enum([
   "credit_registration_old_account_holder_address",
   "credit_registration_old_account_confirmed",
   "credit_registration_old_account_unconfirmed",
+  "credit_registration_likely_ignoring_link_after_earlier_emails",
+  "credit_registration_likely_ignoring_link_first_contact",
+  "credit_registration_likely_ignoring_link_reminder",
+  "credit_registration_likely_ignoring_notice_after_earlier_emails",
+  "credit_registration_likely_ignoring_notice_first_contact",
+  "credit_registration_likely_ignoring_notice_reminder",
 ])
 
 export const zEmailTemplate = z.object({

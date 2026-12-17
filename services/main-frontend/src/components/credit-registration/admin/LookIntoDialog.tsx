@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { adminLookIntoCreditRegistration } from "@/generated/api/sdk.generated"
 import type {
   AdminAccountSearchResult,
+  AdminLookIntoEmail,
   AdminLookIntoOutcome,
   AdminLookIntoResult,
   AdminSamePersonCheck,
@@ -65,7 +66,10 @@ import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
 import {
   blockerLabel,
   confidenceLabel,
+  likelyIgnoringMailKindLabel,
   lookIntoRefusalSentence,
+  matchEvidenceSentence,
+  matchLikelihoodLabel,
   samePersonReasonSentence,
   stepAnswerLabel,
 } from "./lookIntoCopy"
@@ -74,6 +78,8 @@ import {
   accountAnswer,
   actionBlocker,
   canPreview,
+  chosenSummaryKind,
+  likelyIgnoringCandidate,
   isTypedChoice,
   NOBODY,
   isBlockedByOtherCompletion,
@@ -89,7 +95,6 @@ import {
   stepAnswer,
   TYPED_NUMBER_FIELD,
   stepStates,
-  summaryKind,
 } from "./lookIntoFlow"
 import { useLookIntoAccountSearch, useLookIntoPreview, useSamePersonCheck } from "./lookIntoHooks"
 import { fieldWithActionsCss, lookIntoProseCss, lookIntoStepCss } from "./lookIntoStyles"
@@ -120,6 +125,7 @@ const DEFAULT_FIELDS: LookIntoFormFields = {
   enrollment: "",
   searchQuery: "",
   isJudgedSamePerson: false,
+  linkingAction: "send_linking_email",
   emailStudent: true,
   message: "",
   wrongCourse: "",
@@ -317,10 +323,21 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     noteOnlyFrom: flow.noteOnlyFrom,
   }
 
-  const kind = summaryKind(answers)
+  const likelyCandidate = likelyIgnoringCandidate(answers)
+  const maxLinkingEmails = candidatesQuery.data?.max_mails_per_person_and_course ?? 0
+  const isSendUnavailable = likelyCandidate !== null && !likelyCandidate.can_send_linking_email
+
+  // The linking email is no option once the course's limit is reached.
+  useEffect(() => {
+    if (isSendUnavailable) {
+      setValue("linkingAction", "likely_ignoring_linking_emails")
+    }
+  }, [isSendUnavailable, setValue])
+
+  const kind = chosenSummaryKind(answers, fields)
   const isOnSummary = flow.step === STEP.summary
   const previewOutcome =
-    isOnSummary && canPreview(kind, fields) ? lookIntoOutcome(answers, fields) : null
+    isOnSummary && canPreview(kind, fields) ? lookIntoOutcome(answers, fields, kind) : null
   const previewQuery = useLookIntoPreview(registrationId, previewOutcome)
   const refusal = previewQuery.data?.refusal ?? submitRefusal ?? null
   const effectiveKind = offeredSummaryKind(kind, refusal !== null)
@@ -348,6 +365,10 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         return result.linking_email
           ? resendOutcomeLabel(t, result.linking_email.outcome)
           : t("credit-registration-look-into-done-linking-email")
+      case "likely_ignoring_linking_emails":
+        return t("credit-registration-look-into-done-likely-ignoring", {
+          count: result.emails.length,
+        })
       case "old_account_instructions":
         return t("credit-registration-look-into-done-instructions", {
           count: result.emails.length,
@@ -711,7 +732,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
             : enrollmentFact(),
       },
     )
-    if (kind === "send_linking_email") {
+    if (kind === "send_linking_email" || kind === "likely_ignoring_linking_emails") {
       const sisuEmail =
         person?.kind === "candidate"
           ? person.candidate.email
@@ -726,6 +747,23 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         label: t("credit-registration-look-into-number-linked-to"),
         value: t("credit-registration-look-into-no-account"),
       })
+      if (likelyCandidate) {
+        const confidence = likelyCandidate.match_confidence
+        if (confidence) {
+          facts.push({
+            label: t("credit-registration-look-into-same-person"),
+            value: matchLikelihoodLabel(t, confidence),
+            secondary: matchEvidenceSentence(t, confidence),
+          })
+        }
+        facts.push({
+          label: t("credit-registration-look-into-linking-emails-so-far"),
+          value: t("credit-registration-look-into-linking-emails-so-far-value", {
+            count: likelyCandidate.linking_emails_for_course,
+            max: maxLinkingEmails,
+          }),
+        })
+      }
     }
     if (settled?.kind === "account" && settled.check) {
       const check = settled.check
@@ -792,10 +830,48 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const linkingAddresses = [
     ...new Set(
       (previewEmails ?? [])
-        .filter((email) => email.kind === "linking_email")
+        .filter((email) => email.kind === "linking_email" || email.kind === "likely_ignoring_link")
         .map((email) => email.to),
     ),
   ]
+  const mailKind = previewQuery.data?.likely_ignoring_mail_kind
+  const likelyIgnoringTable = (emails: readonly AdminLookIntoEmail[]) => (
+    <EmailRecipientsTable
+      emails={emails}
+      note={t("credit-registration-look-into-likely-ignoring-note")}
+      kindNote={() => (mailKind ? likelyIgnoringMailKindLabel(t, mailKind) : null)}
+    />
+  )
+  const linkingActionChoice = likelyCandidate && (
+    <RadioGroup<LookIntoFormFields>
+      name="linkingAction"
+      control={control}
+      label={
+        <span className={questionLegendCss}>
+          {t("credit-registration-look-into-action-question")}
+        </span>
+      }
+    >
+      <Radio
+        value="send_linking_email"
+        isDisabled={isSendUnavailable}
+        label={t("credit-registration-look-into-option-send-linking-email")}
+        description={
+          isSendUnavailable
+            ? t("credit-registration-look-into-option-send-linking-email-unavailable", {
+                count: likelyCandidate.linking_emails_for_course,
+                max: maxLinkingEmails,
+              })
+            : t("credit-registration-look-into-option-send-linking-email-description")
+        }
+      />
+      <Radio
+        value="likely_ignoring_linking_emails"
+        label={t("credit-registration-look-into-option-likely-ignoring")}
+        description={t("credit-registration-look-into-option-likely-ignoring-description")}
+      />
+    </RadioGroup>
+  )
   const recipients = (note?: React.ReactNode) =>
     previewEmails ? (
       <>
@@ -813,7 +889,32 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const summaryAction = () => {
     switch (effectiveKind) {
       case "send_linking_email":
-        return recipients(t("credit-registration-look-into-linking-email-note"))
+        return (
+          <div className={lookIntoStepCss}>
+            {linkingActionChoice}
+            {recipients(t("credit-registration-look-into-linking-email-note"))}
+          </div>
+        )
+      case "likely_ignoring_linking_emails":
+        return (
+          <div className={lookIntoStepCss}>
+            {linkingActionChoice}
+            {previewQuery.data?.shares_live_link ? (
+              <p className={noteCss}>
+                {t("credit-registration-look-into-likely-ignoring-shares-link")}
+              </p>
+            ) : previewEmails ? (
+              <>
+                {likelyIgnoringTable(previewEmails)}
+                {linkingAddresses.map((address) => (
+                  <LinkingEmailHistoryTable key={address} of={{ address }} />
+                ))}
+              </>
+            ) : (
+              recipients()
+            )}
+          </div>
+        )
       case "old_account_instructions":
         return recipients()
       case "not_enrolled":
@@ -889,6 +990,8 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     switch (effectiveKind) {
       case "send_linking_email":
         return t("button-text-send-linking-email")
+      case "likely_ignoring_linking_emails":
+        return t("credit-registration-look-into-option-likely-ignoring")
       case "old_account_instructions":
         return t("credit-registration-look-into-send-instructions")
       case "not_enrolled":
@@ -966,21 +1069,16 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       className={dialogWidthCss}
       title={t("credit-registration-look-into-title", { name: studentName || item.email })}
       footerStart={
-        <>
-          <Button variant={BUTTON_SECONDARY} size="medium" onPress={close}>
-            {t("credit-registration-look-into-close")}
+        !(isOnSummary && (effectiveKind === "note" || effectiveKind === "note_only")) && (
+          <Button
+            variant={BUTTON_SECONDARY}
+            size="medium"
+            disabled={mutation.isPending}
+            onPress={goNoteOnly}
+          >
+            {t("credit-registration-look-into-note-only")}
           </Button>
-          {!(isOnSummary && (effectiveKind === "note" || effectiveKind === "note_only")) && (
-            <Button
-              variant={BUTTON_SECONDARY}
-              size="medium"
-              disabled={mutation.isPending}
-              onPress={goNoteOnly}
-            >
-              {t("credit-registration-look-into-note-only")}
-            </Button>
-          )}
-        </>
+        )
       }
       actions={actions}
     >

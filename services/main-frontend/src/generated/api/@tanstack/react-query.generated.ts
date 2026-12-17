@@ -32,6 +32,7 @@ import {
   adminPauseCourseModuleCreditRegistration,
   adminPauseExternalCreditTarget,
   adminPausePhase,
+  adminPreviewLikelyIgnoringBatch,
   adminRequestEnrolmentListFetch,
   adminRequeueRetryableCreditRegistrations,
   adminResendAccountLinkingEmail,
@@ -39,6 +40,7 @@ import {
   adminResumeCourseModuleCreditRegistration,
   adminResumeExternalCreditTarget,
   adminResumePhase,
+  adminRunLikelyIgnoringBatch,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
   adminSearchAccountsForLookInto,
@@ -301,6 +303,7 @@ import {
   getMyCreditRegistrations,
   getMyEmailVerificationStatus,
   getMyEnrolmentRoute,
+  getMyLikelyIgnoringLinkingEmails,
   getMyMoocfiCompletionRegistration,
   getMyMoocfiCreditRegistrations,
   getMyOldVersionProgress,
@@ -539,6 +542,8 @@ import type {
   AdminPauseExternalCreditTargetData,
   AdminPausePhaseData,
   AdminPausePhaseResponse,
+  AdminPreviewLikelyIgnoringBatchData,
+  AdminPreviewLikelyIgnoringBatchResponse,
   AdminRequestEnrolmentListFetchData,
   AdminRequestEnrolmentListFetchResponse,
   AdminRequeueRetryableCreditRegistrationsData,
@@ -551,6 +556,8 @@ import type {
   AdminResumeExternalCreditTargetData,
   AdminResumePhaseData,
   AdminResumePhaseResponse,
+  AdminRunLikelyIgnoringBatchData,
+  AdminRunLikelyIgnoringBatchResponse,
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
@@ -1038,6 +1045,8 @@ import type {
   GetMyEmailVerificationStatusResponse,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponse,
+  GetMyLikelyIgnoringLinkingEmailsData,
+  GetMyLikelyIgnoringLinkingEmailsResponse,
   GetMyMoocfiCompletionRegistrationData,
   GetMyMoocfiCompletionRegistrationResponse,
   GetMyMoocfiCreditRegistrationsData,
@@ -8500,6 +8509,65 @@ export const getCreditRegistrationErrorsByCodeOptions = (
   })
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch
+ * tool would do with every registration waiting for a student number whose student pressed "I have
+ * enrolled", read-only, at every confidence level.
+ *
+ * Lists each course code's enrollment list live, once per code. Stores nothing beyond the call log.
+ */
+export const adminPreviewLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminPreviewLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminPreviewLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminPreviewLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminPreviewLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminPreviewLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminPreviewLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch
+ * tool's actions on the confirmed rows that still qualify.
+ *
+ * Every row is computed again from live enrollment lists first. A matched row moves to
+ * `likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with
+ * its email, if the run marks those. Each action is audited per row with a shared batch id.
+ */
+export const adminRunLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminRunLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminRunLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminRunLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminRunLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminRunLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminRunLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/materialize` - Creates ledger rows for eligible
  * completions and recomputes preconditions, now.
  *
@@ -10049,6 +10117,34 @@ export const getMyCreditRegistrationEnrolmentBannersOptions = (
         throwOnError: true,
       }),
     queryKey: getMyCreditRegistrationEnrolmentBannersQueryKey(options),
+  })
+
+export const getMyLikelyIgnoringLinkingEmailsQueryKey = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) => createQueryKey("getMyLikelyIgnoringLinkingEmails", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+ * asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+ * null for nearly everyone.
+ */
+export const getMyLikelyIgnoringLinkingEmailsOptions = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) =>
+  queryOptions<
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    DefaultError,
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    ReturnType<typeof getMyLikelyIgnoringLinkingEmailsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getMyLikelyIgnoringLinkingEmails({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getMyLikelyIgnoringLinkingEmailsQueryKey(options),
   })
 
 /**

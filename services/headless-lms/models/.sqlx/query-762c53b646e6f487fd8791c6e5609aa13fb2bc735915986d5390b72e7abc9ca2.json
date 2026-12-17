@@ -17,6 +17,7 @@
                     "Enum": [
                       "course_not_registrable_yet",
                       "waiting_for_student_number",
+                      "likely_ignoring_linking_emails",
                       "held_for_course_code",
                       "looking_for_enrolment",
                       "waiting_for_enrolment",

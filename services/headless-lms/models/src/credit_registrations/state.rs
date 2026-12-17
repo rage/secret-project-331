@@ -13,6 +13,9 @@ pub enum CreditRegistrationState {
     /// Waiting on a precondition: the completion or a linked student number. Which one is derived
     /// at read time, never stored.
     Pending,
+    /// `pending` waiting for a student number, after staff judged that the student likely ignores
+    /// the linking emails and sent a fresh link. Kept off Needs attention.
+    LikelyIgnoringLinkingEmails,
     ReadyToSubmit,
     ResolvingEnrolment,
     CheckingEnrolment,
@@ -35,8 +38,9 @@ pub enum CreditRegistrationState {
 
 impl CreditRegistrationState {
     /// Every state, so a classification can be proven exhaustive at runtime too.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Pending,
+        Self::LikelyIgnoringLinkingEmails,
         Self::ReadyToSubmit,
         Self::ResolvingEnrolment,
         Self::CheckingEnrolment,
@@ -84,6 +88,11 @@ impl CreditRegistrationState {
     /// kept in `is_success`'s own order for readability.
     pub const SUCCESS_STATES: [Self; 3] = [Self::Registered, Self::Duplicate, Self::NotImproved];
 
+    /// Whether the row waits on its preconditions, which are derived at read time.
+    pub fn is_waiting_on_preconditions(self) -> bool {
+        matches!(self, Self::Pending | Self::LikelyIgnoringLinkingEmails)
+    }
+
     /// [`Self::SUCCESS_STATES`] minus `Registered`: the credit exists but we did not put it there.
     pub const OTHER_SUCCESS_STATES: [Self; 2] = [Self::Duplicate, Self::NotImproved];
 
@@ -105,7 +114,7 @@ impl CreditRegistrationState {
     /// The one place the shape of the machine is written down: every edge here is one a phase, the
     /// precondition recompute or the grade-improvement materialiser actually takes, and
     /// [`transition`](super::transition::transition) refuses anything else. Admin-only edges live in
-    /// [`ADMIN_ONLY_TARGETS`] instead, kept out of reach of a phase that could take one by mistake.
+    /// [`Self::admin_only_targets`] instead.
     pub fn allowed_targets(self) -> &'static [Self] {
         use CreditRegistrationState as S;
         match self {
@@ -113,6 +122,14 @@ impl CreditRegistrationState {
             // check or straight to resolving; the other two edges are eligibility or the
             // completion going away.
             S::Pending => &[
+                S::ReadyToSubmit,
+                S::NoUsableEnrolment,
+                S::Blocked,
+                S::Cancelled,
+            ],
+            // As `pending`, and back to it on lost eligibility or a not-enrolled verdict.
+            S::LikelyIgnoringLinkingEmails => &[
+                S::Pending,
                 S::ReadyToSubmit,
                 S::NoUsableEnrolment,
                 S::Blocked,
@@ -234,6 +251,7 @@ impl CreditRegistrationState {
     fn may_resend_after_sending(self, strictness: ResubmissionStrictness) -> bool {
         match self {
             Self::Pending
+            | Self::LikelyIgnoringLinkingEmails
             | Self::ReadyToSubmit
             | Self::ResolvingEnrolment
             | Self::CheckingEnrolment
@@ -275,6 +293,7 @@ impl CreditRegistrationState {
             // Nothing of this attempt is in Sisu, and it goes through resolve-enrolments again,
             // which weighs it afresh, before anything more is sent.
             Self::Pending
+            | Self::LikelyIgnoringLinkingEmails
             | Self::ReadyToSubmit
             | Self::ResolvingEnrolment
             | Self::NoUsableEnrolment
@@ -380,6 +399,7 @@ impl ResubmissionFacts {
         if matches!(
             state,
             State::Pending
+                | State::LikelyIgnoringLinkingEmails
                 | State::Blocked
                 | State::ReadyToSubmit
                 | State::ResolvingEnrolment
@@ -511,8 +531,8 @@ impl ResubmissionFacts {
 
     /// Why a hand transition of the row to `target` is refused, or `None` if it may go ahead.
     ///
-    /// The safety half of the admin path, next to the structural half in [`ADMIN_ONLY_TARGETS`]: the
-    /// edge table says the move exists, this decides whether this row may take it.
+    /// The per-row half of the admin path: [`CreditRegistrationState::admin_only_targets`] says the
+    /// move exists, this decides whether this row may take it.
     pub fn admin_transition_refusal(
         &self,
         target: CreditRegistrationState,
@@ -537,15 +557,24 @@ impl ResubmissionFacts {
     }
 }
 
-/// The edges only a hand transition may take, from any state
-/// [`ResubmissionFacts::admin_transition_refusal`] does not refuse: putting a row back on the
-/// pipeline, and writing one off.
-///
-/// Kept out of [`CreditRegistrationState::allowed_targets`] so no phase can take one by mistake.
-pub const ADMIN_ONLY_TARGETS: [CreditRegistrationState; 2] = [
-    CreditRegistrationState::ReadyToSubmit,
-    CreditRegistrationState::Cancelled,
-];
+impl CreditRegistrationState {
+    /// The edges only a hand transition may take from `self`: from any state
+    /// [`ResubmissionFacts::admin_transition_refusal`] does not refuse, putting a row back on the
+    /// pipeline and writing one off; from `pending`, a staff judgment that the student likely
+    /// ignores the linking emails.
+    ///
+    /// Kept out of [`Self::allowed_targets`] so no phase takes one by mistake.
+    pub fn admin_only_targets(self) -> &'static [Self] {
+        match self {
+            Self::Pending => &[
+                Self::ReadyToSubmit,
+                Self::Cancelled,
+                Self::LikelyIgnoringLinkingEmails,
+            ],
+            _ => &[Self::ReadyToSubmit, Self::Cancelled],
+        }
+    }
+}
 
 /// How far outside a failure [`ResubmissionFacts::resubmission_refusal`] will still allow a row to
 /// move back to `ready_to_submit`.

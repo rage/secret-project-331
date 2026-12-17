@@ -257,193 +257,11 @@ pub async fn seed_generic_emails(
 
     seed_email_ownership_verification_templates(&mut conn).await?;
     seed_network_verification_template(&mut conn).await?;
-    seed_account_linking_templates(&mut conn).await?;
     seed_credit_registration_status_templates(&mut conn).await?;
     seed_credit_registration_hand_check_templates(&mut conn).await?;
+    seed_credit_registration_likely_ignoring_templates(&mut conn).await?;
     seed_teacher_newsletter_email(&mut conn).await?;
     seed_course_designer_weekly_digest_templates(&mut conn).await?;
-
-    Ok(())
-}
-
-/// The mail that carries a student-number linking link. Every placeholder comes from the delivery
-/// row because the recipient may have no account here, and the "you received this because" line has
-/// to stay because the message is unsolicited. A migration cannot insert a row using an enum value
-/// it adds itself, so in dev and tests these templates come only from here.
-async fn seed_account_linking_templates(conn: &mut sqlx::PgConnection) -> anyhow::Result<()> {
-    info!("inserting credit registration account linking emails");
-
-    let english_subject =
-        Some("Link your University of Helsinki student number to register your credits");
-    let english_body = json!([
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d1000000-0000-0000-0000-000000000001",
-            "attributes": {
-                "content": "Hello, we can see your enrolment on {{COURSE_NAME}}. To register your completion in Sisu, we need to link your University of Helsinki student number {{STUDENT_NUMBER}} to your account on courses.mooc.fi.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d1000000-0000-0000-0000-000000000002",
-            "attributes": {
-                "content": "Log in to courses.mooc.fi with the account you use for the course, then press the button below.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/buttons",
-            "isValid": true,
-            "clientId": "e4000000-0000-0000-0000-000000000001",
-            "attributes": {},
-            "innerBlocks": [
-                {
-                    "name": "core/button",
-                    "isValid": true,
-                    "clientId": "e4000000-0000-0000-0000-000000000002",
-                    "attributes": {
-                        "text": "Link student number",
-                        "url": "{{LINK}}"
-                    },
-                    "innerBlocks": []
-                }
-            ]
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d1000000-0000-0000-0000-000000000003",
-            "attributes": {
-                "content": "The link works once, for 14 days. It is fine if this email address is different from the one you use on courses.mooc.fi.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d1000000-0000-0000-0000-000000000004",
-            "attributes": {
-                "content": "You got this email because you are enrolled on {{COURSE_NAME}} at the University of Helsinki. If that is not you, ignore this email.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d1000000-0000-0000-0000-000000000005",
-            "attributes": {
-                "content": "Best regards,<br>MOOC.fi",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        }
-    ]);
-
-    insert_email_template(
-        conn,
-        None,
-        EmailTemplateNew {
-            template_type: EmailTemplateType::CreditRegistrationAccountLinking,
-            language: Some("en".to_string()),
-            content: Some(english_body),
-            subject: english_subject.map(|s| s.to_string()),
-        },
-        english_subject,
-    )
-    .await?;
-
-    let finnish_subject =
-        Some("Liitä Helsingin yliopiston opiskelijanumerosi, jotta voimme kirjata opintopisteesi");
-    let finnish_body = json!([
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d2000000-0000-0000-0000-000000000001",
-            "attributes": {
-                "content": "Hei, näemme ilmoittautumisesi kurssille {{COURSE_NAME}}. Jotta voimme kirjata suorituksesi Sisuun, meidän pitää liittää Helsingin yliopiston opiskelijanumerosi {{STUDENT_NUMBER}} courses.mooc.fi-tiliisi.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d2000000-0000-0000-0000-000000000002",
-            "attributes": {
-                "content": "Kirjaudu courses.mooc.fi-palveluun sillä tilillä, jolla teet kurssia, ja paina sitten alla olevaa painiketta.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/buttons",
-            "isValid": true,
-            "clientId": "e5000000-0000-0000-0000-000000000001",
-            "attributes": {},
-            "innerBlocks": [
-                {
-                    "name": "core/button",
-                    "isValid": true,
-                    "clientId": "e5000000-0000-0000-0000-000000000002",
-                    "attributes": {
-                        "text": "Liitä opiskelijanumero",
-                        "url": "{{LINK}}"
-                    },
-                    "innerBlocks": []
-                }
-            ]
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d2000000-0000-0000-0000-000000000003",
-            "attributes": {
-                "content": "Linkki toimii kerran, 14 päivän ajan. Ei haittaa, jos tämä sähköpostiosoite on eri kuin courses.mooc.fi:ssä käyttämäsi.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d2000000-0000-0000-0000-000000000004",
-            "attributes": {
-                "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos viesti ei ole sinulle, voit jättää sen huomiotta.",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        },
-        {
-            "name": "core/paragraph",
-            "isValid": true,
-            "clientId": "d2000000-0000-0000-0000-000000000005",
-            "attributes": {
-                "content": "Terveisin,<br>MOOC.fi",
-                "dropCap": false
-            },
-            "innerBlocks": []
-        }
-    ]);
-
-    insert_email_template(
-        conn,
-        None,
-        EmailTemplateNew {
-            template_type: EmailTemplateType::CreditRegistrationAccountLinking,
-            language: Some("fi".to_string()),
-            content: Some(finnish_body),
-            subject: finnish_subject.map(|s| s.to_string()),
-        },
-        finnish_subject,
-    )
-    .await?;
 
     Ok(())
 }
@@ -794,7 +612,33 @@ async fn seed_credit_registration_hand_check_templates(
     conn: &mut sqlx::PgConnection,
 ) -> anyhow::Result<()> {
     info!("inserting credit registration hand check emails");
+    seed_templates_from_json(
+        conn,
+        include_str!("data/credit-registration-hand-check-emails.json"),
+    )
+    .await
+}
 
+/// The linking mail and the emails to a student judged likely to be ignoring it. They are
+/// unsolicited, so the "You got this email because you are enrolled" line has to stay.
+///
+/// A migration cannot insert a template row using an enum value it adds itself, so in dev and tests
+/// they come only from here.
+async fn seed_credit_registration_likely_ignoring_templates(
+    conn: &mut sqlx::PgConnection,
+) -> anyhow::Result<()> {
+    info!("inserting credit registration likely ignoring emails");
+    seed_templates_from_json(
+        conn,
+        include_str!("data/credit-registration-likely-ignoring-emails.json"),
+    )
+    .await
+}
+
+async fn seed_templates_from_json(
+    conn: &mut sqlx::PgConnection,
+    templates_json: &str,
+) -> anyhow::Result<()> {
     #[derive(serde::Deserialize)]
     struct SeedTemplate {
         template_type: EmailTemplateType,
@@ -803,9 +647,7 @@ async fn seed_credit_registration_hand_check_templates(
         content: serde_json::Value,
     }
 
-    let templates: Vec<SeedTemplate> = serde_json::from_str(include_str!(
-        "data/credit-registration-hand-check-emails.json"
-    ))?;
+    let templates: Vec<SeedTemplate> = serde_json::from_str(templates_json)?;
     for template in templates {
         insert_email_template(
             conn,

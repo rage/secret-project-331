@@ -400,6 +400,53 @@ export const zAdminExternalCreditTargetPayload = z.object({
 })
 
 /**
+ * Which group of the preview a row is in.
+ */
+export const zAdminLikelyIgnoringBatchGroup = z.enum([
+  "matched",
+  "not_enrolled",
+  "several_possible",
+  "hand_check",
+])
+
+export const zAdminLikelyIgnoringBatchConfirmedRow = z.object({
+  credit_registration_id: z.uuid(),
+  group: zAdminLikelyIgnoringBatchGroup,
+})
+
+/**
+ * What the run did to one row it was given.
+ */
+export const zAdminLikelyIgnoringBatchRunOutcome = z.enum([
+  "marked_likely_ignoring",
+  "marked_not_enrolled",
+  "no_longer_qualifies",
+  "refused",
+  "failed",
+])
+
+export const zAdminLikelyIgnoringBatchRunRow = z.object({
+  credit_registration_id: z.uuid(),
+  outcome: zAdminLikelyIgnoringBatchRunOutcome,
+})
+
+export const zAdminLikelyIgnoringBatchRunResult = z.object({
+  rows: z.array(zAdminLikelyIgnoringBatchRunRow),
+})
+
+/**
+ * Why a row is left for a hand check.
+ */
+export const zAdminLikelyIgnoringHandCheckReason = z.enum([
+  "linked_to_another_account",
+  "below_chosen_level",
+  "no_confident_match",
+  "nobody_similar",
+  "no_course_code",
+  "study_registry_unavailable",
+])
+
+/**
  * An account a student number is linked to.
  */
 export const zAdminLinkedAccount = z.object({
@@ -474,7 +521,14 @@ export const zAdminLookIntoEmailKind = z.enum([
   "old_account_holder_address",
   "old_account_confirmed",
   "old_account_unconfirmed",
+  "likely_ignoring_link",
+  "likely_ignoring_notice",
 ])
+
+/**
+ * Whose address a likely-ignoring email goes to.
+ */
+export const zAdminLookIntoRecipientRole = z.enum(["sisu_primary", "sisu_secondary", "account"])
 
 export const zAdminManualLinkOutcome = z.enum([
   "linked",
@@ -686,6 +740,10 @@ export const zAdminLookIntoOutcome = z.union([
     kind: z.enum(["wrong_course"]),
     message: z.string().nullish(),
     wrong_course: z.string(),
+  }),
+  z.object({
+    kind: z.enum(["likely_ignoring_linking_emails"]),
+    student_number: z.string(),
   }),
   z.object({
     kind: z.enum(["handled_another_way"]),
@@ -2310,6 +2368,7 @@ export const zCreditRegistrationAdminAction = z.enum([
   "cancel_handled_another_way",
   "send_old_account_instructions",
   "set_course_module_partial_attainment",
+  "mark_likely_ignoring_linking_emails",
 ])
 
 export const zCreditRegistrationAdminActionTarget = z.enum([
@@ -2762,6 +2821,7 @@ export const zCreditRegistrationSettings = z.object({
  */
 export const zCreditRegistrationState = z.enum([
   "pending",
+  "likely_ignoring_linking_emails",
   "ready_to_submit",
   "resolving_enrolment",
   "checking_enrolment",
@@ -3542,6 +3602,13 @@ export const zEmailRevelation = z.union([
   z.object({
     kind: z.enum(["wrong_course"]),
   }),
+  z.object({
+    kind: z.enum(["fresh_link"]),
+  }),
+  z.object({
+    kind: z.enum(["sisu_address_masked"]),
+    masked: z.string(),
+  }),
 ])
 
 /**
@@ -3549,6 +3616,7 @@ export const zEmailRevelation = z.union([
  */
 export const zAdminLookIntoEmail = z.object({
   kind: zAdminLookIntoEmailKind,
+  recipient_role: zAdminLookIntoRecipientRole.nullish(),
   reveals: z.array(zEmailRevelation),
   to: z.string(),
 })
@@ -3649,6 +3717,12 @@ export const zEmailTemplateType = z.enum([
   "credit_registration_old_account_holder_address",
   "credit_registration_old_account_confirmed",
   "credit_registration_old_account_unconfirmed",
+  "credit_registration_likely_ignoring_link_after_earlier_emails",
+  "credit_registration_likely_ignoring_link_first_contact",
+  "credit_registration_likely_ignoring_link_reminder",
+  "credit_registration_likely_ignoring_notice_after_earlier_emails",
+  "credit_registration_likely_ignoring_notice_first_contact",
+  "credit_registration_likely_ignoring_notice_reminder",
 ])
 
 export const zEmailTemplate = z.object({
@@ -4984,6 +5058,24 @@ export const zLegacyLedgerDivergenceRow = z.object({
 })
 
 /**
+ * The site-wide banner a student sees while a registration of theirs is in
+ * `likely_ignoring_linking_emails`.
+ */
+export const zLikelyIgnoringBanner = z.object({
+  link_path: z.string(),
+  links_to_status_page: z.boolean(),
+})
+
+/**
+ * Which linking mail a registration likely ignoring linking emails got; each has its own template.
+ */
+export const zLikelyIgnoringLinkingMailKind = z.enum([
+  "after_earlier_emails",
+  "first_contact",
+  "reminder",
+])
+
+/**
  * An exam of the course's organization that the module editor offers to link to the course.
  */
 export const zLinkableExam = z.object({
@@ -5032,50 +5124,6 @@ export const zLinkingCandidateSimilarity = z.enum([
   "last_name",
   "first_name",
 ])
-
-/**
- * A person on a course's enrollment list, whom support can send a linking email unless an account
- * is linked to them.
- */
-export const zAdminLinkingCandidate = z.object({
-  email: z.string().nullish(),
-  enrolled_at: z.iso.datetime().nullish(),
-  enrolled_before_account_linking: z.boolean(),
-  first_names: z.string().nullish(),
-  last_name: z.string().nullish(),
-  linked_account: zAdminLinkedAccount.nullish(),
-  linking_emails_for_course: z.coerce
-    .bigint()
-    .min(BigInt("-9223372036854775808"), {
-      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
-    })
-    .max(BigInt("9223372036854775807"), {
-      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
-    }),
-  manual_sends: z.array(zAdminManualLinkingEmailSend),
-  primary_email: z.string().nullish(),
-  secondary_email: z.string().nullish(),
-  similarities: z.array(zLinkingCandidateSimilarity),
-  sisu_person_id: z.string(),
-  student_number: z.string(),
-})
-
-export const zAdminLinkingCandidates = z.object({
-  account_linking_since: z.iso.datetime().nullish(),
-  candidates: z.array(zAdminLinkingCandidate),
-  course_code: z.string(),
-  course_name: z.string(),
-  course_or_target_id: z.uuid(),
-  study_registry_unavailable: z.boolean(),
-})
-
-/**
- * Everyone on a course's enrolment lists whom no account is linked to, whenever they enrolled.
- */
-export const zAdminUnlinkedEnrolees = z.object({
-  people: z.array(zAdminLinkingCandidate),
-  study_registry_unavailable: z.boolean(),
-})
 
 /**
  * Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
@@ -5217,6 +5265,76 @@ export const zManualCompletionPreview = z.object({
 
 export const zMarkAsRead = z.object({
   read: z.boolean(),
+})
+
+/**
+ * How sure it is that a listed person is the account's student, strongest first, so "at least as
+ * strong" compares as `<=`. A last name or a first name alone never makes one.
+ */
+export const zMatchConfidence = z.enum([
+  "same_address",
+  "same_name_and_email_username",
+  "same_full_name",
+])
+
+export const zAdminLikelyIgnoringBatchRunPayload = z.object({
+  mark_not_enrolled: z.boolean(),
+  min_confidence: zMatchConfidence,
+  rows: z.array(zAdminLikelyIgnoringBatchConfirmedRow),
+})
+
+/**
+ * A person on a course's enrollment list, whom support can send a linking email unless an account
+ * is linked to them.
+ */
+export const zAdminLinkingCandidate = z.object({
+  can_send_linking_email: z.boolean(),
+  email: z.string().nullish(),
+  enrolled_at: z.iso.datetime().nullish(),
+  enrolled_before_account_linking: z.boolean(),
+  first_names: z.string().nullish(),
+  last_name: z.string().nullish(),
+  linked_account: zAdminLinkedAccount.nullish(),
+  linking_emails_for_course: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  manual_sends: z.array(zAdminManualLinkingEmailSend),
+  match_confidence: zMatchConfidence.nullish(),
+  primary_email: z.string().nullish(),
+  secondary_email: z.string().nullish(),
+  similarities: z.array(zLinkingCandidateSimilarity),
+  sisu_person_id: z.string(),
+  student_number: z.string(),
+})
+
+export const zAdminLinkingCandidates = z.object({
+  account_linking_since: z.iso.datetime().nullish(),
+  candidates: z.array(zAdminLinkingCandidate),
+  course_code: z.string(),
+  course_name: z.string(),
+  course_or_target_id: z.uuid(),
+  max_mails_per_person_and_course: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  study_registry_unavailable: z.boolean(),
+})
+
+/**
+ * Everyone on a course's enrolment lists whom no account is linked to, whenever they enrolled.
+ */
+export const zAdminUnlinkedEnrolees = z.object({
+  people: z.array(zAdminLinkingCandidate),
+  study_registry_unavailable: z.boolean(),
 })
 
 export const zMaterialReference = z.object({
@@ -7116,6 +7234,18 @@ export const zAdminLookIntoRefusal = z.union([
   z.object({
     kind: z.enum(["judgment_required"]),
   }),
+  z.object({
+    kind: z.enum(["not_waiting_for_student_number"]),
+  }),
+  z.object({
+    kind: z.enum(["standing_verdict"]),
+  }),
+  z.object({
+    kind: z.enum(["not_similar_enough"]),
+  }),
+  z.object({
+    kind: z.enum(["just_sent"]),
+  }),
 ])
 
 export const zAdminTransitionCreditRegistrationResult = z.object({
@@ -7589,8 +7719,10 @@ export const zAdminLookIntoResult = z.object({
   confidence: zSamePersonConfidence.nullish(),
   emails: z.array(zAdminLookIntoEmail),
   is_dry_run: z.boolean(),
+  likely_ignoring_mail_kind: zLikelyIgnoringLinkingMailKind.nullish(),
   linking_email: zAdminResendAccountLinkingEmailResult.nullish(),
   refusal: zAdminLookIntoRefusal.nullish(),
+  shares_live_link: z.boolean(),
   transition: zAdminTransitionCreditRegistrationResult.nullish(),
 })
 
@@ -7704,6 +7836,61 @@ export const zPendingMoocfiHandoff = z.object({
   moocfi_course_id: z.uuid(),
   redirect_path: z.string(),
   signed_in_account: zSignedInAccount,
+})
+
+/**
+ * Which of a person's Sisu addresses something refers to.
+ */
+export const zSisuAddressKind = z.enum(["primary", "secondary"])
+
+/**
+ * What the batch makes of one row at `min_confidence`, with rows nobody resembles marked not
+ * enrolled.
+ */
+export const zAdminLikelyIgnoringBatchRowAtLevel = z.object({
+  confidence: zMatchConfidence.nullish(),
+  earlier_linking_email_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  group: zAdminLikelyIgnoringBatchGroup,
+  hand_check_reason: zAdminLikelyIgnoringHandCheckReason.nullish(),
+  has_several_possible_people: z.boolean(),
+  masked_sisu_address: z.string().nullish(),
+  matched_sisu_address: zSisuAddressKind.nullish(),
+  min_confidence: zMatchConfidence,
+  notice_recipient_count: z.coerce
+    .bigint()
+    .min(BigInt("-9223372036854775808"), {
+      error: "Invalid value: Expected int64 to be >= -9223372036854775808",
+    })
+    .max(BigInt("9223372036854775807"), {
+      error: "Invalid value: Expected int64 to be <= 9223372036854775807",
+    }),
+  sisu_first_names: z.string().nullish(),
+  sisu_last_name: z.string().nullish(),
+})
+
+/**
+ * One row of the preview, with every address masked.
+ */
+export const zAdminLikelyIgnoringBatchRow = z.object({
+  at_levels: z.array(zAdminLikelyIgnoringBatchRowAtLevel),
+  course_code: z.string().nullish(),
+  course_name: z.string(),
+  credit_registration_id: z.uuid(),
+  first_name: z.string().nullish(),
+  last_name: z.string().nullish(),
+  masked_email: z.string().nullish(),
+})
+
+export const zAdminLikelyIgnoringBatchPreview = z.object({
+  fetched_at: z.iso.datetime(),
+  rows: z.array(zAdminLikelyIgnoringBatchRow),
 })
 
 /**
@@ -9816,6 +10003,7 @@ export const zTimelinePhase = z.enum([
 export const zTimelineStep = z.enum([
   "course_not_registrable_yet",
   "waiting_for_student_number",
+  "likely_ignoring_linking_emails",
   "held_for_course_code",
   "looking_for_enrolment",
   "waiting_for_enrolment",
@@ -13762,6 +13950,18 @@ export const zGetCreditRegistrationErrorsByCodeQuery = z.object({
  */
 export const zGetCreditRegistrationErrorsByCodeResponse = zCreditRegistrationErrorsByCode
 
+/**
+ * Every row in scope, with its group at each level
+ */
+export const zAdminPreviewLikelyIgnoringBatchResponse = zAdminLikelyIgnoringBatchPreview
+
+export const zAdminRunLikelyIgnoringBatchBody = zAdminLikelyIgnoringBatchRunPayload
+
+/**
+ * What happened to each given row
+ */
+export const zAdminRunLikelyIgnoringBatchResponse = zAdminLikelyIgnoringBatchRunResult
+
 export const zAdminMaterializeCreditRegistrationsBody = zAdminMaterializePayload
 
 /**
@@ -14285,6 +14485,11 @@ export const zGetMyCreditRegistrationEnrolmentBannersPath = z.object({
  * The caller's undismissed enrolment banners on the course
  */
 export const zGetMyCreditRegistrationEnrolmentBannersResponse = z.array(zMyCreditRegistration)
+
+/**
+ * The banner, or null when none is shown
+ */
+export const zGetMyLikelyIgnoringLinkingEmailsResponse = zLikelyIgnoringBanner.nullable()
 
 /**
  * How many registrations went back to waiting

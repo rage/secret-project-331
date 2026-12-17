@@ -1,9 +1,11 @@
-//! The emails an admin's enrollment verdict sends the student, and the old-account instruction
-//! emails, queued in the transaction that records the action.
+//! The emails an admin's enrollment verdict sends the student, the old-account instruction emails
+//! and the likely-ignoring notices, queued in the transaction that records the action.
 
 use chrono::NaiveDate;
+use headless_lms_utils::course_url::absolute_url;
 use serde_json::json;
 
+use super::likely_ignoring::LikelyIgnoringPage;
 use super::old_account::PlannedInstructionEmail;
 use super::student_notifications::RegistrationStatusPage;
 use crate::credit_registration_verdicts::{
@@ -142,10 +144,7 @@ pub async fn queue_verdict_email(
 
 /// The page where a student removes a student number from their account.
 pub fn student_number_settings_url(base_url: &str) -> String {
-    format!(
-        "{}/user-settings/student-number",
-        base_url.trim_end_matches('/')
-    )
+    absolute_url(base_url, "/user-settings/student-number")
 }
 
 /// Queues one planned old-account instruction email, and returns the delivery.
@@ -167,5 +166,120 @@ pub async fn queue_instruction_email(
         insert_email_delivery_with_placeholders(conn, facts.user_id, template, &placeholders).await
     } else {
         insert_email_delivery_to_address(conn, &planned.to, template, &placeholders).await
+    }
+}
+
+/// How many of the student's registrations are in `likely_ignoring_linking_emails`.
+async fn count_likely_ignoring(conn: &mut PgConnection, user_id: Uuid) -> ModelResult<i64> {
+    let count = sqlx::query_scalar!(
+        r#"
+SELECT COUNT(*) AS "count!"
+FROM credit_registrations
+WHERE user_id = $1
+  AND state = 'likely_ignoring_linking_emails'
+  AND superseded_by_id IS NULL
+  AND deleted_at IS NULL
+        "#,
+        user_id,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(count)
+}
+
+/// Who a likely-ignoring notice goes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NoticeRecipient<'a> {
+    /// The registration's own account, mailed through the account; the address is for the record.
+    Account(&'a str),
+    /// An address with no account behind it here: the person's other Sisu address.
+    Address(&'a str),
+}
+
+impl<'a> NoticeRecipient<'a> {
+    /// The address the notice is for.
+    pub fn address(self) -> &'a str {
+        match self {
+            Self::Account(address) | Self::Address(address) => address,
+        }
+    }
+}
+
+/// One registration's likely-ignoring notices of one template, with what they share read once.
+pub struct LikelyIgnoringNotices {
+    user_id: Uuid,
+    template_id: Uuid,
+    placeholders: serde_json::Value,
+}
+
+/// A notice template that exists neither in the registration's language nor in English.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingNoticeTemplate {
+    pub template_type: EmailTemplateType,
+    pub language: String,
+}
+
+impl LikelyIgnoringNotices {
+    /// Reads what the registration's notices of `template_type` share.
+    pub async fn prepare(
+        conn: &mut PgConnection,
+        credit_registration_id: Uuid,
+        template_type: EmailTemplateType,
+        masked_sisu_address: &str,
+        base_url: &str,
+    ) -> ModelResult<Result<Self, MissingNoticeTemplate>> {
+        let facts = registration_email_facts(conn, credit_registration_id, None).await?;
+        let template_id = match template_id(conn, template_type, &facts.language).await {
+            Ok(id) => id,
+            Err(error) if matches!(error.error_type(), ModelErrorType::RecordNotFound) => {
+                return Ok(Err(MissingNoticeTemplate {
+                    template_type,
+                    language: facts.language,
+                }));
+            }
+            Err(error) => return Err(error),
+        };
+        let page = LikelyIgnoringPage::choose(
+            Some(facts.status_page),
+            count_likely_ignoring(conn, facts.user_id).await?,
+        );
+        let placeholders = json!({
+            "COURSE_NAME": facts.course_name,
+            "MASKED_SISU_ADDRESS": masked_sisu_address,
+            "STATUS_LINK": page.url(base_url),
+        });
+        Ok(Ok(Self {
+            user_id: facts.user_id,
+            template_id,
+            placeholders,
+        }))
+    }
+
+    /// Queues the notice, which carries no link, and returns the delivery.
+    pub async fn queue(
+        &self,
+        conn: &mut PgConnection,
+        recipient: NoticeRecipient<'_>,
+    ) -> ModelResult<Uuid> {
+        match recipient {
+            NoticeRecipient::Account(_) => {
+                insert_email_delivery_with_placeholders(
+                    conn,
+                    self.user_id,
+                    self.template_id,
+                    &self.placeholders,
+                )
+                .await
+            }
+            NoticeRecipient::Address(address) => {
+                insert_email_delivery_to_address(
+                    conn,
+                    address,
+                    self.template_id,
+                    &self.placeholders,
+                )
+                .await
+            }
+        }
     }
 }

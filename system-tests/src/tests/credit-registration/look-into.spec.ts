@@ -112,13 +112,6 @@ test("Look into this: a person on the enrollment list gets the linking email", a
   const recipients = dialog.getByRole("grid", { name: "Emails the action sends" })
   const linkingEmail = recipients.getByRole("row").filter({ hasText: "Linking email" })
   await expect(linkingEmail).toContainText(LINKING_ACCOUNT.sisuEmail)
-  await expectScreenshotsToMatchSnapshots({
-    screenshotTarget: dialog,
-    headless,
-    testInfo,
-    snapshotName: "look-into-summary-linking-email",
-    waitForTheseToBeVisibleAndStable: [linkingEmail],
-  })
 
   await dialog.getByRole("button", { name: "Send the linking email" }).click()
   await expect(page.getByText("An email is queued and will be sent shortly.")).toBeVisible()

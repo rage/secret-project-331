@@ -38,13 +38,13 @@ pub enum StudentFacingCreditRegistrationStatus {
 }
 
 impl StudentFacingCreditRegistrationStatus {
-    /// `preconditions` is only read for `pending`, whose whole point is that the ledger does not
-    /// record which of them the row is waiting on. Pass [`PendingPreconditions::ALL_MET`] only where
-    /// the row is known not to be pending.
+    /// `preconditions` is only read for a state
+    /// [waiting on them](CreditRegistrationState::is_waiting_on_preconditions), because the ledger
+    /// does not record which ones. Pass [`PendingPreconditions::ALL_MET`] only where the row is
+    /// known not to be waiting.
     ///
-    /// `enrolment_resolved` is whether the row has settled on an enrolment, which only
-    /// `failed_retryable` reads: that state does not record which half of the work failed, and a
-    /// retry while we are still looking for an enrolment is not a retry of the sending.
+    /// `enrolment_resolved` is whether the row has settled on an enrollment; only `failed_retryable`
+    /// reads it, as that state does not record which half of the work failed.
     pub fn of(
         state: CreditRegistrationState,
         preconditions: PendingPreconditions,
@@ -53,7 +53,7 @@ impl StudentFacingCreditRegistrationStatus {
         use CreditRegistrationPendingReason as Reason;
         use CreditRegistrationState as State;
         match state {
-            State::Pending => match preconditions.reason() {
+            State::Pending | State::LikelyIgnoringLinkingEmails => match preconditions.reason() {
                 Some(Reason::Completion) => Self::WaitingForCompletion,
                 Some(Reason::StudentNumber) => Self::NeedsStudentNumber,
                 Some(Reason::CourseCode) => Self::WaitingForCourseSetup,
@@ -189,14 +189,17 @@ mod tests {
                 ..PendingPreconditions::ALL_MET
             },
         ] {
-            assert!(
-                !Status::of(State::Pending, reason, false).is_moving(),
-                "{reason:?}"
-            );
+            for state in [State::Pending, State::LikelyIgnoringLinkingEmails] {
+                assert!(
+                    !Status::of(state, reason, false).is_moving(),
+                    "{state:?} {reason:?}"
+                );
+            }
         }
         let moving = [
             // Nothing outstanding, so the recompute moves it on without the student doing anything.
             State::Pending,
+            State::LikelyIgnoringLinkingEmails,
             State::ReadyToSubmit,
             State::ResolvingEnrolment,
             State::CheckingEnrolment,

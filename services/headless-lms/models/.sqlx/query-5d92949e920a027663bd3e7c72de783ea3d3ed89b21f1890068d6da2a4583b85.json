@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT pair.sisu_person_id AS \"sisu_person_id!\",\n  pair.source_id AS \"source_id!\",\n  COUNT(*) AS \"count!\"\nFROM credit_registration_account_linking_emails e\n  JOIN (\n    SELECT DISTINCT *\n    FROM UNNEST($1::text [], $2::uuid []) AS pair(sisu_person_id, source_id)\n  ) pair ON pair.sisu_person_id = e.sisu_person_id\n  AND pair.source_id = COALESCE(e.course_id, e.external_credit_target_id)\nWHERE e.email_delivery_id IS NOT NULL\nGROUP BY pair.sisu_person_id,\n  pair.source_id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sisu_person_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "5d92949e920a027663bd3e7c72de783ea3d3ed89b21f1890068d6da2a4583b85"
+}

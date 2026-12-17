@@ -138,8 +138,7 @@ async fn resend_linking_mail<R: InteractiveStudyRegistry>(
                 &mut tx,
                 rate_cap_override.actor_user_id,
                 rate_cap_override.actor_role,
-                source,
-                student_number.expose_secret(),
+                &discovered,
                 rate_cap_override.reason,
             )
             .await?

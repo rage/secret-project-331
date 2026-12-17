@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT e.sisu_person_id,\n  cr.user_id\nFROM credit_registrations cr\n  JOIN credit_registration_account_linking_emails e ON e.id = cr.likely_ignoring_linking_email_id\nWHERE cr.state = 'likely_ignoring_linking_emails'\n  AND cr.deleted_at IS NULL\n  AND cr.superseded_by_id IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sisu_person_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "sisu_person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "6dc192ab24046e35b813785365c517749b4d999d7d0189d0e46507eb48b98597"
+}

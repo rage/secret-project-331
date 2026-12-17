@@ -40,6 +40,7 @@ import type {
 } from "@/shared-module/components"
 import {
   Badge,
+  Button,
   FilterChipGroup,
   Disclosure,
   Infobox,
@@ -105,6 +106,7 @@ import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import AdminSendLinkingEmailButton from "./AdminSendLinkingEmailButton"
 import { AUDIT_ACTION } from "./auditActions"
 import FetchEnrolmentListNowButton from "./FetchEnrolmentListNowButton"
+import LikelyIgnoringBatchDialog from "./LikelyIgnoringBatchDialog"
 import LinkingEmailSendStatus from "./LinkingEmailSendStatus"
 import { moduleSubtitleParts } from "./moduleSubtitle"
 import { isUnhealthyPhase, phaseHealth, phaseHealthLabel } from "./phaseStatus"
@@ -298,8 +300,20 @@ const PresserAction: React.FC<{ row: AccountLinkingPresser; isLinkingEnabled: bo
 const PressersSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
+  const [isBatchOpen, setIsBatchOpen] = useState(false)
   return (
-    <SectionCard title={t("credit-registration-heading-pressers")} titleId={headingId}>
+    <SectionCard
+      title={t("credit-registration-heading-pressers")}
+      titleId={headingId}
+      actions={
+        stats.account_linking_enabled && (
+          <Button variant={BUTTON_SECONDARY} size="medium" onPress={() => setIsBatchOpen(true)}>
+            {t("credit-registration-likely-ignoring-batch-open")}
+          </Button>
+        )
+      }
+    >
+      <LikelyIgnoringBatchDialog isOpen={isBatchOpen} onClose={() => setIsBatchOpen(false)} />
       <Table
         labelledBy={headingId}
         responsive={TABLE_STACK}

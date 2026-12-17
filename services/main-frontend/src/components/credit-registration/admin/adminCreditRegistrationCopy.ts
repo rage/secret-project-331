@@ -41,6 +41,8 @@ export {
 
 /** Where the admin wording names Suotar or the admin; teachers see only Sisu. */
 const ADMIN_LEDGER_STATE_KEYS = {
+  likely_ignoring_linking_emails:
+    "credit-registration-admin-ledger-state-likely-ignoring-linking-emails",
   submitting: "credit-registration-admin-ledger-state-submitting",
   misregistered: "credit-registration-admin-ledger-state-misregistered",
 } as const satisfies Partial<Record<CreditRegistrationState, string>>
@@ -97,6 +99,7 @@ export const verificationMethodTone = (
 
 const STATE_TONES = {
   pending: "upcoming",
+  likely_ignoring_linking_emails: "upcoming",
   ready_to_submit: "current",
   resolving_enrolment: "current",
   checking_enrolment: "current",
@@ -458,6 +461,8 @@ export const ADMIN_ACTION_KEYS = {
   resume_external_credit_target: "credit-registration-admin-action-resume-external-credit-target",
   mark_not_enrolled: "credit-registration-admin-action-mark-not-enrolled",
   mark_wrong_course: "credit-registration-admin-action-mark-wrong-course",
+  mark_likely_ignoring_linking_emails:
+    "credit-registration-admin-action-mark-likely-ignoring-linking-emails",
   withdraw_enrolment_verdict: "credit-registration-admin-action-withdraw-enrolment-verdict",
   cancel_handled_another_way: "credit-registration-admin-action-cancel-handled-another-way",
   send_old_account_instructions: "credit-registration-admin-action-send-old-account-instructions",

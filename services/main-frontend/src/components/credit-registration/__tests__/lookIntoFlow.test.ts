@@ -31,6 +31,7 @@ const candidate = (overrides: Partial<AdminLinkingCandidate> = {}): AdminLinking
   email: "maija@example.com",
   enrolled_before_account_linking: false,
   linking_emails_for_course: 0,
+  can_send_linking_email: true,
   manual_sends: [],
   similarities: ["email"],
   linked_account: null,
@@ -92,7 +93,13 @@ const answers = (overrides: Partial<LookIntoAnswers> = {}): LookIntoAnswers => (
 const notEnrolled = (message: string | null) =>
   ({ kind: "not_enrolled", email_student: true, message }) as const
 
-const FIELDS: SummaryFields = { emailStudent: true, message: "", wrongCourse: "", reason: "" }
+const FIELDS: SummaryFields = {
+  linkingAction: "send_linking_email",
+  emailStudent: true,
+  message: "",
+  wrongCourse: "",
+  reason: "",
+}
 
 const linkedElsewhere = candidate({
   linked_account: { user_id: "old", email: OTHER_ACCOUNT.email, is_this_account: false },

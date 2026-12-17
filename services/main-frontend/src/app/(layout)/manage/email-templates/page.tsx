@@ -169,6 +169,22 @@ const EmailTemplatesList: React.FC = () => {
           return t("email-template-type-credit-registration-old-account-confirmed")
         case "credit_registration_old_account_unconfirmed":
           return t("email-template-type-credit-registration-old-account-unconfirmed")
+        case "credit_registration_likely_ignoring_link_after_earlier_emails":
+          return t(
+            "email-template-type-credit-registration-likely-ignoring-link-after-earlier-emails",
+          )
+        case "credit_registration_likely_ignoring_notice_after_earlier_emails":
+          return t(
+            "email-template-type-credit-registration-likely-ignoring-notice-after-earlier-emails",
+          )
+        case "credit_registration_likely_ignoring_link_first_contact":
+          return t("email-template-type-credit-registration-likely-ignoring-link-first-contact")
+        case "credit_registration_likely_ignoring_notice_first_contact":
+          return t("email-template-type-credit-registration-likely-ignoring-notice-first-contact")
+        case "credit_registration_likely_ignoring_link_reminder":
+          return t("email-template-type-credit-registration-likely-ignoring-link-reminder")
+        case "credit_registration_likely_ignoring_notice_reminder":
+          return t("email-template-type-credit-registration-likely-ignoring-notice-reminder")
       }
     },
     [t],

@@ -498,13 +498,9 @@ impl RosterUnit {
     /// What a linking mail claimed off this unit's roster is sent for: the module's course, or the
     /// target.
     pub fn linking_mail_source(&self) -> LinkingMailSource {
-        match (self.course_id, self.external_credit_target_id) {
-            (Some(course_id), _) => LinkingMailSource::Course(course_id),
-            // `credit_registration_active_units` names a target on every row without a course.
-            (None, target_id) => {
-                LinkingMailSource::ExternalCreditTarget(target_id.unwrap_or_default())
-            }
-        }
+        // `credit_registration_active_units` names a target on every row without a course.
+        LinkingMailSource::from_ids(self.course_id, self.external_credit_target_id)
+            .unwrap_or(LinkingMailSource::ExternalCreditTarget(Uuid::default()))
     }
 }
 

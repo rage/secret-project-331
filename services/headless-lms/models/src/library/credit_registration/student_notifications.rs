@@ -7,6 +7,7 @@
 
 use std::collections::HashMap;
 
+use headless_lms_utils::course_url::absolute_url;
 use utoipa::ToSchema;
 
 use crate::credit_registrations::{CreditRegistrationState, RegistrationScope};
@@ -41,9 +42,8 @@ impl CreditRegistrationNotificationKind {
     /// and the student-facing status endpoint derive from this rather than keeping their own copy.
     pub fn for_state(state: CreditRegistrationState) -> Option<Self> {
         match state {
-            CreditRegistrationState::NoUsableEnrolment | CreditRegistrationState::Pending => {
-                Some(Self::ActionNeeded)
-            }
+            CreditRegistrationState::NoUsableEnrolment => Some(Self::ActionNeeded),
+            _ if state.is_waiting_on_preconditions() => Some(Self::ActionNeeded),
             _ if CreditRegistrationState::SUCCESS_STATES.contains(&state) => Some(Self::Registered),
             _ => None,
         }
@@ -70,17 +70,21 @@ impl RegistrationStatusPage {
         }
     }
 
-    /// The page's absolute address under `base_url`, which is where every next step already lives.
-    pub fn url(self, base_url: &str) -> String {
-        let base_url = base_url.trim_end_matches('/');
+    /// The page's site-relative path.
+    pub fn path(self) -> String {
         match self {
             Self::CourseModule { course_module_id } => {
-                format!("{base_url}/completion-registration/{course_module_id}")
+                format!("/completion-registration/{course_module_id}")
             }
             Self::Moocfi { moocfi_course_id } => {
-                format!("{base_url}/completion-registration/mooc-fi/{moocfi_course_id}")
+                format!("/completion-registration/mooc-fi/{moocfi_course_id}")
             }
         }
+    }
+
+    /// The page's absolute address under `base_url`.
+    pub fn url(self, base_url: &str) -> String {
+        absolute_url(base_url, &self.path())
     }
 }
 

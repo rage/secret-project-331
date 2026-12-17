@@ -12,6 +12,7 @@
             "kind": {
               "Enum": [
                 "pending",
+                "likely_ignoring_linking_emails",
                 "ready_to_submit",
                 "resolving_enrolment",
                 "checking_enrolment",
@@ -65,6 +66,7 @@
                   "kind": {
                     "Enum": [
                       "pending",
+                      "likely_ignoring_linking_emails",
                       "ready_to_submit",
                       "resolving_enrolment",
                       "checking_enrolment",

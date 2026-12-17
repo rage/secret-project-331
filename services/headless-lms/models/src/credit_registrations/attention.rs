@@ -668,6 +668,8 @@ WHERE (
     OR d.report_back_overdue
   )
   AND cr.deleted_at IS NULL
+  -- Staff already judged these and sent the student a fresh link; the reminder is automatic.
+  AND cr.state <> 'likely_ignoring_linking_emails'
   AND NOT EXISTS (
     SELECT 1
     FROM credit_registration_standing_verdicts sv

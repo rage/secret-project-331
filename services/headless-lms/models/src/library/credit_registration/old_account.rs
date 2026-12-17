@@ -112,6 +112,12 @@ pub enum EmailRevelation {
     TeamMessage,
     /// The course the student enrolled on, as the admin wrote it.
     WrongCourse,
+    /// A fresh link that links the student number to an account.
+    FreshLink,
+    /// The Sisu address a fresh linking link went to, masked.
+    SisuAddressMasked {
+        masked: String,
+    },
 }
 
 /// Which of the four instruction emails one is.

@@ -985,6 +985,130 @@ export type AdminExternalCreditTargetPayload = {
   reason: string
 }
 
+export type AdminLikelyIgnoringBatchConfirmedRow = {
+  credit_registration_id: string
+  /**
+   * The group the admin confirmed the row in; the run acts only if it computes the same one.
+   */
+  group: AdminLikelyIgnoringBatchGroup
+}
+
+/**
+ * Which group of the preview a row is in.
+ */
+export type AdminLikelyIgnoringBatchGroup =
+  | "matched"
+  | "not_enrolled"
+  | "several_possible"
+  | "hand_check"
+
+export type AdminLikelyIgnoringBatchPreview = {
+  /**
+   * When the enrollment lists were fetched; a run fetches them again.
+   */
+  fetched_at: string
+  /**
+   * Every row in scope, grouped by the frontend.
+   */
+  rows: Array<AdminLikelyIgnoringBatchRow>
+}
+
+/**
+ * One row of the preview, with every address masked.
+ */
+export type AdminLikelyIgnoringBatchRow = {
+  /**
+   * The row at each level, strongest first.
+   */
+  at_levels: Array<AdminLikelyIgnoringBatchRowAtLevel>
+  course_code?: string | null
+  course_name: string
+  credit_registration_id: string
+  first_name?: string | null
+  last_name?: string | null
+  masked_email?: string | null
+}
+
+/**
+ * What the batch makes of one row at `min_confidence`, with rows nobody resembles marked not
+ * enrolled.
+ */
+export type AdminLikelyIgnoringBatchRowAtLevel = {
+  confidence?: MatchConfidence | null
+  /**
+   * Linking emails already sent to the person shown for this course; nonzero picks the
+   * earlier-emails text over the first-contact one.
+   */
+  earlier_linking_email_count: number
+  group: AdminLikelyIgnoringBatchGroup
+  hand_check_reason?: AdminLikelyIgnoringHandCheckReason | null
+  /**
+   * On a several-possible row, whether more than one person matches; otherwise another account
+   * claims the one person.
+   */
+  has_several_possible_people: boolean
+  /**
+   * The Sisu address a fresh link would go to.
+   */
+  masked_sisu_address?: string | null
+  matched_sisu_address?: SisuAddressKind | null
+  min_confidence: MatchConfidence
+  /**
+   * Emails without a link the move would send; the link is not counted.
+   */
+  notice_recipient_count: number
+  /**
+   * The person the row rests on; `None` when there is none, and for several possible people.
+   */
+  sisu_first_names?: string | null
+  sisu_last_name?: string | null
+}
+
+/**
+ * What the run did to one row it was given.
+ */
+export type AdminLikelyIgnoringBatchRunOutcome =
+  | "marked_likely_ignoring"
+  | "marked_not_enrolled"
+  | "no_longer_qualifies"
+  | "refused"
+  | "failed"
+
+export type AdminLikelyIgnoringBatchRunPayload = {
+  /**
+   * Whether rows nobody on the enrollment list resembles are marked not enrolled.
+   */
+  mark_not_enrolled: boolean
+  /**
+   * The weakest confidence level a match is acted on at.
+   */
+  min_confidence: MatchConfidence
+  /**
+   * The rows the preview showed as matched or not enrolled and the admin confirmed.
+   */
+  rows: Array<AdminLikelyIgnoringBatchConfirmedRow>
+}
+
+export type AdminLikelyIgnoringBatchRunResult = {
+  rows: Array<AdminLikelyIgnoringBatchRunRow>
+}
+
+export type AdminLikelyIgnoringBatchRunRow = {
+  credit_registration_id: string
+  outcome: AdminLikelyIgnoringBatchRunOutcome
+}
+
+/**
+ * Why a row is left for a hand check.
+ */
+export type AdminLikelyIgnoringHandCheckReason =
+  | "linked_to_another_account"
+  | "below_chosen_level"
+  | "no_confident_match"
+  | "nobody_similar"
+  | "no_course_code"
+  | "study_registry_unavailable"
+
 /**
  * An account a student number is linked to.
  */
@@ -1007,6 +1131,10 @@ export type AdminLinkedAccount = {
  * is linked to them.
  */
 export type AdminLinkingCandidate = {
+  /**
+   * Whether `linking_emails_for_course` leaves room under the cap for another linking email.
+   */
+  can_send_linking_email: boolean
   /**
    * The address a linking email goes to. In full: support has to tell the candidates apart
    * before mailing one of them.
@@ -1034,6 +1162,7 @@ export type AdminLinkingCandidate = {
    * `linking_emails_for_course`, keeps those a rate cap override has since retired.
    */
   manual_sends: Array<AdminManualLinkingEmailSend>
+  match_confidence?: MatchConfidence | null
   primary_email?: string | null
   secondary_email?: string | null
   /**
@@ -1069,6 +1198,10 @@ export type AdminLinkingCandidates = {
    * The registration's course or mooc.fi target, which mails to a candidate are sent for.
    */
   course_or_target_id: string
+  /**
+   * The cap `linking_emails_for_course` counts toward.
+   */
+  max_mails_per_person_and_course: number
   /**
    * The study registry gave no usable answer, so an empty `candidates` says nothing.
    */
@@ -1152,6 +1285,7 @@ export type AdminLookIntoAccount = {
  */
 export type AdminLookIntoEmail = {
   kind: AdminLookIntoEmailKind
+  recipient_role?: AdminLookIntoRecipientRole | null
   reveals: Array<EmailRevelation>
   /**
    * In full.
@@ -1170,6 +1304,8 @@ export type AdminLookIntoEmailKind =
   | "old_account_holder_address"
   | "old_account_confirmed"
   | "old_account_unconfirmed"
+  | "likely_ignoring_link"
+  | "likely_ignoring_notice"
 
 /**
  * How the dialog ends.
@@ -1199,6 +1335,10 @@ export type AdminLookIntoOutcome =
       wrong_course: string
     }
   | {
+      kind: "likely_ignoring_linking_emails"
+      student_number: string
+    }
+  | {
       kind: "handled_another_way"
       reason: string
     }
@@ -1214,6 +1354,11 @@ export type AdminLookIntoPayload = {
   dry_run?: boolean
   outcome: AdminLookIntoOutcome
 }
+
+/**
+ * Whose address a likely-ignoring email goes to.
+ */
+export type AdminLookIntoRecipientRole = "sisu_primary" | "sisu_secondary" | "account"
 
 /**
  * Why an outcome cannot be taken.
@@ -1250,6 +1395,18 @@ export type AdminLookIntoRefusal =
   | {
       kind: "judgment_required"
     }
+  | {
+      kind: "not_waiting_for_student_number"
+    }
+  | {
+      kind: "standing_verdict"
+    }
+  | {
+      kind: "not_similar_enough"
+    }
+  | {
+      kind: "just_sent"
+    }
 
 export type AdminLookIntoResult = {
   confidence?: SamePersonConfidence | null
@@ -1258,8 +1415,14 @@ export type AdminLookIntoResult = {
    */
   emails: Array<AdminLookIntoEmail>
   is_dry_run: boolean
+  likely_ignoring_mail_kind?: LikelyIgnoringLinkingMailKind | null
   linking_email?: AdminResendAccountLinkingEmailResult | null
   refusal?: AdminLookIntoRefusal | null
+  /**
+   * On the likely-ignoring outcome, the row follows the live fresh link another of the student's
+   * registrations got for the same person, so nothing is sent.
+   */
+  shares_live_link: boolean
   transition?: AdminTransitionCreditRegistrationResult | null
 }
 
@@ -4113,6 +4276,7 @@ export type CreditRegistrationAdminAction =
   | "cancel_handled_another_way"
   | "send_old_account_instructions"
   | "set_course_module_partial_attainment"
+  | "mark_likely_ignoring_linking_emails"
 
 export type CreditRegistrationAdminActionRecord = {
   action: CreditRegistrationAdminAction
@@ -5001,6 +5165,7 @@ export type CreditRegistrationSettings = {
  */
 export type CreditRegistrationState =
   | "pending"
+  | "likely_ignoring_linking_emails"
   | "ready_to_submit"
   | "resolving_enrolment"
   | "checking_enrolment"
@@ -5475,6 +5640,13 @@ export type EmailRevelation =
   | {
       kind: "wrong_course"
     }
+  | {
+      kind: "fresh_link"
+    }
+  | {
+      kind: "sisu_address_masked"
+      masked: string
+    }
 
 /**
  * What we can honestly say about an email we queued.
@@ -5536,6 +5708,12 @@ export type EmailTemplateType =
   | "credit_registration_old_account_holder_address"
   | "credit_registration_old_account_confirmed"
   | "credit_registration_old_account_unconfirmed"
+  | "credit_registration_likely_ignoring_link_after_earlier_emails"
+  | "credit_registration_likely_ignoring_link_first_contact"
+  | "credit_registration_likely_ignoring_link_reminder"
+  | "credit_registration_likely_ignoring_notice_after_earlier_emails"
+  | "credit_registration_likely_ignoring_notice_first_contact"
+  | "credit_registration_likely_ignoring_notice_reminder"
 
 /**
  * What we last mailed about the address the account holds now. Never a delivery confirmation: we
@@ -6921,6 +7099,26 @@ export type LegacyLedgerDivergenceRow = {
 }
 
 /**
+ * The site-wide banner a student sees while a registration of theirs is in
+ * `likely_ignoring_linking_emails`.
+ */
+export type LikelyIgnoringBanner = {
+  /**
+   * Site-relative: the registration's status page, or the studies page when there are several.
+   */
+  link_path: string
+  /**
+   * Whether `link_path` is a registration's status page rather than the studies page.
+   */
+  links_to_status_page: boolean
+}
+
+/**
+ * Which linking mail a registration likely ignoring linking emails got; each has its own template.
+ */
+export type LikelyIgnoringLinkingMailKind = "after_earlier_emails" | "first_contact" | "reminder"
+
+/**
  * Suggested counterparts for this course's pages and exercises (GET /suggestions).
  */
 export type LinkSuggestions = {
@@ -7085,6 +7283,12 @@ export type ManualCompletionPreviewUser = {
 export type MarkAsRead = {
   read: boolean
 }
+
+/**
+ * How sure it is that a listed person is the account's student, strongest first, so "at least as
+ * strong" compares as `<=`. A last name or a first name alone never makes one.
+ */
+export type MatchConfidence = "same_address" | "same_name_and_email_username" | "same_full_name"
 
 export type MaterialReference = {
   citation_key: string
@@ -9608,6 +9812,11 @@ export type SharedSubmissionInfo = {
 export type SignedInAccount = "same" | "different" | "none"
 
 /**
+ * Which of a person's Sisu addresses something refers to.
+ */
+export type SisuAddressKind = "primary" | "secondary"
+
+/**
  * What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.
  */
 export type SisuCaller = "background" | "course_descriptions" | "chatbot"
@@ -10560,6 +10769,7 @@ export type TimelinePhase = "course" | "student_number" | "registering" | "confi
 export type TimelineStep =
   | "course_not_registrable_yet"
   | "waiting_for_student_number"
+  | "likely_ignoring_linking_emails"
   | "held_for_course_code"
   | "looking_for_enrolment"
   | "waiting_for_enrolment"
@@ -17222,6 +17432,54 @@ export type GetCreditRegistrationErrorsByCodeResponses = {
 export type GetCreditRegistrationErrorsByCodeResponse =
   GetCreditRegistrationErrorsByCodeResponses[keyof GetCreditRegistrationErrorsByCodeResponses]
 
+export type AdminPreviewLikelyIgnoringBatchData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview"
+}
+
+export type AdminPreviewLikelyIgnoringBatchErrors = {
+  /**
+   * Account linking is switched off
+   */
+  400: unknown
+}
+
+export type AdminPreviewLikelyIgnoringBatchResponses = {
+  /**
+   * Every row in scope, with its group at each level
+   */
+  200: AdminLikelyIgnoringBatchPreview
+}
+
+export type AdminPreviewLikelyIgnoringBatchResponse =
+  AdminPreviewLikelyIgnoringBatchResponses[keyof AdminPreviewLikelyIgnoringBatchResponses]
+
+export type AdminRunLikelyIgnoringBatchData = {
+  body: AdminLikelyIgnoringBatchRunPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run"
+}
+
+export type AdminRunLikelyIgnoringBatchErrors = {
+  /**
+   * Account linking is switched off, or no rows were given
+   */
+  400: unknown
+}
+
+export type AdminRunLikelyIgnoringBatchResponses = {
+  /**
+   * What happened to each given row
+   */
+  200: AdminLikelyIgnoringBatchRunResult
+}
+
+export type AdminRunLikelyIgnoringBatchResponse =
+  AdminRunLikelyIgnoringBatchResponses[keyof AdminRunLikelyIgnoringBatchResponses]
+
 export type AdminMaterializeCreditRegistrationsData = {
   body: AdminMaterializePayload
   path?: never
@@ -18738,6 +18996,23 @@ export type GetMyCreditRegistrationEnrolmentBannersResponses = {
 
 export type GetMyCreditRegistrationEnrolmentBannersResponse =
   GetMyCreditRegistrationEnrolmentBannersResponses[keyof GetMyCreditRegistrationEnrolmentBannersResponses]
+
+export type GetMyLikelyIgnoringLinkingEmailsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails"
+}
+
+export type GetMyLikelyIgnoringLinkingEmailsResponses = {
+  /**
+   * The banner, or null when none is shown
+   */
+  200: LikelyIgnoringBanner | null
+}
+
+export type GetMyLikelyIgnoringLinkingEmailsResponse =
+  GetMyLikelyIgnoringLinkingEmailsResponses[keyof GetMyLikelyIgnoringLinkingEmailsResponses]
 
 export type UnlinkMyStudentNumberData = {
   body?: never

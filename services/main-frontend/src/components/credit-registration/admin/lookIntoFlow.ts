@@ -92,8 +92,9 @@ export type NextBlocker =
  * Which ending the summary offers. `note` is where the answers lead when nothing else can be done;
  * `note_only` is the admin's own choice to skip the rest.
  */
-type SummaryKind =
+export type SummaryKind =
   | "send_linking_email"
+  | "likely_ignoring_linking_emails"
   | "old_account_instructions"
   | "not_enrolled"
   | "wrong_course"
@@ -101,8 +102,12 @@ type SummaryKind =
   | "note"
   | "note_only"
 
+/** What the admin picks on a summary that offers both ways of dealing with a waiting number. */
+export type LinkingAction = "send_linking_email" | "likely_ignoring_linking_emails"
+
 /** The summary's free-text and toggle fields. */
 export interface SummaryFields {
+  linkingAction: LinkingAction
   emailStudent: boolean
   message: string
   wrongCourse: string
@@ -313,6 +318,24 @@ export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
   }
 }
 
+/**
+ * The person picked in step 1 when they look like the student and their number is linked to no
+ * account: the only case where marking the student as likely ignoring linking emails is offered.
+ */
+export const likelyIgnoringCandidate = (answers: LookIntoAnswers) => {
+  if (summaryKind(answers) !== "send_linking_email" || answers.person?.kind !== "candidate") {
+    return null
+  }
+  const { candidate } = answers.person
+  return candidate.linked_account || !candidate.match_confidence ? null : candidate
+}
+
+/** `kind` with the admin's choice between the linking email and marking the student applied. */
+export const chosenSummaryKind = (answers: LookIntoAnswers, fields: SummaryFields): SummaryKind =>
+  likelyIgnoringCandidate(answers) && fields.linkingAction === "likely_ignoring_linking_emails"
+    ? "likely_ignoring_linking_emails"
+    : summaryKind(answers)
+
 /** Why the summary's action is disabled, or `null` when it may be taken. */
 export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionBlocker | null => {
   switch (kind) {
@@ -344,6 +367,7 @@ export const lookIntoOutcome = (
   const studentNumber = settledStudentNumber(answers) ?? ""
   switch (kind) {
     case "send_linking_email":
+    case "likely_ignoring_linking_emails":
       return { kind, student_number: studentNumber }
     case "old_account_instructions":
       return {

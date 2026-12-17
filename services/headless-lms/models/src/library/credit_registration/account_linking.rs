@@ -8,11 +8,13 @@
 use std::collections::{BTreeSet, HashMap};
 
 use chrono::TimeDelta;
+use headless_lms_utils::course_url::absolute_url;
+use headless_lms_utils::secret_string::expose_option;
 use secrecy::ExposeSecret;
 
 use crate::credit_registration_account_linking_emails::{
-    self, ExistingLinkingMailFact, LinkingMailSource, NewAccountLinkingEmail, claim_send_slots,
-    get_existing_facts_for_persons, replace_lapsed_slots,
+    self, ExistingLinkingMailFact, LikelyIgnoringMail, LinkingMailSource, NewAccountLinkingEmail,
+    claim_send_slots, get_existing_facts_for_persons, replace_lapsed_slots,
 };
 use crate::credit_registration_admin_actions::{
     CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget,
@@ -24,6 +26,7 @@ use crate::student_number_verification_tokens::{
     NewStudentNumberVerificationToken, insert_batch as insert_tokens_batch,
 };
 
+use super::likely_ignoring::SisuAddressKind;
 use super::study_registry::RosterPerson;
 
 /// Both the mailed URL and the frontend route that serves it are built from this one value.
@@ -31,10 +34,7 @@ pub const LINK_STUDENT_NUMBER_PATH: &str = "/link-student-number";
 
 /// The link the mail carries: a bearer credential, whoever holds it can claim the student number.
 pub fn link_student_number_url(base_url: &str, token: &str) -> String {
-    format!(
-        "{}{LINK_STUDENT_NUMBER_PATH}/{token}",
-        base_url.trim_end_matches('/')
-    )
+    absolute_url(base_url, &format!("{LINK_STUDENT_NUMBER_PATH}/{token}"))
 }
 
 /// How long after a linking mail the person is left alone, across every course and address.
@@ -71,6 +71,8 @@ pub struct DiscoveredPerson {
     /// The one address in Sisu we mail, trimmed: each address mailed would spend one of the
     /// person's mails for the course or target. See [`mail_address`].
     pub address: Option<DbSecret>,
+    /// Set on a fresh link for a registration likely ignoring linking emails.
+    pub likely_ignoring_mail: Option<LikelyIgnoringMail>,
 }
 
 impl DiscoveredPerson {
@@ -84,6 +86,7 @@ impl DiscoveredPerson {
             last_name: person.last_name.clone().map(Into::into),
             source,
             address: mail_address(person),
+            likely_ignoring_mail: None,
         }
     }
 }
@@ -100,11 +103,27 @@ pub fn mail_address(person: &RosterPerson) -> Option<DbSecret> {
 
 /// The person's non-empty Sisu addresses, trimmed, primary first.
 pub fn listed_addresses(person: &RosterPerson) -> impl Iterator<Item = &str> {
-    [&person.primary_email, &person.secondary_email]
-        .into_iter()
-        .flatten()
-        .map(|address| address.expose_secret().trim())
-        .filter(|address| !address.is_empty())
+    listed_addresses_with_kind(
+        expose_option(&person.primary_email),
+        expose_option(&person.secondary_email),
+    )
+    .map(|(_, address)| address)
+}
+
+/// [`listed_addresses`] from the two addresses, with which of them each is.
+pub fn listed_addresses_with_kind<'a>(
+    primary: Option<&'a str>,
+    secondary: Option<&'a str>,
+) -> impl Iterator<Item = (SisuAddressKind, &'a str)> {
+    [
+        (SisuAddressKind::Primary, primary),
+        (SisuAddressKind::Secondary, secondary),
+    ]
+    .into_iter()
+    .filter_map(|(kind, address)| {
+        let address = address?.trim();
+        (!address.is_empty()).then_some((kind, address))
+    })
 }
 
 /// For each of the lowercased `addresses` that is the account email of someone with a completion
@@ -162,7 +181,22 @@ pub async fn claim_linking_mail(
     conn: &mut PgConnection,
     person: &DiscoveredPerson,
 ) -> ModelResult<LinkingMailClaim> {
-    claim_linking_mails_batch(conn, std::slice::from_ref(person))
+    Ok(claim_one(conn, person).await?.0)
+}
+
+/// [`claim_linking_mail`] that returns the claimed mail's id, `None` when the claim was refused.
+pub async fn claim_linking_mail_id(
+    conn: &mut PgConnection,
+    person: &DiscoveredPerson,
+) -> ModelResult<Option<Uuid>> {
+    Ok(claim_one(conn, person).await?.1)
+}
+
+async fn claim_one(
+    conn: &mut PgConnection,
+    person: &DiscoveredPerson,
+) -> ModelResult<(LinkingMailClaim, Option<Uuid>)> {
+    claim_batch(conn, std::slice::from_ref(person))
         .await?
         .into_iter()
         .next()
@@ -178,7 +212,19 @@ pub async fn claim_linking_mails_batch(
     conn: &mut PgConnection,
     people: &[DiscoveredPerson],
 ) -> ModelResult<Vec<LinkingMailClaim>> {
-    let mut claims = vec![LinkingMailClaim::NoAddress; people.len()];
+    Ok(claim_batch(conn, people)
+        .await?
+        .into_iter()
+        .map(|(claim, _)| claim)
+        .collect())
+}
+
+/// Each person's claim, with the claimed mail's id.
+async fn claim_batch(
+    conn: &mut PgConnection,
+    people: &[DiscoveredPerson],
+) -> ModelResult<Vec<(LinkingMailClaim, Option<Uuid>)>> {
+    let mut claims = vec![(LinkingMailClaim::NoAddress, None); people.len()];
     let sisu_person_ids: Vec<String> = people
         .iter()
         .filter(|person| person.address.is_some())
@@ -200,6 +246,7 @@ pub async fn claim_linking_mails_batch(
     // Tokens are minted before any slot is claimed: the random value cannot come from SQL.
     let mut new_tokens = Vec::new();
     let mut new_slots = Vec::new();
+    let mut likely_ignoring = Vec::new();
     let mut token_ids = Vec::new();
     let mut token_owner: HashMap<Uuid, usize> = HashMap::new();
     for (i, person) in people.iter().enumerate() {
@@ -211,11 +258,11 @@ pub async fn claim_linking_mails_batch(
             .map(Vec::as_slice)
             .unwrap_or(&[]);
         if holds_address(person_facts, person.source, address.expose_secret()) {
-            claims[i] = LinkingMailClaim::SuppressedByDedup;
+            claims[i].0 = LinkingMailClaim::SuppressedByDedup;
             continue;
         }
         if !is_within_caps(person, person_facts, now) {
-            claims[i] = LinkingMailClaim::SuppressedByRateCap;
+            claims[i].0 = LinkingMailClaim::SuppressedByRateCap;
             continue;
         }
         let token_id = Uuid::new_v4();
@@ -237,6 +284,7 @@ pub async fn claim_linking_mails_batch(
             student_number_verification_token_id: Some(token_id),
             email_delivery_id: None,
         });
+        likely_ignoring.push(person.likely_ignoring_mail.as_ref());
     }
     if new_slots.is_empty() {
         return Ok(claims);
@@ -244,20 +292,19 @@ pub async fn claim_linking_mails_batch(
     insert_tokens_batch(conn, &token_ids, &new_tokens).await?;
 
     replace_lapsed_slots(conn, &new_slots).await?;
-    let claimed_token_ids = claim_send_slots(conn, &new_slots, &token_ids).await?;
+    let claimed_mail_ids = claim_send_slots(conn, &new_slots, &token_ids, &likely_ignoring).await?;
     let lost_token_ids: Vec<Uuid> = token_owner
         .keys()
-        .filter(|id| !claimed_token_ids.contains(id))
+        .filter(|id| !claimed_mail_ids.contains_key(id))
         .copied()
         .collect();
     // A refused claim must leave no usable token behind: nobody would ever send that link.
     void_tokens(conn, &lost_token_ids).await?;
     for (token_id, person_index) in &token_owner {
-        claims[*person_index] = if claimed_token_ids.contains(token_id) {
-            LinkingMailClaim::Claimed
-        } else {
+        claims[*person_index] = match claimed_mail_ids.get(token_id) {
+            Some(mail_id) => (LinkingMailClaim::Claimed, Some(*mail_id)),
             // Lost the race to another writer; same outcome for the recipient as dedup.
-            LinkingMailClaim::SuppressedByDedup
+            None => (LinkingMailClaim::SuppressedByDedup, None),
         };
     }
     Ok(claims)
@@ -270,22 +317,20 @@ pub async fn retire_capped_mails(
     conn: &mut PgConnection,
     actor_user_id: Uuid,
     actor_role: &str,
-    source: LinkingMailSource,
-    student_number: &str,
+    person: &DiscoveredPerson,
     reason: &str,
 ) -> ModelResult<RetiredMails> {
     let mut outcome = RetiredMails {
         retired_count: 0,
         kept_just_claimed: false,
     };
-    let Some(person_id) = person_id_of_mails(conn, source, student_number).await? else {
-        return Ok(outcome);
-    };
+    let source = person.source;
+    let student_number = person.student_number.expose_secret();
     let now = Utc::now();
     let quiet_since = now - LINKING_MAIL_QUIET_PERIOD;
     let mails = credit_registration_account_linking_emails::get_by_sisu_person_id(
         conn,
-        person_id.expose_secret(),
+        person.sisu_person_id.expose_secret(),
     )
     .await?;
     // This source's rows carry the dedup guard and the lifetime cap; a recent row on any source
@@ -332,20 +377,6 @@ pub async fn retire_capped_mails(
     tx.commit().await?;
     outcome.retired_count = retired.len() as i64;
     Ok(outcome)
-}
-
-async fn person_id_of_mails(
-    conn: &mut PgConnection,
-    source: LinkingMailSource,
-    student_number: &str,
-) -> ModelResult<Option<DbSecret>> {
-    let mails = credit_registration_account_linking_emails::get_by_source_and_student_number(
-        conn,
-        source,
-        student_number,
-    )
-    .await?;
-    Ok(mails.into_iter().next().map(|mail| mail.sisu_person_id))
 }
 
 /// Whether the caps still allow this person another mail for this course or target.
@@ -425,6 +456,7 @@ mod tests {
             last_name: Some("Virtanen".to_string().into()),
             source: LinkingMailSource::Course(course_id),
             address: Some(DbSecret::new(address)),
+            likely_ignoring_mail: None,
         }
     }
 
@@ -520,8 +552,7 @@ mod tests {
             tx.as_mut(),
             user,
             GLOBAL_ADMIN_ROLE,
-            LinkingMailSource::Course(course),
-            "012345678",
+            &person(course, "aada.uni@example.com"),
             "The recipient's mail host rejects everything we send.",
         )
         .await
@@ -559,8 +590,7 @@ mod tests {
             tx.as_mut(),
             user,
             GLOBAL_ADMIN_ROLE,
-            LinkingMailSource::Course(course),
-            "012345678",
+            &person(course, "aada.uni@example.com"),
             "No mails yet.",
         )
         .await

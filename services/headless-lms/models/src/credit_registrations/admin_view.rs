@@ -166,10 +166,10 @@ impl AdminCreditRegistration {
         }
     }
 
-    /// What this row is waiting on, or `None` where it is not waiting at all: outside `pending` the
-    /// preconditions say nothing about why the row is where it is.
+    /// What the row is waiting on; `None` unless its state waits on preconditions.
     pub fn pending_reason(&self) -> Option<CreditRegistrationPendingReason> {
-        (self.state == CreditRegistrationState::Pending)
+        self.state
+            .is_waiting_on_preconditions()
             .then(|| self.preconditions().reason())
             .flatten()
     }

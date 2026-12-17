@@ -40,7 +40,7 @@ use utoipa::ToSchema;
 
 use crate::controllers::main_frontend::course_credit_registrations::record_resend_and_fetch_mails;
 use crate::domain::credit_registration::linking_candidates::{
-    AccountIdentity, LinkingCandidateSimilarity, similarities, similarity_score,
+    AccountIdentity, LinkingCandidateSimilarity, MatchConfidence, similarities, similarity_score,
 };
 use crate::domain::credit_registration::linking_mail_resend::{
     ResendOutcome, ensure_resend_possible, get_course_or_target, resolve_linking_mail_source,
@@ -467,12 +467,17 @@ pub struct AdminLinkingCandidate {
     /// Linking emails for the course that count toward its cap: replaced ones included, those a
     /// rate cap override retired not.
     pub linking_emails_for_course: i64,
+    /// Whether `linking_emails_for_course` leaves room under the cap for another linking email.
+    pub can_send_linking_email: bool,
     /// Every linking email someone sent by hand for the course, newest first. Unlike
     /// `linking_emails_for_course`, keeps those a rate cap override has since retired.
     pub manual_sends: Vec<AdminManualLinkingEmailSend>,
     /// What they share with the waiting student's account, by which the linking candidates are
     /// ordered. Always empty in [`AdminUnlinkedEnrolees`].
     pub similarities: Vec<LinkingCandidateSimilarity>,
+    /// The confidence level `similarities` reach, if any: a person at one, with no account linked,
+    /// may be judged to be a student likely ignoring the linking emails.
+    pub match_confidence: Option<MatchConfidence>,
 }
 
 /// An account a student number is linked to.
@@ -500,6 +505,8 @@ pub struct AdminLinkingCandidates {
     pub study_registry_unavailable: bool,
     /// Most like the student's account first.
     pub candidates: Vec<AdminLinkingCandidate>,
+    /// The cap `linking_emails_for_course` counts toward.
+    pub max_mails_per_person_and_course: i64,
 }
 
 /// A person on a course's or mooc.fi target's enrolment lists, linked or not.
@@ -1232,11 +1239,7 @@ pub async fn get_credit_registration_linking_candidates(
     let history = linking_email_history(&mut conn, &people, row.course_or_target_id).await?;
     let linked_accounts = linked_accounts(&mut conn, &listed, row.user_id).await?;
 
-    let account = AccountIdentity {
-        first_name: row.first_name.as_deref(),
-        last_name: row.last_name.as_deref(),
-        email: row.email.as_deref(),
-    };
+    let account = AccountIdentity::from(&row);
     let mut ranked: Vec<(u32, AdminLinkingCandidate)> = listed
         .iter()
         .map(|enrolee| {
@@ -1259,6 +1262,7 @@ pub async fn get_credit_registration_linking_candidates(
         course_code: row.course_code,
         account_linking_since: since,
         study_registry_unavailable,
+        max_mails_per_person_and_course: MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
         candidates: ranked
             .into_iter()
             .map(|(_, candidate)| candidate)
@@ -1284,6 +1288,12 @@ pub(super) struct LookIntoRow {
     /// The module or mooc.fi target, which a completion of the other account is matched by too.
     pub credit_unit_id: Uuid,
     pub has_student_number: bool,
+}
+
+impl<'a> From<&'a LookIntoRow> for AccountIdentity<'a> {
+    fn from(row: &'a LookIntoRow) -> Self {
+        Self::new(&row.first_name, &row.last_name, &row.email)
+    }
 }
 
 /// Refuses a replaced attempt and one without a course code.
@@ -1991,6 +2001,11 @@ fn to_linking_candidate(
     linked_account: Option<AdminLinkedAccount>,
     account_linking_since: Option<DateTime<Utc>>,
 ) -> AdminLinkingCandidate {
+    let linking_emails_for_course = history
+        .mail_counts
+        .get(person.person_id.expose_secret())
+        .copied()
+        .unwrap_or(0);
     AdminLinkingCandidate {
         student_number: person.student_number.expose_secret().to_owned(),
         sisu_person_id: person.person_id.expose_secret().to_owned(),
@@ -2009,16 +2024,14 @@ fn to_linking_candidate(
             .map(|name| name.expose_secret().to_owned()),
         email: mail_address(person).map(|address| address.expose_secret().to_owned()),
         enrolled_at: person.enrolled_at(),
-        linking_emails_for_course: history
-            .mail_counts
-            .get(person.person_id.expose_secret())
-            .copied()
-            .unwrap_or(0),
+        linking_emails_for_course,
+        can_send_linking_email: linking_emails_for_course < MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
         manual_sends: history
             .manual_sends
             .get(person.student_number.expose_secret())
             .cloned()
             .unwrap_or_default(),
+        match_confidence: MatchConfidence::of(&similarities),
         similarities,
     }
 }

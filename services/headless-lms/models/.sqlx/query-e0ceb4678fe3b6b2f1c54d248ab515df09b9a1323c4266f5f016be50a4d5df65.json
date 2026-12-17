@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT *\nFROM credit_registration_account_linking_emails\nWHERE (\n    course_id = $1\n    OR external_credit_target_id = $1\n  )\n  AND student_number = $2\n  AND deleted_at IS NULL\nORDER BY sent_at DESC\n        ",
+  "query": "\nSELECT DISTINCT ON (sisu_person_id) id,\n  created_at,\n  updated_at,\n  deleted_at,\n  student_number,\n  sisu_person_id,\n  course_id,\n  emailed_to,\n  student_number_verification_token_id,\n  email_delivery_id,\n  sent_at,\n  replaced_at,\n  external_credit_target_id,\n  credit_registration_id,\n  likely_ignoring_kind AS \"likely_ignoring_kind: LikelyIgnoringLinkingMailKind\",\n  requested_by_user_id,\n  other_sisu_address AS \"other_sisu_address: DbSecret\"\nFROM credit_registration_account_linking_emails\nWHERE course_id = $1\n  AND sisu_person_id = ANY($2::text [])\n  AND deleted_at IS NULL\nORDER BY sisu_person_id,\n  sent_at DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -16,83 +16,6 @@
       },
       {
         "ordinal": 1,
-        "name": "student_number",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "student_number"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
-        "name": "sisu_person_id",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "sisu_person_id"
-          }
-        }
-      },
-      {
-        "ordinal": 3,
-        "name": "course_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "course_id"
-          }
-        }
-      },
-      {
-        "ordinal": 4,
-        "name": "emailed_to",
-        "type_info": "Varchar",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "emailed_to"
-          }
-        }
-      },
-      {
-        "ordinal": 5,
-        "name": "student_number_verification_token_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "student_number_verification_token_id"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
-        "name": "email_delivery_id",
-        "type_info": "Uuid",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "email_delivery_id"
-          }
-        }
-      },
-      {
-        "ordinal": 7,
-        "name": "sent_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "credit_registration_account_linking_emails",
-            "name": "sent_at"
-          }
-        }
-      },
-      {
-        "ordinal": 8,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -103,7 +26,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 2,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -114,13 +37,90 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 3,
         "name": "deleted_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
             "table": "credit_registration_account_linking_emails",
             "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "student_number",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "student_number"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "sisu_person_id",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "sisu_person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "course_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "emailed_to",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "emailed_to"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "student_number_verification_token_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "student_number_verification_token_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "email_delivery_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "email_delivery_id"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "sent_at"
           }
         }
       },
@@ -145,12 +145,67 @@
             "name": "external_credit_target_id"
           }
         }
+      },
+      {
+        "ordinal": 13,
+        "name": "credit_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "credit_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "likely_ignoring_kind: LikelyIgnoringLinkingMailKind",
+        "type_info": {
+          "Custom": {
+            "name": "likely_ignoring_linking_mail_kind",
+            "kind": {
+              "Enum": [
+                "after_earlier_emails",
+                "first_contact",
+                "reminder"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "likely_ignoring_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "requested_by_user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "requested_by_user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "other_sisu_address: DbSecret",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "other_sisu_address"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        "Text"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -159,15 +214,19 @@
       false,
       true,
       false,
+      false,
+      true,
+      false,
       true,
       true,
       false,
-      false,
-      false,
+      true,
+      true,
+      true,
       true,
       true,
       true
     ]
   },
-  "hash": "e966a96ea382ab07e215ee811ba449255a73ecc139f4d85e8c7cb1cfb51af553"
+  "hash": "e0ceb4678fe3b6b2f1c54d248ab515df09b9a1323c4266f5f016be50a4d5df65"
 }

@@ -1,0 +1,2537 @@
+[
+  {
+    "template_type": "credit_registration_likely_ignoring_link_after_earlier_emails",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: link your student number",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f1fd3612-4625-5c97-952e-f5b8f4291be0",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "35eb0775-b963-5d3a-964e-754cb1bb2903",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} until your University of Helsinki student number is linked to your account on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ef56dc99-2d35-518f-8b55-9e9d3757d055",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "bdcd39af-8b05-5c87-bbcb-6747f4c4d49c",
+        "attributes": {
+          "content": "A member of our team has determined that you have likely not noticed our earlier linking emails. Here is a new link.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "51cefb50-53e3-5680-aefd-c8211658d86f",
+        "attributes": {
+          "content": "Press the button below. On the page that opens, check that you are logged in with the account you used for the course, and link your student number.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "76ec40df-0d88-5062-bbcc-48abeb959a16",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "cf09f405-5f38-56b2-a582-88cbee4076af",
+            "attributes": {
+              "text": "Link student number",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a4e5ca6d-8dc3-517e-b1ed-8f34dc5fbb2c",
+        "attributes": {
+          "content": "You can use the link once, within 14 days. It does not matter if your account on courses.mooc.fi uses a different email address.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "39627155-7a37-5d12-976d-21d696ee7b7d",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9ed00035-a591-5de3-bc6c-19f98d3d93f3",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9071a7c6-2d4b-516e-8eb5-654a3f8df97b",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_after_earlier_emails",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: liitä opiskelijanumerosi",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3908f596-8cb5-5f41-aaa9-0af8eb846539",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "69ea6105-45d1-58ef-8ddc-dfefd631c9a0",
+        "attributes": {
+          "content": "Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin Helsingin yliopiston opiskelijanumerosi on liitetty courses.mooc.fi-tiliisi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b2d9eaf6-4f65-5e25-9c5f-b8f590384892",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6bb7f5a0-5aaa-5f75-b074-abeb62444bdd",
+        "attributes": {
+          "content": "Tiimimme jäsen on todennut, että aiemmat liittämisviestimme ovat todennäköisesti jääneet sinulta huomaamatta. Tässä on uusi linkki.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "82d70905-6d24-5e6c-b723-2e8f603bccf3",
+        "attributes": {
+          "content": "Paina alla olevaa painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "14da8a07-5c42-59b2-8c64-6edb6c292b95",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "eb1c9521-5453-563d-9d77-8d40582c199f",
+            "attributes": {
+              "text": "Liitä opiskelijanumero",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c7f939d5-991b-53e4-bcce-af73a8b2aab3",
+        "attributes": {
+          "content": "Linkkiä voi käyttää kerran 14 päivän sisällä. Ei haittaa, jos courses.mooc.fi-tililläsi on eri sähköpostiosoite.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "008e1c64-4aa8-55d4-acb9-92164534af94",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2868a6b1-c519-552e-a370-3a6b32865e6a",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "5ff1a91f-649a-506f-9b63-8c08db40efe2",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_after_earlier_emails",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: koppla ditt studentnummer",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ebdd5a5c-138a-5f25-937e-2a84b8a8b759",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "bebfbd2d-2e88-54f9-a5fb-540644f089eb",
+        "attributes": {
+          "content": "Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän ditt studentnummer vid Helsingfors universitet är kopplat till ditt konto på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "dd5d85ed-4b8f-5b46-90d8-12f15a1ed7b8",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "254a00c1-07c2-56bd-a219-577e4de58250",
+        "attributes": {
+          "content": "En person i vårt team har bedömt att du sannolikt inte har märkt våra tidigare kopplingsmeddelanden. Här är en ny länk.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "7ed23dd5-ccfe-566b-b4b1-511447e55409",
+        "attributes": {
+          "content": "Tryck på knappen nedan. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "6593c46b-fa6c-55d7-8415-a1060a7a6ba5",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "e1254360-41dc-5c01-82b7-06782af25195",
+            "attributes": {
+              "text": "Koppla studentnummer",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "21cead12-6cea-5a8c-b89b-daaf1478a916",
+        "attributes": {
+          "content": "Du kan använda länken en gång inom 14 dagar. Det gör inget om ditt konto på courses.mooc.fi har en annan e-postadress.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "356fa575-35cc-57d6-83a8-641f4da6df5e",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "22e1e7d4-dc56-50ad-9e52-89286b5dfb98",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "83417e91-6b7f-5f1c-bdd8-bb7f6fb6dc16",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_first_contact",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: link your student number",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "cb2aebf0-9869-5029-b3fa-cee9c095a099",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "237b7eb5-8854-5388-a7b5-8e9f02d1049d",
+        "attributes": {
+          "content": "A member of our team has determined that you likely took {{COURSE_NAME}} on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "cc996de8-3550-5667-beb1-1fc2c6a9d04d",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} until your University of Helsinki student number is linked to your account on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "8b27480e-36da-5553-9a41-7c2fad2ff1bc",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ddf3d776-971a-593c-927b-aee5a39cfa06",
+        "attributes": {
+          "content": "Press the button below. On the page that opens, check that you are logged in with the account you used for the course, and link your student number.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "1580a916-55fa-5e20-abb4-d4353ec4c3a4",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "6f09f347-f971-5819-8e0a-6040b9fb47e9",
+            "attributes": {
+              "text": "Link student number",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "613b724a-aa7b-59a7-86ad-062abd5b911f",
+        "attributes": {
+          "content": "You can use the link once, within 14 days. It does not matter if your account on courses.mooc.fi uses a different email address.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "435aa3c5-14cd-579b-b93f-ce734c47c9d7",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3a707066-bcf9-52ca-9139-2c8b08d71b46",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b83b0c73-7a88-5315-a983-6ef62b255efe",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_first_contact",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: liitä opiskelijanumerosi",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "91ef17ab-fab0-5116-9d55-6125a6e19d37",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f599c604-5d7a-521b-84e5-afb690190e25",
+        "attributes": {
+          "content": "Tiimimme jäsen on todennut, että olet todennäköisesti tehnyt kurssia {{COURSE_NAME}} courses.mooc.fi-palvelussa.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ab146021-aedb-50a9-af7d-0d478d68e4e9",
+        "attributes": {
+          "content": "Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin Helsingin yliopiston opiskelijanumerosi on liitetty courses.mooc.fi-tiliisi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "85fcfe23-a07a-59e1-aa0b-43a6168229aa",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f8621e11-c6d8-53ed-93da-cba897e5bc46",
+        "attributes": {
+          "content": "Paina alla olevaa painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "a5fc9edd-c715-57ef-a194-280a83a8018c",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "4ef1cc45-6503-50e9-a5e1-993ce33305ca",
+            "attributes": {
+              "text": "Liitä opiskelijanumero",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c349a1f0-9f29-5141-aacd-d7f4f876c9a8",
+        "attributes": {
+          "content": "Linkkiä voi käyttää kerran 14 päivän sisällä. Ei haittaa, jos courses.mooc.fi-tililläsi on eri sähköpostiosoite.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "fca18fb4-596a-516e-812a-24a2d79b1719",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "7edbd33d-61c5-5f54-b58c-506629ef29f0",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "29dc0264-ec92-5756-95ef-f3f4f4f932c3",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_first_contact",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: koppla ditt studentnummer",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "12470791-1b09-5a7d-8a2a-b8b90e8ea375",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "76fb0728-2754-5200-870a-eef5acd3d30f",
+        "attributes": {
+          "content": "En person i vårt team har bedömt att du sannolikt har deltagit i kursen {{COURSE_NAME}} på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6de36c84-21db-5685-ab50-160a83231f66",
+        "attributes": {
+          "content": "Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän ditt studentnummer vid Helsingfors universitet är kopplat till ditt konto på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "22a1b940-e797-53e2-815e-793493c1fab7",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d1db95fa-7798-5478-b0f3-fca732145864",
+        "attributes": {
+          "content": "Tryck på knappen nedan. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "0574bf2e-6a92-50e2-a15a-227f43719617",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "da31ff4a-5f9a-525d-8186-8b31b41a69ac",
+            "attributes": {
+              "text": "Koppla studentnummer",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f1f86954-b9e4-56c2-a6d6-045cc6cca977",
+        "attributes": {
+          "content": "Du kan använda länken en gång inom 14 dagar. Det gör inget om ditt konto på courses.mooc.fi har en annan e-postadress.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "5b5d7f2e-0e5b-547b-975d-9031fb7c1ef9",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f014a652-4651-5cdd-9aaf-022ad18eb4c3",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "97aaab07-81dd-5eaa-a614-5b1e68bc62b6",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_after_earlier_emails",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: check the email address you have in Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d94e3663-57f9-5b82-a891-e737f5fac2ee",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3064c0b5-1123-5953-9d42-8fd9f3c67d4c",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} until your University of Helsinki student number is linked to your account on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6f01170e-c02f-5e0a-9c58-0bf3ddb2750b",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "80fc2333-b812-55d0-a6b2-51117f4969ff",
+        "attributes": {
+          "content": "A member of our team has determined that {{MASKED_SISU_ADDRESS}} is likely your email address in Sisu. Our earlier linking emails went there, and none of their links was used. We have just sent a new link there. This email has no link.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "46b2c142-bd54-56c1-b53c-033d6c8aaf12",
+        "attributes": {
+          "content": "To link your student number:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "495973a0-df3c-5a30-8077-6b0361c31094",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "4ad0a189-7307-58a7-813b-2c463c872d36",
+            "attributes": {
+              "content": "Open the inbox of {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "31c3b5bf-ca21-5aac-94f1-c8f89ef49fde",
+            "attributes": {
+              "content": "Find the newest email with the subject “{{COURSE_NAME}}: link your student number”. If it is not in the inbox, check the spam folder."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "d51d1120-dd3b-5a99-9bfd-a4813a768636",
+            "attributes": {
+              "content": "Press the button in that email. On the page that opens, check that you are logged in with the account you used for the course, and link your student number."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d05e9136-6327-508e-b963-75d2f5760c45",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f57a1969-13be-5b8a-9d94-e3d43afd8f4d",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d1889e72-d026-5513-8c21-187da09cbfa5",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_after_earlier_emails",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: tarkista sähköposti, jota käytät Sisussa",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b5de6484-b90f-511d-98b0-ed634e731391",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "8b4448b3-b377-50ee-9bf4-7fd0031bb60f",
+        "attributes": {
+          "content": "Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin Helsingin yliopiston opiskelijanumerosi on liitetty courses.mooc.fi-tiliisi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "24736982-a9ac-59bb-bd36-012f1c8925b5",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "31cdecde-807a-516b-9497-43779eb6931e",
+        "attributes": {
+          "content": "Tiimimme jäsen on todennut, että {{MASKED_SISU_ADDRESS}} on todennäköisesti sähköpostiosoitteesi Sisussa. Aiemmat liittämisviestimme lähetettiin sinne, eikä niiden linkkejä käytetty. Lähetimme sinne juuri uuden linkin. Tässä viestissä ei ole linkkiä.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "98eaadb3-af30-56da-9dc7-7e3f162bde5f",
+        "attributes": {
+          "content": "Näin liität opiskelijanumerosi:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "146ca716-f2db-514d-88a5-29971ed52540",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "73ee176b-0a8a-5564-8718-5b8e66b873e2",
+            "attributes": {
+              "content": "Avaa osoitteen {{MASKED_SISU_ADDRESS}} postilaatikko."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "7e35b30c-cc34-5e13-b2fd-d14303cc414f",
+            "attributes": {
+              "content": "Etsi uusin viesti, jonka otsikko on ”Kurssi {{COURSE_NAME}}: liitä opiskelijanumerosi”. Jos se ei ole saapuneissa, katso roskapostikansio."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "2a0b346c-e030-5234-b766-227f0159c3fb",
+            "attributes": {
+              "content": "Paina viestin painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "97e0c8c5-6e72-590b-98d7-27baf835e7be",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "5fddc0eb-e869-5811-9658-27843addd27f",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6cf6fa59-f2f8-5d1f-9bff-1286c46bed4a",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_after_earlier_emails",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: kontrollera e-posten som du har i Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "391f8d54-ac26-5cc5-8bae-d9477118b66e",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "16613526-27d6-55ac-8ecf-7f79348451cc",
+        "attributes": {
+          "content": "Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän ditt studentnummer vid Helsingfors universitet är kopplat till ditt konto på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "58a914a7-7834-5c20-8e54-d5ac990e00ff",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "1850cf69-4a68-5db3-bd50-e7bc30bf8be9",
+        "attributes": {
+          "content": "En person i vårt team har bedömt att {{MASKED_SISU_ADDRESS}} sannolikt är din e-postadress i Sisu. Våra tidigare kopplingsmeddelanden skickades dit, och ingen av länkarna har använts. Vi har just skickat en ny länk dit. Det här meddelandet har ingen länk.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f998b778-0678-592f-b2fb-4e5190034a66",
+        "attributes": {
+          "content": "Så här kopplar du ditt studentnummer:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "74054cb3-b218-5bb0-892b-7dd4bc22e46b",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9452bfce-dea9-54ac-bfe7-00f59eedbe8a",
+            "attributes": {
+              "content": "Öppna inkorgen för {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "0f45a4d3-5b16-5f4d-a399-d3d48a3ac5b8",
+            "attributes": {
+              "content": "Hitta det senaste meddelandet med ämnet ”Kursen {{COURSE_NAME}}: koppla ditt studentnummer”. Om det inte finns i inkorgen, titta i skräppostmappen."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "34351c98-840d-5e8b-aee7-d2956cdd1cdc",
+            "attributes": {
+              "content": "Tryck på knappen i meddelandet. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "77b77e07-e692-5c49-8905-73aefc8bcf69",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "792f2d0f-5567-5509-ad7e-80c14d5303d0",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "33d11823-92c6-5c9d-b58d-03d55752aa8a",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_first_contact",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: check the email address you have in Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "57c7b033-df5f-5372-b551-67ee3d700ee6",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "17fbcb87-fbfb-588b-aa3f-465c17b73658",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} until your University of Helsinki student number is linked to your account on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a7b3f735-12ef-57f8-a148-9cce5881f664",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "028d649e-b43b-5fdc-a7f1-3a52f577f5d7",
+        "attributes": {
+          "content": "A member of our team has determined that {{MASKED_SISU_ADDRESS}} is likely your email address in Sisu. We have just sent a linking email there. This email has no link.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0ef36c91-1529-533b-af2e-85f918cfcbc3",
+        "attributes": {
+          "content": "To link your student number:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "1bfbf9c0-6870-5d07-8c71-e64a96954b9f",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "643ea1e7-6d7f-5623-a765-1d2b5d7f88ef",
+            "attributes": {
+              "content": "Open the inbox of {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "18568bea-5116-5886-9c5d-beafe32028db",
+            "attributes": {
+              "content": "Find the newest email with the subject “{{COURSE_NAME}}: link your student number”. If it is not in the inbox, check the spam folder."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "49bd9f84-082a-5db6-8ff8-a33009049f12",
+            "attributes": {
+              "content": "Press the button in that email. On the page that opens, check that you are logged in with the account you used for the course, and link your student number."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "4e9da7a3-9a7e-535f-865a-dff64de59728",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "043cbab2-cd15-57ba-b787-d16b64b2e872",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ade33edd-0a31-5d10-aae9-5d1b1578f441",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_first_contact",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: tarkista sähköposti, jota käytät Sisussa",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "39c288eb-e857-5088-aa51-d54292d61765",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "0d83c5bb-0e41-5bbd-8632-c983d406b6a9",
+        "attributes": {
+          "content": "Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin Helsingin yliopiston opiskelijanumerosi on liitetty courses.mooc.fi-tiliisi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3f50ef3b-12ce-5a3e-b178-37e4b3f1db22",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "26d72b80-d272-5a04-a2c9-3daccddc0f50",
+        "attributes": {
+          "content": "Tiimimme jäsen on todennut, että {{MASKED_SISU_ADDRESS}} on todennäköisesti sähköpostiosoitteesi Sisussa. Lähetimme sinne juuri liittämisviestin. Tässä viestissä ei ole linkkiä.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ab97fd28-ac27-519f-aa45-8db1b1ddc347",
+        "attributes": {
+          "content": "Näin liität opiskelijanumerosi:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "29bfc738-a548-5d2a-ab7b-d7ee8c9ed568",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "53ea45ca-c35b-560a-b4e8-525329db4ccf",
+            "attributes": {
+              "content": "Avaa osoitteen {{MASKED_SISU_ADDRESS}} postilaatikko."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "097c08e8-762f-5977-a1f8-0e304f5fe95a",
+            "attributes": {
+              "content": "Etsi uusin viesti, jonka otsikko on ”Kurssi {{COURSE_NAME}}: liitä opiskelijanumerosi”. Jos se ei ole saapuneissa, katso roskapostikansio."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "b60156be-bd10-57a2-9aaa-9703696d14c2",
+            "attributes": {
+              "content": "Paina viestin painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3c3677ad-1990-54de-bb93-43f82f815451",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f4d2f0d4-0dfa-5b0f-a2bd-e874049217c8",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a77da41a-c140-5b46-8a81-9e09d7baf50a",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_first_contact",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: kontrollera e-posten som du har i Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ad3c4551-9ba6-57b2-9ced-b25ea85a1ef8",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "fd240e30-504c-5c3b-aee5-2491441ab445",
+        "attributes": {
+          "content": "Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän ditt studentnummer vid Helsingfors universitet är kopplat till ditt konto på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "798ae242-69e6-5822-abef-8f1a1cb99fc4",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6fdff772-b2f1-5cd8-a7ff-3e4787395880",
+        "attributes": {
+          "content": "En person i vårt team har bedömt att {{MASKED_SISU_ADDRESS}} sannolikt är din e-postadress i Sisu. Vi har just skickat ett kopplingsmeddelande dit. Det här meddelandet har ingen länk.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "13b46e6a-eddd-5070-9fe1-24fc9b872084",
+        "attributes": {
+          "content": "Så här kopplar du ditt studentnummer:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "3241ac11-a077-582e-a3e1-6f4a49b948e7",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "9a7c2542-5edb-5442-a03a-cea572bfa793",
+            "attributes": {
+              "content": "Öppna inkorgen för {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "36bea3d5-0390-566d-a040-eee4b1a08369",
+            "attributes": {
+              "content": "Hitta det senaste meddelandet med ämnet ”Kursen {{COURSE_NAME}}: koppla ditt studentnummer”. Om det inte finns i inkorgen, titta i skräppostmappen."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "ce49ccc7-abfb-54d0-831c-3c24f50aaa04",
+            "attributes": {
+              "content": "Tryck på knappen i meddelandet. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a438aead-f1bc-51fb-a750-3a737498443a",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2c40f34e-89bc-551d-9c14-06fc28b86885",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3cd7da71-d46f-5f92-98fb-f363659c87bf",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_reminder",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: reminder to link your student number",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "eb89dbc7-8ffa-547d-a5c7-8af5f610f293",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "366c95bc-10e5-589c-aa3e-69ee75d4ed00",
+        "attributes": {
+          "content": "Your University of Helsinki student number is still not linked to your account on courses.mooc.fi. We cannot register your credits for {{COURSE_NAME}} until it is.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "79157dcc-29da-5a10-ade8-f06b1e0b9474",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b2ea888c-9c80-557b-a336-09edcd8c99b8",
+        "attributes": {
+          "content": "The link we sent you 14 days ago has expired. Here is a new one. It is the last link we send automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "edbe204f-1675-507d-928c-5b84397e9fb7",
+        "attributes": {
+          "content": "Press the button below. On the page that opens, check that you are logged in with the account you used for the course, and link your student number.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "f09ad27c-8f6b-5ca1-a358-a036638cc744",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "d9c21639-cf73-59d5-820c-43cebc0d8241",
+            "attributes": {
+              "text": "Link student number",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "79179ca2-94f0-5be1-9f83-53d6c11ece2a",
+        "attributes": {
+          "content": "You can use the link once, within 14 days. It does not matter if your account on courses.mooc.fi uses a different email address.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "519aa99b-cdcc-54f4-a1de-34cb97fd3b75",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "8b2729b3-da33-5090-96e8-d4c28ac17335",
+        "attributes": {
+          "content": "If the new link also expires, open your registration status page: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. There you can see what to do next.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "1656332e-1756-5339-93c5-9a77c55dff96",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d1acea6a-ff3f-5dcc-bf93-49c60f2d7d90",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_reminder",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: muista liittää opiskelijanumerosi",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "54899fa2-39a9-5d19-b195-9049e1f39e77",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "fda0b212-df79-5cc3-ae97-91dba4e96482",
+        "attributes": {
+          "content": "Helsingin yliopiston opiskelijanumeroasi ei ole vieläkään liitetty courses.mooc.fi-tiliisi. Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin se on liitetty.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2280eb44-1ec9-5777-b234-66e7ea8a5f96",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b3c6c415-ade0-532f-80ac-05b7a86b7fe2",
+        "attributes": {
+          "content": "Linkki, jonka lähetimme sinulle 14 päivää sitten, on vanhentunut. Tässä on uusi linkki. Se on viimeinen linkki, jonka lähetämme automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3764f8b6-7266-5ff6-9977-1abb0261bc39",
+        "attributes": {
+          "content": "Paina alla olevaa painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "0aac424a-a2c2-5357-b18e-5bcb8e8c7e45",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "a1698653-82bb-56b8-8168-33cde476b1c7",
+            "attributes": {
+              "text": "Liitä opiskelijanumero",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "8d1ed510-cbec-5f09-a7aa-609741ff8542",
+        "attributes": {
+          "content": "Linkkiä voi käyttää kerran 14 päivän sisällä. Ei haittaa, jos courses.mooc.fi-tililläsi on eri sähköpostiosoite.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ddf4f28a-795f-5bc6-ba73-a85f4878d320",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "26917cfa-2ba6-53e7-9584-eab1c2b76824",
+        "attributes": {
+          "content": "Jos uusikin linkki vanhenee, avaa ilmoituksesi tila -sivu: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. Siellä näet, mitä voit tehdä seuraavaksi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ba3a0f1b-e887-5cdd-bf7b-eeeca798b2a9",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "648b405e-d1d6-5cf3-a2f4-968156024edb",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_link_reminder",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: kom ihåg att koppla ditt studentnummer",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "32078ebd-50bb-5e60-8037-66bca88f3747",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3249b451-6c90-52ea-83be-5d3d87672ba5",
+        "attributes": {
+          "content": "Ditt studentnummer vid Helsingfors universitet är fortfarande inte kopplat till ditt konto på courses.mooc.fi. Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän det är kopplat.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "24f9bcda-62b3-5551-bf0a-9bcb1f7cda80",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "04045bfd-e542-5bae-b44a-b2ec3f010f70",
+        "attributes": {
+          "content": "Länken som vi skickade dig för 14 dagar sedan har gått ut. Här är en ny länk. Det är den sista länken vi skickar automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "69df534b-b41c-5831-bd11-1ceeebd77036",
+        "attributes": {
+          "content": "Tryck på knappen nedan. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "30909968-2ede-5671-9c80-98eefac7cc5e",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "8e29e993-4ac0-5616-87d6-cf45e12ecc71",
+            "attributes": {
+              "text": "Koppla studentnummer",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e538e8a8-c031-5f45-8c30-ebccf0aef633",
+        "attributes": {
+          "content": "Du kan använda länken en gång inom 14 dagar. Det gör inget om ditt konto på courses.mooc.fi har en annan e-postadress.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6734052a-775b-57b7-aa97-d16a27680987",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "9e141a6a-3097-547f-940d-d1d6dacee8a5",
+        "attributes": {
+          "content": "Om även den nya länken går ut, öppna sidan med registreringens status: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. Där ser du vad du kan göra härnäst.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "80499003-d5cc-5124-b3f9-a9327a98b55c",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "cc0741f2-70e3-5631-a331-bd2a8a47d859",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_reminder",
+    "language": "en",
+    "subject": "{{COURSE_NAME}}: reminder to check the email address you have in Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "40b6ad83-e87d-5052-94cd-3d13a1dd44ed",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "5a0dbd11-4bea-5cd6-9dd4-3541d0fcd185",
+        "attributes": {
+          "content": "Your University of Helsinki student number is still not linked to your account on courses.mooc.fi. We cannot register your credits for {{COURSE_NAME}} until it is.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "aa666bbe-f78f-5c7c-867c-78de679bd0be",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c2fd4b56-70e9-5f16-9046-5d8e86bda8b6",
+        "attributes": {
+          "content": "A member of our team has determined that {{MASKED_SISU_ADDRESS}} is likely your email address in Sisu. The link we sent there 14 days ago has expired. We have just sent a new link there. It is the last link we send automatically. This email has no link.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "74755e20-7f08-59bf-9c78-f35cf1e18452",
+        "attributes": {
+          "content": "To link your student number:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "5a0ba92a-6180-50e1-9c71-63c2043631e1",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "c88a9f4b-772e-5e41-b470-35adda0ca542",
+            "attributes": {
+              "content": "Open the inbox of {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "d09bf20f-ea22-5220-ae77-ec9ed849ad52",
+            "attributes": {
+              "content": "Find the newest email with the subject “{{COURSE_NAME}}: reminder to link your student number”. If it is not in the inbox, check the spam folder."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "e4e390dd-38e0-51eb-a922-80ec58d25d7e",
+            "attributes": {
+              "content": "Press the button in that email. On the page that opens, check that you are logged in with the account you used for the course, and link your student number."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e8812db9-3030-5407-82bb-7c4dfdf620ea",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "47e567fc-d67e-5751-bfc9-243f4df93a66",
+        "attributes": {
+          "content": "If the new link also expires, open your registration status page: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. There you can see what to do next.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "492e4fd6-abd3-54a9-9b58-ba6c6e1b8910",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d9d63ef3-6cde-5c85-8907-fe60ec78b91b",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_reminder",
+    "language": "fi",
+    "subject": "Kurssi {{COURSE_NAME}}: muista tarkistaa sähköposti, jota käytät Sisussa",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "15ed0b01-7b56-5455-a633-d68c0cc9aace",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c0d5b16f-e5e9-5571-94a3-987b51513a0e",
+        "attributes": {
+          "content": "Helsingin yliopiston opiskelijanumeroasi ei ole vieläkään liitetty courses.mooc.fi-tiliisi. Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}}, ennen kuin se on liitetty.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "1211e4fe-0887-5a76-b0ca-5e76908d2c3b",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "7c066696-0849-5333-ab19-7c505b7d3333",
+        "attributes": {
+          "content": "Tiimimme jäsen on todennut, että {{MASKED_SISU_ADDRESS}} on todennäköisesti sähköpostiosoitteesi Sisussa. Linkki, jonka lähetimme sinne 14 päivää sitten, on vanhentunut. Lähetimme sinne juuri uuden linkin. Se on viimeinen linkki, jonka lähetämme automaattisesti. Tässä viestissä ei ole linkkiä.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e96783f6-fe1e-5427-9f51-437fb744a485",
+        "attributes": {
+          "content": "Näin liität opiskelijanumerosi:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "05145cc7-3b0e-5171-add2-ffe1dd17c1ab",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "ff1adfdb-7fab-5a09-8e80-7d7d7b3ed5a6",
+            "attributes": {
+              "content": "Avaa osoitteen {{MASKED_SISU_ADDRESS}} postilaatikko."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "50410e6b-16cf-517e-8674-dc9907ee4e3e",
+            "attributes": {
+              "content": "Etsi uusin viesti, jonka otsikko on ”Kurssi {{COURSE_NAME}}: muista liittää opiskelijanumerosi”. Jos se ei ole saapuneissa, katso roskapostikansio."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "57deff26-4fc4-5d57-8be8-1583e9f66b95",
+            "attributes": {
+              "content": "Paina viestin painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a05f16ac-fa6a-593a-a9fc-26f05f8337e4",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "addf678e-ff31-5b7e-a554-cd1ac82bd57a",
+        "attributes": {
+          "content": "Jos uusikin linkki vanhenee, avaa ilmoituksesi tila -sivu: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. Siellä näet, mitä voit tehdä seuraavaksi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b913efca-97ee-5952-84a1-ed458af53860",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "99800c3a-e0cf-50da-ba2e-fba6c20c8c67",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_likely_ignoring_notice_reminder",
+    "language": "sv",
+    "subject": "Kursen {{COURSE_NAME}}: kom ihåg att kontrollera e-posten som du har i Sisu",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d721f96f-6f1d-5951-9462-820cbff64ea5",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "a418abfa-845e-5b0f-8059-dc57f4aed117",
+        "attributes": {
+          "content": "Ditt studentnummer vid Helsingfors universitet är fortfarande inte kopplat till ditt konto på courses.mooc.fi. Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} förrän det är kopplat.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b78253ef-87b6-501b-ada0-2086d8539a7c",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "aa95cab8-2cf7-5d0d-90b5-ad76d6cd9f7e",
+        "attributes": {
+          "content": "En person i vårt team har bedömt att {{MASKED_SISU_ADDRESS}} sannolikt är din e-postadress i Sisu. Länken som vi skickade dit för 14 dagar sedan har gått ut. Vi har just skickat en ny länk dit. Det är den sista länken vi skickar automatiskt. Det här meddelandet har ingen länk.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "526f0743-fdc7-5a8a-964e-49d14ee3178b",
+        "attributes": {
+          "content": "Så här kopplar du ditt studentnummer:",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/list",
+        "isValid": true,
+        "clientId": "fb8874aa-477e-5ae3-b645-1dcdb9a1faa4",
+        "attributes": {
+          "ordered": true,
+          "values": ""
+        },
+        "innerBlocks": [
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "80793147-ee4f-5373-acb1-9a6d7195ee1f",
+            "attributes": {
+              "content": "Öppna inkorgen för {{MASKED_SISU_ADDRESS}}."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "3a1a21d3-c978-5780-9463-09a9cce0fcf7",
+            "attributes": {
+              "content": "Hitta det senaste meddelandet med ämnet ”Kursen {{COURSE_NAME}}: kom ihåg att koppla ditt studentnummer”. Om det inte finns i inkorgen, titta i skräppostmappen."
+            },
+            "innerBlocks": []
+          },
+          {
+            "name": "core/list-item",
+            "isValid": true,
+            "clientId": "bb90febe-6363-58b7-b9e4-03ca901ad34a",
+            "attributes": {
+              "content": "Tryck på knappen i meddelandet. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer."
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "3bd0cb75-f31d-5481-8bc8-2b4c0eeceebe",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "ed115110-19cb-5071-b80b-06aadf833cca",
+        "attributes": {
+          "content": "Om även den nya länken går ut, öppna sidan med registreringens status: <a href=\"{{STATUS_LINK}}\">{{STATUS_LINK}}</a>. Där ser du vad du kan göra härnäst.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6b745695-28b1-518d-b65c-eedc66867910",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b35649e7-4f0c-584e-9070-0c09a581da7e",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_account_linking",
+    "language": "en",
+    "subject": "Link your University of Helsinki student number to register your credits",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6d5b7bcf-d40d-5dcd-b3a0-7fbe36e61d62",
+        "attributes": {
+          "content": "Hello,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2f7be25e-70f2-5a58-836b-4ffb78f1a367",
+        "attributes": {
+          "content": "We cannot register your credits for {{COURSE_NAME}} in Sisu until your University of Helsinki student number {{STUDENT_NUMBER}} is linked to your account on courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "af71ce70-7f71-5690-8d22-e7f29ab44e69",
+        "attributes": {
+          "content": "We need your University of Helsinki student number because your credits are registered there. If you also study at another university or school, your student number there is different.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "35e0e3bd-ee8d-5312-816f-c3953124fac0",
+        "attributes": {
+          "content": "Press the button below. On the page that opens, check that you are logged in with the account you used for the course, and link your student number.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "be4dff71-8f99-565d-b497-f6b1eee97fde",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "961b6579-1b6b-55ea-a2a2-2bf0784cc9d1",
+            "attributes": {
+              "text": "Link student number",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "51f164ad-681a-5a73-93da-65e26526977b",
+        "attributes": {
+          "content": "You can use the link once, within 14 days. It does not matter if your account on courses.mooc.fi uses a different email address.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "f865cd49-7fb4-5299-b362-3ba07137410f",
+        "attributes": {
+          "content": "After you link your student number, we register your credits automatically.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b563adb6-ab2d-5c5e-aa55-4262c1c4010f",
+        "attributes": {
+          "content": "You got this email because you are enrolled in {{COURSE_NAME}} at the University of Helsinki. If you are not, ignore this email.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "75a1e3f7-e117-5238-9b72-08f9575c5af4",
+        "attributes": {
+          "content": "Best regards,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_account_linking",
+    "language": "fi",
+    "subject": "Liitä Helsingin yliopiston opiskelijanumerosi, jotta voimme kirjata opintopisteesi",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "c4fd7325-dacd-5c4a-b24a-18e265ab9277",
+        "attributes": {
+          "content": "Hei,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "eb6d5aad-cc25-5f7b-a01a-594e78f4585b",
+        "attributes": {
+          "content": "Emme voi kirjata opintopisteitäsi kurssista {{COURSE_NAME}} Sisuun, ennen kuin Helsingin yliopiston opiskelijanumerosi {{STUDENT_NUMBER}} on liitetty courses.mooc.fi-tiliisi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e32d57f5-f2a3-5a49-9fa5-8a5cb188d0c0",
+        "attributes": {
+          "content": "Tarvitsemme Helsingin yliopiston opiskelijanumerosi, koska opintopisteesi kirjataan Helsingin yliopistoon. Jos opiskelet myös muussa yliopistossa tai oppilaitoksessa, opiskelijanumerosi on siellä eri.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "7ef9ec97-529f-576c-9829-a76d8c7f1d10",
+        "attributes": {
+          "content": "Paina alla olevaa painiketta. Tarkista avautuvalla sivulla, että olet kirjautunut sillä tilillä, jota käytit kurssilla, ja liitä opiskelijanumerosi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "9ea342b5-a1f4-5531-9825-ecc5c830de69",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "227dc8f8-b995-58c4-ba32-b5844db81752",
+            "attributes": {
+              "text": "Liitä opiskelijanumero",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "b2b4a2b2-9f47-58cf-bb66-994dadb3c65f",
+        "attributes": {
+          "content": "Linkkiä voi käyttää kerran 14 päivän sisällä. Ei haittaa, jos courses.mooc.fi-tililläsi on eri sähköpostiosoite.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "2e687e73-81eb-518b-a6a3-ae2d98f06622",
+        "attributes": {
+          "content": "Kun olet liittänyt opiskelijanumerosi, kirjaamme opintopisteesi automaattisesti.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "637c5975-0bf3-5d74-a899-73ebf68cb149",
+        "attributes": {
+          "content": "Sait tämän viestin, koska olet ilmoittautunut Helsingin yliopiston kurssille {{COURSE_NAME}}. Jos et ole ilmoittautunut, jätä viesti huomiotta.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "d902acb0-3ce2-5bbd-8cba-ab85aad5aa8d",
+        "attributes": {
+          "content": "Terveisin,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  },
+  {
+    "template_type": "credit_registration_account_linking",
+    "language": "sv",
+    "subject": "Koppla ditt studentnummer vid Helsingfors universitet så att vi kan registrera dina studiepoäng",
+    "content": [
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "7948e658-45a1-5055-b58c-09365c5e59a1",
+        "attributes": {
+          "content": "Hej,",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "bf2d9dc1-2efc-5155-b660-b4691c702be1",
+        "attributes": {
+          "content": "Vi kan inte registrera dina studiepoäng för kursen {{COURSE_NAME}} i Sisu förrän ditt studentnummer vid Helsingfors universitet, {{STUDENT_NUMBER}}, är kopplat till ditt konto på courses.mooc.fi.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "6071adda-d394-507b-81c3-9ec0bf762855",
+        "attributes": {
+          "content": "Vi behöver ditt studentnummer vid Helsingfors universitet eftersom dina studiepoäng registreras där. Om du också studerar vid ett annat universitet eller en annan skola har du ett annat studentnummer där.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "dcc7ef62-9acd-575d-a49d-8624ce32ef66",
+        "attributes": {
+          "content": "Tryck på knappen nedan. Kontrollera på sidan som öppnas att du är inloggad med det konto du använde på kursen, och koppla ditt studentnummer.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/buttons",
+        "isValid": true,
+        "clientId": "d635ea29-6b8e-517d-a907-b40e9244f1af",
+        "attributes": {},
+        "innerBlocks": [
+          {
+            "name": "core/button",
+            "isValid": true,
+            "clientId": "e2bb44c8-b30c-58d1-b7a8-8fe0d6a5f7b9",
+            "attributes": {
+              "text": "Koppla studentnummer",
+              "url": "{{LINK}}"
+            },
+            "innerBlocks": []
+          }
+        ]
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "32ef8c18-1a4c-5e28-84af-55bebce16750",
+        "attributes": {
+          "content": "Du kan använda länken en gång inom 14 dagar. Det gör inget om ditt konto på courses.mooc.fi har en annan e-postadress.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "70f5b3a4-3ef9-52fc-94db-40b42032c09e",
+        "attributes": {
+          "content": "När du har kopplat ditt studentnummer registrerar vi dina studiepoäng automatiskt.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "e351051a-fc67-55ae-8ae0-2cc69b5459f9",
+        "attributes": {
+          "content": "Du fick det här meddelandet eftersom du är anmäld till kursen {{COURSE_NAME}} vid Helsingfors universitet. Om du inte är anmäld, bortse från meddelandet.",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      },
+      {
+        "name": "core/paragraph",
+        "isValid": true,
+        "clientId": "589a591a-227f-5c94-ac84-c671dd9082f0",
+        "attributes": {
+          "content": "Med vänliga hälsningar,<br>MOOC.fi",
+          "dropCap": false
+        },
+        "innerBlocks": []
+      }
+    ]
+  }
+]

@@ -1322,14 +1322,23 @@ pub async fn admin_transition_credit_registration(
         &payload.action,
         &payload.reason,
         &app_conf.base_url,
-        false,
+        TransitionOptions::default(),
     )
     .await?;
     token.authorized_ok(web::Json(result))
 }
 
-/// One row's hand action, audited, in its own transaction; with `dry_run`, only whether it would be
-/// refused. `reason` may be blank for the actions that need none.
+/// How [`transition_one`] runs.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct TransitionOptions {
+    /// Only whether the action would be refused.
+    pub dry_run: bool,
+    /// Ties the audit row to the other rows of one batch run.
+    pub batch_id: Option<Uuid>,
+}
+
+/// One row's hand action, audited, in its own transaction. `reason` may be blank for the actions
+/// that need none.
 pub(super) async fn transition_one(
     conn: &mut PgConnection,
     actor_user_id: Uuid,
@@ -1337,7 +1346,7 @@ pub(super) async fn transition_one(
     action: &AdminCreditRegistrationAction,
     reason: &str,
     base_url: &str,
-    dry_run: bool,
+    options: TransitionOptions,
 ) -> Result<AdminTransitionCreditRegistrationResult, ControllerError> {
     let reason = action_reason(action, reason)?;
     let mut tx = conn.begin().await?;
@@ -1371,7 +1380,7 @@ pub(super) async fn transition_one(
             needs_admin_attention: row.needs_admin_attention,
         });
     }
-    if dry_run {
+    if options.dry_run {
         return Ok(AdminTransitionCreditRegistrationResult {
             outcome: AdminTransitionOutcome::Applied,
             refusal: None,
@@ -1389,6 +1398,13 @@ pub(super) async fn transition_one(
         )
         .await?;
     }
+    let mut details = serde_json::json!({
+        "outcome": applied.outcome,
+        "action": action,
+    });
+    if let Some(batch_id) = options.batch_id {
+        details["batch"] = serde_json::json!({ "id": batch_id });
+    }
     models::credit_registration_admin_actions::record(
         &mut tx,
         &NewCreditRegistrationAdminAction {
@@ -1396,10 +1412,7 @@ pub(super) async fn transition_one(
             reason: reason.map(str::to_string),
             before_state: Some(row.state),
             after_state: Some(applied.state),
-            details: Some(serde_json::json!({
-                "outcome": applied.outcome,
-                "action": action,
-            })),
+            details: Some(details),
             affected_row_count: Some(1),
             ..NewCreditRegistrationAdminAction::new(
                 action.audit_action(),
@@ -1772,7 +1785,7 @@ async fn apply_transition(
                 email_student.then_some(base_url),
             )
             .await?;
-            unchanged(AdminTransitionOutcome::Applied)
+            leave_likely_ignoring_if_needed(tx, row, actor_user_id, reason).await?
         }
         AdminCreditRegistrationAction::WithdrawEnrolmentVerdict => {
             let withdrawn =
@@ -1783,6 +1796,40 @@ async fn apply_transition(
                 AdminTransitionOutcome::NoChange
             })
         }
+    })
+}
+
+/// After an enrollment verdict: the verdict tells the student to enroll, which the banner about the
+/// linking email would contradict, so a `likely_ignoring_linking_emails` row goes back to `pending`.
+async fn leave_likely_ignoring_if_needed(
+    tx: &mut PgConnection,
+    row: &credit_registrations::CreditRegistration,
+    actor_user_id: Uuid,
+    reason: Option<&str>,
+) -> Result<AppliedHandAction, ControllerError> {
+    let (state, needs_admin_attention) =
+        if row.state == CreditRegistrationState::LikelyIgnoringLinkingEmails {
+            let after = credit_registrations::transition(
+                tx,
+                row.id,
+                &Transition {
+                    event_kind: CreditRegistrationEventKind::AdminAction,
+                    event_message: reason.map(str::to_string),
+                    actor_user_id: Some(actor_user_id),
+                    expected_from_state: Some(row.state),
+                    ..Transition::by_hand(CreditRegistrationState::Pending)
+                },
+            )
+            .await?;
+            (after.state, after.needs_admin_attention)
+        } else {
+            (row.state, row.needs_admin_attention)
+        };
+    Ok(AppliedHandAction {
+        outcome: AdminTransitionOutcome::Applied,
+        state,
+        needs_admin_attention,
+        needs_due_now: false,
     })
 }
 

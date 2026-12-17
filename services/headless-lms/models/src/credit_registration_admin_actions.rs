@@ -58,6 +58,9 @@ pub enum CreditRegistrationAdminAction {
     SendOldAccountInstructions,
     /// Turned on or off that a module's registrations end as an assessment item attainment.
     SetCourseModulePartialAttainment,
+    /// Judged the student likely to be ignoring linking emails and sent a fresh link past the caps;
+    /// `details` says how the judgment was reached.
+    MarkLikelyIgnoringLinkingEmails,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]

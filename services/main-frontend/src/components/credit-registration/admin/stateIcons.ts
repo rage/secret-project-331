@@ -5,6 +5,7 @@ import {
   CirclePieChart,
   Clock,
   EnvelopeArrowRight,
+  EnvelopeQuestion,
   Layers,
   LockKeyhole,
   MagnifyingGlass,
@@ -38,6 +39,7 @@ type StateIcon = React.ComponentType<{ size?: number; className?: string }>
  */
 export const STATE_ICONS = {
   pending: Clock,
+  likely_ignoring_linking_emails: EnvelopeQuestion,
   ready_to_submit: EnvelopeArrowRight,
   resolving_enrolment: MagnifyingGlass,
   checking_enrolment: CheckClipboard,

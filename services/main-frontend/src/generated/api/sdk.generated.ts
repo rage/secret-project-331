@@ -64,6 +64,9 @@ import type {
   AdminPausePhaseData,
   AdminPausePhaseErrors,
   AdminPausePhaseResponses,
+  AdminPreviewLikelyIgnoringBatchData,
+  AdminPreviewLikelyIgnoringBatchErrors,
+  AdminPreviewLikelyIgnoringBatchResponses,
   AdminRequestEnrolmentListFetchData,
   AdminRequestEnrolmentListFetchErrors,
   AdminRequestEnrolmentListFetchResponses,
@@ -84,6 +87,9 @@ import type {
   AdminResumePhaseData,
   AdminResumePhaseErrors,
   AdminResumePhaseResponses,
+  AdminRunLikelyIgnoringBatchData,
+  AdminRunLikelyIgnoringBatchErrors,
+  AdminRunLikelyIgnoringBatchResponses,
   AdminRunPhaseNowData,
   AdminRunPhaseNowErrors,
   AdminRunPhaseNowResponses,
@@ -635,6 +641,8 @@ import type {
   GetMyEmailVerificationStatusResponses,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponses,
+  GetMyLikelyIgnoringLinkingEmailsData,
+  GetMyLikelyIgnoringLinkingEmailsResponses,
   GetMyMoocfiCompletionRegistrationData,
   GetMyMoocfiCompletionRegistrationErrors,
   GetMyMoocfiCompletionRegistrationResponses,
@@ -1082,11 +1090,13 @@ import {
   zAdminManuallyLinkStudentNumberResponse,
   zAdminMaterializeCreditRegistrationsResponse,
   zAdminPausePhaseResponse,
+  zAdminPreviewLikelyIgnoringBatchResponse,
   zAdminRequestEnrolmentListFetchResponse,
   zAdminRequeueRetryableCreditRegistrationsResponse,
   zAdminResendAccountLinkingEmailResponse,
   zAdminResolveStudentNumberForLinkingResponse,
   zAdminResumePhaseResponse,
+  zAdminRunLikelyIgnoringBatchResponse,
   zAdminRunPhaseNowResponse,
   zAdminSearchAccountsForLookIntoResponse,
   zAdminTransitionCreditRegistrationResponse,
@@ -1312,6 +1322,7 @@ import {
   zGetMyCreditRegistrationsResponse,
   zGetMyEmailVerificationStatusResponse,
   zGetMyEnrolmentRouteResponse,
+  zGetMyLikelyIgnoringLinkingEmailsResponse,
   zGetMyMoocfiCompletionRegistrationResponse,
   zGetMyMoocfiCreditRegistrationsResponse,
   zGetMyOldVersionProgressResponse,
@@ -6778,6 +6789,66 @@ export const getCreditRegistrationErrorsByCode = <ThrowOnError extends boolean =
   })
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch
+ * tool would do with every registration waiting for a student number whose student pressed "I have
+ * enrolled", read-only, at every confidence level.
+ *
+ * Lists each course code's enrollment list live, once per code. Stores nothing beyond the call log.
+ */
+export const adminPreviewLikelyIgnoringBatch = <ThrowOnError extends boolean = true>(
+  options?: Options<AdminPreviewLikelyIgnoringBatchData, ThrowOnError>,
+): RequestResult<
+  AdminPreviewLikelyIgnoringBatchResponses,
+  AdminPreviewLikelyIgnoringBatchErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options?.client ?? client).post<
+    AdminPreviewLikelyIgnoringBatchResponses,
+    AdminPreviewLikelyIgnoringBatchErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zAdminPreviewLikelyIgnoringBatchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview",
+    ...options,
+  })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch
+ * tool's actions on the confirmed rows that still qualify.
+ *
+ * Every row is computed again from live enrollment lists first. A matched row moves to
+ * `likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with
+ * its email, if the run marks those. Each action is audited per row with a shared batch id.
+ */
+export const adminRunLikelyIgnoringBatch = <ThrowOnError extends boolean = true>(
+  options: Options<AdminRunLikelyIgnoringBatchData, ThrowOnError>,
+): RequestResult<
+  AdminRunLikelyIgnoringBatchResponses,
+  AdminRunLikelyIgnoringBatchErrors,
+  ThrowOnError,
+  "data"
+> =>
+  (options.client ?? client).post<
+    AdminRunLikelyIgnoringBatchResponses,
+    AdminRunLikelyIgnoringBatchErrors,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) => await zAdminRunLikelyIgnoringBatchResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  })
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/materialize` - Creates ledger rows for eligible
  * completions and recomputes preconditions, now.
  *
@@ -7985,6 +8056,27 @@ export const getMyCreditRegistrationEnrolmentBanners = <ThrowOnError extends boo
       await zGetMyCreditRegistrationEnrolmentBannersResponse.parseAsync(data),
     responseStyle: "data",
     url: "/api/v0/main-frontend/credit-registrations/my/enrolment-banners/by-course/{course_id}",
+    ...options,
+  })
+
+/**
+ * GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+ * asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+ * null for nearly everyone.
+ */
+export const getMyLikelyIgnoringLinkingEmails = <ThrowOnError extends boolean = true>(
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData, ThrowOnError>,
+): RequestResult<GetMyLikelyIgnoringLinkingEmailsResponses, unknown, ThrowOnError, "data"> =>
+  (options?.client ?? client).get<
+    GetMyLikelyIgnoringLinkingEmailsResponses,
+    unknown,
+    ThrowOnError,
+    "data"
+  >({
+    responseValidator: async (data) =>
+      await zGetMyLikelyIgnoringLinkingEmailsResponse.parseAsync(data),
+    responseStyle: "data",
+    url: "/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails",
     ...options,
   })
 

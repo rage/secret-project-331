@@ -81,6 +81,8 @@ const stepNext = (
         default:
           return t("credit-registration-admin-status-until-visited")
       }
+    case "likely_ignoring_linking_emails":
+      return t("credit-registration-admin-status-likely-ignoring-linking-emails")
     case "held_for_course_code":
       return t("credit-registration-admin-status-held-for-course-code")
     case "looking_for_enrolment":

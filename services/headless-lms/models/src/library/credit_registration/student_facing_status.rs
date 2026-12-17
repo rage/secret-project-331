@@ -189,14 +189,17 @@ mod tests {
                 ..PendingPreconditions::ALL_MET
             },
         ] {
-            assert!(
-                !Status::of(State::Pending, reason, false).is_moving(),
-                "{reason:?}"
-            );
+            for state in [State::Pending, State::LikelyIgnoringLinkingEmails] {
+                assert!(
+                    !Status::of(state, reason, false).is_moving(),
+                    "{state:?} {reason:?}"
+                );
+            }
         }
         let moving = [
             // Nothing outstanding, so the recompute moves it on without the student doing anything.
             State::Pending,
+            State::LikelyIgnoringLinkingEmails,
             State::ReadyToSubmit,
             State::ResolvingEnrolment,
             State::CheckingEnrolment,

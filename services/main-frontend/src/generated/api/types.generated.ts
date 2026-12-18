@@ -1508,7 +1508,7 @@ export type AdminMoocfiCompletion = {
    */
   raw_grade?: string | null
   /**
-   * The earlier, registered completion with the same grade and tier that keeps this one from
+   * The earlier, registered completion with the same grade that keeps this one from
    * being registered.
    */
   registered_equivalent_moocfi_completion_id?: string | null

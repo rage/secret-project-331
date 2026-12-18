@@ -362,7 +362,7 @@ pub struct AdminMoocfiCompletion {
     pub upstream_missing_at: Option<DateTime<Utc>>,
     /// When another organization's registration of it was first seen on mooc.fi.
     pub registered_upstream_at: Option<DateTime<Utc>>,
-    /// The earlier, registered completion with the same grade and tier that keeps this one from
+    /// The earlier, registered completion with the same grade that keeps this one from
     /// being registered.
     pub registered_equivalent_moocfi_completion_id: Option<Uuid>,
     pub registration_report: AdminMoocfiRegistrationReport,

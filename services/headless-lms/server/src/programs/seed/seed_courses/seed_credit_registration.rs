@@ -865,7 +865,7 @@ async fn seed_look_into_courses(
             credit_registration_enrolment_routes::set_enrolment_confirmed(
                 conn,
                 subject,
-                Some(Utc::now() - Duration::hours(2)),
+                Some(Utc::now() - Duration::days(4)),
             )
             .await?;
         }

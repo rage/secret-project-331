@@ -28,6 +28,10 @@ export interface UserCreditRegistrations {
    * that opens this page does not by itself grant.
    */
   visibleCourseIds: Set<string>
+  /** Visible courses whose registrations have loaded; until then nothing is known about them. */
+  loadedCourseIds: Set<string>
+  /** Why a visible course's registrations failed to load. */
+  errorByCourseId: Map<string, unknown>
 }
 
 /** Module scope keeps the reference stable, which is what lets `useQueries` memoize the result. */
@@ -44,6 +48,19 @@ const groupLiveRegistrations = (
   }
   return byCourseId
 }
+
+interface RegistrationQueries {
+  byCourseId: Map<string, CourseCreditRegistration[]>
+  /** In the order the queries were given. */
+  outcomes: { isSuccess: boolean; error: unknown }[]
+}
+
+const combineRegistrationQueries = (
+  results: UseQueryResult<CourseCreditRegistration[]>[],
+): RegistrationQueries => ({
+  byCourseId: groupLiveRegistrations(results),
+  outcomes: results.map((result) => ({ isSuccess: result.isSuccess, error: result.error })),
+})
 
 /**
  * Every credit registration the student has across the courses they are enrolled in.
@@ -80,8 +97,9 @@ export const useUserCreditRegistrations = (
     [completedCourseIds, permissions],
   )
 
-  const byCourseId = useQueries({
-    queries: [...visibleCourseIds].map((courseId) => ({
+  const queriedCourseIds = useMemo(() => [...visibleCourseIds], [visibleCourseIds])
+  const { byCourseId, outcomes } = useQueries({
+    queries: queriedCourseIds.map((courseId) => ({
       // The key shape `useTeacherCreditRegistrations` builds, so the retry actions in the shared
       // details dialog — which invalidate `[prefix, courseId]` — refresh this page too.
       queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY, courseId, [userId]],
@@ -91,23 +109,43 @@ export const useUserCreditRegistrations = (
           body: { user_ids: [userId] },
         }),
     })),
-    combine: groupLiveRegistrations,
+    combine: combineRegistrationQueries,
   })
 
-  return useMemo(() => ({ byCourseId, visibleCourseIds }), [byCourseId, visibleCourseIds])
+  return useMemo(() => {
+    const loadedCourseIds = new Set<string>()
+    const errorByCourseId = new Map<string, unknown>()
+    queriedCourseIds.forEach((courseId, index) => {
+      const outcome = outcomes[index]
+      if (outcome?.isSuccess) {
+        loadedCourseIds.add(courseId)
+      } else if (outcome?.error) {
+        errorByCourseId.set(courseId, outcome.error)
+      }
+    })
+    return { byCourseId, visibleCourseIds, loadedCourseIds, errorByCourseId }
+  }, [byCourseId, visibleCourseIds, queriedCourseIds, outcomes])
 }
 
-/** One course's registrations keyed by module, or null when there is nothing to show for it. */
+/**
+ * One course's registrations keyed by module, or null when they are not known: the viewer may not
+ * read them, or they have not loaded.
+ */
 export const registrationsByModuleId = (
   registrations: UserCreditRegistrations,
   courseId: string,
 ): Map<string, CourseCreditRegistration> | null => {
-  if (!registrations.visibleCourseIds.has(courseId)) {
+  if (!registrations.loadedCourseIds.has(courseId)) {
     return null
   }
   const rows = registrations.byCourseId.get(courseId) ?? []
-  return rows.length > 0 ? new Map(rows.map((row) => [row.course_module_id, row])) : null
+  return new Map(rows.map((row) => [row.course_module_id, row]))
 }
+
+/** When the registration reached the status it shows. */
+export const registrationStatusDate = (
+  registration: Pick<CourseCreditRegistration, "registered_at" | "state_entered_at">,
+): string => registration.registered_at ?? registration.state_entered_at
 
 /** How a set of registrations stands, in the terms a collapsed row and the stat tiles count in. */
 export interface CreditRegistrationTally {

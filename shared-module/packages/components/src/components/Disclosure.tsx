@@ -9,6 +9,9 @@ import { ChevronIcon } from "./primitives/ChevronIcon"
 /** `card` is a bordered box; `plain` is the same control with no chrome, for use in running text. */
 export type DisclosureVariant = "card" | "plain"
 
+/** `center` centers the chevron on the whole title; `first-line` keeps it beside the title's first line. */
+export type DisclosureChevronAlign = "center" | "first-line"
+
 export interface DisclosureProps {
   /** Always-visible header content in the trigger row. */
   title: React.ReactNode
@@ -21,6 +24,8 @@ export interface DisclosureProps {
   onExpandedChange?: (expanded: boolean) => void
   children: React.ReactNode
   variant?: DisclosureVariant
+  /** Defaults to `center`. Use `first-line` for a title that runs to several lines. */
+  chevronAlign?: DisclosureChevronAlign
   /** Accessible label for the trigger when `title` is not plain text. */
   "aria-label"?: string
   className?: string
@@ -97,6 +102,15 @@ const chevronCss = css`
   }
 `
 
+const titleRowFirstLineCss = css`
+  align-items: flex-start;
+`
+
+const chevronFirstLineCss = css`
+  align-items: center;
+  height: 1lh;
+`
+
 const titleWrapCss = css`
   flex: 1 1 auto;
   min-width: 0;
@@ -130,6 +144,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   onExpandedChange,
   children,
   variant = "card",
+  chevronAlign = "center",
   "aria-label": ariaLabel,
   className,
   "data-testid": dataTestId,
@@ -168,8 +183,11 @@ export const Disclosure: React.FC<DisclosureProps> = ({
         aria-controls={panelId}
         data-testid={dataTestId}
       >
-        <span className={titleRowCss}>
-          <span className={chevronCss} data-expanded={expanded}>
+        <span className={cx(titleRowCss, chevronAlign === "first-line" && titleRowFirstLineCss)}>
+          <span
+            className={cx(chevronCss, chevronAlign === "first-line" && chevronFirstLineCss)}
+            data-expanded={expanded}
+          >
             <ChevronIcon direction={CHEVRON_DIRECTION} />
           </span>
           <span className={titleWrapCss}>{title}</span>

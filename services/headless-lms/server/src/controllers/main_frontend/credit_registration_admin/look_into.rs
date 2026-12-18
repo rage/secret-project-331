@@ -42,8 +42,8 @@ use super::account_linking::{
     admin_resend_account_linking_email, look_into_row,
 };
 use super::ledger::{
-    AdminCreditRegistrationAction, AdminTransitionCreditRegistrationResult, TransitionOptions,
-    transition_one,
+    AdminCreditRegistrationAction, AdminCreditRegistrationStateMove,
+    AdminTransitionCreditRegistrationResult, TransitionOptions, transition_one,
 };
 use super::{
     add_admin_note, authorize_credit_registration_admin, required_reason, required_student_number,
@@ -253,6 +253,9 @@ pub struct AdminSamePersonCheck {
     /// The other account has its own completion of the course: the instruction emails are
     /// refused, and the case is for a human.
     pub other_account_has_completion: bool,
+    /// The other account already holds the course's credits, so this registration can never be
+    /// sent and only cancelling it is left. The instruction emails are refused too.
+    pub other_account_has_registered_credit: bool,
 }
 
 /**
@@ -373,17 +376,24 @@ async fn check_same_person(
             is_typed_student_number: choice.is_typed,
         })
     });
-    let other_account_has_completion = match other {
-        Some(other) => {
+    let (other_account_has_completion, other_account_has_registered_credit) = match other {
+        Some(other) => (
             credit_registration_old_account_cases::has_completion_of_course(
                 &mut conn,
                 other.account.user_id,
                 row.credit_unit_id,
                 &row.course_code,
             )
-            .await?
-        }
-        None => false,
+            .await?,
+            credit_registration_old_account_cases::has_registered_credit_of_course(
+                &mut conn,
+                other.account.user_id,
+                row.credit_unit_id,
+                &row.course_code,
+            )
+            .await?,
+        ),
+        None => (false, false),
     };
 
     Ok(SamePersonFindings {
@@ -396,6 +406,7 @@ async fn check_same_person(
             confidence: reason.map(SamePersonReason::confidence),
             reason,
             other_account_has_completion,
+            other_account_has_registered_credit,
         },
         sisu_address,
     })
@@ -434,6 +445,11 @@ pub enum AdminLookIntoOutcome {
     },
     /// Cancels the registration; sends no email.
     HandledAnotherWay {
+        reason: String,
+    },
+    /// Cancels a registration that can never be sent, as the plain hand cancel does; sends no
+    /// email.
+    Cancel {
         reason: String,
     },
     Note {
@@ -648,6 +664,13 @@ pub async fn admin_look_into_credit_registration(
             reason.as_str(),
             Vec::new(),
         ),
+        AdminLookIntoOutcome::Cancel { reason } => (
+            AdminCreditRegistrationAction::StateMove {
+                to_state: AdminCreditRegistrationStateMove::Cancelled,
+            },
+            reason.as_str(),
+            Vec::new(),
+        ),
         AdminLookIntoOutcome::Note { note } => {
             let note = required_reason(note)?;
             if !dry_run {
@@ -859,7 +882,7 @@ async fn send_old_account_instructions(
                 AdminLookIntoRefusal::StudentNumberOnThisAccount,
             ));
         }
-        _ if check.other_account_has_completion => {
+        _ if check.other_account_has_completion || check.other_account_has_registered_credit => {
             return Ok(AdminLookIntoResult::refused(
                 dry_run,
                 AdminLookIntoRefusal::OtherAccountHasCompletion,

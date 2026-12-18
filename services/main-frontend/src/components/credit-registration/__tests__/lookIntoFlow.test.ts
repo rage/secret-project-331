@@ -62,6 +62,7 @@ const check = (overrides: Partial<AdminSamePersonCheck> = {}): AdminSamePersonCh
     verified_via: "study_registry",
   },
   other_account_has_completion: false,
+  other_account_has_registered_credit: false,
   study_registry_unavailable: false,
   sisu_person: {
     sisu_person_id: "hy-hlo-1",
@@ -86,6 +87,7 @@ const answers = (overrides: Partial<LookIntoAnswers> = {}): LookIntoAnswers => (
   enrollment: null,
   account: null,
   isJudgedSamePerson: false,
+  isSubjectWithdrawn: false,
   noteOnlyFrom: null,
   ...overrides,
 })
@@ -245,6 +247,25 @@ describe("why Next is disabled", () => {
     expect(nextBlocker(blocked, STEP.checkAccount)).toBeNull()
     expect(summaryKind(blocked)).toBe("note")
   })
+
+  test("credits already registered on the other account end in cancelling, once judged", () => {
+    const registered = answers({
+      person: candidatePick(linkedElsewhere),
+      account: {
+        kind: "account",
+        account: searchResult,
+        check: check({
+          confidence: "staff_judgment",
+          other_account_has_completion: true,
+          other_account_has_registered_credit: true,
+        }),
+      },
+    })
+    expect(nextBlocker(registered, STEP.checkAccount)).toBe("check_the_box")
+    const judged = { ...registered, isJudgedSamePerson: true }
+    expect(nextBlocker(judged, STEP.checkAccount)).toBeNull()
+    expect(summaryKind(judged)).toBe("cancel")
+  })
 })
 
 describe("the outcome each path posts", () => {
@@ -365,6 +386,23 @@ describe("the summary's action", () => {
   test("asks the server again only when a message appears or goes, not on every keystroke", () => {
     expect(previewKeyOf(notEnrolled("a"))).toEqual(previewKeyOf(notEnrolled("ab")))
     expect(previewKeyOf(notEnrolled("a"))).not.toEqual(previewKeyOf(notEnrolled(null)))
+  })
+})
+
+describe("a withdrawn completion", () => {
+  test("ends in cancelling with the reason written", () => {
+    const withdrawn = answers({ isSubjectWithdrawn: true })
+    expect(summaryKind(withdrawn)).toBe("cancel")
+    expect(lookIntoOutcome(withdrawn, { ...FIELDS, reason: " Registered already " })).toEqual({
+      kind: "cancel",
+      reason: "Registered already",
+    })
+  })
+
+  test("still lets the admin only add a note", () => {
+    expect(summaryKind(answers({ isSubjectWithdrawn: true, noteOnlyFrom: STEP.summary }))).toBe(
+      "note_only",
+    )
   })
 })
 

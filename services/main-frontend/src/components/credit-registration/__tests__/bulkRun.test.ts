@@ -13,6 +13,7 @@ const resultFor = (
 ): AdminBulkTransitionResult => ({
   applied_count: batchIds.length - skippedIds.length,
   applied_credit_registration_ids: batchIds.filter((id) => !skippedIds.includes(id)),
+  cancelled_withdrawn_credit_registration_ids: [],
   skipped:
     skippedIds.length > 0
       ? [{ refusal, count: skippedIds.length, credit_registration_ids: skippedIds }]

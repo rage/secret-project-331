@@ -471,6 +471,11 @@ export type AdminBulkTransitionResult = {
    */
   applied_count: number
   applied_credit_registration_ids: Array<string>
+  /**
+   * Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so
+   * they can never be sent. Not in `applied_count`.
+   */
+  cancelled_withdrawn_credit_registration_ids: Array<string>
   is_dry_run: boolean
   max_rows_per_call: number
   /**
@@ -647,6 +652,7 @@ export type AdminCreditRegistrationDetails = {
   notification_emails: Array<AdminNotificationEmail>
   registration: AdminCreditRegistrationRow
   sisu_setup?: RegistrationSisuSetup | null
+  subject_withdrawal?: SubjectWithdrawal | null
   /**
    * The calls the timeline refers to, newest first.
    */
@@ -1348,6 +1354,10 @@ export type AdminLookIntoOutcome =
       reason: string
     }
   | {
+      kind: "cancel"
+      reason: string
+    }
+  | {
       kind: "note"
       note: string
     }
@@ -1498,7 +1508,7 @@ export type AdminMoocfiCompletion = {
    */
   raw_grade?: string | null
   /**
-   * The earlier, registered completion with the same grade and tier that keeps this one from
+   * The earlier, registered completion with the same grade that keeps this one from
    * being registered.
    */
   registered_equivalent_moocfi_completion_id?: string | null
@@ -1694,6 +1704,11 @@ export type AdminSamePersonCheck = {
    * refused, and the case is for a human.
    */
   other_account_has_completion: boolean
+  /**
+   * The other account already holds the course's credits, so this registration can never be
+   * sent and only cancelling it is left. The instruction emails are refused too.
+   */
+  other_account_has_registered_credit: boolean
   reason?: SamePersonReason | null
   sisu_person?: AdminSisuPerson | null
   student_number: string
@@ -1783,7 +1798,7 @@ export type AdminTransitionCreditRegistrationResult = {
   state: CreditRegistrationState
 }
 
-export type AdminTransitionOutcome = "applied" | "refused" | "no_change"
+export type AdminTransitionOutcome = "applied" | "refused" | "no_change" | "cancelled_withdrawn"
 
 export type AdminUnlinkStudentNumberPayload = {
   reason: string
@@ -4522,6 +4537,7 @@ export type CreditRegistrationAttentionItem = {
    */
   state_changed_at: string
   student_number?: string | null
+  subject_withdrawal?: SubjectWithdrawal | null
   /**
    * When the row was last sent to Sisu; `None` if it never was.
    */
@@ -10420,6 +10436,32 @@ export type StudyRegistryStudentNumberConflict = {
   user_email?: string | null
   user_id: string
 }
+
+/**
+ * A withdrawn completion behind a ledger row.
+ */
+export type SubjectWithdrawal = {
+  reason?: SubjectWithdrawalReason | null
+  /**
+   * On `registered_equivalent`: our registration of the equivalent completion under the same
+   * course code that succeeded, if we have one.
+   */
+  registered_equivalent_credit_registration_id?: string | null
+}
+
+/**
+ * Why a completion stopped being ours to register.
+ */
+export type SubjectWithdrawalReason =
+  | "completion_deleted"
+  | "missing_upstream"
+  | "registered_upstream"
+  | "registered_equivalent"
+  | "not_taken_over"
+  | "registered_under_our_organization"
+  | "target_deleted"
+  | "code_deleted"
+  | "tier_below_minimum"
 
 /**
  * The current or suggested counterpart of an exercise in one course.

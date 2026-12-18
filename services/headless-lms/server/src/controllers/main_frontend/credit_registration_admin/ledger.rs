@@ -39,6 +39,9 @@ use headless_lms_models::library::credit_registration::sisu_rejection::{
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
 };
+use headless_lms_models::library::credit_registration::subject_withdrawal::{
+    self, SubjectWithdrawal,
+};
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
@@ -342,6 +345,8 @@ pub struct AdminCreditRegistrationDetails {
     pub sisu_setup: Option<RegistrationSisuSetup>,
     /// Every verdict on any attempt, withdrawn and lapsed ones too, newest first.
     pub verdicts: Vec<CreditRegistrationVerdict>,
+    /// Set when the completion is no longer ours to register, so the row can never be sent.
+    pub subject_withdrawal: Option<SubjectWithdrawal>,
 }
 
 /// A mooc.fi completion as courses last read it, and how reporting this registration back went.
@@ -357,7 +362,7 @@ pub struct AdminMoocfiCompletion {
     pub upstream_missing_at: Option<DateTime<Utc>>,
     /// When another organization's registration of it was first seen on mooc.fi.
     pub registered_upstream_at: Option<DateTime<Utc>>,
-    /// The earlier, registered completion with the same grade and tier that keeps this one from
+    /// The earlier, registered completion with the same grade that keeps this one from
     /// being registered.
     pub registered_equivalent_moocfi_completion_id: Option<Uuid>,
     pub registration_report: AdminMoocfiRegistrationReport,
@@ -382,7 +387,8 @@ pub struct AdminMoocfiRegistrationReport {
 #[serde(rename_all = "snake_case")]
 pub enum AdminCreditRegistrationStateMove {
     /// Resubmit: the escape hatch out of `submission_uncertain`, and how a `misregistered` row is
-    /// tried again.
+    /// tried again. Cancels instead a row whose completion is withdrawn, unless it is
+    /// `submission_uncertain`.
     ReadyToSubmit,
     Cancelled,
 }
@@ -555,6 +561,9 @@ pub enum AdminTransitionOutcome {
     /// The row was left where it was; `refusal` says why.
     Refused,
     NoChange,
+    /// Asked to resubmit, the row was cancelled instead, or left cancelled: its completion is
+    /// withdrawn, so it can never be sent.
+    CancelledWithdrawn,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -601,6 +610,9 @@ pub struct AdminBulkTransitionResult {
     /// On a dry run, how many the real run would apply.
     pub applied_count: i64,
     pub applied_credit_registration_ids: Vec<Uuid>,
+    /// Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so
+    /// they can never be sent. Not in `applied_count`.
+    pub cancelled_withdrawn_credit_registration_ids: Vec<Uuid>,
     /// Most skipped first.
     pub skipped: Vec<AdminBulkTransitionSkipCount>,
     /// Distinct selected ids naming no live row.
@@ -1267,7 +1279,12 @@ pub async fn get_credit_registration_for_admin(
     let notes =
         models::credit_registration_admin_actions::get_notes_by_registrations(&mut conn, &[id])
             .await?;
-    let attention_item = attention_lookup.take_item(manual_linking_email_sends.clone(), notes);
+    let subject_withdrawal = subject_withdrawal::get_for_registration(&mut conn, id).await?;
+    let attention_item = attention_lookup.take_item(
+        manual_linking_email_sends.clone(),
+        notes,
+        subject_withdrawal.clone(),
+    );
 
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
@@ -1287,6 +1304,7 @@ pub async fn get_credit_registration_for_admin(
         not_improved_attainment,
         moocfi_completion,
         sisu_setup,
+        subject_withdrawal,
     }))
 }
 
@@ -1408,7 +1426,17 @@ pub(super) async fn transition_one(
         });
     }
 
-    let applied = apply_transition(&mut tx, row, action, actor_user_id, reason, base_url).await?;
+    let withdrawals = withdrawals_cancelling_resubmit(&mut tx, action, &rows).await?;
+    let applied = apply_transition(
+        &mut tx,
+        row,
+        action,
+        withdrawals.get(&id),
+        actor_user_id,
+        reason,
+        base_url,
+    )
+    .await?;
     if applied.needs_due_now {
         credit_registrations::make_due_now_batch(
             &mut tx,
@@ -1523,7 +1551,9 @@ pub async fn admin_bulk_transition_credit_registrations(
     } else {
         ResubmissionStrictness::AnyExceptSubmissionUncertain
     };
+    let withdrawals = withdrawals_cancelling_resubmit(&mut tx, &payload.action, &rows).await?;
     let mut applied_ids = Vec::new();
+    let mut cancelled_withdrawn_ids = Vec::new();
     let mut applied_rows = Vec::new();
     let mut due_now_ids = Vec::new();
     let mut skipped: HashMap<ResubmissionRefusal, Vec<Uuid>> = HashMap::new();
@@ -1531,22 +1561,29 @@ pub async fn admin_bulk_transition_credit_registrations(
         let row = hand_row.registration;
         match payload.action.refusal(hand_row, strictness) {
             Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
-            None if payload.dry_run => applied_ids.push(row.id),
             None => {
-                let applied = apply_transition(
-                    &mut tx,
-                    row,
-                    &payload.action,
-                    user.id,
-                    reason,
-                    &app_conf.base_url,
-                )
-                .await?;
-                if applied.needs_due_now {
-                    due_now_ids.push(row.id);
+                let withdrawal = withdrawals.get(&row.id);
+                if !payload.dry_run {
+                    let applied = apply_transition(
+                        &mut tx,
+                        row,
+                        &payload.action,
+                        withdrawal,
+                        user.id,
+                        reason,
+                        &app_conf.base_url,
+                    )
+                    .await?;
+                    if applied.needs_due_now {
+                        due_now_ids.push(row.id);
+                    }
+                    applied_rows.push((row.id, row.state, applied));
                 }
-                applied_ids.push(row.id);
-                applied_rows.push((row.id, row.state, applied));
+                if withdrawal.is_some() {
+                    cancelled_withdrawn_ids.push(row.id);
+                } else {
+                    applied_ids.push(row.id);
+                }
             }
         }
     }
@@ -1562,6 +1599,7 @@ pub async fn admin_bulk_transition_credit_registrations(
     let result = AdminBulkTransitionResult {
         applied_count: applied_ids.len() as i64,
         applied_credit_registration_ids: applied_ids,
+        cancelled_withdrawn_credit_registration_ids: cancelled_withdrawn_ids,
         skipped,
         not_found_count: ids.len() as i64 - rows.len() as i64,
         max_rows_per_call: MAX_ROWS_PER_BULK_TRANSITION,
@@ -1583,6 +1621,7 @@ pub async fn admin_bulk_transition_credit_registrations(
     let batch = serde_json::json!({
         "id": Uuid::new_v4(),
         "applied_count": result.applied_count,
+        "cancelled_withdrawn_count": result.cancelled_withdrawn_credit_registration_ids.len(),
         "skipped_count": result.skipped.iter().map(|skip| skip.count).sum::<i64>(),
     });
     let audit_rows: Vec<RegistrationAuditRow> = applied_rows
@@ -1725,6 +1764,7 @@ async fn apply_transition(
     tx: &mut PgConnection,
     row: &credit_registrations::CreditRegistration,
     action: &AdminCreditRegistrationAction,
+    withdrawal: Option<&SubjectWithdrawal>,
     actor_user_id: Uuid,
     reason: Option<&str>,
     base_url: &str,
@@ -1760,6 +1800,9 @@ async fn apply_transition(
                 ..unchanged(AdminTransitionOutcome::Applied)
             }
         }
+        AdminCreditRegistrationAction::StateMove {
+            to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
+        } => resubmit_by_hand(tx, row, withdrawal, actor_user_id, reason).await?,
         AdminCreditRegistrationAction::StateMove { to_state } => {
             move_by_hand(tx, row, to_state.to_state(), actor_user_id, reason).await?
         }
@@ -1855,6 +1898,74 @@ async fn leave_likely_ignoring_if_needed(
         state,
         needs_admin_attention,
         needs_due_now: false,
+    })
+}
+
+/// The rows a hand `action` resubmits that it cancels instead, with their withdrawals: the
+/// preconditions would cancel them anyway, and until then resolve-enrolments could claim them and
+/// expire them with a misleading error.
+///
+/// A `submission_uncertain` row is resubmitted as asked, as the preconditions leave it alone too.
+async fn withdrawals_cancelling_resubmit(
+    tx: &mut PgConnection,
+    action: &AdminCreditRegistrationAction,
+    rows: &[credit_registrations::CreditRegistration],
+) -> Result<HashMap<Uuid, SubjectWithdrawal>, ControllerError> {
+    let AdminCreditRegistrationAction::StateMove {
+        to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
+    } = action
+    else {
+        return Ok(HashMap::new());
+    };
+    let ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|row| row.state != CreditRegistrationState::SubmissionUncertain)
+        .map(|row| row.id)
+        .collect();
+    Ok(subject_withdrawal::get_by_registration_ids(tx, &ids).await?)
+}
+
+/// A hand resubmit, or with `withdrawal` from [`withdrawals_cancelling_resubmit`] a cancel with the
+/// withdrawal on the row's timeline. A cancelled row stays cancelled.
+async fn resubmit_by_hand(
+    tx: &mut PgConnection,
+    row: &credit_registrations::CreditRegistration,
+    withdrawal: Option<&SubjectWithdrawal>,
+    actor_user_id: Uuid,
+    reason: Option<&str>,
+) -> Result<AppliedHandAction, ControllerError> {
+    let Some(withdrawal) = withdrawal else {
+        return move_by_hand(
+            tx,
+            row,
+            CreditRegistrationState::ReadyToSubmit,
+            actor_user_id,
+            reason,
+        )
+        .await;
+    };
+    if row.state == CreditRegistrationState::Cancelled {
+        return Ok(AppliedHandAction {
+            outcome: AdminTransitionOutcome::CancelledWithdrawn,
+            state: row.state,
+            needs_admin_attention: row.needs_admin_attention,
+            needs_due_now: false,
+        });
+    }
+    let message = format!(
+        "Cancelled instead of sent again, as it can never be sent: {}",
+        withdrawal.message()
+    );
+    Ok(AppliedHandAction {
+        outcome: AdminTransitionOutcome::CancelledWithdrawn,
+        ..move_by_hand(
+            tx,
+            row,
+            CreditRegistrationState::Cancelled,
+            actor_user_id,
+            Some(&message),
+        )
+        .await?
     })
 }
 
@@ -2040,6 +2151,7 @@ impl AttentionLookup {
         &mut self,
         manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
         notes: Vec<CreditRegistrationNote>,
+        subject_withdrawal: Option<SubjectWithdrawal>,
     ) -> Option<CreditRegistrationAttentionItem> {
         let kept = self.kept.take()?;
         let hand_actions = kept
@@ -2052,6 +2164,7 @@ impl AttentionLookup {
             &kept.sisu_facts,
             manual_linking_email_sends,
             notes,
+            subject_withdrawal,
         );
         item.hand_actions = hand_actions;
         Some(item)

@@ -101,6 +101,7 @@ import { fieldWithActionsCss, lookIntoProseCss, lookIntoStepCss } from "./lookIn
 import PickFromEnrollmentsButton from "./PickFromEnrollmentsButton"
 import { ReasonField } from "./ReasonConfirmDialog"
 import SamePersonCheck from "./SamePersonCheck"
+import { withdrawalReasonSentence, withdrawalToCancel } from "./subjectWithdrawal"
 import { VerdictMessageFields, WrongCourseField } from "./VerdictMessageFields"
 
 const introCss = css`
@@ -154,7 +155,7 @@ type FlowEvent =
   | { type: "search"; query: string; seed?: string }
   | { type: "pickAccount"; pick: string }
   | { type: "clearAccountPick" }
-  | { type: "reset" }
+  | { type: "reset"; state: FlowState }
 
 const INITIAL_FLOW: FlowState = {
   step: STEP.findPerson,
@@ -165,6 +166,10 @@ const INITIAL_FLOW: FlowState = {
   accountPick: null,
   noteOnlyFrom: null,
 }
+
+/** A row whose completion is withdrawn has nothing to find out: it opens on cancelling. */
+const initialFlow = (isSubjectWithdrawn: boolean): FlowState =>
+  isSubjectWithdrawn ? { ...INITIAL_FLOW, step: STEP.summary } : INITIAL_FLOW
 
 const flowReducer = (state: FlowState, event: FlowEvent): FlowState => {
   switch (event.type) {
@@ -188,7 +193,7 @@ const flowReducer = (state: FlowState, event: FlowEvent): FlowState => {
     case "clearAccountPick":
       return { ...state, accountPick: null }
     case "reset":
-      return INITIAL_FLOW
+      return event.state
   }
 }
 
@@ -259,7 +264,8 @@ interface Props {
 /**
  * Walks an admin through a row stuck on a student number or an "I have enrolled" press: find the
  * person on the enrollment list, check Sisu when they aren't there, look for another account holding
- * their number, and end on the one fitting action. Nothing is saved until then.
+ * their number, and end on the one fitting action. Nothing is saved until then. A row whose
+ * completion is withdrawn skips the steps and goes straight to cancelling it.
  */
 const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
@@ -269,7 +275,9 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const urls = useCourseSisuUrls(item)
   const invalidate = useInvalidateAttentionItems({ registrationId })
 
-  const [flow, dispatch] = useReducer(flowReducer, INITIAL_FLOW)
+  const withdrawal = withdrawalToCancel(item)
+  const isSubjectWithdrawn = withdrawal !== null
+  const [flow, dispatch] = useReducer(flowReducer, isSubjectWithdrawn, initialFlow)
   const [submitRefusal, setSubmitRefusal] = useState<AdminLookIntoResult["refusal"]>(null)
   const { control, watch, setValue, getValues, reset, trigger } = useForm<LookIntoFormFields>({
     defaultValues: DEFAULT_FIELDS,
@@ -277,6 +285,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   })
   const fields = watch()
   const enrollment = fields.enrollment
+
+  // A poll can withdraw the completion, or bring it back, while the dialog is open.
+  useEffect(() => {
+    dispatch({ type: "reset", state: initialFlow(isSubjectWithdrawn) })
+  }, [isSubjectWithdrawn])
 
   // A pick made under another step 2 answer was judged for a path the admin has left.
   useEffect(() => {
@@ -320,6 +333,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     enrollment: fields.enrollment === "" ? null : fields.enrollment,
     account,
     isJudgedSamePerson: fields.isJudgedSamePerson,
+    isSubjectWithdrawn,
     noteOnlyFrom: flow.noteOnlyFrom,
   }
 
@@ -379,6 +393,8 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         return t("credit-registration-look-into-done-wrong-course")
       case "handled_another_way":
         return t("credit-registration-look-into-done-handled-another-way")
+      case "cancel":
+        return t("credit-registration-look-into-done-cancel")
       case "note":
         return t("credit-registration-look-into-done-note")
     }
@@ -386,7 +402,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   const close = () => {
     onClose()
-    dispatch({ type: "reset" })
+    dispatch({ type: "reset", state: initialFlow(isSubjectWithdrawn) })
     reset(DEFAULT_FIELDS)
     setSubmitRefusal(null)
   }
@@ -942,6 +958,24 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
             <ReasonField control={control} auditAction={AUDIT_ACTION.CANCEL_HANDLED_ANOTHER_WAY} />
           </div>
         )
+      case "cancel":
+        return (
+          <div className={lookIntoProseCss}>
+            <Notice
+              tone={TONE.WARNING}
+              title={
+                withdrawal
+                  ? withdrawalReasonSentence(t, withdrawal)
+                  : t("credit-registration-look-into-registered-on-other-account", {
+                      code: courseCode,
+                    })
+              }
+            >
+              <p>{t("credit-registration-look-into-cancel-body")}</p>
+            </Notice>
+            <ReasonField control={control} auditAction={AUDIT_ACTION.TRANSITION_ITEM} />
+          </div>
+        )
       case "note_only":
         return (
           <div className={lookIntoProseCss}>
@@ -972,7 +1006,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   const summaryStep = (
     <>
-      {effectiveKind !== "note_only" && (
+      {effectiveKind !== "note_only" && !isSubjectWithdrawn && (
         <FormSection title={t("credit-registration-look-into-what-was-found")}>
           <DescriptionList items={summaryFacts()} />
         </FormSection>
@@ -999,6 +1033,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
       case "wrong_course":
         return t("credit-registration-look-into-mark-wrong-course")
       case "handled_another_way":
+      case "cancel":
         return t("credit-registration-look-into-cancel-registration")
       case "note":
       case "note_only":
@@ -1012,7 +1047,10 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const primary: DialogAction = isOnSummary
     ? {
         label: actionLabel(),
-        variant: effectiveKind === "handled_another_way" ? BUTTON_DANGER : BUTTON_PRIMARY,
+        variant:
+          effectiveKind === "handled_another_way" || effectiveKind === "cancel"
+            ? BUTTON_DANGER
+            : BUTTON_PRIMARY,
         isLoading: mutation.isPending,
         disabledReason: blocker ? blockerLabel(t, blocker) : undefined,
         disabledReasonDisplay: REASON_BESIDE,
@@ -1025,18 +1063,21 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         disabledReasonDisplay: REASON_BESIDE,
         onPress: goNext,
       }
-  const actions: readonly [DialogAction, ...DialogAction[]] =
-    flow.step === STEP.findPerson
-      ? [primary]
-      : [
-          {
-            label: t("credit-registration-look-into-back"),
-            variant: BUTTON_SECONDARY,
-            disabled: mutation.isPending,
-            onPress: goBack,
-          },
-          primary,
-        ]
+  // A withdrawn row has no steps behind it: Back only returns from a note to the cancel.
+  const isFirstStep = isSubjectWithdrawn
+    ? flow.noteOnlyFrom === null
+    : flow.step === STEP.findPerson
+  const actions: readonly [DialogAction, ...DialogAction[]] = isFirstStep
+    ? [primary]
+    : [
+        {
+          label: t("credit-registration-look-into-back"),
+          variant: BUTTON_SECONDARY,
+          disabled: mutation.isPending,
+          onPress: goBack,
+        },
+        primary,
+      ]
 
   const stepLabels: Record<Step, string> = {
     [STEP.findPerson]: t("credit-registration-look-into-step-find-person"),
@@ -1084,11 +1125,13 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     >
       <div className={introCss}>
         <AttentionContextFacts item={item} urls={urls} />
-        <Stepper
-          aria-label={t("credit-registration-look-into-steps")}
-          currentStep={flow.step}
-          steps={steps}
-        />
+        {!isSubjectWithdrawn && (
+          <Stepper
+            aria-label={t("credit-registration-look-into-steps")}
+            currentStep={flow.step}
+            steps={steps}
+          />
+        )}
       </div>
       {flow.step === STEP.findPerson && findPersonStep}
       {flow.step === STEP.checkEnrollment && checkEnrollmentStep}

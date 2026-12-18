@@ -40,7 +40,7 @@ import { refusalSentence } from "../resubmissionRefusal"
 import { dialogFormCss, noteCss, proseCss } from "../styles"
 import { AUDIT_ACTION } from "./auditActions"
 import type { BulkRunTotals } from "./bulkRun"
-import { runInBatches } from "./bulkRun"
+import { actedOnIds, runInBatches } from "./bulkRun"
 import type { BulkActionChoice } from "./bulkTransitionActions"
 import {
   BULK_ACTIONS,
@@ -198,6 +198,19 @@ export const BulkOutcome: React.FC<{
           }
         >
           <StudentList ids={totals.appliedIds} rowsById={rowsById} />
+        </Disclosure>
+      )}
+      {totals.cancelledWithdrawnIds.length > 0 && (
+        <Disclosure
+          variant={PLAIN_DISCLOSURE}
+          title={t(
+            isPreview
+              ? "credit-registration-admin-bulk-preview-cancels-withdrawn"
+              : "credit-registration-admin-bulk-cancelled-withdrawn",
+            { count: totals.cancelledWithdrawnIds.length },
+          )}
+        >
+          <StudentList ids={totals.cancelledWithdrawnIds} rowsById={rowsById} />
         </Disclosure>
       )}
       {totals.skipped.map((skip) => (
@@ -415,8 +428,8 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({
     if (!preview) {
       return
     }
-    const outcome = await bulkRun.start(preview.appliedIds)
-    if (outcome.totals.appliedIds.length > 0) {
+    const outcome = await bulkRun.start(actedOnIds(preview))
+    if (actedOnIds(outcome.totals).length > 0) {
       onRunEnded()
     }
   })
@@ -521,11 +534,12 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({
     }
     if (preview && choice) {
       const isCancel = choice === CANCELLED || choice === CANCEL_HANDLED_ANOTHER_WAY
+      const actedOnCount = actedOnIds(preview).length
       return {
         body: (
           <>
             <BulkOutcome totals={preview} choice={choice} rowsById={rowsById} isPreview />
-            {preview.appliedIds.length === 0 && (
+            {actedOnCount === 0 && (
               <p className={proseCss}>{t("credit-registration-admin-bulk-nothing-applies")}</p>
             )}
             <PreviewConfirmations control={control} choice={choice} appliedRows={appliedRows} />
@@ -535,11 +549,11 @@ const AdminBulkTransitionDialog: React.FC<Props> = ({
           { label: t("back"), variant: BUTTON_SECONDARY, onPress: backToForm },
           {
             label: t("credit-registration-admin-bulk-run", {
-              count: preview.appliedIds.length,
-              formattedCount: format(preview.appliedIds.length),
+              count: actedOnCount,
+              formattedCount: format(actedOnCount),
             }),
             variant: isCancel ? BUTTON_DANGER : BUTTON_PRIMARY,
-            disabled: preview.appliedIds.length === 0,
+            disabled: actedOnCount === 0,
             onPress: () => void startRun(),
           },
         ],

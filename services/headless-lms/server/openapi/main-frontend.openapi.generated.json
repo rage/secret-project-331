@@ -19266,6 +19266,7 @@
         "required": [
           "applied_count",
           "applied_credit_registration_ids",
+          "cancelled_withdrawn_credit_registration_ids",
           "skipped",
           "not_found_count",
           "max_rows_per_call",
@@ -19283,6 +19284,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "cancelled_withdrawn_credit_registration_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so\nthey can never be sent. Not in `applied_count`."
           },
           "is_dry_run": {
             "type": "boolean"
@@ -19657,6 +19666,17 @@
               {
                 "$ref": "#/components/schemas/RegistrationSisuSetup",
                 "description": "The Sisu setup of the row's course code; `None` without a code."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the completion is no longer ours to register, so the row can never be sent."
               },
               {
                 "type": "null"
@@ -21108,6 +21128,20 @@
           },
           {
             "type": "object",
+            "description": "Cancels a registration that can never be sent, as the plain hand cancel does; sends no\nemail.",
+            "required": ["reason", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["cancel"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
             "required": ["note", "kind"],
             "properties": {
               "kind": {
@@ -21490,7 +21524,7 @@
           "registered_equivalent_moocfi_completion_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The earlier, registered completion with the same grade and tier that keeps this one from\nbeing registered."
+            "description": "The earlier, registered completion with the same grade that keeps this one from\nbeing registered."
           },
           "registered_upstream_at": {
             "type": ["string", "null"],
@@ -21867,7 +21901,8 @@
           "student_number",
           "study_registry_unavailable",
           "this_account",
-          "other_account_has_completion"
+          "other_account_has_completion",
+          "other_account_has_registered_credit"
         ],
         "properties": {
           "confidence": {
@@ -21894,6 +21929,10 @@
           "other_account_has_completion": {
             "type": "boolean",
             "description": "The other account has its own completion of the course: the instruction emails are\nrefused, and the case is for a human."
+          },
+          "other_account_has_registered_credit": {
+            "type": "boolean",
+            "description": "The other account already holds the course's credits, so this registration can never be\nsent and only cancelling it is left. The instruction emails are refused too."
           },
           "reason": {
             "oneOf": [
@@ -22087,7 +22126,7 @@
       },
       "AdminTransitionOutcome": {
         "type": "string",
-        "enum": ["applied", "refused", "no_change"]
+        "enum": ["applied", "refused", "no_change", "cancelled_withdrawn"]
       },
       "AdminUnlinkStudentNumberPayload": {
         "type": "object",
@@ -28691,6 +28730,17 @@
           },
           "student_number": {
             "type": ["string", "null"]
+          },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the row's completion is no longer ours to register, so the row can never be sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "submitted_at": {
             "type": ["string", "null"],
@@ -42657,6 +42707,43 @@
             "format": "uuid"
           }
         }
+      },
+      "SubjectWithdrawal": {
+        "type": "object",
+        "description": "A withdrawn completion behind a ledger row.",
+        "properties": {
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawalReason",
+                "description": "`None` only if the view gained a case this module does not name yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registered_equivalent_credit_registration_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "On `registered_equivalent`: our registration of the equivalent completion under the same\ncourse code that succeeded, if we have one."
+          }
+        }
+      },
+      "SubjectWithdrawalReason": {
+        "type": "string",
+        "description": "Why a completion stopped being ours to register.",
+        "enum": [
+          "completion_deleted",
+          "missing_upstream",
+          "registered_upstream",
+          "registered_equivalent",
+          "not_taken_over",
+          "registered_under_our_organization",
+          "target_deleted",
+          "code_deleted",
+          "tier_below_minimum"
+        ]
       },
       "SuggestedExerciseCounterpart": {
         "type": "object",

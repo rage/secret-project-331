@@ -409,7 +409,9 @@ impl RowAction<'_> {
                     AdminTransitionOutcome::Applied => {
                         AdminLikelyIgnoringBatchRunOutcome::MarkedNotEnrolled
                     }
-                    AdminTransitionOutcome::Refused | AdminTransitionOutcome::NoChange => {
+                    AdminTransitionOutcome::Refused
+                    | AdminTransitionOutcome::NoChange
+                    | AdminTransitionOutcome::CancelledWithdrawn => {
                         AdminLikelyIgnoringBatchRunOutcome::Refused
                     }
                 }

@@ -6,6 +6,7 @@
 
 use utoipa::ToSchema;
 
+use crate::credit_registrations::CreditRegistrationState;
 use crate::prelude::*;
 
 /// How sure it is that two accounts belong to one person, which decides what the instruction
@@ -180,6 +181,42 @@ SELECT EXISTS (
         user_id,
         credit_unit_id,
         course_code,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
+/// Whether `user_id` already holds the credits of `course_code` or of the credit unit
+/// `credit_unit_id` through a registration of ours that succeeded. Another registration of the same
+/// credits by the same person can then never be sent, as import refuses a second holder of the code.
+///
+/// A completion registered on mooc.fi does not count: a better grade could still be registered.
+pub async fn has_registered_credit_of_course(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    credit_unit_id: Uuid,
+    course_code: &str,
+) -> ModelResult<bool> {
+    let res = sqlx::query_scalar!(
+        r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM credit_registrations cr
+    WHERE cr.user_id = $1
+      AND cr.deleted_at IS NULL
+      AND cr.superseded_by_id IS NULL
+      AND cr.state = ANY($4::credit_registration_state [])
+      AND (
+        cr.credit_unit_id = $2
+        OR UPPER(TRIM(cr.uh_course_code)) = UPPER(TRIM($3))
+      )
+  ) AS "exists!"
+        "#,
+        user_id,
+        credit_unit_id,
+        course_code,
+        &CreditRegistrationState::SUCCESS_STATES as &[CreditRegistrationState],
     )
     .fetch_one(conn)
     .await?;

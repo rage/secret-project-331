@@ -11,12 +11,25 @@ export const BULK_BATCH_SIZE = 500
 /** What every batch of one run did, summed. */
 export interface BulkRunTotals {
   appliedIds: string[]
+  /** Asked to resubmit, cancelled instead: their completions are withdrawn. */
+  cancelledWithdrawnIds: string[]
   /** Most skipped first, as one call reports them. */
   skipped: AdminBulkTransitionSkipCount[]
   notFoundCount: number
 }
 
-export const EMPTY_TOTALS: BulkRunTotals = { appliedIds: [], skipped: [], notFoundCount: 0 }
+export const EMPTY_TOTALS: BulkRunTotals = {
+  appliedIds: [],
+  cancelledWithdrawnIds: [],
+  skipped: [],
+  notFoundCount: 0,
+}
+
+/** The rows a run changes: those it applies the action to, and those it cancels instead. */
+export const actedOnIds = (totals: BulkRunTotals): string[] => [
+  ...totals.appliedIds,
+  ...totals.cancelledWithdrawnIds,
+]
 
 /** Adds one batch's result to the totals so far. */
 export const addBatchResult = (
@@ -42,6 +55,10 @@ export const addBatchResult = (
   }
   return {
     appliedIds: [...totals.appliedIds, ...result.applied_credit_registration_ids],
+    cancelledWithdrawnIds: [
+      ...totals.cancelledWithdrawnIds,
+      ...result.cancelled_withdrawn_credit_registration_ids,
+    ],
     skipped: [...skipped.values()].toSorted((a, b) => b.count - a.count),
     notFoundCount: totals.notFoundCount + result.not_found_count,
   }

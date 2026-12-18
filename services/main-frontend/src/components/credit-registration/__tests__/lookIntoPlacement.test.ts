@@ -11,8 +11,10 @@ const row = (
   overrides: Partial<PlacementRow> = {},
 ): PlacementRow => ({
   reasons,
+  state: "failed_permanent",
   pressed_at: null,
   has_linked_number_and_enrolment: false,
+  subject_withdrawal: null,
   ...overrides,
 })
 
@@ -22,6 +24,24 @@ describe("lookIntoPlacement", () => {
     expect(lookIntoPlacement(row(["student_number_stuck"], { pressed_at: PRESSED_AT }))).toBe(
       "lead",
     )
+  })
+
+  test("a row whose completion is withdrawn leads with it", () => {
+    expect(
+      lookIntoPlacement(
+        row(["retry_window_expired"], {
+          subject_withdrawal: { reason: "registered_equivalent" },
+        }),
+      ),
+    ).toBe("lead")
+    expect(
+      lookIntoPlacement(
+        row(["partly_registered_overdue"], {
+          state: "partially_registered",
+          subject_withdrawal: { reason: "registered_equivalent" },
+        }),
+      ),
+    ).toBeNull()
   })
 
   test("a pressed row with no usable enrollment or no linked number has it in More", () => {

@@ -33,8 +33,8 @@ struct PendingMove {
     /// Unsent, of a taken-over completion whose `takeover_starts_at` is ahead again, as when
     /// mooc.fi's `taken_over_at` moved later after the row was made. Held where it stands until then.
     waits_for_takeover: bool,
-    /// Withdrawn because an earlier completion with the same grade and tier is registered, which
-    /// the cancel names for admins.
+    /// Withdrawn because an earlier completion with the same grade is registered under the same
+    /// course code, which the cancel names for admins.
     has_registered_equivalent: bool,
     /// In `likely_ignoring_linking_emails`, the judged person's student number is linked to another
     /// account: the old-account case, which the ordinary `pending` flow handles.
@@ -279,8 +279,8 @@ fn precondition_move(pending: &PendingMove, target: CreditRegistrationState) -> 
         ),
         State::Cancelled if pending.has_registered_equivalent => UnaskedMove::new(
             to,
-            "An earlier completion with the same grade and tier is already registered, and nothing \
-             had been submitted.",
+            "An earlier completion with the same grade is already registered under the same course \
+             code, and nothing had been submitted.",
         ),
         State::Cancelled => UnaskedMove::new(
             to,

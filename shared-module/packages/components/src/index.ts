@@ -99,7 +99,11 @@ export type { PercentageCalculatorDialogProps } from "./components/PercentageCal
 export { Reveal } from "./components/Reveal"
 export type { RevealProps } from "./components/Reveal"
 export { Disclosure } from "./components/Disclosure"
-export type { DisclosureProps, DisclosureVariant } from "./components/Disclosure"
+export type {
+  DisclosureChevronAlign,
+  DisclosureProps,
+  DisclosureVariant,
+} from "./components/Disclosure"
 export { EmptyState } from "./components/EmptyState"
 export type { EmptyStateLayout, EmptyStateProps } from "./components/EmptyState"
 export { FilterChip, FilterChipGroup } from "./components/FilterChipGroup"

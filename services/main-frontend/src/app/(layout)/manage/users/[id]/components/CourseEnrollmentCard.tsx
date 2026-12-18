@@ -45,6 +45,7 @@ export interface CourseEnrollmentCardProps {
 
 const LAYOUT_ROW = "row" as const
 const SIZE_COMPACT = "compact" as const
+const CHEVRON_FIRST_LINE = "first-line" as const
 
 const headerCss = css`
   display: flex;
@@ -244,7 +245,12 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
 
   return (
     <div data-testid="course-status-card">
-      <Disclosure title={title} expanded={expanded} onExpandedChange={onExpandedChange}>
+      <Disclosure
+        title={title}
+        chevronAlign={CHEVRON_FIRST_LINE}
+        expanded={expanded}
+        onExpandedChange={onExpandedChange}
+      >
         <div className={subsectionCss}>
           <DescriptionList
             layout={LAYOUT_ROW}

@@ -387,7 +387,8 @@ pub struct AdminMoocfiRegistrationReport {
 #[serde(rename_all = "snake_case")]
 pub enum AdminCreditRegistrationStateMove {
     /// Resubmit: the escape hatch out of `submission_uncertain`, and how a `misregistered` row is
-    /// tried again.
+    /// tried again. Cancels instead a row whose completion is withdrawn, unless it is
+    /// `submission_uncertain`.
     ReadyToSubmit,
     Cancelled,
 }
@@ -1771,6 +1772,9 @@ async fn apply_transition(
                 ..unchanged(AdminTransitionOutcome::Applied)
             }
         }
+        AdminCreditRegistrationAction::StateMove {
+            to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
+        } => resubmit_by_hand(tx, row, actor_user_id, reason).await?,
         AdminCreditRegistrationAction::StateMove { to_state } => {
             move_by_hand(tx, row, to_state.to_state(), actor_user_id, reason).await?
         }
@@ -1867,6 +1871,55 @@ async fn leave_likely_ignoring_if_needed(
         needs_admin_attention,
         needs_due_now: false,
     })
+}
+
+/// A hand resubmit, except that a row whose completion is withdrawn is cancelled with the
+/// withdrawal on its timeline: the preconditions would cancel it anyway, and until then
+/// resolve-enrolments could claim it and expire it with a misleading error.
+///
+/// A `submission_uncertain` row is resubmitted as asked, as the preconditions leave it alone too; a
+/// cancelled one stays cancelled.
+async fn resubmit_by_hand(
+    tx: &mut PgConnection,
+    row: &credit_registrations::CreditRegistration,
+    actor_user_id: Uuid,
+    reason: Option<&str>,
+) -> Result<AppliedHandAction, ControllerError> {
+    let withdrawal = if row.state == CreditRegistrationState::SubmissionUncertain {
+        None
+    } else {
+        subject_withdrawal::get_for_registration(tx, row.id).await?
+    };
+    let Some(withdrawal) = withdrawal else {
+        return move_by_hand(
+            tx,
+            row,
+            CreditRegistrationState::ReadyToSubmit,
+            actor_user_id,
+            reason,
+        )
+        .await;
+    };
+    if row.state == CreditRegistrationState::Cancelled {
+        return Ok(AppliedHandAction {
+            outcome: AdminTransitionOutcome::NoChange,
+            state: row.state,
+            needs_admin_attention: row.needs_admin_attention,
+            needs_due_now: false,
+        });
+    }
+    let message = format!(
+        "Cancelled instead of sent again, as it can never be sent: {}",
+        withdrawal.message()
+    );
+    move_by_hand(
+        tx,
+        row,
+        CreditRegistrationState::Cancelled,
+        actor_user_id,
+        Some(&message),
+    )
+    .await
 }
 
 /// A hand state move, with the reason on the row's timeline.

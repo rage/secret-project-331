@@ -28,7 +28,9 @@ pub enum SubjectWithdrawalReason {
     /// Dated before the delegation and registered on mooc.fi under our organization without a
     /// submission of ours: a registrar sharing the organization did it.
     RegisteredUnderOurOrganization,
+    /// The mooc.fi course was deleted.
     TargetDeleted,
+    /// The course code was deleted from the mooc.fi course.
     CodeDeleted,
     /// The completion's tier is below the code's minimum tier.
     TierBelowMinimum,
@@ -42,6 +44,36 @@ pub struct SubjectWithdrawal {
     /// On `registered_equivalent`: our live registration of the equivalent completion, a registered
     /// one first, if we have one.
     pub registered_equivalent_credit_registration_id: Option<Uuid>,
+}
+
+impl SubjectWithdrawal {
+    /// The reason as a sentence for the row's timeline.
+    pub fn message(&self) -> &'static str {
+        use SubjectWithdrawalReason as Reason;
+        match self.reason {
+            Some(Reason::CompletionDeleted) => "The completion was deleted.",
+            Some(Reason::MissingUpstream) => "mooc.fi no longer has this completion.",
+            Some(Reason::RegisteredUpstream) => {
+                "Another organization has already registered this completion on mooc.fi."
+            }
+            Some(Reason::RegisteredEquivalent) => {
+                "An earlier completion with the same grade and tier is already registered."
+            }
+            Some(Reason::NotTakenOver) => {
+                "The completion is from before the cutoff, so it is registered on mooc.fi, not here."
+            }
+            Some(Reason::RegisteredUnderOurOrganization) => {
+                "This completion is already registered on mooc.fi under our organization, but it \
+                 was not sent from here."
+            }
+            Some(Reason::TargetDeleted) => "The mooc.fi course was deleted.",
+            Some(Reason::CodeDeleted) => "The course code was deleted from the mooc.fi course.",
+            Some(Reason::TierBelowMinimum) => {
+                "The completion's tier is below the minimum tier of the course code."
+            }
+            None => "The completion can no longer be registered here.",
+        }
+    }
 }
 
 /// The withdrawal of the row's completion; `None` when the completion is not withdrawn.

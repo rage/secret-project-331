@@ -97,7 +97,7 @@ export const useUserCreditRegistrations = (
   return useMemo(() => ({ byCourseId, visibleCourseIds }), [byCourseId, visibleCourseIds])
 }
 
-/** One course's registrations keyed by module, or null when there is nothing to show for it. */
+/** One course's registrations keyed by module, or null when the viewer may not read them. */
 export const registrationsByModuleId = (
   registrations: UserCreditRegistrations,
   courseId: string,
@@ -106,8 +106,13 @@ export const registrationsByModuleId = (
     return null
   }
   const rows = registrations.byCourseId.get(courseId) ?? []
-  return rows.length > 0 ? new Map(rows.map((row) => [row.course_module_id, row])) : null
+  return new Map(rows.map((row) => [row.course_module_id, row]))
 }
+
+/** When the registration reached the status it shows. */
+export const registrationStatusDate = (
+  registration: Pick<CourseCreditRegistration, "registered_at" | "state_entered_at">,
+): string => registration.registered_at ?? registration.state_entered_at
 
 /** How a set of registrations stands, in the terms a collapsed row and the stat tiles count in. */
 export interface CreditRegistrationTally {

@@ -76,14 +76,17 @@ const triggerPlainCss = css`
  */
 const titleRowCss = css`
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-3);
   flex: 1 1 auto;
   min-width: 0;
 `
 
+// One line tall, so the chevron stays beside the first line of a title that wraps or has a second.
 const chevronCss = css`
   display: inline-flex;
+  align-items: center;
+  height: 1lh;
   flex: none;
   transition: transform 0.2s ease;
   color: var(--color-gray-600);

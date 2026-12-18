@@ -561,6 +561,9 @@ pub enum AdminTransitionOutcome {
     /// The row was left where it was; `refusal` says why.
     Refused,
     NoChange,
+    /// Asked to resubmit, the row was cancelled instead, or left cancelled: its completion is
+    /// withdrawn, so it can never be sent.
+    CancelledWithdrawn,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -607,6 +610,9 @@ pub struct AdminBulkTransitionResult {
     /// On a dry run, how many the real run would apply.
     pub applied_count: i64,
     pub applied_credit_registration_ids: Vec<Uuid>,
+    /// Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so
+    /// they can never be sent. Not in `applied_count`.
+    pub cancelled_withdrawn_credit_registration_ids: Vec<Uuid>,
     /// Most skipped first.
     pub skipped: Vec<AdminBulkTransitionSkipCount>,
     /// Distinct selected ids naming no live row.
@@ -1535,7 +1541,14 @@ pub async fn admin_bulk_transition_credit_registrations(
     } else {
         ResubmissionStrictness::AnyExceptSubmissionUncertain
     };
+    let withdrawals = match payload.action {
+        AdminCreditRegistrationAction::StateMove {
+            to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
+        } => subject_withdrawal::get_by_registration_ids(&mut tx, &ids).await?,
+        _ => HashMap::new(),
+    };
     let mut applied_ids = Vec::new();
+    let mut cancelled_withdrawn_ids = Vec::new();
     let mut applied_rows = Vec::new();
     let mut due_now_ids = Vec::new();
     let mut skipped: HashMap<ResubmissionRefusal, Vec<Uuid>> = HashMap::new();
@@ -1543,7 +1556,13 @@ pub async fn admin_bulk_transition_credit_registrations(
         let row = hand_row.registration;
         match payload.action.refusal(hand_row, strictness) {
             Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
-            None if payload.dry_run => applied_ids.push(row.id),
+            None if payload.dry_run => {
+                if withdrawals.contains_key(&row.id) && cancels_withdrawn_on_resubmit(row.state) {
+                    cancelled_withdrawn_ids.push(row.id);
+                } else {
+                    applied_ids.push(row.id);
+                }
+            }
             None => {
                 let applied = apply_transition(
                     &mut tx,
@@ -1557,7 +1576,11 @@ pub async fn admin_bulk_transition_credit_registrations(
                 if applied.needs_due_now {
                     due_now_ids.push(row.id);
                 }
-                applied_ids.push(row.id);
+                if applied.outcome == AdminTransitionOutcome::CancelledWithdrawn {
+                    cancelled_withdrawn_ids.push(row.id);
+                } else {
+                    applied_ids.push(row.id);
+                }
                 applied_rows.push((row.id, row.state, applied));
             }
         }
@@ -1574,6 +1597,7 @@ pub async fn admin_bulk_transition_credit_registrations(
     let result = AdminBulkTransitionResult {
         applied_count: applied_ids.len() as i64,
         applied_credit_registration_ids: applied_ids,
+        cancelled_withdrawn_credit_registration_ids: cancelled_withdrawn_ids,
         skipped,
         not_found_count: ids.len() as i64 - rows.len() as i64,
         max_rows_per_call: MAX_ROWS_PER_BULK_TRANSITION,
@@ -1595,6 +1619,7 @@ pub async fn admin_bulk_transition_credit_registrations(
     let batch = serde_json::json!({
         "id": Uuid::new_v4(),
         "applied_count": result.applied_count,
+        "cancelled_withdrawn_count": result.cancelled_withdrawn_credit_registration_ids.len(),
         "skipped_count": result.skipped.iter().map(|skip| skip.count).sum::<i64>(),
     });
     let audit_rows: Vec<RegistrationAuditRow> = applied_rows
@@ -1885,10 +1910,10 @@ async fn resubmit_by_hand(
     actor_user_id: Uuid,
     reason: Option<&str>,
 ) -> Result<AppliedHandAction, ControllerError> {
-    let withdrawal = if row.state == CreditRegistrationState::SubmissionUncertain {
-        None
-    } else {
+    let withdrawal = if cancels_withdrawn_on_resubmit(row.state) {
         subject_withdrawal::get_for_registration(tx, row.id).await?
+    } else {
+        None
     };
     let Some(withdrawal) = withdrawal else {
         return move_by_hand(
@@ -1902,7 +1927,7 @@ async fn resubmit_by_hand(
     };
     if row.state == CreditRegistrationState::Cancelled {
         return Ok(AppliedHandAction {
-            outcome: AdminTransitionOutcome::NoChange,
+            outcome: AdminTransitionOutcome::CancelledWithdrawn,
             state: row.state,
             needs_admin_attention: row.needs_admin_attention,
             needs_due_now: false,
@@ -1912,14 +1937,22 @@ async fn resubmit_by_hand(
         "Cancelled instead of sent again, as it can never be sent: {}",
         withdrawal.message()
     );
-    move_by_hand(
-        tx,
-        row,
-        CreditRegistrationState::Cancelled,
-        actor_user_id,
-        Some(&message),
-    )
-    .await
+    Ok(AppliedHandAction {
+        outcome: AdminTransitionOutcome::CancelledWithdrawn,
+        ..move_by_hand(
+            tx,
+            row,
+            CreditRegistrationState::Cancelled,
+            actor_user_id,
+            Some(&message),
+        )
+        .await?
+    })
+}
+
+/// Whether a hand resubmit cancels a row in `state` instead when its completion is withdrawn.
+fn cancels_withdrawn_on_resubmit(state: CreditRegistrationState) -> bool {
+    state != CreditRegistrationState::SubmissionUncertain
 }
 
 /// A hand state move, with the reason on the row's timeline.

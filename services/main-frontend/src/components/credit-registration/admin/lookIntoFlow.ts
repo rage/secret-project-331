@@ -261,11 +261,9 @@ export const nextBlocker = (answers: LookIntoAnswers, step: Step): NextBlocker |
       if (account.check === null) {
         return "checking_account"
       }
-      const needsJudgment =
-        account.check.confidence === "staff_judgment" &&
-        !account.check.other_account_has_completion &&
-        !account.check.other_account_has_registered_credit
-      return needsJudgment && !answers.isJudgedSamePerson ? "check_the_box" : null
+      return needsSamePersonJudgment(account.check) && !answers.isJudgedSamePerson
+        ? "check_the_box"
+        : null
     }
     default:
       return null
@@ -299,6 +297,14 @@ export const isBlockedByOtherCompletion = (answers: LookIntoAnswers): boolean =>
   const account = settledAccount(answers)
   return account?.kind === "account" && account.check?.other_account_has_completion === true
 }
+
+/**
+ * Whether the admin must judge the accounts to be one person before going on. Not when the other
+ * account's own completion only leads to a note, but always before cancelling on its credits.
+ */
+export const needsSamePersonJudgment = (check: AdminSamePersonCheck): boolean =>
+  check.confidence === "staff_judgment" &&
+  (check.other_account_has_registered_credit || !check.other_account_has_completion)
 
 /**
  * The other account already holds the course's credits, so this registration can never be sent

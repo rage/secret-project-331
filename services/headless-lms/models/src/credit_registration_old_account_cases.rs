@@ -188,8 +188,10 @@ SELECT EXISTS (
 }
 
 /// Whether `user_id` already holds the credits of `course_code` or of the credit unit
-/// `credit_unit_id`: a registration of ours that succeeded, or a mooc.fi completion registered on
-/// mooc.fi. Another registration of the same credits can then never be sent.
+/// `credit_unit_id` through a registration of ours that succeeded. Another registration of the same
+/// credits by the same person can then never be sent, as import refuses a second holder of the code.
+///
+/// A completion registered on mooc.fi does not count: a better grade could still be registered.
 pub async fn has_registered_credit_of_course(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -208,21 +210,6 @@ SELECT EXISTS (
       AND (
         cr.credit_unit_id = $2
         OR UPPER(TRIM(cr.uh_course_code)) = UPPER(TRIM($3))
-      )
-  )
-  OR EXISTS (
-    SELECT 1
-    FROM external_completions ec
-      JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id
-    WHERE ec.user_id = $1
-      AND ec.deleted_at IS NULL
-      AND (
-        ec.registered_upstream_at IS NOT NULL
-        OR ec.reported_at IS NOT NULL
-      )
-      AND (
-        code.id = $2
-        OR UPPER(TRIM(code.uh_course_code)) = UPPER(TRIM($3))
       )
   ) AS "exists!"
         "#,

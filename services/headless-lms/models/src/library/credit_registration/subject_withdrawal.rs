@@ -21,7 +21,7 @@ pub enum SubjectWithdrawalReason {
     MissingUpstream,
     /// Another organization registered it on mooc.fi.
     RegisteredUpstream,
-    /// An earlier completion with the same grade and tier is already registered.
+    /// An earlier completion with the same grade is already registered under the same course code.
     RegisteredEquivalent,
     /// Dated before the target was delegated to us, and not taken over.
     NotTakenOver,
@@ -41,8 +41,8 @@ pub enum SubjectWithdrawalReason {
 pub struct SubjectWithdrawal {
     /// `None` only if the view gained a case this module does not name yet.
     pub reason: Option<SubjectWithdrawalReason>,
-    /// On `registered_equivalent`: our live registration of the equivalent completion, a registered
-    /// one first, if we have one.
+    /// On `registered_equivalent`: our registration of the equivalent completion under the same
+    /// course code that succeeded, if we have one.
     pub registered_equivalent_credit_registration_id: Option<Uuid>,
 }
 
@@ -57,7 +57,7 @@ impl SubjectWithdrawal {
                 "Another organization has already registered this completion on mooc.fi."
             }
             Some(Reason::RegisteredEquivalent) => {
-                "An earlier completion with the same grade and tier is already registered."
+                "An earlier completion with the same grade is already registered under this course code."
             }
             Some(Reason::NotTakenOver) => {
                 "The completion is from before the cutoff, so it is registered on mooc.fi, not here."
@@ -128,10 +128,11 @@ SELECT cr.id,
       JOIN credit_registrations equivalent_cr ON equivalent_cr.subject_id = equivalent.id
     WHERE equivalent.moocfi_completion_id = s.registered_equivalent_moocfi_completion_id
       AND equivalent.user_id = cr.user_id
+      AND UPPER(TRIM(equivalent_cr.uh_course_code)) = UPPER(TRIM(cr.uh_course_code))
       AND equivalent_cr.deleted_at IS NULL
       AND equivalent_cr.superseded_by_id IS NULL
-    ORDER BY equivalent_cr.state = ANY($2::credit_registration_state []) DESC,
-      equivalent_cr.created_at DESC
+      AND equivalent_cr.state = ANY($2::credit_registration_state [])
+    ORDER BY equivalent_cr.created_at DESC
     LIMIT 1
   ) AS registered_equivalent_credit_registration_id
 FROM credit_registrations cr

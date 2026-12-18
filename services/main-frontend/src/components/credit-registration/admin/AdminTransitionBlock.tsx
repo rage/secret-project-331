@@ -21,6 +21,7 @@ import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
   APPLIED,
+  CANCELLED_WITHDRAWN,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   BUTTON_TERTIARY,
@@ -232,8 +233,13 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
       }
       onSuccess={(result) => {
         onResult({
-          isApplied: result.outcome === APPLIED,
-          message: result.outcome === REFUSED ? refusalSentence(t, result.refusal) : appliedMessage,
+          isApplied: result.outcome === APPLIED || result.outcome === CANCELLED_WITHDRAWN,
+          message:
+            result.outcome === REFUSED
+              ? refusalSentence(t, result.refusal)
+              : result.outcome === CANCELLED_WITHDRAWN
+                ? t("credit-registration-admin-cancelled-withdrawn")
+                : appliedMessage,
         })
         void invalidate()
       }}

@@ -774,7 +774,12 @@ export const zAdminTransitionCreditRegistrationPayload = z.object({
   reason: z.string().optional(),
 })
 
-export const zAdminTransitionOutcome = z.enum(["applied", "refused", "no_change"])
+export const zAdminTransitionOutcome = z.enum([
+  "applied",
+  "refused",
+  "no_change",
+  "cancelled_withdrawn",
+])
 
 export const zAdminUnlinkStudentNumberPayload = z.object({
   reason: z.string(),
@@ -7183,6 +7188,7 @@ export const zAdminBulkTransitionResult = z.object({
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
   applied_credit_registration_ids: z.array(z.uuid()),
+  cancelled_withdrawn_credit_registration_ids: z.array(z.uuid()),
   is_dry_run: z.boolean(),
   max_rows_per_call: z.coerce
     .bigint()

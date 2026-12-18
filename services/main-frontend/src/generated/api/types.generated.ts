@@ -471,6 +471,11 @@ export type AdminBulkTransitionResult = {
    */
   applied_count: number
   applied_credit_registration_ids: Array<string>
+  /**
+   * Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so
+   * they can never be sent. Not in `applied_count`.
+   */
+  cancelled_withdrawn_credit_registration_ids: Array<string>
   is_dry_run: boolean
   max_rows_per_call: number
   /**
@@ -1793,7 +1798,7 @@ export type AdminTransitionCreditRegistrationResult = {
   state: CreditRegistrationState
 }
 
-export type AdminTransitionOutcome = "applied" | "refused" | "no_change"
+export type AdminTransitionOutcome = "applied" | "refused" | "no_change" | "cancelled_withdrawn"
 
 export type AdminUnlinkStudentNumberPayload = {
   reason: string
@@ -10438,8 +10443,8 @@ export type StudyRegistryStudentNumberConflict = {
 export type SubjectWithdrawal = {
   reason?: SubjectWithdrawalReason | null
   /**
-   * On `registered_equivalent`: our live registration of the equivalent completion, a registered
-   * one first, if we have one.
+   * On `registered_equivalent`: our registration of the equivalent completion under the same
+   * course code that succeeded, if we have one.
    */
   registered_equivalent_credit_registration_id?: string | null
 }

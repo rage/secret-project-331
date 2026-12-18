@@ -41,6 +41,7 @@ describe("the bulk preview", () => {
         rowsById={rowsById}
         totals={{
           appliedIds: ["a", "b"],
+          cancelledWithdrawnIds: [],
           skipped: [{ refusal: "submission_uncertain", count: 1, credit_registration_ids: ["c"] }],
           notFoundCount: 0,
         }}
@@ -61,7 +62,7 @@ describe("the bulk preview", () => {
         isPreview
         choice={READY_TO_SUBMIT}
         rowsById={rowsById}
-        totals={{ appliedIds: ["a"], skipped: [], notFoundCount: 2 }}
+        totals={{ appliedIds: ["a"], cancelledWithdrawnIds: [], skipped: [], notFoundCount: 2 }}
       />,
     )
     expect(screen.getByText("2 selected registrations no longer exist.")).toBeInTheDocument()
@@ -71,6 +72,7 @@ describe("the bulk preview", () => {
 const okResult = (batch: string[]): AdminBulkTransitionResult => ({
   applied_count: batch.length,
   applied_credit_registration_ids: batch,
+  cancelled_withdrawn_credit_registration_ids: [],
   skipped: [],
   not_found_count: 0,
   max_rows_per_call: 500,

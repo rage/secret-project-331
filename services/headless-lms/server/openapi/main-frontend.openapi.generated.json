@@ -19266,6 +19266,7 @@
         "required": [
           "applied_count",
           "applied_credit_registration_ids",
+          "cancelled_withdrawn_credit_registration_ids",
           "skipped",
           "not_found_count",
           "max_rows_per_call",
@@ -19283,6 +19284,14 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          "cancelled_withdrawn_credit_registration_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so\nthey can never be sent. Not in `applied_count`."
           },
           "is_dry_run": {
             "type": "boolean"
@@ -22117,7 +22126,7 @@
       },
       "AdminTransitionOutcome": {
         "type": "string",
-        "enum": ["applied", "refused", "no_change"]
+        "enum": ["applied", "refused", "no_change", "cancelled_withdrawn"]
       },
       "AdminUnlinkStudentNumberPayload": {
         "type": "object",
@@ -42717,7 +42726,7 @@
           "registered_equivalent_credit_registration_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "On `registered_equivalent`: our live registration of the equivalent completion, a registered\none first, if we have one."
+            "description": "On `registered_equivalent`: our registration of the equivalent completion under the same\ncourse code that succeeded, if we have one."
           }
         }
       },

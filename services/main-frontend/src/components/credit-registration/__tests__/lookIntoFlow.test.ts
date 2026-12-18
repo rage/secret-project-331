@@ -248,7 +248,7 @@ describe("why Next is disabled", () => {
     expect(summaryKind(blocked)).toBe("note")
   })
 
-  test("credits already registered on the other account end in cancelling", () => {
+  test("credits already registered on the other account end in cancelling, once judged", () => {
     const registered = answers({
       person: candidatePick(linkedElsewhere),
       account: {
@@ -261,8 +261,10 @@ describe("why Next is disabled", () => {
         }),
       },
     })
-    expect(nextBlocker(registered, STEP.checkAccount)).toBeNull()
-    expect(summaryKind(registered)).toBe("cancel")
+    expect(nextBlocker(registered, STEP.checkAccount)).toBe("check_the_box")
+    const judged = { ...registered, isJudgedSamePerson: true }
+    expect(nextBlocker(judged, STEP.checkAccount)).toBeNull()
+    expect(summaryKind(judged)).toBe("cancel")
   })
 })
 

@@ -19,7 +19,7 @@ import { noteCss, stackedCellCss } from "../styles"
 import { candidateFullName } from "./linkingCandidate"
 import { LOOK_INTO_COLUMN } from "./lookIntoColumnIds"
 import { confidenceLabel, samePersonReasonSentence } from "./lookIntoCopy"
-import type { LookIntoFormFields } from "./lookIntoFlow"
+import { type LookIntoFormFields, needsSamePersonJudgment } from "./lookIntoFlow"
 import { pickedDetailCss } from "./lookIntoStyles"
 
 const LINK_TEXT = "text" as const
@@ -202,7 +202,7 @@ const SamePersonCheck: React.FC<{
         rowKey={(row) => row.key}
         rowHover={false}
       />
-      {check.confidence === "staff_judgment" && !isBlocked && (
+      {needsSamePersonJudgment(check) && (
         <div>
           <Checkbox
             name={JUDGED_FIELD}

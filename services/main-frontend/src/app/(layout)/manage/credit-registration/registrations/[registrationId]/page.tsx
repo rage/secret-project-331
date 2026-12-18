@@ -909,12 +909,7 @@ const RegistrationDetailPage: React.FC = () => {
     <QueryResult query={detailsQuery} refreshIndicator={QUIET_REFRESH}>
       {(loaded) => {
         const problem = phases.find((phase) => phase.problem)?.problem ?? null
-        const withdrawal = loaded.registration.superseded
-          ? null
-          : withdrawalToCancel({
-              state: loaded.registration.state,
-              subject_withdrawal: loaded.subject_withdrawal ?? null,
-            })
+        const withdrawal = loaded.registration.superseded ? null : withdrawalToCancel(loaded)
         return (
           <AttentionRowResultsProvider>
             <div className={sectionCardsCss}>

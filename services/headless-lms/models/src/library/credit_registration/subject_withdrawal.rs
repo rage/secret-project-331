@@ -11,6 +11,8 @@ use utoipa::ToSchema;
 use crate::credit_registrations::CreditRegistrationState;
 use crate::prelude::*;
 
+use super::preconditions::cancels_on_withdrawal;
+
 /// Why a completion stopped being ours to register.
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -44,35 +46,36 @@ pub struct SubjectWithdrawal {
     /// On `registered_equivalent`: our registration of the equivalent completion under the same
     /// course code that succeeded, if we have one.
     pub registered_equivalent_credit_registration_id: Option<Uuid>,
+    /// The row is in a state the preconditions cancel a withdrawn row from, so an admin cancels it
+    /// too. Not a settled row, nor one whose submission may stand in Sisu.
+    pub is_cancellable: bool,
 }
 
-impl SubjectWithdrawal {
-    /// The reason as a sentence for the row's timeline.
-    pub fn message(&self) -> &'static str {
-        use SubjectWithdrawalReason as Reason;
-        match self.reason {
-            Some(Reason::CompletionDeleted) => "The completion was deleted.",
-            Some(Reason::MissingUpstream) => "mooc.fi no longer has this completion.",
-            Some(Reason::RegisteredUpstream) => {
-                "Another organization has already registered this completion on mooc.fi."
-            }
-            Some(Reason::RegisteredEquivalent) => {
-                "An earlier completion with the same grade is already registered under this course code."
-            }
-            Some(Reason::NotTakenOver) => {
-                "The completion is from before the cutoff, so it is registered on mooc.fi, not here."
-            }
-            Some(Reason::RegisteredUnderOurOrganization) => {
-                "This completion is already registered on mooc.fi under our organization, but it \
-                 was not sent from here."
-            }
-            Some(Reason::TargetDeleted) => "The mooc.fi course was deleted.",
-            Some(Reason::CodeDeleted) => "The course code was deleted from the mooc.fi course.",
-            Some(Reason::TierBelowMinimum) => {
-                "The completion's tier is below the minimum tier of the course code."
-            }
-            None => "The completion can no longer be registered here.",
+/// `reason` as a sentence for a row's timeline.
+pub fn message(reason: Option<SubjectWithdrawalReason>) -> &'static str {
+    use SubjectWithdrawalReason as Reason;
+    match reason {
+        Some(Reason::CompletionDeleted) => "The completion was deleted.",
+        Some(Reason::MissingUpstream) => "mooc.fi no longer has this completion.",
+        Some(Reason::RegisteredUpstream) => {
+            "Another organization has already registered this completion on mooc.fi."
         }
+        Some(Reason::RegisteredEquivalent) => {
+            "An earlier completion with the same grade is already registered under this course code."
+        }
+        Some(Reason::NotTakenOver) => {
+            "The completion is from before the cutoff, so it is registered on mooc.fi, not here."
+        }
+        Some(Reason::RegisteredUnderOurOrganization) => {
+            "This completion is already registered on mooc.fi under our organization, but it \
+             was not sent from here."
+        }
+        Some(Reason::TargetDeleted) => "The mooc.fi course was deleted.",
+        Some(Reason::CodeDeleted) => "The course code was deleted from the mooc.fi course.",
+        Some(Reason::TierBelowMinimum) => {
+            "The completion's tier is below the minimum tier of the course code."
+        }
+        None => "The completion can no longer be registered here.",
     }
 }
 
@@ -94,6 +97,7 @@ pub async fn get_by_registration_ids(
     let rows = sqlx::query!(
         r#"
 SELECT cr.id,
+  cr.state AS "state: CreditRegistrationState",
   COALESCE(cmc.deleted_at, ec.deleted_at) IS NOT NULL AS "completion_deleted!",
   ec.upstream_missing_at IS NOT NULL AS "missing_upstream!",
   ec.registered_upstream_at IS NOT NULL AS "registered_upstream!",
@@ -176,6 +180,7 @@ WHERE cr.id = ANY($1)
                     reason,
                     registered_equivalent_credit_registration_id: row
                         .registered_equivalent_credit_registration_id,
+                    is_cancellable: cancels_on_withdrawal(row.state),
                 },
             )
         })

@@ -21,7 +21,6 @@ import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
   APPLIED,
-  CANCELLED_WITHDRAWN,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   BUTTON_TERTIARY,
@@ -65,6 +64,7 @@ interface Fields {
 }
 
 const REFUSED = "refused" as const
+const CANCELLED_STATE = "cancelled" as const
 const RISK_FIELD = "riskUnderstood" as const
 const INCLUDE_UNCERTAIN_FIELD = "includeUncertain" as const
 
@@ -233,7 +233,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
         })
       }
       onSuccess={(result) => {
-        onResult(transitionResult(t, result, appliedMessage))
+        onResult(transitionResult(t, choice, result, appliedMessage))
         void invalidate()
       }}
       renderFields={(control: Control<Fields>) => (
@@ -258,17 +258,18 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
 /** What the admin is told after a transition `result`; `appliedMessage` when it did as asked. */
 const transitionResult = (
   t: CreditRegistrationTFunction,
+  choice: TransitionChoice,
   result: AdminTransitionCreditRegistrationResult,
   appliedMessage: string,
 ): ActionResult => {
-  switch (result.outcome) {
-    case REFUSED:
-      return { isApplied: false, message: refusalSentence(t, result.refusal) }
-    case CANCELLED_WITHDRAWN:
-      return { isApplied: true, message: t("credit-registration-admin-cancelled-withdrawn") }
-    default:
-      return { isApplied: result.outcome === APPLIED, message: appliedMessage }
+  if (result.outcome === REFUSED) {
+    return { isApplied: false, message: refusalSentence(t, result.refusal) }
   }
+  // The preconditions cancel a resubmitted row whose completion is withdrawn at once.
+  if (choice === READY_TO_SUBMIT && result.state === CANCELLED_STATE) {
+    return { isApplied: true, message: t("credit-registration-admin-cancelled-withdrawn") }
+  }
+  return { isApplied: result.outcome === APPLIED, message: appliedMessage }
 }
 
 const prose = (text: React.ReactNode) => <p className={proseCss}>{text}</p>

@@ -83,6 +83,7 @@ import {
   isTypedChoice,
   NOBODY,
   isBlockedByOtherCompletion,
+  isCancelKind,
   lookIntoOutcome,
   nextBlocker,
   nextStep,
@@ -312,7 +313,8 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
     setValue("isJudgedSamePerson", false)
   }, [enrollment, setValue])
 
-  const candidatesQuery = useLinkingCandidates(registrationId, isOpen)
+  // A withdrawn row skips the enrollment list, which a row without a course code does not have.
+  const candidatesQuery = useLinkingCandidates(registrationId, isOpen && !isSubjectWithdrawn)
   const candidates = candidatesQuery.data?.candidates ?? []
   const typedLookupQuery = useSamePersonCheck(
     registrationId,
@@ -1036,6 +1038,9 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   )
 
   const actionLabel = (): string => {
+    if (isCancelKind(effectiveKind)) {
+      return t("credit-registration-look-into-cancel-registration")
+    }
     switch (effectiveKind) {
       case "send_linking_email":
         return t("button-text-send-linking-email")
@@ -1047,9 +1052,6 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
         return t("credit-registration-look-into-mark-not-enrolled")
       case "wrong_course":
         return t("credit-registration-look-into-mark-wrong-course")
-      case "handled_another_way":
-      case "cancel":
-        return t("credit-registration-look-into-cancel-registration")
       case "note":
       case "note_only":
         return t("credit-registration-look-into-save-note")
@@ -1062,10 +1064,7 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const primary: DialogAction = isOnSummary
     ? {
         label: actionLabel(),
-        variant:
-          effectiveKind === "handled_another_way" || effectiveKind === "cancel"
-            ? BUTTON_DANGER
-            : BUTTON_PRIMARY,
+        variant: isCancelKind(effectiveKind) ? BUTTON_DANGER : BUTTON_PRIMARY,
         isLoading: mutation.isPending,
         disabledReason: blocker ? blockerLabel(t, blocker) : undefined,
         disabledReasonDisplay: REASON_BESIDE,

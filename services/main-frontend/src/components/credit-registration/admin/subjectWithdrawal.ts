@@ -1,8 +1,4 @@
-import type {
-  CreditRegistrationState,
-  SubjectWithdrawal,
-  SubjectWithdrawalReason,
-} from "@/generated/api/types.generated"
+import type { SubjectWithdrawal, SubjectWithdrawalReason } from "@/generated/api/types.generated"
 
 import type { CreditRegistrationTFunction } from "../constants"
 
@@ -30,21 +26,8 @@ export const withdrawalReasonSentence = (
       : "credit-registration-withdrawal-reason-unknown",
   )
 
-/** Settled, or sent with the outcome still to come: not a row to cancel. */
-const STATES_NOT_TO_CANCEL: readonly CreditRegistrationState[] = [
-  "registered",
-  "duplicate",
-  "not_improved",
-  "cancelled",
-  "submitting",
-  "submission_uncertain",
-  "awaiting_verification",
-  "partially_registered",
-]
-
-/** The row's withdrawal when it is one to cancel, else `null`. */
+/** The row's withdrawal when the row is one to cancel, else `null`. */
 export const withdrawalToCancel = (row: {
-  state: CreditRegistrationState
   subject_withdrawal?: SubjectWithdrawal | null
 }): SubjectWithdrawal | null =>
-  STATES_NOT_TO_CANCEL.includes(row.state) ? null : (row.subject_withdrawal ?? null)
+  row.subject_withdrawal?.is_cancellable ? row.subject_withdrawal : null

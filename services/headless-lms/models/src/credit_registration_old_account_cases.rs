@@ -6,7 +6,8 @@
 
 use utoipa::ToSchema;
 
-use crate::credit_registrations::CreditRegistrationState;
+use crate::credit_registrations::{CreditRegistrationState, RecordedCredit};
+use crate::library::credit_registration::grade_mapping::{GradeSource, improves_on_all};
 use crate::prelude::*;
 
 /// How sure it is that two accounts belong to one person, which decides what the instruction
@@ -187,38 +188,62 @@ SELECT EXISTS (
     Ok(res)
 }
 
-/// Whether `user_id` already holds the credits of `course_code` or of the credit unit
-/// `credit_unit_id` through a registration of ours that succeeded. Another registration of the same
-/// credits by the same person can then never be sent, as import refuses a second holder of the code.
+/// Whether `other_user_id` holds the credits of `course_code`, through a registration of ours that
+/// succeeded, with a grade the completion behind `credit_registration_id` would not improve on. That
+/// registration can then never be sent: Sisu keeps one attainment per person and course code, and
+/// a grade no better is settled without sending.
 ///
 /// A completion registered on mooc.fi does not count: a better grade could still be registered.
-pub async fn has_registered_credit_of_course(
+pub async fn other_account_holds_credit_as_good(
     conn: &mut PgConnection,
-    user_id: Uuid,
-    credit_unit_id: Uuid,
+    credit_registration_id: Uuid,
+    other_user_id: Uuid,
     course_code: &str,
 ) -> ModelResult<bool> {
-    let res = sqlx::query_scalar!(
+    let rows = sqlx::query!(
         r#"
-SELECT EXISTS (
-    SELECT 1
-    FROM credit_registrations cr
-    WHERE cr.user_id = $1
-      AND cr.deleted_at IS NULL
-      AND cr.superseded_by_id IS NULL
-      AND cr.state = ANY($4::credit_registration_state [])
-      AND (
-        cr.credit_unit_id = $2
-        OR UPPER(TRIM(cr.uh_course_code)) = UPPER(TRIM($3))
-      )
-  ) AS "exists!"
+SELECT other.grade_scale_id::text AS "grade_scale_id?",
+  other.grade_id::text AS "grade_id?",
+  os.passed IS TRUE AS "held_passed!",
+  os.grade AS "held_grade?",
+  s.passed IS TRUE AS "our_passed!",
+  s.grade AS "our_grade?"
+FROM credit_registrations cr
+  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id
+  JOIN credit_registrations other ON other.user_id = $2
+  AND UPPER(TRIM(other.uh_course_code)) = UPPER(TRIM($3))
+  JOIN credit_registration_subjects os ON os.subject_id = other.subject_id
+WHERE cr.id = $1
+  AND other.deleted_at IS NULL
+  AND other.superseded_by_id IS NULL
+  AND other.state = ANY($4::credit_registration_state [])
         "#,
-        user_id,
-        credit_unit_id,
+        credit_registration_id,
+        other_user_id,
         course_code,
         &CreditRegistrationState::SUCCESS_STATES as &[CreditRegistrationState],
     )
-    .fetch_one(conn)
+    .fetch_all(conn)
     .await?;
-    Ok(res)
+    let Some(first) = rows.first() else {
+        return Ok(false);
+    };
+    let ours = GradeSource {
+        passed: first.our_passed,
+        grade: first.our_grade,
+        enrolment_grade_scale_id: None,
+    };
+    let held: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            RecordedCredit {
+                grade_scale_id: row.grade_scale_id.clone(),
+                grade_id: row.grade_id.clone(),
+                completion_passed: row.held_passed,
+                completion_grade: row.held_grade,
+            }
+            .held_grade()
+        })
+        .collect();
+    Ok(!improves_on_all(&held, ours))
 }

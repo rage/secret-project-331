@@ -69,8 +69,7 @@ const planned = (overrides: Partial<AdminLookIntoResult> = {}): AdminLookIntoRes
 
 const withdrawnItem = {
   ...item,
-  state: "failed_permanent",
-  subject_withdrawal: { reason: "completion_deleted" },
+  subject_withdrawal: { reason: "completion_deleted", is_cancellable: true },
 } as unknown as CreditRegistrationAttentionItem
 
 const renderDialog = (onDone = jest.fn()) => {

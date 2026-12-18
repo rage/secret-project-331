@@ -80,8 +80,17 @@ const SamePersonCheck: React.FC<{
   const other = check.holder?.account ?? null
   const person = check.sisu_person
   const sisuName = person ? candidateFullName(person) : ""
-  const isRegistered = check.other_account_has_registered_credit
-  const isBlocked = check.other_account_has_completion || isRegistered
+  const blockedNotice = check.other_account_holds_credit_as_good
+    ? {
+        title: t("credit-registration-look-into-registered-on-other-account", { code: courseCode }),
+        body: t("credit-registration-look-into-registered-on-other-account-body"),
+      }
+    : check.other_account_has_completion
+      ? {
+          title: t("credit-registration-look-into-blocked-title", { code: courseCode }),
+          body: t("credit-registration-look-into-blocked-body"),
+        }
+      : null
   const completed = t("credit-registration-look-into-completed")
 
   const rows: ComparisonRow[] = [
@@ -127,7 +136,7 @@ const SamePersonCheck: React.FC<{
         <span className={noteCss}>{t("credit-registration-look-into-not-applicable")}</span>
       ),
       thisAccount: completed,
-      otherAccount: isBlocked ? completed : <None />,
+      otherAccount: blockedNotice ? completed : <None />,
     },
   ]
 
@@ -162,19 +171,10 @@ const SamePersonCheck: React.FC<{
 
   return (
     <div className={pickedDetailCss}>
-      {isBlocked && (
-        <Notice
-          tone={TONE.WARNING}
-          title={
-            isRegistered
-              ? t("credit-registration-look-into-registered-on-other-account", { code: courseCode })
-              : t("credit-registration-look-into-blocked-title", { code: courseCode })
-          }
-        >
+      {blockedNotice && (
+        <Notice tone={TONE.WARNING} title={blockedNotice.title}>
           <p>
-            {isRegistered
-              ? t("credit-registration-look-into-registered-on-other-account-body")
-              : t("credit-registration-look-into-blocked-body")}{" "}
+            {blockedNotice.body}{" "}
             {other && (
               <Link href={manageUserRoute(other.user_id)} appearance={LINK_TEXT}>
                 {t("credit-registration-look-into-open-other-account")}

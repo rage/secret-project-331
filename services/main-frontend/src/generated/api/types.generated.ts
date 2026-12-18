@@ -471,11 +471,6 @@ export type AdminBulkTransitionResult = {
    */
   applied_count: number
   applied_credit_registration_ids: Array<string>
-  /**
-   * Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so
-   * they can never be sent. Not in `applied_count`.
-   */
-  cancelled_withdrawn_credit_registration_ids: Array<string>
   is_dry_run: boolean
   max_rows_per_call: number
   /**
@@ -1705,10 +1700,11 @@ export type AdminSamePersonCheck = {
    */
   other_account_has_completion: boolean
   /**
-   * The other account already holds the course's credits, so this registration can never be
-   * sent and only cancelling it is left. The instruction emails are refused too.
+   * The other account holds the course code's credits with a grade this completion would not
+   * improve on, so this registration can never be sent and only cancelling it is left. The
+   * instruction emails are refused too.
    */
-  other_account_has_registered_credit: boolean
+  other_account_holds_credit_as_good: boolean
   reason?: SamePersonReason | null
   sisu_person?: AdminSisuPerson | null
   student_number: string
@@ -1798,7 +1794,7 @@ export type AdminTransitionCreditRegistrationResult = {
   state: CreditRegistrationState
 }
 
-export type AdminTransitionOutcome = "applied" | "refused" | "no_change" | "cancelled_withdrawn"
+export type AdminTransitionOutcome = "applied" | "refused" | "no_change"
 
 export type AdminUnlinkStudentNumberPayload = {
   reason: string
@@ -10441,6 +10437,11 @@ export type StudyRegistryStudentNumberConflict = {
  * A withdrawn completion behind a ledger row.
  */
 export type SubjectWithdrawal = {
+  /**
+   * The row is in a state the preconditions cancel a withdrawn row from, so an admin cancels it
+   * too. Not a settled row, nor one whose submission may stand in Sisu.
+   */
+  is_cancellable: boolean
   reason?: SubjectWithdrawalReason | null
   /**
    * On `registered_equivalent`: our registration of the equivalent completion under the same

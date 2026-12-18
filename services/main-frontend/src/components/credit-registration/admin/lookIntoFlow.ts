@@ -304,16 +304,20 @@ export const isBlockedByOtherCompletion = (answers: LookIntoAnswers): boolean =>
  */
 export const needsSamePersonJudgment = (check: AdminSamePersonCheck): boolean =>
   check.confidence === "staff_judgment" &&
-  (check.other_account_has_registered_credit || !check.other_account_has_completion)
+  (check.other_account_holds_credit_as_good || !check.other_account_has_completion)
 
 /**
- * The other account already holds the course's credits, so this registration can never be sent
- * and the summary offers cancelling it.
+ * The other account holds the course code's credits with a grade this completion would not
+ * improve on, so this registration can never be sent and the summary offers cancelling it.
  */
 export const isRegisteredOnOtherAccount = (answers: LookIntoAnswers): boolean => {
   const account = settledAccount(answers)
-  return account?.kind === "account" && account.check?.other_account_has_registered_credit === true
+  return account?.kind === "account" && account.check?.other_account_holds_credit_as_good === true
 }
+
+/** Whether the ending cancels the registration. */
+export const isCancelKind = (kind: SummaryKind): kind is "handled_another_way" | "cancel" =>
+  kind === "handled_another_way" || kind === "cancel"
 
 /** Which ending the answers lead to. */
 export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {

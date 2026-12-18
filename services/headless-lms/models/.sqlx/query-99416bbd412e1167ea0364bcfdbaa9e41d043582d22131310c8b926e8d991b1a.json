@@ -1,0 +1,104 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT other.grade_scale_id::text AS \"grade_scale_id?\",\n  other.grade_id::text AS \"grade_id?\",\n  os.passed IS TRUE AS \"held_passed!\",\n  os.grade AS \"held_grade?\",\n  s.passed IS TRUE AS \"our_passed!\",\n  s.grade AS \"our_grade?\"\nFROM credit_registrations cr\n  JOIN credit_registration_subjects s ON s.subject_id = cr.subject_id\n  JOIN credit_registrations other ON other.user_id = $2\n  AND UPPER(TRIM(other.uh_course_code)) = UPPER(TRIM($3))\n  JOIN credit_registration_subjects os ON os.subject_id = other.subject_id\nWHERE cr.id = $1\n  AND other.deleted_at IS NULL\n  AND other.superseded_by_id IS NULL\n  AND other.state = ANY($4::credit_registration_state [])\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "grade_scale_id?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "grade_id?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "held_passed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "held_grade?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_subjects",
+            "name": "grade"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "our_passed!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "our_grade?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_subjects",
+            "name": "grade"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        {
+          "Custom": {
+            "name": "credit_registration_state[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "credit_registration_state",
+                  "kind": {
+                    "Enum": [
+                      "pending",
+                      "likely_ignoring_linking_emails",
+                      "ready_to_submit",
+                      "resolving_enrolment",
+                      "checking_enrolment",
+                      "no_usable_enrolment",
+                      "submitting",
+                      "submission_uncertain",
+                      "awaiting_verification",
+                      "partially_registered",
+                      "registered",
+                      "duplicate",
+                      "not_improved",
+                      "misregistered",
+                      "failed_retryable",
+                      "failed_permanent",
+                      "blocked",
+                      "cancelled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "99416bbd412e1167ea0364bcfdbaa9e41d043582d22131310c8b926e8d991b1a"
+}

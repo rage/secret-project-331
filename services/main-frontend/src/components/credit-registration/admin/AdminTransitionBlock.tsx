@@ -28,6 +28,7 @@ import {
   CREDIT_REGISTRATION_NS,
   TONE,
 } from "../constants"
+import type { CreditRegistrationTFunction } from "../constants"
 import { failureActionLabel } from "../registrationFailures"
 import { refusalSentence } from "../resubmissionRefusal"
 import { noteCss, proseCss, subsectionCss } from "../styles"
@@ -232,15 +233,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
         })
       }
       onSuccess={(result) => {
-        onResult({
-          isApplied: result.outcome === APPLIED || result.outcome === CANCELLED_WITHDRAWN,
-          message:
-            result.outcome === REFUSED
-              ? refusalSentence(t, result.refusal)
-              : result.outcome === CANCELLED_WITHDRAWN
-                ? t("credit-registration-admin-cancelled-withdrawn")
-                : appliedMessage,
-        })
+        onResult(transitionResult(t, result, appliedMessage))
         void invalidate()
       }}
       renderFields={(control: Control<Fields>) => (
@@ -260,6 +253,22 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
       )}
     />
   )
+}
+
+/** What the admin is told after a transition `result`; `appliedMessage` when it did as asked. */
+const transitionResult = (
+  t: CreditRegistrationTFunction,
+  result: AdminTransitionCreditRegistrationResult,
+  appliedMessage: string,
+): ActionResult => {
+  switch (result.outcome) {
+    case REFUSED:
+      return { isApplied: false, message: refusalSentence(t, result.refusal) }
+    case CANCELLED_WITHDRAWN:
+      return { isApplied: true, message: t("credit-registration-admin-cancelled-withdrawn") }
+    default:
+      return { isApplied: result.outcome === APPLIED, message: appliedMessage }
+  }
 }
 
 const prose = (text: React.ReactNode) => <p className={proseCss}>{text}</p>

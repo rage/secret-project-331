@@ -1426,7 +1426,17 @@ pub(super) async fn transition_one(
         });
     }
 
-    let applied = apply_transition(&mut tx, row, action, actor_user_id, reason, base_url).await?;
+    let withdrawals = withdrawals_cancelling_resubmit(&mut tx, action, &rows).await?;
+    let applied = apply_transition(
+        &mut tx,
+        row,
+        action,
+        withdrawals.get(&id),
+        actor_user_id,
+        reason,
+        base_url,
+    )
+    .await?;
     if applied.needs_due_now {
         credit_registrations::make_due_now_batch(
             &mut tx,
@@ -1541,12 +1551,7 @@ pub async fn admin_bulk_transition_credit_registrations(
     } else {
         ResubmissionStrictness::AnyExceptSubmissionUncertain
     };
-    let withdrawals = match payload.action {
-        AdminCreditRegistrationAction::StateMove {
-            to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
-        } => subject_withdrawal::get_by_registration_ids(&mut tx, &ids).await?,
-        _ => HashMap::new(),
-    };
+    let withdrawals = withdrawals_cancelling_resubmit(&mut tx, &payload.action, &rows).await?;
     let mut applied_ids = Vec::new();
     let mut cancelled_withdrawn_ids = Vec::new();
     let mut applied_rows = Vec::new();
@@ -1556,32 +1561,29 @@ pub async fn admin_bulk_transition_credit_registrations(
         let row = hand_row.registration;
         match payload.action.refusal(hand_row, strictness) {
             Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
-            None if payload.dry_run => {
-                if withdrawals.contains_key(&row.id) && cancels_withdrawn_on_resubmit(row.state) {
-                    cancelled_withdrawn_ids.push(row.id);
-                } else {
-                    applied_ids.push(row.id);
-                }
-            }
             None => {
-                let applied = apply_transition(
-                    &mut tx,
-                    row,
-                    &payload.action,
-                    user.id,
-                    reason,
-                    &app_conf.base_url,
-                )
-                .await?;
-                if applied.needs_due_now {
-                    due_now_ids.push(row.id);
+                let withdrawal = withdrawals.get(&row.id);
+                if !payload.dry_run {
+                    let applied = apply_transition(
+                        &mut tx,
+                        row,
+                        &payload.action,
+                        withdrawal,
+                        user.id,
+                        reason,
+                        &app_conf.base_url,
+                    )
+                    .await?;
+                    if applied.needs_due_now {
+                        due_now_ids.push(row.id);
+                    }
+                    applied_rows.push((row.id, row.state, applied));
                 }
-                if applied.outcome == AdminTransitionOutcome::CancelledWithdrawn {
+                if withdrawal.is_some() {
                     cancelled_withdrawn_ids.push(row.id);
                 } else {
                     applied_ids.push(row.id);
                 }
-                applied_rows.push((row.id, row.state, applied));
             }
         }
     }
@@ -1762,6 +1764,7 @@ async fn apply_transition(
     tx: &mut PgConnection,
     row: &credit_registrations::CreditRegistration,
     action: &AdminCreditRegistrationAction,
+    withdrawal: Option<&SubjectWithdrawal>,
     actor_user_id: Uuid,
     reason: Option<&str>,
     base_url: &str,
@@ -1799,7 +1802,7 @@ async fn apply_transition(
         }
         AdminCreditRegistrationAction::StateMove {
             to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
-        } => resubmit_by_hand(tx, row, actor_user_id, reason).await?,
+        } => resubmit_by_hand(tx, row, withdrawal, actor_user_id, reason).await?,
         AdminCreditRegistrationAction::StateMove { to_state } => {
             move_by_hand(tx, row, to_state.to_state(), actor_user_id, reason).await?
         }
@@ -1898,23 +1901,39 @@ async fn leave_likely_ignoring_if_needed(
     })
 }
 
-/// A hand resubmit, except that a row whose completion is withdrawn is cancelled with the
-/// withdrawal on its timeline: the preconditions would cancel it anyway, and until then
-/// resolve-enrolments could claim it and expire it with a misleading error.
+/// The rows a hand `action` resubmits that it cancels instead, with their withdrawals: the
+/// preconditions would cancel them anyway, and until then resolve-enrolments could claim them and
+/// expire them with a misleading error.
 ///
-/// A `submission_uncertain` row is resubmitted as asked, as the preconditions leave it alone too; a
-/// cancelled one stays cancelled.
+/// A `submission_uncertain` row is resubmitted as asked, as the preconditions leave it alone too.
+async fn withdrawals_cancelling_resubmit(
+    tx: &mut PgConnection,
+    action: &AdminCreditRegistrationAction,
+    rows: &[credit_registrations::CreditRegistration],
+) -> Result<HashMap<Uuid, SubjectWithdrawal>, ControllerError> {
+    let AdminCreditRegistrationAction::StateMove {
+        to_state: AdminCreditRegistrationStateMove::ReadyToSubmit,
+    } = action
+    else {
+        return Ok(HashMap::new());
+    };
+    let ids: Vec<Uuid> = rows
+        .iter()
+        .filter(|row| row.state != CreditRegistrationState::SubmissionUncertain)
+        .map(|row| row.id)
+        .collect();
+    Ok(subject_withdrawal::get_by_registration_ids(tx, &ids).await?)
+}
+
+/// A hand resubmit, or with `withdrawal` from [`withdrawals_cancelling_resubmit`] a cancel with the
+/// withdrawal on the row's timeline. A cancelled row stays cancelled.
 async fn resubmit_by_hand(
     tx: &mut PgConnection,
     row: &credit_registrations::CreditRegistration,
+    withdrawal: Option<&SubjectWithdrawal>,
     actor_user_id: Uuid,
     reason: Option<&str>,
 ) -> Result<AppliedHandAction, ControllerError> {
-    let withdrawal = if cancels_withdrawn_on_resubmit(row.state) {
-        subject_withdrawal::get_for_registration(tx, row.id).await?
-    } else {
-        None
-    };
     let Some(withdrawal) = withdrawal else {
         return move_by_hand(
             tx,
@@ -1948,11 +1967,6 @@ async fn resubmit_by_hand(
         )
         .await?
     })
-}
-
-/// Whether a hand resubmit cancels a row in `state` instead when its completion is withdrawn.
-fn cancels_withdrawn_on_resubmit(state: CreditRegistrationState) -> bool {
-    state != CreditRegistrationState::SubmissionUncertain
 }
 
 /// A hand state move, with the reason on the row's timeline.

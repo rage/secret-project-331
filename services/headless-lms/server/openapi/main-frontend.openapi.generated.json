@@ -21524,7 +21524,7 @@
           "registered_equivalent_moocfi_completion_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The earlier, registered completion with the same grade and tier that keeps this one from\nbeing registered."
+            "description": "The earlier, registered completion with the same grade that keeps this one from\nbeing registered."
           },
           "registered_upstream_at": {
             "type": ["string", "null"],

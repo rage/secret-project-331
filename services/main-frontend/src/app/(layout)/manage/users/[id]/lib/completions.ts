@@ -61,35 +61,37 @@ export interface RegisteredCredits {
  * A module counts towards `registrable` once a passed completion that is eligible for credits
  * exists on a module that registers credits, held for review or not, and towards `registered` once
  * its live registration says registered, which includes a credit Sisu holds as a partial
- * attainment. A registered module always counts towards both, so the first never exceeds the
- * second. Modules without credits set are left out.
+ * attainment. A registered module counts the credits sent to Sisu, in both totals so the first
+ * never exceeds the second; any other module counts its current credits, and is left out when it
+ * has none set.
  */
 export function registeredCredits(
   modules: ModuleFacts[],
   completions: CompletionFacts[],
   registrationByModuleId: ReadonlyMap<
     string,
-    Pick<CourseCreditRegistration, "student_facing_status">
+    Pick<CourseCreditRegistration, "student_facing_status" | "credits">
   >,
 ): RegisteredCredits {
   let registered = 0
   let registrable = 0
   for (const courseModule of modules) {
-    const credits = courseModule.ects_credits
-    if (credits === null || credits === undefined) {
+    const registration = registrationByModuleId.get(courseModule.id)
+    if (registration?.student_facing_status === "registered") {
+      const sent = registration.credits ?? courseModule.ects_credits ?? 0
+      registered += sent
+      registrable += sent
       continue
     }
-    const isRegistered =
-      registrationByModuleId.get(courseModule.id)?.student_facing_status === "registered"
+    const credits = courseModule.ects_credits
     const canRegister =
+      credits !== null &&
+      credits !== undefined &&
       registersCredits(courseModule) &&
       completions.some(
         (c) => c.course_module_id === courseModule.id && c.passed && c.eligible_for_ects,
       )
-    if (isRegistered) {
-      registered += credits
-    }
-    if (isRegistered || canRegister) {
+    if (canRegister) {
       registrable += credits
     }
   }

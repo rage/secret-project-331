@@ -15,6 +15,7 @@ import {
   Badge,
   DescriptionList,
   Disclosure,
+  ErrorNotice,
   Link,
   METER_KIND,
   MeterInline,
@@ -46,6 +47,7 @@ export interface CourseEnrollmentCardProps {
 const LAYOUT_ROW = "row" as const
 const SIZE_COMPACT = "compact" as const
 const CHEVRON_FIRST_LINE = "first-line" as const
+const DENSITY_COMPACT = "compact" as const
 
 const headerCss = css`
   display: flex;
@@ -166,6 +168,7 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
     () => registrationsByModuleId(registrations, enrollment.course_id),
     [registrations, enrollment.course_id],
   )
+  const registrationError = registrations.errorByCourseId.get(enrollment.course_id)
   const failedCount = registrationByModuleId
     ? tallyRegistrations(registrationByModuleId.values()).failed
     : 0
@@ -271,6 +274,9 @@ const CourseEnrollmentCard: React.FC<CourseEnrollmentCardProps> = ({
               { label: t("label-slug"), value: enrollment.course.slug },
             ]}
           />
+          {registrationError !== undefined && (
+            <ErrorNotice error={registrationError} density={DENSITY_COMPACT} />
+          )}
           <ModuleCompletionsTable
             enrollment={enrollment}
             registrationByModuleId={registrationByModuleId}

@@ -40,7 +40,7 @@ const statuses = (entries: Record<string, StudentFacingCreditRegistrationStatus>
   new Map(
     Object.entries(entries).map(([moduleId, status]) => [
       moduleId,
-      { student_facing_status: status },
+      { student_facing_status: status, credits: null },
     ]),
   )
 
@@ -91,13 +91,23 @@ describe("registeredCredits", () => {
     ).toEqual({ registered: 5, registrable: 5 })
   })
 
-  test("skips modules without credits", () => {
+  test("counts the credits sent to Sisu for a registered module, even after the module changes", () => {
+    const registered = new Map([
+      ["a", { student_facing_status: "registered" as const, credits: 5 }],
+      ["b", { student_facing_status: "registered" as const, credits: 3 }],
+    ])
     expect(
       registeredCredits(
-        [courseModule("a", { ects_credits: null })],
-        [completion("a")],
-        statuses({ a: "registered" }),
+        [courseModule("a", { ects_credits: 10 }), courseModule("b", { ects_credits: null })],
+        [completion("a"), completion("b")],
+        registered,
       ),
+    ).toEqual({ registered: 8, registrable: 8 })
+  })
+
+  test("skips modules without credits that are not registered", () => {
+    expect(
+      registeredCredits([courseModule("a", { ects_credits: null })], [completion("a")], new Map()),
     ).toEqual({ registered: 0, registrable: 0 })
   })
 

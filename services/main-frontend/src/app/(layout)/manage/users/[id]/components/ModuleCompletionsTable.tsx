@@ -55,7 +55,7 @@ export interface ModuleCompletionsTableProps {
   enrollment: CourseEnrollmentInfo
   /**
    * This course's credit registrations keyed by module. Null leaves the registration column out
-   * entirely, because the viewer may not read registrations.
+   * entirely: the viewer may not read registrations, or they have not loaded.
    */
   registrationByModuleId: Map<string, CourseCreditRegistration> | null
 }
@@ -186,6 +186,20 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
   const completedNote = (row: Row): string | null =>
     row.completion.completion_granter_user_id ? t("added-by-a-teacher") : null
 
+  // The review hold is not registration data, so it stays visible without the registration column.
+  const completed = (row: Row): React.ReactNode =>
+    !registrationByModuleId && row.completion.needs_to_be_reviewed ? (
+      <span className={stackCss}>
+        <StackedCell line={completedAt(row)} note={completedNote(row)} />
+        <Badge tone={TONE.WARNING} size={BADGE_COMPACT}>
+          {t("awaiting-review")}
+        </Badge>
+        <span className={noteCss}>{t("badge-hidden-from-student")}</span>
+      </span>
+    ) : (
+      <StackedCell line={completedAt(row)} note={completedNote(row)} />
+    )
+
   const pacing = (row: Row): string =>
     t("pacing-after-enrolling", { duration: formatDuration(row.sinceEnrollmentSeconds, t) })
 
@@ -233,6 +247,11 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
       )
     }
     const reason = missingRegistrationReason(row.completion)
+    // Completions registered through the earlier flow have no row either, so without a reason
+    // nothing can be said about where the credits are.
+    if (reason === null) {
+      return <AbsentValue />
+    }
     return (
       <span className={stackCss}>
         {reason === "awaiting_review" && (
@@ -289,9 +308,7 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
     {
       id: COLUMN_ID.COMPLETED,
       header: t("label-completed"),
-      cell: ({ row }) => (
-        <StackedCell line={completedAt(row.original)} note={completedNote(row.original)} />
-      ),
+      cell: ({ row }) => completed(row.original),
       meta: { nowrap: true },
     },
   ]
@@ -339,8 +356,7 @@ const ModuleCompletionsTable: React.FC<ModuleCompletionsTableProps> = ({
                 { label: t("label-language"), value: language(row) },
                 {
                   label: t("label-completed"),
-                  value: completedAt(row),
-                  secondary: completedNote(row),
+                  value: completed(row),
                 },
                 ...(registrationByModuleId
                   ? [{ label: t("label-registration-in-sisu"), value: registration(row) }]

@@ -15,7 +15,7 @@ import { pollUntil } from "@/utils/waitingUtils"
 
 /**
  * Owns the three look-into courses and their `look-into-*` accounts, which hold no student number
- * and are seeded stuck in Needs attention: they pressed "I have enrolled" two hours ago, and
+ * and are seeded stuck in Needs attention: they pressed "I have enrolled" four days ago, and
  * each code's enrollment list was fetched since. The seeded fetch keeps the workers off those lists
  * for days, so nothing but this file mails or moves these rows.
  *

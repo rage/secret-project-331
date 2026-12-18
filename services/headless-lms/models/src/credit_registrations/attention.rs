@@ -39,6 +39,9 @@ pub const TOO_MANY_SUBMIT_RETRIES: i32 = 5;
 /// seen in production (56 min).
 pub const STUDENT_NUMBER_STUCK_AFTER_PRESS: TimeDelta = TimeDelta::minutes(60);
 
+/// How old a press must be before the student counts as stuck waiting for a student number.
+pub const STUDENT_NUMBER_STUCK_MIN_WAIT: TimeDelta = TimeDelta::days(3);
+
 /// Why a row is picked. A row can carry several.
 #[derive(
     Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Clone, Copy, Hash, Type, ToSchema,
@@ -67,11 +70,12 @@ pub enum AttentionReason {
     VerificationGaveUp,
     /// Suotar has lost the submission [`NOT_REGISTERED_REIMPORT_ADMIN_THRESHOLD`] times.
     RepeatedlyNotRegistered,
-    /// Pressed "I have enrolled", and a fetch of the code's enrolment list that could have claimed
-    /// a linking email started [`STUDENT_NUMBER_STUCK_AFTER_PRESS`] after the press, yet no linking
-    /// email has gone out on the code since, or that fetch found people who enrolled before account
-    /// linking began and were never mailed, whom the student may be among. Measured in fetches so a
-    /// paused pipeline does not count against the student.
+    /// Pressed "I have enrolled" at least [`STUDENT_NUMBER_STUCK_MIN_WAIT`] ago, and a fetch of the
+    /// code's enrolment list that could have claimed a linking email started
+    /// [`STUDENT_NUMBER_STUCK_AFTER_PRESS`] after the press, yet no linking email has gone out on
+    /// the code since, or that fetch found people who enrolled before account linking began and
+    /// were never mailed, whom the student may be among. Measured in fetches so a paused pipeline
+    /// does not count against the student.
     StudentNumberStuck,
     /// A registration of a mooc.fi completion made [`MOOCFI_REPORT_OVERDUE_AFTER`] ago or more has
     /// still not been reported to mooc.fi.
@@ -599,6 +603,7 @@ FROM credit_registrations cr
         AND p.completion_eligible
         AND NOT p.has_verified_student_number
         AND subj.completion_date >= $7::timestamptz
+        AND route.enrolment_confirmed_at <= now() - ($11::bigint * INTERVAL '1 second')
         AND s.last_mailing_fetch_started_at >= route.enrolment_confirmed_at + ($8::bigint * INTERVAL '1 second')
         AND NOT EXISTS (
           SELECT 1
@@ -706,6 +711,7 @@ ORDER BY cr.phase_started_at,
         STUDENT_NUMBER_STUCK_AFTER_PRESS.num_seconds(),
         only_ids as Option<&[Uuid]>,
         MOOCFI_REPORT_OVERDUE_AFTER.num_seconds(),
+        STUDENT_NUMBER_STUCK_MIN_WAIT.num_seconds(),
     )
     .fetch_all(conn)
     .await?;

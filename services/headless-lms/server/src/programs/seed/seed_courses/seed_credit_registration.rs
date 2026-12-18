@@ -812,7 +812,7 @@ const LOOK_INTO_COURSES: [LookIntoCourse; 3] = [
 ];
 
 /// Owned by `look-into.spec.ts`: accounts without a student number that pressed "I have enrolled"
-/// two hours ago, on codes whose enrollment list was fetched since, so each row is stuck in Needs
+/// four days ago, on codes whose enrollment list was fetched since, so each row is stuck in Needs
 /// attention. The fetch stamped now keeps the workers from fetching the lists again, and mailing
 /// the people on them, for days.
 async fn seed_look_into_courses(

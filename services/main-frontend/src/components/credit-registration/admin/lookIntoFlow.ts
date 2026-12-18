@@ -63,6 +63,8 @@ export interface LookIntoAnswers {
   enrollment: EnrollmentAnswer | null
   account: AccountAnswer | null
   isJudgedSamePerson: boolean
+  /** The row's completion is no longer ours to register: cancelling is the only way out. */
+  isSubjectWithdrawn: boolean
   /**
    * The step the admin chose to only add a note on: the summary then offers nothing else, the
    * steps in between count as skipped, and Back returns there. `null` on the usual path.
@@ -99,6 +101,7 @@ export type SummaryKind =
   | "not_enrolled"
   | "wrong_course"
   | "handled_another_way"
+  | "cancel"
   | "note"
   | "note_only"
 
@@ -111,7 +114,7 @@ export interface SummaryFields {
   emailStudent: boolean
   message: string
   wrongCourse: string
-  /** The note, or for `handled_another_way` the audit reason. */
+  /** The note, or for `handled_another_way` and `cancel` the audit reason. */
   reason: string
 }
 
@@ -259,7 +262,9 @@ export const nextBlocker = (answers: LookIntoAnswers, step: Step): NextBlocker |
         return "checking_account"
       }
       const needsJudgment =
-        account.check.confidence === "staff_judgment" && !account.check.other_account_has_completion
+        account.check.confidence === "staff_judgment" &&
+        !account.check.other_account_has_completion &&
+        !account.check.other_account_has_registered_credit
       return needsJudgment && !answers.isJudgedSamePerson ? "check_the_box" : null
     }
     default:
@@ -295,10 +300,22 @@ export const isBlockedByOtherCompletion = (answers: LookIntoAnswers): boolean =>
   return account?.kind === "account" && account.check?.other_account_has_completion === true
 }
 
+/**
+ * The other account already holds the course's credits, so this registration can never be sent
+ * and the summary offers cancelling it.
+ */
+export const isRegisteredOnOtherAccount = (answers: LookIntoAnswers): boolean => {
+  const account = settledAccount(answers)
+  return account?.kind === "account" && account.check?.other_account_has_registered_credit === true
+}
+
 /** Which ending the answers lead to. */
 export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
   if (answers.noteOnlyFrom !== null) {
     return "note_only"
+  }
+  if (answers.isSubjectWithdrawn || isRegisteredOnOtherAccount(answers)) {
+    return "cancel"
   }
   if (settledAccount(answers)?.kind === "account") {
     return isBlockedByOtherCompletion(answers) ? "note" : "old_account_instructions"
@@ -343,6 +360,7 @@ export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionB
     case "note_only":
       return fields.reason.trim() === "" ? "write_note" : null
     case "handled_another_way":
+    case "cancel":
       return fields.reason.trim() === "" ? "write_reason" : null
     case "wrong_course":
       return fields.wrongCourse.trim() === "" ? "write_wrong_course" : null
@@ -392,6 +410,7 @@ export const lookIntoOutcome = (
         wrong_course: fields.wrongCourse.trim(),
       }
     case "handled_another_way":
+    case "cancel":
       return { kind, reason: fields.reason.trim() }
     case "note":
     case "note_only":

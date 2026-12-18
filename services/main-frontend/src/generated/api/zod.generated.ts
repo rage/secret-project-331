@@ -750,6 +750,10 @@ export const zAdminLookIntoOutcome = z.union([
     reason: z.string(),
   }),
   z.object({
+    kind: z.enum(["cancel"]),
+    reason: z.string(),
+  }),
+  z.object({
     kind: z.enum(["note"]),
     note: z.string(),
   }),
@@ -8856,6 +8860,7 @@ export const zAdminSamePersonCheck = z.object({
   confidence: zSamePersonConfidence.nullish(),
   holder: zAdminStudentNumberHolder.nullish(),
   other_account_has_completion: z.boolean(),
+  other_account_has_registered_credit: z.boolean(),
   reason: zSamePersonReason.nullish(),
   sisu_person: zAdminSisuPerson.nullish(),
   student_number: z.string(),
@@ -9101,6 +9106,29 @@ export const zStudyRegistryStudentNumberConflict = z.object({
   reported_student_number: z.string(),
   user_email: z.string().nullish(),
   user_id: z.uuid(),
+})
+
+/**
+ * Why a completion stopped being ours to register.
+ */
+export const zSubjectWithdrawalReason = z.enum([
+  "completion_deleted",
+  "missing_upstream",
+  "registered_upstream",
+  "registered_equivalent",
+  "not_taken_over",
+  "registered_under_our_organization",
+  "target_deleted",
+  "code_deleted",
+  "tier_below_minimum",
+])
+
+/**
+ * A withdrawn completion behind a ledger row.
+ */
+export const zSubjectWithdrawal = z.object({
+  reason: zSubjectWithdrawalReason.nullish(),
+  registered_equivalent_credit_registration_id: z.uuid().nullish(),
 })
 
 /**
@@ -11205,6 +11233,7 @@ export const zCreditRegistrationAttentionItem = z.object({
   state: zCreditRegistrationState,
   state_changed_at: z.iso.datetime(),
   student_number: z.string().nullish(),
+  subject_withdrawal: zSubjectWithdrawal.nullish(),
   submitted_at: z.iso.datetime().nullish(),
   timeline_step: zTimelineStep,
   uh_course_code: z.string().nullish(),
@@ -11228,6 +11257,7 @@ export const zAdminCreditRegistrationDetails = z.object({
   notification_emails: z.array(zAdminNotificationEmail),
   registration: zAdminCreditRegistrationRow,
   sisu_setup: zRegistrationSisuSetup.nullish(),
+  subject_withdrawal: zSubjectWithdrawal.nullish(),
   suotar_api_calls: z.array(zAdminSuotarApiCall),
   verdicts: z.array(zCreditRegistrationVerdict),
 })

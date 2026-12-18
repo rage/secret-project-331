@@ -19663,6 +19663,17 @@
               }
             ]
           },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the completion is no longer ours to register, so the row can never be sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "suotar_api_calls": {
             "type": "array",
             "items": {
@@ -21108,6 +21119,20 @@
           },
           {
             "type": "object",
+            "description": "Cancels a registration that can never be sent, as the plain hand cancel does; sends no\nemail.",
+            "required": ["reason", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["cancel"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
             "required": ["note", "kind"],
             "properties": {
               "kind": {
@@ -21867,7 +21892,8 @@
           "student_number",
           "study_registry_unavailable",
           "this_account",
-          "other_account_has_completion"
+          "other_account_has_completion",
+          "other_account_has_registered_credit"
         ],
         "properties": {
           "confidence": {
@@ -21894,6 +21920,10 @@
           "other_account_has_completion": {
             "type": "boolean",
             "description": "The other account has its own completion of the course: the instruction emails are\nrefused, and the case is for a human."
+          },
+          "other_account_has_registered_credit": {
+            "type": "boolean",
+            "description": "The other account already holds the course's credits, so this registration can never be\nsent and only cancelling it is left. The instruction emails are refused too."
           },
           "reason": {
             "oneOf": [
@@ -28691,6 +28721,17 @@
           },
           "student_number": {
             "type": ["string", "null"]
+          },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the row's completion is no longer ours to register, so the row can never be sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "submitted_at": {
             "type": ["string", "null"],
@@ -42657,6 +42698,43 @@
             "format": "uuid"
           }
         }
+      },
+      "SubjectWithdrawal": {
+        "type": "object",
+        "description": "A withdrawn completion behind a ledger row.",
+        "properties": {
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawalReason",
+                "description": "`None` only if the view gained a case this module does not name yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registered_equivalent_credit_registration_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "On `registered_equivalent`: our live registration of the equivalent completion, a registered\none first, if we have one."
+          }
+        }
+      },
+      "SubjectWithdrawalReason": {
+        "type": "string",
+        "description": "Why a completion stopped being ours to register.",
+        "enum": [
+          "completion_deleted",
+          "missing_upstream",
+          "registered_upstream",
+          "registered_equivalent",
+          "not_taken_over",
+          "registered_under_our_organization",
+          "target_deleted",
+          "code_deleted",
+          "tier_below_minimum"
+        ]
       },
       "SuggestedExerciseCounterpart": {
         "type": "object",

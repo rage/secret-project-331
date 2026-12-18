@@ -24,8 +24,11 @@ import { AttentionRowResultsProvider } from "@/components/credit-registration/ad
 import EnrolmentVerdictsSection from "@/components/credit-registration/admin/EnrolmentVerdictsSection"
 import { buildJourney } from "@/components/credit-registration/admin/journeyPhases"
 import LinkingMethodLabel from "@/components/credit-registration/admin/LinkingMethodLabel"
+import { lookIntoPlacement } from "@/components/credit-registration/admin/lookIntoPlacement"
 import ManualLinkingEmailSendLines from "@/components/credit-registration/admin/ManualLinkingEmailSendLines"
 import RegistrationJourney from "@/components/credit-registration/admin/RegistrationJourney"
+import { withdrawalToCancel } from "@/components/credit-registration/admin/subjectWithdrawal"
+import SubjectWithdrawalNotice from "@/components/credit-registration/admin/SubjectWithdrawalNotice"
 import { RegistrationCallItem } from "@/components/credit-registration/admin/SuotarApiCallDetail"
 import { CallStatusCell } from "@/components/credit-registration/admin/suotarCallColumns"
 import {
@@ -76,6 +79,7 @@ import type {
   AdminSuotarApiCall,
   CreditRegistrationAdminActionRow,
   CreditRegistrationAttentionItem,
+  SubjectWithdrawal,
 } from "@/generated/api/types.generated"
 import { formatUserName } from "@/hooks/useUserDetails"
 import { isAppApiError } from "@/shared-module/common/errors/AppApiError"
@@ -187,9 +191,10 @@ const IdentifierList: React.FC<{ row: AdminCreditRegistrationRow }> = ({ row }) 
 const HeaderSection: React.FC<{
   row: AdminCreditRegistrationRow
   actionItem: CreditRegistrationAttentionItem | null
+  withdrawal: SubjectWithdrawal | null
   isLive: boolean
   updatedAt: number
-}> = ({ row, actionItem, isLive, updatedAt }) => {
+}> = ({ row, actionItem, withdrawal, isLive, updatedAt }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   return (
     <div className={sectionHeaderCss}>
@@ -225,6 +230,12 @@ const HeaderSection: React.FC<{
           </span>
         )}
       </span>
+      {actionItem && withdrawal && (
+        <SubjectWithdrawalNotice
+          withdrawal={withdrawal}
+          isLookIntoOffered={lookIntoPlacement(actionItem) !== null}
+        />
+      )}
       {actionItem && <AttentionRowActions item={actionItem} isRegistrationPage />}
     </div>
   )
@@ -310,11 +321,15 @@ const DismissalNote: React.FC<{ attention: AdminCreditRegistrationDetails["atten
 }
 
 /** The hand actions on a registration the Needs attention queue does not hold. */
-const ActionsSection: React.FC<{ details: AdminCreditRegistrationDetails }> = ({ details }) => {
+const ActionsSection: React.FC<{
+  details: AdminCreditRegistrationDetails
+  withdrawal: SubjectWithdrawal | null
+}> = ({ details, withdrawal }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
   return (
     <SectionCard title={t("label-actions")} titleId={headingId}>
+      {withdrawal && <SubjectWithdrawalNotice withdrawal={withdrawal} isLookIntoOffered={false} />}
       <AdminTransitionBlock registration={details.registration} />
     </SectionCard>
   )
@@ -894,12 +909,19 @@ const RegistrationDetailPage: React.FC = () => {
     <QueryResult query={detailsQuery} refreshIndicator={QUIET_REFRESH}>
       {(loaded) => {
         const problem = phases.find((phase) => phase.problem)?.problem ?? null
+        const withdrawal = loaded.registration.superseded
+          ? null
+          : withdrawalToCancel({
+              state: loaded.registration.state,
+              subject_withdrawal: loaded.subject_withdrawal ?? null,
+            })
         return (
           <AttentionRowResultsProvider>
             <div className={sectionCardsCss}>
               <HeaderSection
                 row={loaded.registration}
                 actionItem={loaded.registration.superseded ? null : (loaded.attention_item ?? null)}
+                withdrawal={withdrawal}
                 isLive={!loaded.registration.terminal_at}
                 updatedAt={detailsQuery.dataUpdatedAt}
               />
@@ -928,7 +950,7 @@ const RegistrationDetailPage: React.FC = () => {
                 }
               />
               {!loaded.registration.superseded && !loaded.attention_item && (
-                <ActionsSection details={loaded} />
+                <ActionsSection details={loaded} withdrawal={withdrawal} />
               )}
               <EnrolmentVerdictsSection
                 registration={loaded.registration}

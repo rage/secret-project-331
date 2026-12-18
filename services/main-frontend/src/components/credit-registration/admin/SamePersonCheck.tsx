@@ -80,7 +80,8 @@ const SamePersonCheck: React.FC<{
   const other = check.holder?.account ?? null
   const person = check.sisu_person
   const sisuName = person ? candidateFullName(person) : ""
-  const isBlocked = check.other_account_has_completion
+  const isRegistered = check.other_account_has_registered_credit
+  const isBlocked = check.other_account_has_completion || isRegistered
   const completed = t("credit-registration-look-into-completed")
 
   const rows: ComparisonRow[] = [
@@ -164,10 +165,16 @@ const SamePersonCheck: React.FC<{
       {isBlocked && (
         <Notice
           tone={TONE.WARNING}
-          title={t("credit-registration-look-into-blocked-title", { code: courseCode })}
+          title={
+            isRegistered
+              ? t("credit-registration-look-into-registered-on-other-account", { code: courseCode })
+              : t("credit-registration-look-into-blocked-title", { code: courseCode })
+          }
         >
           <p>
-            {t("credit-registration-look-into-blocked-body")}{" "}
+            {isRegistered
+              ? t("credit-registration-look-into-registered-on-other-account-body")
+              : t("credit-registration-look-into-blocked-body")}{" "}
             {other && (
               <Link href={manageUserRoute(other.user_id)} appearance={LINK_TEXT}>
                 {t("credit-registration-look-into-open-other-account")}

@@ -18,6 +18,9 @@ use headless_lms_models::library::credit_registration::classification::{
     Retryability, retryability,
 };
 use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
+use headless_lms_models::library::credit_registration::subject_withdrawal::{
+    self, SubjectWithdrawal,
+};
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
@@ -105,6 +108,8 @@ pub struct CreditRegistrationAttentionItem {
     pub selected_enrolment_kind: Option<String>,
     /// Set on rows partly registered for too long.
     pub sisu_cause: Option<SisuRowCause>,
+    /// Set when the row's completion is no longer ours to register, so the row can never be sent.
+    pub subject_withdrawal: Option<SubjectWithdrawal>,
 }
 
 impl CreditRegistrationAttentionItem {
@@ -361,11 +366,21 @@ pub async fn get_credit_registration_attention_items(
         not_reacted_count: 0,
     };
     let sisu_facts = SisuRowFacts::load(&mut conn, &rows).await?;
+    let row_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut withdrawals = subject_withdrawal::get_by_registration_ids(&mut conn, &row_ids).await?;
     for row in rows {
         let section = row.section(&rules.blocking);
         let row_sends = sends.remove(&row.id).unwrap_or_default();
         let row_notes = notes.remove(&row.id).unwrap_or_default();
-        let item = to_attention_item(row, &rules.blocking, &sisu_facts, row_sends, row_notes);
+        let row_withdrawal = withdrawals.remove(&row.id);
+        let item = to_attention_item(
+            row,
+            &rules.blocking,
+            &sisu_facts,
+            row_sends,
+            row_notes,
+            row_withdrawal,
+        );
         if item.standing != AttentionStanding::Dismissed {
             if item.is_reacted_to() {
                 reaction_counts.reacted_count += 1;
@@ -677,6 +692,7 @@ pub(super) fn to_attention_item(
     sisu_facts: &SisuRowFacts,
     manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     notes: Vec<CreditRegistrationNote>,
+    subject_withdrawal: Option<SubjectWithdrawal>,
 ) -> CreditRegistrationAttentionItem {
     let position = row.position();
     let section = row.section(problems);
@@ -691,6 +707,7 @@ pub(super) fn to_attention_item(
     let sisu_cause = sisu_facts.cause(&row);
     CreditRegistrationAttentionItem {
         sisu_cause,
+        subject_withdrawal,
         sisu_person_id: expose_option(&row.sisu_person_id).map(str::to_owned),
         selected_enrolment_realisation_id: row.selected_enrolment_realisation_id.clone(),
         selected_enrolment_kind: row.selected_enrolment_kind.clone(),

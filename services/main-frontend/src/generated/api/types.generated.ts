@@ -647,6 +647,7 @@ export type AdminCreditRegistrationDetails = {
   notification_emails: Array<AdminNotificationEmail>
   registration: AdminCreditRegistrationRow
   sisu_setup?: RegistrationSisuSetup | null
+  subject_withdrawal?: SubjectWithdrawal | null
   /**
    * The calls the timeline refers to, newest first.
    */
@@ -1348,6 +1349,10 @@ export type AdminLookIntoOutcome =
       reason: string
     }
   | {
+      kind: "cancel"
+      reason: string
+    }
+  | {
       kind: "note"
       note: string
     }
@@ -1694,6 +1699,11 @@ export type AdminSamePersonCheck = {
    * refused, and the case is for a human.
    */
   other_account_has_completion: boolean
+  /**
+   * The other account already holds the course's credits, so this registration can never be
+   * sent and only cancelling it is left. The instruction emails are refused too.
+   */
+  other_account_has_registered_credit: boolean
   reason?: SamePersonReason | null
   sisu_person?: AdminSisuPerson | null
   student_number: string
@@ -4522,6 +4532,7 @@ export type CreditRegistrationAttentionItem = {
    */
   state_changed_at: string
   student_number?: string | null
+  subject_withdrawal?: SubjectWithdrawal | null
   /**
    * When the row was last sent to Sisu; `None` if it never was.
    */
@@ -10420,6 +10431,32 @@ export type StudyRegistryStudentNumberConflict = {
   user_email?: string | null
   user_id: string
 }
+
+/**
+ * A withdrawn completion behind a ledger row.
+ */
+export type SubjectWithdrawal = {
+  reason?: SubjectWithdrawalReason | null
+  /**
+   * On `registered_equivalent`: our live registration of the equivalent completion, a registered
+   * one first, if we have one.
+   */
+  registered_equivalent_credit_registration_id?: string | null
+}
+
+/**
+ * Why a completion stopped being ours to register.
+ */
+export type SubjectWithdrawalReason =
+  | "completion_deleted"
+  | "missing_upstream"
+  | "registered_upstream"
+  | "registered_equivalent"
+  | "not_taken_over"
+  | "registered_under_our_organization"
+  | "target_deleted"
+  | "code_deleted"
+  | "tier_below_minimum"
 
 /**
  * The current or suggested counterpart of an exercise in one course.

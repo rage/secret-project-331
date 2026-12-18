@@ -6,6 +6,7 @@
 
 use utoipa::ToSchema;
 
+use crate::credit_registrations::CreditRegistrationState;
 use crate::prelude::*;
 
 /// How sure it is that two accounts belong to one person, which decides what the instruction
@@ -180,6 +181,55 @@ SELECT EXISTS (
         user_id,
         credit_unit_id,
         course_code,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(res)
+}
+
+/// Whether `user_id` already holds the credits of `course_code` or of the credit unit
+/// `credit_unit_id`: a registration of ours that succeeded, or a mooc.fi completion registered on
+/// mooc.fi. Another registration of the same credits can then never be sent.
+pub async fn has_registered_credit_of_course(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    credit_unit_id: Uuid,
+    course_code: &str,
+) -> ModelResult<bool> {
+    let res = sqlx::query_scalar!(
+        r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM credit_registrations cr
+    WHERE cr.user_id = $1
+      AND cr.deleted_at IS NULL
+      AND cr.superseded_by_id IS NULL
+      AND cr.state = ANY($4::credit_registration_state [])
+      AND (
+        cr.credit_unit_id = $2
+        OR UPPER(TRIM(cr.uh_course_code)) = UPPER(TRIM($3))
+      )
+  )
+  OR EXISTS (
+    SELECT 1
+    FROM external_completions ec
+      JOIN external_credit_target_codes code ON code.id = ec.external_credit_target_code_id
+    WHERE ec.user_id = $1
+      AND ec.deleted_at IS NULL
+      AND (
+        ec.registered_upstream_at IS NOT NULL
+        OR ec.reported_at IS NOT NULL
+      )
+      AND (
+        code.id = $2
+        OR UPPER(TRIM(code.uh_course_code)) = UPPER(TRIM($3))
+      )
+  ) AS "exists!"
+        "#,
+        user_id,
+        credit_unit_id,
+        course_code,
+        &CreditRegistrationState::SUCCESS_STATES as &[CreditRegistrationState],
     )
     .fetch_one(conn)
     .await?;

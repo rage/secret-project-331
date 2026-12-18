@@ -39,6 +39,9 @@ use headless_lms_models::library::credit_registration::sisu_rejection::{
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
 };
+use headless_lms_models::library::credit_registration::subject_withdrawal::{
+    self, SubjectWithdrawal,
+};
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
@@ -342,6 +345,8 @@ pub struct AdminCreditRegistrationDetails {
     pub sisu_setup: Option<RegistrationSisuSetup>,
     /// Every verdict on any attempt, withdrawn and lapsed ones too, newest first.
     pub verdicts: Vec<CreditRegistrationVerdict>,
+    /// Set when the completion is no longer ours to register, so the row can never be sent.
+    pub subject_withdrawal: Option<SubjectWithdrawal>,
 }
 
 /// A mooc.fi completion as courses last read it, and how reporting this registration back went.
@@ -1267,7 +1272,12 @@ pub async fn get_credit_registration_for_admin(
     let notes =
         models::credit_registration_admin_actions::get_notes_by_registrations(&mut conn, &[id])
             .await?;
-    let attention_item = attention_lookup.take_item(manual_linking_email_sends.clone(), notes);
+    let subject_withdrawal = subject_withdrawal::get_for_registration(&mut conn, id).await?;
+    let attention_item = attention_lookup.take_item(
+        manual_linking_email_sends.clone(),
+        notes,
+        subject_withdrawal.clone(),
+    );
 
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
@@ -1287,6 +1297,7 @@ pub async fn get_credit_registration_for_admin(
         not_improved_attainment,
         moocfi_completion,
         sisu_setup,
+        subject_withdrawal,
     }))
 }
 
@@ -2040,6 +2051,7 @@ impl AttentionLookup {
         &mut self,
         manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
         notes: Vec<CreditRegistrationNote>,
+        subject_withdrawal: Option<SubjectWithdrawal>,
     ) -> Option<CreditRegistrationAttentionItem> {
         let kept = self.kept.take()?;
         let hand_actions = kept
@@ -2052,6 +2064,7 @@ impl AttentionLookup {
             &kept.sisu_facts,
             manual_linking_email_sends,
             notes,
+            subject_withdrawal,
         );
         item.hand_actions = hand_actions;
         Some(item)

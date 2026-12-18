@@ -156,6 +156,7 @@ type FlowEvent =
   | { type: "pickAccount"; pick: string }
   | { type: "clearAccountPick" }
   | { type: "reset"; state: FlowState }
+  | { type: "withdrawalChanged"; isSubjectWithdrawn: boolean }
 
 const INITIAL_FLOW: FlowState = {
   step: STEP.findPerson,
@@ -194,6 +195,19 @@ const flowReducer = (state: FlowState, event: FlowEvent): FlowState => {
       return { ...state, accountPick: null }
     case "reset":
       return event.state
+    case "withdrawalChanged": {
+      const restarted = initialFlow(event.isSubjectWithdrawn)
+      if (state.noteOnlyFrom === null) {
+        return restarted
+      }
+      // A withdrawn row has no earlier steps for Back to return to.
+      const noteOnlyFrom = event.isSubjectWithdrawn
+        ? STEP.summary
+        : state.noteOnlyFrom === STEP.summary
+          ? STEP.findPerson
+          : state.noteOnlyFrom
+      return { ...restarted, step: STEP.summary, noteOnlyFrom }
+    }
   }
 }
 
@@ -288,7 +302,8 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
 
   // A poll can withdraw the completion, or bring it back, while the dialog is open.
   useEffect(() => {
-    dispatch({ type: "reset", state: initialFlow(isSubjectWithdrawn) })
+    dispatch({ type: "withdrawalChanged", isSubjectWithdrawn })
+    setSubmitRefusal(null)
   }, [isSubjectWithdrawn])
 
   // A pick made under another step 2 answer was judged for a path the admin has left.

@@ -2,8 +2,9 @@
 
 import "@testing-library/jest-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { axe, toHaveNoViolations } from "jest-axe"
+import { useState } from "react"
 
 import type {
   AdminLinkingCandidate,
@@ -66,16 +67,31 @@ const planned = (overrides: Partial<AdminLookIntoResult> = {}): AdminLookIntoRes
   ...overrides,
 })
 
+const withdrawnItem = {
+  ...item,
+  state: "failed_permanent",
+  subject_withdrawal: { reason: "completion_deleted" },
+} as unknown as CreditRegistrationAttentionItem
+
 const renderDialog = (onDone = jest.fn()) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
+  const setters: { setItem?: (next: CreditRegistrationAttentionItem) => void } = {}
+  const Harness = () => {
+    const [current, setCurrent] = useState(item)
+    setters.setItem = setCurrent
+    return <LookIntoDialog item={current} isOpen onClose={jest.fn()} onDone={onDone} />
+  }
   renderWithTranslations(
     <QueryClientProvider client={queryClient}>
-      <LookIntoDialog item={item} isOpen onClose={jest.fn()} onDone={onDone} />
+      <Harness />
     </QueryClientProvider>,
   )
-  return onDone
+  return {
+    onDone,
+    changeItem: (next: CreditRegistrationAttentionItem) => act(() => setters.setItem?.(next)),
+  }
 }
 
 const nextButton = () => screen.getByRole("button", { name: "Next" })
@@ -117,7 +133,7 @@ describe("LookIntoDialog", () => {
         }),
       )
     })
-    const onDone = renderDialog()
+    const { onDone } = renderDialog()
 
     fireEvent.click(await screen.findByRole("radio", { name: /Maija Meikäläinen/ }))
     fireEvent.click(nextButton())
@@ -194,6 +210,17 @@ describe("LookIntoDialog", () => {
     )
     expect(screen.getByText("Write a note to save it.")).toBeInTheDocument()
     expect(mockLookInto).not.toHaveBeenCalled()
+  })
+
+  test("keeps the choice to only add a note when a poll withdraws the completion", async () => {
+    const { changeItem } = renderDialog()
+    await screen.findByText("Maija Meikäläinen")
+    fireEvent.click(screen.getByRole("button", { name: "Only add a note" }))
+    expect(screen.getByRole("button", { name: "Save a note" })).toBeInTheDocument()
+
+    changeItem(withdrawnItem)
+
+    expect(screen.getByRole("button", { name: "Save a note" })).toBeInTheDocument()
   })
 
   test("has no accessibility violations on the first step", async () => {

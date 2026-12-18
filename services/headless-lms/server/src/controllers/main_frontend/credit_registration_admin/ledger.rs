@@ -1945,10 +1945,18 @@ async fn resubmit_by_hand(
         .await;
     };
     if row.state == CreditRegistrationState::Cancelled {
+        if row.needs_admin_attention {
+            credit_registrations::set_needs_admin_attention(
+                tx,
+                row.id,
+                credit_registrations::AdminAttention::Clear,
+            )
+            .await?;
+        }
         return Ok(AppliedHandAction {
             outcome: AdminTransitionOutcome::CancelledWithdrawn,
             state: row.state,
-            needs_admin_attention: row.needs_admin_attention,
+            needs_admin_attention: false,
             needs_due_now: false,
         });
     }

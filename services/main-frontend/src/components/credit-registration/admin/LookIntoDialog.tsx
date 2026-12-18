@@ -286,6 +286,11 @@ const LookIntoDialog: React.FC<Props> = ({ item, isOpen, onClose, onDone }) => {
   const fields = watch()
   const enrollment = fields.enrollment
 
+  // A poll can withdraw the completion, or bring it back, while the dialog is open.
+  useEffect(() => {
+    dispatch({ type: "reset", state: initialFlow(isSubjectWithdrawn) })
+  }, [isSubjectWithdrawn])
+
   // A pick made under another step 2 answer was judged for a path the admin has left.
   useEffect(() => {
     dispatch({ type: "clearAccountPick" })

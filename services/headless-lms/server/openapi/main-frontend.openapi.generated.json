@@ -19266,7 +19266,6 @@
         "required": [
           "applied_count",
           "applied_credit_registration_ids",
-          "cancelled_withdrawn_credit_registration_ids",
           "skipped",
           "not_found_count",
           "max_rows_per_call",
@@ -19284,14 +19283,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          "cancelled_withdrawn_credit_registration_ids": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Asked to resubmit, cancelled instead or left cancelled: their completions are withdrawn, so\nthey can never be sent. Not in `applied_count`."
           },
           "is_dry_run": {
             "type": "boolean"
@@ -21902,7 +21893,7 @@
           "study_registry_unavailable",
           "this_account",
           "other_account_has_completion",
-          "other_account_has_registered_credit"
+          "other_account_holds_credit_as_good"
         ],
         "properties": {
           "confidence": {
@@ -21930,9 +21921,9 @@
             "type": "boolean",
             "description": "The other account has its own completion of the course: the instruction emails are\nrefused, and the case is for a human."
           },
-          "other_account_has_registered_credit": {
+          "other_account_holds_credit_as_good": {
             "type": "boolean",
-            "description": "The other account already holds the course's credits, so this registration can never be\nsent and only cancelling it is left. The instruction emails are refused too."
+            "description": "The other account holds the course code's credits with a grade this completion would not\nimprove on, so this registration can never be sent and only cancelling it is left. The\ninstruction emails are refused too."
           },
           "reason": {
             "oneOf": [
@@ -22126,7 +22117,7 @@
       },
       "AdminTransitionOutcome": {
         "type": "string",
-        "enum": ["applied", "refused", "no_change", "cancelled_withdrawn"]
+        "enum": ["applied", "refused", "no_change"]
       },
       "AdminUnlinkStudentNumberPayload": {
         "type": "object",
@@ -42711,7 +42702,12 @@
       "SubjectWithdrawal": {
         "type": "object",
         "description": "A withdrawn completion behind a ledger row.",
+        "required": ["is_cancellable"],
         "properties": {
+          "is_cancellable": {
+            "type": "boolean",
+            "description": "The row is in a state the preconditions cancel a withdrawn row from, so an admin cancels it\ntoo. Not a settled row, nor one whose submission may stand in Sisu."
+          },
           "reason": {
             "oneOf": [
               {

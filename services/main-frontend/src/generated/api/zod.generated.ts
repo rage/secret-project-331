@@ -774,12 +774,7 @@ export const zAdminTransitionCreditRegistrationPayload = z.object({
   reason: z.string().optional(),
 })
 
-export const zAdminTransitionOutcome = z.enum([
-  "applied",
-  "refused",
-  "no_change",
-  "cancelled_withdrawn",
-])
+export const zAdminTransitionOutcome = z.enum(["applied", "refused", "no_change"])
 
 export const zAdminUnlinkStudentNumberPayload = z.object({
   reason: z.string(),
@@ -7188,7 +7183,6 @@ export const zAdminBulkTransitionResult = z.object({
       error: "Invalid value: Expected int64 to be <= 9223372036854775807",
     }),
   applied_credit_registration_ids: z.array(z.uuid()),
-  cancelled_withdrawn_credit_registration_ids: z.array(z.uuid()),
   is_dry_run: z.boolean(),
   max_rows_per_call: z.coerce
     .bigint()
@@ -8866,7 +8860,7 @@ export const zAdminSamePersonCheck = z.object({
   confidence: zSamePersonConfidence.nullish(),
   holder: zAdminStudentNumberHolder.nullish(),
   other_account_has_completion: z.boolean(),
-  other_account_has_registered_credit: z.boolean(),
+  other_account_holds_credit_as_good: z.boolean(),
   reason: zSamePersonReason.nullish(),
   sisu_person: zAdminSisuPerson.nullish(),
   student_number: z.string(),
@@ -9133,6 +9127,7 @@ export const zSubjectWithdrawalReason = z.enum([
  * A withdrawn completion behind a ledger row.
  */
 export const zSubjectWithdrawal = z.object({
+  is_cancellable: z.boolean(),
   reason: zSubjectWithdrawalReason.nullish(),
   registered_equivalent_credit_registration_id: z.uuid().nullish(),
 })

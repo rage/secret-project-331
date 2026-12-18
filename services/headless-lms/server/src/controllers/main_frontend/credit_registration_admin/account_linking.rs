@@ -1222,12 +1222,13 @@ pub async fn get_credit_registration_linking_candidates(
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
     let since = app_conf.suotar_configuration.account_linking_since;
     let row = look_into_row(&mut conn, *credit_registration_id).await?;
+    let course_code = row.course_code()?.to_owned();
 
     let ctx = ManualActionContext::new(&pool, &suotar_client, CANDIDATES_CALLER);
     // Released so the Suotar call does not pin a pool connection for its whole timeout.
     drop(conn);
     info!(actor = %user.id, credit_registration_id = %row.id, "Admin listing linking candidates");
-    let roster = list_code_enrolees(&ctx, &row.course_code).await?;
+    let roster = list_code_enrolees(&ctx, &course_code).await?;
     let mut conn = pool.acquire().await?;
 
     let study_registry_unavailable = roster.is_none();
@@ -1259,7 +1260,7 @@ pub async fn get_credit_registration_linking_candidates(
     token.authorized_ok(web::Json(AdminLinkingCandidates {
         course_or_target_id: row.course_or_target_id,
         course_name: row.course_name,
-        course_code: row.course_code,
+        course_code,
         account_linking_since: since,
         study_registry_unavailable,
         max_mails_per_person_and_course: MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
@@ -1275,7 +1276,7 @@ pub async fn get_credit_registration_linking_candidates(
     }))
 }
 
-/// A live registration someone looks into by hand, with the course code its roster is listed by.
+/// A live registration someone looks into by hand.
 pub(super) struct LookIntoRow {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -1284,10 +1285,24 @@ pub(super) struct LookIntoRow {
     pub email: Option<String>,
     pub course_or_target_id: Uuid,
     pub course_name: String,
-    pub course_code: String,
+    /// The code its enrollment list is listed by; read through [`LookIntoRow::course_code`].
+    course_code: Option<String>,
     /// The module or mooc.fi target, which a completion of the other account is matched by too.
     pub credit_unit_id: Uuid,
     pub has_student_number: bool,
+}
+
+impl LookIntoRow {
+    /// The course code, for the outcomes that read its enrollment list. Refuses a row without one;
+    /// a cancel or a note needs none.
+    pub fn course_code(&self) -> Result<&str, ControllerError> {
+        self.course_code.as_deref().ok_or_else(|| {
+            controller_err!(
+                BadRequest,
+                "This registration has no course code, so it has no enrollment list.".to_string()
+            )
+        })
+    }
 }
 
 impl<'a> From<&'a LookIntoRow> for AccountIdentity<'a> {
@@ -1296,7 +1311,7 @@ impl<'a> From<&'a LookIntoRow> for AccountIdentity<'a> {
     }
 }
 
-/// Refuses a replaced attempt and one without a course code.
+/// Refuses a replaced attempt.
 pub(super) async fn look_into_row(
     conn: &mut PgConnection,
     id: Uuid,
@@ -1310,15 +1325,9 @@ pub(super) async fn look_into_row(
             "This attempt has been replaced by a later one. Look into the later one.".to_string()
         ));
     }
-    let Some(course_code) = non_empty(row.uh_course_code.as_deref())
+    let course_code = non_empty(row.uh_course_code.as_deref())
         .or(non_empty(row.current_uh_course_code.as_deref()))
-        .map(str::to_owned)
-    else {
-        return Err(controller_err!(
-            BadRequest,
-            "This registration has no course code, so it has no enrollment list.".to_string()
-        ));
-    };
+        .map(str::to_owned);
     Ok(LookIntoRow {
         id: row.id,
         user_id: row.user_id,

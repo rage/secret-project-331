@@ -78,9 +78,6 @@ export const REASON_BESIDE = "beside" as const
 /** The `AdminTransitionOutcome` of a hand action that changed the row. */
 export const APPLIED: AdminTransitionOutcome = "applied"
 
-/** The `AdminTransitionOutcome` of a resubmit that cancelled the row, as it can never be sent. */
-export const CANCELLED_WITHDRAWN: AdminTransitionOutcome = "cancelled_withdrawn"
-
 /** `Badge.size` for a badge that is a dense table cell's content rather than a chip in a row. */
 export const BADGE_COMPACT = "compact" as const
 

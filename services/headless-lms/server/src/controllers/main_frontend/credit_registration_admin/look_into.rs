@@ -253,9 +253,10 @@ pub struct AdminSamePersonCheck {
     /// The other account has its own completion of the course: the instruction emails are
     /// refused, and the case is for a human.
     pub other_account_has_completion: bool,
-    /// The other account already holds the course's credits, so this registration can never be
-    /// sent and only cancelling it is left. The instruction emails are refused too.
-    pub other_account_has_registered_credit: bool,
+    /// The other account holds the course code's credits with a grade this completion would not
+    /// improve on, so this registration can never be sent and only cancelling it is left. The
+    /// instruction emails are refused too.
+    pub other_account_holds_credit_as_good: bool,
 }
 
 /**
@@ -311,7 +312,8 @@ async fn check_same_person(
     choice: &AdminStudentNumberChoice,
 ) -> Result<SamePersonFindings, ControllerError> {
     let student_number = required_student_number(&choice.student_number)?.to_owned();
-    let roster = list_code_enrolees(ctx, &row.course_code).await?;
+    let course_code = row.course_code()?;
+    let roster = list_code_enrolees(ctx, course_code).await?;
     let listed: Option<ListedEnrolee> = roster.as_ref().and_then(|roster| {
         roster
             .iter()
@@ -376,20 +378,20 @@ async fn check_same_person(
             is_typed_student_number: choice.is_typed,
         })
     });
-    let (other_account_has_completion, other_account_has_registered_credit) = match other {
+    let (other_account_has_completion, other_account_holds_credit_as_good) = match other {
         Some(other) => (
             credit_registration_old_account_cases::has_completion_of_course(
                 &mut conn,
                 other.account.user_id,
                 row.credit_unit_id,
-                &row.course_code,
+                course_code,
             )
             .await?,
-            credit_registration_old_account_cases::has_registered_credit_of_course(
+            credit_registration_old_account_cases::other_account_holds_credit_as_good(
                 &mut conn,
+                row.id,
                 other.account.user_id,
-                row.credit_unit_id,
-                &row.course_code,
+                course_code,
             )
             .await?,
         ),
@@ -406,7 +408,7 @@ async fn check_same_person(
             confidence: reason.map(SamePersonReason::confidence),
             reason,
             other_account_has_completion,
-            other_account_has_registered_credit,
+            other_account_holds_credit_as_good,
         },
         sisu_address,
     })
@@ -790,7 +792,7 @@ async fn send_linking_email(
     dry_run: bool,
 ) -> Result<AdminLookIntoResult, ControllerError> {
     let ctx = ManualActionContext::new(pool, suotar_client, LINKING_PREVIEW_CALLER);
-    let Some(roster) = list_code_enrolees(&ctx, &row.course_code).await? else {
+    let Some(roster) = list_code_enrolees(&ctx, row.course_code()?).await? else {
         return Ok(AdminLookIntoResult::refused(
             dry_run,
             AdminLookIntoRefusal::StudyRegistryUnavailable,
@@ -882,7 +884,7 @@ async fn send_old_account_instructions(
                 AdminLookIntoRefusal::StudentNumberOnThisAccount,
             ));
         }
-        _ if check.other_account_has_completion || check.other_account_has_registered_credit => {
+        _ if check.other_account_has_completion || check.other_account_holds_credit_as_good => {
             return Ok(AdminLookIntoResult::refused(
                 dry_run,
                 AdminLookIntoRefusal::OtherAccountHasCompletion,
@@ -933,7 +935,7 @@ async fn send_old_account_instructions(
             credit_registration_id: row.id,
             user_id: row.user_id,
             old_user_id: holder.account.user_id,
-            course_code: &row.course_code,
+            course_code: row.course_code()?,
             confidence,
             sent_by_user_id: user.id,
         },
@@ -1027,7 +1029,7 @@ async fn mark_likely_ignoring_linking_emails(
         source
     };
     let ctx = ManualActionContext::new(pool, suotar_client, LIKELY_IGNORING_CALLER);
-    let Some(roster) = list_code_enrolees(&ctx, &row.course_code).await? else {
+    let Some(roster) = list_code_enrolees(&ctx, row.course_code()?).await? else {
         return Ok(AdminLookIntoResult::refused(
             dry_run,
             AdminLookIntoRefusal::StudyRegistryUnavailable,

@@ -7,6 +7,7 @@ use crate::credit_registrations::{
 };
 use crate::prelude::*;
 use chrono::TimeDelta;
+use std::collections::HashMap;
 
 use super::backoff::{
     self, RESOLVING_RECOVERY_GRACE, SUBMIT_MAX_RETRY_AGE, SUBMITTING_RECOVERY_GRACE, verify_delay,
@@ -17,6 +18,7 @@ use super::enrolment_check_schedule::{
 use super::enrolment_checks::{EnrolmentCheckStart, record_starts};
 use super::outcomes::{NO_VERIFIED_STUDENT_NUMBER_MESSAGE, Outcome, UnaskedMove};
 use super::pending_reason::{CreditRegistrationPendingReason, PendingPreconditions};
+use super::subject_withdrawal::{self, SubjectWithdrawalReason};
 
 /// How many rows one iteration may move.
 pub const PRECONDITIONS_LIMIT: i64 = 500;
@@ -33,9 +35,6 @@ struct PendingMove {
     /// Unsent, of a taken-over completion whose `takeover_starts_at` is ahead again, as when
     /// mooc.fi's `taken_over_at` moved later after the row was made. Held where it stands until then.
     waits_for_takeover: bool,
-    /// Withdrawn because an earlier completion with the same grade is registered under the same
-    /// course code, which the cancel names for admins.
-    has_registered_equivalent: bool,
     /// In `likely_ignoring_linking_emails`, the judged person's student number is linked to another
     /// account: the old-account case, which the ordinary `pending` flow handles.
     judged_number_linked_elsewhere: bool,
@@ -62,6 +61,14 @@ enum Target {
     Resume,
 }
 
+/// Whether a row in `state` is cancelled once its completion is withdrawn: not one already settled,
+/// nor one whose submission may stand in Sisu.
+pub fn cancels_on_withdrawal(state: CreditRegistrationState) -> bool {
+    !state.is_success()
+        && state != CreditRegistrationState::Cancelled
+        && !CreditRegistrationState::IN_FLIGHT_STATES.contains(&state)
+}
+
 /// The one table of the pipeline's moves that need no study registry: recovering rows a dead
 /// worker left behind, and moving a row along, or out of, the chain of preconditions. A target equal
 /// to the row's state is staying put.
@@ -85,7 +92,7 @@ fn precondition_target(row: &PendingMove, now: DateTime<Utc>) -> Target {
         | State::SubmissionUncertain
         | State::AwaitingVerification
         | State::PartiallyRegistered => Target::Stay,
-        _ if row.is_withdrawn => Target::Move(State::Cancelled),
+        state if row.is_withdrawn && cancels_on_withdrawal(state) => Target::Move(State::Cancelled),
         _ if row.waits_for_takeover => Target::Stay,
         _ if row.grade_unrecognised => Target::Move(State::Blocked),
         State::FailedRetryable if !facts.completion_eligible => Target::Move(State::Blocked),
@@ -202,8 +209,18 @@ pub async fn recompute_preconditions(
     let now = Utc::now();
     let mut tx = conn.begin().await?;
     let mut starts = Vec::new();
-    let moves: Vec<BatchMove> = pending_moves(&mut tx, scope, limit)
-        .await?
+    let candidates = pending_moves(&mut tx, scope, limit).await?;
+    let withdrawn_ids: Vec<Uuid> = candidates
+        .iter()
+        .filter(|pending| pending.is_withdrawn && cancels_on_withdrawal(pending.state))
+        .map(|pending| pending.id)
+        .collect();
+    let withdrawals = if withdrawn_ids.is_empty() {
+        HashMap::new()
+    } else {
+        subject_withdrawal::get_by_registration_ids(&mut tx, &withdrawn_ids).await?
+    };
+    let moves: Vec<BatchMove> = candidates
         .iter()
         .filter_map(|pending| {
             let mut target = match precondition_target(pending, now) {
@@ -250,7 +267,14 @@ pub async fn recompute_preconditions(
                 id: pending.id,
                 transition: Transition {
                     next_attempt_at,
-                    ..precondition_move(pending, target).transition(
+                    ..precondition_move(
+                        pending,
+                        target,
+                        withdrawals
+                            .get(&pending.id)
+                            .and_then(|withdrawal| withdrawal.reason),
+                    )
+                    .transition(
                         // `pending_moves` reads without a row lock, so the guard refuses a stale
                         // write instead of overwriting a row another phase already moved.
                         Some(pending.state),
@@ -267,8 +291,13 @@ pub async fn recompute_preconditions(
 }
 
 /// The move each edge makes: kept out of the query so every edge's error code, admin flag and
-/// timeline line sit in one place.
-fn precondition_move(pending: &PendingMove, target: CreditRegistrationState) -> UnaskedMove {
+/// timeline line sit in one place. `withdrawal_reason` names why a cancelled row's completion was
+/// withdrawn.
+fn precondition_move(
+    pending: &PendingMove,
+    target: CreditRegistrationState,
+    withdrawal_reason: Option<SubjectWithdrawalReason>,
+) -> UnaskedMove {
     use CreditRegistrationState as State;
     let to = Outcome::to(target);
     match target {
@@ -277,15 +306,7 @@ fn precondition_move(pending: &PendingMove, target: CreditRegistrationState) -> 
             "Found still submitting after a restart, so the import may or may not have been \
              processed. Only verification may touch it from here.",
         ),
-        State::Cancelled if pending.has_registered_equivalent => UnaskedMove::new(
-            to,
-            "An earlier completion with the same grade is already registered under the same course \
-             code, and nothing had been submitted.",
-        ),
-        State::Cancelled => UnaskedMove::new(
-            to,
-            "The completion no longer exists and nothing had been submitted.",
-        ),
+        State::Cancelled => UnaskedMove::new(to, subject_withdrawal::message(withdrawal_reason)),
         State::Blocked if pending.grade_unrecognised => UnaskedMove::new(
             to.with_code(CreditRegistrationErrorCode::NoGradeScaleMapping)
                 .needing_admin(),
@@ -364,7 +385,6 @@ WITH facts AS (
       AND cr.submitted_at IS NULL,
       FALSE
     ) AS waits_for_takeover,
-    p.registered_equivalent_moocfi_completion_id IS NOT NULL AS has_registered_equivalent,
     cr.state = 'likely_ignoring_linking_emails'
     AND EXISTS (
       -- A retired mail still names the judged person.
@@ -466,7 +486,6 @@ SELECT id,
   first_failed_at,
   is_withdrawn AS "is_withdrawn!",
   waits_for_takeover AS "waits_for_takeover!",
-  has_registered_equivalent AS "has_registered_equivalent!",
   judged_number_linked_elsewhere AS "judged_number_linked_elsewhere!",
   grade_unrecognised AS "grade_unrecognised!",
   eligible AS "eligible!",
@@ -578,7 +597,6 @@ LIMIT $1
             first_failed_at: row.first_failed_at,
             is_withdrawn: row.is_withdrawn,
             waits_for_takeover: row.waits_for_takeover,
-            has_registered_equivalent: row.has_registered_equivalent,
             judged_number_linked_elsewhere: row.judged_number_linked_elsewhere,
             grade_unrecognised: row.grade_unrecognised,
             preconditions: PendingPreconditions {

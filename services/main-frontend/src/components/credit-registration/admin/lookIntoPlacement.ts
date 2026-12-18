@@ -15,7 +15,7 @@ export type LookIntoPlacement = "lead" | "menu" | null
 export const lookIntoPlacement = (
   item: Pick<
     CreditRegistrationAttentionItem,
-    "reasons" | "state" | "pressed_at" | "has_linked_number_and_enrolment" | "subject_withdrawal"
+    "reasons" | "pressed_at" | "has_linked_number_and_enrolment" | "subject_withdrawal"
   >,
 ): LookIntoPlacement => {
   if (withdrawalToCancel(item) || item.reasons.includes("student_number_stuck")) {

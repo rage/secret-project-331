@@ -16,6 +16,7 @@ import {
   previewKeyOf,
   offeredSummaryKind,
   previousStep,
+  isCancelKind,
   isSkippedForNoteOnly,
   STEP,
   stepAnswer,
@@ -62,7 +63,7 @@ const check = (overrides: Partial<AdminSamePersonCheck> = {}): AdminSamePersonCh
     verified_via: "study_registry",
   },
   other_account_has_completion: false,
-  other_account_has_registered_credit: false,
+  other_account_holds_credit_as_good: false,
   study_registry_unavailable: false,
   sisu_person: {
     sisu_person_id: "hy-hlo-1",
@@ -248,7 +249,7 @@ describe("why Next is disabled", () => {
     expect(summaryKind(blocked)).toBe("note")
   })
 
-  test("credits already registered on the other account end in cancelling, once judged", () => {
+  test("credits as good on the other account end in cancelling, once judged", () => {
     const registered = answers({
       person: candidatePick(linkedElsewhere),
       account: {
@@ -257,7 +258,7 @@ describe("why Next is disabled", () => {
         check: check({
           confidence: "staff_judgment",
           other_account_has_completion: true,
-          other_account_has_registered_credit: true,
+          other_account_holds_credit_as_good: true,
         }),
       },
     })
@@ -386,6 +387,15 @@ describe("the summary's action", () => {
   test("asks the server again only when a message appears or goes, not on every keystroke", () => {
     expect(previewKeyOf(notEnrolled("a"))).toEqual(previewKeyOf(notEnrolled("ab")))
     expect(previewKeyOf(notEnrolled("a"))).not.toEqual(previewKeyOf(notEnrolled(null)))
+  })
+})
+
+describe("a cancelling ending", () => {
+  test("is one of the two that cancel the registration", () => {
+    expect(isCancelKind("cancel")).toBe(true)
+    expect(isCancelKind("handled_another_way")).toBe(true)
+    expect(isCancelKind("note")).toBe(false)
+    expect(isCancelKind("not_enrolled")).toBe(false)
   })
 })
 

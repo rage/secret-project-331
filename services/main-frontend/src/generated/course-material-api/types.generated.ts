@@ -842,6 +842,30 @@ export type CourseModuleCompletion = {
   user_id: string
 }
 
+export type CourseModuleEndingQuestion = {
+  course_id?: string | null
+  created_at: string
+  deleted_at?: string | null
+  id: string
+  multi_select_labels?: Array<string> | null
+  question_free_text_instruction?: string | null
+  question_serial_number: number
+  question_text: string
+  select_labels?: Array<string> | null
+  updated_at: string
+}
+
+export type CourseModuleEndingQuestionsFollowUp = {
+  course_module_id: string
+  created_at: string
+  deleted_at?: string | null
+  id: string
+  question: string
+  student_answer?: string | null
+  updated_at: string
+  user_id: string
+}
+
 export type CoursePageWithUserData = {
   course?: CourseMaterialCourse | null
   instance?: CourseInstance | null
@@ -1292,6 +1316,13 @@ export type MessageRole = "assistant" | "user" | "developer" | "system"
 export type NewCourseBackgroundQuestionAnswer = {
   answer_value?: string | null
   course_background_question_id: string
+}
+
+export type NewCourseModuleEndingQuestionsAnswer = {
+  answer_multi_select_value?: Array<string> | null
+  answer_select_value?: string | null
+  answer_text_value?: string | null
+  question_id: string
 }
 
 export type NewFeedback = {
@@ -1756,6 +1787,7 @@ export type UserCourseProgress = {
    * asked for, though the counts above still include them.
    */
   chapters: Array<ChapterProgress>
+  completion_attained: boolean
   /**
    * The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
    * the user to take the exam that completion also needs.
@@ -1764,7 +1796,18 @@ export type UserCourseProgress = {
   course_module_id: string
   course_module_name: string
   course_module_order_number: number
+  ending_questionnaire_answered: boolean
+  /**
+   * Only applies when the completion method requires an exam.
+   */
+  exam_passed: boolean
   per_chapter?: ChapterRequirements | null
+  /**
+   * Helper field to indicate if the user meets all the requirements for passing
+   * and is now ready to answer the ending questionnaire, if not answered yet.
+   */
+  ready_to_answer_ending_questionnaire: boolean
+  requires_ending_questionnaire: boolean
   score_given: number
   score_maximum?: number | null
   score_required?: number | null
@@ -2473,6 +2516,103 @@ export type GetCourseMaterialDefaultModuleIdByCourseIdResponses = {
 
 export type GetCourseMaterialDefaultModuleIdByCourseIdResponse =
   GetCourseMaterialDefaultModuleIdByCourseIdResponses[keyof GetCourseMaterialDefaultModuleIdByCourseIdResponses]
+
+export type GetCourseModuleEndQuestionnaireData = {
+  body?: never
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/end_questions"
+}
+
+export type GetCourseModuleEndQuestionnaireResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: Array<CourseModuleEndingQuestion>
+}
+
+export type GetCourseModuleEndQuestionnaireResponse =
+  GetCourseModuleEndQuestionnaireResponses[keyof GetCourseModuleEndQuestionnaireResponses]
+
+export type SaveCourseModuleEndQuestionnaireAnswersData = {
+  body: Array<NewCourseModuleEndingQuestionsAnswer>
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/end_questions"
+}
+
+export type SaveCourseModuleEndQuestionnaireAnswersResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: Array<CourseModuleEndingQuestionsFollowUp>
+}
+
+export type SaveCourseModuleEndQuestionnaireAnswersResponse =
+  SaveCourseModuleEndQuestionnaireAnswersResponses[keyof SaveCourseModuleEndQuestionnaireAnswersResponses]
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpData = {
+  body: unknown
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/follow_questions"
+}
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: Array<CourseModuleEndingQuestionsFollowUp>
+}
+
+export type GetCourseModuleEndQuestionnaireAnswersFollowUpResponse =
+  GetCourseModuleEndQuestionnaireAnswersFollowUpResponses[keyof GetCourseModuleEndQuestionnaireAnswersFollowUpResponses]
+
+export type SaveCourseModuleEndQuestionnaireAnswersFollowUpData = {
+  body: Array<[string, string]>
+  path: {
+    /**
+     * Course id
+     */
+    course_id: string
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/course-material/course-modules/course/{course_id}/{course_module_id}/follow_questions"
+}
+
+export type SaveCourseModuleEndQuestionnaireAnswersFollowUpResponses = {
+  /**
+   * Course module end questionnaire
+   */
+  200: unknown
+}
 
 export type GetCourseMaterialExerciseTasksByModuleAndTypeData = {
   body?: never

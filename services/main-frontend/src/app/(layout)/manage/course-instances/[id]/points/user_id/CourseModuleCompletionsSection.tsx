@@ -10,6 +10,7 @@ import { useTeacherCreditRegistrations } from "@/components/credit-registration/
 import { useCourseModuleCompletions } from "@/hooks/useCourseModuleCompletions"
 import { useCourseStructure } from "@/hooks/useCourseStructure"
 import BooleanAsText from "@/shared-module/common/components/BooleanAsText"
+import BooleanAsYesOrNoText from "@/shared-module/common/components/BooleanAsYesOrNoText"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
 import { baseTheme } from "@/shared-module/common/styles"
@@ -100,6 +101,13 @@ const CourseModuleCompletionsSection: React.FC<CourseModuleCompletionsSectionPro
     isFetching: isFetchingRegistrations,
   } = useTeacherCreditRegistrations(courseId, userIds)
 
+  const mapGradeToText = (grade: number | null | undefined, passed: boolean): string => {
+    if (grade !== null && grade !== undefined) {
+      return grade.toString()
+    }
+    return passed ? t("label-passed") : t("label-not-passed")
+  }
+
   const heading = (
     <h2
       className={css`
@@ -137,6 +145,9 @@ const CourseModuleCompletionsSection: React.FC<CourseModuleCompletionsSectionPro
             const courseModule = courseStructureData.modules.find(
               (cm) => cm.id === courseModuleCompletion.course_module_id,
             )
+            const completionIsValid =
+              !courseModuleCompletion.needs_to_be_reviewed &&
+              courseModuleCompletion.prerequisite_modules_completed
             const registration = registrationsByCompletionId.get(courseModuleCompletion.id)
             return (
               <ModuleCard key={courseModuleCompletion.id}>
@@ -157,6 +168,12 @@ const CourseModuleCompletionsSection: React.FC<CourseModuleCompletionsSectionPro
                 )}
                 <InfoGrid>
                   <InfoItem>
+                    <Label>{t("completion-is-valid")}</Label>
+                    <Value>
+                      <BooleanAsYesOrNoText value={completionIsValid} />
+                    </Value>
+                  </InfoItem>
+                  <InfoItem>
                     <Label>{t("label-passed")}</Label>
                     <Value>
                       <BooleanAsText value={courseModuleCompletion.passed} />
@@ -164,12 +181,14 @@ const CourseModuleCompletionsSection: React.FC<CourseModuleCompletionsSectionPro
                   </InfoItem>
                   <InfoItem>
                     <Label>{t("label-grade")}</Label>
-                    <Value>{courseModuleCompletion.grade}</Value>
+                    <Value>
+                      {mapGradeToText(courseModuleCompletion.grade, courseModuleCompletion.passed)}
+                    </Value>
                   </InfoItem>
                   <InfoItem>
                     <Label>{t("label-prerequisite-modules-completed")}</Label>
                     <Value>
-                      <BooleanAsText
+                      <BooleanAsYesOrNoText
                         value={courseModuleCompletion.prerequisite_modules_completed}
                       />
                     </Value>

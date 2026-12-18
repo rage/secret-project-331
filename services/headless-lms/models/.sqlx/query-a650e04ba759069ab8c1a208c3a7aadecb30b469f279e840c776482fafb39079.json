@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nUPDATE course_modules\nSET completion_method = $1,\n  automatic_completion_number_of_exercises_attempted_treshold = $2,\n  automatic_completion_number_of_points_treshold = $3,\n  exam_requirement = $4,\n  requirement_scope = $5,\n  chapter_points_percentage_threshold = $6,\n  chapter_exercises_attempted_percentage_threshold = $7\nWHERE id = $8\n  AND deleted_at IS NULL\nRETURNING id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\n        ",
+  "query": "\nUPDATE course_modules\nSET completion_method = $1,\n  automatic_completion_number_of_exercises_attempted_treshold = $2,\n  automatic_completion_number_of_points_treshold = $3,\n  exam_requirement = $4,\n  requirement_scope = $5,\n  chapter_points_percentage_threshold = $6,\n  chapter_exercises_attempted_percentage_threshold = $7\nWHERE id = $8\n  AND deleted_at IS NULL\nRETURNING id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  ending_questions_required,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\n        ",
   "describe": {
     "columns": [
       {
@@ -238,6 +238,17 @@
       },
       {
         "ordinal": 18,
+        "name": "ending_questions_required",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "ending_questions_required"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
         "name": "chapter_unlock_points_percentage",
         "type_info": "Int4",
         "origin": {
@@ -248,7 +259,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "requirement_scope",
         "type_info": {
           "Custom": {
@@ -269,7 +280,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "chapter_points_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -280,7 +291,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "chapter_exercises_attempted_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -356,11 +367,12 @@
       true,
       false,
       false,
+      false,
       true,
       false,
       true,
       true
     ]
   },
-  "hash": "0595e741c39bc2eaf9547869e00f29984b9f2dd9dcba38859c68fe1b777c2680"
+  "hash": "a650e04ba759069ab8c1a208c3a7aadecb30b469f279e840c776482fafb39079"
 }

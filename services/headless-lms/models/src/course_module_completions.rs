@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use futures::Stream;
 use utoipa::ToSchema;
 
+use crate::course_module_ending_questions_answers::user_has_answered_all_questions_for_module_id;
 use crate::{
     error::missing_model_error,
     library::credit_registration::takeover::{is_taken_over, takeover_wait_ends_at},
@@ -90,6 +91,20 @@ pub async fn insert(
     new_course_module_completion: &NewCourseModuleCompletion,
     completion_granter: CourseModuleCompletionGranter,
 ) -> ModelResult<CourseModuleCompletion> {
+    // don't insert if end questions are required but missing
+    let course_module_id = &new_course_module_completion.course_module_id;
+    let course_id = &new_course_module_completion.course_id;
+    let user_id = &new_course_module_completion.user_id;
+
+    if !user_has_answered_all_questions_for_module_id(conn, course_module_id, course_id, user_id)
+        .await?
+    {
+        return Err(model_err!(
+            PreconditionFailed,
+            "Cannot grant completion because course module requires end questionnaire but user has not answered it."
+        ));
+    }
+
     let res = sqlx::query_as!(
         CourseModuleCompletion,
         "

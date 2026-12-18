@@ -11,10 +11,13 @@ use utoipa::ToSchema;
 
 use crate::{
     chapters,
+    course_module_completions::{self},
+    course_module_ending_questions_answers::user_has_answered_all_questions_for_course_indexed_by_module_id,
     course_modules::{self, ChapterRequirements, CompletionMethod, CourseModule},
     courses,
     exercises::{ActivityProgress, Exercise, GradingProgress},
     library::chapter_unlocking::{self, UnlockRequirement},
+    library::progressing::user_has_passed_exam_for_the_course_based_on_points,
     prelude::*,
 };
 
@@ -187,6 +190,14 @@ pub struct UserCourseProgress {
     /// The thresholds apply only to `by_requirements` and `by_exam`; for `by_exam` they only qualify
     /// the user to take the exam that completion also needs.
     pub completion_method: CompletionMethod,
+    /// Only applies when the completion method requires an exam.
+    pub exam_passed: bool,
+    pub requires_ending_questionnaire: bool,
+    pub ending_questionnaire_answered: bool,
+    /// Helper field to indicate if the user meets all the requirements for passing
+    /// and is now ready to answer the ending questionnaire, if not answered yet.
+    pub ready_to_answer_ending_questionnaire: bool,
+    pub completion_attained: bool,
     /// Set when the requirements count in every chapter with exercises instead of over the whole
     /// module, which leaves the thresholds above unset. A chapter's override replaces the points
     /// percentage in that chapter's `score_required`.
@@ -743,9 +754,9 @@ pub async fn get_user_course_progress(
     user_id: Uuid,
     only_open_chapters: bool,
 ) -> ModelResult<Vec<UserCourseProgress>> {
-    let course_metrics =
+    let mut course_metrics =
         get_course_metrics_indexed_by_module_id(&mut *conn, course_id, only_open_chapters).await?;
-    let user_metrics =
+    let mut user_metrics =
         get_user_course_metrics_indexed_by_module_id(conn, course_id, user_id, only_open_chapters)
             .await?;
     let course = courses::get_course(conn, course_id).await?;
@@ -754,16 +765,43 @@ pub async fn get_user_course_progress(
     } else {
         course_modules::get_by_course_id(conn, course_id).await?
     };
+    let has_passed_course_exam =
+        user_has_passed_exam_for_the_course_based_on_points(conn, user_id, course_id).await?;
+    let mut user_answered_module_end_questions =
+        user_has_answered_all_questions_for_course_indexed_by_module_id(conn, &course_id, &user_id)
+            .await?;
+    let mut user_module_completions =
+        course_module_completions::get_all_by_course_id_and_user_id(conn, course_id, user_id)
+            .await?
+            .iter()
+            .map(|x| (x.course_module_id, true))
+            .collect::<HashMap<Uuid, bool>>();
+    let course_modules_metrics: Vec<ModuleProgressMetrics> = course_modules
+        .into_iter()
+        .map(|m| {
+            let user_metrics = user_metrics.remove(&m.id);
+            let course_metrics = course_metrics.remove(&m.id);
+            let completion_attained = user_module_completions.remove(&m.id);
+            let end_questions_answered = user_answered_module_end_questions.remove(&m.id);
+            ModuleProgressMetrics {
+                module: m,
+                user_metrics,
+                course_metrics,
+                completion_attained,
+                end_questions_answered,
+            }
+        })
+        .collect();
+
     let chapters_by_module = standings_by_module(
         get_user_chapter_standings(conn, &[course_id], &[user_id], None).await?,
     );
     let pending_review_counts = count_pending_reviews_by_chapter(conn, user_id, course_id).await?;
     let gating_chapters = chapter_unlocking::points_gating_chapters(conn, &course).await?;
     merge_modules_with_metrics(
-        course_modules,
-        &course_metrics,
-        &user_metrics,
+        course_modules_metrics,
         &course.name,
+        has_passed_course_exam,
         &ChapterProgressInputs {
             standings_by_course_module_id: chapters_by_module,
             list_only_open_at: only_open_chapters.then(Utc::now),
@@ -999,11 +1037,18 @@ struct ChapterProgressInputs {
     gating_chapter_by_chapter_id: HashMap<Uuid, Uuid>,
 }
 
+struct ModuleProgressMetrics {
+    module: CourseModule,
+    user_metrics: Option<UserCourseMetrics>,
+    course_metrics: Option<CourseExerciseMetrics>,
+    completion_attained: Option<bool>,
+    end_questions_answered: Option<bool>,
+}
+
 fn merge_modules_with_metrics(
-    course_modules: Vec<CourseModule>,
-    course_metrics_by_course_module_id: &HashMap<Uuid, CourseExerciseMetrics>,
-    user_metrics_by_course_module_id: &HashMap<Uuid, UserCourseMetrics>,
+    course_modules_metrics: Vec<ModuleProgressMetrics>,
     default_course_module_name_placeholder: &str,
+    has_passed_course_exam: bool,
     chapters: &ChapterProgressInputs,
 ) -> ModelResult<Vec<UserCourseProgress>> {
     let ChapterProgressInputs {
@@ -1012,11 +1057,12 @@ fn merge_modules_with_metrics(
         pending_review_counts_by_chapter_id,
         gating_chapter_by_chapter_id,
     } = chapters;
-    course_modules
+    course_modules_metrics
         .into_iter()
-        .map(|course_module| {
-            let user_metrics = user_metrics_by_course_module_id.get(&course_module.id);
-            let course_metrics = course_metrics_by_course_module_id.get(&course_module.id);
+        .map(|metrics| {
+            let course_module = metrics.module;
+            let user_metrics: Option<UserCourseMetrics> = metrics.user_metrics;
+            let course_metrics: Option<CourseExerciseMetrics> = metrics.course_metrics;
             let requirements = course_module.completion_policy.requirements();
             let standings = chapter_standings_by_course_module_id
                 .get(&course_module.id)
@@ -1041,6 +1087,35 @@ fn merge_modules_with_metrics(
                     )
                 })
                 .collect();
+            let ending_questionnaire_answered = metrics.end_questions_answered.unwrap_or(false);
+            let completion_method = course_module.completion_policy.method();
+            let completion_attained = metrics.completion_attained.unwrap_or(false);
+            let requires_ending_questionnaire = course_module.ending_questions_required;
+
+            // is the user ready to answer end questionnaire?
+            // todo: check the per chapter requirements!!
+            let ready_to_answer_ending_questionnaire = if !completion_attained
+                && requires_ending_questionnaire
+                && !ending_questionnaire_answered
+                && (CompletionMethod::ByExam == completion_method
+                    || CompletionMethod::ByRequirements == completion_method)
+            {
+                if let Some(req) = requirements
+                    && let Some(u_m) = &user_metrics
+                {
+                    // does the user meet the exercise requirements to pass?
+                    u_m.score_given.unwrap_or(0_f32)
+                        >= req.number_of_points_treshold.unwrap_or(0_i32) as f32
+                        && u_m.attempted_exercises.unwrap_or(0)
+                            >= req.number_of_exercises_attempted_treshold.unwrap_or(0) as i64
+                } else {
+                    // check per chapter requirements
+                    false
+                }
+            } else {
+                false
+            };
+
             let progress = UserCourseProgress {
                 course_module_id: course_module.id,
                 // Only default course module doesn't have a name.
@@ -1049,10 +1124,11 @@ fn merge_modules_with_metrics(
                     .unwrap_or_else(|| default_course_module_name_placeholder.to_string()),
                 course_module_order_number: course_module.order_number,
                 score_given: option_f32_to_f32_two_decimals_with_none_as_zero(
-                    user_metrics.and_then(|x| x.score_given),
+                    user_metrics.as_ref().and_then(|x| x.score_given.to_owned()),
                 ),
                 score_required: requirements.and_then(|x| x.number_of_points_treshold),
                 score_maximum: course_metrics
+                    .as_ref()
                     .and_then(|x| x.score_maximum)
                     .map(TryInto::try_into)
                     .transpose()?,
@@ -1066,7 +1142,12 @@ fn merge_modules_with_metrics(
                     .transpose()?,
                 attempted_exercises_required: requirements
                     .and_then(|x| x.number_of_exercises_attempted_treshold),
-                completion_method: course_module.completion_policy.method(),
+                requires_ending_questionnaire,
+                ending_questionnaire_answered,
+                completion_attained,
+                ready_to_answer_ending_questionnaire,
+                exam_passed: has_passed_course_exam,
+                completion_method,
                 per_chapter: requirements.and_then(|x| x.per_chapter.clone()),
                 chapter_requirement_counts: ChapterRequirementCounts::of(standings),
                 chapters,
@@ -2159,7 +2240,7 @@ mod tests {
             .set_timestamps(timestamp, timestamp, None)
             .set_registration_info(None, Some(5.0), None),
         ];
-        let course_metrics_by_course_module_id = HashMap::from([(
+        let mut course_metrics_by_course_module_id = HashMap::from([(
             module_id,
             CourseExerciseMetrics {
                 course_module_id: module_id,
@@ -2167,7 +2248,7 @@ mod tests {
                 score_maximum: Some(10),
             },
         )]);
-        let user_metrics_by_course_module_id = HashMap::from([(
+        let mut user_metrics_by_course_module_id = HashMap::from([(
             module_id,
             UserCourseMetrics {
                 course_module_id: module_id,
@@ -2175,11 +2256,30 @@ mod tests {
                 attempted_exercises: Some(3),
             },
         )]);
+        let mut end_questions_answered_by_course_module_id = HashMap::from([(module_id, false)]);
+        let mut completions = HashMap::from([(module_id, false)]);
+        let course_modules_metrics: Vec<ModuleProgressMetrics> = course_modules
+            .into_iter()
+            .map(|m| {
+                let user_metrics = user_metrics_by_course_module_id.remove(&m.id);
+                let course_metrics = course_metrics_by_course_module_id.remove(&m.id);
+                let completion_attained = completions.remove(&m.id);
+                let end_questions_answered =
+                    end_questions_answered_by_course_module_id.remove(&m.id);
+                ModuleProgressMetrics {
+                    module: m,
+                    user_metrics,
+                    course_metrics,
+                    completion_attained,
+                    end_questions_answered,
+                }
+            })
+            .collect();
+
         let metrics = merge_modules_with_metrics(
-            course_modules,
-            &course_metrics_by_course_module_id,
-            &user_metrics_by_course_module_id,
+            course_modules_metrics,
             "Default module",
+            false,
             &ChapterProgressInputs::default(),
         )
         .unwrap();

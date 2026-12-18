@@ -16,6 +16,7 @@ export interface CourseProgressProps {
   userCourseProgress: UserCourseProgress[]
   /** `null` leaves out the buttons that list every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
+  courseId: string | null
   /** Defaults to every chapter open. */
   lockAvailabilityOf?: ChapterLockResolver["lockAvailabilityOf"]
 }
@@ -25,6 +26,7 @@ const ALL_OPEN: ChapterLockResolver["lockAvailabilityOf"] = () => "open"
 const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = ({
   userCourseProgress,
   courseInstanceLocation,
+  courseId,
   lockAvailabilityOf = ALL_OPEN,
 }) => {
   const [openedModule, setOpenedModule] = useState(0)
@@ -61,6 +63,7 @@ const CourseProgress: React.FC<React.PropsWithChildren<CourseProgressProps>> = (
             <CourseModuleProgressBars
               courseModuleProgress={courseModuleProgress}
               courseInstanceLocation={courseInstanceLocation}
+              courseId={courseId}
               lockAvailabilityOf={lockAvailabilityOf}
               standings={standings}
             />

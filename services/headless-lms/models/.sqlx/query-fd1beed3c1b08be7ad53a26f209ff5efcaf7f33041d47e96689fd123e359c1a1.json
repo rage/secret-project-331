@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\nSELECT id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\nFROM course_modules\nWHERE deleted_at IS NULL\n        ",
+  "query": "\nSELECT id,\n  created_at,\n  updated_at,\n  deleted_at,\n  name,\n  course_id,\n  order_number,\n  copied_from,\n  uh_course_code,\n  completion_method,\n  automatic_completion_number_of_exercises_attempted_treshold,\n  automatic_completion_number_of_points_treshold,\n  exam_requirement,\n  exam_location_description,\n  completion_registration_link_override,\n  ects_credits,\n  certification_enabled,\n  credit_registration_route,\n  ending_questions_required,\n  chapter_unlock_points_percentage,\n  requirement_scope,\n  chapter_points_percentage_threshold,\n  chapter_exercises_attempted_percentage_threshold\nFROM course_modules\nWHERE deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -238,6 +238,17 @@
       },
       {
         "ordinal": 18,
+        "name": "ending_questions_required",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "ending_questions_required"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
         "name": "chapter_unlock_points_percentage",
         "type_info": "Int4",
         "origin": {
@@ -248,7 +259,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "requirement_scope",
         "type_info": {
           "Custom": {
@@ -269,7 +280,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "chapter_points_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -280,7 +291,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "chapter_exercises_attempted_percentage_threshold",
         "type_info": "Int4",
         "origin": {
@@ -313,11 +324,12 @@
       true,
       false,
       false,
+      false,
       true,
       false,
       true,
       true
     ]
   },
-  "hash": "c2396a1981666f919d478c704008bb391668cd8b18d9cd70f0d28cda1b391ea4"
+  "hash": "fd1beed3c1b08be7ad53a26f209ff5efcaf7f33041d47e96689fd123e359c1a1"
 }

@@ -168,6 +168,7 @@
       "**/index.tsx": "${dirname}/index.tsx",
     },
     "js/ts.experimental.useTsgo": true,
+    "js/ts.tsdk.path": "node_modules/@typescript/native",
   },
   "launch": {
     "configurations": [],

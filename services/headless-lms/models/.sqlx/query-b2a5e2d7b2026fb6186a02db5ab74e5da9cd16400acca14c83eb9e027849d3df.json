@@ -1,0 +1,141 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO course_module_ending_questions_answers (\n    question_id,\n    user_id,\n    course_module_id,\n    answer_text_value,\n    answer_select_value,\n    answer_multi_select_value\n  )\nVALUES ($1, $2, $3, $4, $5, $6)\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "question_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "question_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "course_module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "answer_text_value",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "answer_text_value"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "answer_select_value",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "answer_select_value"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "answer_multi_select_value",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "course_module_ending_questions_answers",
+            "name": "answer_multi_select_value"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "b2a5e2d7b2026fb6186a02db5ab74e5da9cd16400acca14c83eb9e027849d3df"
+}

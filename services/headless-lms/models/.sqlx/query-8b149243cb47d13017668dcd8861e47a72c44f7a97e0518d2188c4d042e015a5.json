@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT COUNT(DISTINCT a.question_id) = COUNT(DISTINCT q.id) AS has_answered,\n  cm.id AS cm_id\nFROM course_modules AS cm\n  FULL OUTER JOIN (\n    SELECT q.id\n    FROM course_module_ending_questions AS q\n    WHERE q.course_id = $1\n      OR q.course_id IS NULL\n  ) AS q ON TRUE\n  FULL OUTER JOIN (\n    SELECT a.question_id,\n      a.course_module_id\n    FROM course_module_ending_questions_answers AS a\n    WHERE a.user_id = $2\n  ) AS a ON a.course_module_id = cm.id\nWHERE cm.course_id = $1\nGROUP BY cm.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_answered",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "cm_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_modules",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      false
+    ]
+  },
+  "hash": "8b149243cb47d13017668dcd8861e47a72c44f7a97e0518d2188c4d042e015a5"
+}

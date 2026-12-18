@@ -11,6 +11,7 @@ use crate::{
         self, CourseModuleCompletion, CourseModuleCompletionGranter,
         CourseModuleCompletionWithRegistrationInfo, NewCourseModuleCompletion,
     },
+    course_module_ending_questions_answers,
     course_modules::{self, CompletionPolicy, CompletionRequirements, CourseModule},
     courses, exams,
     library::credit_registration::StudentFacingCreditRegistrationStatus,
@@ -169,6 +170,18 @@ async fn create_automatic_course_module_completion_if_eligible(
         let eligible =
             user_is_eligible_for_automatic_completion(conn, course_module, user_id).await?;
         if eligible {
+            // ending questions are the last step in a course, so check their
+            // status after eligibility check
+            if course_module.ending_questions_required &&!course_module_ending_questions_answers::user_has_answered_all_questions_for_module_id(
+                    conn,
+                    &course_module.id,
+                    &course_module.course_id,
+                    &user_id
+                ).await? {
+                    info!("Cannot create completion because ending questions are required and user hasn't answered.");
+                    return Ok(None)
+
+            }
             let course = courses::get_course(conn, course_module.course_id).await?;
             let user = users::get_by_id(conn, user_id).await?;
             if user.deleted_at.is_some() {
@@ -232,14 +245,16 @@ async fn user_is_eligible_for_automatic_completion(
                     );
                     return Ok(false);
                 }
-                if matches!(course_module.completion_policy, CompletionPolicy::ByExam(_)) {
-                    info!("To complete this module automatically, the user must pass an exam.");
-                    user_has_passed_exam_for_the_course_based_on_points(
+                if matches!(course_module.completion_policy, CompletionPolicy::ByExam(_))
+                    && !user_has_passed_exam_for_the_course_based_on_points(
                         conn,
                         user_id,
                         course_module.course_id,
                     )
-                    .await
+                    .await?
+                {
+                    info!("To complete this module automatically, the user must pass an exam.");
+                    Ok(false)
                 } else {
                     Ok(true)
                 }

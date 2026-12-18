@@ -5,6 +5,7 @@ import styled from "@emotion/styled"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
+import EndQuestionnaireDialog from "@/components/course-material/modals/EndQuestionnaireDialog"
 import CircularProgress from "@/components/course-progress/CircularProgress"
 import PointsBreakdownButton from "@/components/course-progress/PointsBreakdownButton"
 import type { CourseInstanceLocation } from "@/components/course-progress/PointsBreakdownDialog"
@@ -19,6 +20,7 @@ import {
 import type { UserCourseProgress } from "@/generated/course-material-api/types.generated"
 import type { ChapterLockResolver } from "@/hooks/course-material/useChapterAvailability"
 import type { ChapterStanding } from "@/hooks/course-material/useOwnCourseProgress"
+import { baseTheme } from "@/shared-module/common/styles"
 import { omitUndefined } from "@/shared-module/common/utils/nullability"
 
 import ChapterProgressRows from "./ChapterProgressRows"
@@ -28,6 +30,7 @@ export interface CourseModuleProgressBarsProps {
   courseModuleProgress: UserCourseProgress
   /** `null` leaves out the button that lists every exercise. */
   courseInstanceLocation: CourseInstanceLocation | null
+  courseId: string | null
   lockAvailabilityOf: ChapterLockResolver["lockAvailabilityOf"]
   /** Every chapter in the course with exercises, by id. */
   standings: ReadonlyMap<string, ChapterStanding>
@@ -52,6 +55,7 @@ const perChapterWrapperCss = css`
 const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
   courseModuleProgress,
   courseInstanceLocation,
+  courseId,
   lockAvailabilityOf,
   standings,
 }) => {
@@ -79,6 +83,10 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
     requiresExam,
   )
 
+  const showEndQuestionnaire = courseModuleProgress.ready_to_answer_ending_questionnaire
+  console.log(courseModuleProgress)
+
+  // todo: show the congratulations block and update text for course/module
   return (
     <>
       <TotalWrapper className={showsChapterRows ? perChapterWrapperCss : undefined}>
@@ -133,6 +141,38 @@ const CourseModuleProgressBars: React.FC<CourseModuleProgressBarsProps> = ({
           )}
         </div>
       </TotalWrapper>
+      {showEndQuestionnaire && (
+        <Wrapper>
+          <div
+            className={css`
+              width: 100%;
+              margin: 0 auto;
+              text-align: center;
+              padding: 2em 0.75em;
+
+              /** Make sure the visualization does not make the page wider on mobile */
+              max-width: 100%;
+              overflow: hidden;
+
+              display: flex;
+              flex-flow: column nowrap;
+              align-items: center;
+              gap: 1rem;
+              border: solid ${baseTheme.colors.crimson[200]} 3px;
+              border-radius: 0.25rem;
+              background: ${baseTheme.colors.crimson[100]};
+            `}
+          >
+            <div>{t("answer-to-complete-course-description")}</div>
+            {courseId && (
+              <EndQuestionnaireDialog
+                courseId={courseId}
+                courseModuleId={courseModuleProgress.course_module_id}
+              />
+            )}
+          </div>
+        </Wrapper>
+      )}
       <Wrapper>
         <CompletionRequirementsTabulation
           attemptedExercisesRequiredForCompletion={exercises.required}

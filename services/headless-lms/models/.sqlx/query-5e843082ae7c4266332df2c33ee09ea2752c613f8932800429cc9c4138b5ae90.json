@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO page_status_idempotency_keys (\n            idempotency_key,\n            user_id,\n            page_id\n        )\n        VALUES ($1, $2, $3)\n        ON CONFLICT DO NOTHING\n        RETURNING idempotency_key\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "idempotency_key",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "page_status_idempotency_keys",
+            "name": "idempotency_key"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "5e843082ae7c4266332df2c33ee09ea2752c613f8932800429cc9c4138b5ae90"
+}

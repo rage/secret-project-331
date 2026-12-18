@@ -1,7 +1,7 @@
 "use client"
 
 import styled from "@emotion/styled"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { differenceInSeconds, formatDuration, parseISO } from "date-fns"
 import type { TFunction } from "i18next"
 import { useAtomValue } from "jotai"
@@ -9,16 +9,19 @@ import React, { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  getCourseMaterialPageNavigationOptions,
+  getCourseMaterialPageNavigationQueryKey,
+} from "@/generated/course-material-api/@tanstack/react-query.generated"
+import {
+  updatePageReadStatus,
   getCourseMaterialChapterProgress,
-  getCourseMaterialPageNavigation,
 } from "@/generated/course-material-api/sdk.generated"
 import type {
   PageNavigationInformation,
   UserCourseInstanceChapterProgress,
 } from "@/generated/course-material-api/types.generated"
 import useTime from "@/hooks/course-material/useTime"
-import type { NextSectionLinkProps } from "@/shared-module/common/components/NextSectionLink"
-import NextSectionLink from "@/shared-module/common/components/NextSectionLink"
+import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import { monospaceFont } from "@/shared-module/common/styles"
 import { respondToOrLarger } from "@/shared-module/common/styles/respond"
 import { assertNotNullOrUndefined } from "@/shared-module/common/utils/nullability"
@@ -26,6 +29,9 @@ import { dateToString } from "@/shared-module/common/utils/time"
 import { QueryResult } from "@/shared-module/components"
 import { materialInstanceAtom } from "@/state/course-material/selectors"
 import { courseFrontPageRoute, coursePageRoute } from "@/utils/course-material/routing"
+
+import type { NextSectionLinkProps } from ".//NextSectionLink"
+import NextSectionLink from ".//NextSectionLink"
 
 export interface NextPageProps {
   chapterId: string | null
@@ -90,6 +96,7 @@ const ChapterProgress = styled.div`
     }
   }
 `
+type NextPageNavigationProps = Omit<NextSectionLinkProps, "pageReadStatusMutation">
 
 function calculatePercentage(attempted: number, total: number): string {
   if (total === 0) {
@@ -108,16 +115,38 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
   const now = useTime()
   const materialInstance = useAtomValue(materialInstanceAtom)
   const courseInstanceId = materialInstance?.id
+  const queryClient = useQueryClient()
 
-  const getPageRoutingData = useQuery({
-    queryKey: [`pages-${chapterId}-page-routing-data`, currentPageId],
-    queryFn: (): Promise<PageNavigationInformation> =>
-      getCourseMaterialPageNavigation({
+  const getPageRoutingData = useQuery(
+    getCourseMaterialPageNavigationOptions({
+      path: {
+        current_page_id: currentPageId,
+      },
+    }),
+  )
+
+  const updatePageReadStatusMutation = useToastMutation(
+    async (checked: boolean) => {
+      await updatePageReadStatus({
         path: {
-          current_page_id: currentPageId,
+          page_id: currentPageId,
         },
-      }),
-  })
+        body: {
+          page_read: checked,
+        },
+      })
+    },
+    { method: "POST", notify: true },
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: getCourseMaterialPageNavigationQueryKey({
+            path: { current_page_id: currentPageId },
+          }),
+        })
+      },
+    },
+  )
 
   // Compute `shouldFetchChapterProgress` inside `useMemo`
   const shouldFetchChapterProgress = useMemo(
@@ -194,7 +223,10 @@ const NextPage: React.FC<React.PropsWithChildren<NextPageProps>> = ({
                 </div>
               </ChapterProgress>
             )}
-            <NextSectionLink {...nextPageProps} />
+            <NextSectionLink
+              {...nextPageProps}
+              pageReadStatusMutation={updatePageReadStatusMutation}
+            />
           </>
         )
       }}
@@ -210,8 +242,8 @@ function deriveNextpageProps(
   organizationSlug: string,
   courseSlug: string,
   currentPageId: string,
-): NextSectionLinkProps {
-  const res: NextSectionLinkProps = {
+): NextPageNavigationProps {
+  const res: NextPageNavigationProps = {
     title: t("reached-end-of-topic"),
     subtitle: t("proceed-to-next-topic"),
     nextTitle: "",
@@ -220,6 +252,7 @@ function deriveNextpageProps(
       courseSlug,
       info.chapter_front_page?.url_path ?? "",
     ),
+    currentPageRead: info.current_page_read,
   }
 
   const endOfCourse = info.next_page === null || info.next_page === undefined

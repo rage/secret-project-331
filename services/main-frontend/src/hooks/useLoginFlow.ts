@@ -1,6 +1,7 @@
 "use client"
 
 import type { TFunction } from "i18next"
+import { useAtomValue } from "jotai"
 import { useContext, useEffect, useState } from "react"
 
 import useUserResearchConsentQuery from "@/hooks/useUserResearchConsentQuery"
@@ -11,6 +12,7 @@ import {
 } from "@/shared-module/common/generated/auth-api/sdk.generated"
 import useToastMutation from "@/shared-module/common/hooks/useToastMutation"
 import "@/shared-module/common/init/registerAuthApiClients"
+import { blockIntersectionObserverAtom } from "@/state/blockIntersectionObserver"
 
 export type LoginStep =
   | { step: "credentials" }
@@ -44,6 +46,8 @@ export const useLoginFlow = (onComplete: () => void, t: TFunction): UseLoginFlow
   const [verificationToken, setVerificationToken] = useState<string | null>(null)
 
   const getUserConsent = useUserResearchConsentQuery()
+
+  const blockTracker = useAtomValue(blockIntersectionObserverAtom)
 
   const loginMutation = useToastMutation(
     async (credentials: { email: string; password: string }) => {
@@ -110,6 +114,7 @@ export const useLoginFlow = (onComplete: () => void, t: TFunction): UseLoginFlow
   const submitCredentials = async (email: string, password: string) => {
     try {
       await loginMutation.mutateAsync({ email, password })
+      blockTracker?.clearAllBatches()
     } catch (e) {
       if (!(e instanceof Error)) {
         throw e

@@ -3239,6 +3239,7 @@
       },
       "PageNavigationInformation": {
         "type": "object",
+        "required": ["current_page_read"],
         "properties": {
           "chapter_front_page": {
             "oneOf": [
@@ -3249,6 +3250,9 @@
                 "type": "null"
               }
             ]
+          },
+          "current_page_read": {
+            "type": "boolean"
           },
           "next_page": {
             "oneOf": [

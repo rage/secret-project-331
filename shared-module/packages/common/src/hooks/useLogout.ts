@@ -14,12 +14,14 @@ export default function useLogout() {
   const loginStateContext = useContext(LoginStateContext)
 
   /** Logs out the current user and keeps client state consistent on failures. */
-  const logout = async () => {
+  const logout = async (): Promise<boolean> => {
+    let logoutSuccessful = true
     let logoutError: unknown = null
     try {
       await postAuthLogout()
     } catch (error) {
       logoutError = error
+      logoutSuccessful = false
     } finally {
       await queryClient.cancelQueries()
       queryClient.removeQueries()
@@ -32,6 +34,7 @@ export default function useLogout() {
     if (logoutError) {
       toast.error("Logout failed. Please try again.")
     }
+    return logoutSuccessful
   }
 
   return { logout }

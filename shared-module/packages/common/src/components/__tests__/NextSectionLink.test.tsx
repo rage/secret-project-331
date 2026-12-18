@@ -1,9 +1,10 @@
 "use client"
 
+import type { UseMutationResult } from "@tanstack/react-query"
 import { render, screen } from "@testing-library/react"
 import React from "react"
 
-import NextSectionLink from "../NextSectionLink"
+import NextSectionLink from "../../../../../../services/main-frontend/src/components/course-material/ContentRenderer/moocfi/NavigationContainer/NextSectionLink"
 
 jest.mock("next/link", () => ({
   __esModule: true,
@@ -23,7 +24,17 @@ jest.mock("../../img/arrow.svg", () => () => null)
 jest.mock("../../img/backarrow.svg", () => () => null)
 jest.mock("../../img/up-arrow.svg", () => () => null)
 
-const base = { title: "Next", subtitle: "Sub", nextTitle: "Runestones", url: "/next" }
+const base = {
+  title: "Next",
+  subtitle: "Sub",
+  nextTitle: "Runestones",
+  url: "/next",
+  currentPageRead: false,
+  pageReadStatusMutation: {
+    mutate: jest.fn(),
+    isPending: false,
+  } as unknown as UseMutationResult<void, unknown, boolean, unknown>,
+}
 
 describe("NextSectionLink", () => {
   test("names the previous page when a title is given", () => {

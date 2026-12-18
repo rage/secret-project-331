@@ -2,17 +2,21 @@
 
 import { css } from "@emotion/css"
 import styled from "@emotion/styled"
+import type { UseMutationResult } from "@tanstack/react-query"
+import { OpenBook } from "@vectopus/atlas-icons-react"
 import Link from "next/link"
 import React from "react"
 import { useTranslation } from "react-i18next"
 
-import ArrowSVGIcon from "../img/arrow.svg"
-import BackArrowIcon from "../img/backarrow.svg"
-import TopArrowSVGIcon from "../img/up-arrow.svg"
-import { baseTheme, headingFont, typography } from "../styles"
-import { respondToOrLarger } from "../styles/respond"
-import LinkOrNoLink from "./LinkOrNoLink"
-import HideTextInSystemTests from "./system-tests/HideTextInSystemTests"
+import ArrowSVGIcon from "@/img/course-material/arrow.svg"
+import BackArrowIcon from "@/img/course-material/backarrow.svg"
+import StrikedBook from "@/img/course-material/striked-book.svg"
+import TopArrowSVGIcon from "@/img/course-material/up-arrow.svg"
+import HideTextInSystemTests from "@/shared-module/common/components/system-tests/HideTextInSystemTests"
+import { baseTheme, headingFont, typography } from "@/shared-module/common/styles"
+import { respondToOrLarger } from "@/shared-module/common/styles/respond"
+import { Button } from "@/shared-module/components/components/Button"
+import LinkOrNoLink from "@/shared-module/components/components/LinkOrNoLink"
 
 export interface NextSectionLinkProps {
   title: string
@@ -23,6 +27,8 @@ export interface NextSectionLinkProps {
   /** Names the previous page in its link ("Previous: <title>"); the generic label if omitted. */
   previousTitle?: string
   chapterFrontPageURL?: string
+  currentPageRead: boolean
+  pageReadStatusMutation: UseMutationResult<void, unknown, boolean, unknown>
 }
 
 const Wrapper = styled.div`
@@ -88,8 +94,11 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
   previous,
   previousTitle,
   chapterFrontPageURL,
+  currentPageRead,
+  pageReadStatusMutation,
 }) => {
   const { t } = useTranslation()
+
   return (
     <Wrapper>
       <div
@@ -107,7 +116,6 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
             <span>{t("chapter-front-page")}</span>
           </StyledLink>
         )}
-
         <h2
           className={css`
             font-size: clamp(28px, 3vw, 2rem);
@@ -119,22 +127,15 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
         >
           {title}
         </h2>
-        <p
-          className={css`
-            font-size: 18px;
-            color: ${baseTheme.colors.gray[700]};
-            font-weight: 500;
-            margin: 0.3rem 0;
-            padding: 0;
-            display: flex;
-
-            ${respondToOrLarger.md} {
-              font-size: 20px;
-            }
-          `}
+        <Button
+          variant="tertiary"
+          icon={currentPageRead ? <StrikedBook /> : <OpenBook />}
+          onPress={() => pageReadStatusMutation.mutate(!currentPageRead)}
+          isLoading={pageReadStatusMutation.isPending}
         >
-          {subtitle}
-        </p>
+          {currentPageRead ? t("mark-page-as-unread") : t("mark-page-as-read")}
+        </Button>
+
         <div
           className={css`
             display: grid;
@@ -256,7 +257,7 @@ const NextSectionLink: React.FC<React.PropsWithChildren<NextSectionLinkProps>> =
                   }
                 `}
               >
-                <span className="next-page-subtitle">{t("next-page")}:</span>
+                <span className="next-page-subtitle">{subtitle}:</span>
                 <span className="next-page-title">
                   <HideTextInSystemTests
                     text={nextTitle}

@@ -5,8 +5,9 @@
 //! written when the right to mail is claimed, before a delivery exists, so a crash between the two
 //! phases cannot mail twice. A row holds its address only while its link can still be used; once
 //! the link has expired or been used, a later mail to the address replaces it.
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
+use headless_lms_utils::secret_string::expose_option;
 use secrecy::ExposeSecret;
 use utoipa::ToSchema;
 
@@ -14,6 +15,8 @@ use crate::email_deliveries::{
     EmailSendStatus, EmailSendStatusFacts, EmailSendStatusReport, derive_email_send_status,
     get_send_statuses, is_hard_send_failure,
 };
+use crate::library::credit_registration::likely_ignoring::LikelyIgnoringPage;
+use crate::library::credit_registration::student_notifications::RegistrationStatusPage;
 use crate::prelude::*;
 
 #[derive(Debug, Clone)]
@@ -35,6 +38,27 @@ pub struct CreditRegistrationAccountLinkingEmail {
     pub replaced_at: Option<DateTime<Utc>>,
     /// The mooc.fi target whose registration flow sent the mail, in place of `course_id`.
     pub external_credit_target_id: Option<Uuid>,
+    /// Set on a mail sent past the caps for a registration likely ignoring linking emails.
+    pub credit_registration_id: Option<Uuid>,
+    pub likely_ignoring_kind: Option<LikelyIgnoringLinkingMailKind>,
+    pub requested_by_user_id: Option<Uuid>,
+    pub other_sisu_address: Option<DbSecret>,
+}
+
+/// Which linking mail a registration likely ignoring linking emails got; each has its own template.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, Hash, Type, ToSchema)]
+#[sqlx(
+    type_name = "likely_ignoring_linking_mail_kind",
+    rename_all = "snake_case"
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LikelyIgnoringLinkingMailKind {
+    /// The person had linking mails for the course before this one.
+    AfterEarlierEmails,
+    /// The first linking mail the person gets for the course.
+    FirstContact,
+    /// Sent once, when the link of one of the other two expired unused.
+    Reminder,
 }
 
 /// The course or mooc.fi target whose registration flow a linking mail is sent for: what the dedup
@@ -46,6 +70,19 @@ pub enum LinkingMailSource {
 }
 
 impl LinkingMailSource {
+    /// The source a row's `course_id` and `external_credit_target_id` columns name, the course
+    /// first; `None` when they name neither.
+    pub fn from_ids(
+        course_id: Option<Uuid>,
+        external_credit_target_id: Option<Uuid>,
+    ) -> Option<Self> {
+        match (course_id, external_credit_target_id) {
+            (Some(course_id), _) => Some(Self::Course(course_id)),
+            (None, Some(target_id)) => Some(Self::ExternalCreditTarget(target_id)),
+            (None, None) => None,
+        }
+    }
+
     /// The course's or target's id, which is what the dedup key holds.
     pub fn id(self) -> Uuid {
         match self {
@@ -88,6 +125,16 @@ pub struct NewAccountLinkingEmail {
     pub emailed_to: DbSecret,
     pub student_number_verification_token_id: Option<Uuid>,
     pub email_delivery_id: Option<Uuid>,
+}
+
+/// What a linking mail sent past the caps for a registration likely ignoring linking emails
+/// records beyond an ordinary one.
+#[derive(Debug, Clone)]
+pub struct LikelyIgnoringMail {
+    pub credit_registration_id: Uuid,
+    pub kind: LikelyIgnoringLinkingMailKind,
+    pub requested_by_user_id: Uuid,
+    pub other_sisu_address: Option<DbSecret>,
 }
 
 /// Claims the right to mail this (person, course or target, address); `None` means another row
@@ -318,20 +365,21 @@ WHERE e.sisu_person_id = slot.sisu_person_id
     Ok(())
 }
 
-/// Batched form of [`claim_send_slot`], keyed by token: returns the
-/// `student_number_verification_token_id` of every row actually inserted, so the caller can tell
-/// which candidates lost the race to the unique index.
+/// Batched [`claim_send_slot`]: maps the `student_number_verification_token_id` of every row
+/// actually inserted to the row's id, so the caller can tell which candidates lost the race to the
+/// unique index.
 ///
-/// `token_ids[i]` is the token already minted for `new[i]`, taken separately rather than read from
-/// `new[i].student_number_verification_token_id`: that field stays `Option` because it really can be
-/// absent on the single-row [`claim_send_slot`], but a batched claim always has one.
+/// `token_ids[i]` is the token already minted for `new[i]`; it is separate because the field on
+/// `new[i]` is `Option`. `likely_ignoring[i]` is what `new[i]` records as a likely-ignoring mail,
+/// if it is one.
 pub async fn claim_send_slots(
     conn: &mut PgConnection,
     new: &[NewAccountLinkingEmail],
     token_ids: &[Uuid],
-) -> ModelResult<HashSet<Uuid>> {
+    likely_ignoring: &[Option<&LikelyIgnoringMail>],
+) -> ModelResult<HashMap<Uuid, Uuid>> {
     if new.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let student_numbers: Vec<String> = new
         .iter()
@@ -350,8 +398,27 @@ pub async fn claim_send_slots(
         .iter()
         .map(|n| n.emailed_to.expose_secret().to_owned())
         .collect();
+    let likely_ignoring = likely_ignoring.iter().copied();
+    let credit_registration_ids: Vec<Option<Uuid>> = likely_ignoring
+        .clone()
+        .map(|mail| mail.map(|mail| mail.credit_registration_id))
+        .collect();
+    let likely_ignoring_kinds: Vec<Option<LikelyIgnoringLinkingMailKind>> = likely_ignoring
+        .clone()
+        .map(|mail| mail.map(|mail| mail.kind))
+        .collect();
+    let requested_by_user_ids: Vec<Option<Uuid>> = likely_ignoring
+        .clone()
+        .map(|mail| mail.map(|mail| mail.requested_by_user_id))
+        .collect();
+    let other_sisu_addresses: Vec<Option<String>> = likely_ignoring
+        .map(|mail| {
+            mail.and_then(|mail| expose_option(&mail.other_sisu_address))
+                .map(str::to_owned)
+        })
+        .collect();
 
-    let claimed = sqlx::query_scalar!(
+    let claimed = sqlx::query!(
         r#"
 INSERT INTO credit_registration_account_linking_emails (
     student_number,
@@ -359,10 +426,27 @@ INSERT INTO credit_registration_account_linking_emails (
     course_id,
     external_credit_target_id,
     emailed_to,
-    student_number_verification_token_id
+    student_number_verification_token_id,
+    credit_registration_id,
+    likely_ignoring_kind,
+    requested_by_user_id,
+    other_sisu_address
   )
-SELECT * FROM UNNEST($1::text [], $2::text [], $3::uuid [], $6::uuid [], $4::text [], $5::uuid []) ON CONFLICT DO NOTHING
-RETURNING student_number_verification_token_id AS "token_id!"
+SELECT *
+FROM UNNEST(
+    $1::text [],
+    $2::text [],
+    $3::uuid [],
+    $6::uuid [],
+    $4::text [],
+    $5::uuid [],
+    $7::uuid [],
+    $8::likely_ignoring_linking_mail_kind [],
+    $9::uuid [],
+    $10::text []
+  ) ON CONFLICT DO NOTHING
+RETURNING student_number_verification_token_id AS "token_id!",
+  id
         "#,
         &student_numbers,
         &sisu_person_ids,
@@ -370,10 +454,17 @@ RETURNING student_number_verification_token_id AS "token_id!"
         &emailed_tos,
         token_ids,
         &external_credit_target_ids as &[Option<Uuid>],
+        &credit_registration_ids as &[Option<Uuid>],
+        &likely_ignoring_kinds as &[Option<LikelyIgnoringLinkingMailKind>],
+        &requested_by_user_ids as &[Option<Uuid>],
+        &other_sisu_addresses as &[Option<String>],
     )
     .fetch_all(conn)
     .await?;
-    Ok(claimed.into_iter().collect())
+    Ok(claimed
+        .into_iter()
+        .map(|row| (row.token_id, row.id))
+        .collect())
 }
 
 /// What the mail carrying this token was sent for; `None` for a token no mail carries.
@@ -394,13 +485,8 @@ LIMIT 1
     )
     .fetch_optional(conn)
     .await?;
-    Ok(
-        row.and_then(|row| match (row.course_id, row.external_credit_target_id) {
-            (Some(course_id), _) => Some(LinkingMailSource::Course(course_id)),
-            (None, Some(target_id)) => Some(LinkingMailSource::ExternalCreditTarget(target_id)),
-            (None, None) => None,
-        }),
-    )
+    Ok(row
+        .and_then(|row| LinkingMailSource::from_ids(row.course_id, row.external_credit_target_id)))
 }
 
 /// This course's newest linking mail for each of these Sisu people, keyed by person id.
@@ -412,7 +498,23 @@ pub async fn get_latest_by_course_and_persons(
     let res = sqlx::query_as!(
         CreditRegistrationAccountLinkingEmail,
         r#"
-SELECT DISTINCT ON (sisu_person_id) *
+SELECT DISTINCT ON (sisu_person_id) id,
+  created_at,
+  updated_at,
+  deleted_at,
+  student_number,
+  sisu_person_id,
+  course_id,
+  emailed_to,
+  student_number_verification_token_id,
+  email_delivery_id,
+  sent_at,
+  replaced_at,
+  external_credit_target_id,
+  credit_registration_id,
+  likely_ignoring_kind AS "likely_ignoring_kind: LikelyIgnoringLinkingMailKind",
+  requested_by_user_id,
+  other_sisu_address AS "other_sisu_address: DbSecret"
 FROM credit_registration_account_linking_emails
 WHERE course_id = $1
   AND sisu_person_id = ANY($2::text [])
@@ -443,7 +545,23 @@ pub async fn get_by_source_and_student_number(
     let res = sqlx::query_as!(
         CreditRegistrationAccountLinkingEmail,
         r#"
-SELECT *
+SELECT id,
+  created_at,
+  updated_at,
+  deleted_at,
+  student_number,
+  sisu_person_id,
+  course_id,
+  emailed_to,
+  student_number_verification_token_id,
+  email_delivery_id,
+  sent_at,
+  replaced_at,
+  external_credit_target_id,
+  credit_registration_id,
+  likely_ignoring_kind AS "likely_ignoring_kind: LikelyIgnoringLinkingMailKind",
+  requested_by_user_id,
+  other_sisu_address AS "other_sisu_address: DbSecret"
 FROM credit_registration_account_linking_emails
 WHERE (
     course_id = $1
@@ -468,7 +586,23 @@ pub async fn get_by_sisu_person_id(
     let res = sqlx::query_as!(
         CreditRegistrationAccountLinkingEmail,
         r#"
-SELECT *
+SELECT id,
+  created_at,
+  updated_at,
+  deleted_at,
+  student_number,
+  sisu_person_id,
+  course_id,
+  emailed_to,
+  student_number_verification_token_id,
+  email_delivery_id,
+  sent_at,
+  replaced_at,
+  external_credit_target_id,
+  credit_registration_id,
+  likely_ignoring_kind AS "likely_ignoring_kind: LikelyIgnoringLinkingMailKind",
+  requested_by_user_id,
+  other_sisu_address AS "other_sisu_address: DbSecret"
 FROM credit_registration_account_linking_emails
 WHERE sisu_person_id = $1
   AND deleted_at IS NULL
@@ -477,6 +611,68 @@ ORDER BY sent_at DESC
         sisu_person_id
     )
     .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
+/// A Sisu person a registration in `likely_ignoring_linking_emails` was judged to be.
+#[derive(Debug, Clone)]
+pub struct LikelyIgnoringPerson {
+    pub sisu_person_id: DbSecret,
+    /// The registration's student.
+    pub user_id: Uuid,
+}
+
+/// The person of every registration still in `likely_ignoring_linking_emails`.
+pub async fn get_likely_ignoring_persons(
+    conn: &mut PgConnection,
+) -> ModelResult<Vec<LikelyIgnoringPerson>> {
+    let res = sqlx::query_as!(
+        LikelyIgnoringPerson,
+        r#"
+SELECT DISTINCT e.sisu_person_id,
+  cr.user_id
+FROM credit_registrations cr
+  JOIN credit_registration_account_linking_emails e ON e.id = cr.likely_ignoring_linking_email_id
+WHERE cr.state = 'likely_ignoring_linking_emails'
+  AND cr.deleted_at IS NULL
+  AND cr.superseded_by_id IS NULL
+        "#
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
+/// The likely-ignoring mail to `sisu_person_id` that one of `user_id`'s registrations in
+/// `likely_ignoring_linking_emails` follows, while its link is still usable. Retired mails count:
+/// their links still work.
+pub async fn get_live_likely_ignoring_mail_id(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    sisu_person_id: &str,
+) -> ModelResult<Option<Uuid>> {
+    let res = sqlx::query_scalar!(
+        r#"
+SELECT e.id
+FROM credit_registrations cr
+  JOIN credit_registration_account_linking_emails e ON e.id = cr.likely_ignoring_linking_email_id
+  JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id
+WHERE cr.user_id = $2
+  AND cr.state = 'likely_ignoring_linking_emails'
+  AND cr.deleted_at IS NULL
+  AND cr.superseded_by_id IS NULL
+  AND e.sisu_person_id = $1
+  AND t.used_at IS NULL
+  AND t.expires_at > now()
+  AND t.deleted_at IS NULL
+ORDER BY e.sent_at DESC
+LIMIT 1
+        "#,
+        sisu_person_id,
+        user_id,
+    )
+    .fetch_optional(conn)
     .await?;
     Ok(res)
 }
@@ -516,6 +712,10 @@ pub struct LinkingMailToQueue {
     /// The course's name, or the mooc.fi target's.
     pub course_name: String,
     pub course_language_code: String,
+    /// Picks the template: `None` for an ordinary linking mail.
+    pub likely_ignoring_kind: Option<LikelyIgnoringLinkingMailKind>,
+    /// Where a likely-ignoring mail's `STATUS_LINK` points; `None` for an ordinary linking mail.
+    pub likely_ignoring_page: Option<LikelyIgnoringPage>,
 }
 
 /// Claims slots whose mail has not been queued yet, oldest first.
@@ -533,20 +733,33 @@ pub async fn claim_unqueued(
     course_id: Option<Uuid>,
     external_credit_target_id: Option<Uuid>,
 ) -> ModelResult<Vec<LinkingMailToQueue>> {
-    let res = sqlx::query_as!(
-        LinkingMailToQueue,
+    let rows = sqlx::query!(
         r#"
 SELECT e.id AS "id!",
-  e.emailed_to AS "emailed_to!",
-  e.student_number AS "student_number!",
-  t.first_names AS "first_names?",
+  e.emailed_to AS "emailed_to!: DbSecret",
+  e.student_number AS "student_number!: DbSecret",
+  t.first_names AS "first_names?: DbSecret",
   t.token AS "token!: DbSecret",
   COALESCE(c.name, target.name) AS "course_name!",
-  COALESCE(c.language_code, target.language_code) AS "course_language_code!"
+  COALESCE(c.language_code, target.language_code) AS "course_language_code!",
+  e.likely_ignoring_kind AS "likely_ignoring_kind: LikelyIgnoringLinkingMailKind",
+  cr.course_module_id AS "registration_course_module_id?",
+  registration_target.moocfi_course_id AS "registration_moocfi_course_id?",
+  (
+    SELECT COUNT(*)
+    FROM credit_registrations other
+    WHERE other.user_id = cr.user_id
+      AND other.state = 'likely_ignoring_linking_emails'
+      AND other.superseded_by_id IS NULL
+      AND other.deleted_at IS NULL
+  ) AS "likely_ignoring_count!"
 FROM credit_registration_account_linking_emails e
   JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id
   LEFT JOIN courses c ON c.id = e.course_id
   LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id
+  LEFT JOIN credit_registrations cr ON cr.id = e.credit_registration_id
+  AND cr.deleted_at IS NULL
+  LEFT JOIN external_credit_targets registration_target ON registration_target.id = cr.external_credit_target_id
 WHERE e.email_delivery_id IS NULL
   AND e.deleted_at IS NULL
   AND c.deleted_at IS NULL
@@ -564,7 +777,28 @@ LIMIT $1
     )
     .fetch_all(conn)
     .await?;
-    Ok(res)
+    Ok(rows
+        .into_iter()
+        .map(|row| LinkingMailToQueue {
+            id: row.id,
+            emailed_to: row.emailed_to,
+            student_number: row.student_number,
+            first_names: row.first_names,
+            token: row.token,
+            course_name: row.course_name,
+            course_language_code: row.course_language_code,
+            likely_ignoring_kind: row.likely_ignoring_kind,
+            likely_ignoring_page: row.likely_ignoring_kind.map(|_| {
+                LikelyIgnoringPage::choose(
+                    RegistrationStatusPage::from_ids(
+                        row.registration_course_module_id,
+                        row.registration_moocfi_course_id,
+                    ),
+                    row.likely_ignoring_count,
+                )
+            }),
+        })
+        .collect())
 }
 
 /// Records which delivery carries this mail, which is also what takes the slot out of the queue.
@@ -1044,6 +1278,7 @@ mod tests {
                 last_name: Some("Virtanen".to_string().into()),
                 source: LinkingMailSource::Course(course_id),
                 address: Some(DbSecret::new("aada@example.com")),
+                likely_ignoring_mail: None,
             },
         )
         .await
@@ -1442,6 +1677,114 @@ ORDER BY page.sent_at DESC,
                 claimed_by_user_id: row.claimed_by_user_id,
                 claimed_by_email: row.claimed_by_email,
                 total_count: row.total_count,
+            }
+        })
+        .collect())
+}
+
+/// What became of one linking email, the most telling fact first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LinkingEmailOutcome {
+    LinkUsed,
+    /// A later mail took its place, or the person was unlinked before the link was used.
+    Replaced,
+    /// The link expired unused.
+    Expired,
+    /// The link can still be used; also a mail with no link.
+    Usable,
+}
+
+/// One linking email from an address or student number's history, as the admin dialogs list it.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, ToSchema)]
+pub struct LinkingEmailToAddress {
+    pub id: Uuid,
+    /// The course's name, or "mooc.fi: " and the target's name.
+    pub course_name: String,
+    /// In full: admins read it to see where the mail went.
+    pub emailed_to: String,
+    /// When the right to mail was claimed.
+    pub claimed_at: DateTime<Utc>,
+    /// `None` while the mail has no delivery yet.
+    pub send_status: Option<EmailSendStatusReport>,
+    pub outcome: LinkingEmailOutcome,
+    pub link_used_at: Option<DateTime<Utc>>,
+    pub link_expires_at: Option<DateTime<Utc>>,
+}
+
+/// Every linking email ever claimed for `address` or `student_number`, newest first, replaced and
+/// removed ones included. A `None` key matches nothing.
+///
+/// `address` matches ignoring case and surrounding spaces, whichever person the mail was for.
+/// `student_number` is the number the mail was about when it went out.
+pub async fn get_history(
+    conn: &mut PgConnection,
+    address: Option<&str>,
+    student_number: Option<&str>,
+) -> ModelResult<Vec<LinkingEmailToAddress>> {
+    let rows = sqlx::query!(
+        r#"
+SELECT e.id,
+  COALESCE(c.name, 'mooc.fi: ' || target.name) AS "course_name!",
+  e.emailed_to,
+  e.sent_at AS claimed_at,
+  e.email_delivery_id,
+  (
+    e.replaced_at IS NOT NULL
+    OR e.deleted_at IS NOT NULL
+  ) AS "is_replaced!",
+  (
+    e.student_number_verification_token_id IS NULL
+    OR is_usable_verification_token(t)
+  ) AS "is_usable!",
+  t.used_at AS "link_used_at?",
+  t.expires_at AS "link_expires_at?"
+FROM credit_registration_account_linking_emails e
+  LEFT JOIN courses c ON c.id = e.course_id
+  LEFT JOIN external_credit_targets target ON target.id = e.external_credit_target_id
+  LEFT JOIN student_number_verification_tokens t ON t.id = e.student_number_verification_token_id
+WHERE (
+    $1::text IS NOT NULL
+    AND LOWER(TRIM(e.emailed_to)) = LOWER(TRIM($1))
+  )
+  OR (
+    $2::text IS NOT NULL
+    AND e.student_number = $2
+  )
+ORDER BY e.sent_at DESC,
+  e.id
+        "#,
+        address,
+        student_number,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+    let delivery_ids: Vec<Uuid> = rows
+        .iter()
+        .filter_map(|row| row.email_delivery_id)
+        .collect();
+    let mut deliveries = get_send_statuses(conn, &delivery_ids).await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let outcome = if row.link_used_at.is_some() {
+                LinkingEmailOutcome::LinkUsed
+            } else if row.is_replaced {
+                LinkingEmailOutcome::Replaced
+            } else if row.is_usable {
+                LinkingEmailOutcome::Usable
+            } else {
+                LinkingEmailOutcome::Expired
+            };
+            LinkingEmailToAddress {
+                id: row.id,
+                course_name: row.course_name,
+                emailed_to: row.emailed_to.expose_secret().to_owned(),
+                claimed_at: row.claimed_at,
+                send_status: row.email_delivery_id.and_then(|id| deliveries.remove(&id)),
+                outcome,
+                link_used_at: row.link_used_at,
+                link_expires_at: row.link_expires_at,
             }
         })
         .collect())

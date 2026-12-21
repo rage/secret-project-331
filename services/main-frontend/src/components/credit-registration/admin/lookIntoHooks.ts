@@ -2,13 +2,15 @@ import type { QueryFunction } from "@tanstack/react-query"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 
 import {
-  adminSearchAccountsForLookIntoOptions,
+  adminSearchAccountsForLookIntoQueryKey,
   getCreditRegistrationEarlierEntriesOptions,
   getCreditRegistrationEarlierReasonsOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import {
   adminCheckSamePersonForLookInto,
   adminLookIntoCreditRegistration,
+  adminSearchAccountsForLookInto,
+  listAccountLinkingEmailHistory,
 } from "@/generated/api/sdk.generated"
 import type {
   AdminLookIntoOutcome,
@@ -45,12 +47,25 @@ export const useEarlierEntries = (source: EarlierEntriesSource) => {
   })
 }
 
-/** Accounts matching a student number, an email address or a name; idle while `query` is empty. */
+/**
+ * Accounts matching a student number, an email address or a name, with the query they answer; idle
+ * while `query` is empty. A new search keeps the last results up while it runs, and their own
+ * query names them meanwhile.
+ */
 export const useLookIntoAccountSearch = (registrationId: string, query: string) =>
   useQuery({
-    ...adminSearchAccountsForLookIntoOptions({
+    queryKey: adminSearchAccountsForLookIntoQueryKey({
       path: { credit_registration_id: registrationId },
       query: { query },
+    }),
+    queryFn: async ({ signal }) => ({
+      query,
+      results: await adminSearchAccountsForLookInto({
+        path: { credit_registration_id: registrationId },
+        query: { query },
+        signal,
+        throwOnError: true,
+      }),
     }),
     enabled: query !== "",
     placeholderData: keepPreviousData,
@@ -88,5 +103,23 @@ export const useLookIntoPreview = (registrationId: string, outcome: AdminLookInt
         body: { outcome: outcome as AdminLookIntoOutcome, dry_run: true },
       }),
     enabled: outcome !== null,
+    ...LIVE_LOOKUP,
+  })
+
+export const LINKING_EMAIL_HISTORY_KEY = "credit-registration-linking-email-history"
+
+/** Whose history to list: one address, or one student number whose address is not known yet. */
+export type LinkingEmailHistoryKey = { address: string } | { studentNumber: string }
+
+/** Linking emails sent to an address or about a student number, newest first. */
+export const useLinkingEmailHistory = (of: LinkingEmailHistoryKey) =>
+  useQuery({
+    queryKey: [LINKING_EMAIL_HISTORY_KEY, of],
+    queryFn: ({ signal }) =>
+      listAccountLinkingEmailHistory({
+        body: "address" in of ? { address: of.address } : { student_number: of.studentNumber },
+        signal,
+        throwOnError: true,
+      }),
     ...LIVE_LOOKUP,
   })

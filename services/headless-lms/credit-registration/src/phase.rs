@@ -116,6 +116,7 @@ const PRECONDITIONS: PhaseSpec = PhaseSpec {
     name: "preconditions",
     owned_states: &[
         CreditRegistrationState::Pending,
+        CreditRegistrationState::LikelyIgnoringLinkingEmails,
         CreditRegistrationState::FailedRetryable,
         CreditRegistrationState::Blocked,
     ],

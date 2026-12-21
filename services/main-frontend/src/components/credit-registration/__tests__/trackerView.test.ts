@@ -23,6 +23,7 @@ const registration = (overrides: Partial<MyCreditRegistration> = {}): MyCreditRe
   next_attempt_at: "2026-09-08T08:40:00Z",
   registered_at: null,
   sisu_attainment_id: null,
+  is_partial_attainment: false,
   student_number: null,
   grade_id: null,
   grade_scale_id: null,

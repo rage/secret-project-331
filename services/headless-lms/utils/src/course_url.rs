@@ -1,5 +1,10 @@
 use url::Url;
 
+/// `path`, which starts with `/`, on the site at `base_url`.
+pub fn absolute_url(base_url: &str, path: &str) -> String {
+    format!("{}{path}", base_url.trim_end_matches('/'))
+}
+
 pub fn build_course_url(base_url: &str, org_slug: &str, course_slug: &str) -> String {
     format!(
         "{}/org/{}/courses/{}",

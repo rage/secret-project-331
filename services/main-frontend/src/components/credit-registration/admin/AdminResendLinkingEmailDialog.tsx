@@ -24,6 +24,8 @@ import type { DialogOpenState } from "./AdminActionDialog"
 import { sendStatusLabel } from "./adminCreditRegistrationCopy"
 import { AUDIT_ACTION } from "./auditActions"
 import { ResendOutcomeNotice } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
+import { LINKING_EMAIL_HISTORY_KEY } from "./lookIntoHooks"
 import { ReasonField, useReasonRequiredForm } from "./ReasonConfirmDialog"
 
 interface Props extends DialogOpenState {
@@ -75,6 +77,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
       if (sent.outcome === RESEND_QUEUED) {
         reset(DEFAULT_FIELDS)
       }
+      void queryClient.invalidateQueries({ queryKey: [LINKING_EMAIL_HISTORY_KEY] })
       onSent?.(sent)
     },
   )
@@ -149,6 +152,7 @@ const AdminResendLinkingEmailDialog: React.FC<Props> = ({
             isRequired={override}
           />
         </form>
+        <LinkingEmailHistoryTable of={{ studentNumber }} />
       </div>
     </Dialog>
   )

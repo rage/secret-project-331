@@ -82,7 +82,9 @@
                 "mark_wrong_course",
                 "withdraw_enrolment_verdict",
                 "cancel_handled_another_way",
-                "send_old_account_instructions"
+                "send_old_account_instructions",
+                "set_course_module_partial_attainment",
+                "mark_likely_ignoring_linking_emails"
               ]
             }
           }
@@ -197,6 +199,7 @@
             "kind": {
               "Enum": [
                 "pending",
+                "likely_ignoring_linking_emails",
                 "ready_to_submit",
                 "resolving_enrolment",
                 "checking_enrolment",
@@ -233,6 +236,7 @@
             "kind": {
               "Enum": [
                 "pending",
+                "likely_ignoring_linking_emails",
                 "ready_to_submit",
                 "resolving_enrolment",
                 "checking_enrolment",
@@ -405,7 +409,9 @@
                       "mark_wrong_course",
                       "withdraw_enrolment_verdict",
                       "cancel_handled_another_way",
-                      "send_old_account_instructions"
+                      "send_old_account_instructions",
+                      "set_course_module_partial_attainment",
+                      "mark_likely_ignoring_linking_emails"
                     ]
                   }
                 }

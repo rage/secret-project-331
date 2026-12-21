@@ -28,6 +28,7 @@ use headless_lms_models::{
     },
     email_deliveries::{EmailSendStatus, EmailSendStatusReport},
     library::credit_registration::StudentFacingCreditRegistrationStatus,
+    library::credit_registration::likely_ignoring::{self, LikelyIgnoringBanner},
     library::credit_registration::student_notifications,
     library::credit_registration::student_progress::{
         self, ProgressFacts, StudentRegistrationProgress,
@@ -68,6 +69,7 @@ use headless_lms_utils::services::tmc::TmcClient;
 #[derive(OpenApi)]
 #[openapi(paths(
     get_my_credit_registrations,
+    get_my_likely_ignoring_linking_emails,
     get_my_credit_registration_for_course_module,
     get_my_moocfi_completion_registration,
     get_my_credit_registration_enrolment_banners,
@@ -147,6 +149,9 @@ pub struct MyCreditRegistration {
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     /// The student number we submitted this registration under, so a `registered` row can be
     /// checked against the student's own card; `None` before the row was ready to send.
     pub student_number: Option<String>,
@@ -371,6 +376,31 @@ pub async fn get_my_credit_registrations(
         build_my_credit_registrations(&mut conn, user.id, StudentRegistrationFilter::default())
             .await?;
 
+    token.authorized_ok(web::Json(res))
+}
+
+/**
+GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+null for nearly everyone.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    get,
+    path = "/my/likely-ignoring-linking-emails",
+    operation_id = "getMyLikelyIgnoringLinkingEmails",
+    tag = "credit-registrations",
+    responses(
+        (status = 200, description = "The banner, or null when none is shown", body = Option<LikelyIgnoringBanner>)
+    )
+)]
+pub async fn get_my_likely_ignoring_linking_emails(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+) -> ControllerResult<web::Json<Option<LikelyIgnoringBanner>>> {
+    let mut conn = pool.acquire().await?;
+    let token = skip_authorize();
+    let res = likely_ignoring::get_likely_ignoring_banner(&mut conn, user.id).await?;
     token.authorized_ok(web::Json(res))
 }
 
@@ -1093,6 +1123,7 @@ fn to_my_credit_registration(
         next_attempt_at: row.next_attempt_at,
         registered_at: row.registered_at,
         sisu_attainment_id: row.sisu_attainment_id,
+        is_partial_attainment: row.is_partial_attainment,
         student_number: expose_option(&row.student_number).map(str::to_owned),
         grade_id: row.grade_id,
         grade_scale_id: row.grade_scale_id,
@@ -2560,6 +2591,10 @@ pub async fn record_my_moocfi_completion_enrolment_page_visit(
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {
     cfg.route("/my", web::get().to(get_my_credit_registrations))
+        .route(
+            "/my/likely-ignoring-linking-emails",
+            web::get().to(get_my_likely_ignoring_linking_emails),
+        )
         .route("/settings", web::get().to(get_credit_registration_settings))
         .route(
             "/my/student-number",

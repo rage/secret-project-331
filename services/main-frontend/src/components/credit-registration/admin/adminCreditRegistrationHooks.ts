@@ -43,8 +43,12 @@ import type {
   ListSuotarApiCallsData,
   ListVerifiedStudentNumbersForAdminData,
 } from "@/generated/api/types.generated"
+import { STUDENT_NUMBERS_QUERY_KEY } from "@/hooks/useStudentNumbers"
 import { useIsDocumentHidden } from "@/shared-module/common/hooks/useIsDocumentHidden"
 import { includeIf } from "@/shared-module/common/utils/nullability"
+import { generatedQueryId } from "@/utils/generatedQueryId"
+
+import { REGISTRATIONS_BY_USER_IDS_QUERY_KEY } from "../teacherCreditRegistrations"
 
 /** Group-bys over the ledger, so not a cheap read. */
 const OVERVIEW_REFETCH_INTERVAL_MS = 30_000
@@ -234,6 +238,8 @@ export const useCreditRegistrationAttentionItems = (
   useQuery({
     ...getCreditRegistrationAttentionItemsOptions({ query }),
     ...polled(ATTENTION_REFETCH_INTERVAL_MS),
+    // A filter change keeps the old rows up until the new ones arrive, instead of blanking the tab.
+    placeholderData: keepPreviousData,
   })
 
 /**
@@ -422,11 +428,21 @@ export const useInvalidateCourseStats = () => {
 /** Both the unlink and manual-link mutations recompute linking preconditions, so they invalidate the same surfaces. */
 export const useInvalidateAfterLinkingChange = () => {
   const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
+  return () => {
+    const detailsQueryId = getCreditRegistrationForAdminQueryKey({
+      path: { credit_registration_id: "" },
+    })[0]._id
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: listVerifiedStudentNumbersForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getAccountLinkingStatsQueryKey() }),
       queryClient.invalidateQueries({ queryKey: listCreditRegistrationsForAdminQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getCreditRegistrationOverviewQueryKey() }),
+      queryClient.invalidateQueries({ queryKey: [STUDENT_NUMBERS_QUERY_KEY] }),
+      queryClient.invalidateQueries({ queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY] }),
+      // A linking change concerns a person, not one registration, so any open detail page refreshes.
+      queryClient.invalidateQueries({
+        predicate: (query) => generatedQueryId(query) === detailsQueryId,
+      }),
     ])
+  }
 }

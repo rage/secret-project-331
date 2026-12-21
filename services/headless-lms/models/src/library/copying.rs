@@ -182,6 +182,8 @@ RETURNING id,
     content_rewrite.source_course_id = Some(src_course_id);
     content_rewrite.course_slugs = Some((&parent_course.slug, &new_course.slug));
 
+    // Suotar configurations stay behind: `completes_as_partial_attainment` is a credit
+    // registration admin's decision per module, not something a course copy may extend.
     content_rewrite.course_module_ids =
         copy_course_modules(&mut tx, copied_course.id, src_course_id).await?;
     copy_course_chapters(&mut tx, copied_course.id, src_course_id).await?;

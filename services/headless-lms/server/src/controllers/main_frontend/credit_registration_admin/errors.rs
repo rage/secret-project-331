@@ -18,6 +18,9 @@ use headless_lms_models::library::credit_registration::classification::{
     Retryability, retryability,
 };
 use headless_lms_models::library::credit_registration::sisu_rejection::SisuRejectionReason;
+use headless_lms_models::library::credit_registration::subject_withdrawal::{
+    self, SubjectWithdrawal,
+};
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
 };
@@ -74,6 +77,8 @@ pub struct CreditRegistrationAttentionItem {
     pub sisu_rejection_reasons: Vec<SisuRejectionReason>,
     pub attempt_count: i32,
     pub next_attempt_at: DateTime<Utc>,
+    /// When the row was last sent to Sisu; `None` if it never was.
+    pub submitted_at: Option<DateTime<Utc>>,
     pub student_number: Option<String>,
     /// Every reason that picked this row.
     pub reasons: Vec<AttentionReason>,
@@ -83,6 +88,8 @@ pub struct CreditRegistrationAttentionItem {
     /// The student's latest "I have enrolled" press.
     pub pressed_at: Option<DateTime<Utc>>,
     pub enrolment_route: Option<CreditRegistrationEnrolmentRoute>,
+    /// The account holds a verified student number and the row has picked a usable enrolment.
+    pub has_linked_number_and_enrolment: bool,
     /// When the code's latest enrolment list fetch that could send a linking email started.
     pub last_mailing_fetch_started_at: Option<DateTime<Utc>>,
     pub is_enrolment_list_empty: bool,
@@ -101,6 +108,8 @@ pub struct CreditRegistrationAttentionItem {
     pub selected_enrolment_kind: Option<String>,
     /// Set on rows partly registered for too long.
     pub sisu_cause: Option<SisuRowCause>,
+    /// Set when the row's completion is no longer ours to register, so the row can never be sent.
+    pub subject_withdrawal: Option<SubjectWithdrawal>,
 }
 
 impl CreditRegistrationAttentionItem {
@@ -357,11 +366,21 @@ pub async fn get_credit_registration_attention_items(
         not_reacted_count: 0,
     };
     let sisu_facts = SisuRowFacts::load(&mut conn, &rows).await?;
+    let row_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
+    let mut withdrawals = subject_withdrawal::get_by_registration_ids(&mut conn, &row_ids).await?;
     for row in rows {
         let section = row.section(&rules.blocking);
         let row_sends = sends.remove(&row.id).unwrap_or_default();
         let row_notes = notes.remove(&row.id).unwrap_or_default();
-        let item = to_attention_item(row, &rules.blocking, &sisu_facts, row_sends, row_notes);
+        let row_withdrawal = withdrawals.remove(&row.id);
+        let item = to_attention_item(
+            row,
+            &rules.blocking,
+            &sisu_facts,
+            row_sends,
+            row_notes,
+            row_withdrawal,
+        );
         if item.standing != AttentionStanding::Dismissed {
             if item.is_reacted_to() {
                 reaction_counts.reacted_count += 1;
@@ -673,6 +692,7 @@ pub(super) fn to_attention_item(
     sisu_facts: &SisuRowFacts,
     manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
     notes: Vec<CreditRegistrationNote>,
+    subject_withdrawal: Option<SubjectWithdrawal>,
 ) -> CreditRegistrationAttentionItem {
     let position = row.position();
     let section = row.section(problems);
@@ -687,6 +707,7 @@ pub(super) fn to_attention_item(
     let sisu_cause = sisu_facts.cause(&row);
     CreditRegistrationAttentionItem {
         sisu_cause,
+        subject_withdrawal,
         sisu_person_id: expose_option(&row.sisu_person_id).map(str::to_owned),
         selected_enrolment_realisation_id: row.selected_enrolment_realisation_id.clone(),
         selected_enrolment_kind: row.selected_enrolment_kind.clone(),
@@ -720,10 +741,12 @@ pub(super) fn to_attention_item(
         error_code: row.error_code,
         attempt_count: row.attempt_count,
         next_attempt_at: row.next_attempt_at,
+        submitted_at: row.submitted_at,
         student_number: expose_option(&row.student_number).map(str::to_owned),
         reasons: row.reasons,
         pressed_at: row.pressed_at,
         enrolment_route: row.enrolment_route,
+        has_linked_number_and_enrolment: row.has_verified_student_number && row.enrolment_resolved,
         last_mailing_fetch_started_at: row.last_mailing_fetch_started_at,
         is_enrolment_list_empty: row.is_enrolment_list_empty,
         needs_admin_attention: row.needs_admin_attention,

@@ -81,14 +81,16 @@ impl SuotarEndpoint {
         }
     }
 
-    /// Suotar's own per-endpoint limits; a larger batch is refused whole.
+    /// The largest batch sent to each endpoint; a larger batch is refused whole. Import stays well
+    /// under Suotar's own limit of 100: its gateway cuts a call off at 30 s, and importing takes
+    /// about 1.5 s per item.
     pub fn max_batch_size(self) -> usize {
         match self {
             Self::ResolvePersons
             | Self::ResolveEnrolments
             | Self::VerifyAttainments
             | Self::ValidateCourseCodes => 1000,
-            Self::ImportAttainments => 100,
+            Self::ImportAttainments => 10,
             Self::ListByCourse => 50,
         }
     }
@@ -1687,7 +1689,7 @@ mod tests {
             .collect();
         for (endpoint, size) in [
             (SuotarEndpoint::ListByCourse, 50),
-            (SuotarEndpoint::ImportAttainments, 100),
+            (SuotarEndpoint::ImportAttainments, 10),
             (SuotarEndpoint::ResolvePersons, 1000),
             (SuotarEndpoint::VerifyAttainments, 1000),
         ] {

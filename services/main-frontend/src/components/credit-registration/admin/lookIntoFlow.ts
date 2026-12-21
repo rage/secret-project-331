@@ -63,6 +63,13 @@ export interface LookIntoAnswers {
   enrollment: EnrollmentAnswer | null
   account: AccountAnswer | null
   isJudgedSamePerson: boolean
+  /** The row's completion is no longer ours to register: cancelling is the only way out. */
+  isSubjectWithdrawn: boolean
+  /**
+   * The step the admin chose to only add a note on: the summary then offers nothing else, the
+   * steps in between count as skipped, and Back returns there. `null` on the usual path.
+   */
+  noteOnlyFrom: Step | null
 }
 
 /** What a step's answer line says, for the stepper; the dialog turns each into its own words. */
@@ -83,21 +90,31 @@ export type NextBlocker =
   | "checking_account"
   | "check_the_box"
 
-/** Which ending the summary offers. */
-type SummaryKind =
+/**
+ * Which ending the summary offers. `note` is where the answers lead when nothing else can be done;
+ * `note_only` is the admin's own choice to skip the rest.
+ */
+export type SummaryKind =
   | "send_linking_email"
+  | "likely_ignoring_linking_emails"
   | "old_account_instructions"
   | "not_enrolled"
   | "wrong_course"
   | "handled_another_way"
+  | "cancel"
   | "note"
+  | "note_only"
+
+/** What the admin picks on a summary that offers both ways of dealing with a waiting number. */
+export type LinkingAction = "send_linking_email" | "likely_ignoring_linking_emails"
 
 /** The summary's free-text and toggle fields. */
 export interface SummaryFields {
+  linkingAction: LinkingAction
   emailStudent: boolean
   message: string
   wrongCourse: string
-  /** The note, or for `handled_another_way` the audit reason. */
+  /** The note, or for `handled_another_way` and `cancel` the audit reason. */
   reason: string
 }
 
@@ -152,8 +169,18 @@ export const nextStep = (answers: LookIntoAnswers, current: Step): Step =>
   STEP_ORDER.find((step) => step > current && isStepNeeded(answers, step)) ?? STEP.summary
 
 /** The step Back returns to from `current`. */
-export const previousStep = (answers: LookIntoAnswers, current: Step): Step =>
-  STEP_ORDER.findLast((step) => step < current && isStepNeeded(answers, step)) ?? STEP.findPerson
+export const previousStep = (answers: LookIntoAnswers, current: Step): Step => {
+  if (current === STEP.summary && answers.noteOnlyFrom !== null) {
+    return answers.noteOnlyFrom
+  }
+  return (
+    STEP_ORDER.findLast((step) => step < current && isStepNeeded(answers, step)) ?? STEP.findPerson
+  )
+}
+
+/** Whether `step` was passed over by choosing to only add a note. */
+export const isSkippedForNoteOnly = (answers: LookIntoAnswers, step: Step): boolean =>
+  answers.noteOnlyFrom !== null && step >= answers.noteOnlyFrom && step < STEP.summary
 
 /** Each step with its state for the stepper: steps behind the current one are done or skipped. */
 export const stepStates = (
@@ -167,7 +194,11 @@ export const stepStates = (
     if (step > current) {
       return { step, state: "upcoming" }
     }
-    return { step, state: isStepNeeded(answers, step) ? "done" : "skipped" }
+    return {
+      step,
+      state:
+        isStepNeeded(answers, step) && !isSkippedForNoteOnly(answers, step) ? "done" : "skipped",
+    }
   })
 
 /** The answer line under a passed step, or `null` for one without an answer. */
@@ -230,9 +261,9 @@ export const nextBlocker = (answers: LookIntoAnswers, step: Step): NextBlocker |
       if (account.check === null) {
         return "checking_account"
       }
-      const needsJudgment =
-        account.check.confidence === "staff_judgment" && !account.check.other_account_has_completion
-      return needsJudgment && !answers.isJudgedSamePerson ? "check_the_box" : null
+      return needsSamePersonJudgment(account.check) && !answers.isJudgedSamePerson
+        ? "check_the_box"
+        : null
     }
     default:
       return null
@@ -267,8 +298,35 @@ export const isBlockedByOtherCompletion = (answers: LookIntoAnswers): boolean =>
   return account?.kind === "account" && account.check?.other_account_has_completion === true
 }
 
+/**
+ * Whether the admin must judge the accounts to be one person before going on. Not when the other
+ * account's own completion only leads to a note, but always before cancelling on its credits.
+ */
+export const needsSamePersonJudgment = (check: AdminSamePersonCheck): boolean =>
+  check.confidence === "staff_judgment" &&
+  (check.other_account_holds_credit_as_good || !check.other_account_has_completion)
+
+/**
+ * The other account holds the course code's credits with a grade this completion would not
+ * improve on, so this registration can never be sent and the summary offers cancelling it.
+ */
+export const isRegisteredOnOtherAccount = (answers: LookIntoAnswers): boolean => {
+  const account = settledAccount(answers)
+  return account?.kind === "account" && account.check?.other_account_holds_credit_as_good === true
+}
+
+/** Whether the ending cancels the registration. */
+export const isCancelKind = (kind: SummaryKind): kind is "handled_another_way" | "cancel" =>
+  kind === "handled_another_way" || kind === "cancel"
+
 /** Which ending the answers lead to. */
 export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
+  if (answers.noteOnlyFrom !== null) {
+    return "note_only"
+  }
+  if (answers.isSubjectWithdrawn || isRegisteredOnOtherAccount(answers)) {
+    return "cancel"
+  }
   if (settledAccount(answers)?.kind === "account") {
     return isBlockedByOtherCompletion(answers) ? "note" : "old_account_instructions"
   }
@@ -287,12 +345,32 @@ export const summaryKind = (answers: LookIntoAnswers): SummaryKind => {
   }
 }
 
+/**
+ * The person picked in step 1 when they look like the student and their number is linked to no
+ * account: the only case where marking the student as likely ignoring linking emails is offered.
+ */
+export const likelyIgnoringCandidate = (answers: LookIntoAnswers) => {
+  if (summaryKind(answers) !== "send_linking_email" || answers.person?.kind !== "candidate") {
+    return null
+  }
+  const { candidate } = answers.person
+  return candidate.linked_account || !candidate.match_confidence ? null : candidate
+}
+
+/** `kind` with the admin's choice between the linking email and marking the student applied. */
+export const chosenSummaryKind = (answers: LookIntoAnswers, fields: SummaryFields): SummaryKind =>
+  likelyIgnoringCandidate(answers) && fields.linkingAction === "likely_ignoring_linking_emails"
+    ? "likely_ignoring_linking_emails"
+    : summaryKind(answers)
+
 /** Why the summary's action is disabled, or `null` when it may be taken. */
 export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionBlocker | null => {
   switch (kind) {
     case "note":
+    case "note_only":
       return fields.reason.trim() === "" ? "write_note" : null
     case "handled_another_way":
+    case "cancel":
       return fields.reason.trim() === "" ? "write_reason" : null
     case "wrong_course":
       return fields.wrongCourse.trim() === "" ? "write_wrong_course" : null
@@ -303,7 +381,7 @@ export const actionBlocker = (kind: SummaryKind, fields: SummaryFields): ActionB
 
 /** The ending actually offered: a note whenever the server refuses the planned one. */
 export const offeredSummaryKind = (kind: SummaryKind, isRefused: boolean): SummaryKind =>
-  isRefused ? "note" : kind
+  isRefused && kind !== "note_only" ? "note" : kind
 
 /**
  * The outcome the summary's action posts for `kind`. A typed number is never proof that the
@@ -317,6 +395,7 @@ export const lookIntoOutcome = (
   const studentNumber = settledStudentNumber(answers) ?? ""
   switch (kind) {
     case "send_linking_email":
+    case "likely_ignoring_linking_emails":
       return { kind, student_number: studentNumber }
     case "old_account_instructions":
       return {
@@ -341,9 +420,11 @@ export const lookIntoOutcome = (
         wrong_course: fields.wrongCourse.trim(),
       }
     case "handled_another_way":
+    case "cancel":
       return { kind, reason: fields.reason.trim() }
     case "note":
-      return { kind, note: fields.reason.trim() }
+    case "note_only":
+      return { kind: "note", note: fields.reason.trim() }
   }
 }
 
@@ -352,7 +433,7 @@ export const lookIntoOutcome = (
  * once its required text is written, as the server refuses an empty one even on a dry run.
  */
 export const canPreview = (kind: SummaryKind, fields: SummaryFields): boolean =>
-  kind !== "note" && actionBlocker(kind, fields) === null
+  kind !== "note" && kind !== "note_only" && actionBlocker(kind, fields) === null
 
 /** The dialog's react-hook-form fields; the picks in its tables live outside the form. */
 export interface LookIntoFormFields extends SummaryFields {

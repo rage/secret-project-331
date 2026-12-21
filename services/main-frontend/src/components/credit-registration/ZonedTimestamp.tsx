@@ -113,6 +113,7 @@ type TimestampSentenceKey =
   | "credit-registration-admin-status-next-enrolment-list-fetch"
   | "credit-registration-admin-status-next-sisu-check"
   | "credit-registration-admin-status-registered"
+  | "credit-registration-look-into-linking-history-created-at"
 
 /** The `i18nKey` sentence with its `<time/>` tag rendered as a `ZonedTimestamp` of `at`. */
 export const sentenceWithTimestamp = (

@@ -1,7 +1,10 @@
 import { type UseQueryResult, useQueries } from "@tanstack/react-query"
 import { useMemo } from "react"
 
-import { indexLiveRegistrations } from "@/components/credit-registration/teacherCreditRegistrations"
+import {
+  indexLiveRegistrations,
+  REGISTRATIONS_BY_USER_IDS_QUERY_KEY,
+} from "@/components/credit-registration/teacherCreditRegistrations"
 import { getCourseCreditRegistrationsForUsers } from "@/generated/api/sdk.generated"
 import type {
   CourseCreditRegistration,
@@ -12,10 +15,6 @@ import type {
 } from "@/generated/api/types.generated"
 import type { ActionOnResource } from "@/shared-module/common/authApiTypes"
 import useAuthorizeMultiple from "@/shared-module/common/hooks/useAuthorizeMultiple"
-
-// The key shape `useTeacherCreditRegistrations` builds, so the retry actions in the shared details
-// dialog — which invalidate `[prefix, courseId]` — refresh this page too.
-const QUERY_KEY_PREFIX = "course-credit-registrations/by-user-ids"
 
 const VIEW_CREDIT_REGISTRATIONS = { type: "view_and_manage_credit_registrations" } as const
 
@@ -83,7 +82,9 @@ export const useUserCreditRegistrations = (
 
   const byCourseId = useQueries({
     queries: [...visibleCourseIds].map((courseId) => ({
-      queryKey: [QUERY_KEY_PREFIX, courseId, [userId]],
+      // The key shape `useTeacherCreditRegistrations` builds, so the retry actions in the shared
+      // details dialog — which invalidate `[prefix, courseId]` — refresh this page too.
+      queryKey: [REGISTRATIONS_BY_USER_IDS_QUERY_KEY, courseId, [userId]],
       queryFn: () =>
         getCourseCreditRegistrationsForUsers({
           path: { course_id: courseId },
@@ -135,6 +136,8 @@ export const tallyRegistrations = (
 export interface StudentNumberState {
   /** Null until a number is confirmed; the credits wait in the pipeline until then. */
   studentNumber: string | null
+  /** The link an admin can unlink; null when the number is known only from a registration. */
+  verifiedStudentNumberId: string | null
   verifiedVia: StudentNumberVerificationMethod | null
   /** Our own send status for the account linking email, present only while nothing is linked. */
   linkingEmail: TeacherLinkingEmailStatus | null
@@ -158,8 +161,13 @@ export const studentNumberFrom = (
   if (linkedStudentNumbers) {
     const link = linkedStudentNumbers.get(userId)
     return link
-      ? { studentNumber: link.student_number, verifiedVia: link.verified_via, linkingEmail: null }
-      : { studentNumber: null, verifiedVia: null, linkingEmail }
+      ? {
+          studentNumber: link.student_number,
+          verifiedStudentNumberId: link.id,
+          verifiedVia: link.verified_via,
+          linkingEmail: null,
+        }
+      : { studentNumber: null, verifiedStudentNumberId: null, verifiedVia: null, linkingEmail }
   }
   if (rows.length === 0) {
     return null
@@ -168,9 +176,10 @@ export const studentNumberFrom = (
   if (linked?.student_number) {
     return {
       studentNumber: linked.student_number,
+      verifiedStudentNumberId: null,
       verifiedVia: linked.student_number_verified_via ?? null,
       linkingEmail: null,
     }
   }
-  return { studentNumber: null, verifiedVia: null, linkingEmail }
+  return { studentNumber: null, verifiedStudentNumberId: null, verifiedVia: null, linkingEmail }
 }

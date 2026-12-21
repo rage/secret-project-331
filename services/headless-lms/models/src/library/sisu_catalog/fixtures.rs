@@ -1,7 +1,8 @@
 //! Made-up Kori documents shaped like real ones, for the mock Sisu endpoints, the seed and the
 //! checks' tests. No code, name, id or person in them is real. `MOCK100` is healthy, each of
-//! `MOCK101`–`MOCK110` breaks one confirmed check, and `TEST001`–`TEST003` serve the course
-//! description and chatbot contact tests.
+//! `MOCK101`–`MOCK110` breaks one confirmed check, [`SHARED_ITEM_CODE`] shares its assessment item
+//! with another course unit, and `TEST001`–`TEST003` serve the course description and chatbot
+//! contact tests.
 
 use std::sync::LazyLock;
 
@@ -39,6 +40,10 @@ pub static FIXTURES: LazyLock<FixtureWorld> = LazyLock::new(|| {
 
 /// The healthy code.
 pub const HEALTHY_CODE: &str = "MOCK100";
+/// A healthy code whose assessment item [`SHARED_ITEM_OTHER_CODE`]'s degree method also uses,
+/// together with an item of its own.
+pub const SHARED_ITEM_CODE: &str = "MOCK111";
+pub const SHARED_ITEM_OTHER_CODE: &str = "MOCK211";
 
 impl FixtureWorld {
     pub fn code(&self, course_code: &str) -> Option<&FixtureCode> {

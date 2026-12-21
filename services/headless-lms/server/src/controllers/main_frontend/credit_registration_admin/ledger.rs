@@ -5,8 +5,9 @@ use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::credit_registration_account_linking_emails;
 use headless_lms_models::credit_registration_admin_actions::{
     CreditRegistrationAdminAction, CreditRegistrationAdminActionFilters,
-    CreditRegistrationAdminActionRecord, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
-    NewCreditRegistrationAdminAction, RegistrationAuditRow,
+    CreditRegistrationAdminActionRecord, CreditRegistrationAdminActionTarget,
+    CreditRegistrationNote, GLOBAL_ADMIN_ROLE, NewCreditRegistrationAdminAction,
+    RegistrationAuditRow,
 };
 use headless_lms_models::credit_registration_enrolment_routes::CreditRegistrationEnrolmentRoute;
 use headless_lms_models::credit_registration_events::{
@@ -19,9 +20,10 @@ use headless_lms_models::credit_registration_verdicts::{
 };
 use headless_lms_models::credit_registrations::{
     self, AdminCreditRegistration, AdminCreditRegistrationFilters, AdminCreditRegistrationSort,
-    AttentionReason, AttentionSection, AttentionSectionSelector, AttentionStanding,
-    BlockingProblem, BlockingProblemKind, CreditRegistrationErrorCode, CreditRegistrationState,
-    HandActionAvailability, ResubmissionRefusal, ResubmissionStrictness, Transition,
+    AttentionReason, AttentionRegistration, AttentionSection, AttentionSectionSelector,
+    AttentionStanding, BlockingProblem, BlockingProblemKind, BlockingProblems,
+    CreditRegistrationErrorCode, CreditRegistrationState, HandActionAvailability,
+    RegistrationScope, ResubmissionRefusal, ResubmissionStrictness, Transition,
 };
 use headless_lms_models::email_deliveries::EmailSendStatusReport;
 use headless_lms_models::library::credit_registration::CreditRegistrationPendingReason;
@@ -31,11 +33,17 @@ use headless_lms_models::library::credit_registration::backoff::{
 };
 use headless_lms_models::library::credit_registration::enrolment_check_schedule::EnrolmentCheckSource;
 use headless_lms_models::library::credit_registration::hand_check_emails;
+use headless_lms_models::library::credit_registration::preconditions::{
+    PRECONDITIONS_LIMIT, recompute_preconditions,
+};
 use headless_lms_models::library::credit_registration::sisu_rejection::{
     SisuRejectionReason, rejection_reasons_of,
 };
 use headless_lms_models::library::credit_registration::student_notifications::{
     self, CreditRegistrationNotificationKind, RegistrationNotificationEmail,
+};
+use headless_lms_models::library::credit_registration::subject_withdrawal::{
+    self, SubjectWithdrawal,
 };
 use headless_lms_models::library::credit_registration::timeline::{
     Engagement, TimelinePhase, TimelineStep, WaitsOn,
@@ -53,7 +61,7 @@ use headless_lms_utils::secret_string::expose_option;
 use headless_lms_utils::strings::non_empty_trimmed;
 use secrecy::{ExposeSecret, SecretString};
 
-use super::errors::SisuRowFacts;
+use super::errors::{CreditRegistrationAttentionItem, SisuRowFacts, to_attention_item};
 use super::sisu_catalog::{
     RegistrationSisuFacts, RegistrationSisuSetup, load_registration_sisu_setup,
 };
@@ -160,6 +168,9 @@ pub struct AdminCreditRegistrationRow {
     pub credits: Option<f32>,
     pub submitted_attainment_id: Option<String>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub submit_retry_count: i32,
     pub verify_attempt_count: i32,
     pub attempt_number: i32,
@@ -306,6 +317,8 @@ pub struct AdminCreditRegistrationDetails {
     pub registration: AdminCreditRegistrationRow,
     /// `None` when nothing picks the row.
     pub attention: Option<AdminRegistrationAttention>,
+    /// The Needs attention row for this registration, so the page offers the actions the queue does.
+    pub attention_item: Option<CreditRegistrationAttentionItem>,
     /// Read from the newest attempt, whichever attempt was asked for.
     pub journey: AdminCreditRegistrationJourney,
     /// Of the newest attempt, as `journey` is, and only while it waits for a student number after an
@@ -335,6 +348,8 @@ pub struct AdminCreditRegistrationDetails {
     pub sisu_setup: Option<RegistrationSisuSetup>,
     /// Every verdict on any attempt, withdrawn and lapsed ones too, newest first.
     pub verdicts: Vec<CreditRegistrationVerdict>,
+    /// Set when the completion is no longer ours to register, so the row can never be sent.
+    pub subject_withdrawal: Option<SubjectWithdrawal>,
 }
 
 /// A mooc.fi completion as courses last read it, and how reporting this registration back went.
@@ -350,7 +365,7 @@ pub struct AdminMoocfiCompletion {
     pub upstream_missing_at: Option<DateTime<Utc>>,
     /// When another organization's registration of it was first seen on mooc.fi.
     pub registered_upstream_at: Option<DateTime<Utc>>,
-    /// The earlier, registered completion with the same grade and tier that keeps this one from
+    /// The earlier, registered completion with the same grade that keeps this one from
     /// being registered.
     pub registered_equivalent_moocfi_completion_id: Option<Uuid>,
     pub registration_report: AdminMoocfiRegistrationReport,
@@ -375,7 +390,8 @@ pub struct AdminMoocfiRegistrationReport {
 #[serde(rename_all = "snake_case")]
 pub enum AdminCreditRegistrationStateMove {
     /// Resubmit: the escape hatch out of `submission_uncertain`, and how a `misregistered` row is
-    /// tried again.
+    /// tried again. The preconditions then move the row at once, which cancels one whose completion
+    /// is withdrawn.
     ReadyToSubmit,
     Cancelled,
 }
@@ -425,6 +441,15 @@ pub enum AdminCreditRegistrationAction {
 }
 
 impl AdminCreditRegistrationAction {
+    fn is_resubmit(&self) -> bool {
+        matches!(
+            self,
+            Self::StateMove {
+                to_state: AdminCreditRegistrationStateMove::ReadyToSubmit
+            }
+        )
+    }
+
     /// Whether the audit needs a reason. The verdicts carry their own message instead.
     fn requires_reason(&self) -> bool {
         !matches!(
@@ -535,6 +560,10 @@ pub struct AdminTransitionCreditRegistrationPayload {
     /// Required for every action but the verdicts and withdrawing one.
     #[serde(default)]
     pub reason: String,
+    /// Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting
+    /// out `submission_uncertain_too_recent`.
+    #[serde(default)]
+    pub include_uncertain: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, ToSchema)]
@@ -572,6 +601,10 @@ pub struct AdminBulkTransitionPayload {
     /// Judges every row as the real run would and changes nothing: the preview.
     #[serde(default)]
     pub dry_run: bool,
+    /// Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without
+    /// waiting out `submission_uncertain_too_recent`.
+    #[serde(default)]
+    pub include_uncertain: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -708,7 +741,7 @@ pub async fn list_credit_registrations_for_admin(
         Some(queue) => queue,
         None => {
             let page_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids), false).await?
+            AttentionLookup::load(&mut conn, &app_conf, Some(&page_ids), false, None).await?
         }
     };
     let marks = HandCheckMarks::load(&mut conn, &rows).await?;
@@ -837,7 +870,8 @@ pub async fn get_credit_registrations_for_admin_by_ids(
     )
     .await?;
     let row_ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
-    let attention = AttentionLookup::load(&mut conn, &app_conf, Some(&row_ids), false).await?;
+    let attention =
+        AttentionLookup::load(&mut conn, &app_conf, Some(&row_ids), false, None).await?;
     let marks = HandCheckMarks::load(&mut conn, &rows).await?;
     let data = rows
         .into_iter()
@@ -885,8 +919,14 @@ impl ListSelection {
         let whole_queue =
             if is_selected_by_attention || sort == AdminCreditRegistrationSort::LastActivity {
                 Some(
-                    AttentionLookup::load(conn, app_conf, None, query.attention_reacted.is_some())
-                        .await?,
+                    AttentionLookup::load(
+                        conn,
+                        app_conf,
+                        None,
+                        query.attention_reacted.is_some(),
+                        None,
+                    )
+                    .await?,
                 )
             } else {
                 None
@@ -1024,8 +1064,8 @@ pub async fn get_credit_registration_for_admin(
     )
     .await?;
     let attempt_ids: Vec<Uuid> = attempts.iter().map(|attempt| attempt.id).collect();
-    let attention_lookup =
-        AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids), false).await?;
+    let mut attention_lookup =
+        AttentionLookup::load(&mut conn, &app_conf, Some(&attempt_ids), false, Some(id)).await?;
     let newest_attempt_id = attempts.first().map_or(id, |attempt| attempt.id);
     let marks = HandCheckMarks::load(&mut conn, &attempts).await?;
     let attempts: Vec<AdminCreditRegistrationRow> = attempts
@@ -1242,11 +1282,22 @@ pub async fn get_credit_registration_for_admin(
             dismissal_reason: row.dismissal_reason.clone(),
         });
 
+    let notes =
+        models::credit_registration_admin_actions::get_notes_by_registrations(&mut conn, &[id])
+            .await?;
+    let subject_withdrawal = subject_withdrawal::get_for_registration(&mut conn, id).await?;
+    let attention_item = attention_lookup.take_item(
+        manual_linking_email_sends.clone(),
+        notes,
+        subject_withdrawal.clone(),
+    );
+
     token.authorized_ok(web::Json(AdminCreditRegistrationDetails {
         attention_thresholds: AdminAttentionThresholds::CURRENT,
         registration: to_admin_row(registration, &attention_lookup, &marks),
         verdicts,
         attention,
+        attention_item,
         journey,
         linking_schedule,
         attempts,
@@ -1259,6 +1310,7 @@ pub async fn get_credit_registration_for_admin(
         not_improved_attainment,
         moocfi_completion,
         sisu_setup,
+        subject_withdrawal,
     }))
 }
 
@@ -1269,7 +1321,8 @@ POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_regi
 The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
 re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
 while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
-`submission_pending`). The row's `hand_actions` says in advance what this refuses.
+`submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+safe. The row's `hand_actions` says in advance what this refuses.
 */
 #[instrument(skip_all, fields(credit_registration_id = ?credit_registration_id))]
 #[utoipa::path(
@@ -1302,14 +1355,28 @@ pub async fn admin_transition_credit_registration(
         &payload.action,
         &payload.reason,
         &app_conf.base_url,
-        false,
+        TransitionOptions {
+            include_uncertain: payload.include_uncertain,
+            ..TransitionOptions::default()
+        },
     )
     .await?;
     token.authorized_ok(web::Json(result))
 }
 
-/// One row's hand action, audited, in its own transaction; with `dry_run`, only whether it would be
-/// refused. `reason` may be blank for the actions that need none.
+/// How [`transition_one`] runs.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct TransitionOptions {
+    /// Lets a `submission_uncertain` row through once Suotar has confirmed it is safe.
+    pub include_uncertain: bool,
+    /// Only whether the action would be refused.
+    pub dry_run: bool,
+    /// Ties the audit row to the other rows of one batch run.
+    pub batch_id: Option<Uuid>,
+}
+
+/// One row's hand action, audited, in its own transaction. `reason` may be blank for the actions
+/// that need none.
 pub(super) async fn transition_one(
     conn: &mut PgConnection,
     actor_user_id: Uuid,
@@ -1317,7 +1384,7 @@ pub(super) async fn transition_one(
     action: &AdminCreditRegistrationAction,
     reason: &str,
     base_url: &str,
-    dry_run: bool,
+    options: TransitionOptions,
 ) -> Result<AdminTransitionCreditRegistrationResult, ControllerError> {
     let reason = action_reason(action, reason)?;
     let mut tx = conn.begin().await?;
@@ -1343,7 +1410,12 @@ pub(super) async fn transition_one(
 
     // `Any`: a human is already looking at this one row, so unlike the bulk transition below it is
     // not refused for being `submission_uncertain`.
-    if let Some(refusal) = action.refusal(hand_row, ResubmissionStrictness::Any) {
+    let strictness = if options.include_uncertain {
+        ResubmissionStrictness::AnyConfirmedSafeBySuotar
+    } else {
+        ResubmissionStrictness::Any
+    };
+    if let Some(refusal) = action.refusal(hand_row, strictness) {
         return Ok(AdminTransitionCreditRegistrationResult {
             outcome: AdminTransitionOutcome::Refused,
             refusal: Some(refusal),
@@ -1351,7 +1423,7 @@ pub(super) async fn transition_one(
             needs_admin_attention: row.needs_admin_attention,
         });
     }
-    if dry_run {
+    if options.dry_run {
         return Ok(AdminTransitionCreditRegistrationResult {
             outcome: AdminTransitionOutcome::Applied,
             refusal: None,
@@ -1360,7 +1432,13 @@ pub(super) async fn transition_one(
         });
     }
 
-    let applied = apply_transition(&mut tx, row, action, actor_user_id, reason, base_url).await?;
+    let mut applied =
+        apply_transition(&mut tx, row, action, actor_user_id, reason, base_url).await?;
+    if action.is_resubmit()
+        && let Some(after) = recompute_after_resubmit(&mut tx, &[id]).await?.first()
+    {
+        applied.settle_at(after);
+    }
     if applied.needs_due_now {
         credit_registrations::make_due_now_batch(
             &mut tx,
@@ -1369,6 +1447,14 @@ pub(super) async fn transition_one(
         )
         .await?;
     }
+    let mut details = serde_json::json!({
+        "outcome": applied.outcome,
+        "action": action,
+        "include_uncertain": options.include_uncertain,
+    });
+    if let Some(batch_id) = options.batch_id {
+        details["batch"] = serde_json::json!({ "id": batch_id });
+    }
     models::credit_registration_admin_actions::record(
         &mut tx,
         &NewCreditRegistrationAdminAction {
@@ -1376,10 +1462,7 @@ pub(super) async fn transition_one(
             reason: reason.map(str::to_string),
             before_state: Some(row.state),
             after_state: Some(applied.state),
-            details: Some(serde_json::json!({
-                "outcome": applied.outcome,
-                "action": action,
-            })),
+            details: Some(details),
             affected_row_count: Some(1),
             ..NewCreditRegistrationAdminAction::new(
                 action.audit_action(),
@@ -1409,7 +1492,9 @@ said. Taking one of those back to `ready_to_submit` is a decision about one stud
 made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
 here would put a second attainment on every one of them. Those rows are reported back untouched, to
 be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
-(`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+(`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+item's `hand_actions` says in advance what this skips.
 */
 #[instrument(skip_all)]
 #[utoipa::path(
@@ -1463,16 +1548,17 @@ pub async fn admin_bulk_transition_credit_registrations(
     let rows = credit_registrations::get_by_ids_for_update(&mut tx, &ids).await?;
     let hand_rows = hand_action_rows(&mut tx, &rows).await?;
 
+    let strictness = if payload.include_uncertain {
+        ResubmissionStrictness::AnyConfirmedSafeBySuotar
+    } else {
+        ResubmissionStrictness::AnyExceptSubmissionUncertain
+    };
     let mut applied_ids = Vec::new();
     let mut applied_rows = Vec::new();
-    let mut due_now_ids = Vec::new();
     let mut skipped: HashMap<ResubmissionRefusal, Vec<Uuid>> = HashMap::new();
     for hand_row in &hand_rows {
         let row = hand_row.registration;
-        match payload.action.refusal(
-            hand_row,
-            ResubmissionStrictness::AnyExceptSubmissionUncertain,
-        ) {
+        match payload.action.refusal(hand_row, strictness) {
             Some(refusal) => skipped.entry(refusal).or_default().push(row.id),
             None if payload.dry_run => applied_ids.push(row.id),
             None => {
@@ -1485,9 +1571,6 @@ pub async fn admin_bulk_transition_credit_registrations(
                     &app_conf.base_url,
                 )
                 .await?;
-                if applied.needs_due_now {
-                    due_now_ids.push(row.id);
-                }
                 applied_ids.push(row.id);
                 applied_rows.push((row.id, row.state, applied));
             }
@@ -1515,6 +1598,23 @@ pub async fn admin_bulk_transition_credit_registrations(
         return token.authorized_ok(web::Json(result));
     }
 
+    if payload.action.is_resubmit() {
+        let after = recompute_after_resubmit(&mut tx, &result.applied_credit_registration_ids)
+            .await?
+            .into_iter()
+            .map(|after| (after.id, after))
+            .collect::<HashMap<_, _>>();
+        for (id, _, applied) in &mut applied_rows {
+            if let Some(after) = after.get(id) {
+                applied.settle_at(after);
+            }
+        }
+    }
+    let due_now_ids: Vec<Uuid> = applied_rows
+        .iter()
+        .filter(|(_, _, applied)| applied.needs_due_now)
+        .map(|(id, _, _)| *id)
+        .collect();
     // Batched rather than one `UPDATE` per row inside the loop above: the row transition needs its
     // own audit event per row, but making it due now does not.
     credit_registrations::make_due_now_batch(
@@ -1539,6 +1639,7 @@ pub async fn admin_bulk_transition_credit_registrations(
                 "outcome": applied.outcome,
                 "action": payload.action,
                 "batch": batch,
+                "include_uncertain": payload.include_uncertain,
             }),
         })
         .collect();
@@ -1636,6 +1737,38 @@ struct AppliedHandAction {
     needs_admin_attention: bool,
     /// The caller must still make the row due now.
     needs_due_now: bool,
+}
+
+impl AppliedHandAction {
+    /// Where the row stands once something after the action, such as the preconditions, moved it.
+    fn settle_at(&mut self, after: &credit_registrations::CreditRegistration) {
+        self.state = after.state;
+        self.needs_admin_attention = after.needs_admin_attention;
+        self.needs_due_now = !after.state.is_terminal();
+    }
+}
+
+/// Lets the preconditions move freshly resubmitted rows at once, in the caller's transaction, as
+/// their next run would: a row whose completion is withdrawn is cancelled before resolve-enrolments
+/// could claim it and expire it with a misleading error. Returns the rows as they then stand.
+async fn recompute_after_resubmit(
+    tx: &mut PgConnection,
+    ids: &[Uuid],
+) -> Result<Vec<credit_registrations::CreditRegistration>, ControllerError> {
+    // An empty scope would recompute every row.
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    recompute_preconditions(
+        tx,
+        &RegistrationScope {
+            credit_registration_ids: ids.to_vec(),
+            ..RegistrationScope::default()
+        },
+        PRECONDITIONS_LIMIT,
+    )
+    .await?;
+    Ok(credit_registrations::get_by_ids_for_update(tx, ids).await?)
 }
 
 /// The audit reason for `action`: required and trimmed where the action needs one, else whatever was
@@ -1752,7 +1885,7 @@ async fn apply_transition(
                 email_student.then_some(base_url),
             )
             .await?;
-            unchanged(AdminTransitionOutcome::Applied)
+            leave_likely_ignoring_if_needed(tx, row, actor_user_id, reason).await?
         }
         AdminCreditRegistrationAction::WithdrawEnrolmentVerdict => {
             let withdrawn =
@@ -1763,6 +1896,40 @@ async fn apply_transition(
                 AdminTransitionOutcome::NoChange
             })
         }
+    })
+}
+
+/// After an enrollment verdict: the verdict tells the student to enroll, which the banner about the
+/// linking email would contradict, so a `likely_ignoring_linking_emails` row goes back to `pending`.
+async fn leave_likely_ignoring_if_needed(
+    tx: &mut PgConnection,
+    row: &credit_registrations::CreditRegistration,
+    actor_user_id: Uuid,
+    reason: Option<&str>,
+) -> Result<AppliedHandAction, ControllerError> {
+    let (state, needs_admin_attention) =
+        if row.state == CreditRegistrationState::LikelyIgnoringLinkingEmails {
+            let after = credit_registrations::transition(
+                tx,
+                row.id,
+                &Transition {
+                    event_kind: CreditRegistrationEventKind::AdminAction,
+                    event_message: reason.map(str::to_string),
+                    actor_user_id: Some(actor_user_id),
+                    expected_from_state: Some(row.state),
+                    ..Transition::by_hand(CreditRegistrationState::Pending)
+                },
+            )
+            .await?;
+            (after.state, after.needs_admin_attention)
+        } else {
+            (row.state, row.needs_admin_attention)
+        };
+    Ok(AppliedHandAction {
+        outcome: AdminTransitionOutcome::Applied,
+        state,
+        needs_admin_attention,
+        needs_due_now: false,
     })
 }
 
@@ -1853,6 +2020,15 @@ struct AttentionLookup {
     index_by_id: HashMap<Uuid, usize>,
     /// Empty unless loaded with reactions.
     reacted_ids: HashSet<Uuid>,
+    /// The row asked for with `keep_id`, if the queue holds it.
+    kept: Option<KeptAttentionRow>,
+}
+
+/// What [`to_attention_item`] needs for one row, kept from the lookup's own load.
+struct KeptAttentionRow {
+    row: AttentionRegistration,
+    blocking: BlockingProblems,
+    sisu_facts: SisuRowFacts,
 }
 
 struct AttentionLookupRow {
@@ -1874,15 +2050,18 @@ struct AttentionLookupRow {
 
 impl AttentionLookup {
     /// `only_ids` narrows the lookup to those rows; `None` loads the whole queue.
-    /// `with_reactions` also loads which rows someone has reacted to.
+    /// `with_reactions` also loads which rows someone has reacted to. `keep_id` keeps that row for
+    /// [`Self::take_item`].
     async fn load(
         conn: &mut PgConnection,
         app_conf: &ApplicationConfiguration,
         only_ids: Option<&[Uuid]>,
         with_reactions: bool,
+        keep_id: Option<Uuid>,
     ) -> Result<Self, ControllerError> {
         let rules = attention_rules(conn, app_conf).await?;
         let rows = credit_registrations::get_attention_items(conn, &rules, only_ids).await?;
+        let kept_row = keep_id.and_then(|id| rows.iter().find(|row| row.id == id).cloned());
         let reacted_ids = if with_reactions {
             credit_registrations::get_reacted_ids(conn, &rows).await?
         } else {
@@ -1922,7 +2101,37 @@ impl AttentionLookup {
             rows,
             index_by_id,
             reacted_ids,
+            kept: kept_row.map(|row| KeptAttentionRow {
+                row,
+                blocking: rules.blocking,
+                sisu_facts,
+            }),
         })
+    }
+
+    /// The queue's view of the kept row, standing and all, or `None` if it is not a candidate. Its
+    /// `hand_actions` are the single-row ones, which may resubmit a `submission_uncertain` row.
+    fn take_item(
+        &mut self,
+        manual_linking_email_sends: Vec<AdminManualLinkingEmailSend>,
+        notes: Vec<CreditRegistrationNote>,
+        subject_withdrawal: Option<SubjectWithdrawal>,
+    ) -> Option<CreditRegistrationAttentionItem> {
+        let kept = self.kept.take()?;
+        let hand_actions = kept
+            .row
+            .resubmission_facts()
+            .hand_actions(ResubmissionStrictness::Any);
+        let mut item = to_attention_item(
+            kept.row,
+            &kept.blocking,
+            &kept.sisu_facts,
+            manual_linking_email_sends,
+            notes,
+            subject_withdrawal,
+        );
+        item.hand_actions = hand_actions;
+        Some(item)
     }
 
     fn ids(&self, keep: impl Fn(&AttentionLookupRow) -> bool) -> Vec<Uuid> {
@@ -2191,6 +2400,7 @@ fn to_admin_row(
         credits: row.credits,
         submitted_attainment_id: row.submitted_attainment_id,
         sisu_attainment_id: row.sisu_attainment_id,
+        is_partial_attainment: row.is_partial_attainment,
         submit_retry_count: row.submit_retry_count,
         verify_attempt_count: row.verify_attempt_count,
         attempt_number: row.attempt_number,

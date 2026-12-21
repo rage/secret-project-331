@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO credit_registration_account_linking_emails (\n    student_number,\n    sisu_person_id,\n    course_id,\n    external_credit_target_id,\n    emailed_to,\n    student_number_verification_token_id,\n    credit_registration_id,\n    likely_ignoring_kind,\n    requested_by_user_id,\n    other_sisu_address\n  )\nSELECT *\nFROM UNNEST(\n    $1::text [],\n    $2::text [],\n    $3::uuid [],\n    $6::uuid [],\n    $4::text [],\n    $5::uuid [],\n    $7::uuid [],\n    $8::likely_ignoring_linking_mail_kind [],\n    $9::uuid [],\n    $10::text []\n  ) ON CONFLICT DO NOTHING\nRETURNING student_number_verification_token_id AS \"token_id!\",\n  id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "token_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "student_number_verification_token_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registration_account_linking_emails",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "TextArray",
+        "UuidArray",
+        "TextArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        {
+          "Custom": {
+            "name": "likely_ignoring_linking_mail_kind[]",
+            "kind": {
+              "Array": {
+                "Custom": {
+                  "name": "likely_ignoring_linking_mail_kind",
+                  "kind": {
+                    "Enum": [
+                      "after_earlier_emails",
+                      "first_contact",
+                      "reminder"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "5af340326ee8b796c4ae6d9d7daa1168a28666f52a9d451fb7d3f2d91ea545bd"
+}

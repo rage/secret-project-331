@@ -1,7 +1,10 @@
 import type {
   AdminLookIntoEmailKind,
+  AdminLookIntoRecipientRole,
   AdminLookIntoRefusal,
   EmailRevelation,
+  LikelyIgnoringLinkingMailKind,
+  MatchConfidence,
   SamePersonConfidence,
   SamePersonReason,
 } from "@/generated/api/types.generated"
@@ -91,8 +94,11 @@ const EMAIL_KIND_KEYS = {
   not_enrolled: "credit-registration-look-into-email-not-enrolled",
   wrong_course: "credit-registration-look-into-email-wrong-course",
   old_account_sisu_address: "credit-registration-look-into-email-old-account-sisu-address",
+  old_account_holder_address: "credit-registration-look-into-email-old-account-holder-address",
   old_account_confirmed: "credit-registration-look-into-email-old-account-this-account",
   old_account_unconfirmed: "credit-registration-look-into-email-old-account-this-account",
+  likely_ignoring_link: "credit-registration-look-into-email-likely-ignoring-link",
+  likely_ignoring_notice: "credit-registration-look-into-email-likely-ignoring-notice",
   unknown: EMAIL_KIND_UNKNOWN_KEY,
 } as const satisfies Record<AdminLookIntoEmailKind | "unknown", string>
 
@@ -124,6 +130,12 @@ const revelationPart = (t: CreditRegistrationTFunction, revelation: EmailRevelat
       return t("credit-registration-look-into-reveals-team-message")
     case "wrong_course":
       return t("credit-registration-look-into-reveals-wrong-course")
+    case "fresh_link":
+      return t("credit-registration-look-into-reveals-fresh-link")
+    case "sisu_address_masked":
+      return t("credit-registration-look-into-reveals-sisu-address-masked", {
+        masked: revelation.masked,
+      })
   }
 }
 
@@ -163,5 +175,62 @@ export const lookIntoRefusalSentence = (
       return t("credit-registration-look-into-blocked-title", { code: courseCode })
     case "judgment_required":
       return t("credit-registration-look-into-refusal-judgment-required")
+    case "not_waiting_for_student_number":
+      return t("credit-registration-look-into-refusal-not-waiting")
+    case "standing_verdict":
+      return t("credit-registration-look-into-refusal-standing-verdict")
+    case "not_similar_enough":
+      return t("credit-registration-look-into-refusal-not-similar")
+    case "just_sent":
+      return t("credit-registration-look-into-refusal-just-sent")
   }
 }
+
+const MAIL_KIND_KEYS = {
+  after_earlier_emails: "credit-registration-look-into-mail-kind-after-earlier-emails",
+  first_contact: "credit-registration-look-into-mail-kind-first-contact",
+  reminder: "credit-registration-look-into-mail-kind-reminder",
+} as const satisfies Record<LikelyIgnoringLinkingMailKind, string>
+
+/** Which of the explanation's texts an email uses. */
+export const likelyIgnoringMailKindLabel = (
+  t: CreditRegistrationTFunction,
+  kind: LikelyIgnoringLinkingMailKind,
+): string => t(MAIL_KIND_KEYS[kind])
+
+const LIKELIHOOD_KEYS = {
+  same_address: "credit-registration-look-into-likelihood-very-likely",
+  same_name_and_email_username: "credit-registration-look-into-likelihood-likely",
+  same_full_name: "credit-registration-look-into-likelihood-possible",
+} as const satisfies Record<MatchConfidence, string>
+
+const EVIDENCE_KEYS = {
+  same_address: "credit-registration-look-into-evidence-same-address",
+  same_name_and_email_username:
+    "credit-registration-look-into-evidence-same-name-and-email-username",
+  same_full_name: "credit-registration-look-into-evidence-same-full-name",
+} as const satisfies Record<MatchConfidence, string>
+
+/** How likely the person is the student, for the "Same person" line. */
+export const matchLikelihoodLabel = (
+  t: CreditRegistrationTFunction,
+  confidence: MatchConfidence,
+): string => t(LIKELIHOOD_KEYS[confidence])
+
+/** What the person and the account share, as one sentence. */
+export const matchEvidenceSentence = (
+  t: CreditRegistrationTFunction,
+  confidence: MatchConfidence,
+): string => t(EVIDENCE_KEYS[confidence])
+
+const RECIPIENT_ROLE_KEYS = {
+  sisu_primary: "credit-registration-look-into-recipient-sisu-primary",
+  sisu_secondary: "credit-registration-look-into-recipient-sisu-secondary",
+  account: "credit-registration-look-into-recipient-account",
+} as const satisfies Record<AdminLookIntoRecipientRole, string>
+
+/** Whose address an email goes to. */
+export const recipientRoleLabel = (
+  t: CreditRegistrationTFunction,
+  role: AdminLookIntoRecipientRole,
+): string => t(RECIPIENT_ROLE_KEYS[role])

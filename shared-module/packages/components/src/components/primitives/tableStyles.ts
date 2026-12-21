@@ -487,6 +487,18 @@ export const stackCss = css`
       border: 0;
     }
 
+    & tr[data-table-row="spacer"] {
+      margin-top: 0;
+      padding: 0;
+      border: 0;
+    }
+
+    & tr[data-table-row="spacer"] > td {
+      display: block;
+      padding: 0;
+      border: 0;
+    }
+
     & td[data-table-full-width="true"][data-table-cell="group"] {
       padding: 0;
     }

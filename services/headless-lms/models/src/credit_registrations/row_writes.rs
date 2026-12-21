@@ -549,3 +549,23 @@ RETURNING cr.id
     .await?;
     Ok(ids)
 }
+
+/// Points the registrations at the likely-ignoring linking mail they follow from now on.
+pub async fn set_likely_ignoring_linking_email(
+    conn: &mut PgConnection,
+    ids: &[Uuid],
+    linking_email_id: Uuid,
+) -> ModelResult<()> {
+    sqlx::query!(
+        r#"
+UPDATE credit_registrations
+SET likely_ignoring_linking_email_id = $2
+WHERE id = ANY($1::uuid [])
+        "#,
+        ids,
+        linking_email_id,
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}

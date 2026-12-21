@@ -32,6 +32,7 @@ import {
   adminPauseCourseModuleCreditRegistration,
   adminPauseExternalCreditTarget,
   adminPausePhase,
+  adminPreviewLikelyIgnoringBatch,
   adminRequestEnrolmentListFetch,
   adminRequeueRetryableCreditRegistrations,
   adminResendAccountLinkingEmail,
@@ -39,9 +40,11 @@ import {
   adminResumeCourseModuleCreditRegistration,
   adminResumeExternalCreditTarget,
   adminResumePhase,
+  adminRunLikelyIgnoringBatch,
   adminRunPhaseNow,
   adminSaveExternalCreditTargetCodes,
   adminSearchAccountsForLookInto,
+  adminSetCourseModulePartialAttainment,
   adminTransitionCreditRegistration,
   adminUnlinkStudentNumber,
   adminUpdateExternalCreditTarget,
@@ -300,6 +303,7 @@ import {
   getMyCreditRegistrations,
   getMyEmailVerificationStatus,
   getMyEnrolmentRoute,
+  getMyLikelyIgnoringLinkingEmails,
   getMyMoocfiCompletionRegistration,
   getMyMoocfiCreditRegistrations,
   getMyOldVersionProgress,
@@ -397,6 +401,7 @@ import {
   hideCourseFromMyCourses,
   introspectOauthToken,
   joinCourseWithJoinCode,
+  listAccountLinkingEmailHistory,
   listAccountLinkingEmails,
   listCreditRegistrationAdminActions,
   listCreditRegistrationIdsForAdmin,
@@ -537,6 +542,8 @@ import type {
   AdminPauseExternalCreditTargetData,
   AdminPausePhaseData,
   AdminPausePhaseResponse,
+  AdminPreviewLikelyIgnoringBatchData,
+  AdminPreviewLikelyIgnoringBatchResponse,
   AdminRequestEnrolmentListFetchData,
   AdminRequestEnrolmentListFetchResponse,
   AdminRequeueRetryableCreditRegistrationsData,
@@ -549,11 +556,14 @@ import type {
   AdminResumeExternalCreditTargetData,
   AdminResumePhaseData,
   AdminResumePhaseResponse,
+  AdminRunLikelyIgnoringBatchData,
+  AdminRunLikelyIgnoringBatchResponse,
   AdminRunPhaseNowData,
   AdminRunPhaseNowResponse,
   AdminSaveExternalCreditTargetCodesData,
   AdminSearchAccountsForLookIntoData,
   AdminSearchAccountsForLookIntoResponse,
+  AdminSetCourseModulePartialAttainmentData,
   AdminTransitionCreditRegistrationData,
   AdminTransitionCreditRegistrationResponse,
   AdminUnlinkStudentNumberData,
@@ -1035,6 +1045,8 @@ import type {
   GetMyEmailVerificationStatusResponse,
   GetMyEnrolmentRouteData,
   GetMyEnrolmentRouteResponse,
+  GetMyLikelyIgnoringLinkingEmailsData,
+  GetMyLikelyIgnoringLinkingEmailsResponse,
   GetMyMoocfiCompletionRegistrationData,
   GetMyMoocfiCompletionRegistrationResponse,
   GetMyMoocfiCreditRegistrationsData,
@@ -1224,6 +1236,8 @@ import type {
   IntrospectOauthTokenData,
   JoinCourseWithJoinCodeData,
   JoinCourseWithJoinCodeResponse,
+  ListAccountLinkingEmailHistoryData,
+  ListAccountLinkingEmailHistoryResponse,
   ListAccountLinkingEmailsData,
   ListAccountLinkingEmailsResponse,
   ListCreditRegistrationAdminActionsData,
@@ -7790,6 +7804,34 @@ export const listAccountLinkingEmailsInfiniteOptions = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+ * linking email ever sent to an address or about a student number, newest first.
+ *
+ * A POST so the address stays out of URLs and access logs.
+ */
+export const listAccountLinkingEmailHistoryMutation = (
+  options?: Partial<Options<ListAccountLinkingEmailHistoryData>>,
+): UseMutationOptions<
+  ListAccountLinkingEmailHistoryResponse,
+  DefaultError,
+  Options<ListAccountLinkingEmailHistoryData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    ListAccountLinkingEmailHistoryResponse,
+    DefaultError,
+    Options<ListAccountLinkingEmailHistoryData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await listAccountLinkingEmailHistory({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list` - Makes
  * one course code's enrolment list due at its next grid point.
  *
@@ -8299,6 +8341,35 @@ export const adminResumeExternalCreditTargetMutation = (
 }
 
 /**
+ * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`
+ * - Sets whether the module's registrations end as an assessment item attainment by design.
+ *
+ * Takes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment
+ * for is then registered on it instead of waiting for a course unit attainment.
+ */
+export const adminSetCourseModulePartialAttainmentMutation = (
+  options?: Partial<Options<AdminSetCourseModulePartialAttainmentData>>,
+): UseMutationOptions<
+  unknown,
+  DefaultError,
+  Options<AdminSetCourseModulePartialAttainmentData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    unknown,
+    DefaultError,
+    Options<AdminSetCourseModulePartialAttainmentData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminSetCourseModulePartialAttainment({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
  * POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/pause` - Stops every
  * phase from claiming this module's rows.
  *
@@ -8436,6 +8507,65 @@ export const getCreditRegistrationErrorsByCodeOptions = (
       }),
     queryKey: getCreditRegistrationErrorsByCodeQueryKey(options),
   })
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch
+ * tool would do with every registration waiting for a student number whose student pressed "I have
+ * enrolled", read-only, at every confidence level.
+ *
+ * Lists each course code's enrollment list live, once per code. Stores nothing beyond the call log.
+ */
+export const adminPreviewLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminPreviewLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminPreviewLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminPreviewLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminPreviewLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminPreviewLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminPreviewLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
+
+/**
+ * POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch
+ * tool's actions on the confirmed rows that still qualify.
+ *
+ * Every row is computed again from live enrollment lists first. A matched row moves to
+ * `likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with
+ * its email, if the run marks those. Each action is audited per row with a shared batch id.
+ */
+export const adminRunLikelyIgnoringBatchMutation = (
+  options?: Partial<Options<AdminRunLikelyIgnoringBatchData>>,
+): UseMutationOptions<
+  AdminRunLikelyIgnoringBatchResponse,
+  DefaultError,
+  Options<AdminRunLikelyIgnoringBatchData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    AdminRunLikelyIgnoringBatchResponse,
+    DefaultError,
+    Options<AdminRunLikelyIgnoringBatchData>
+  > = {
+    mutationFn: async (fnOptions) =>
+      await adminRunLikelyIgnoringBatch({
+        ...options,
+        ...fnOptions,
+        throwOnError: true,
+      }),
+  }
+  return mutationOptions
+}
 
 /**
  * POST `/api/v0/main-frontend/credit-registration-admin/materialize` - Creates ledger rows for eligible
@@ -8730,7 +8860,9 @@ export const listCreditRegistrationsForAdminInfiniteOptions = (
  * made after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click
  * here would put a second attainment on every one of them. Those rows are reported back untouched, to
  * be dealt with one at a time, as is a row whose earlier submission Suotar still holds open
- * (`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.
+ * (`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it
+ * would reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention
+ * item's `hand_actions` says in advance what this skips.
  */
 export const adminBulkTransitionCreditRegistrationsMutation = (
   options?: Partial<Options<AdminBulkTransitionCreditRegistrationsData>>,
@@ -9046,7 +9178,8 @@ export const adminCheckSamePersonForLookIntoMutation = (
  * The escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because
  * re-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted
  * while Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,
- * `submission_pending`). The row's `hand_actions` says in advance what this refuses.
+ * `submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is
+ * safe. The row's `hand_actions` says in advance what this refuses.
  */
 export const adminTransitionCreditRegistrationMutation = (
   options?: Partial<Options<AdminTransitionCreditRegistrationData>>,
@@ -9984,6 +10117,34 @@ export const getMyCreditRegistrationEnrolmentBannersOptions = (
         throwOnError: true,
       }),
     queryKey: getMyCreditRegistrationEnrolmentBannersQueryKey(options),
+  })
+
+export const getMyLikelyIgnoringLinkingEmailsQueryKey = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) => createQueryKey("getMyLikelyIgnoringLinkingEmails", options)
+
+/**
+ * GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that
+ * asks the signed-in student to look for a fresh account linking link, while one waits to be used;
+ * null for nearly everyone.
+ */
+export const getMyLikelyIgnoringLinkingEmailsOptions = (
+  options?: Options<GetMyLikelyIgnoringLinkingEmailsData>,
+) =>
+  queryOptions<
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    DefaultError,
+    GetMyLikelyIgnoringLinkingEmailsResponse,
+    ReturnType<typeof getMyLikelyIgnoringLinkingEmailsQueryKey>
+  >({
+    queryFn: async ({ queryKey, signal }) =>
+      await getMyLikelyIgnoringLinkingEmails({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      }),
+    queryKey: getMyLikelyIgnoringLinkingEmailsQueryKey(options),
   })
 
 /**

@@ -30,6 +30,8 @@ import {
   showsNotEmailed,
   withSendResult,
 } from "./linkingCandidate"
+import LinkingEmailHistoryTable from "./LinkingEmailHistoryTable"
+import { LINKING_EMAIL_HISTORY_KEY } from "./lookIntoHooks"
 import ManualLinkingEmailSendLines from "./ManualLinkingEmailSendLines"
 
 interface Props extends DialogOpenState {
@@ -70,6 +72,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
         },
       }),
     (sent, { fields }) => {
+      void queryClient.invalidateQueries({ queryKey: [LINKING_EMAIL_HISTORY_KEY] })
       queryClient.setQueryData<AdminLinkingCandidates>(
         getCreditRegistrationLinkingCandidatesQueryKey(
           linkingCandidatesRequest(registrationId, true),
@@ -183,6 +186,7 @@ const AdminLinkingCandidatesDialog: React.FC<Props> = ({ isOpen, onClose, regist
             </RadioGroup>
           </form>
         )}
+        {picked && <LinkingEmailHistoryTable of={{ studentNumber: picked.student_number }} />}
       </div>
     </Dialog>
   )

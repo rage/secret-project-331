@@ -16,10 +16,7 @@ import {
   ZonedTimestamp,
 } from "@/components/credit-registration/ZonedTimestamp"
 import { getAccountLinkingStatsQueryKey } from "@/generated/api/@tanstack/react-query.generated"
-import {
-  adminDismissStudyRegistryConflict,
-  adminUnlinkStudentNumber,
-} from "@/generated/api/sdk.generated"
+import { adminDismissStudyRegistryConflict } from "@/generated/api/sdk.generated"
 import type {
   AccountLinkingCourseCode,
   AccountLinkingPresser,
@@ -43,6 +40,7 @@ import type {
 } from "@/shared-module/components"
 import {
   Badge,
+  Button,
   FilterChipGroup,
   Disclosure,
   Infobox,
@@ -94,7 +92,6 @@ import {
   LINKING_STATS_WINDOW_DAYS,
   useAccountLinkingStats,
   useAdminVerifiedStudentNumbers,
-  useInvalidateAfterLinkingChange,
 } from "./adminCreditRegistrationHooks"
 import AdminLinkingCandidatesButton from "./AdminLinkingCandidatesButton"
 import {
@@ -109,12 +106,14 @@ import AdminResendLinkingEmailDialog from "./AdminResendLinkingEmailDialog"
 import AdminSendLinkingEmailButton from "./AdminSendLinkingEmailButton"
 import { AUDIT_ACTION } from "./auditActions"
 import FetchEnrolmentListNowButton from "./FetchEnrolmentListNowButton"
+import LikelyIgnoringBatchDialog from "./LikelyIgnoringBatchDialog"
 import LinkingEmailSendStatus from "./LinkingEmailSendStatus"
 import { moduleSubtitleParts } from "./moduleSubtitle"
 import { isUnhealthyPhase, phaseHealth, phaseHealthLabel } from "./phaseStatus"
 import { registrationsListHref } from "./registrationsListUrl"
 import StudentCell, { STUDENT_COLUMN_MIN_WIDTH } from "./StudentCell"
 import { ENGAGEMENTS, engagementLabel } from "./timelineSteps"
+import UnlinkStudentNumberAction, { UNLINK_PRESENTATION } from "./UnlinkStudentNumberAction"
 import { useHashTarget, useOpenedByLink } from "./useHashTarget"
 import { useReasonConfirmAction } from "./useReasonConfirmAction"
 
@@ -301,8 +300,20 @@ const PresserAction: React.FC<{ row: AccountLinkingPresser; isLinkingEnabled: bo
 const PressersSection: React.FC<{ stats: AccountLinkingStats }> = ({ stats }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const headingId = useId()
+  const [isBatchOpen, setIsBatchOpen] = useState(false)
   return (
-    <SectionCard title={t("credit-registration-heading-pressers")} titleId={headingId}>
+    <SectionCard
+      title={t("credit-registration-heading-pressers")}
+      titleId={headingId}
+      actions={
+        stats.account_linking_enabled && (
+          <Button variant={BUTTON_SECONDARY} size="medium" onPress={() => setIsBatchOpen(true)}>
+            {t("credit-registration-likely-ignoring-batch-open")}
+          </Button>
+        )
+      }
+    >
+      <LikelyIgnoringBatchDialog isOpen={isBatchOpen} onClose={() => setIsBatchOpen(false)} />
       <Table
         labelledBy={headingId}
         responsive={TABLE_STACK}
@@ -1184,38 +1195,6 @@ const StudyRegistryConflictBlock: React.FC<{ stats: AccountLinkingStats }> = ({ 
   )
 }
 
-const UnlinkAction: React.FC<{ verifiedStudentNumberId: string; number: string }> = ({
-  verifiedStudentNumberId,
-  number,
-}) => {
-  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
-  const invalidateAfterLinkingChange = useInvalidateAfterLinkingChange()
-  const { item, dialog } = useReasonConfirmAction({
-    auditAction: AUDIT_ACTION.UNLINK_STUDENT_NUMBER,
-    mutationFn: (fields) =>
-      adminUnlinkStudentNumber({
-        path: { verified_student_number_id: verifiedStudentNumberId },
-        body: { reason: fields.reason },
-      }),
-    // Unlinking recomputes preconditions synchronously, so registration state moves too.
-    invalidate: () => void invalidateAfterLinkingChange(),
-    buttonLabel: t("button-text-unlink"),
-    dialogTitle: t("button-text-unlink"),
-    dialogMessage: t("credit-registration-admin-unlink-warning", { number }),
-    isDestructive: true,
-  })
-
-  return (
-    <>
-      <Menu
-        aria-label={t("credit-registration-admin-row-actions", { student: number })}
-        items={[item]}
-      />
-      {dialog}
-    </>
-  )
-}
-
 const RecentClaimsBlock: React.FC<{
   verifiedVia: StudentNumberVerificationMethod
   labelledBy: string
@@ -1303,7 +1282,11 @@ const RecentClaimsBlock: React.FC<{
                     header: t("label-actions"),
                     meta: { minWidth: "5rem" },
                     cell: ({ row: { original: row } }) => (
-                      <UnlinkAction verifiedStudentNumberId={row.id} number={row.student_number} />
+                      <UnlinkStudentNumberAction
+                        verifiedStudentNumberId={row.id}
+                        number={row.student_number}
+                        presentation={UNLINK_PRESENTATION.menu}
+                      />
                     ),
                   },
                 ]}

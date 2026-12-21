@@ -17,4 +17,7 @@ export const LOOK_INTO_COLUMN = {
   otherAccount: "otherAccount",
   to: "to",
   reveals: "reveals",
+  course: "course",
+  sent: "sent",
+  outcome: "outcome",
 } as const

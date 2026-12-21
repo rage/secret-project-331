@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT cr.course_module_id,\n  t.moocfi_course_id AS \"moocfi_course_id?\"\nFROM credit_registrations cr\n  LEFT JOIN external_credit_targets t ON t.id = cr.external_credit_target_id\nWHERE cr.user_id = $1\n  AND cr.state = 'likely_ignoring_linking_emails'\n  AND cr.superseded_by_id IS NULL\n  AND cr.deleted_at IS NULL\nORDER BY cr.created_at,\n  cr.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_module_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "credit_registrations",
+            "name": "course_module_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "moocfi_course_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "external_credit_targets",
+            "name": "moocfi_course_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false
+    ]
+  },
+  "hash": "31ff082063ee6c91e678cd52d820569928d65da274ae498d1ab9d5c6ff215511"
+}

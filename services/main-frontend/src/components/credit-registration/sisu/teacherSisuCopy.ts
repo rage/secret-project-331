@@ -42,6 +42,8 @@ const TEACHER_PROBLEM_KEYS = {
   unexpected_realisation: null,
   module_credits_outside_assessment_item: null,
   attainment_language_not_allowed: null,
+  assessment_item_used_by_other_course_unit: null,
+  method_needs_other_assessment_items: null,
 } as const satisfies Record<SisuCatalogCheck, string | null>
 
 const TEACHER_PROBLEM_FALLBACK_KEY = "credit-registration-teacher-sisu-other-problem"

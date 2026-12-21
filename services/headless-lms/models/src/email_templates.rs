@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::library::credit_registration::account_linking::link_student_number_url;
 use crate::library::credit_registration::hand_check_emails::student_number_settings_url;
+use crate::library::credit_registration::student_notifications::RegistrationStatusPage;
 use crate::prelude::*;
 use utoipa::ToSchema;
 
@@ -26,11 +27,26 @@ pub enum EmailTemplateType {
     CreditRegistrationWrongCourse,
     /// To the Sisu address of a student whose number is linked to an older account.
     CreditRegistrationOldAccountSisuAddress,
+    /// To the older account's own address when it is not the Sisu address: the new linking email
+    /// goes to the Sisu address instead.
+    CreditRegistrationOldAccountHolderAddress,
     /// To the waiting account when the two accounts are confirmed to be one person.
     CreditRegistrationOldAccountConfirmed,
     /// To the waiting account when only an admin judged the two accounts to be one person: names no
     /// course and masks the old address.
     CreditRegistrationOldAccountUnconfirmed,
+    /// To the Sisu address of a student likely ignoring linking emails: a fresh link, after earlier
+    /// linking emails went unanswered.
+    CreditRegistrationLikelyIgnoringLinkAfterEarlierEmails,
+    /// As [`Self::CreditRegistrationLikelyIgnoringLinkAfterEarlierEmails`], for a student never
+    /// emailed before.
+    CreditRegistrationLikelyIgnoringLinkFirstContact,
+    /// The one reminder, with another fresh link, once the first expired unused.
+    CreditRegistrationLikelyIgnoringLinkReminder,
+    /// To the student's other addresses: what the link email to the masked Sisu address is about.
+    CreditRegistrationLikelyIgnoringNoticeAfterEarlierEmails,
+    CreditRegistrationLikelyIgnoringNoticeFirstContact,
+    CreditRegistrationLikelyIgnoringNoticeReminder,
 }
 
 impl EmailTemplateType {
@@ -46,8 +62,15 @@ impl EmailTemplateType {
                 | Self::CreditRegistrationNotEnrolled
                 | Self::CreditRegistrationWrongCourse
                 | Self::CreditRegistrationOldAccountSisuAddress
+                | Self::CreditRegistrationOldAccountHolderAddress
                 | Self::CreditRegistrationOldAccountConfirmed
                 | Self::CreditRegistrationOldAccountUnconfirmed
+                | Self::CreditRegistrationLikelyIgnoringLinkAfterEarlierEmails
+                | Self::CreditRegistrationLikelyIgnoringLinkFirstContact
+                | Self::CreditRegistrationLikelyIgnoringLinkReminder
+                | Self::CreditRegistrationLikelyIgnoringNoticeAfterEarlierEmails
+                | Self::CreditRegistrationLikelyIgnoringNoticeFirstContact
+                | Self::CreditRegistrationLikelyIgnoringNoticeReminder
         )
     }
 
@@ -56,6 +79,9 @@ impl EmailTemplateType {
     pub fn sample_placeholders(self, base_url: &str) -> HashMap<String, String> {
         let base_url = base_url.trim_end_matches('/');
         let sample_id = Uuid::nil();
+        let sample_status_page = RegistrationStatusPage::CourseModule {
+            course_module_id: sample_id,
+        };
         let values: Vec<(&str, String)> = match self {
             Self::Generic => vec![],
             Self::TeacherNewsletter => vec![],
@@ -84,10 +110,7 @@ impl EmailTemplateType {
                 ("MODULE_NAME", "Part 2".to_string()),
                 ("CREDITS", "5".to_string()),
                 ("ENROLMENT_LINK", "https://example.com/enrol".to_string()),
-                (
-                    "STATUS_LINK",
-                    format!("{base_url}/completion-registration/{sample_id}"),
-                ),
+                ("STATUS_LINK", sample_status_page.url(base_url)),
             ],
             Self::CreditRegistrationNotEnrolled | Self::CreditRegistrationWrongCourse => vec![
                 ("COURSE_NAME", "Introduction to Programming".to_string()),
@@ -98,18 +121,36 @@ impl EmailTemplateType {
                     "TEAM_MESSAGE",
                     "Choose the open university implementation.".to_string(),
                 ),
-                (
-                    "STATUS_LINK",
-                    format!("{base_url}/completion-registration/{sample_id}"),
-                ),
+                ("STATUS_LINK", sample_status_page.url(base_url)),
             ],
             Self::CreditRegistrationOldAccountSisuAddress
+            | Self::CreditRegistrationOldAccountHolderAddress
             | Self::CreditRegistrationOldAccountConfirmed
             | Self::CreditRegistrationOldAccountUnconfirmed => vec![
                 ("COURSE_NAME", "Introduction to Programming".to_string()),
                 ("OLD_ADDRESS", "m*****n@example.com".to_string()),
                 ("NEW_ADDRESS", "m*****n@example.com".to_string()),
                 ("SETTINGS_LINK", student_number_settings_url(base_url)),
+            ],
+            Self::CreditRegistrationLikelyIgnoringLinkAfterEarlierEmails
+            | Self::CreditRegistrationLikelyIgnoringLinkFirstContact
+            | Self::CreditRegistrationLikelyIgnoringLinkReminder => vec![
+                (
+                    "LINK",
+                    link_student_number_url(base_url, &sample_id.to_string()),
+                ),
+                ("NAME", "Alex".to_string()),
+                ("STUDENT_NUMBER", "012345678".to_string()),
+                ("COURSE_NAME", "Introduction to Programming".to_string()),
+                ("MASKED_SISU_ADDRESS", "m*****n@example.com".to_string()),
+                ("STATUS_LINK", sample_status_page.url(base_url)),
+            ],
+            Self::CreditRegistrationLikelyIgnoringNoticeAfterEarlierEmails
+            | Self::CreditRegistrationLikelyIgnoringNoticeFirstContact
+            | Self::CreditRegistrationLikelyIgnoringNoticeReminder => vec![
+                ("COURSE_NAME", "Introduction to Programming".to_string()),
+                ("MASKED_SISU_ADDRESS", "m*****n@example.com".to_string()),
+                ("STATUS_LINK", sample_status_page.url(base_url)),
             ],
             Self::CourseDesignerWeeklyDigest => vec![
                 ("PLAN_NAME", "Introduction to Programming".to_string()),

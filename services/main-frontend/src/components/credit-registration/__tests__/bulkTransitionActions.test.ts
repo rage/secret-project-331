@@ -6,6 +6,7 @@ import {
   CANCEL_HANDLED_ANOTHER_WAY,
   countResubmissionRisk,
   groupSelectionByState,
+  includesUncertain,
   MARK_NOT_ENROLLED,
   MARK_WRONG_COURSE,
   requiresReason,
@@ -30,6 +31,14 @@ const row = (
     check_now: null,
     ...handActions,
   },
+})
+
+describe("including uncertain rows", () => {
+  test("only a resend the admin opted into sends them", () => {
+    expect(includesUncertain(READY_TO_SUBMIT, true)).toBe(true)
+    expect(includesUncertain(READY_TO_SUBMIT, false)).toBe(false)
+    expect(includesUncertain(CANCELLED, true)).toBe(false)
+  })
 })
 
 describe("bulk action warnings", () => {

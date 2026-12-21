@@ -14,7 +14,10 @@ import {
   nextStep,
   NOBODY,
   previewKeyOf,
+  offeredSummaryKind,
   previousStep,
+  isCancelKind,
+  isSkippedForNoteOnly,
   STEP,
   stepAnswer,
   stepStates,
@@ -29,6 +32,7 @@ const candidate = (overrides: Partial<AdminLinkingCandidate> = {}): AdminLinking
   email: "maija@example.com",
   enrolled_before_account_linking: false,
   linking_emails_for_course: 0,
+  can_send_linking_email: true,
   manual_sends: [],
   similarities: ["email"],
   linked_account: null,
@@ -59,6 +63,7 @@ const check = (overrides: Partial<AdminSamePersonCheck> = {}): AdminSamePersonCh
     verified_via: "study_registry",
   },
   other_account_has_completion: false,
+  other_account_holds_credit_as_good: false,
   study_registry_unavailable: false,
   sisu_person: {
     sisu_person_id: "hy-hlo-1",
@@ -83,13 +88,21 @@ const answers = (overrides: Partial<LookIntoAnswers> = {}): LookIntoAnswers => (
   enrollment: null,
   account: null,
   isJudgedSamePerson: false,
+  isSubjectWithdrawn: false,
+  noteOnlyFrom: null,
   ...overrides,
 })
 
 const notEnrolled = (message: string | null) =>
   ({ kind: "not_enrolled", email_student: true, message }) as const
 
-const FIELDS: SummaryFields = { emailStudent: true, message: "", wrongCourse: "", reason: "" }
+const FIELDS: SummaryFields = {
+  linkingAction: "send_linking_email",
+  emailStudent: true,
+  message: "",
+  wrongCourse: "",
+  reason: "",
+}
 
 const linkedElsewhere = candidate({
   linked_account: { user_id: "old", email: OTHER_ACCOUNT.email, is_this_account: false },
@@ -235,6 +248,25 @@ describe("why Next is disabled", () => {
     expect(nextBlocker(blocked, STEP.checkAccount)).toBeNull()
     expect(summaryKind(blocked)).toBe("note")
   })
+
+  test("credits as good on the other account end in cancelling, once judged", () => {
+    const registered = answers({
+      person: candidatePick(linkedElsewhere),
+      account: {
+        kind: "account",
+        account: searchResult,
+        check: check({
+          confidence: "staff_judgment",
+          other_account_has_completion: true,
+          other_account_holds_credit_as_good: true,
+        }),
+      },
+    })
+    expect(nextBlocker(registered, STEP.checkAccount)).toBe("check_the_box")
+    const judged = { ...registered, isJudgedSamePerson: true }
+    expect(nextBlocker(judged, STEP.checkAccount)).toBeNull()
+    expect(summaryKind(judged)).toBe("cancel")
+  })
 })
 
 describe("the outcome each path posts", () => {
@@ -355,5 +387,66 @@ describe("the summary's action", () => {
   test("asks the server again only when a message appears or goes, not on every keystroke", () => {
     expect(previewKeyOf(notEnrolled("a"))).toEqual(previewKeyOf(notEnrolled("ab")))
     expect(previewKeyOf(notEnrolled("a"))).not.toEqual(previewKeyOf(notEnrolled(null)))
+  })
+})
+
+describe("a cancelling ending", () => {
+  test("is one of the two that cancel the registration", () => {
+    expect(isCancelKind("cancel")).toBe(true)
+    expect(isCancelKind("handled_another_way")).toBe(true)
+    expect(isCancelKind("note")).toBe(false)
+    expect(isCancelKind("not_enrolled")).toBe(false)
+  })
+})
+
+describe("a withdrawn completion", () => {
+  test("ends in cancelling with the reason written", () => {
+    const withdrawn = answers({ isSubjectWithdrawn: true })
+    expect(summaryKind(withdrawn)).toBe("cancel")
+    expect(lookIntoOutcome(withdrawn, { ...FIELDS, reason: " Registered already " })).toEqual({
+      kind: "cancel",
+      reason: "Registered already",
+    })
+  })
+
+  test("still lets the admin only add a note", () => {
+    expect(summaryKind(answers({ isSubjectWithdrawn: true, noteOnlyFrom: STEP.summary }))).toBe(
+      "note_only",
+    )
+  })
+})
+
+describe("only adding a note", () => {
+  const fromFirstStep = answers({
+    person: candidatePick(linkedElsewhere),
+    noteOnlyFrom: STEP.findPerson,
+  })
+
+  test("leads to a note whatever the answers so far, and posts only the note", () => {
+    expect(summaryKind(fromFirstStep)).toBe("note_only")
+    expect(offeredSummaryKind("note_only", true)).toBe("note_only")
+    expect(canPreview("note_only", { ...FIELDS, reason: "x" })).toBe(false)
+    expect(actionBlocker("note_only", FIELDS)).toBe("write_note")
+    expect(lookIntoOutcome(fromFirstStep, { ...FIELDS, reason: " Called them. " })).toEqual({
+      kind: "note",
+      note: "Called them.",
+    })
+  })
+
+  test("shows the steps from where it was chosen as skipped, and Back returns there", () => {
+    const fromAccount = answers({
+      person: candidatePick(linkedElsewhere),
+      noteOnlyFrom: STEP.checkAccount,
+    })
+    expect(stepStates(fromAccount, STEP.summary)).toEqual([
+      { step: STEP.findPerson, state: "done" },
+      { step: STEP.checkEnrollment, state: "skipped" },
+      { step: STEP.checkAccount, state: "skipped" },
+      { step: STEP.summary, state: "current" },
+    ])
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkEnrollment)).toBe(false)
+    expect(isSkippedForNoteOnly(fromAccount, STEP.checkAccount)).toBe(true)
+    expect(previousStep(fromAccount, STEP.summary)).toBe(STEP.checkAccount)
+    expect(previousStep(fromFirstStep, STEP.summary)).toBe(STEP.findPerson)
   })
 })

@@ -6,6 +6,7 @@ import type { AnswerArchiveError } from "@/hooks/useIframeProtocol"
 import { usePasteLink } from "@/hooks/usePasteLink"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { LoadingRegion } from "@/shared-module/components/components/LoadingRegion"
+import type { OpenDialogOptions } from "@/shared-module/exercise-client/client/parentDialog"
 import { EXERCISE_SERVICE_CONTENT_ID } from "@/shared-module/exercise-protocol/core/constants"
 import withErrorBoundary from "@/shared-module/exercise-react/react/components/withErrorBoundary"
 import withNoSsr from "@/shared-module/exercise-react/react/components/withNoSsr"
@@ -38,6 +39,10 @@ interface Props {
   requestRepositoryExercises: () => void
   createPaste: () => Promise<PasteLink>
   removePaste: (pasteId: string) => Promise<void>
+  /** Asks the parent to download an answer file, by its id. */
+  downloadAnswer: (fileId: string) => void
+  /** Asks the parent to show a dialog, which unlike one in the iframe is never cut off. */
+  openParentDialog: (options: OpenDialogOptions) => Promise<boolean>
   archiveError: AnswerArchiveError | null
   retryArchiveOperation: () => void
   /** Height in px of the view being replaced, which the loading view keeps. */
@@ -55,6 +60,8 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
   requestRepositoryExercises,
   createPaste,
   removePaste,
+  downloadAnswer,
+  openParentDialog,
   archiveError,
   retryArchiveOperation,
   loadingMinHeight,
@@ -116,6 +123,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
                 }
               : null
           }
+          openParentDialog={openParentDialog}
         />
       </div>
     )
@@ -128,6 +136,7 @@ export const StateRenderer: React.FC<React.PropsWithChildren<Props>> = ({
           onRetryModelSolution={retryArchiveOperation}
           createPaste={createPaste}
           removePaste={removePaste}
+          downloadAnswer={downloadAnswer}
         />
       </div>
     )

@@ -151,6 +151,9 @@ pub struct CourseCreditRegistration {
     pub next_attempt_at: DateTime<Utc>,
     pub registered_at: Option<DateTime<Utc>>,
     pub sisu_attainment_id: Option<String>,
+    /// Registered on an attainment other than a course unit attainment, because the course's Sisu
+    /// setup ends there.
+    pub is_partial_attainment: bool,
     pub grade_id: Option<String>,
     pub credits: Option<f32>,
     pub attempt_number: i32,
@@ -1134,6 +1137,7 @@ impl From<TeacherCreditRegistration> for CourseCreditRegistration {
             next_attempt_at: row.next_attempt_at,
             registered_at: row.registered_at,
             sisu_attainment_id: row.sisu_attainment_id,
+            is_partial_attainment: row.is_partial_attainment,
             grade_id: row.grade_id,
             credits: row.credits,
             attempt_number: row.attempt_number,

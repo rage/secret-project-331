@@ -16,7 +16,7 @@ use serde_json::Value;
 use std::{env, io};
 
 use super::{
-    FileStore, GenericPayload, attachment_content_disposition, generate_cache_folder_dir,
+    FileStore, GenericPayload, ascii_attachment_content_disposition, generate_cache_folder_dir,
     path_to_str,
 };
 
@@ -183,7 +183,7 @@ impl FileStore for GoogleCloudFileStore {
         path: &Path,
         file_name: &str,
     ) -> UtilResult<String> {
-        self.signed_get_url(path, Some(attachment_content_disposition(file_name)))
+        self.signed_get_url(path, Some(ascii_attachment_content_disposition(file_name)))
             .await
     }
 

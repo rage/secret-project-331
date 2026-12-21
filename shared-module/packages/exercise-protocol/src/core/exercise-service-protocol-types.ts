@@ -16,6 +16,7 @@ export type MessageFromIframe =
   | HeightChangedMessage
   | OpenLinkMessage
   | DownloadFileMessage
+  | DownloadAnswerFileMessage
   | FileUploadMessage
   | RequestRepositoryExercisesMessage
   | RequestIframeReloadMessage
@@ -118,6 +119,30 @@ export interface DownloadFileMessage {
    */
   filename?: string | null
 }
+
+/**
+ * Asks the parent to download one of the answer's files for the user. The parent asks how in its own
+ * dialog when there is anything to choose, then downloads the file from its own lasting link, so the
+ * exercise never handles the file or the link.
+ *
+ * Fire-and-forget: the parent reports a failed download to the user itself. It ignores a `fileId` that
+ * is not an {@link AnswerFileRef} with a `download_url` in the state it last sent this iframe.
+ */
+export interface DownloadAnswerFileMessage {
+  message: "download-answer-file"
+  /** `AnswerFileRef.id` of the file. */
+  fileId: string
+  /**
+   * Formats the exercise service's answer archive endpoint can repack the file into, offered in this
+   * order with the first preselected. Absent or empty downloads the file as stored.
+   */
+  formats?: AnswerArchiveFormat[]
+  /** Whether that endpoint can merge the exercise template in, which the user is then offered. */
+  canIncludeTemplate?: boolean
+}
+
+/** An archive format the host can serve an answer file in. */
+export type AnswerArchiveFormat = "tar.zst" | "zip"
 
 /**
  * Asks the parent to upload files on the exercise's behalf (plugins never store data themselves —

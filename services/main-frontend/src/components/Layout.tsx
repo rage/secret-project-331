@@ -15,6 +15,7 @@ import withNoSsr from "@/shared-module/common/utils/withNoSsr"
 import { currentCourseIdAtom } from "@/state/course-material/selectors"
 import { organizationSlugAtom } from "@/state/layoutAtoms"
 
+import LikelyIgnoringLinkingEmailsNotice from "./credit-registration/LikelyIgnoringLinkingEmailsNotice"
 import PendingRolesNotice from "./PendingRolesNotice"
 import Topbar from "./Topbar"
 
@@ -77,6 +78,7 @@ const Layout: React.FC<React.PropsWithChildren<LayoutProps>> = ({
         >
           <Centered variant="default">
             <PendingRolesNotice />
+            <LikelyIgnoringLinkingEmailsNotice />
             {children}
           </Centered>
         </main>

@@ -13,6 +13,7 @@ export const AUDIT_ACTION = {
   PAUSE_PHASE: "pause_phase",
   REQUEUE_BATCH: "requeue_batch",
   RESEND_LINK_EMAIL: "resend_link_email",
+  SET_COURSE_MODULE_PARTIAL_ATTAINMENT: "set_course_module_partial_attainment",
   TRANSITION_ITEM: "transition_item",
   UNLINK_STUDENT_NUMBER: "unlink_student_number",
 } as const satisfies Record<string, CreditRegistrationAdminAction>

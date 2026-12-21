@@ -3,6 +3,7 @@
 import { css, cx } from "@emotion/css"
 import React, { useState } from "react"
 import type { Control } from "react-hook-form"
+import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { adminTransitionCreditRegistration } from "@/generated/api/sdk.generated"
@@ -20,13 +21,13 @@ import { Button, Checkbox, Infobox, Link } from "@/shared-module/components"
 
 import {
   APPLIED,
-  BUTTON_DANGER,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
   BUTTON_TERTIARY,
   CREDIT_REGISTRATION_NS,
   TONE,
 } from "../constants"
+import type { CreditRegistrationTFunction } from "../constants"
 import { failureActionLabel } from "../registrationFailures"
 import { refusalSentence } from "../resubmissionRefusal"
 import { noteCss, proseCss, subsectionCss } from "../styles"
@@ -53,21 +54,19 @@ import {
 
 interface Props {
   registration: AdminCreditRegistrationRow
-  /**
-   * Buttons in one row with housekeeping ones set apart on the right, for a box that already says
-   * what is wrong.
-   */
-  isCompact?: boolean
 }
 
 interface Fields {
   action: TransitionChoice
   reason: string
   riskUnderstood: boolean
+  includeUncertain: boolean
 }
 
 const REFUSED = "refused" as const
+const CANCELLED_STATE = "cancelled" as const
 const RISK_FIELD = "riskUnderstood" as const
+const INCLUDE_UNCERTAIN_FIELD = "includeUncertain" as const
 
 /**
  * Button on the left, what it does on the right, from `md` up; stacked below that. One grid holds
@@ -104,20 +103,6 @@ const actionRowCss = css`
 const housekeepingStartCss = css`
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-clear-300);
-`
-
-const compactCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-`
-
-/** Pushed to the far end: neither dismissing nor cancelling moves the registration forward. */
-const compactHousekeepingCss = css`
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin-left: auto;
 `
 
 const explanationCss = css`
@@ -182,8 +167,30 @@ interface TransitionActionProps {
   triggerVariant: ButtonVariant
   risk?: ResubmissionRisk
   isDestructive?: boolean
+  /** Asks to send a `submission_uncertain` row before its 24-hour wait is over. */
+  isUncertainOverride?: boolean
   onResult: (result: ActionResult) => void
   openState?: DialogOpenState
+}
+
+const UncertainOverrideFields: React.FC<{ control: Control<Fields> }> = ({ control }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  const isChecked = useWatch({ control, name: INCLUDE_UNCERTAIN_FIELD })
+  return (
+    <>
+      <Checkbox
+        name={INCLUDE_UNCERTAIN_FIELD}
+        control={control}
+        rules={{ required: t("required-field") }}
+        label={t("credit-registration-admin-resubmit-include-uncertain")}
+      />
+      {isChecked && (
+        <Infobox tone={TONE.WARNING}>
+          {t("credit-registration-admin-include-uncertain-warning")}
+        </Infobox>
+      )}
+    </>
+  )
 }
 
 /** One hand transition on one registration: its button, and the reason dialog it opens. */
@@ -196,6 +203,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
   triggerVariant,
   risk = "normal",
   isDestructive = false,
+  isUncertainOverride = false,
   onResult,
   openState,
 }) => {
@@ -212,19 +220,20 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
       dialogTitle={label}
       description={explanation}
       confirmLabel={label}
-      isDestructive={isDestructive || risk === "possible_duplicate"}
-      defaultValues={{ action: choice, reason: "", riskUnderstood: false }}
+      isDestructive={isDestructive || isUncertainOverride || risk === "possible_duplicate"}
+      defaultValues={{ action: choice, reason: "", riskUnderstood: false, includeUncertain: false }}
       mutationFn={(fields) =>
         adminTransitionCreditRegistration({
           path: { credit_registration_id: registrationId },
-          body: { action: transitionAction(fields.action), reason: fields.reason },
+          body: {
+            action: transitionAction(fields.action),
+            reason: fields.reason,
+            include_uncertain: isUncertainOverride && fields.includeUncertain,
+          },
         })
       }
       onSuccess={(result) => {
-        onResult({
-          isApplied: result.outcome === APPLIED,
-          message: result.outcome === REFUSED ? refusalSentence(t, result.refusal) : appliedMessage,
-        })
+        onResult(transitionResult(t, choice, result, appliedMessage))
         void invalidate()
       }}
       renderFields={(control: Control<Fields>) => (
@@ -238,6 +247,7 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
               label={t(riskCopy.confirm)}
             />
           )}
+          {isUncertainOverride && <UncertainOverrideFields control={control} />}
           <ReasonField control={control} auditAction={AUDIT_ACTION.TRANSITION_ITEM} />
         </>
       )}
@@ -245,32 +255,57 @@ export const TransitionAction: React.FC<TransitionActionProps> = ({
   )
 }
 
+/** What the admin is told after a transition `result`; `appliedMessage` when it did as asked. */
+const transitionResult = (
+  t: CreditRegistrationTFunction,
+  choice: TransitionChoice,
+  result: AdminTransitionCreditRegistrationResult,
+  appliedMessage: string,
+): ActionResult => {
+  if (result.outcome === REFUSED) {
+    return { isApplied: false, message: refusalSentence(t, result.refusal) }
+  }
+  // The preconditions cancel a resubmitted row whose completion is withdrawn at once.
+  if (choice === READY_TO_SUBMIT && result.state === CANCELLED_STATE) {
+    return { isApplied: true, message: t("credit-registration-admin-cancelled-withdrawn") }
+  }
+  return { isApplied: result.outcome === APPLIED, message: appliedMessage }
+}
+
 const prose = (text: React.ReactNode) => <p className={proseCss}>{text}</p>
+
+/** What cancelling does, and whether the row can still reach Sisu afterwards. */
+export const CancelExplanation: React.FC<{ isSent: boolean }> = ({ isSent }) => {
+  const { t } = useTranslation(CREDIT_REGISTRATION_NS)
+  return (
+    <>
+      {prose(t("credit-registration-admin-cancel-description"))}
+      <p className={noteCss}>
+        {isSent
+          ? t("credit-registration-admin-cancel-sent-note")
+          : t("credit-registration-admin-cancel-unsent-note")}
+      </p>
+    </>
+  )
+}
 
 const ActionRow: React.FC<{
   control: React.ReactNode
   explanation: React.ReactNode
   className?: string | undefined
-}> = ({ control, explanation, className }) => {
-  const isCompact = React.useContext(CompactContext)
-  return isCompact ? (
-    control
-  ) : (
-    <li className={cx(actionRowCss, className)}>
-      <div>{control}</div>
-      <div className={explanationCss}>{explanation}</div>
-    </li>
-  )
-}
-
-const CompactContext = React.createContext(false)
+}> = ({ control, explanation, className }) => (
+  <li className={cx(actionRowCss, className)}>
+    <div>{control}</div>
+    <div className={explanationCss}>{explanation}</div>
+  </li>
+)
 
 /**
  * The hand actions an admin has on one row, each beside what it does, led by the one that could
  * fix this failure. Dismissing the flag and cancelling come last, under a rule: neither is a
  * remedy, and cancelling is the only action that ends the registration.
  */
-const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false }) => {
+const AdminTransitionBlock: React.FC<Props> = ({ registration }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const isAccountLinkingEnabled = useIsAccountLinkingEnabled()
   // Kept here rather than under its button: an applied action usually changes which actions the
@@ -436,29 +471,37 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
         })
       : null
   if (resubmitWaitNote !== null) {
+    const explanation = prose(resubmitWaitNote)
+    // Only the 24-hour wait can be overridden; Suotar's own retryAfter cannot.
+    const isUncertainWait =
+      resubmission.kind === "refused" && resubmission.refusal === "submission_uncertain_too_recent"
     rows.push(
       <ActionRow
         key={RESUBMIT}
         control={
-          <Button variant={BUTTON_SECONDARY} size="medium" disabled>
-            {t("credit-registration-admin-target-resubmit")}
-          </Button>
+          isUncertainWait ? (
+            <TransitionAction
+              registrationId={registration.id}
+              choice={READY_TO_SUBMIT}
+              label={t("credit-registration-admin-target-resubmit")}
+              explanation={explanation}
+              appliedMessage={t("credit-registration-admin-resubmit-applied")}
+              triggerVariant={BUTTON_SECONDARY}
+              isUncertainOverride
+              onResult={setLastResult}
+            />
+          ) : (
+            <Button variant={BUTTON_SECONDARY} size="medium" disabled>
+              {t("credit-registration-admin-target-resubmit")}
+            </Button>
+          )
         }
-        explanation={prose(resubmitWaitNote)}
+        explanation={explanation}
       />,
     )
   }
 
-  const cancelExplanation = (
-    <>
-      {prose(t("credit-registration-admin-cancel-description"))}
-      <p className={noteCss}>
-        {registration.submitted_at
-          ? t("credit-registration-admin-cancel-sent-note")
-          : t("credit-registration-admin-cancel-unsent-note")}
-      </p>
-    </>
-  )
+  const cancelExplanation = <CancelExplanation isSent={Boolean(registration.submitted_at)} />
   const clearAttentionExplanation = prose(
     t("credit-registration-admin-clear-attention-description"),
   )
@@ -498,7 +541,7 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
             label={t("credit-registration-admin-target-cancel")}
             explanation={cancelExplanation}
             appliedMessage={t("credit-registration-admin-cancel-applied")}
-            triggerVariant={isCompact ? BUTTON_DANGER : BUTTON_TERTIARY}
+            triggerVariant={BUTTON_TERTIARY}
             isDestructive
             onResult={setLastResult}
           />
@@ -512,30 +555,6 @@ const AdminTransitionBlock: React.FC<Props> = ({ registration, isCompact = false
   const noActionsNote = !hasActions && (
     <p className={noteCss}>{t("credit-registration-admin-actions-none")}</p>
   )
-
-  if (isCompact) {
-    return (
-      <CompactContext.Provider value>
-        <div className={subsectionCss}>
-          {lastResult && (
-            <Infobox tone={lastResult.isApplied ? TONE.INFO : TONE.WARNING}>
-              {lastResult.message}
-            </Infobox>
-          )}
-          {noActionsNote}
-          {hasActions && (
-            <div className={compactCss}>
-              {remedies}
-              {housekeeping.length > 0 && (
-                <span className={compactHousekeepingCss}>{housekeeping}</span>
-              )}
-            </div>
-          )}
-          {resubmitWaitNote !== null && <p className={noteCss}>{resubmitWaitNote}</p>}
-        </div>
-      </CompactContext.Provider>
-    )
-  }
 
   return (
     <div className={subsectionCss}>

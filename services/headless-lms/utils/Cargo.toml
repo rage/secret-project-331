@@ -68,6 +68,8 @@ diff = "0.1.13"
 thiserror = "2.0.21"
 # Percent encoding and decoding
 percent-encoding = "2.3.2"
+# Unicode normalization forms, for stripping accents from ASCII file names.
+unicode-normalization = "0.1.26"
 # Provides types and useful methods for working with IPv4 and IPv6 network addresses.
 ipnet = "2.12.2"
 # Flexible concrete Error type built on std::error::Error

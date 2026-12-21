@@ -2,6 +2,7 @@
 
 use crate::credit_registrations::CreditRegistrationErrorCode;
 use crate::prelude::*;
+use std::collections::{HashMap, HashSet};
 use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -83,6 +84,8 @@ pub struct SuotarModuleOverview {
     pub enrolment_link: Option<String>,
     pub paused_at: Option<DateTime<Utc>>,
     pub pause_reason: Option<String>,
+    /// See [`get_credit_units_completing_as_partial_attainment`].
+    pub completes_as_partial_attainment: bool,
     pub config_checked_at: Option<DateTime<Utc>>,
     pub course_code_allowed: Option<bool>,
     pub config_check_message: Option<String>,
@@ -109,6 +112,7 @@ SELECT cm.id AS "course_module_id!",
   NULLIF(TRIM(cm.completion_registration_link_override), '') AS "enrolment_link?",
   conf.paused_at AS "paused_at?",
   conf.pause_reason AS "pause_reason?",
+  COALESCE(conf.completes_as_partial_attainment, FALSE) AS "completes_as_partial_attainment!",
   conf.config_checked_at AS "config_checked_at?",
   conf.course_code_allowed AS "course_code_allowed?",
   conf.config_check_message AS "config_check_message?",
@@ -137,4 +141,94 @@ LIMIT $1
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// Sets whether Sisu is expected to stop at the assessment item attainment for the module's
+/// registrations; see [`get_credit_units_completing_as_partial_attainment`]. Returns whether the
+/// module had a live configuration row to set it on.
+pub async fn set_completes_as_partial_attainment(
+    conn: &mut PgConnection,
+    course_module_id: Uuid,
+    completes_as_partial_attainment: bool,
+) -> ModelResult<bool> {
+    let res = sqlx::query!(
+        r#"
+UPDATE course_module_suotar_configurations
+SET completes_as_partial_attainment = $2
+WHERE course_module_id = $1
+  AND deleted_at IS NULL
+        "#,
+        course_module_id,
+        completes_as_partial_attainment,
+    )
+    .execute(conn)
+    .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// Those of `credit_unit_ids`, modules or mooc.fi codes alike, whose registrations end as an
+/// assessment item attainment by design, each with its current course code as
+/// [`crate::course_modules::course_code_match_key`] spells it. Verify accepts that attainment as
+/// registered instead of waiting for a course unit attainment that Sisu is not expected to compose,
+/// but only for a row submitted under that same code: the setting belongs to the code.
+pub async fn get_credit_units_completing_as_partial_attainment(
+    conn: &mut PgConnection,
+    credit_unit_ids: &[Uuid],
+) -> ModelResult<HashMap<Uuid, String>> {
+    let res = sqlx::query!(
+        r#"
+SELECT conf.course_module_id AS "id!",
+  UPPER(TRIM(cm.uh_course_code)) AS "course_code!"
+FROM course_module_suotar_configurations conf
+  JOIN course_modules cm ON cm.id = conf.course_module_id
+  AND cm.deleted_at IS NULL
+WHERE conf.course_module_id = ANY($1)
+  AND conf.deleted_at IS NULL
+  AND conf.completes_as_partial_attainment
+  AND cm.uh_course_code IS NOT NULL
+UNION
+SELECT code.id AS "id!",
+  UPPER(TRIM(code.uh_course_code)) AS "course_code!"
+FROM external_credit_target_codes code
+WHERE code.id = ANY($1)
+  AND code.deleted_at IS NULL
+  AND code.completes_as_partial_attainment
+        "#,
+        credit_unit_ids,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res
+        .into_iter()
+        .map(|row| (row.id, row.course_code))
+        .collect())
+}
+
+/// Those of `course_codes`, as [`crate::course_modules::course_code_match_key`] spells them, that a
+/// live module or mooc.fi code expecting partial attainments carries.
+pub async fn get_course_codes_completing_as_partial_attainment(
+    conn: &mut PgConnection,
+    course_codes: &[String],
+) -> ModelResult<HashSet<String>> {
+    let res = sqlx::query_scalar!(
+        r#"
+SELECT UPPER(TRIM(cm.uh_course_code)) AS "course_code!"
+FROM course_module_suotar_configurations conf
+  JOIN course_modules cm ON cm.id = conf.course_module_id
+  AND cm.deleted_at IS NULL
+WHERE conf.deleted_at IS NULL
+  AND conf.completes_as_partial_attainment
+  AND UPPER(TRIM(cm.uh_course_code)) = ANY($1)
+UNION
+SELECT UPPER(TRIM(code.uh_course_code)) AS "course_code!"
+FROM external_credit_target_codes code
+WHERE code.deleted_at IS NULL
+  AND code.completes_as_partial_attainment
+  AND UPPER(TRIM(code.uh_course_code)) = ANY($1)
+        "#,
+        course_codes,
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res.into_iter().collect())
 }

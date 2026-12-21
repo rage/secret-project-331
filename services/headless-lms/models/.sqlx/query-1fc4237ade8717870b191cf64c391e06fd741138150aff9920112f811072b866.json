@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT UPPER(TRIM(cm.uh_course_code)) AS \"course_code!\"\nFROM course_module_suotar_configurations conf\n  JOIN course_modules cm ON cm.id = conf.course_module_id\n  AND cm.deleted_at IS NULL\nWHERE conf.deleted_at IS NULL\n  AND conf.completes_as_partial_attainment\n  AND UPPER(TRIM(cm.uh_course_code)) = ANY($1)\nUNION\nSELECT UPPER(TRIM(code.uh_course_code)) AS \"course_code!\"\nFROM external_credit_target_codes code\nWHERE code.deleted_at IS NULL\n  AND code.completes_as_partial_attainment\n  AND UPPER(TRIM(code.uh_course_code)) = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_code!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1fc4237ade8717870b191cf64c391e06fd741138150aff9920112f811072b866"
+}

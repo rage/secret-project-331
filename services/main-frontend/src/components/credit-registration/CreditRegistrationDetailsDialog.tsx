@@ -129,7 +129,7 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
     ) ??
     (registration.student_facing_status === "needs_student_number" && !isAccountLinkingEnabled
       ? t("credit-registration-teacher-explanation-needs-student-number-linking-off")
-      : registrationTeacherExplanation(t, registration.student_facing_status, isCourseOnlyModule))
+      : registrationTeacherExplanation(t, registration, isCourseOnlyModule))
   const verificationLabel = studentNumberVerificationLabel(
     t,
     registration.student_number_verified_via,
@@ -230,7 +230,7 @@ const CreditRegistrationDetailsDialog: React.FC<Props> = ({
           <RegistrationStatusHeadline
             state={registrationStatusState(registration.student_facing_status)}
           >
-            {registrationStatusTeacherLabel(t, registration.student_facing_status)}
+            {registrationStatusTeacherLabel(t, registration)}
           </RegistrationStatusHeadline>
           <p className={proseCss}>{leadSentence}</p>
         </div>

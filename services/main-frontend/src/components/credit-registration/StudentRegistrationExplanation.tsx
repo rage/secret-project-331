@@ -101,7 +101,11 @@ const MainExplanation: React.FC<{ registration: MyCreditRegistration }> = ({ reg
       <p>
         <Trans
           t={t}
-          i18nKey="credit-registration-explanation-registered"
+          i18nKey={
+            registration.is_partial_attainment
+              ? "credit-registration-explanation-registered-as-partial-attainment"
+              : "credit-registration-explanation-registered"
+          }
           components={{ sisuLink }}
         />
       </p>

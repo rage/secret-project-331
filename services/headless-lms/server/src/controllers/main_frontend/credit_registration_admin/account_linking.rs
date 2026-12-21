@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 
 use headless_lms_models::course_module_suotar_configurations;
 use headless_lms_models::credit_registration_account_linking_emails::{
-    self, LinkingEmailListRow, LinkingEmailListStatus, LinkingMailLinkState, LinkingMailSend,
-    LinkingMailSource, StaleUnclaimedLinkingMails,
+    self, LinkingEmailListRow, LinkingEmailListStatus, LinkingEmailToAddress, LinkingMailLinkState,
+    LinkingMailSend, LinkingMailSource, StaleUnclaimedLinkingMails,
 };
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
@@ -33,13 +33,14 @@ use headless_lms_models::verified_student_numbers::{
     self, LinkConflict, NewVerifiedStudentNumber, StudentNumberVerificationMethod,
 };
 use headless_lms_utils::secret_string::expose_option;
+use headless_lms_utils::strings::non_empty_trimmed;
 use indexmap::IndexMap;
 use secrecy::{ExposeSecret, SecretString};
 use utoipa::ToSchema;
 
 use crate::controllers::main_frontend::course_credit_registrations::record_resend_and_fetch_mails;
 use crate::domain::credit_registration::linking_candidates::{
-    AccountIdentity, LinkingCandidateSimilarity, similarities, similarity_score,
+    AccountIdentity, LinkingCandidateSimilarity, MatchConfidence, similarities, similarity_score,
 };
 use crate::domain::credit_registration::linking_mail_resend::{
     ResendOutcome, ensure_resend_possible, get_course_or_target, resolve_linking_mail_source,
@@ -257,6 +258,16 @@ pub struct AccountLinkingEmailRow {
     pub claimed_by_email: Option<String>,
 }
 
+/// Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+/// both together. At least one is required.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct LinkingEmailHistoryPayload {
+    #[schema(value_type = Option<String>)]
+    pub address: Option<SecretString>,
+    #[schema(value_type = Option<String>)]
+    pub student_number: Option<SecretString>,
+}
+
 /// Filters and paging for the list of every linking email; see
 /// [`credit_registration_account_linking_emails::get_page`].
 #[derive(Debug, Deserialize)]
@@ -456,12 +467,17 @@ pub struct AdminLinkingCandidate {
     /// Linking emails for the course that count toward its cap: replaced ones included, those a
     /// rate cap override retired not.
     pub linking_emails_for_course: i64,
+    /// Whether `linking_emails_for_course` leaves room under the cap for another linking email.
+    pub can_send_linking_email: bool,
     /// Every linking email someone sent by hand for the course, newest first. Unlike
     /// `linking_emails_for_course`, keeps those a rate cap override has since retired.
     pub manual_sends: Vec<AdminManualLinkingEmailSend>,
     /// What they share with the waiting student's account, by which the linking candidates are
     /// ordered. Always empty in [`AdminUnlinkedEnrolees`].
     pub similarities: Vec<LinkingCandidateSimilarity>,
+    /// The confidence level `similarities` reach, if any: a person at one, with no account linked,
+    /// may be judged to be a student likely ignoring the linking emails.
+    pub match_confidence: Option<MatchConfidence>,
 }
 
 /// An account a student number is linked to.
@@ -489,6 +505,8 @@ pub struct AdminLinkingCandidates {
     pub study_registry_unavailable: bool,
     /// Most like the student's account first.
     pub candidates: Vec<AdminLinkingCandidate>,
+    /// The cap `linking_emails_for_course` counts toward.
+    pub max_mails_per_person_and_course: i64,
 }
 
 /// A person on a course's or mooc.fi target's enrolment lists, linked or not.
@@ -1204,12 +1222,13 @@ pub async fn get_credit_registration_linking_candidates(
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
     let since = app_conf.suotar_configuration.account_linking_since;
     let row = look_into_row(&mut conn, *credit_registration_id).await?;
+    let course_code = row.course_code()?.to_owned();
 
     let ctx = ManualActionContext::new(&pool, &suotar_client, CANDIDATES_CALLER);
     // Released so the Suotar call does not pin a pool connection for its whole timeout.
     drop(conn);
     info!(actor = %user.id, credit_registration_id = %row.id, "Admin listing linking candidates");
-    let roster = list_code_enrolees(&ctx, &row.course_code).await?;
+    let roster = list_code_enrolees(&ctx, &course_code).await?;
     let mut conn = pool.acquire().await?;
 
     let study_registry_unavailable = roster.is_none();
@@ -1221,11 +1240,7 @@ pub async fn get_credit_registration_linking_candidates(
     let history = linking_email_history(&mut conn, &people, row.course_or_target_id).await?;
     let linked_accounts = linked_accounts(&mut conn, &listed, row.user_id).await?;
 
-    let account = AccountIdentity {
-        first_name: row.first_name.as_deref(),
-        last_name: row.last_name.as_deref(),
-        email: row.email.as_deref(),
-    };
+    let account = AccountIdentity::from(&row);
     let mut ranked: Vec<(u32, AdminLinkingCandidate)> = listed
         .iter()
         .map(|enrolee| {
@@ -1245,9 +1260,10 @@ pub async fn get_credit_registration_linking_candidates(
     token.authorized_ok(web::Json(AdminLinkingCandidates {
         course_or_target_id: row.course_or_target_id,
         course_name: row.course_name,
-        course_code: row.course_code,
+        course_code,
         account_linking_since: since,
         study_registry_unavailable,
+        max_mails_per_person_and_course: MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
         candidates: ranked
             .into_iter()
             .map(|(_, candidate)| candidate)
@@ -1260,7 +1276,7 @@ pub async fn get_credit_registration_linking_candidates(
     }))
 }
 
-/// A live registration someone looks into by hand, with the course code its roster is listed by.
+/// A live registration someone looks into by hand.
 pub(super) struct LookIntoRow {
     pub id: Uuid,
     pub user_id: Uuid,
@@ -1269,13 +1285,33 @@ pub(super) struct LookIntoRow {
     pub email: Option<String>,
     pub course_or_target_id: Uuid,
     pub course_name: String,
-    pub course_code: String,
+    /// The code its enrollment list is listed by; read through [`LookIntoRow::course_code`].
+    course_code: Option<String>,
     /// The module or mooc.fi target, which a completion of the other account is matched by too.
     pub credit_unit_id: Uuid,
     pub has_student_number: bool,
 }
 
-/// Refuses a replaced attempt and one without a course code.
+impl LookIntoRow {
+    /// The course code, for the outcomes that read its enrollment list. Refuses a row without one;
+    /// a cancel or a note needs none.
+    pub fn course_code(&self) -> Result<&str, ControllerError> {
+        self.course_code.as_deref().ok_or_else(|| {
+            controller_err!(
+                BadRequest,
+                "This registration has no course code, so it has no enrollment list.".to_string()
+            )
+        })
+    }
+}
+
+impl<'a> From<&'a LookIntoRow> for AccountIdentity<'a> {
+    fn from(row: &'a LookIntoRow) -> Self {
+        Self::new(&row.first_name, &row.last_name, &row.email)
+    }
+}
+
+/// Refuses a replaced attempt.
 pub(super) async fn look_into_row(
     conn: &mut PgConnection,
     id: Uuid,
@@ -1289,15 +1325,9 @@ pub(super) async fn look_into_row(
             "This attempt has been replaced by a later one. Look into the later one.".to_string()
         ));
     }
-    let Some(course_code) = non_empty(row.uh_course_code.as_deref())
+    let course_code = non_empty(row.uh_course_code.as_deref())
         .or(non_empty(row.current_uh_course_code.as_deref()))
-        .map(str::to_owned)
-    else {
-        return Err(controller_err!(
-            BadRequest,
-            "This registration has no course code, so it has no enrollment list.".to_string()
-        ));
-    };
+        .map(str::to_owned);
     Ok(LookIntoRow {
         id: row.id,
         user_id: row.user_id,
@@ -1980,6 +2010,11 @@ fn to_linking_candidate(
     linked_account: Option<AdminLinkedAccount>,
     account_linking_since: Option<DateTime<Utc>>,
 ) -> AdminLinkingCandidate {
+    let linking_emails_for_course = history
+        .mail_counts
+        .get(person.person_id.expose_secret())
+        .copied()
+        .unwrap_or(0);
     AdminLinkingCandidate {
         student_number: person.student_number.expose_secret().to_owned(),
         sisu_person_id: person.person_id.expose_secret().to_owned(),
@@ -1998,16 +2033,14 @@ fn to_linking_candidate(
             .map(|name| name.expose_secret().to_owned()),
         email: mail_address(person).map(|address| address.expose_secret().to_owned()),
         enrolled_at: person.enrolled_at(),
-        linking_emails_for_course: history
-            .mail_counts
-            .get(person.person_id.expose_secret())
-            .copied()
-            .unwrap_or(0),
+        linking_emails_for_course,
+        can_send_linking_email: linking_emails_for_course < MAX_LINKING_MAILS_PER_PERSON_AND_COURSE,
         manual_sends: history
             .manual_sends
             .get(person.student_number.expose_secret())
             .cloned()
             .unwrap_or_default(),
+        match_confidence: MatchConfidence::of(&similarities),
         similarities,
     }
 }
@@ -2242,6 +2275,50 @@ pub async fn list_account_linking_emails(
     )))
 }
 
+/**
+POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every
+linking email ever sent to an address or about a student number, newest first.
+
+A POST so the address stays out of URLs and access logs.
+*/
+#[instrument(skip_all)]
+#[utoipa::path(
+    post,
+    path = "/account-linking/emails/history",
+    operation_id = "listAccountLinkingEmailHistory",
+    tag = "credit-registration-admin",
+    request_body = LinkingEmailHistoryPayload,
+    responses(
+        (status = 200, description = "The matching linking emails, newest first", body = Vec<LinkingEmailToAddress>)
+    )
+)]
+pub async fn list_account_linking_email_history(
+    user: AuthUser,
+    pool: web::Data<PgPool>,
+    payload: web::Json<LinkingEmailHistoryPayload>,
+) -> ControllerResult<web::Json<Vec<LinkingEmailToAddress>>> {
+    let mut conn = pool.acquire().await?;
+    let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
+    let address = payload
+        .address
+        .as_ref()
+        .and_then(|address| non_empty_trimmed(address.expose_secret()));
+    let student_number = payload
+        .student_number
+        .as_ref()
+        .and_then(|number| non_empty_trimmed(number.expose_secret()));
+    if address.is_none() && student_number.is_none() {
+        return Err(controller_err!(
+            BadRequest,
+            "Name an address or a student number.".to_string()
+        ));
+    }
+    let emails =
+        credit_registration_account_linking_emails::get_history(&mut conn, address, student_number)
+            .await?;
+    token.authorized_ok(web::Json(emails))
+}
+
 /// The admin list row for a mail, with the Sisu name joined and the student's secrets exposed.
 fn to_linking_email_row(row: LinkingEmailListRow) -> AccountLinkingEmailRow {
     let sisu_full_name = [
@@ -2278,6 +2355,10 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
         .route(
             "/account-linking/emails",
             web::get().to(list_account_linking_emails),
+        )
+        .route(
+            "/account-linking/emails/history",
+            web::post().to(list_account_linking_email_history),
         )
         .route(
             "/account-linking/resend",

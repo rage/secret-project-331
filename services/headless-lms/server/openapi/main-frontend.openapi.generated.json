@@ -9122,6 +9122,38 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history` - Every\nlinking email ever sent to an address or about a student number, newest first.\n\nA POST so the address stays out of URLs and access logs.",
+        "operationId": "listAccountLinkingEmailHistory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkingEmailHistoryPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The matching linking emails, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LinkingEmailToAddress"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/account-linking/fetch-enrolment-list": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -9815,6 +9847,43 @@
         }
       }
     },
+    "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment`\n- Sets whether the module's registrations end as an assessment item attainment by design.\n\nTakes effect at each row's next verify poll: a row Sisu holds only the assessment item attainment\nfor is then registered on it instead of waiting for a course unit attainment.",
+        "operationId": "adminSetCourseModulePartialAttainment",
+        "parameters": [
+          {
+            "name": "course_module_id",
+            "in": "path",
+            "description": "Course module id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSetCourseModulePartialAttainmentPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Set"
+          },
+          "400": {
+            "description": "No reason given, or the module has no Suotar configuration"
+          }
+        }
+      }
+    },
     "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/pause": {
       "post": {
         "tags": ["credit-registration-admin"],
@@ -9981,6 +10050,60 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview` - What the batch\ntool would do with every registration waiting for a student number whose student pressed \"I have\nenrolled\", read-only, at every confidence level.\n\nLists each course code's enrollment list live, once per code. Stores nothing beyond the call log.",
+        "operationId": "adminPreviewLikelyIgnoringBatch",
+        "responses": {
+          "200": {
+            "description": "Every row in scope, with its group at each level",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLikelyIgnoringBatchPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Account linking is switched off"
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run": {
+      "post": {
+        "tags": ["credit-registration-admin"],
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run` - Takes the batch\ntool's actions on the confirmed rows that still qualify.\n\nEvery row is computed again from live enrollment lists first. A matched row moves to\n`likely_ignoring_linking_emails` with its emails; a row nobody resembles is marked not enrolled with\nits email, if the run marks those. Each action is audited per row with a shared batch id.",
+        "operationId": "adminRunLikelyIgnoringBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRunPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What happened to each given row",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Account linking is switched off, or no rows were given"
           }
         }
       }
@@ -10519,7 +10642,7 @@
     "/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition": {
       "post": {
         "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition` - Moves a\nselection of rows by hand, one transaction for the lot.\n\nResubmitting or cancelling refuses every row in `submission_uncertain`, whatever the selection\nsaid. Taking one of those back to `ready_to_submit` is a decision about one student's transcript,\nmade after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click\nhere would put a second attainment on every one of them. Those rows are reported back untouched, to\nbe dealt with one at a time, as is a row whose earlier submission Suotar still holds open\n(`submission_pending`). Each attention item's `hand_actions` says in advance what this skips.",
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/bulk-transition` - Moves a\nselection of rows by hand, one transaction for the lot.\n\nResubmitting or cancelling refuses every row in `submission_uncertain`, whatever the selection\nsaid. Taking one of those back to `ready_to_submit` is a decision about one student's transcript,\nmade after somebody has looked the attainment up; a checkbox in a list is not that, and a mis-click\nhere would put a second attainment on every one of them. Those rows are reported back untouched, to\nbe dealt with one at a time, as is a row whose earlier submission Suotar still holds open\n(`submission_pending`). The exception is `include_uncertain`, for when Suotar has confirmed that it\nwould reject a duplicate: resubmitting then sends the `submission_uncertain` rows too. Each attention\nitem's `hand_actions` says in advance what this skips.",
         "operationId": "adminBulkTransitionCreditRegistrations",
         "requestBody": {
           "content": {
@@ -11186,7 +11309,7 @@
     "/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition": {
       "post": {
         "tags": ["credit-registration-admin"],
-        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`\n- Moves one row by hand.\n\nThe escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because\nre-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted\nwhile Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,\n`submission_pending`). The row's `hand_actions` says in advance what this refuses.",
+        "summary": "POST `/api/v0/main-frontend/credit-registration-admin/registrations/{credit_registration_id}/transition`\n- Moves one row by hand.\n\nThe escape hatch out of `submission_uncertain`, which the pipeline never leaves on its own because\nre-importing could put a second attainment on a real transcript. Even here, a row is not resubmitted\nwhile Suotar may still hold its earlier submission as pending (`submission_uncertain_too_recent`,\n`submission_pending`), unless `include_uncertain` lifts the former after Suotar has confirmed it is\nsafe. The row's `hand_actions` says in advance what this refuses.",
         "operationId": "adminTransitionCreditRegistration",
         "parameters": [
           {
@@ -12306,6 +12429,32 @@
                   "items": {
                     "$ref": "#/components/schemas/MyCreditRegistration"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails": {
+      "get": {
+        "tags": ["credit-registrations"],
+        "summary": "GET `/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails` - The banner that\nasks the signed-in student to look for a fresh account linking link, while one waits to be used;\nnull for nearly everyone.",
+        "operationId": "getMyLikelyIgnoringLinkingEmails",
+        "responses": {
+          "200": {
+            "description": "The banner, or null when none is shown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/LikelyIgnoringBanner"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             }
@@ -19102,6 +19251,10 @@
             "type": "boolean",
             "description": "Judges every row as the real run would and changes nothing: the preview."
           },
+          "include_uncertain": {
+            "type": "boolean",
+            "description": "Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without\nwaiting out `submission_uncertain_too_recent`."
+          },
           "reason": {
             "type": "string",
             "description": "Required for every action but the verdicts and withdrawing one."
@@ -19417,6 +19570,17 @@
               }
             ]
           },
+          "attention_item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CreditRegistrationAttentionItem",
+                "description": "The Needs attention row for this registration, so the page offers the actions the queue does."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attention_thresholds": {
             "$ref": "#/components/schemas/AdminAttentionThresholds"
           },
@@ -19493,6 +19657,17 @@
               {
                 "$ref": "#/components/schemas/RegistrationSisuSetup",
                 "description": "The Sisu setup of the row's course code; `None` without a code."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the completion is no longer ours to register, so the row can never be sent."
               },
               {
                 "type": "null"
@@ -19709,6 +19884,7 @@
           "next_attempt_at",
           "not_registered_reimport_count",
           "is_waiting_for_enrolment",
+          "is_partial_attainment",
           "submit_retry_count",
           "verify_attempt_count",
           "attempt_number",
@@ -19888,6 +20064,10 @@
           "id": {
             "type": "string",
             "format": "uuid"
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "is_waiting_for_enrolment": {
             "type": "boolean"
@@ -20162,6 +20342,10 @@
         "description": "One course code of a mooc.fi target as the admin form sends it.",
         "required": ["id", "name", "uh_course_code", "ects_credits", "grading"],
         "properties": {
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "See [`ExternalCreditTargetCode::completes_as_partial_attainment`]."
+          },
           "ects_credits": {
             "type": "number",
             "format": "float"
@@ -20262,6 +20446,221 @@
           }
         }
       },
+      "AdminLikelyIgnoringBatchConfirmedRow": {
+        "type": "object",
+        "required": ["credit_registration_id", "group"],
+        "properties": {
+          "credit_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "group": {
+            "$ref": "#/components/schemas/AdminLikelyIgnoringBatchGroup",
+            "description": "The group the admin confirmed the row in; the run acts only if it computes the same one."
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchGroup": {
+        "type": "string",
+        "description": "Which group of the preview a row is in.",
+        "enum": ["matched", "not_enrolled", "several_possible", "hand_check"]
+      },
+      "AdminLikelyIgnoringBatchPreview": {
+        "type": "object",
+        "required": ["rows", "fetched_at"],
+        "properties": {
+          "fetched_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the enrollment lists were fetched; a run fetches them again."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRow"
+            },
+            "description": "Every row in scope, grouped by the frontend."
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchRow": {
+        "type": "object",
+        "description": "One row of the preview, with every address masked.",
+        "required": ["credit_registration_id", "course_name", "at_levels"],
+        "properties": {
+          "at_levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRowAtLevel"
+            },
+            "description": "The row at each level, strongest first."
+          },
+          "course_code": {
+            "type": ["string", "null"]
+          },
+          "course_name": {
+            "type": "string"
+          },
+          "credit_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_name": {
+            "type": ["string", "null"]
+          },
+          "last_name": {
+            "type": ["string", "null"]
+          },
+          "masked_email": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchRowAtLevel": {
+        "type": "object",
+        "description": "What the batch makes of one row at `min_confidence`, with rows nobody resembles marked not\nenrolled.",
+        "required": [
+          "min_confidence",
+          "group",
+          "has_several_possible_people",
+          "earlier_linking_email_count",
+          "notice_recipient_count"
+        ],
+        "properties": {
+          "confidence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MatchConfidence",
+                "description": "The row's best level."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "earlier_linking_email_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Linking emails already sent to the person shown for this course; nonzero picks the\nearlier-emails text over the first-contact one."
+          },
+          "group": {
+            "$ref": "#/components/schemas/AdminLikelyIgnoringBatchGroup"
+          },
+          "hand_check_reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminLikelyIgnoringHandCheckReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_several_possible_people": {
+            "type": "boolean",
+            "description": "On a several-possible row, whether more than one person matches; otherwise another account\nclaims the one person."
+          },
+          "masked_sisu_address": {
+            "type": ["string", "null"],
+            "description": "The Sisu address a fresh link would go to."
+          },
+          "matched_sisu_address": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SisuAddressKind",
+                "description": "Which Sisu address of the person shown the account's address matches, in full or before\nthe `@`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_confidence": {
+            "$ref": "#/components/schemas/MatchConfidence"
+          },
+          "notice_recipient_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Emails without a link the move would send; the link is not counted."
+          },
+          "sisu_first_names": {
+            "type": ["string", "null"],
+            "description": "The person the row rests on; `None` when there is none, and for several possible people."
+          },
+          "sisu_last_name": {
+            "type": ["string", "null"]
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchRunOutcome": {
+        "type": "string",
+        "description": "What the run did to one row it was given.",
+        "enum": [
+          "marked_likely_ignoring",
+          "marked_not_enrolled",
+          "no_longer_qualifies",
+          "refused",
+          "failed"
+        ]
+      },
+      "AdminLikelyIgnoringBatchRunPayload": {
+        "type": "object",
+        "required": ["min_confidence", "mark_not_enrolled", "rows"],
+        "properties": {
+          "mark_not_enrolled": {
+            "type": "boolean",
+            "description": "Whether rows nobody on the enrollment list resembles are marked not enrolled."
+          },
+          "min_confidence": {
+            "$ref": "#/components/schemas/MatchConfidence",
+            "description": "The weakest confidence level a match is acted on at."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLikelyIgnoringBatchConfirmedRow"
+            },
+            "description": "The rows the preview showed as matched or not enrolled and the admin confirmed."
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchRunResult": {
+        "type": "object",
+        "required": ["rows"],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRunRow"
+            }
+          }
+        }
+      },
+      "AdminLikelyIgnoringBatchRunRow": {
+        "type": "object",
+        "required": ["credit_registration_id", "outcome"],
+        "properties": {
+          "credit_registration_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AdminLikelyIgnoringBatchRunOutcome"
+          }
+        }
+      },
+      "AdminLikelyIgnoringHandCheckReason": {
+        "type": "string",
+        "description": "Why a row is left for a hand check.",
+        "enum": [
+          "linked_to_another_account",
+          "below_chosen_level",
+          "no_confident_match",
+          "nobody_similar",
+          "no_course_code",
+          "study_registry_unavailable"
+        ]
+      },
       "AdminLinkedAccount": {
         "type": "object",
         "description": "An account a student number is linked to.",
@@ -20295,10 +20694,15 @@
           "sisu_person_id",
           "enrolled_before_account_linking",
           "linking_emails_for_course",
+          "can_send_linking_email",
           "manual_sends",
           "similarities"
         ],
         "properties": {
+          "can_send_linking_email": {
+            "type": "boolean",
+            "description": "Whether `linking_emails_for_course` leaves room under the cap for another linking email."
+          },
           "email": {
             "type": ["string", "null"],
             "description": "The address a linking email goes to. In full: support has to tell the candidates apart\nbefore mailing one of them."
@@ -20341,6 +20745,17 @@
             },
             "description": "Every linking email someone sent by hand for the course, newest first. Unlike\n`linking_emails_for_course`, keeps those a rate cap override has since retired."
           },
+          "match_confidence": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MatchConfidence",
+                "description": "The confidence level `similarities` reach, if any: a person at one, with no account linked,\nmay be judged to be a student likely ignoring the linking emails."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "primary_email": {
             "type": ["string", "null"]
           },
@@ -20371,7 +20786,8 @@
           "course_name",
           "course_code",
           "study_registry_unavailable",
-          "candidates"
+          "candidates",
+          "max_mails_per_person_and_course"
         ],
         "properties": {
           "account_linking_since": {
@@ -20397,6 +20813,11 @@
             "type": "string",
             "format": "uuid",
             "description": "The registration's course or mooc.fi target, which mails to a candidate are sent for."
+          },
+          "max_mails_per_person_and_course": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The cap `linking_emails_for_course` counts toward."
           },
           "study_registry_unavailable": {
             "type": "boolean",
@@ -20561,6 +20982,17 @@
           "kind": {
             "$ref": "#/components/schemas/AdminLookIntoEmailKind"
           },
+          "recipient_role": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AdminLookIntoRecipientRole",
+                "description": "Whose address `to` is; set on the likely-ignoring emails only."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reveals": {
             "type": "array",
             "items": {
@@ -20581,8 +21013,11 @@
           "not_enrolled",
           "wrong_course",
           "old_account_sisu_address",
+          "old_account_holder_address",
           "old_account_confirmed",
-          "old_account_unconfirmed"
+          "old_account_unconfirmed",
+          "likely_ignoring_link",
+          "likely_ignoring_notice"
         ]
       },
       "AdminLookIntoOutcome": {
@@ -20656,12 +21091,40 @@
           },
           {
             "type": "object",
+            "description": "Judges the student likely to be ignoring the linking emails: a fresh link to the Sisu address\nof `student_number` past the caps, and a notice to every other address. Only for a waiting\nrow and a person on the enrollment list who resembles the student and whose number is linked\nto no account.",
+            "required": ["student_number", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["likely_ignoring_linking_emails"]
+              },
+              "student_number": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Cancels the registration; sends no email.",
             "required": ["reason", "kind"],
             "properties": {
               "kind": {
                 "type": "string",
                 "enum": ["handled_another_way"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Cancels a registration that can never be sent, as the plain hand cancel does; sends no\nemail.",
+            "required": ["reason", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["cancel"]
               },
               "reason": {
                 "type": "string"
@@ -20696,6 +21159,11 @@
             "$ref": "#/components/schemas/AdminLookIntoOutcome"
           }
         }
+      },
+      "AdminLookIntoRecipientRole": {
+        "type": "string",
+        "description": "Whose address a likely-ignoring email goes to.",
+        "enum": ["sisu_primary", "sisu_secondary", "account"]
       },
       "AdminLookIntoRefusal": {
         "oneOf": [
@@ -20807,13 +21275,57 @@
                 "enum": ["judgment_required"]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "The row is not waiting for a student number in `pending`.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["not_waiting_for_student_number"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A not-enrolled or wrong-course verdict stands on the row.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["standing_verdict"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The person does not resemble the student at any confidence level.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["not_similar_enough"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A linking email to the person went out within the last minute; try again shortly.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["just_sent"]
+              }
+            }
           }
         ],
         "description": "Why an outcome cannot be taken."
       },
       "AdminLookIntoResult": {
         "type": "object",
-        "required": ["is_dry_run", "emails"],
+        "required": ["is_dry_run", "emails", "shares_live_link"],
         "properties": {
           "confidence": {
             "oneOf": [
@@ -20836,6 +21348,17 @@
           "is_dry_run": {
             "type": "boolean"
           },
+          "likely_ignoring_mail_kind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LikelyIgnoringLinkingMailKind",
+                "description": "On the likely-ignoring outcome, which text the emails use."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "linking_email": {
             "oneOf": [
               {
@@ -20857,6 +21380,10 @@
                 "type": "null"
               }
             ]
+          },
+          "shares_live_link": {
+            "type": "boolean",
+            "description": "On the likely-ignoring outcome, the row follows the live fresh link another of the student's\nregistrations got for the same person, so nothing is sent."
           },
           "transition": {
             "oneOf": [
@@ -20988,7 +21515,7 @@
           "registered_equivalent_moocfi_completion_id": {
             "type": ["string", "null"],
             "format": "uuid",
-            "description": "The earlier, registered completion with the same grade and tier that keeps this one from\nbeing registered."
+            "description": "The earlier, registered completion with the same grade that keeps this one from\nbeing registered."
           },
           "registered_upstream_at": {
             "type": ["string", "null"],
@@ -21365,7 +21892,8 @@
           "student_number",
           "study_registry_unavailable",
           "this_account",
-          "other_account_has_completion"
+          "other_account_has_completion",
+          "other_account_holds_credit_as_good"
         ],
         "properties": {
           "confidence": {
@@ -21392,6 +21920,10 @@
           "other_account_has_completion": {
             "type": "boolean",
             "description": "The other account has its own completion of the course: the instruction emails are\nrefused, and the case is for a human."
+          },
+          "other_account_holds_credit_as_good": {
+            "type": "boolean",
+            "description": "The other account holds the course code's credits with a grade this completion would not\nimprove on, so this registration can never be sent and only cancelling it is left. The\ninstruction emails are refused too."
           },
           "reason": {
             "oneOf": [
@@ -21433,6 +21965,19 @@
         "properties": {
           "student_number": {
             "$ref": "#/components/schemas/AdminStudentNumberChoice"
+          }
+        }
+      },
+      "AdminSetCourseModulePartialAttainmentPayload": {
+        "type": "object",
+        "description": "The body of `POST /courses/{course_module_id}/partial-attainment`.",
+        "required": ["completes_as_partial_attainment", "reason"],
+        "properties": {
+          "completes_as_partial_attainment": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -21533,6 +22078,10 @@
         "properties": {
           "action": {
             "$ref": "#/components/schemas/AdminCreditRegistrationAction"
+          },
+          "include_uncertain": {
+            "type": "boolean",
+            "description": "Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting\nout `submission_uncertain_too_recent`."
           },
           "reason": {
             "type": "string",
@@ -25324,6 +25873,7 @@
           "sisu_rejection_reasons",
           "needs_admin_attention",
           "next_attempt_at",
+          "is_partial_attainment",
           "attempt_number",
           "superseded",
           "can_request_enrolment_recheck",
@@ -25405,6 +25955,10 @@
           "is_handled_another_way": {
             "type": "boolean",
             "description": "Canceled by support because the credits are handled another way."
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "last_name": {
             "type": ["string", "null"]
@@ -27633,7 +28187,9 @@
           "mark_wrong_course",
           "withdraw_enrolment_verdict",
           "cancel_handled_another_way",
-          "send_old_account_instructions"
+          "send_old_account_instructions",
+          "set_course_module_partial_attainment",
+          "mark_likely_ignoring_linking_emails"
         ]
       },
       "CreditRegistrationAdminActionRecord": {
@@ -27978,6 +28534,7 @@
           "next_attempt_at",
           "reasons",
           "standing",
+          "has_linked_number_and_enrolment",
           "is_enrolment_list_empty",
           "needs_admin_attention",
           "hand_actions",
@@ -28065,6 +28622,10 @@
           "hand_actions": {
             "$ref": "#/components/schemas/HandActionAvailability",
             "description": "What the bulk hand transition would allow on this row."
+          },
+          "has_linked_number_and_enrolment": {
+            "type": "boolean",
+            "description": "The account holds a verified student number and the row has picked a usable enrolment."
           },
           "is_enrolment_list_empty": {
             "type": "boolean"
@@ -28160,6 +28721,22 @@
           },
           "student_number": {
             "type": ["string", "null"]
+          },
+          "subject_withdrawal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawal",
+                "description": "Set when the row's completion is no longer ours to register, so the row can never be sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submitted_at": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the row was last sent to Sisu; `None` if it never was."
           },
           "timeline_step": {
             "$ref": "#/components/schemas/TimelineStep"
@@ -28383,6 +28960,7 @@
           "credit_unit_id",
           "course_or_target_id",
           "course_name",
+          "completes_as_partial_attainment",
           "check",
           "eligible_completion_count",
           "registration_count",
@@ -28404,6 +28982,10 @@
           "check": {
             "$ref": "#/components/schemas/CreditRegistrationCourseConfigCheck",
             "description": "What the current facts say. Recomputed on read, so a configuration fixed a minute ago no\nlonger shows as broken."
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "A registration ends as an assessment item attainment by design; see\n[`course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment`]."
           },
           "config_checked_at": {
             "type": ["string", "null"],
@@ -29360,6 +29942,7 @@
         "description": "What the pipeline does next with a ledger row.",
         "enum": [
           "pending",
+          "likely_ignoring_linking_emails",
           "ready_to_submit",
           "resolving_enrolment",
           "checking_enrolment",
@@ -29695,7 +30278,7 @@
           },
           "has_unambiguous_degree_method": {
             "type": "boolean",
-            "description": "Some degree method can be told apart from every other method by its items, so Sisu can\ncompose the attainment without the student's plan picking it."
+            "description": "Some degree method can be told apart from every other method a degree student could use by\nits items, so Sisu can compose the attainment without the student's plan picking it. Open\nuniversity methods never compete: Sisu picks between the two kinds by the study right."
           }
         }
       },
@@ -30455,6 +31038,31 @@
                 "enum": ["wrong_course"]
               }
             }
+          },
+          {
+            "type": "object",
+            "description": "A fresh link that links the student number to an account.",
+            "required": ["kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["fresh_link"]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The Sisu address a fresh linking link went to, masked.",
+            "required": ["masked", "kind"],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["sisu_address_masked"]
+              },
+              "masked": {
+                "type": "string"
+              }
+            }
           }
         ],
         "description": "Something an email tells its reader, for the recipients table."
@@ -30573,8 +31181,15 @@
           "credit_registration_not_enrolled",
           "credit_registration_wrong_course",
           "credit_registration_old_account_sisu_address",
+          "credit_registration_old_account_holder_address",
           "credit_registration_old_account_confirmed",
-          "credit_registration_old_account_unconfirmed"
+          "credit_registration_old_account_unconfirmed",
+          "credit_registration_likely_ignoring_link_after_earlier_emails",
+          "credit_registration_likely_ignoring_link_first_contact",
+          "credit_registration_likely_ignoring_link_reminder",
+          "credit_registration_likely_ignoring_notice_after_earlier_emails",
+          "credit_registration_likely_ignoring_notice_first_contact",
+          "credit_registration_likely_ignoring_notice_reminder"
         ]
       },
       "EmailVerificationEmailInfo": {
@@ -32373,12 +32988,17 @@
           "ects_credits",
           "grading",
           "equivalent_course_codes",
-          "consecutive_listing_failures"
+          "consecutive_listing_failures",
+          "completes_as_partial_attainment"
         ],
         "properties": {
           "checked_course_code": {
             "type": ["string", "null"],
             "description": "The course code `course_code_allowed` is a verdict on."
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "Sisu is not expected to compose a course unit attainment from this code's registrations, so\nverify accepts the assessment item attainment as final."
           },
           "config_check_message": {
             "type": ["string", "null"]
@@ -34107,6 +34727,26 @@
           }
         }
       },
+      "LikelyIgnoringBanner": {
+        "type": "object",
+        "description": "The site-wide banner a student sees while a registration of theirs is in\n`likely_ignoring_linking_emails`.",
+        "required": ["link_path", "links_to_status_page"],
+        "properties": {
+          "link_path": {
+            "type": "string",
+            "description": "Site-relative: the registration's status page, or the studies page when there are several."
+          },
+          "links_to_status_page": {
+            "type": "boolean",
+            "description": "Whether `link_path` is a registration's status page rather than the studies page."
+          }
+        }
+      },
+      "LikelyIgnoringLinkingMailKind": {
+        "type": "string",
+        "description": "Which linking mail a registration likely ignoring linking emails got; each has its own template.",
+        "enum": ["after_earlier_emails", "first_contact", "reminder"]
+      },
       "LinkSuggestions": {
         "type": "object",
         "description": "Suggested counterparts for this course's pages and exercises (GET /suggestions).",
@@ -34242,6 +34882,18 @@
         "description": "Something a listed person shares with the student's account, strongest first.",
         "enum": ["email", "email_username", "last_name", "first_name"]
       },
+      "LinkingEmailHistoryPayload": {
+        "type": "object",
+        "description": "Whose linking email history is asked for: mails to `address`, mails about `student_number`, or\nboth together. At least one is required.",
+        "properties": {
+          "address": {
+            "type": ["string", "null"]
+          },
+          "student_number": {
+            "type": ["string", "null"]
+          }
+        }
+      },
       "LinkingEmailLinkState": {
         "type": "string",
         "description": "Whether the link in a linking mail can still be opened, and if not, whether a new mail can\nreplace it.",
@@ -34251,6 +34903,11 @@
         "type": "string",
         "description": "Which linking emails a [`get_page`] lists, by what became of their link and their send.",
         "enum": ["unused", "used", "expired", "not_sent"]
+      },
+      "LinkingEmailOutcome": {
+        "type": "string",
+        "description": "What became of one linking email, the most telling fact first.",
+        "enum": ["link_used", "replaced", "expired", "usable"]
       },
       "LinkingEmailStatus": {
         "type": "object",
@@ -34269,6 +34926,52 @@
           "sent_at": {
             "type": ["string", "null"],
             "format": "date-time"
+          }
+        }
+      },
+      "LinkingEmailToAddress": {
+        "type": "object",
+        "description": "One linking email from an address or student number's history, as the admin dialogs list it.",
+        "required": ["id", "course_name", "emailed_to", "claimed_at", "outcome"],
+        "properties": {
+          "claimed_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the right to mail was claimed."
+          },
+          "course_name": {
+            "type": "string",
+            "description": "The course's name, or \"mooc.fi: \" and the target's name."
+          },
+          "emailed_to": {
+            "type": "string",
+            "description": "In full: admins read it to see where the mail went."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "link_expires_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "link_used_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/LinkingEmailOutcome"
+          },
+          "send_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmailSendStatusReport",
+                "description": "`None` while the mail has no delivery yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -34362,6 +35065,11 @@
             "type": "boolean"
           }
         }
+      },
+      "MatchConfidence": {
+        "type": "string",
+        "description": "How sure it is that a listed person is the account's student, strongest first, so \"at least as\nstrong\" compares as `<=`. A last name or a first name alone never makes one.",
+        "enum": ["same_address", "same_name_and_email_username", "same_full_name"]
       },
       "MaterialReference": {
         "type": "object",
@@ -35219,6 +35927,7 @@
           "registry_already_held_equal_or_better",
           "status_is_moving",
           "next_attempt_at",
+          "is_partial_attainment",
           "attempt_number",
           "superseded",
           "can_request_enrolment_recheck",
@@ -35322,6 +36031,10 @@
           "is_handled_another_way": {
             "type": "boolean",
             "description": "Canceled because the credits for the course are handled another way."
+          },
+          "is_partial_attainment": {
+            "type": "boolean",
+            "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
           },
           "is_processing_in_sisu": {
             "type": "boolean",
@@ -37509,6 +38222,7 @@
                 "next_attempt_at",
                 "not_registered_reimport_count",
                 "is_waiting_for_enrolment",
+                "is_partial_attainment",
                 "submit_retry_count",
                 "verify_attempt_count",
                 "attempt_number",
@@ -37688,6 +38402,10 @@
                 "id": {
                   "type": "string",
                   "format": "uuid"
+                },
+                "is_partial_attainment": {
+                  "type": "boolean",
+                  "description": "Registered on an attainment other than a course unit attainment, because the course's Sisu\nsetup ends there."
                 },
                 "is_waiting_for_enrolment": {
                   "type": "boolean"
@@ -40698,6 +41416,11 @@
         "type": "string",
         "enum": ["same", "different", "none"]
       },
+      "SisuAddressKind": {
+        "type": "string",
+        "description": "Which of a person's Sisu addresses something refers to.",
+        "enum": ["primary", "secondary"]
+      },
       "SisuCaller": {
         "type": "string",
         "description": "What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.",
@@ -40739,7 +41462,9 @@
           "study_group_required",
           "unexpected_realisation",
           "module_credits_outside_assessment_item",
-          "attainment_language_not_allowed"
+          "attainment_language_not_allowed",
+          "assessment_item_used_by_other_course_unit",
+          "method_needs_other_assessment_items"
         ]
       },
       "SisuCatalogCheckOutcome": {
@@ -40968,7 +41693,13 @@
       "SisuCodeSetup": {
         "type": "object",
         "description": "One course code's Sisu setup, as the last check stored it.",
-        "required": ["course_code", "findings", "tracked_realisations", "versions"],
+        "required": [
+          "course_code",
+          "findings",
+          "tracked_realisations",
+          "versions",
+          "completes_as_partial_attainment"
+        ],
         "properties": {
           "check": {
             "oneOf": [
@@ -40980,6 +41711,10 @@
                 "type": "null"
               }
             ]
+          },
+          "completes_as_partial_attainment": {
+            "type": "boolean",
+            "description": "Some module or mooc.fi code with this code expects its registrations to end as an\nassessment item attainment, which the checks about shared assessment items point to."
           },
           "course_code": {
             "type": "string"
@@ -41964,6 +42699,48 @@
           }
         }
       },
+      "SubjectWithdrawal": {
+        "type": "object",
+        "description": "A withdrawn completion behind a ledger row.",
+        "required": ["is_cancellable"],
+        "properties": {
+          "is_cancellable": {
+            "type": "boolean",
+            "description": "The row is in a state the preconditions cancel a withdrawn row from, so an admin cancels it\ntoo. Not a settled row, nor one whose submission may stand in Sisu."
+          },
+          "reason": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubjectWithdrawalReason",
+                "description": "`None` only if the view gained a case this module does not name yet."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registered_equivalent_credit_registration_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "On `registered_equivalent`: our registration of the equivalent completion under the same\ncourse code that succeeded, if we have one."
+          }
+        }
+      },
+      "SubjectWithdrawalReason": {
+        "type": "string",
+        "description": "Why a completion stopped being ours to register.",
+        "enum": [
+          "completion_deleted",
+          "missing_upstream",
+          "registered_upstream",
+          "registered_equivalent",
+          "not_taken_over",
+          "registered_under_our_organization",
+          "target_deleted",
+          "code_deleted",
+          "tier_below_minimum"
+        ]
+      },
       "SuggestedExerciseCounterpart": {
         "type": "object",
         "description": "The current or suggested counterpart of an exercise in one course.",
@@ -42815,6 +43592,7 @@
         "enum": [
           "course_not_registrable_yet",
           "waiting_for_student_number",
+          "likely_ignoring_linking_emails",
           "held_for_course_code",
           "looking_for_enrolment",
           "waiting_for_enrolment",
@@ -43632,8 +44410,13 @@
       "UserStudentNumber": {
         "type": "object",
         "description": "An account's live verified student number.",
-        "required": ["user_id", "student_number", "verified_via"],
+        "required": ["id", "user_id", "student_number", "verified_via"],
         "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link itself, as the admin unlink endpoint takes it."
+          },
           "student_number": {
             "type": "string"
           },

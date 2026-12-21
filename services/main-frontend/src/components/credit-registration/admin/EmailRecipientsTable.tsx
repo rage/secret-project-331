@@ -9,9 +9,10 @@ import { Table } from "@/shared-module/components"
 
 import { CREDIT_REGISTRATION_NS } from "../constants"
 import { EmailAddress } from "../EmailAddress"
+import { StackedCell } from "../StackedCell"
 import { noteCss, subsectionCss } from "../styles"
 import { LOOK_INTO_COLUMN } from "./lookIntoColumnIds"
-import { emailKindLabel, revealsLines } from "./lookIntoCopy"
+import { emailKindLabel, recipientRoleLabel, revealsLines } from "./lookIntoCopy"
 
 /**
  * One row per email an action sends: which email, the full address it goes to, and what it tells
@@ -19,21 +20,30 @@ import { emailKindLabel, revealsLines } from "./lookIntoCopy"
  */
 const EmailRecipientsTable: React.FC<{
   emails: readonly AdminLookIntoEmail[]
-  /** A line under the table, e.g. why only one email goes out. */
+  /** A line under the table, e.g. what the student does with the email. */
   note?: React.ReactNode
-}> = ({ emails, note }) => {
+  /** A line under an email's name, e.g. which wording it uses. */
+  kindNote?: (email: AdminLookIntoEmail) => string | null
+}> = ({ emails, note, kindNote }) => {
   const { t } = useTranslation(CREDIT_REGISTRATION_NS)
   const columns: TableColumnDef<AdminLookIntoEmail>[] = [
     {
       id: LOOK_INTO_COLUMN.email,
       header: t("credit-registration-look-into-column-email"),
-      cell: ({ row: { original } }) => emailKindLabel(t, original.kind),
+      cell: ({ row: { original } }) => (
+        <StackedCell line={emailKindLabel(t, original.kind)} note={kindNote?.(original)} />
+      ),
     },
     {
       id: LOOK_INTO_COLUMN.to,
       header: t("credit-registration-look-into-column-to"),
       meta: { breakAnywhere: true },
-      cell: ({ row: { original } }) => <EmailAddress address={original.to} />,
+      cell: ({ row: { original } }) => (
+        <StackedCell
+          line={<EmailAddress address={original.to} />}
+          note={original.recipient_role && recipientRoleLabel(t, original.recipient_role)}
+        />
+      ),
     },
     {
       id: LOOK_INTO_COLUMN.reveals,

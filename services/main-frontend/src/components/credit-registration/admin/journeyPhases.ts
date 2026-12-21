@@ -58,8 +58,6 @@ export interface JourneyProblem {
   since: string
   /** What is wrong, as facts. */
   summary: React.ReactNode
-  /** Stuck on a student number that never got linked, which has its own actions. */
-  isStudentNumberStuck: boolean
 }
 
 /** One of the timeline's numbered steps, as admins see it, with its substeps. */
@@ -559,7 +557,6 @@ export const buildJourney = (
       waitsOn: status.waitsOn,
       since: stoppedAt ?? newest.phase_started_at,
       summary: status.next,
-      isStudentNumberStuck,
     }
   }
 

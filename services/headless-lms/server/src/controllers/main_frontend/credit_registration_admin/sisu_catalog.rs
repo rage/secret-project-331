@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 
 use chrono::NaiveDate;
+use headless_lms_models::course_module_suotar_configurations;
 use headless_lms_models::course_modules::course_code_match_key;
 use headless_lms_models::library::sisu_catalog::checks::{
     CheckSpec, DegreeMethodSelection, RegistrationFacts, SisuCatalogCheck, SisuSubjectKind,
@@ -70,6 +71,9 @@ pub struct SisuCodeSetup {
     pub findings: Vec<SisuFindingView>,
     pub tracked_realisations: Vec<TrackedRealisation>,
     pub versions: Vec<SisuVersionSummary>,
+    /// Some module or mooc.fi code with this code expects its registrations to end as an
+    /// assessment item attainment, which the checks about shared assessment items point to.
+    pub completes_as_partial_attainment: bool,
 }
 
 /**
@@ -135,8 +139,15 @@ async fn load_code_setup(
         .into_iter()
         .map(|finding| finding_view(finding, &versions))
         .collect();
+    let completes_as_partial_attainment =
+        course_module_suotar_configurations::get_course_codes_completing_as_partial_attainment(
+            conn, &codes,
+        )
+        .await?
+        .contains(&key);
     let now = Utc::now();
     let setup = SisuCodeSetup {
+        completes_as_partial_attainment,
         next_check_at: check.as_ref().map(|check| check.next_check_at(now)),
         course_code: key,
         check,
@@ -259,12 +270,23 @@ pub async fn get_sisu_code_documents(
     let token = authorize_credit_registration_admin(&mut conn, user.id).await?;
 
     let codes = vec![course_code_match_key(&course_code)];
-    let version_ids = sisu_catalog_codes::get(&mut conn, Some(&codes))
+    let mut version_ids = sisu_catalog_codes::get(&mut conn, Some(&codes))
         .await?
         .into_iter()
         .next()
         .map(|check| check.course_unit_ids)
         .unwrap_or_default();
+    // Other course units sharing our items are not this code's versions, so only the finding
+    // that used them names them.
+    for finding in sisu_catalog_findings::get_open(&mut conn, Some(&codes), false).await? {
+        if finding.check_id == SisuCatalogCheck::AssessmentItemUsedByOtherCourseUnit {
+            version_ids.extend(string_ids(
+                array(&finding.evidence, "courseUnits").filter_map(|unit| unit.get("courseUnitId")),
+            ));
+        }
+    }
+    version_ids.sort();
+    version_ids.dedup();
     let versions =
         sisu_catalog_documents::get_many(&mut conn, SisuDocumentKind::CourseUnit, &version_ids)
             .await?;

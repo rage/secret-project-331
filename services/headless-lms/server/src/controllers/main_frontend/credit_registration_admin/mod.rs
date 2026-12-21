@@ -15,6 +15,7 @@ mod enrolment_checks;
 mod errors;
 mod history;
 mod ledger;
+mod likely_ignoring_batch;
 mod look_into;
 mod materialize;
 mod phases;
@@ -70,6 +71,7 @@ use secrecy::ExposeSecret;
     courses::get_credit_registration_stats_by_course,
     courses::admin_pause_course_module_credit_registration,
     courses::admin_resume_course_module_credit_registration,
+    courses::admin_set_course_module_partial_attainment,
     courses::admin_create_external_credit_target,
     courses::admin_update_external_credit_target,
     courses::admin_delete_external_credit_target,
@@ -85,6 +87,7 @@ use secrecy::ExposeSecret;
     enrolment_checks::get_credit_registration_enrolment_checks,
     account_linking::get_account_linking_stats,
     account_linking::list_account_linking_emails,
+    account_linking::list_account_linking_email_history,
     account_linking::admin_resend_account_linking_email,
     account_linking::admin_resolve_student_number_for_linking,
     account_linking::admin_manually_link_student_number,
@@ -94,6 +97,8 @@ use secrecy::ExposeSecret;
     look_into::admin_search_accounts_for_look_into,
     look_into::admin_check_same_person_for_look_into,
     look_into::admin_look_into_credit_registration,
+    likely_ignoring_batch::admin_preview_likely_ignoring_batch,
+    likely_ignoring_batch::admin_run_likely_ignoring_batch,
     account_linking::get_account_linking_courses,
     account_linking::get_account_linking_unlinked_enrolees,
     account_linking::get_account_linking_course_enrolees,
@@ -325,6 +330,7 @@ pub fn _add_routes(cfg: &mut ServiceConfig) {
     enrolment_checks::_add_routes(cfg);
     account_linking::_add_routes(cfg);
     look_into::_add_routes(cfg);
+    likely_ignoring_batch::_add_routes(cfg);
     student_numbers::_add_routes(cfg);
     materialize::_add_routes(cfg);
 }

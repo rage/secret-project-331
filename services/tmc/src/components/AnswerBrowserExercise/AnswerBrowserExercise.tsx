@@ -3,8 +3,6 @@ import React, { useEffect, useRef, useState } from "react"
 import { VisuallyHidden } from "react-aria"
 import { useTranslation } from "react-i18next"
 
-import { dialogAtTopCss, dialogTopPx } from "@/components/dialogPosition"
-import { Dialog } from "@/shared-module/components/components/Dialog"
 import { Infobox } from "@/shared-module/components/components/Infobox"
 import { hasRunnableBrowserTest } from "@/util/sendGate"
 import type { AnswerActivity } from "@/util/stateInterfaces"
@@ -30,9 +28,6 @@ const TESTING: AnswerActivity = "testing"
 const RUNNING: AnswerActivity = "running"
 const EDITOR_LOADING: AnswerActivity = "editor-loading"
 
-/** Room the reset dialog needs below its top edge, so it is not cut off at the iframe's bottom. */
-const RESET_DIALOG_HEIGHT_PX = 280
-
 const notPythonNoteCss = css`
   margin-top: var(--space-4);
 `
@@ -49,15 +44,12 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
   onActivityChange,
   focusTestButtonRequest,
   pasteHelp,
+  openParentDialog,
 }) => {
   const { t } = useTranslation()
-  const [resetDialogOpen, setResetDialogOpen] = useState(false)
-  const [resetDialogTopPx, setResetDialogTopPx] = useState(0)
   const [editorReady, setEditorReady] = useState(false)
   const [editorFocusRequest, setEditorFocusRequest] = useState(0)
-  const resetConfirmedRef = useRef(false)
   const testButtonRef = useRef<HTMLButtonElement>(null)
-  const resetButtonRef = useRef<HTMLButtonElement>(null)
 
   const { editorFiles, setEditorState, resetToStart, isAtStart } = useEditorState(
     initialState,
@@ -164,9 +156,23 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
     return ""
   })()
 
-  const openResetDialog = () => {
-    setResetDialogTopPx(dialogTopPx(resetButtonRef.current, RESET_DIALOG_HEIGHT_PX))
-    setResetDialogOpen(true)
+  const confirmReset = async () => {
+    const confirmed = await openParentDialog({
+      // oxlint-disable-next-line i18next/no-literal-string -- dialog type
+      dialogType: "confirm",
+      title: t("reset-confirm-title"),
+      body: [t("reset-confirm-message")],
+      confirmButtonLabel: t("reset-confirm-button"),
+      cancelButtonLabel: t("button-cancel", { ns: "shared-module" }),
+    })
+    if (confirmed) {
+      resetToStart()
+      run.clearOutput()
+      test.clearReport()
+      setLastOutputKind(null)
+      // Reset is disabled once the code is back at the start, so focus cannot return there.
+      setEditorFocusRequest((request) => request + 1)
+    }
   }
 
   return (
@@ -191,7 +197,6 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
           canTest={canTest}
           testInProgress={test.testInProgress}
           testButtonRef={testButtonRef}
-          resetButtonRef={resetButtonRef}
           onRun={() => {
             // oxlint-disable-next-line i18next/no-literal-string -- internal state value
             setLastOutputKind("run")
@@ -205,7 +210,7 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
             const outcome = await test.runTests(filepath, contents)
             onTestRunFinished(testedFiles, outcome)
           }}
-          onReset={startingFiles === null ? undefined : openResetDialog}
+          onReset={startingFiles === null ? undefined : () => void confirmReset()}
           resetDisabled={isAtStart || isRunning || test.testInProgress}
         />
       ) : (
@@ -213,42 +218,6 @@ const AnswerBrowserExercise: React.FC<React.PropsWithChildren<AnswerBrowserExerc
         <Infobox className={notPythonNoteCss} tone="neutral">
           {t("browser-file-not-runnable", { file: filepath.split("/").at(-1) ?? filepath })}
         </Infobox>
-      )}
-      {startingFiles !== null && (
-        <Dialog
-          open={resetDialogOpen}
-          onClose={() => setResetDialogOpen(false)}
-          title={t("reset-confirm-title")}
-          className={dialogAtTopCss(resetDialogTopPx)}
-          onExitComplete={() => {
-            // Reset is disabled once the code is back at the start, so focus cannot return there.
-            if (resetConfirmedRef.current) {
-              resetConfirmedRef.current = false
-              setEditorFocusRequest((request) => request + 1)
-            }
-          }}
-          actions={[
-            {
-              label: t("button-cancel", { ns: "shared-module" }),
-              variant: "tertiary",
-              onPress: () => setResetDialogOpen(false),
-            },
-            {
-              label: t("reset-confirm-button"),
-              variant: "danger",
-              onPress: () => {
-                resetToStart()
-                run.clearOutput()
-                test.clearReport()
-                setLastOutputKind(null)
-                resetConfirmedRef.current = true
-                setResetDialogOpen(false)
-              },
-            },
-          ]}
-        >
-          {t("reset-confirm-message")}
-        </Dialog>
       )}
       {showRunOutput && (
         <OutputPanel title={runTitle} busy={isRunning && !run.waitingForInput}>

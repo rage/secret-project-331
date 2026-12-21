@@ -455,6 +455,11 @@ export type AdminBulkTransitionPayload = {
    */
   dry_run?: boolean
   /**
+   * Suotar has confirmed a resend is safe: resend the `submission_uncertain` rows too, without
+   * waiting out `submission_uncertain_too_recent`.
+   */
+  include_uncertain?: boolean
+  /**
    * Required for every action but the verdicts and withdrawing one.
    */
   reason?: string
@@ -614,6 +619,7 @@ export type AdminCreditRegistrationDetails = {
    */
   attempts: Array<AdminCreditRegistrationRow>
   attention?: AdminRegistrationAttention | null
+  attention_item?: CreditRegistrationAttentionItem | null
   attention_thresholds: AdminAttentionThresholds
   /**
    * Every attempt's events, oldest first, so one timeline covers the whole completion.
@@ -641,6 +647,7 @@ export type AdminCreditRegistrationDetails = {
   notification_emails: Array<AdminNotificationEmail>
   registration: AdminCreditRegistrationRow
   sisu_setup?: RegistrationSisuSetup | null
+  subject_withdrawal?: SubjectWithdrawal | null
   /**
    * The calls the timeline refers to, newest first.
    */
@@ -779,6 +786,11 @@ export type AdminCreditRegistrationRow = {
   hand_actions: HandActionAvailability
   handled_another_way?: CreditRegistrationVerdict | null
   id: string
+  /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
   is_waiting_for_enrolment: boolean
   last_attempt_at?: string | null
   last_name?: string | null
@@ -907,6 +919,10 @@ export type AdminDismissStudyRegistryConflictPayload = {
  * One course code of a mooc.fi target as the admin form sends it.
  */
 export type AdminExternalCreditTargetCodePayload = {
+  /**
+   * See [`ExternalCreditTargetCode::completes_as_partial_attainment`].
+   */
+  completes_as_partial_attainment?: boolean
   ects_credits: number
   enrolment_link?: string | null
   /**
@@ -975,6 +991,130 @@ export type AdminExternalCreditTargetPayload = {
   reason: string
 }
 
+export type AdminLikelyIgnoringBatchConfirmedRow = {
+  credit_registration_id: string
+  /**
+   * The group the admin confirmed the row in; the run acts only if it computes the same one.
+   */
+  group: AdminLikelyIgnoringBatchGroup
+}
+
+/**
+ * Which group of the preview a row is in.
+ */
+export type AdminLikelyIgnoringBatchGroup =
+  | "matched"
+  | "not_enrolled"
+  | "several_possible"
+  | "hand_check"
+
+export type AdminLikelyIgnoringBatchPreview = {
+  /**
+   * When the enrollment lists were fetched; a run fetches them again.
+   */
+  fetched_at: string
+  /**
+   * Every row in scope, grouped by the frontend.
+   */
+  rows: Array<AdminLikelyIgnoringBatchRow>
+}
+
+/**
+ * One row of the preview, with every address masked.
+ */
+export type AdminLikelyIgnoringBatchRow = {
+  /**
+   * The row at each level, strongest first.
+   */
+  at_levels: Array<AdminLikelyIgnoringBatchRowAtLevel>
+  course_code?: string | null
+  course_name: string
+  credit_registration_id: string
+  first_name?: string | null
+  last_name?: string | null
+  masked_email?: string | null
+}
+
+/**
+ * What the batch makes of one row at `min_confidence`, with rows nobody resembles marked not
+ * enrolled.
+ */
+export type AdminLikelyIgnoringBatchRowAtLevel = {
+  confidence?: MatchConfidence | null
+  /**
+   * Linking emails already sent to the person shown for this course; nonzero picks the
+   * earlier-emails text over the first-contact one.
+   */
+  earlier_linking_email_count: number
+  group: AdminLikelyIgnoringBatchGroup
+  hand_check_reason?: AdminLikelyIgnoringHandCheckReason | null
+  /**
+   * On a several-possible row, whether more than one person matches; otherwise another account
+   * claims the one person.
+   */
+  has_several_possible_people: boolean
+  /**
+   * The Sisu address a fresh link would go to.
+   */
+  masked_sisu_address?: string | null
+  matched_sisu_address?: SisuAddressKind | null
+  min_confidence: MatchConfidence
+  /**
+   * Emails without a link the move would send; the link is not counted.
+   */
+  notice_recipient_count: number
+  /**
+   * The person the row rests on; `None` when there is none, and for several possible people.
+   */
+  sisu_first_names?: string | null
+  sisu_last_name?: string | null
+}
+
+/**
+ * What the run did to one row it was given.
+ */
+export type AdminLikelyIgnoringBatchRunOutcome =
+  | "marked_likely_ignoring"
+  | "marked_not_enrolled"
+  | "no_longer_qualifies"
+  | "refused"
+  | "failed"
+
+export type AdminLikelyIgnoringBatchRunPayload = {
+  /**
+   * Whether rows nobody on the enrollment list resembles are marked not enrolled.
+   */
+  mark_not_enrolled: boolean
+  /**
+   * The weakest confidence level a match is acted on at.
+   */
+  min_confidence: MatchConfidence
+  /**
+   * The rows the preview showed as matched or not enrolled and the admin confirmed.
+   */
+  rows: Array<AdminLikelyIgnoringBatchConfirmedRow>
+}
+
+export type AdminLikelyIgnoringBatchRunResult = {
+  rows: Array<AdminLikelyIgnoringBatchRunRow>
+}
+
+export type AdminLikelyIgnoringBatchRunRow = {
+  credit_registration_id: string
+  outcome: AdminLikelyIgnoringBatchRunOutcome
+}
+
+/**
+ * Why a row is left for a hand check.
+ */
+export type AdminLikelyIgnoringHandCheckReason =
+  | "linked_to_another_account"
+  | "below_chosen_level"
+  | "no_confident_match"
+  | "nobody_similar"
+  | "no_course_code"
+  | "study_registry_unavailable"
+
 /**
  * An account a student number is linked to.
  */
@@ -997,6 +1137,10 @@ export type AdminLinkedAccount = {
  * is linked to them.
  */
 export type AdminLinkingCandidate = {
+  /**
+   * Whether `linking_emails_for_course` leaves room under the cap for another linking email.
+   */
+  can_send_linking_email: boolean
   /**
    * The address a linking email goes to. In full: support has to tell the candidates apart
    * before mailing one of them.
@@ -1024,6 +1168,7 @@ export type AdminLinkingCandidate = {
    * `linking_emails_for_course`, keeps those a rate cap override has since retired.
    */
   manual_sends: Array<AdminManualLinkingEmailSend>
+  match_confidence?: MatchConfidence | null
   primary_email?: string | null
   secondary_email?: string | null
   /**
@@ -1059,6 +1204,10 @@ export type AdminLinkingCandidates = {
    * The registration's course or mooc.fi target, which mails to a candidate are sent for.
    */
   course_or_target_id: string
+  /**
+   * The cap `linking_emails_for_course` counts toward.
+   */
+  max_mails_per_person_and_course: number
   /**
    * The study registry gave no usable answer, so an empty `candidates` says nothing.
    */
@@ -1142,6 +1291,7 @@ export type AdminLookIntoAccount = {
  */
 export type AdminLookIntoEmail = {
   kind: AdminLookIntoEmailKind
+  recipient_role?: AdminLookIntoRecipientRole | null
   reveals: Array<EmailRevelation>
   /**
    * In full.
@@ -1157,8 +1307,11 @@ export type AdminLookIntoEmailKind =
   | "not_enrolled"
   | "wrong_course"
   | "old_account_sisu_address"
+  | "old_account_holder_address"
   | "old_account_confirmed"
   | "old_account_unconfirmed"
+  | "likely_ignoring_link"
+  | "likely_ignoring_notice"
 
 /**
  * How the dialog ends.
@@ -1188,7 +1341,15 @@ export type AdminLookIntoOutcome =
       wrong_course: string
     }
   | {
+      kind: "likely_ignoring_linking_emails"
+      student_number: string
+    }
+  | {
       kind: "handled_another_way"
+      reason: string
+    }
+  | {
+      kind: "cancel"
       reason: string
     }
   | {
@@ -1203,6 +1364,11 @@ export type AdminLookIntoPayload = {
   dry_run?: boolean
   outcome: AdminLookIntoOutcome
 }
+
+/**
+ * Whose address a likely-ignoring email goes to.
+ */
+export type AdminLookIntoRecipientRole = "sisu_primary" | "sisu_secondary" | "account"
 
 /**
  * Why an outcome cannot be taken.
@@ -1239,6 +1405,18 @@ export type AdminLookIntoRefusal =
   | {
       kind: "judgment_required"
     }
+  | {
+      kind: "not_waiting_for_student_number"
+    }
+  | {
+      kind: "standing_verdict"
+    }
+  | {
+      kind: "not_similar_enough"
+    }
+  | {
+      kind: "just_sent"
+    }
 
 export type AdminLookIntoResult = {
   confidence?: SamePersonConfidence | null
@@ -1247,8 +1425,14 @@ export type AdminLookIntoResult = {
    */
   emails: Array<AdminLookIntoEmail>
   is_dry_run: boolean
+  likely_ignoring_mail_kind?: LikelyIgnoringLinkingMailKind | null
   linking_email?: AdminResendAccountLinkingEmailResult | null
   refusal?: AdminLookIntoRefusal | null
+  /**
+   * On the likely-ignoring outcome, the row follows the live fresh link another of the student's
+   * registrations got for the same person, so nothing is sent.
+   */
+  shares_live_link: boolean
   transition?: AdminTransitionCreditRegistrationResult | null
 }
 
@@ -1319,7 +1503,7 @@ export type AdminMoocfiCompletion = {
    */
   raw_grade?: string | null
   /**
-   * The earlier, registered completion with the same grade and tier that keeps this one from
+   * The earlier, registered completion with the same grade that keeps this one from
    * being registered.
    */
   registered_equivalent_moocfi_completion_id?: string | null
@@ -1515,6 +1699,12 @@ export type AdminSamePersonCheck = {
    * refused, and the case is for a human.
    */
   other_account_has_completion: boolean
+  /**
+   * The other account holds the course code's credits with a grade this completion would not
+   * improve on, so this registration can never be sent and only cancelling it is left. The
+   * instruction emails are refused too.
+   */
+  other_account_holds_credit_as_good: boolean
   reason?: SamePersonReason | null
   sisu_person?: AdminSisuPerson | null
   student_number: string
@@ -1527,6 +1717,14 @@ export type AdminSamePersonCheck = {
 
 export type AdminSamePersonCheckPayload = {
   student_number: AdminStudentNumberChoice
+}
+
+/**
+ * The body of `POST /courses/{course_module_id}/partial-attainment`.
+ */
+export type AdminSetCourseModulePartialAttainmentPayload = {
+  completes_as_partial_attainment: boolean
+  reason: string
 }
 
 /**
@@ -1578,6 +1776,11 @@ export type AdminSuotarApiCall = {
 
 export type AdminTransitionCreditRegistrationPayload = {
   action: AdminCreditRegistrationAction
+  /**
+   * Suotar has confirmed a resend is safe: send a `submission_uncertain` row without waiting
+   * out `submission_uncertain_too_recent`.
+   */
+  include_uncertain?: boolean
   /**
    * Required for every action but the verdicts and withdrawing one.
    */
@@ -3115,6 +3318,11 @@ export type CourseCreditRegistration = {
    * Canceled by support because the credits are handled another way.
    */
   is_handled_another_way: boolean
+  /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
   last_name?: string | null
   linking_email?: TeacherLinkingEmailStatus | null
   needs_admin_attention: boolean
@@ -4088,6 +4296,8 @@ export type CreditRegistrationAdminAction =
   | "withdraw_enrolment_verdict"
   | "cancel_handled_another_way"
   | "send_old_account_instructions"
+  | "set_course_module_partial_attainment"
+  | "mark_likely_ignoring_linking_emails"
 
 export type CreditRegistrationAdminActionRecord = {
   action: CreditRegistrationAdminAction
@@ -4269,6 +4479,10 @@ export type CreditRegistrationAttentionItem = {
    * What the bulk hand transition would allow on this row.
    */
   hand_actions: HandActionAvailability
+  /**
+   * The account holds a verified student number and the row has picked a usable enrolment.
+   */
+  has_linked_number_and_enrolment: boolean
   is_enrolment_list_empty: boolean
   /**
    * When the code's latest enrolment list fetch that could send a linking email started.
@@ -4319,6 +4533,11 @@ export type CreditRegistrationAttentionItem = {
    */
   state_changed_at: string
   student_number?: string | null
+  subject_withdrawal?: SubjectWithdrawal | null
+  /**
+   * When the row was last sent to Sisu; `None` if it never was.
+   */
+  submitted_at?: string | null
   timeline_step: TimelineStep
   uh_course_code?: string | null
   user_id: string
@@ -4464,6 +4683,11 @@ export type CreditRegistrationCourseStats = {
    * longer shows as broken.
    */
   check: CreditRegistrationCourseConfigCheck
+  /**
+   * A registration ends as an assessment item attainment by design; see
+   * [`course_module_suotar_configurations::get_credit_units_completing_as_partial_attainment`].
+   */
+  completes_as_partial_attainment: boolean
   /**
    * When the `config-validation` phase last stamped its verdict on the row. `None` means never,
    * which the stored verdict beside it cannot express on its own.
@@ -4963,6 +5187,7 @@ export type CreditRegistrationSettings = {
  */
 export type CreditRegistrationState =
   | "pending"
+  | "likely_ignoring_linking_emails"
   | "ready_to_submit"
   | "resolving_enrolment"
   | "checking_enrolment"
@@ -5123,8 +5348,9 @@ export type DatabaseChapter = {
 export type DegreeMethodSelection = {
   degree_method_count: number
   /**
-   * Some degree method can be told apart from every other method by its items, so Sisu can
-   * compose the attainment without the student's plan picking it.
+   * Some degree method can be told apart from every other method a degree student could use by
+   * its items, so Sisu can compose the attainment without the student's plan picking it. Open
+   * university methods never compete: Sisu picks between the two kinds by the study right.
    */
   has_unambiguous_degree_method: boolean
 }
@@ -5436,6 +5662,13 @@ export type EmailRevelation =
   | {
       kind: "wrong_course"
     }
+  | {
+      kind: "fresh_link"
+    }
+  | {
+      kind: "sisu_address_masked"
+      masked: string
+    }
 
 /**
  * What we can honestly say about an email we queued.
@@ -5494,8 +5727,15 @@ export type EmailTemplateType =
   | "credit_registration_not_enrolled"
   | "credit_registration_wrong_course"
   | "credit_registration_old_account_sisu_address"
+  | "credit_registration_old_account_holder_address"
   | "credit_registration_old_account_confirmed"
   | "credit_registration_old_account_unconfirmed"
+  | "credit_registration_likely_ignoring_link_after_earlier_emails"
+  | "credit_registration_likely_ignoring_link_first_contact"
+  | "credit_registration_likely_ignoring_link_reminder"
+  | "credit_registration_likely_ignoring_notice_after_earlier_emails"
+  | "credit_registration_likely_ignoring_notice_first_contact"
+  | "credit_registration_likely_ignoring_notice_reminder"
 
 /**
  * What we last mailed about the address the account holds now. Never a delivery confirmation: we
@@ -6217,6 +6457,11 @@ export type ExternalCreditTargetCode = {
    * The course code `course_code_allowed` is a verdict on.
    */
   checked_course_code?: string | null
+  /**
+   * Sisu is not expected to compose a course unit attainment from this code's registrations, so
+   * verify accepts the assessment item attainment as final.
+   */
+  completes_as_partial_attainment: boolean
   config_check_message?: string | null
   config_checked_at?: string | null
   consecutive_listing_failures: number
@@ -6876,6 +7121,26 @@ export type LegacyLedgerDivergenceRow = {
 }
 
 /**
+ * The site-wide banner a student sees while a registration of theirs is in
+ * `likely_ignoring_linking_emails`.
+ */
+export type LikelyIgnoringBanner = {
+  /**
+   * Site-relative: the registration's status page, or the studies page when there are several.
+   */
+  link_path: string
+  /**
+   * Whether `link_path` is a registration's status page rather than the studies page.
+   */
+  links_to_status_page: boolean
+}
+
+/**
+ * Which linking mail a registration likely ignoring linking emails got; each has its own template.
+ */
+export type LikelyIgnoringLinkingMailKind = "after_earlier_emails" | "first_contact" | "reminder"
+
+/**
  * Suggested counterparts for this course's pages and exercises (GET /suggestions).
  */
 export type LinkSuggestions = {
@@ -6952,6 +7217,15 @@ export type LinkedPagePair = {
 export type LinkingCandidateSimilarity = "email" | "email_username" | "last_name" | "first_name"
 
 /**
+ * Whose linking email history is asked for: mails to `address`, mails about `student_number`, or
+ * both together. At least one is required.
+ */
+export type LinkingEmailHistoryPayload = {
+  address?: string | null
+  student_number?: string | null
+}
+
+/**
  * Whether the link in a linking mail can still be opened, and if not, whether a new mail can
  * replace it.
  */
@@ -6963,6 +7237,11 @@ export type LinkingEmailLinkState = "usable" | "expired_can_resend" | "expired_n
 export type LinkingEmailListStatus = "unused" | "used" | "expired" | "not_sent"
 
 /**
+ * What became of one linking email, the most telling fact first.
+ */
+export type LinkingEmailOutcome = "link_used" | "replaced" | "expired" | "usable"
+
+/**
  * What we can honestly say about the linking mail: our send status, never a delivery.
  */
 export type LinkingEmailStatus = {
@@ -6970,6 +7249,29 @@ export type LinkingEmailStatus = {
   emailed_to_masked: string
   link_state: LinkingEmailLinkState
   sent_at?: string | null
+}
+
+/**
+ * One linking email from an address or student number's history, as the admin dialogs list it.
+ */
+export type LinkingEmailToAddress = {
+  /**
+   * When the right to mail was claimed.
+   */
+  claimed_at: string
+  /**
+   * The course's name, or "mooc.fi: " and the target's name.
+   */
+  course_name: string
+  /**
+   * In full: admins read it to see where the mail went.
+   */
+  emailed_to: string
+  id: string
+  link_expires_at?: string | null
+  link_used_at?: string | null
+  outcome: LinkingEmailOutcome
+  send_status?: EmailSendStatusReport | null
 }
 
 /**
@@ -7003,6 +7305,12 @@ export type ManualCompletionPreviewUser = {
 export type MarkAsRead = {
   read: boolean
 }
+
+/**
+ * How sure it is that a listed person is the account's student, strongest first, so "at least as
+ * strong" compares as `<=`. A last name or a first name alone never makes one.
+ */
+export type MatchConfidence = "same_address" | "same_name_and_email_username" | "same_full_name"
 
 export type MaterialReference = {
   citation_key: string
@@ -7403,6 +7711,11 @@ export type MyCreditRegistration = {
    * Canceled because the credits for the course are handled another way.
    */
   is_handled_another_way: boolean
+  /**
+   * Registered on an attainment other than a course unit attainment, because the course's Sisu
+   * setup ends there.
+   */
+  is_partial_attainment: boolean
   /**
    * A `waiting_for_sisu` row Sisu has received but not finished processing into credits.
    */
@@ -8368,6 +8681,11 @@ export type PageAdminCreditRegistrationRow = {
     hand_actions: HandActionAvailability
     handled_another_way?: CreditRegistrationVerdict | null
     id: string
+    /**
+     * Registered on an attainment other than a course unit attainment, because the course's Sisu
+     * setup ends there.
+     */
+    is_partial_attainment: boolean
     is_waiting_for_enrolment: boolean
     last_attempt_at?: string | null
     last_name?: string | null
@@ -9516,6 +9834,11 @@ export type SharedSubmissionInfo = {
 export type SignedInAccount = "same" | "different" | "none"
 
 /**
+ * Which of a person's Sisu addresses something refers to.
+ */
+export type SisuAddressKind = "primary" | "secondary"
+
+/**
  * What made a Kori call. Only [`SisuCaller::Background`] counts toward the daily cap.
  */
 export type SisuCaller = "background" | "course_descriptions" | "chatbot"
@@ -9558,6 +9881,8 @@ export type SisuCatalogCheck =
   | "unexpected_realisation"
   | "module_credits_outside_assessment_item"
   | "attainment_language_not_allowed"
+  | "assessment_item_used_by_other_course_unit"
+  | "method_needs_other_assessment_items"
 
 export type SisuCatalogCheckOutcome = "checked" | "not_in_sisu" | "could_not_check"
 
@@ -9642,6 +9967,11 @@ export type SisuCheckDefinition = {
  */
 export type SisuCodeSetup = {
   check?: SisuCatalogCode | null
+  /**
+   * Some module or mooc.fi code with this code expects its registrations to end as an
+   * assessment item attainment, which the checks about shared assessment items point to.
+   */
+  completes_as_partial_attainment: boolean
   course_code: string
   /**
    * Open findings, confirmed and informational.
@@ -10104,6 +10434,37 @@ export type StudyRegistryStudentNumberConflict = {
 }
 
 /**
+ * A withdrawn completion behind a ledger row.
+ */
+export type SubjectWithdrawal = {
+  /**
+   * The row is in a state the preconditions cancel a withdrawn row from, so an admin cancels it
+   * too. Not a settled row, nor one whose submission may stand in Sisu.
+   */
+  is_cancellable: boolean
+  reason?: SubjectWithdrawalReason | null
+  /**
+   * On `registered_equivalent`: our registration of the equivalent completion under the same
+   * course code that succeeded, if we have one.
+   */
+  registered_equivalent_credit_registration_id?: string | null
+}
+
+/**
+ * Why a completion stopped being ours to register.
+ */
+export type SubjectWithdrawalReason =
+  | "completion_deleted"
+  | "missing_upstream"
+  | "registered_upstream"
+  | "registered_equivalent"
+  | "not_taken_over"
+  | "registered_under_our_organization"
+  | "target_deleted"
+  | "code_deleted"
+  | "tier_below_minimum"
+
+/**
  * The current or suggested counterpart of an exercise in one course.
  */
 export type SuggestedExerciseCounterpart = {
@@ -10461,6 +10822,7 @@ export type TimelinePhase = "course" | "student_number" | "registering" | "confi
 export type TimelineStep =
   | "course_not_registrable_yet"
   | "waiting_for_student_number"
+  | "likely_ignoring_linking_emails"
   | "held_for_course_code"
   | "looking_for_enrolment"
   | "waiting_for_enrolment"
@@ -10864,6 +11226,10 @@ export type UserRole =
  * An account's live verified student number.
  */
 export type UserStudentNumber = {
+  /**
+   * The link itself, as the admin unlink endpoint takes it.
+   */
+  id: string
   student_number: string
   user_id: string
   verified_via: StudentNumberVerificationMethod
@@ -16499,6 +16865,23 @@ export type ListAccountLinkingEmailsResponses = {
 export type ListAccountLinkingEmailsResponse =
   ListAccountLinkingEmailsResponses[keyof ListAccountLinkingEmailsResponses]
 
+export type ListAccountLinkingEmailHistoryData = {
+  body: LinkingEmailHistoryPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/account-linking/emails/history"
+}
+
+export type ListAccountLinkingEmailHistoryResponses = {
+  /**
+   * The matching linking emails, newest first
+   */
+  200: Array<LinkingEmailToAddress>
+}
+
+export type ListAccountLinkingEmailHistoryResponse =
+  ListAccountLinkingEmailHistoryResponses[keyof ListAccountLinkingEmailHistoryResponses]
+
 export type AdminRequestEnrolmentListFetchData = {
   body: AdminRequestEnrolmentListFetchPayload
   path?: never
@@ -16951,6 +17334,32 @@ export type AdminResumeExternalCreditTargetResponses = {
   200: unknown
 }
 
+export type AdminSetCourseModulePartialAttainmentData = {
+  body: AdminSetCourseModulePartialAttainmentPayload
+  path: {
+    /**
+     * Course module id
+     */
+    course_module_id: string
+  }
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/courses/{course_module_id}/partial-attainment"
+}
+
+export type AdminSetCourseModulePartialAttainmentErrors = {
+  /**
+   * No reason given, or the module has no Suotar configuration
+   */
+  400: unknown
+}
+
+export type AdminSetCourseModulePartialAttainmentResponses = {
+  /**
+   * Set
+   */
+  200: unknown
+}
+
 export type AdminPauseCourseModuleCreditRegistrationData = {
   body: AdminPauseCourseModulePayload
   path: {
@@ -17075,6 +17484,54 @@ export type GetCreditRegistrationErrorsByCodeResponses = {
 
 export type GetCreditRegistrationErrorsByCodeResponse =
   GetCreditRegistrationErrorsByCodeResponses[keyof GetCreditRegistrationErrorsByCodeResponses]
+
+export type AdminPreviewLikelyIgnoringBatchData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/preview"
+}
+
+export type AdminPreviewLikelyIgnoringBatchErrors = {
+  /**
+   * Account linking is switched off
+   */
+  400: unknown
+}
+
+export type AdminPreviewLikelyIgnoringBatchResponses = {
+  /**
+   * Every row in scope, with its group at each level
+   */
+  200: AdminLikelyIgnoringBatchPreview
+}
+
+export type AdminPreviewLikelyIgnoringBatchResponse =
+  AdminPreviewLikelyIgnoringBatchResponses[keyof AdminPreviewLikelyIgnoringBatchResponses]
+
+export type AdminRunLikelyIgnoringBatchData = {
+  body: AdminLikelyIgnoringBatchRunPayload
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registration-admin/likely-ignoring-batch/run"
+}
+
+export type AdminRunLikelyIgnoringBatchErrors = {
+  /**
+   * Account linking is switched off, or no rows were given
+   */
+  400: unknown
+}
+
+export type AdminRunLikelyIgnoringBatchResponses = {
+  /**
+   * What happened to each given row
+   */
+  200: AdminLikelyIgnoringBatchRunResult
+}
+
+export type AdminRunLikelyIgnoringBatchResponse =
+  AdminRunLikelyIgnoringBatchResponses[keyof AdminRunLikelyIgnoringBatchResponses]
 
 export type AdminMaterializeCreditRegistrationsData = {
   body: AdminMaterializePayload
@@ -18592,6 +19049,23 @@ export type GetMyCreditRegistrationEnrolmentBannersResponses = {
 
 export type GetMyCreditRegistrationEnrolmentBannersResponse =
   GetMyCreditRegistrationEnrolmentBannersResponses[keyof GetMyCreditRegistrationEnrolmentBannersResponses]
+
+export type GetMyLikelyIgnoringLinkingEmailsData = {
+  body?: never
+  path?: never
+  query?: never
+  url: "/api/v0/main-frontend/credit-registrations/my/likely-ignoring-linking-emails"
+}
+
+export type GetMyLikelyIgnoringLinkingEmailsResponses = {
+  /**
+   * The banner, or null when none is shown
+   */
+  200: LikelyIgnoringBanner | null
+}
+
+export type GetMyLikelyIgnoringLinkingEmailsResponse =
+  GetMyLikelyIgnoringLinkingEmailsResponses[keyof GetMyLikelyIgnoringLinkingEmailsResponses]
 
 export type UnlinkMyStudentNumberData = {
   body?: never

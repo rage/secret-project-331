@@ -10,6 +10,7 @@ use headless_lms_credit_registration::account_linking::{
     ListedEnrolee, ManualActionContext, PersonLookupError, RegistryPerson, list_code_enrolees,
     look_up_person,
 };
+use headless_lms_models::credit_registration_account_linking_emails::LikelyIgnoringLinkingMailKind;
 use headless_lms_models::credit_registration_admin_actions::{
     self, CreditRegistrationAdminAction, CreditRegistrationAdminActionTarget, GLOBAL_ADMIN_ROLE,
     NewCreditRegistrationAdminAction,
@@ -19,7 +20,11 @@ use headless_lms_models::credit_registration_old_account_cases::{
 };
 use headless_lms_models::credit_registrations::ResubmissionRefusal;
 use headless_lms_models::library::credit_registration::account_linking::mail_address;
-use headless_lms_models::library::credit_registration::hand_check_emails;
+use headless_lms_models::library::credit_registration::hand_check_emails::{self, NoticeRecipient};
+use headless_lms_models::library::credit_registration::likely_ignoring::{
+    LikelyIgnoringJudgment, LikelyIgnoringMarkOutcome, LikelyIgnoringRecipients,
+    LikelyIgnoringRefusal, SisuAddressKind, mark_likely_ignoring,
+};
 use headless_lms_models::library::credit_registration::old_account::{
     EmailRevelation, InstructionEmailKind, SamePersonFacts, SamePersonReason,
     plan_instruction_emails, same_person_reason,
@@ -37,10 +42,17 @@ use super::account_linking::{
     admin_resend_account_linking_email, look_into_row,
 };
 use super::ledger::{
-    AdminCreditRegistrationAction, AdminTransitionCreditRegistrationResult, transition_one,
+    AdminCreditRegistrationAction, AdminCreditRegistrationStateMove,
+    AdminTransitionCreditRegistrationResult, TransitionOptions, transition_one,
 };
 use super::{
     add_admin_note, authorize_credit_registration_admin, required_reason, required_student_number,
+};
+use crate::domain::credit_registration::linking_candidates::{
+    AccountIdentity, LikelyIgnoringEvidence, MatchConfidence, similarities,
+};
+use crate::domain::credit_registration::linking_mail_resend::{
+    ensure_resend_possible, resolve_linking_mail_source,
 };
 use crate::prelude::*;
 
@@ -48,6 +60,7 @@ use crate::prelude::*;
 const SAME_PERSON_CALLER: &str = "admin-same-person-check";
 const OLD_ACCOUNT_CALLER: &str = "admin-old-account-instructions";
 const LINKING_PREVIEW_CALLER: &str = "admin-linking-email-preview";
+const LIKELY_IGNORING_CALLER: &str = "admin-likely-ignoring-linking-emails";
 
 /// Bounds the fuzzy half of the account search; the exact matches always come first.
 const MAX_ACCOUNT_SEARCH_RESULTS: usize = 30;
@@ -240,6 +253,10 @@ pub struct AdminSamePersonCheck {
     /// The other account has its own completion of the course: the instruction emails are
     /// refused, and the case is for a human.
     pub other_account_has_completion: bool,
+    /// The other account holds the course code's credits with a grade this completion would not
+    /// improve on, so this registration can never be sent and only cancelling it is left. The
+    /// instruction emails are refused too.
+    pub other_account_holds_credit_as_good: bool,
 }
 
 /**
@@ -295,7 +312,8 @@ async fn check_same_person(
     choice: &AdminStudentNumberChoice,
 ) -> Result<SamePersonFindings, ControllerError> {
     let student_number = required_student_number(&choice.student_number)?.to_owned();
-    let roster = list_code_enrolees(ctx, &row.course_code).await?;
+    let course_code = row.course_code()?;
+    let roster = list_code_enrolees(ctx, course_code).await?;
     let listed: Option<ListedEnrolee> = roster.as_ref().and_then(|roster| {
         roster
             .iter()
@@ -360,17 +378,24 @@ async fn check_same_person(
             is_typed_student_number: choice.is_typed,
         })
     });
-    let other_account_has_completion = match other {
-        Some(other) => {
+    let (other_account_has_completion, other_account_holds_credit_as_good) = match other {
+        Some(other) => (
             credit_registration_old_account_cases::has_completion_of_course(
                 &mut conn,
                 other.account.user_id,
                 row.credit_unit_id,
-                &row.course_code,
+                course_code,
             )
-            .await?
-        }
-        None => false,
+            .await?,
+            credit_registration_old_account_cases::other_account_holds_credit_as_good(
+                &mut conn,
+                row.id,
+                other.account.user_id,
+                course_code,
+            )
+            .await?,
+        ),
+        None => (false, false),
     };
 
     Ok(SamePersonFindings {
@@ -383,6 +408,7 @@ async fn check_same_person(
             confidence: reason.map(SamePersonReason::confidence),
             reason,
             other_account_has_completion,
+            other_account_holds_credit_as_good,
         },
         sisu_address,
     })
@@ -412,8 +438,20 @@ pub enum AdminLookIntoOutcome {
         message: Option<String>,
         email_student: bool,
     },
+    /// Judges the student likely to be ignoring the linking emails: a fresh link to the Sisu address
+    /// of `student_number` past the caps, and a notice to every other address. Only for a waiting
+    /// row and a person on the enrollment list who resembles the student and whose number is linked
+    /// to no account.
+    LikelyIgnoringLinkingEmails {
+        student_number: String,
+    },
     /// Cancels the registration; sends no email.
     HandledAnotherWay {
+        reason: String,
+    },
+    /// Cancels a registration that can never be sent, as the plain hand cancel does; sends no
+    /// email.
+    Cancel {
         reason: String,
     },
     Note {
@@ -437,14 +475,20 @@ pub enum AdminLookIntoEmailKind {
     NotEnrolled,
     WrongCourse,
     OldAccountSisuAddress,
+    OldAccountHolderAddress,
     OldAccountConfirmed,
     OldAccountUnconfirmed,
+    /// The fresh link, to the Sisu address.
+    LikelyIgnoringLink,
+    /// The notice without a link, to every other address.
+    LikelyIgnoringNotice,
 }
 
 impl From<InstructionEmailKind> for AdminLookIntoEmailKind {
     fn from(kind: InstructionEmailKind) -> Self {
         match kind {
             InstructionEmailKind::SisuAddress => Self::OldAccountSisuAddress,
+            InstructionEmailKind::HolderAddress => Self::OldAccountHolderAddress,
             InstructionEmailKind::Confirmed => Self::OldAccountConfirmed,
             InstructionEmailKind::Unconfirmed => Self::OldAccountUnconfirmed,
         }
@@ -458,6 +502,18 @@ pub struct AdminLookIntoEmail {
     /// In full.
     pub to: String,
     pub reveals: Vec<EmailRevelation>,
+    /// Whose address `to` is; set on the likely-ignoring emails only.
+    pub recipient_role: Option<AdminLookIntoRecipientRole>,
+}
+
+/// Whose address a likely-ignoring email goes to.
+#[derive(Debug, Serialize, Deserialize, PartialEq, Eq, Clone, Copy, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AdminLookIntoRecipientRole {
+    SisuPrimary,
+    SisuSecondary,
+    /// The waiting account's own address.
+    Account,
 }
 
 /// Why an outcome cannot be taken.
@@ -482,6 +538,14 @@ pub enum AdminLookIntoRefusal {
     OtherAccountHasCompletion,
     /// Staff judgment without the admin's word.
     JudgmentRequired,
+    /// The row is not waiting for a student number in `pending`.
+    NotWaitingForStudentNumber,
+    /// A not-enrolled or wrong-course verdict stands on the row.
+    StandingVerdict,
+    /// The person does not resemble the student at any confidence level.
+    NotSimilarEnough,
+    /// A linking email to the person went out within the last minute; try again shortly.
+    JustSent,
 }
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -497,6 +561,11 @@ pub struct AdminLookIntoResult {
     pub transition: Option<AdminTransitionCreditRegistrationResult>,
     /// A real run of `send_linking_email`: the resend's own answer.
     pub linking_email: Option<AdminResendAccountLinkingEmailResult>,
+    /// On the likely-ignoring outcome, which text the emails use.
+    pub likely_ignoring_mail_kind: Option<LikelyIgnoringLinkingMailKind>,
+    /// On the likely-ignoring outcome, the row follows the live fresh link another of the student's
+    /// registrations got for the same person, so nothing is sent.
+    pub shares_live_link: bool,
 }
 
 impl AdminLookIntoResult {
@@ -508,6 +577,8 @@ impl AdminLookIntoResult {
             confidence: None,
             transition: None,
             linking_email: None,
+            likely_ignoring_mail_kind: None,
+            shares_live_link: false,
         }
     }
 
@@ -595,6 +666,13 @@ pub async fn admin_look_into_credit_registration(
             reason.as_str(),
             Vec::new(),
         ),
+        AdminLookIntoOutcome::Cancel { reason } => (
+            AdminCreditRegistrationAction::StateMove {
+                to_state: AdminCreditRegistrationStateMove::Cancelled,
+            },
+            reason.as_str(),
+            Vec::new(),
+        ),
         AdminLookIntoOutcome::Note { note } => {
             let note = required_reason(note)?;
             if !dry_run {
@@ -606,6 +684,20 @@ pub async fn admin_look_into_credit_registration(
         AdminLookIntoOutcome::SendLinkingEmail { student_number } => {
             drop(conn);
             let result = send_linking_email(
+                &user,
+                &pool,
+                &row,
+                student_number,
+                &app_conf,
+                &suotar_client,
+                dry_run,
+            )
+            .await?;
+            return token.authorized_ok(web::Json(result));
+        }
+        AdminLookIntoOutcome::LikelyIgnoringLinkingEmails { student_number } => {
+            drop(conn);
+            let result = mark_likely_ignoring_linking_emails(
                 &user,
                 &pool,
                 &row,
@@ -644,7 +736,10 @@ pub async fn admin_look_into_credit_registration(
         &action,
         reason,
         &app_conf.base_url,
-        dry_run,
+        TransitionOptions {
+            dry_run,
+            ..TransitionOptions::default()
+        },
     )
     .await?;
     let result = match transition.refusal {
@@ -681,6 +776,7 @@ fn verdict_email(
             kind,
             to: to.clone(),
             reveals,
+            recipient_role: None,
         }],
         _ => Vec::new(),
     }
@@ -696,7 +792,7 @@ async fn send_linking_email(
     dry_run: bool,
 ) -> Result<AdminLookIntoResult, ControllerError> {
     let ctx = ManualActionContext::new(pool, suotar_client, LINKING_PREVIEW_CALLER);
-    let Some(roster) = list_code_enrolees(&ctx, &row.course_code).await? else {
+    let Some(roster) = list_code_enrolees(&ctx, row.course_code()?).await? else {
         return Ok(AdminLookIntoResult::refused(
             dry_run,
             AdminLookIntoRefusal::StudyRegistryUnavailable,
@@ -728,6 +824,7 @@ async fn send_linking_email(
         kind: AdminLookIntoEmailKind::LinkingEmail,
         to: to.expose_secret().to_owned(),
         reveals: vec![EmailRevelation::CourseName],
+        recipient_role: None,
     }];
     if dry_run {
         return Ok(AdminLookIntoResult::planned(true, emails));
@@ -787,7 +884,7 @@ async fn send_old_account_instructions(
                 AdminLookIntoRefusal::StudentNumberOnThisAccount,
             ));
         }
-        _ if check.other_account_has_completion => {
+        _ if check.other_account_has_completion || check.other_account_holds_credit_as_good => {
             return Ok(AdminLookIntoResult::refused(
                 dry_run,
                 AdminLookIntoRefusal::OtherAccountHasCompletion,
@@ -819,6 +916,7 @@ async fn send_old_account_instructions(
             kind: email.kind.into(),
             to: email.to.clone(),
             reveals: email.reveals.clone(),
+            recipient_role: None,
         })
         .collect();
     let result = AdminLookIntoResult {
@@ -837,7 +935,7 @@ async fn send_old_account_instructions(
             credit_registration_id: row.id,
             user_id: row.user_id,
             old_user_id: holder.account.user_id,
-            course_code: &row.course_code,
+            course_code: row.course_code()?,
             confidence,
             sent_by_user_id: user.id,
         },
@@ -872,6 +970,125 @@ async fn send_old_account_instructions(
     .await?;
     tx.commit().await?;
     Ok(result)
+}
+
+/// The recipients table of a likely-ignoring move: the link first, then the notices.
+fn likely_ignoring_emails(recipients: &LikelyIgnoringRecipients) -> Vec<AdminLookIntoEmail> {
+    let link_role = match recipients.sisu_address_kind {
+        SisuAddressKind::Primary => AdminLookIntoRecipientRole::SisuPrimary,
+        SisuAddressKind::Secondary => AdminLookIntoRecipientRole::SisuSecondary,
+    };
+    let link = AdminLookIntoEmail {
+        kind: AdminLookIntoEmailKind::LikelyIgnoringLink,
+        to: recipients.sisu_address.clone(),
+        reveals: recipients.reveals(true),
+        recipient_role: Some(link_role),
+    };
+    let notices = recipients
+        .notice_recipients()
+        .into_iter()
+        .map(|recipient| AdminLookIntoEmail {
+            kind: AdminLookIntoEmailKind::LikelyIgnoringNotice,
+            to: recipient.address().trim().to_owned(),
+            reveals: recipients.reveals(false),
+            recipient_role: Some(match recipient {
+                NoticeRecipient::Account(_) => AdminLookIntoRecipientRole::Account,
+                // Only ever the secondary: the link takes the primary when there is one.
+                NoticeRecipient::Address(_) => AdminLookIntoRecipientRole::SisuSecondary,
+            }),
+        });
+    std::iter::once(link).chain(notices).collect()
+}
+
+impl From<LikelyIgnoringRefusal> for AdminLookIntoRefusal {
+    fn from(refusal: LikelyIgnoringRefusal) -> Self {
+        match refusal {
+            LikelyIgnoringRefusal::NotPending => Self::NotWaitingForStudentNumber,
+            LikelyIgnoringRefusal::StandingVerdict => Self::StandingVerdict,
+            LikelyIgnoringRefusal::HasStudentNumber => Self::ThisAccountHasStudentNumber,
+            LikelyIgnoringRefusal::StudentNumberLinked => Self::StudentNumberAlreadyLinked,
+            LikelyIgnoringRefusal::NoSisuAddress => Self::NoSisuAddress,
+            LikelyIgnoringRefusal::JustSent => Self::JustSent,
+        }
+    }
+}
+
+async fn mark_likely_ignoring_linking_emails(
+    user: &AuthUser,
+    pool: &web::Data<PgPool>,
+    row: &LookIntoRow,
+    student_number: &str,
+    app_conf: &ApplicationConfiguration,
+    suotar_client: &web::Data<headless_lms_utils::services::suotar::SuotarClient>,
+    dry_run: bool,
+) -> Result<AdminLookIntoResult, ControllerError> {
+    let source = {
+        let mut conn = pool.acquire().await?;
+        let source = resolve_linking_mail_source(&mut conn, row.course_or_target_id).await?;
+        ensure_resend_possible(&mut conn, app_conf, source).await?;
+        source
+    };
+    let ctx = ManualActionContext::new(pool, suotar_client, LIKELY_IGNORING_CALLER);
+    let Some(roster) = list_code_enrolees(&ctx, row.course_code()?).await? else {
+        return Ok(AdminLookIntoResult::refused(
+            dry_run,
+            AdminLookIntoRefusal::StudyRegistryUnavailable,
+        ));
+    };
+    let student_number = student_number.trim();
+    let Some(enrolee) = roster
+        .iter()
+        .find(|enrolee| enrolee.person.student_number.expose_secret() == student_number)
+    else {
+        return Ok(AdminLookIntoResult::refused(
+            dry_run,
+            AdminLookIntoRefusal::NotOnEnrollmentList,
+        ));
+    };
+    let person = &enrolee.person;
+    let found = similarities(&AccountIdentity::from(row), person);
+    let Some(confidence) = MatchConfidence::of(&found) else {
+        return Ok(AdminLookIntoResult::refused(
+            dry_run,
+            AdminLookIntoRefusal::NotSimilarEnough,
+        ));
+    };
+
+    if !dry_run {
+        info!(actor = %user.id, credit_registration_id = %row.id, "Admin judged a student likely to be ignoring linking emails");
+    }
+    let mut conn = pool.acquire().await?;
+    let outcome = mark_likely_ignoring(
+        &mut conn,
+        &LikelyIgnoringJudgment {
+            credit_registration_id: row.id,
+            person,
+            source,
+            actor_user_id: user.id,
+            actor_role: GLOBAL_ADMIN_ROLE,
+            evidence: LikelyIgnoringEvidence::LookInto {
+                confidence,
+                similarities: &found,
+            },
+        },
+        &app_conf.base_url,
+        dry_run,
+    )
+    .await?;
+    Ok(match outcome {
+        LikelyIgnoringMarkOutcome::WouldMark { kind, recipients }
+        | LikelyIgnoringMarkOutcome::Marked { kind, recipients } => AdminLookIntoResult {
+            likely_ignoring_mail_kind: Some(kind),
+            ..AdminLookIntoResult::planned(dry_run, likely_ignoring_emails(&recipients))
+        },
+        LikelyIgnoringMarkOutcome::SharesLiveLink { .. } => AdminLookIntoResult {
+            shares_live_link: true,
+            ..AdminLookIntoResult::planned(dry_run, Vec::new())
+        },
+        LikelyIgnoringMarkOutcome::Refused(refusal) => {
+            AdminLookIntoResult::refused(dry_run, refusal.into())
+        }
+    })
 }
 
 pub fn _add_routes(cfg: &mut ServiceConfig) {

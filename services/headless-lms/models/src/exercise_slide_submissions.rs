@@ -830,6 +830,8 @@ LIMIT $2 OFFSET $3
     let user_exam_enrollments_list =
         exams::get_exam_enrollments_for_users(conn, exam_id, &user_ids).await?;
 
+    let exam = exams::get_organization_exam_with_exam_id(conn, exam_id).await?;
+    let now = Utc::now();
     let mut list: Vec<ExerciseSlideSubmissionAndUserExerciseState> = Vec::new();
     for sub in submissions {
         let user_exercise_state = user_exercise_states_list
@@ -848,8 +850,8 @@ LIMIT $2 OFFSET $3
                     )
                 })?;
 
-        //Add submissions to the list only if the students exam time has ended
-        if user_exam_enrollment.ended_at.is_some() {
+        // An answer can still change until then.
+        if user_exam_enrollment.has_final_answers(&exam, now) {
             let data = ExerciseSlideSubmissionAndUserExerciseState {
                 exercise: exercise.clone(),
                 exercise_slide_submission: sub,
@@ -1296,6 +1298,8 @@ mod tests {
     use super::*;
     use crate::exercise_tasks::CourseMaterialExerciseTask;
     use crate::exercises::ActivityProgress;
+    use crate::lti::exam_scores::test_exam::TestExam;
+    use crate::test_helper::*;
     use crate::user_exercise_states::ReviewingStage;
 
     fn dummy_exercise() -> Exercise {
@@ -1479,5 +1483,50 @@ mod tests {
             info.tasks[0].public_spec.is_some(),
             "public_spec should remain available in the shared view"
         );
+    }
+
+    #[tokio::test]
+    async fn an_answer_is_listed_once_its_exam_attempt_is_over() {
+        insert_data!(:tx, :user, :org, :course, instance: _instance, course_module: _module, :chapter, :page);
+        let conn: &mut PgConnection = tx.as_mut();
+        let exam = TestExam::insert(conn, org, course, page, chapter).await;
+        let hour = chrono::Duration::hours(1);
+        exams::enroll(conn, exam.id, user, false).await.unwrap();
+        exam.answer(conn, user, 0, None, GradingProgress::PendingManual)
+            .await;
+        let is_listed = async |conn: &mut PgConnection| {
+            let list = get_latest_exercise_slide_submissions_and_user_exercise_state_list_with_exercise_id(
+                conn,
+                exam.exercises[0],
+                Pagination::default(),
+            )
+            .await
+            .unwrap();
+            !list.is_empty()
+        };
+
+        exam.set_end(conn, Some(Utc::now() + hour)).await;
+        assert!(!is_listed(conn).await);
+        // An answer sent at the end may still be on its way.
+        exam.set_end(conn, Some(Utc::now())).await;
+        assert!(!is_listed(conn).await);
+        exam.set_end(conn, Some(Utc::now() - hour)).await;
+        assert!(is_listed(conn).await);
+
+        exam.set_end(conn, Some(Utc::now() + hour)).await;
+        let long_ago = Utc::now() - chrono::Duration::days(365);
+        exams::update_exam_start_time(conn, exam.id, user, long_ago)
+            .await
+            .unwrap();
+        assert!(is_listed(conn).await);
+
+        exams::update_exam_start_time(conn, exam.id, user, Utc::now())
+            .await
+            .unwrap();
+        assert!(!is_listed(conn).await);
+        exams::update_exam_ended_at(conn, exam.id, user, Utc::now())
+            .await
+            .unwrap();
+        assert!(is_listed(conn).await);
     }
 }

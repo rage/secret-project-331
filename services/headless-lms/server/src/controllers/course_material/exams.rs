@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use headless_lms_models::{CourseOrExamId, ModelError, ModelErrorType, exercises::Exercise};
 use models::{
     exams::{self, ExamEnrollment},
@@ -343,8 +343,7 @@ pub async fn fetch_exam_for_user(
 
             // user has started the exam
             if Utc::now() < ends_at
-                && (Utc::now()
-                    > enrollment.started_at + Duration::minutes(exam.time_minutes.into())
+                && (Utc::now() > enrollment.time_runs_out_at(exam.time_minutes)
                     || enrollment.ended_at.is_some())
             {
                 // exam is still open but the student's time has expired or student has ended their exam

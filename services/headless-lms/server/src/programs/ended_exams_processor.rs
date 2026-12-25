@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use crate::config::database_pool::DatabasePoolConfig;
 use crate::config::program_config::ProgramConfig;
 use crate::setup_tracing;
-use chrono::{Duration, Utc};
+use chrono::Utc;
 use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{self as models, ModelError, ModelErrorType};
 use sqlx::{Connection, PgConnection};
@@ -16,7 +16,8 @@ pub async fn main() -> anyhow::Result<()> {
     let db_pool = DatabasePoolConfig::WORKER.connect(&database_url).await?;
     let mut conn = db_pool.acquire().await?;
     process_ended_exams(&mut conn).await?;
-    process_ended_exam_enrollments(&mut conn).await
+    process_ended_exam_enrollments(&mut conn).await?;
+    Ok(())
 }
 
 /// Fetches ended exams that haven't yet been processed and updates completions for them.
@@ -85,7 +86,7 @@ async fn process_ended_exam_enrollments(conn: &mut PgConnection) -> anyhow::Resu
             .ok_or_else(|| ModelError::new(ModelErrorType::Generic, "Exam not found", None))?;
 
         //Check if users exams should have ended
-        if Utc::now() > enrollment.started_at + Duration::minutes(exam.time_minutes.into()) {
+        if Utc::now() > enrollment.time_runs_out_at(exam.time_minutes) {
             needs_ended_at_date
                 .entry(exam.id)
                 .or_default()

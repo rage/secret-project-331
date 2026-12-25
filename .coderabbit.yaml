@@ -118,6 +118,10 @@ reviews:
 
         Tests, seed scripts, and development utilities are more lenient and can use `.unwrap()` or `.expect()` as needed.
 
+        Hold secrets (passwords, tokens, API keys, private keys, one-time codes, and personal data that must not reach logs) in a type backed by the `secrecy` crate, never in a plain `String` or `&str`, from where they enter the program to where they are used. This covers struct fields, function parameters, and deserialized request bodies, queries and responses. Use `SecretString` in general, `DbSecret` for database columns (mapped in `models/sqlx.toml`), and `OutboundSecret` only for a secret that a response must contain. Call `expose_secret()` only where the plain value is needed, and don't store its result.
+
+        Secret types don't protect a secret in a URL, because request logs contain the path. Accept secrets in the request body or a header. If a protocol requires one in the URL, mask it in the logs.
+
         No sql queries in code that is not within the models crate. If one needs to fetch data from the database, instead add a new function to the models crate and call that one.
 
         If handler uses `web::Json<T>`, utoipa request_body content type must be `application/json`.

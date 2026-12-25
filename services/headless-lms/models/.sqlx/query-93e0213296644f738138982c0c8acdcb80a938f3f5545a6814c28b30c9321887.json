@@ -1,0 +1,112 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT courses.id AS course_id,\n  courses.course_language_group_id,\n  courses.language_code,\n  courses.is_draft,\n  courses.slug AS course_slug,\n  organizations.slug AS organization_slug,\n  pages.url_path AS \"page_path?\",\n  exercises.id AS \"exercise_id?\"\nFROM exercises\n  JOIN pages ON pages.id = exercises.page_id\n  JOIN exercise_language_groups groups ON groups.id = exercises.exercise_language_group_id\n  JOIN courses ON courses.id = exercises.course_id\n  AND courses.course_language_group_id = groups.course_language_group_id\n  JOIN organizations ON organizations.id = courses.organization_id\nWHERE exercises.exercise_language_group_id = $1\n  AND exercises.deleted_at IS NULL\n  AND pages.deleted_at IS NULL\n  AND groups.deleted_at IS NULL\n  AND courses.deleted_at IS NULL\n  AND organizations.deleted_at IS NULL\nORDER BY courses.created_at,\n  courses.id,\n  exercises.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_language_group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "course_language_group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "language_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "language_code"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_draft",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "is_draft"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "course_slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "organization_slug",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "slug"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "page_path?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "pages",
+            "name": "url_path"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "exercise_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "93e0213296644f738138982c0c8acdcb80a938f3f5545a6814c28b30c9321887"
+}

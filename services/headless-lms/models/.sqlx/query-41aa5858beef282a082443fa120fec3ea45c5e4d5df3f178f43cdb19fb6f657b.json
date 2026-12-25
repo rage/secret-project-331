@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM lti_course_publications publications\n      JOIN lti_platform_registrations registrations ON registrations.id = publications.lti_platform_registration_id\n    WHERE publications.course_language_group_id = $1\n      AND publications.deleted_at IS NULL\n      AND registrations.deleted_at IS NULL\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "41aa5858beef282a082443fa120fec3ea45c5e4d5df3f178f43cdb19fb6f657b"
+}

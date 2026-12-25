@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM exercise_task_submissions ets\n      JOIN exercise_slide_submissions ess ON ess.id = ets.exercise_slide_submission_id\n      JOIN exercises e ON e.id = ess.exercise_id\n    WHERE ets.id = ANY($1)\n      AND e.uses_lti_tool\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7bab74201d30ca6e75b3e3d6f3d2e5b6621f4f17598ef154ae71da04f1941e7c"
+}

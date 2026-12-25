@@ -1,0 +1,174 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH links AS (\n  SELECT rl.*,\n    content.kind,\n    content.id AS content_id\n  FROM UNNEST($3::text [], $4::text [], $5::uuid []) AS content(target, kind, id)\n    JOIN lti_platform_resource_links rl ON rl.target = content.target\n  WHERE rl.deleted_at IS NULL\n),\nlearners AS (\n  -- Without those who only opened something else through the link before it was pointed here.\n  SELECT lu.lti_platform_resource_link_id AS link_id,\n    s.*,\n    EXISTS (\n      SELECT 1\n      FROM lti_score_changes sc\n      WHERE sc.lti_platform_resource_link_id = rl.id\n        AND (\n          sc.user_id IS NULL\n          OR sc.user_id = lu.user_id\n        )\n    ) AS has_change\n  FROM links rl\n    JOIN lti_platform_link_users lu ON lu.lti_platform_resource_link_id = rl.id\n    AND lu.target = rl.target\n    AND lu.deleted_at IS NULL\n    LEFT JOIN lti_scores s ON s.lti_platform_resource_link_id = rl.id\n    AND s.user_id = lu.user_id\n),\ntotals AS (\n  SELECT link_id,\n    COUNT(*) FILTER (\n      WHERE status IN ('waiting', 'failing')\n        OR has_change\n    ) AS waiting,\n    COUNT(*) FILTER (\n      WHERE status = 'given_up'\n        AND NOT has_change\n    ) AS failed,\n    (\n      ARRAY_AGG(\n        last_error\n        ORDER BY updated_at DESC\n      ) FILTER (\n        WHERE last_error IS NOT NULL\n      )\n    ) [1] AS last_error,\n    (\n      ARRAY_AGG(\n        last_http_status\n        ORDER BY updated_at DESC\n      ) FILTER (\n        WHERE last_error IS NOT NULL\n      )\n    ) [1] AS last_http_status\n  FROM learners\n  GROUP BY link_id\n)\nSELECT rl.id AS \"resource_link_id!\",\n  rl.kind AS \"kind!: LtiCourseContentKind\",\n  COALESCE(ch.name, p.title, e.title, asked.name) AS \"title!\",\n  ch.chapter_number AS \"chapter_number?\",\n  version.language_code AS \"language_code?\",\n  pr.name AS \"platform_name!\",\n  rl.context_title AS \"context_title?\",\n  LEFT(NULLIF(TRIM(rl.title), ''), $6) AS \"link_title?\",\n  CASE\n    WHEN rl.line_item_url IS NOT NULL THEN 'confirmed'\n    WHEN rl.named_line_item_url IS NOT NULL THEN 'named'\n    ELSE 'missing'\n  END AS \"line_item!: LtiLineItemStatus\",\n  rl.line_item_problem AS \"line_item_problem?\",\n  rl.scores_stopped_at AS \"scores_stopped_at?\",\n  COALESCE(totals.waiting, 0) AS \"waiting_learners!\",\n  COALESCE(totals.failed, 0) AS \"failed_learners!\",\n  totals.last_error AS \"last_error?\",\n  totals.last_http_status AS \"last_http_status?\"\nFROM links rl\n  JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n  JOIN lti_platform_registrations pr ON pr.id = pd.lti_platform_registration_id\n  JOIN lti_course_publications cp ON cp.lti_platform_registration_id = pr.id\n  AND cp.course_language_group_id = $2\n  JOIN courses asked ON asked.id = $1\n  LEFT JOIN chapters ch ON rl.kind = 'chapter'\n  AND ch.id = rl.content_id\n  LEFT JOIN pages p ON rl.kind = 'page'\n  AND p.id = rl.content_id\n  LEFT JOIN courses version ON version.id = COALESCE(ch.course_id, p.course_id)\n  AND version.id <> asked.id\n  LEFT JOIN LATERAL (\n    -- Called as in the version asked about if it has the exercise.\n    SELECT COALESCE(NULLIF(TRIM(e.name), ''), p.title) AS title\n    FROM exercises e\n      JOIN pages p ON p.id = e.page_id\n    WHERE rl.kind = 'exercise'\n      AND e.exercise_language_group_id = rl.content_id\n    ORDER BY e.deleted_at IS NULL DESC,\n      COALESCE(e.course_id = asked.id, FALSE) DESC,\n      e.created_at,\n      e.id\n    LIMIT 1\n  ) e ON TRUE\n  LEFT JOIN totals ON totals.link_id = rl.id\nWHERE pd.deleted_at IS NULL\n  AND pr.deleted_at IS NULL\n  AND cp.deleted_at IS NULL\n  AND cp.grade_sync\n  -- Without groups that have no exercise in any version, not even a deleted one to name them by.\n  AND (\n    rl.kind <> 'exercise'\n    OR e.title IS NOT NULL\n  )\nORDER BY pr.name,\n  array_position(ARRAY ['course', 'chapter', 'page', 'exercise'], rl.kind),\n  version.language_code NULLS FIRST,\n  ch.chapter_number,\n  \"title!\",\n  rl.context_title,\n  rl.title,\n  rl.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "resource_link_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!: LtiCourseContentKind",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "title!",
+        "type_info": "Varchar",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "chapter_number?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "chapters",
+            "name": "chapter_number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "language_code?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "language_code"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "platform_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "context_title?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "context_title"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "link_title?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "line_item!: LtiLineItemStatus",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "line_item_problem?",
+        "type_info": {
+          "Custom": {
+            "name": "lti_line_item_problem",
+            "kind": {
+              "Enum": [
+                "another_link",
+                "no_owner",
+                "no_scope",
+                "another_site",
+                "gone"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_item_problem"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "scores_stopped_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "scores_stopped_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "waiting_learners!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "failed_learners!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "last_error?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "last_http_status?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "UuidArray",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "42cbac4edb8e5648273e820365caa62f34eca3036bfe06a2ede4dd0090d80f1c"
+}

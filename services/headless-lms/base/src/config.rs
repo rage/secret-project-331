@@ -1,8 +1,9 @@
 use crate::jwt::DEVELOPMENT_JWT_PASSWORD;
 use crate::version::Version;
 use anyhow::Context;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
+use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::{env, str::FromStr};
 use url::Url;
@@ -11,6 +12,10 @@ use url::Url;
 /// `kubernetes/{dev,test}/headless-lms/env.yml` must decode to this.
 pub const DEVELOPMENT_OAUTH_TOKEN_HMAC_KEY: &str =
     "for local development only, oauth token hmac key";
+
+/// The LTI signing key development and test builds use; `LTI_RSA_PRIVATE_PEM` in
+/// `kubernetes/{dev,test}/headless-lms/env.yml` must decode to this. Public on purpose.
+pub const DEVELOPMENT_LTI_RSA_PRIVATE_PEM: &str = include_str!("lti_development_private_key.pem");
 
 /// Minimum length in bytes of a secret used as an HMAC or signing key.
 pub const MIN_KEY_SECRET_BYTES: usize = 32;
@@ -28,16 +33,15 @@ pub fn key_secret_from_env(name: &str) -> anyhow::Result<SecretString> {
 
 /// Reads a boolean env var where missing values default to false.
 pub fn bool_env_false_by_default(key: &str) -> bool {
-    match env::var(key) {
-        Ok(value) => {
-            let normalized = value.trim().to_ascii_lowercase();
-            !matches!(
-                normalized.as_str(),
-                "" | "false" | "0" | "no" | "off" | "disabled"
-            )
-        }
-        Err(_) => false,
-    }
+    env::var(key).is_ok_and(|value| is_switched_on(&value))
+}
+
+/// Whether a boolean env var's value means true.
+fn is_switched_on(value: &str) -> bool {
+    !matches!(
+        value.trim().to_ascii_lowercase().as_str(),
+        "" | "false" | "0" | "no" | "off" | "disabled"
+    )
 }
 
 /// Reads an env var, treating a blank value the same as an unset one.
@@ -87,6 +91,7 @@ pub struct ApplicationConfiguration {
     pub azure_configuration: Option<AzureConfiguration>,
     pub suotar_configuration: SuotarConfiguration,
     pub moocfi_configuration: MoocfiConfiguration,
+    pub lti_configuration: LtiConfiguration,
     pub tmc_account_creation_origin: Option<String>,
     pub tmc_admin_access_token: SecretString,
     pub oauth_server_configuration: OAuthServerConfiguration,
@@ -163,6 +168,8 @@ impl ApplicationConfiguration {
             MoocfiConfiguration::try_from_env()?
         };
 
+        let lti_configuration = LtiConfiguration::try_from_env(test_mode)?;
+
         let tmc_account_creation_origin = Some(
             env::var("TMC_ACCOUNT_CREATION_ORIGIN")
                 .context("TMC_ACCOUNT_CREATION_ORIGIN must be defined")?,
@@ -201,6 +208,7 @@ impl ApplicationConfiguration {
             azure_configuration,
             suotar_configuration,
             moocfi_configuration,
+            lti_configuration,
             tmc_account_creation_origin,
             tmc_admin_access_token,
             oauth_server_configuration,
@@ -225,6 +233,7 @@ impl ApplicationConfiguration {
             .expect("Failed to build the mock Suotar configuration");
         let moocfi_configuration = MoocfiConfiguration::mock_conf("http://project-331.local")
             .expect("Failed to build the mock mooc.fi configuration");
+        let lti_configuration = LtiConfiguration::mock_conf();
         let tmc_account_creation_origin = None;
         let tmc_admin_access_token = SecretString::new("mock-access-token".to_string().into());
         let oauth_server_configuration = OAuthServerConfiguration {
@@ -251,6 +260,7 @@ impl ApplicationConfiguration {
             azure_configuration,
             suotar_configuration,
             moocfi_configuration,
+            lti_configuration,
             tmc_account_creation_origin,
             tmc_admin_access_token,
             oauth_server_configuration,
@@ -527,6 +537,110 @@ fn handoff_tmc_application_uids_from_env() -> Option<Vec<String>> {
             .map(str::to_string)
             .collect()
     })
+}
+
+/// LTI 1.3 in both roles.
+#[derive(Clone)]
+pub struct LtiConfiguration {
+    /// From `LTI_ENABLED`. Off leaves the public LTI endpoints unmounted.
+    pub enabled: bool,
+    /// Whether courses can open external tools, from `LTI_TOOLS_ENABLED`. Needs `LTI_ENABLED`.
+    pub tools_enabled: bool,
+    /// The RSA key (PEM) that signs every LTI message, from `LTI_RSA_PRIVATE_PEM`. Required once
+    /// LTI is enabled.
+    pub rsa_private_key: Option<SecretString>,
+    /// The public key (PEM) before the last rotation, from `LTI_RSA_PREVIOUS_PUBLIC_PEM`. Published
+    /// beside the current one until messages signed with it have expired.
+    pub rsa_previous_public_key: Option<String>,
+    /// Most requests the syncer sends to one platform in a minute, from
+    /// `LTI_SYNCER_REQUESTS_PER_MINUTE`.
+    pub syncer_requests_per_minute: NonZeroU32,
+    /// How long the syncer retries a score before giving up, from `LTI_SYNCER_GIVE_UP_AFTER_DAYS`.
+    pub syncer_give_up_after: Duration,
+    /// How long launch and service call logs are kept, from `LTI_RETENTION_DAYS`.
+    pub retention: Duration,
+    /// Allows plain HTTP and private addresses in URLs that registrations supply. From
+    /// `LTI_ALLOW_LOCAL_TARGETS`, and always off outside `TEST_MODE`.
+    pub allow_local_targets: bool,
+    /// What tools see as this platform's name, from `LTI_PLATFORM_NAME`.
+    pub platform_name: String,
+    /// What tools see as this platform's product, from `LTI_PLATFORM_PRODUCT_FAMILY_CODE`.
+    pub platform_product_family_code: String,
+    /// What tools see as this platform's id, from `LTI_PLATFORM_GUID`. `None` is the host of the
+    /// base URL.
+    pub platform_guid: Option<String>,
+}
+
+impl LtiConfiguration {
+    const DEFAULT_PLATFORM_NAME: &str = "MOOC.fi";
+    const DEFAULT_PLATFORM_PRODUCT_FAMILY_CODE: &str = "moocfi";
+    const DEFAULT_SYNCER_REQUESTS_PER_MINUTE: NonZeroU32 = NonZeroU32::new(60).unwrap();
+    const DEFAULT_GIVE_UP_AFTER_DAYS: NonZeroU32 = NonZeroU32::new(7).unwrap();
+    const DEFAULT_RETENTION_DAYS: NonZeroU32 = NonZeroU32::new(180).unwrap();
+
+    pub fn mock_conf() -> Self {
+        Self {
+            enabled: true,
+            tools_enabled: true,
+            rsa_private_key: Some(SecretString::from(DEVELOPMENT_LTI_RSA_PRIVATE_PEM)),
+            rsa_previous_public_key: None,
+            syncer_requests_per_minute: Self::DEFAULT_SYNCER_REQUESTS_PER_MINUTE,
+            syncer_give_up_after: days(Self::DEFAULT_GIVE_UP_AFTER_DAYS),
+            retention: days(Self::DEFAULT_RETENTION_DAYS),
+            allow_local_targets: true,
+            platform_name: Self::DEFAULT_PLATFORM_NAME.to_string(),
+            platform_product_family_code: Self::DEFAULT_PLATFORM_PRODUCT_FAMILY_CODE.to_string(),
+            platform_guid: None,
+        }
+    }
+
+    /// Errors only on a value that does not parse. A missing key is left to the signer, so programs
+    /// that never sign still start.
+    pub fn try_from_env(test_mode: bool) -> anyhow::Result<Self> {
+        Self::from_lookup(test_mode, non_empty_env)
+    }
+
+    /// Pure so it can be tested without touching process env.
+    fn from_lookup(
+        test_mode: bool,
+        lookup: impl Fn(&str) -> Option<String>,
+    ) -> anyhow::Result<Self> {
+        let is_on = |name| lookup(name).is_some_and(|value| is_switched_on(&value));
+        let positive = |name, default| match lookup(name) {
+            Some(value) => value
+                .parse::<NonZeroU32>()
+                .with_context(|| format!("{name} must be a positive integer")),
+            None => Ok(default),
+        };
+        Ok(Self {
+            enabled: is_on("LTI_ENABLED"),
+            tools_enabled: is_on("LTI_ENABLED") && is_on("LTI_TOOLS_ENABLED"),
+            rsa_private_key: lookup("LTI_RSA_PRIVATE_PEM").map(SecretString::from),
+            rsa_previous_public_key: lookup("LTI_RSA_PREVIOUS_PUBLIC_PEM"),
+            syncer_requests_per_minute: positive(
+                "LTI_SYNCER_REQUESTS_PER_MINUTE",
+                Self::DEFAULT_SYNCER_REQUESTS_PER_MINUTE,
+            )?,
+            syncer_give_up_after: days(positive(
+                "LTI_SYNCER_GIVE_UP_AFTER_DAYS",
+                Self::DEFAULT_GIVE_UP_AFTER_DAYS,
+            )?),
+            retention: days(positive(
+                "LTI_RETENTION_DAYS",
+                Self::DEFAULT_RETENTION_DAYS,
+            )?),
+            allow_local_targets: test_mode && is_on("LTI_ALLOW_LOCAL_TARGETS"),
+            platform_name: lookup("LTI_PLATFORM_NAME")
+                .unwrap_or_else(|| Self::DEFAULT_PLATFORM_NAME.to_string()),
+            platform_product_family_code: lookup("LTI_PLATFORM_PRODUCT_FAMILY_CODE")
+                .unwrap_or_else(|| Self::DEFAULT_PLATFORM_PRODUCT_FAMILY_CODE.to_string()),
+            platform_guid: lookup("LTI_PLATFORM_GUID"),
+        })
+    }
+}
+
+fn days(days: NonZeroU32) -> Duration {
+    Duration::days(i64::from(days.get()))
 }
 
 #[derive(Clone)]
@@ -829,6 +943,50 @@ mod tests {
             Some(Version(0, 41, 1))
         );
         assert!(parse_minimum_version(Some("0.41.1-beta")).is_err());
+    }
+
+    fn lti_conf(test_mode: bool, env: &[(&str, &str)]) -> anyhow::Result<LtiConfiguration> {
+        LtiConfiguration::from_lookup(test_mode, |name| {
+            env.iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value.to_string())
+        })
+    }
+
+    #[test]
+    fn lti_is_off_with_defaults_when_nothing_is_set() {
+        let conf = lti_conf(true, &[]).unwrap();
+        assert!(!conf.enabled);
+        assert!(!conf.allow_local_targets);
+        assert!(conf.rsa_private_key.is_none());
+        assert_eq!(conf.syncer_give_up_after, Duration::days(7));
+        assert_eq!(conf.platform_name, "MOOC.fi");
+        assert_eq!(conf.platform_product_family_code, "moocfi");
+        assert_eq!(conf.platform_guid, None);
+    }
+
+    #[test]
+    fn lti_tools_need_a_setting_of_their_own() {
+        let (lti, tools) = (("LTI_ENABLED", "true"), ("LTI_TOOLS_ENABLED", "true"));
+        assert!(!lti_conf(false, &[lti]).unwrap().tools_enabled);
+        assert!(!lti_conf(false, &[tools]).unwrap().tools_enabled);
+        assert!(lti_conf(false, &[lti, tools]).unwrap().tools_enabled);
+    }
+
+    #[test]
+    fn lti_local_targets_need_test_mode() {
+        let env = [("LTI_ALLOW_LOCAL_TARGETS", "true")];
+        assert!(lti_conf(true, &env).unwrap().allow_local_targets);
+        assert!(!lti_conf(false, &env).unwrap().allow_local_targets);
+    }
+
+    #[test]
+    fn lti_limits_must_be_positive_integers() {
+        for value in ["0", "-1", "soon"] {
+            assert!(lti_conf(false, &[("LTI_RETENTION_DAYS", value)]).is_err());
+        }
+        let conf = lti_conf(false, &[("LTI_RETENTION_DAYS", "30")]).unwrap();
+        assert_eq!(conf.retention, Duration::days(30));
     }
 
     #[test]

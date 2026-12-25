@@ -111,6 +111,29 @@ RETURNING *
         }
     };
 
+    // No exercise service can grade these, so the regrading would never complete.
+    let includes_lti_exercises = sqlx::query_scalar!(
+        r#"
+SELECT EXISTS (
+    SELECT 1
+    FROM exercise_task_submissions ets
+      JOIN exercise_slide_submissions ess ON ess.id = ets.exercise_slide_submission_id
+      JOIN exercises e ON e.id = ess.exercise_id
+    WHERE ets.id = ANY($1)
+      AND e.uses_lti_tool
+  ) AS "exists!"
+        "#,
+        &exercise_task_submission_ids
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if includes_lti_exercises {
+        return Err(model_err!(
+            InvalidRequest,
+            "Exercises of external tools cannot be regraded.".to_string()
+        ));
+    }
+
     info!(
         "Adding {:?} exercise task submissions to the regrading.",
         exercise_task_submission_ids.len()
@@ -311,4 +334,47 @@ WHERE id = $2
     .execute(conn)
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::library::grading::{self, ExternalScore};
+    use crate::test_helper::*;
+
+    #[tokio::test]
+    async fn lti_exercises_cannot_be_regraded() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise, slide: _s, task: _t);
+        let conn: &mut PgConnection = tx.as_mut();
+        use_lti_tool_in_exercise(conn, exercise).await;
+        let row = crate::exercises::get_by_id(conn, exercise).await.unwrap();
+        let score = ExternalScore {
+            fraction: Some(1.0),
+            comment: None,
+            raw: serde_json::Value::Null,
+        };
+        grading::apply_external_score(conn, &row, user, &score)
+            .await
+            .unwrap();
+        let submissions = exercise_task_submissions::get_ids_by_exercise_id(conn, exercise)
+            .await
+            .unwrap();
+        assert_eq!(submissions.len(), 1);
+
+        for (ids, id_type) in [
+            (vec![exercise], NewRegradingIdType::ExerciseId),
+            (submissions, NewRegradingIdType::ExerciseTaskSubmissionId),
+        ] {
+            let regrading = NewRegrading {
+                user_points_update_strategy:
+                    UserPointsUpdateStrategy::CanAddPointsAndCanRemovePoints,
+                ids,
+                id_type,
+            };
+            let error = insert_and_create_regradings(conn, regrading, user)
+                .await
+                .unwrap_err();
+            assert!(matches!(error.error_type(), ModelErrorType::InvalidRequest));
+        }
+    }
 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_scores s USING users u\nWHERE u.id = s.user_id\n  AND u.deleted_at IS NOT NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "969bd83a1836a6d9527bb8fc110e7b3220f9d09cce44019acba0d27776569bd4"
+}

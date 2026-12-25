@@ -1,3 +1,4 @@
+use crate::lti::lti_score_changes;
 use crate::prelude::*;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone)]
@@ -42,19 +43,21 @@ WHERE cmc.user_id = $1
     )
     .execute(&mut *tx)
     .await?;
-    sqlx::query!(
+    let failed = sqlx::query_scalar!(
         "
 UPDATE course_module_completions
 SET passed = false, grade = 0
 WHERE user_id = $1
   AND course_id = $2
   AND deleted_at IS NULL
+RETURNING id
         ",
         user_id,
         course_id
     )
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
+    lti_score_changes::completions_changed(&mut tx, &failed).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -68,7 +71,7 @@ pub async fn restore_and_clear_for_user_course(
     user_id: Uuid,
 ) -> ModelResult<()> {
     let mut tx = conn.begin().await?;
-    sqlx::query!(
+    let restored = sqlx::query_scalar!(
         "
 UPDATE course_module_completions cmc
 SET passed = s.passed, grade = s.grade
@@ -78,12 +81,14 @@ WHERE s.course_module_completion_id = cmc.id
   AND cmc.user_id = $1
   AND cmc.course_id = $2
   AND cmc.deleted_at IS NULL
+RETURNING cmc.id
         ",
         user_id,
         course_id
     )
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
+    lti_score_changes::completions_changed(&mut tx, &restored).await?;
     sqlx::query!(
         "
 UPDATE cheating_confirmation_grade_snapshots s

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_access_tokens\nWHERE expires_at <= now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "46e6b51215426c6f904d7041216dfa59b0b25536d596e959368ff1239ca0d761"
+}

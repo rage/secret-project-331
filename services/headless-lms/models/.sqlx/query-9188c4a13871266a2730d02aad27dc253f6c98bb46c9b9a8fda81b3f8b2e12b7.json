@@ -1,0 +1,193 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT c.id AS \"id!\",\n  c.started_at AS \"started_at!\",\n  c.lti_platform_registration_id AS \"lti_platform_registration_id!\",\n  p.name AS \"registration_name!\",\n  c.lti_score_id AS \"lti_score_id?\",\n  d.user_id AS \"user_id?\",\n  c.service AS \"service!\",\n  c.http_method AS \"http_method!\",\n  c.url AS \"url!\",\n  c.http_status AS \"http_status?\",\n  c.duration_ms AS \"duration_ms!\",\n  c.succeeded AS \"succeeded!\",\n  c.error_message AS \"error_message?\",\n  COUNT(*) OVER () AS \"total_count!\"\nFROM lti_service_calls c\n  JOIN lti_platform_registrations p ON p.id = c.lti_platform_registration_id\n  LEFT JOIN lti_scores d ON d.id = c.lti_score_id\nWHERE c.deleted_at IS NULL\n  AND ($1::uuid IS NULL OR c.lti_platform_registration_id = $1)\n  AND NOT (c.succeeded AND $2)\nORDER BY c.started_at DESC,\n  c.id\nLIMIT $3 OFFSET $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "started_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "lti_platform_registration_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "lti_platform_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "registration_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "lti_score_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "lti_score_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "user_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "service!",
+        "type_info": {
+          "Custom": {
+            "name": "lti_platform_service",
+            "kind": {
+              "Enum": [
+                "token",
+                "line_items",
+                "scores"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "service"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "http_method!",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "http_method"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "url!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "http_status?",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "http_status"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "duration_ms!",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "duration_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "succeeded!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "succeeded"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "error_message?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "error_message"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "total_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "9188c4a13871266a2730d02aad27dc253f6c98bb46c9b9a8fda81b3f8b2e12b7"
+}

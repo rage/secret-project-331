@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH deleted_slide_states AS (\n  UPDATE user_exercise_slide_states\n  SET deleted_at = now()\n  WHERE user_exercise_state_id = $1\n    AND exercise_slide_id IS DISTINCT FROM $2\n    AND deleted_at IS NULL\n  RETURNING id\n)\nUPDATE user_exercise_task_states\nSET deleted_at = now()\nWHERE user_exercise_slide_state_id IN (\n    SELECT id\n    FROM deleted_slide_states\n  )\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f399596e7acee02ffd10dc505501bf82aa4100b53f25230718206f23418b05b"
+}

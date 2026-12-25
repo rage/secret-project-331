@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT sub\nFROM lti_tool_user_ids\nWHERE lti_tool_registration_id = $1\n  AND user_id = $2\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sub",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_user_ids",
+            "name": "sub"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7fb618f9d8ad1961101402a098e46e5f2388b3d2b34ac0c0c356636996ee04d0"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_delivery_pauses\nWHERE lti_platform_registration_id = $1\n  AND (\n    lti_platform_resource_link_id IS NULL\n    OR lti_platform_resource_link_id = $2\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "905932d23fcdc6b8c4c815181ae9ee36581db83d41224d31f54e1de76514f21b"
+}

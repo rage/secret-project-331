@@ -1,0 +1,183 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT *\nFROM lti_tool_resource_links\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_tool_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "lti_tool_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "course_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "placement",
+        "type_info": {
+          "Custom": {
+            "name": "lti_tool_placement",
+            "kind": {
+              "Enum": [
+                "block",
+                "exercise",
+                "course_link"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "placement"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "target_link_uri",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "target_link_uri"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "custom_parameters",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "custom_parameters"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "opens_in_new_window",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "opens_in_new_window"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "62a3db534bef1d2fe0cfca78d1ba49f02b481246b128a919f3c89c2c6e95e4e1"
+}

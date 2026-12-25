@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT placeholders\nFROM email_deliveries\nWHERE user_id = $1\n  AND deleted_at IS NULL\nORDER BY created_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "placeholders",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "email_deliveries",
+            "name": "placeholders"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "fa9b81537d219f599efb04967c30e3b8d4fc75aab17d396822967327d46dc842"
+}

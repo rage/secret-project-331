@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_launches\nSET user_id = $2\nWHERE id = $1\n  AND (\n    user_id IS NULL\n    OR user_id = $2\n  )\n  AND deleted_at IS NULL\nRETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "764377bda32b3a92750c9a35825cd7e849b0f3fccab76845aacdaaace26648da"
+}

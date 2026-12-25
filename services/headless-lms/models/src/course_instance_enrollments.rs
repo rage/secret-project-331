@@ -164,6 +164,23 @@ pub async fn insert_enrollment_and_set_as_current(
     Ok(enrollment)
 }
 
+/// Enrolls the user, unless they already have settings for any language version of the course: then it
+/// changes nothing and returns `None`.
+pub async fn insert_enrollment_if_no_course_settings(
+    conn: &mut PgConnection,
+    new_enrollment: NewCourseInstanceEnrollment,
+) -> ModelResult<Option<CourseInstanceEnrollment>> {
+    let mut tx = conn.begin().await?;
+    // First, because the settings refer to it.
+    let enrollment = insert_enrollment_if_it_doesnt_exist(&mut tx, new_enrollment).await?;
+    if !crate::user_course_settings::insert_for_enrollment_if_none(&mut tx, &enrollment).await? {
+        tx.rollback().await?;
+        return Ok(None);
+    }
+    tx.commit().await?;
+    Ok(Some(enrollment))
+}
+
 /// Removes the user's enrollments on the course.
 ///
 /// Nothing in production removes an enrollment; this exists for tests, and is not `#[cfg(test)]`

@@ -1,0 +1,161 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT s.id,\n  s.lti_platform_resource_link_id AS resource_link_id,\n  s.user_id,\n  ud.first_name,\n  ud.last_name,\n  ud.email AS \"email?\",\n  s.status,\n  s.sent_at,\n  s.last_error,\n  s.last_http_status,\n  lu.is_learner\nFROM lti_scores s\n  JOIN lti_platform_resource_links rl ON rl.id = s.lti_platform_resource_link_id\n  JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n  JOIN lti_platform_registrations pr ON pr.id = pd.lti_platform_registration_id\n  JOIN lti_platform_link_users lu ON lu.lti_platform_resource_link_id = rl.id\n  AND lu.user_id = s.user_id\n  AND lu.target = rl.target\n  LEFT JOIN user_details ud ON ud.user_id = s.user_id\nWHERE rl.target = $1\n  AND rl.deleted_at IS NULL\n  AND pd.deleted_at IS NULL\n  AND pr.deleted_at IS NULL\n  AND lu.deleted_at IS NULL\nORDER BY ud.last_name,\n  ud.first_name,\n  s.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "resource_link_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "lti_platform_resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "first_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "email?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "status",
+        "type_info": {
+          "Custom": {
+            "name": "lti_score_status",
+            "kind": {
+              "Enum": [
+                "waiting",
+                "sent",
+                "nothing",
+                "failing",
+                "given_up"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "sent_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "sent_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "last_error"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "last_http_status",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "last_http_status"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "is_learner",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "is_learner"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "2fdb5a7eff185df6f2f7ac4f0d682b8e9515451681e326e3558528fecb24d501"
+}

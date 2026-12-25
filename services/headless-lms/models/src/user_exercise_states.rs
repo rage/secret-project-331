@@ -1104,6 +1104,25 @@ WHERE ues.deleted_at IS NULL
     Ok(res)
 }
 
+/// Held until the end of the transaction by whoever creates the user's state of the exercise, so
+/// that two first writes share one state. Check for a state again after taking it.
+///
+/// Lock order: this comes before the state itself, so do not take it while holding a live state.
+pub async fn lock_creation(
+    tx: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+) -> ModelResult<()> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('user_exercise_state:' || $1::uuid::text || ':' || $2::uuid::text, 0))",
+        exercise_id,
+        user_id
+    )
+    .execute(tx)
+    .await?;
+    Ok(())
+}
+
 pub async fn get_or_create_user_exercise_state(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -1111,23 +1130,17 @@ pub async fn get_or_create_user_exercise_state(
     course_id: Option<Uuid>,
     exam_id: Option<Uuid>,
 ) -> ModelResult<UserExerciseState> {
-    let existing = sqlx::query_as!(
-        UserExerciseState,
-        r#"
-SELECT *FROM user_exercise_states
-WHERE user_id = $1
-  AND exercise_id = $2
-  AND (course_id = $3 OR exam_id = $4)
-  AND deleted_at IS NULL
-"#,
-        user_id,
-        exercise_id,
-        course_id,
-        exam_id
-    )
-    .fetch_optional(&mut *conn)
-    .await?;
+    let course_or_exam_id = CourseOrExamId::from_course_and_exam_ids(course_id, exam_id)?;
+    if let Some(existing) =
+        get_user_exercise_state_if_exists(conn, user_id, exercise_id, course_or_exam_id).await?
+    {
+        return Ok(existing);
+    }
 
+    let mut tx = conn.begin().await?;
+    lock_creation(&mut tx, user_id, exercise_id).await?;
+    let existing =
+        get_user_exercise_state_if_exists(&mut tx, user_id, exercise_id, course_or_exam_id).await?;
     let res = if let Some(existing) = existing {
         existing
     } else {
@@ -1142,13 +1155,63 @@ WHERE user_id = $1
             course_id,
             exam_id
         )
-        .fetch_one(&mut *conn)
+        .fetch_one(&mut *tx)
         .await?
     };
+    tx.commit().await?;
     Ok(res)
 }
 
 pub async fn get_or_create_user_exercise_state_for_users(
+    conn: &mut PgConnection,
+    user_ids: &[Uuid],
+    exercise_id: Uuid,
+    course_id: Option<Uuid>,
+    exam_id: Option<Uuid>,
+) -> ModelResult<HashMap<Uuid, UserExerciseState>> {
+    let mut res = get_for_users(conn, user_ids, exercise_id, course_id, exam_id).await?;
+    // Sorted, so that two calls take the locks in the same order.
+    let missing_user_ids: Vec<Uuid> = user_ids
+        .iter()
+        .filter(|user_id| !res.contains_key(user_id))
+        .copied()
+        .sorted()
+        .dedup()
+        .collect();
+    if missing_user_ids.is_empty() {
+        return Ok(res);
+    }
+
+    let mut tx = conn.begin().await?;
+    for user_id in &missing_user_ids {
+        lock_creation(&mut tx, *user_id, exercise_id).await?;
+    }
+    res.extend(get_for_users(&mut tx, &missing_user_ids, exercise_id, course_id, exam_id).await?);
+    let missing_user_ids: Vec<Uuid> = missing_user_ids
+        .into_iter()
+        .filter(|user_id| !res.contains_key(user_id))
+        .collect();
+    let created = sqlx::query_as!(
+        UserExerciseState,
+        r#"
+    INSERT INTO user_exercise_states (user_id, exercise_id, course_id, exam_id)
+    SELECT UNNEST($1::uuid []), $2, $3, $4
+    RETURNING *      "#,
+        &missing_user_ids,
+        exercise_id,
+        course_id,
+        exam_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    res.extend(created.into_iter().map(|item| (item.user_id, item)));
+    Ok(res)
+}
+
+/// The users' live states of the exercise by user id.
+async fn get_for_users(
     conn: &mut PgConnection,
     user_ids: &[Uuid],
     exercise_id: Uuid,
@@ -1171,38 +1234,12 @@ WHERE user_id IN (
         course_id,
         exam_id
     )
-    .fetch_all(&mut *conn)
+    .fetch_all(conn)
     .await?;
-
-    let mut res = HashMap::with_capacity(user_ids.len());
-    for item in existing.into_iter() {
-        res.insert(item.user_id, item);
-    }
-
-    let missing_user_ids = user_ids
-        .iter()
-        .filter(|user_id| !res.contains_key(user_id))
-        .copied()
-        .collect::<Vec<_>>();
-
-    let created = sqlx::query_as!(
-        UserExerciseState,
-        r#"
-    INSERT INTO user_exercise_states (user_id, exercise_id, course_id, exam_id)
-    SELECT UNNEST($1::uuid []), $2, $3, $4
-    RETURNING *      "#,
-        &missing_user_ids,
-        exercise_id,
-        course_id,
-        exam_id
-    )
-    .fetch_all(&mut *conn)
-    .await?;
-
-    for item in created.into_iter() {
-        res.insert(item.user_id, item);
-    }
-    Ok(res)
+    Ok(existing
+        .into_iter()
+        .map(|item| (item.user_id, item))
+        .collect())
 }
 
 pub async fn get_by_user_ids_and_exercise_id(
@@ -1391,6 +1428,47 @@ WHERE user_id = $1
     Ok(res)
 }
 
+/// Locks the user's live states of the exercise until the end of the transaction, so that whatever
+/// scores the exercise runs one at a time.
+///
+/// Lock order: this comes before the exercise's submissions, gradings, slide and task states and
+/// peer review queue entries. Several users' states are locked in the order of the user ids.
+pub async fn lock_by_user_and_exercise(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+) -> ModelResult<()> {
+    lock_by_users_and_exercises(conn, &[(user_id, exercise_id)]).await
+}
+
+/// [`lock_by_user_and_exercise`] for many pairs of a user and an exercise.
+pub async fn lock_by_users_and_exercises(
+    conn: &mut PgConnection,
+    users_and_exercises: &[(Uuid, Uuid)],
+) -> ModelResult<()> {
+    let (user_ids, exercise_ids): (Vec<Uuid>, Vec<Uuid>) =
+        users_and_exercises.iter().copied().unzip();
+    sqlx::query!(
+        "
+SELECT id
+FROM user_exercise_states
+WHERE (user_id, exercise_id) IN (
+    SELECT *
+    FROM UNNEST($1::uuid [], $2::uuid [])
+  )
+  AND deleted_at IS NULL
+ORDER BY user_id,
+  id
+FOR UPDATE
+        ",
+        &user_ids,
+        &exercise_ids
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(())
+}
+
 /// Returns true when user has chapter exercises pending teacher review.
 pub async fn has_pending_manual_reviews_in_chapter(
     conn: &mut PgConnection,
@@ -1546,25 +1624,9 @@ pub async fn upsert_selected_exercise_slide_id(
     exam_id: Option<Uuid>,
     selected_exercise_slide_id: Option<Uuid>,
 ) -> ModelResult<()> {
-    let existing = sqlx::query!(
+    get_or_create_user_exercise_state(conn, user_id, exercise_id, course_id, exam_id).await?;
+    sqlx::query!(
         "
-SELECT
-FROM user_exercise_states
-WHERE user_id = $1
-  AND exercise_id = $2
-  AND (course_id = $3 OR exam_id = $4)
-  AND deleted_at IS NULL
-",
-        user_id,
-        exercise_id,
-        course_id,
-        exam_id
-    )
-    .fetch_optional(&mut *conn)
-    .await?;
-    if existing.is_some() {
-        sqlx::query!(
-            "
 UPDATE user_exercise_states
 SET selected_exercise_slide_id = $4
 WHERE user_id = $1
@@ -1572,35 +1634,14 @@ WHERE user_id = $1
   AND (course_id = $3 OR exam_id = $5)
   AND deleted_at IS NULL
     ",
-            user_id,
-            exercise_id,
-            course_id,
-            selected_exercise_slide_id,
-            exam_id
-        )
-        .execute(&mut *conn)
-        .await?;
-    } else {
-        sqlx::query!(
-            "
-    INSERT INTO user_exercise_states (
         user_id,
         exercise_id,
         course_id,
         selected_exercise_slide_id,
         exam_id
-      )
-    VALUES ($1, $2, $3, $4, $5)
-    ",
-            user_id,
-            exercise_id,
-            course_id,
-            selected_exercise_slide_id,
-            exam_id
-        )
-        .execute(&mut *conn)
-        .await?;
-    }
+    )
+    .execute(conn)
+    .await?;
     Ok(())
 }
 
@@ -2068,6 +2109,61 @@ WHERE ues.user_id = $1
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// Adds a completed and fully graded state that was made at `created_at` and not changed since.
+///
+/// Only for test setup: it has no submission or grading, and an update would set `updated_at`.
+pub async fn insert_graded_for_testing(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+    course_id: Uuid,
+    score_given: f32,
+    created_at: DateTime<Utc>,
+) -> ModelResult<Uuid> {
+    let id = sqlx::query_scalar!(
+        "
+INSERT INTO user_exercise_states (
+    user_id,
+    exercise_id,
+    course_id,
+    grading_progress,
+    activity_progress,
+    score_given,
+    created_at,
+    updated_at
+  )
+VALUES ($1, $2, $3, 'fully-graded', 'completed', $4, $5, $5)
+RETURNING id
+        ",
+        user_id,
+        exercise_id,
+        course_id,
+        score_given,
+        created_at
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(id)
+}
+
+/// Soft-deletes the state alone.
+///
+/// Only for test setup: a reset also deletes submissions and notes that the score has changed.
+pub async fn delete_for_testing(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> {
+    sqlx::query!(
+        "
+UPDATE user_exercise_states
+SET deleted_at = now()
+WHERE id = $1
+  AND deleted_at IS NULL
+        ",
+        id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

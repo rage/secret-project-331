@@ -5,6 +5,7 @@ use crate::{
     chapters,
     chapters::DatabaseChapter,
     exercises,
+    lti::lti_score_changes::{self, ScoreChangeKind},
     prelude::*,
     user_details::UserDetail,
     users::{self, User},
@@ -569,6 +570,8 @@ pub async fn reset_progress_on_course_instance_for_user(
     course_id: Uuid,
 ) -> ModelResult<()> {
     let mut tx = conn.begin().await?;
+    crate::exercises::lock_user_exercise_states_for_reset(&mut tx, user_id, Some(course_id), None)
+        .await?;
     crate::exercise_answer_snapshots::delete_for_reset(&mut tx, user_id, course_id, None).await?;
     sqlx::query!(
         "
@@ -665,18 +668,19 @@ WHERE exercise_task_submission_id IN (
     .execute(&mut *tx)
     .await?;
 
-    sqlx::query!(
+    let reset_exercise_ids = sqlx::query_scalar!(
         "
 UPDATE user_exercise_states
 SET deleted_at = now()
 WHERE user_id = $1
   AND course_id = $2
   AND deleted_at IS NULL
+RETURNING exercise_id
 ",
         user_id,
         course_id
     )
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
     sqlx::query!(
         "
@@ -733,18 +737,19 @@ WHERE user_exercise_state_id IN (
     )
     .execute(&mut *tx)
     .await?;
-    sqlx::query!(
+    let reset_completion_ids = sqlx::query_scalar!(
         "
 UPDATE course_module_completions
 SET deleted_at = now()
 WHERE user_id = $1
 AND course_id = $2
 AND deleted_at IS NULL
+RETURNING id
 ",
         user_id,
         course_id
     )
-    .execute(&mut *tx)
+    .fetch_all(&mut *tx)
     .await?;
     sqlx::query!(
         "
@@ -782,6 +787,14 @@ WHERE user_id = $1
     .execute(&mut *tx)
     .await?;
 
+    lti_score_changes::exercises_changed(
+        &mut tx,
+        user_id,
+        &reset_exercise_ids,
+        ScoreChangeKind::Reset,
+    )
+    .await?;
+    lti_score_changes::completions_changed(&mut tx, &reset_completion_ids).await?;
     tx.commit().await?;
     Ok(())
 }

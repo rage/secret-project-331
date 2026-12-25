@@ -1,0 +1,90 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT rl.id,\n  rl.title AS link_title,\n  e.score_maximum,\n  t.name AS tool_name,\n  CASE\n    WHEN e.deleted_at IS NULL THEN e.id\n  END AS \"exercise_id?\",\n  e.name AS exercise_name,\n  (\n    SELECT COUNT(*)\n    FROM lti_tool_score_log_entries l\n    WHERE l.lti_tool_resource_link_id = rl.id\n      AND l.deleted_at IS NULL\n  ) AS \"log_entry_count!\"\nFROM lti_tool_resource_links rl\n  JOIN lti_tool_registrations t ON t.id = rl.lti_tool_registration_id\n  JOIN exercises e ON e.id = rl.exercise_id\nWHERE rl.course_id = $1\n  AND rl.deleted_at IS NULL\nORDER BY rl.created_at,\n  rl.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "link_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "score_maximum",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "score_maximum"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tool_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "exercise_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "exercise_name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "log_entry_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null
+    ]
+  },
+  "hash": "92341225a58d0b32fcfd1f3fe7a6b4065e69b3c46e4aec288a67d1eb9da7a10a"
+}

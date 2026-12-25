@@ -66,6 +66,48 @@ RETURNING *;
     Ok(user_course_settings)
 }
 
+/// Creates the settings from the enrollment, unless the user already has some for any language version
+/// of the course. Returns whether it did. Safe against a simultaneous enrollment.
+pub async fn insert_for_enrollment_if_none(
+    conn: &mut PgConnection,
+    course_instance_enrollment: &CourseInstanceEnrollment,
+) -> ModelResult<bool> {
+    let course = crate::courses::get_course(conn, course_instance_enrollment.course_id).await?;
+    let inserted = sqlx::query!(
+        "
+INSERT INTO user_course_settings (
+    user_id,
+    course_language_group_id,
+    current_course_id,
+    current_course_instance_id
+  )
+VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, course_language_group_id) DO
+UPDATE
+SET current_course_id = EXCLUDED.current_course_id,
+  current_course_instance_id = EXCLUDED.current_course_instance_id,
+  deleted_at = NULL
+WHERE user_course_settings.deleted_at IS NOT NULL
+        ",
+        course_instance_enrollment.user_id,
+        course.course_language_group_id,
+        course_instance_enrollment.course_id,
+        course_instance_enrollment.course_instance_id
+    )
+    .execute(&mut *conn)
+    .await?
+    .rows_affected()
+        > 0;
+    if inserted && course.chapter_locking_enabled {
+        crate::user_chapter_locking_statuses::get_or_init_all_for_course(
+            conn,
+            course_instance_enrollment.user_id,
+            &course,
+        )
+        .await?;
+    }
+    Ok(inserted)
+}
+
 pub async fn get_user_course_settings(
     conn: &mut PgConnection,
     user_id: Uuid,
@@ -220,6 +262,30 @@ WHERE c.id = $1
     .fetch_all(conn)
     .await?;
     Ok(res)
+}
+
+/// Makes it look as if the user had never taken any language version of the course.
+///
+/// Only for test setup: nothing in production removes the settings, and the enrollments stay.
+pub async fn delete_for_testing(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_language_group_id: Uuid,
+) -> ModelResult<()> {
+    sqlx::query!(
+        "
+UPDATE user_course_settings
+SET deleted_at = now()
+WHERE user_id = $1
+  AND course_language_group_id = $2
+  AND deleted_at IS NULL
+        ",
+        user_id,
+        course_language_group_id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

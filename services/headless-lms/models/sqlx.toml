@@ -48,6 +48,15 @@
 'grant_type' = "crate::library::oauth::grant_type::GrantTypeName"
 'grading_progress' = "crate::exercises::GradingProgress"
 'history_change_reason' = "crate::page_history::HistoryChangeReason"
+'lti_line_item_problem' = "crate::lti::lti_platform_resource_links::LtiLineItemProblem"
+'lti_launch_outcome' = "crate::lti::lti_launches::LtiLaunchOutcome"
+'lti_platform_service' = "crate::lti::lti_service_calls::LtiPlatformService"
+'lti_registration_state' = "crate::lti::LtiRegistrationState"
+'lti_report_mode' = "crate::lti::lti_course_publications::LtiReportMode"
+'lti_role' = "crate::lti::LtiRole"
+'lti_score_change_kind' = "crate::lti::lti_score_changes::ScoreChangeKind"
+'lti_score_status' = "crate::lti::lti_scores::LtiScoreStatus"
+'lti_tool_placement' = "crate::lti::lti_tool_resource_links::LtiToolPlacement"
 'message_role' = "crate::chatbot_conversation_messages::MessageRole"
 'peer_review_processing_strategy' = "crate::peer_or_self_review_configs::PeerReviewProcessingStrategy"
 'peer_review_question_type' = "crate::peer_or_self_review_questions::PeerOrSelfReviewQuestionType"
@@ -132,3 +141,18 @@
 
 [macros.table-overrides.'oauth_dpop_proofs']
 'jti_hash' = "crate::library::oauth::Digest"
+
+[macros.table-overrides.'lti_access_tokens']
+'digest' = "crate::library::oauth::Digest"
+
+[macros.table-overrides.'lti_platform_resource_links']
+'target' = "crate::lti::target::LtiTarget"
+
+[macros.table-overrides.'lti_platform_link_users']
+'target' = "crate::lti::target::LtiTarget"
+
+[macros.table-overrides.'lti_user_links']
+'sub' = "crate::secret::DbSecret"
+
+[macros.table-overrides.'lti_tool_user_ids']
+'sub' = "crate::secret::DbSecret"

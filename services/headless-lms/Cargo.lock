@@ -3149,6 +3149,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "headless-lms-lti"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "backtrace",
+ "chrono",
+ "futures",
+ "headless-lms-authorization",
+ "headless-lms-base",
+ "headless-lms-models",
+ "headless-lms-utils",
+ "jsonwebtoken",
+ "mockito",
+ "rand 0.10.3",
+ "redis",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sqlx",
+ "tokio",
+ "tracing",
+ "tracing-error",
+ "url",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
 name = "headless-lms-mcp"
 version = "0.1.0"
 dependencies = [
@@ -3269,6 +3300,7 @@ dependencies = [
  "headless-lms-chatbot",
  "headless-lms-credit-registration",
  "headless-lms-email",
+ "headless-lms-lti",
  "headless-lms-mcp",
  "headless-lms-models",
  "headless-lms-utils",
@@ -3342,6 +3374,7 @@ dependencies = [
  "headless-lms-base",
  "indexmap 2.14.2",
  "ipnet",
+ "mockito",
  "once_cell",
  "percent-encoding",
  "pretty_assertions",
@@ -8210,8 +8243,15 @@ dependencies = [
  "serde_json",
  "url",
  "utoipa",
+ "utoipa-swagger-ui-vendored",
  "zip",
 ]
+
+[[package]]
+name = "utoipa-swagger-ui-vendored"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "552a64d6a0d251ae28bc021838800943cce60c9ec2e60ff331f54e79f696268f"
 
 [[package]]
 name = "uuid"

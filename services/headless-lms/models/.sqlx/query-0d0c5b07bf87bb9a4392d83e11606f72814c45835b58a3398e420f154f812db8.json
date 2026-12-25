@@ -1,0 +1,126 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_user_links (\n    lti_platform_registration_id,\n    sub,\n    user_id\n  )\nVALUES ($1, $2, $3)\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_platform_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "lti_platform_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sub",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "sub"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "last_used_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "last_used_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "unlinked_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "unlinked_by"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "0d0c5b07bf87bb9a4392d83e11606f72814c45835b58a3398e420f154f812db8"
+}

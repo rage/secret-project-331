@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT 'lti_launches' AS \"table_name!\",\n  COUNT(*) AS \"count!\"\nFROM lti_launches\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_platform_link_users',\n  COUNT(*)\nFROM lti_platform_link_users\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_score_changes',\n  COUNT(*)\nFROM lti_score_changes\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_scores',\n  COUNT(*)\nFROM lti_scores\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_tool_notices',\n  COUNT(*)\nFROM lti_tool_notices\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_tool_resource_link_users',\n  COUNT(*)\nFROM lti_tool_resource_link_users\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_tool_score_log_entries',\n  COUNT(*)\nFROM lti_tool_score_log_entries\nWHERE user_id = $1\nUNION ALL\nSELECT 'lti_tool_user_ids',\n  COUNT(*)\nFROM lti_tool_user_ids\nWHERE user_id = $1\nORDER BY 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table_name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "76d2655741bbb62fdccb13759f2c1353de4ba2c05d7038505363c19c7f7acfbc"
+}

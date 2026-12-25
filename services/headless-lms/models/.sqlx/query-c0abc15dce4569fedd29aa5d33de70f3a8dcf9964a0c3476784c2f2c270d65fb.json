@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH submitted AS MATERIALIZED (\n  SELECT exercise_id,\n    MAX(created_at) AS last_at\n  FROM exercise_slide_submissions\n  WHERE user_id = $1\n    AND deleted_at IS NULL\n  GROUP BY exercise_id\n)\nSELECT v.version_id AS \"version_id!\"\nFROM UNNEST($2::uuid [], $3::uuid []) AS v(version_id, exercise_id)\n  JOIN exercises e ON e.id = v.exercise_id\n  JOIN user_exercise_states ues ON ues.exercise_id = e.id\n  AND ues.user_id = $1\n  AND ues.deleted_at IS NULL\n  LEFT JOIN user_course_settings ucs ON ucs.current_course_id = e.course_id\n  AND ucs.user_id = $1\n  AND ucs.deleted_at IS NULL\n  LEFT JOIN submitted ON submitted.exercise_id = e.id\nWHERE ues.activity_progress <> 'initialized'\n  OR ues.score_given IS NOT NULL\nGROUP BY v.version_id\nORDER BY BOOL_OR(ucs.user_id IS NOT NULL) DESC,\n  MAX(submitted.last_at) DESC NULLS LAST,\n  MAX(ues.created_at) DESC,\n  v.version_id\nLIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "version_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c0abc15dce4569fedd29aa5d33de70f3a8dcf9964a0c3476784c2f2c270d65fb"
+}

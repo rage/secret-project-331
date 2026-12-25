@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH RECURSIVE history AS (\n  SELECT copied_from AS course_id,\n    1 AS distance\n  FROM courses\n  WHERE id = $1\n  UNION ALL\n  SELECT c.copied_from,\n    h.distance + 1\n  FROM history h\n    JOIN courses c ON c.id = h.course_id\n  WHERE h.distance < 100\n)\nSELECT course_id AS \"course_id!\"\nFROM history\nWHERE course_id IS NOT NULL\nORDER BY distance\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "637fa37c0dcd5a7943c1662ae96a2efefc86dfded164da4e1890844aad00e2ad"
+}

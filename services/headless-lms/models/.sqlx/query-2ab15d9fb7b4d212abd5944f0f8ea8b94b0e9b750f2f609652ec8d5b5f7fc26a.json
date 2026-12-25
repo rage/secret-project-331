@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_user_links\nWHERE deleted_at < now() - make_interval(days => $1)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2ab15d9fb7b4d212abd5944f0f8ea8b94b0e9b750f2f609652ec8d5b5f7fc26a"
+}

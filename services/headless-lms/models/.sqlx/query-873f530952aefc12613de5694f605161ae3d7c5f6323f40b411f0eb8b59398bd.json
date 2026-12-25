@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH taken AS (\n  DELETE FROM lti_score_changes sc USING lti_platform_resource_links rl,\n  lti_platform_deployments pd\n  WHERE rl.id = sc.lti_platform_resource_link_id\n    AND pd.id = rl.lti_platform_deployment_id\n    AND pd.lti_platform_registration_id = $1\n  RETURNING sc.*\n),\nwanted AS (\n  -- Those who only opened something else through the link before it was pointed here are left out, except\n  -- that a reset of everyone lets their old points be cleared once they open it.\n  SELECT rl.id AS link_id,\n    lu.user_id,\n    BOOL_OR(taken.kind <> 'changed') AS may_clear,\n    BOOL_OR(taken.kind = 'resend') AS is_resend\n  FROM taken\n    JOIN lti_platform_resource_links rl ON rl.id = taken.lti_platform_resource_link_id\n    AND rl.deleted_at IS NULL\n    JOIN lti_platform_link_users lu ON lu.lti_platform_resource_link_id = rl.id\n    AND (\n      lu.target = rl.target\n      OR (\n        taken.kind = 'reset'\n        AND taken.user_id IS NULL\n      )\n    )\n    AND lu.deleted_at IS NULL\n    AND (\n      taken.user_id IS NULL\n      OR lu.user_id = taken.user_id\n    )\n  GROUP BY rl.id,\n    lu.user_id\n),\nadded AS (\n  INSERT INTO lti_scores (lti_platform_resource_link_id, user_id, may_clear)\n  SELECT link_id,\n    user_id,\n    may_clear\n  FROM wanted\n  ON CONFLICT (lti_platform_resource_link_id, user_id) DO NOTHING\n),\nknown AS (\n  SELECT s.id,\n    wanted.may_clear,\n    wanted.is_resend,\n    s.status = 'failing'\n    AND NOT wanted.is_resend AS keeps_failing\n  FROM wanted\n    JOIN lti_scores s ON s.lti_platform_resource_link_id = wanted.link_id\n    AND s.user_id = wanted.user_id\n)\nUPDATE lti_scores s\nSET is_changed = TRUE,\n  may_clear = s.may_clear\n  OR known.may_clear,\n  sent_digest = CASE\n    WHEN NOT known.is_resend THEN s.sent_digest\n  END,\n  status = CASE\n    WHEN known.keeps_failing THEN s.status\n    ELSE 'waiting'\n  END,\n  due_at = CASE\n    WHEN known.keeps_failing THEN s.due_at\n    ELSE now()\n  END,\n  failure_count = CASE\n    WHEN known.keeps_failing THEN s.failure_count\n    ELSE 0\n  END,\n  failing_since = CASE\n    WHEN known.keeps_failing THEN s.failing_since\n  END,\n  last_error = CASE\n    WHEN known.keeps_failing THEN s.last_error\n  END,\n  last_http_status = CASE\n    WHEN known.keeps_failing THEN s.last_http_status\n  END\nFROM known\nWHERE s.id = known.id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "873f530952aefc12613de5694f605161ae3d7c5f6323f40b411f0eb8b59398bd"
+}

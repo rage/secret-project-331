@@ -7,6 +7,7 @@ use utoipa::ToSchema;
 use crate::{
     error::missing_model_error,
     library::credit_registration::takeover::{is_taken_over, takeover_wait_ends_at},
+    lti::lti_score_changes,
     prelude::*,
     study_registry_registrars::StudyRegistryRegistrar,
 };
@@ -90,6 +91,7 @@ pub async fn insert(
     new_course_module_completion: &NewCourseModuleCompletion,
     completion_granter: CourseModuleCompletionGranter,
 ) -> ModelResult<CourseModuleCompletion> {
+    let mut tx = conn.begin().await?;
     let res = sqlx::query_as!(
         CourseModuleCompletion,
         "
@@ -136,8 +138,10 @@ RETURNING *
         new_course_module_completion.passed,
         completion_granter.to_database_field(),
     )
-    .fetch_one(conn)
+    .fetch_one(&mut *tx)
     .await?;
+    lti_score_changes::completions_changed(&mut tx, &[res.id]).await?;
+    tx.commit().await?;
     Ok(res)
 }
 
@@ -678,17 +682,21 @@ pub async fn update_prerequisite_modules_completed(
     id: Uuid,
     prerequisite_modules_completed: bool,
 ) -> ModelResult<bool> {
-    let res = sqlx::query!(
+    let mut tx = conn.begin().await?;
+    let changed = sqlx::query_scalar!(
         "
 UPDATE course_module_completions SET prerequisite_modules_completed = $1
 WHERE id = $2 AND deleted_at IS NULL
+RETURNING id
     ",
         prerequisite_modules_completed,
         id
     )
-    .execute(conn)
+    .fetch_all(&mut *tx)
     .await?;
-    Ok(res.rows_affected() > 0)
+    lti_score_changes::completions_changed(&mut tx, &changed).await?;
+    tx.commit().await?;
+    Ok(!changed.is_empty())
 }
 
 pub async fn update_needs_to_be_reviewed(
@@ -696,37 +704,64 @@ pub async fn update_needs_to_be_reviewed(
     id: Uuid,
     needs_to_be_reviewed: bool,
 ) -> ModelResult<bool> {
-    let res = sqlx::query!(
+    let mut tx = conn.begin().await?;
+    let changed = sqlx::query_scalar!(
         "
 UPDATE course_module_completions SET needs_to_be_reviewed = $1
 WHERE id = $2 AND deleted_at IS NULL
+RETURNING id
         ",
         needs_to_be_reviewed,
         id
     )
-    .execute(conn)
+    .fetch_all(&mut *tx)
     .await?;
-    Ok(res.rows_affected() > 0)
+    lti_score_changes::completions_changed(&mut tx, &changed).await?;
+    tx.commit().await?;
+    Ok(!changed.is_empty())
 }
 
+/// Sets `needs_to_be_reviewed` on the user's completions in the course. Returns whether there are any.
 pub async fn update_needs_to_be_reviewed_by_course_and_user_ids(
     conn: &mut PgConnection,
     course_id: Uuid,
     user_id: Uuid,
     needs_to_be_reviewed: bool,
 ) -> ModelResult<bool> {
-    let res = sqlx::query!(
-        "
-UPDATE course_module_completions SET needs_to_be_reviewed = $1
-WHERE course_id = $2 AND user_id = $3 AND deleted_at IS NULL
-        ",
+    let mut tx = conn.begin().await?;
+    let completions = sqlx::query!(
+        r#"
+WITH found AS (
+  SELECT id,
+    needs_to_be_reviewed <> $1 AS is_changed
+  FROM course_module_completions
+  WHERE course_id = $2
+    AND user_id = $3
+    AND deleted_at IS NULL FOR NO KEY
+  UPDATE
+)
+UPDATE course_module_completions cmc
+SET needs_to_be_reviewed = $1
+FROM found
+WHERE cmc.id = found.id
+RETURNING cmc.id,
+  found.is_changed AS "is_changed!"
+        "#,
         needs_to_be_reviewed,
         course_id,
         user_id,
     )
-    .execute(conn)
+    .fetch_all(&mut *tx)
     .await?;
-    Ok(res.rows_affected() > 0)
+    // The others would send the platform the same score again.
+    let changed: Vec<Uuid> = completions
+        .iter()
+        .filter(|completion| completion.is_changed)
+        .map(|completion| completion.id)
+        .collect();
+    lti_score_changes::completions_changed(&mut tx, &changed).await?;
+    tx.commit().await?;
+    Ok(!completions.is_empty())
 }
 
 /// Checks whether the user has any completions for the given course module on the specified
@@ -936,18 +971,22 @@ WHERE course_module_id IN (
 }
 
 pub async fn delete(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> {
-    sqlx::query!(
+    let mut tx = conn.begin().await?;
+    let changed = sqlx::query_scalar!(
         "
 
 UPDATE course_module_completions
 SET deleted_at = now()
 WHERE id = $1
 AND deleted_at IS NULL
+RETURNING id
         ",
         id,
     )
-    .execute(conn)
+    .fetch_all(&mut *tx)
     .await?;
+    lti_score_changes::completions_changed(&mut tx, &changed).await?;
+    tx.commit().await?;
     Ok(())
 }
 

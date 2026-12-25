@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE lti_launches SET user_id = NULL, claims = NULL WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6d675fb078cc73fb3ebf0d5b3b8d2e2532dd3093ba19264d639a68edf9463d44"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH deleted_task_submissions AS (\n  UPDATE exercise_task_submissions\n  SET deleted_at = now()\n  WHERE exercise_slide_submission_id = ANY($1)\n    AND deleted_at IS NULL\n  RETURNING id\n)\nUPDATE exercise_task_gradings\nSET deleted_at = now()\nWHERE exercise_task_submission_id IN (\n    SELECT id\n    FROM deleted_task_submissions\n  )\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "648c8619f08aa02baa662f82157a856261a3e82d5f177f3b091b8d5d24cf33f0"
+}

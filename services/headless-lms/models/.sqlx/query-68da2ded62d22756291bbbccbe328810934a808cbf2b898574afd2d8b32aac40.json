@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT registrations.id AS registration_id,\n  registrations.name,\n  registrations.state,\n  publications.grade_sync AS \"grade_sync?\",\n  publications.report_mode AS \"report_mode?\",\n  (\n    SELECT COUNT(DISTINCT lu.user_id)\n    FROM lti_platform_resource_links rl\n      JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n      JOIN lti_platform_link_users lu ON lu.lti_platform_resource_link_id = rl.id\n      AND lu.target = rl.target\n    WHERE pd.lti_platform_registration_id = registrations.id\n      AND rl.target = $2\n      AND rl.deleted_at IS NULL\n      AND pd.deleted_at IS NULL\n      AND lu.deleted_at IS NULL\n  ) AS \"learner_count!\"\nFROM lti_platform_registrations registrations\n  LEFT JOIN lti_course_publications publications ON publications.course_language_group_id = $1\n  AND publications.lti_platform_registration_id = registrations.id\n  AND publications.deleted_at IS NULL\nWHERE registrations.deleted_at IS NULL\n  AND (\n    registrations.state = 'active'\n    OR publications.id IS NOT NULL\n  )\nORDER BY registrations.name,\n  registrations.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": {
+          "Custom": {
+            "name": "lti_registration_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "active",
+                "inactive"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "grade_sync?",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_course_publications",
+            "name": "grade_sync"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "report_mode?",
+        "type_info": {
+          "Custom": {
+            "name": "lti_report_mode",
+            "kind": {
+              "Enum": [
+                "points",
+                "completion",
+                "grade"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_course_publications",
+            "name": "report_mode"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "learner_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "68da2ded62d22756291bbbccbe328810934a808cbf2b898574afd2d8b32aac40"
+}

@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_tool_resource_link_users\nSET last_score_at = $3\nWHERE lti_tool_resource_link_id = $1\n  AND user_id = $2\n  AND deleted_at IS NULL\n  AND (\n    last_score_at IS NULL\n    OR last_score_at < $3\n  )\nRETURNING submitted_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "submitted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_link_users",
+            "name": "submitted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "1f7faf1029222c1728e38a50f46b86579d7240d721d7ef57f89c7fee18ae5079"
+}

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_tool_resource_links (\n    id,\n    lti_tool_registration_id,\n    course_id,\n    placement,\n    exercise_id,\n    title,\n    description,\n    target_link_uri,\n    custom_parameters,\n    opens_in_new_window\n  )\nSELECT uuid_generate_v5($1, rl.id::text),\n  rl.lti_tool_registration_id,\n  c.id,\n  rl.placement,\n  copied_exercise.id,\n  rl.title,\n  rl.description,\n  rl.target_link_uri,\n  rl.custom_parameters,\n  rl.opens_in_new_window\nFROM lti_tool_resource_links rl\n  JOIN courses c ON c.id = $1\n  LEFT JOIN exercises copied_exercise ON copied_exercise.id = uuid_generate_v5($1, rl.exercise_id::text)\nWHERE rl.course_id = $2\n  AND (rl.placement <> 'exercise' OR copied_exercise.id IS NOT NULL)\n  AND rl.deleted_at IS NULL\nRETURNING id;\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "77c75c9fea8f3d30e3d0669de564fb17fb5a399d091d45a942ba07df7e410b44"
+}

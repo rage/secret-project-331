@@ -39,7 +39,8 @@
                 "credit_registration_likely_ignoring_link_reminder",
                 "credit_registration_likely_ignoring_notice_after_earlier_emails",
                 "credit_registration_likely_ignoring_notice_first_contact",
-                "credit_registration_likely_ignoring_notice_reminder"
+                "credit_registration_likely_ignoring_notice_reminder",
+                "lti_failure_digest"
               ]
             }
           }

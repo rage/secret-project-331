@@ -2264,6 +2264,61 @@ WHERE deleted_at IS NULL
     Ok(res.into_iter().flatten().collect())
 }
 
+/// Changes the course's language and language group, origin, age, deletion, visibility, and settings for
+/// joining, flagged answers and chapter locking as `edit` does. Changes to other fields are ignored.
+///
+/// Only for test setup: it records no history, and pages and exercises keep their language groups.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut Course),
+) -> ModelResult<()> {
+    let mut row = sqlx::query_as!(
+        Course,
+        "
+SELECT *
+FROM courses
+WHERE id = $1
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut row);
+    sqlx::query!(
+        "
+UPDATE courses
+SET created_at = $2,
+  deleted_at = $3,
+  language_code = $4,
+  copied_from = $5,
+  course_language_group_id = $6,
+  is_draft = $7,
+  is_joinable_by_code_only = $8,
+  ask_marketing_consent = $9,
+  flagged_answers_threshold = $10,
+  flagged_answers_skip_manual_review_and_allow_retry = $11,
+  chapter_locking_enabled = $12
+WHERE id = $1
+        ",
+        id,
+        row.created_at,
+        row.deleted_at,
+        row.language_code,
+        row.copied_from,
+        row.course_language_group_id,
+        row.is_draft,
+        row.is_joinable_by_code_only,
+        row.ask_marketing_consent,
+        row.flagged_answers_threshold,
+        row.flagged_answers_skip_manual_review_and_allow_retry,
+        row.chapter_locking_enabled
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

@@ -526,6 +526,8 @@ pub struct JoinLanguageVersionPreview {
     /// Students enrolled both in the joined course and in a current version. Each keeps the
     /// version with the latest activity; the other enrolment setting is removed and logged.
     pub students_in_both_count: i64,
+    /// Whether the course is published to an LTI platform now. A join does not carry that over.
+    pub is_published_to_platforms: bool,
 }
 
 /// Body of POST /join.
@@ -555,6 +557,8 @@ pub struct SplitLanguageVersionPreview {
     pub moved_data: Vec<StudentDataCount>,
     pub unlinked_page_count: i64,
     pub unlinked_exercise_count: i64,
+    /// Whether the course is published to an LTI platform now. A split does not carry that over.
+    pub is_published_to_platforms: bool,
 }
 
 /// Body of POST /split.

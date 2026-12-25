@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT EXISTS (\n    SELECT 1\n    FROM lti_tool_resource_links\n    WHERE id = $1\n      AND course_id = $2\n      AND exercise_id IS NOT NULL\n      AND deleted_at IS NULL\n  ) AS \"exists!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "exists!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2d23342fafec9c63511f8982d752213cebc1d2d65997ef948bd75f785d349d90"
+}

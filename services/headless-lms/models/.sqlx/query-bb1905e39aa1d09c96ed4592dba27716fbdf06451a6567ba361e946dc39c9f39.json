@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_course_publications\nSET report_mode = $2\nWHERE id = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        {
+          "Custom": {
+            "name": "lti_report_mode",
+            "kind": {
+              "Enum": [
+                "points",
+                "completion",
+                "grade"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb1905e39aa1d09c96ed4592dba27716fbdf06451a6567ba361e946dc39c9f39"
+}

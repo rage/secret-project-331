@@ -1,0 +1,184 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT *\nFROM exercise_tasks\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "exercise_type",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "exercise_type"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "assignment",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "assignment"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "private_spec",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "private_spec"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "public_spec",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "public_spec"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "model_solution_spec",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "model_solution_spec"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "copied_from",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "copied_from"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "exercise_slide_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "exercise_slide_id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "order_number",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "order_number"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "repository_exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "repository_exercise_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "repository_exercise_checksum",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "exercise_tasks",
+            "name": "repository_exercise_checksum"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "bd7741ab77f1d6b1d50d5172d945832463f0337ca3e1da410f22a4823afa5bf4"
+}

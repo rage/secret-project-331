@@ -78,6 +78,13 @@ pub async fn insert_flagged_answer_and_move_to_manual_review_if_needed(
     })?;
 
     let flagged_user = flagged_submission_data.user_id;
+    // Before the flag count locks the submission, which a reset takes after the state.
+    user_exercise_states::lock_by_user_and_exercise(
+        &mut tx,
+        flagged_user,
+        flagged_submission_data.exercise_id,
+    )
+    .await?;
 
     // Create a new flagged answer
     let new_flagged_answer = NewFlaggedAnswer {

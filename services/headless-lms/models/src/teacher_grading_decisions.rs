@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::prelude::*;
+use crate::{lti::exam_scores, prelude::*};
 use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, Deserialize, PartialEq, Clone, ToSchema)]
@@ -64,9 +64,11 @@ INSERT INTO teacher_grading_decisions (
     score_given,
     user_id,
     justification,
-    hidden
+    hidden,
+    created_at
   )
-VALUES ($1, $2, $3, $4, $5, $6)
+-- Not now(), which would predate a submission made since the transaction started.
+VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
 RETURNING *;
       "#,
         user_exercise_state_id,
@@ -101,9 +103,11 @@ INSERT INTO teacher_grading_decisions (
     score_given,
     user_id,
     justification,
-    hidden
+    hidden,
+    created_at
 )
-SELECT ues.id, $3, $4, $5, $6, $7
+-- Not now(), which would predate a submission made since the transaction started.
+SELECT ues.id, $3, $4, $5, $6, $7, clock_timestamp()
 FROM user_exercise_states ues
 WHERE ues.id = $1
   AND ues.exercise_id = $2
@@ -127,8 +131,11 @@ RETURNING id,
         justification,
         hidden
     )
-    .fetch_one(conn)
+    .fetch_one(&mut *conn)
     .await?;
+    if !hidden {
+        exam_scores::decision_published(conn, res.user_exercise_state_id).await?;
+    }
     Ok(res)
 }
 
@@ -371,8 +378,11 @@ pub async fn update_teacher_grading_decision_hidden_field(
         hidden,
         teacher_grading_decision_id
     )
-    .fetch_one(conn)
+    .fetch_one(&mut *conn)
     .await?;
+    if !hidden {
+        exam_scores::decision_published(conn, res.user_exercise_state_id).await?;
+    }
     Ok(res)
 }
 

@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT shows_name,\n  shows_email,\n  shows_link\nFROM lti_tool_notices\nWHERE lti_tool_registration_id = $1\n  AND user_id = $2\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "shows_name",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_notices",
+            "name": "shows_name"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "shows_email",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_notices",
+            "name": "shows_email"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "shows_link",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_notices",
+            "name": "shows_link"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "992c460c5136c433be7b63ba6a2932dff65f1938535eaa04bf92a705cb44bf58"
+}

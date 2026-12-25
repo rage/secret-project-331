@@ -13,6 +13,7 @@ use crate::{
     },
     exercise_slides::{self, CourseMaterialExerciseSlide},
     exercise_tasks,
+    lti::lti_score_changes::{self, ScoreChangeKind},
     peer_or_self_review_configs::CourseMaterialPeerOrSelfReviewConfig,
     peer_or_self_review_question_submissions::PeerOrSelfReviewQuestionSubmission,
     peer_or_self_review_questions::PeerOrSelfReviewQuestion,
@@ -50,6 +51,23 @@ pub struct Exercise {
     pub use_course_default_peer_or_self_review_config: bool,
     pub exercise_language_group_id: Option<Uuid>,
     pub teacher_reviews_answer_after_locking: bool,
+    /// Whether an external LTI tool provides and scores the exercise. Never changes after creation.
+    pub uses_lti_tool: bool,
+}
+
+/// The task type of exercises that an external LTI tool provides. No exercise service has this slug.
+pub const LTI_TOOL_EXERCISE_TYPE: &str = "lti-tool";
+
+const LTI_LINK_ID_KEY: &str = "lti_tool_resource_link_id";
+
+/// The private and the public spec of an LTI exercise's task.
+pub fn lti_task_spec(link_id: Uuid) -> serde_json::Value {
+    serde_json::json!({ LTI_LINK_ID_KEY: link_id })
+}
+
+/// The link that a spec made by [`lti_task_spec`] names.
+pub fn link_id_of_lti_task_spec(spec: Option<&serde_json::Value>) -> Option<Uuid> {
+    spec?.get(LTI_LINK_ID_KEY)?.as_str()?.parse().ok()
 }
 
 /// Whether a score is full points on an exercise worth `score_maximum`, tolerating float rounding.
@@ -66,6 +84,17 @@ impl Exercise {
                 None,
             )
         })
+    }
+
+    /// Fails for an LTI exercise. For everything that only makes sense when the answers are ours.
+    pub fn refuse_if_lti(&self) -> ModelResult<()> {
+        if self.uses_lti_tool {
+            return Err(model_err!(
+                InvalidRequest,
+                "An external tool provides this exercise, so this is not available.".to_string()
+            ));
+        }
+        Ok(())
     }
 
     /// The per-slide try limit, or `None` when the exercise does not limit tries.
@@ -741,6 +770,9 @@ async fn determine_can_post_submission(
     user_exercise_state: &Option<UserExerciseState>,
     exercise_slide_submission_counts: &HashMap<Uuid, i64>,
 ) -> Result<bool, ModelError> {
+    if exercise.uses_lti_tool {
+        return Ok(false);
+    }
     if let Some(user_exercise_state) = user_exercise_state {
         // Once the user has started peer review or self review, they cannot no longer answer the exercise because they have already seen a model solution in the review instructions and they have seen submissions from other users.
         if !user_exercise_state.reviewing_stage.accepts_submissions() {
@@ -953,6 +985,7 @@ pub async fn set_exercise_to_use_exercise_specific_peer_or_self_review_config(
     needs_self_review: bool,
     use_course_default_peer_or_self_review_config: bool,
 ) -> ModelResult<Uuid> {
+    get_by_id(conn, exercise_id).await?.refuse_if_lti()?;
     let id = sqlx::query!(
         "
 UPDATE exercises
@@ -1235,6 +1268,40 @@ async fn get_chapter_ids_for_exercises_in_course(
     Ok(chapter_ids.into_iter().collect())
 }
 
+/// Locks the user's live exercise states until the end of the transaction. A reset takes these
+/// locks before it deletes anything, so that a score being written ends up wholly before or after it.
+pub(crate) async fn lock_user_exercise_states_for_reset(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    course_id: Option<Uuid>,
+    exercise_ids: Option<&[Uuid]>,
+) -> ModelResult<()> {
+    sqlx::query!(
+        r#"
+SELECT id
+FROM user_exercise_states
+WHERE user_id = $1
+  AND (
+    $2::uuid IS NULL
+    OR course_id = $2
+  )
+  AND (
+    $3::uuid [] IS NULL
+    OR exercise_id = ANY($3)
+  )
+  AND deleted_at IS NULL
+ORDER BY id
+FOR UPDATE
+        "#,
+        user_id,
+        course_id,
+        exercise_ids
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(())
+}
+
 /// Resets all related tables for selected users and related exercises.
 pub async fn reset_exercises_for_selected_users(
     conn: &mut PgConnection,
@@ -1245,7 +1312,12 @@ pub async fn reset_exercises_for_selected_users(
 ) -> ModelResult<Vec<(Uuid, Vec<Uuid>)>> {
     let mut successful_resets = Vec::new();
     let mut tx = conn.begin().await?;
-    for (user_id, exercise_ids) in users_and_exercises {
+    // Every reset takes users in the same order, so that two resets cannot deadlock.
+    for (user_id, exercise_ids) in users_and_exercises
+        .iter()
+        .sorted_by_key(|(user_id, _)| *user_id)
+    {
+        lock_user_exercise_states_for_reset(&mut tx, *user_id, None, Some(exercise_ids)).await?;
         crate::exercise_answer_snapshots::delete_for_reset(
             &mut tx,
             *user_id,
@@ -1323,18 +1395,19 @@ WHERE exercise_task_submission_id IN (
 
         // Teacher grading decisions are left in place: they hang off the state deleted here, so
         // they cannot score the next attempt, and they carry what the teacher told the student.
-        sqlx::query!(
+        let reset_exercise_ids = sqlx::query_scalar!(
             r#"
 UPDATE user_exercise_states
 SET deleted_at = NOW()
 WHERE user_id = $1
   AND exercise_id = ANY($2)
   AND deleted_at IS NULL
+RETURNING exercise_id
             "#,
             user_id,
             exercise_ids
         )
-        .execute(&mut *tx)
+        .fetch_all(&mut *tx)
         .await?;
 
         sqlx::query!(
@@ -1399,6 +1472,14 @@ WHERE user_exercise_state_id IN (
         )
         .await?;
 
+        lti_score_changes::exercises_changed(
+            &mut tx,
+            *user_id,
+            &reset_exercise_ids,
+            ScoreChangeKind::Reset,
+        )
+        .await?;
+
         successful_resets.push((*user_id, exercise_ids.to_vec()));
     }
     tx.commit().await?;
@@ -1437,7 +1518,15 @@ WHERE id = ANY($1)
         return Ok(successful_resets);
     }
 
-    for user_id in user_ids {
+    // Every reset takes users in the same order, so that two resets cannot deadlock.
+    for user_id in user_ids.iter().sorted() {
+        lock_user_exercise_states_for_reset(
+            &mut tx,
+            *user_id,
+            Some(course_id),
+            Some(&validated_exercise_ids),
+        )
+        .await?;
         sqlx::query!(
             r#"
 UPDATE exercise_slide_submissions
@@ -1553,7 +1642,7 @@ WHERE user_exercise_state_id IN (
 
         // Teacher grading decisions are left in place: they hang off the state deleted here, so
         // they cannot score the next attempt, and they carry what the teacher told the student.
-        sqlx::query!(
+        let reset_exercise_ids = sqlx::query_scalar!(
             r#"
 UPDATE user_exercise_states
 SET deleted_at = NOW()
@@ -1561,12 +1650,13 @@ WHERE user_id = $1
   AND course_id = $2
   AND exercise_id = ANY($3)
   AND deleted_at IS NULL
+RETURNING exercise_id
             "#,
             user_id,
             course_id,
             &validated_exercise_ids
         )
-        .execute(&mut *tx)
+        .fetch_all(&mut *tx)
         .await?;
 
         exercise_reset_logs::log_exercise_reset(
@@ -1590,10 +1680,38 @@ WHERE user_id = $1
         )
         .await?;
 
+        lti_score_changes::exercises_changed(
+            &mut tx,
+            *user_id,
+            &reset_exercise_ids,
+            ScoreChangeKind::Reset,
+        )
+        .await?;
+
         successful_resets.push((*user_id, validated_exercise_ids.clone()));
     }
     tx.commit().await?;
     Ok(successful_resets)
+}
+
+/// Whether an answer received at `now` is too late: the exercise's own deadline, else its chapter's,
+/// has passed or passes within a second.
+pub async fn submission_deadline_has_passed(
+    conn: &mut PgConnection,
+    exercise: &Exercise,
+    now: DateTime<Utc>,
+) -> ModelResult<bool> {
+    let chapter_deadline = match exercise.chapter_id {
+        Some(chapter_id) => {
+            crate::chapters::get_chapter(conn, chapter_id)
+                .await?
+                .deadline
+        }
+        None => None,
+    };
+    Ok(exercise
+        .effective_deadline(chapter_deadline)
+        .is_some_and(|deadline| now + chrono::Duration::seconds(1) >= deadline))
 }
 
 /// Sets the exercise's own deadline, or clears it with `None`.
@@ -1625,6 +1743,7 @@ pub async fn set_try_limit(
     limit_number_of_tries: bool,
     max_tries_per_slide: Option<i32>,
 ) -> ModelResult<()> {
+    get_by_id(conn, id).await?.refuse_if_lti()?;
     sqlx::query!(
         "
 UPDATE exercises
@@ -1693,6 +1812,63 @@ WHERE course_id = $1
         .collect())
 }
 
+/// Changes the exercise's name, place, language group, maximum points, review settings, tool use and
+/// deletion as `edit` does, even if it is deleted. Changes to other fields are ignored.
+///
+/// Only for test setup: it checks nothing and does not note that learners' scores may have changed.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut Exercise),
+) -> ModelResult<()> {
+    let mut row = sqlx::query_as!(
+        Exercise,
+        "
+SELECT *
+FROM exercises
+WHERE id = $1
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut row);
+    sqlx::query!(
+        "
+UPDATE exercises
+SET name = $2,
+  course_id = $3,
+  exam_id = $4,
+  page_id = $5,
+  chapter_id = $6,
+  deleted_at = $7,
+  score_maximum = $8,
+  exercise_language_group_id = $9,
+  teacher_reviews_answer_after_locking = $10,
+  uses_lti_tool = $11,
+  needs_peer_review = $12,
+  use_course_default_peer_or_self_review_config = $13
+WHERE id = $1
+        ",
+        id,
+        row.name,
+        row.course_id,
+        row.exam_id,
+        row.page_id,
+        row.chapter_id,
+        row.deleted_at,
+        row.score_maximum,
+        row.exercise_language_group_id,
+        row.teacher_reviews_answer_after_locking,
+        row.uses_lti_tool,
+        row.needs_peer_review,
+        row.use_course_default_peer_or_self_review_config
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod test {
     use super::*;
@@ -1702,6 +1878,10 @@ mod test {
         courses,
         exercise_service_info::{self, PathInfo},
         exercise_services::{self, ExerciseServiceNewOrUpdate},
+        lti::{
+            lti_platform_link_users,
+            target::{CourseContent, LtiTarget},
+        },
         test_helper::Conn,
         test_helper::*,
         user_chapter_locking_statuses::{self, ChapterLockingStatus},
@@ -1943,5 +2123,210 @@ mod test {
         .unwrap();
 
         assert_eq!(status, Some(ChapterLockingStatus::Unlocked));
+    }
+
+    #[tokio::test]
+    async fn the_chapters_deadline_counts_only_without_an_own_one() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise);
+        let now = Utc.with_ymd_and_hms(2125, 1, 1, 12, 0, 0).unwrap();
+        async fn is_late(conn: &mut PgConnection, id: Uuid, now: DateTime<Utc>) -> bool {
+            let exercise = get_by_id(conn, id).await.unwrap();
+            submission_deadline_has_passed(conn, &exercise, now)
+                .await
+                .unwrap()
+        }
+
+        assert!(!is_late(tx.as_mut(), exercise, now).await);
+        chapters::edit_for_testing(tx.as_mut(), chapter, |it| it.deadline = Some(now))
+            .await
+            .unwrap();
+        assert!(is_late(tx.as_mut(), exercise, now).await);
+        assert!(!is_late(tx.as_mut(), exercise, now - chrono::Duration::seconds(2)).await);
+        set_deadline(
+            tx.as_mut(),
+            exercise,
+            Some(now + chrono::Duration::hours(1)),
+        )
+        .await
+        .unwrap();
+        assert!(!is_late(tx.as_mut(), exercise, now).await);
+    }
+
+    #[tokio::test]
+    async fn only_an_lti_exercise_cannot_be_moved_to_an_exam() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise);
+        let exam = insert_lti_test_exam(tx.as_mut(), org).await;
+        let mut savepoint = tx.begin().await;
+        move_to_exam_for_tests(savepoint.as_mut(), exercise, exam)
+            .await
+            .unwrap();
+        savepoint.rollback().await;
+
+        use_lti_tool_in_exercise(tx.as_mut(), exercise).await;
+        let error = move_to_exam_for_tests(tx.as_mut(), exercise, exam)
+            .await
+            .expect_err("the move must be refused");
+        assert!(
+            format!("{error:?}").contains("lti_exercise_settings"),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn every_reset_notes_the_scores_it_changes() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise, slide: _s, task: _t);
+        let platform = insert_lti_platform_registration(tx.as_mut()).await.id;
+        let target = LtiTarget::Content(CourseContent::Chapter(chapter));
+        let link = insert_lti_platform_resource_link(tx.as_mut(), platform, target)
+            .await
+            .id;
+        lti_platform_link_users::record(tx.as_mut(), link, user, target, true)
+            .await
+            .unwrap();
+
+        // Nothing has been answered, so nothing changes.
+        reset_exercises_for_selected_users(
+            tx.as_mut(),
+            &[(user, vec![exercise])],
+            None,
+            course,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(take_lti_score_changes(tx.as_mut(), user).await, []);
+
+        for reset in 1..=3 {
+            user_exercise_states::get_or_create_user_exercise_state(
+                tx.as_mut(),
+                user,
+                exercise,
+                Some(course),
+                None,
+            )
+            .await
+            .unwrap();
+            match reset {
+                1 => reset_exercises_for_selected_users(
+                    tx.as_mut(),
+                    &[(user, vec![exercise])],
+                    None,
+                    course,
+                    None,
+                )
+                .await
+                .map(|_| ()),
+                2 => reset_progress_by_course_id_user_ids_and_exercise_ids(
+                    tx.as_mut(),
+                    course,
+                    &[user],
+                    &[exercise],
+                    None,
+                    None,
+                )
+                .await
+                .map(|_| ()),
+                _ => {
+                    crate::course_instances::reset_progress_on_course_instance_for_user(
+                        tx.as_mut(),
+                        user,
+                        course,
+                    )
+                    .await
+                }
+            }
+            .unwrap();
+            let mut noted = take_lti_score_changes(tx.as_mut(), user).await;
+            noted.dedup();
+            assert_eq!(noted, [(link, ScoreChangeKind::Reset)], "{reset}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reset_notes_every_users_scores_unless_it_is_rolled_back() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise, slide: _s, task: _t);
+        let conn: &mut PgConnection = tx.as_mut();
+        let other_user = crate::users::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &format!("{}@example.com", Uuid::new_v4()),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let mut users = vec![user, other_user];
+        // Not the order in which the reset takes them.
+        users.sort_by(|a, b| b.cmp(a));
+        let platform = insert_lti_platform_registration(conn).await.id;
+        let target = LtiTarget::Content(CourseContent::Chapter(chapter));
+        let link = insert_lti_platform_resource_link(conn, platform, target)
+            .await
+            .id;
+        for user_id in &users {
+            lti_platform_link_users::record(conn, link, *user_id, target, true)
+                .await
+                .unwrap();
+            user_exercise_states::get_or_create_user_exercise_state(
+                conn,
+                *user_id,
+                exercise,
+                Some(course),
+                None,
+            )
+            .await
+            .unwrap();
+        }
+        let users_and_exercises = users
+            .iter()
+            .map(|user_id| (*user_id, vec![exercise]))
+            .collect::<Vec<_>>();
+
+        for is_committed in [false, true] {
+            let mut savepoint = conn.begin().await.unwrap();
+            let resets = reset_exercises_for_selected_users(
+                &mut savepoint,
+                &users_and_exercises,
+                None,
+                course,
+                None,
+            )
+            .await
+            .unwrap();
+            assert_eq!(resets.len(), 2);
+            if is_committed {
+                savepoint.commit().await.unwrap();
+            } else {
+                savepoint.rollback().await.unwrap();
+            }
+            for user_id in &users {
+                let noted = take_lti_score_changes(conn, *user_id).await;
+                assert_eq!(!noted.is_empty(), is_committed);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn lti_exercises_have_no_reviews_or_try_limits() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise);
+        let conn: &mut PgConnection = tx.as_mut();
+        use_lti_tool_in_exercise(conn, exercise).await;
+        let reviews = set_exercise_to_use_exercise_specific_peer_or_self_review_config(
+            conn, exercise, true, false, false,
+        )
+        .await
+        .unwrap_err();
+        let limit = set_try_limit(conn, exercise, true, Some(1))
+            .await
+            .unwrap_err();
+        for error in [reviews, limit] {
+            assert!(matches!(error.error_type(), ModelErrorType::InvalidRequest));
+        }
+        let exercise = get_by_id(conn, exercise).await.unwrap();
+        let can_post =
+            determine_can_post_submission(conn, Some(user), &exercise, &None, &HashMap::new())
+                .await
+                .unwrap();
+        assert!(!can_post);
     }
 }

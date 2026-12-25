@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT id\nFROM user_exercise_states\nWHERE user_id = $1\n  AND (\n    $2::uuid IS NULL\n    OR course_id = $2\n  )\n  AND (\n    $3::uuid [] IS NULL\n    OR exercise_id = ANY($3)\n  )\n  AND deleted_at IS NULL\nORDER BY id\nFOR UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "user_exercise_states",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9d9b8d59bfbedf7684875c18ab85e779ca2f0ddd634f724f3d23413dde8773c9"
+}

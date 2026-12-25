@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_platform_resource_links\nSET line_item_url = CASE\n    WHEN line_item_problem IS NOT NULL\n    OR named_line_item_url IS NULL\n    OR named_line_item_url = line_item_url THEN line_item_url\n  END,\n  named_line_item_url = CASE\n    WHEN line_item_problem IS NULL THEN COALESCE(named_line_item_url, line_item_url)\n    ELSE line_item_url\n  END,\n  line_item_problem = NULL,\n  line_item_checked_at = NULL\nWHERE id = $1\n  AND line_item_url = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5b29d21f0fd0a8bd185c5aeb637fc56b59b62d463d06afabc1508c5d11c56a3f"
+}

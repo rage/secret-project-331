@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH rechecked AS (\n  UPDATE lti_platform_resource_links rl\n  SET line_item_problem = NULL,\n    line_item_checked_at = NULL\n  FROM lti_platform_deployments pd\n  WHERE pd.id = rl.lti_platform_deployment_id\n    AND pd.lti_platform_registration_id = $1\n    AND rl.line_item_problem = 'another_site'\n    AND rl.deleted_at IS NULL\n  RETURNING rl.id\n)\nINSERT INTO lti_score_changes (lti_platform_resource_link_id, kind)\nSELECT id,\n  'changed'\nFROM rechecked\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a96923cbd1458fb43c09adf86969913218200631c3be968332b25aff54f8eb18"
+}

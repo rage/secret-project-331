@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT (issuer, auth_login_url, auth_token_url, extra_origins) IS DISTINCT FROM ($3::text, $4::text, $5::text, $6::text []) AS \"site_changes!\"\nFROM lti_platform_registrations\nWHERE id = $1\n  AND updated_at = $2\n  AND deleted_at IS NULL\nFOR NO KEY UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "site_changes!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "30e2885cb7414c760fc03be0ffa160444fad2c5a3c6a2851f3ee60acfc522147"
+}

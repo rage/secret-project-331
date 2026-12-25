@@ -12,6 +12,7 @@ use crate::{
     courses::Course,
     exercise_slide_submissions::ExerciseSlideSubmission,
     exercises::Exercise,
+    lti::lti_score_changes::{self, ScoreChangeKind},
     peer_or_self_review_configs::PeerOrSelfReviewConfig,
     peer_or_self_review_question_submissions::PeerOrSelfReviewQuestionSubmission,
     peer_or_self_review_questions::PeerOrSelfReviewQuestion,
@@ -170,6 +171,19 @@ pub async fn update_user_exercise_state_with_some_already_loaded_data(
 
     let new_saved_user_exercise_state =
         user_exercise_states::update(conn, derived_user_exercise_state).await?;
+    let has_lost_points = prev_user_exercise_state.score_given.is_some()
+        && new_saved_user_exercise_state.score_given.is_none();
+    lti_score_changes::exercises_changed(
+        conn,
+        new_saved_user_exercise_state.user_id,
+        &[exercise_id],
+        if has_lost_points {
+            ScoreChangeKind::Reset
+        } else {
+            ScoreChangeKind::Changed
+        },
+    )
+    .await?;
 
     // Chapter standings count only the score and whether the exercise was answered.
     let may_change_chapter_standings = new_saved_user_exercise_state.score_given

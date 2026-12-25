@@ -18,7 +18,9 @@ use crate::{
     SpecFetcher, chapters,
     entity_history::HistoryAuthor,
     exercise_service_info::ExerciseServiceInfoApi,
+    exercises,
     library::copying::rewrite_course_links_in_content,
+    lti::lti_tool_resource_links,
     page_history::HistoryChangeReason,
     page_language_groups,
     pages::{self, CmsPageUpdate, PageRow, PageUpdateArgs},
@@ -165,7 +167,29 @@ pub async fn create_counterpart(
         slide.exercise_id = copy_id(slide.exercise_id);
     }
     let mut exercise_tasks = source.exercise_tasks;
+    let mut removed_link_ids = Vec::new();
     for task in &mut exercise_tasks {
+        if task.exercise_type == exercises::LTI_TOOL_EXERCISE_TYPE {
+            let (link_id, is_removed) =
+                clone_lti_link(&mut tx, task.private_spec.as_ref(), target_course.id)
+                    .await?
+                    .ok_or_else(|| {
+                        let slide_id = copy_id(task.exercise_slide_id);
+                        let name = exercise_slides
+                            .iter()
+                            .find(|slide| slide.id == slide_id)
+                            .and_then(|slide| exercises.iter().find(|e| e.id == slide.exercise_id))
+                            .map(|exercise| exercise.name.as_str())
+                            .unwrap_or_default();
+                        invalid_request(&format!(
+                            "The external tool of the exercise \"{name}\" has been removed. Pick a tool for the exercise or delete it first."
+                        ))
+                    })?;
+            task.private_spec = Some(exercises::lti_task_spec(link_id));
+            if is_removed {
+                removed_link_ids.push(link_id);
+            }
+        }
         copied_ids.insert(task.id, copy_id(task.id));
         task.id = copy_id(task.id);
         task.exercise_slide_id = copy_id(task.exercise_slide_id);
@@ -173,6 +197,13 @@ pub async fn create_counterpart(
     let mut content = remap_ids_in_content(&source.page.content, copied_ids)?;
     rewrite_course_links_in_content(&mut content, &source_course.slug, &target_course.slug);
     let content: Vec<GutenbergBlock> = serde_json::from_value(content)?;
+    let content = lti_tool_resource_links::copy_links_of_blocks(
+        &mut tx,
+        content,
+        source_course.id,
+        target_course.id,
+    )
+    .await?;
 
     let copied_exercise_count = exercises.len() as i64;
     pages::update_page(
@@ -199,6 +230,11 @@ pub async fn create_counterpart(
     )
     .await?;
 
+    // The page save needs live links, but a tool that was removed from the source stays removed.
+    for link_id in removed_link_ids {
+        lti_tool_resource_links::delete(&mut tx, link_id).await?;
+    }
+
     let linked_exercises =
         link_copied_exercises(&mut tx, source.page.id, target_course.id, &copy_id).await?;
 
@@ -222,6 +258,26 @@ pub async fn create_counterpart(
         page,
         copied_exercise_count,
     })
+}
+
+/// Copies the link that an LTI task names. Returns the copy, and whether the source is deleted.
+/// `None` if there is no such link.
+async fn clone_lti_link(
+    conn: &mut PgConnection,
+    source_spec: Option<&serde_json::Value>,
+    target_course_id: Uuid,
+) -> ModelResult<Option<(Uuid, bool)>> {
+    if let Some(source_id) = exercises::link_id_of_lti_task_spec(source_spec)
+        && let Some(clone_id) =
+            lti_tool_resource_links::clone_for_exercise(conn, source_id, target_course_id).await?
+    {
+        let is_removed = lti_tool_resource_links::get_by_id(conn, source_id)
+            .await
+            .optional()?
+            .is_none();
+        return Ok(Some((clone_id, is_removed)));
+    }
+    Ok(None)
 }
 
 async fn target_has_page_in_group(
@@ -552,4 +608,210 @@ WHERE e.course_id = $1
             .map(|r| (r.id, r.missing_language_codes))
             .collect(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lti::lti_tool_resource_links::LtiToolPlacement;
+    use crate::lti::lti_tool_resource_links::tests::{insert_block_link, insert_link};
+    use crate::pages::lti_exercise_tests::{save, update_with};
+    use crate::test_helper::*;
+
+    async fn copy_page(
+        conn: &mut PgConnection,
+        language_group: Uuid,
+        user: Uuid,
+        source_page_id: Uuid,
+        target_course_id: Uuid,
+    ) -> ModelResult<CreateCounterpartResult> {
+        create_counterpart(
+            conn,
+            language_group,
+            user,
+            &CreateCounterpartRequest {
+                source_page_id,
+                target_course_id,
+                target_chapter_id: None,
+                insert_after_page_id: None,
+                title: "Copy".to_string(),
+            },
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_copied_lti_exercise_has_the_tool_that_its_source_has() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        insert_data!(tx: tx, user: user, org: org; course: target);
+        let conn: &mut PgConnection = tx.as_mut();
+        let language_group = make_language_version(conn, course, target, "fi").await;
+        let live = insert_link(conn, course).await;
+        let removed = insert_link(conn, course).await;
+        let saved = save(conn, page, user, update_with(&[live.id, removed.id]))
+            .await
+            .unwrap();
+        lti_tool_resource_links::delete(conn, removed.id)
+            .await
+            .unwrap();
+
+        let copy = copy_page(conn, language_group, user, page, target)
+            .await
+            .unwrap();
+        assert_eq!(copy.copied_exercise_count, 2);
+
+        let copied_page = pages::get_page(conn, copy.page.id).await.unwrap();
+        let copied = pages::with_exercises(conn, copied_page).await.unwrap();
+        let mut attached = Vec::new();
+        for exercise in &copied.exercises {
+            assert!(exercise.uses_lti_tool);
+            attached.extend(
+                lti_tool_resource_links::get_by_exercise(conn, exercise.id)
+                    .await
+                    .unwrap(),
+            );
+        }
+        assert_eq!(attached.len(), 1);
+        assert_eq!(attached[0].course_id, target);
+        assert_eq!(attached[0].target_link_uri, live.target_link_uri);
+        assert_ne!(attached[0].id, live.id);
+        for task in &copied.exercise_tasks {
+            let link_id = exercises::link_id_of_lti_task_spec(task.private_spec.as_ref()).unwrap();
+            assert!(![live.id, removed.id].contains(&link_id));
+        }
+        // The copy without a tool can still be saved.
+        save(
+            conn,
+            copy.page.id,
+            user,
+            CmsPageUpdate {
+                exercises: copied.exercises,
+                exercise_slides: copied.exercise_slides,
+                exercise_tasks: copied.exercise_tasks,
+                ..update_with(&[])
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(saved.exercises.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_page_whose_link_does_not_exist_is_not_copied() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        insert_data!(tx: tx, user: user, org: org; course: target);
+        let conn: &mut PgConnection = tx.as_mut();
+        let language_group = make_language_version(conn, course, target, "fi").await;
+        let link = insert_link(conn, course).await;
+        let saved = save(conn, page, user, update_with(&[link.id]))
+            .await
+            .unwrap();
+        crate::exercise_tasks::edit_for_testing(conn, saved.exercise_tasks[0].id, |it| {
+            it.private_spec = Some(exercises::lti_task_spec(Uuid::new_v4()));
+        })
+        .await
+        .unwrap();
+
+        let error = copy_page(conn, language_group, user, page, target)
+            .await
+            .expect_err("the copy must be refused");
+        assert!(matches!(error.error_type(), ModelErrorType::InvalidRequest));
+        assert_eq!(
+            error.message(),
+            "The external tool of the exercise \"Simulation\" has been removed. Pick a tool for the exercise or delete it first."
+        );
+        let copied = exercises::get_exercises_by_course_id(conn, target).await;
+        assert!(copied.unwrap().is_empty());
+    }
+
+    fn block(
+        name: &str,
+        attributes: serde_json::Value,
+        inner: Vec<GutenbergBlock>,
+    ) -> GutenbergBlock {
+        GutenbergBlock {
+            client_id: Uuid::new_v4(),
+            name: name.to_string(),
+            is_valid: true,
+            attributes: attributes.as_object().unwrap().clone(),
+            inner_blocks: inner,
+        }
+    }
+
+    fn tool_block(link_id: Uuid) -> GutenbergBlock {
+        block(
+            "moocfi/lti-tool",
+            json!({ "resourceLinkId": link_id }),
+            vec![],
+        )
+    }
+
+    #[tokio::test]
+    async fn the_tool_blocks_of_a_copied_page_get_links_of_their_own() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        insert_data!(tx: tx, user: user, org: org; course: target);
+        let conn: &mut PgConnection = tx.as_mut();
+        let language_group = make_language_version(conn, course, target, "fi").await;
+        let twice = insert_block_link(conn, course).await;
+        let removed = insert_block_link(conn, course).await;
+        let of_exercise = insert_link(conn, course).await;
+        save(
+            conn,
+            page,
+            user,
+            CmsPageUpdate {
+                content: vec![
+                    tool_block(twice.id),
+                    tool_block(removed.id),
+                    block("moocfi/lti-tool", json!({}), vec![]),
+                    block(
+                        "core/group",
+                        json!({}),
+                        vec![tool_block(removed.id), tool_block(twice.id)],
+                    ),
+                ],
+                ..update_with(&[of_exercise.id])
+            },
+        )
+        .await
+        .unwrap();
+        lti_tool_resource_links::delete(conn, removed.id)
+            .await
+            .unwrap();
+
+        let copy = copy_page(conn, language_group, user, page, target)
+            .await
+            .unwrap();
+
+        let links = lti_tool_resource_links::get_by_course(conn, target)
+            .await
+            .unwrap();
+        let (of_exercises, of_blocks): (Vec<_>, Vec<_>) = links
+            .into_iter()
+            .partition(|link| link.placement == LtiToolPlacement::Exercise);
+        assert_eq!(of_exercises.len(), 1);
+        assert!(of_exercises[0].exercise_id.is_some());
+        // As in a course copy, blocks that share a link share its copy.
+        assert_eq!(of_blocks.len(), 1);
+        let copied = &of_blocks[0];
+        assert_ne!(copied.id, twice.id);
+        assert_eq!(copied.placement, LtiToolPlacement::Block);
+        assert_eq!(copied.title, twice.title);
+        assert_eq!(copied.target_link_uri, twice.target_link_uri);
+        assert_eq!(copied.custom_parameters, twice.custom_parameters);
+        assert_eq!(copied.opens_in_new_window, twice.opens_in_new_window);
+
+        let page = pages::get_page(conn, copy.page.id).await.unwrap();
+        let blocks: Vec<GutenbergBlock> = serde_json::from_value(page.content).unwrap();
+        let ids = |blocks: &[GutenbergBlock]| {
+            blocks
+                .iter()
+                .map(|block| block.attributes.get("resourceLinkId").cloned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&blocks), [Some(json!(copied.id)), None, None]);
+        assert_eq!(ids(&blocks[2].inner_blocks), [Some(json!(copied.id))]);
+    }
 }

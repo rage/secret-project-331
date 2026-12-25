@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_tool_registrations\nSET deleted_at = now()\nWHERE id = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d12881432b51bed7695a675aa8672d7c5e6bd843cb57b37eae2a7dc35b7af64a"
+}

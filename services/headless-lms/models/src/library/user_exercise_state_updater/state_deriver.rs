@@ -100,6 +100,15 @@ fn derive_new_activity_progress(
     // If no peer review or no self review are needed, the activity is completed as soon as the user has submitted the exercise
     if !input_data.exercise.needs_peer_review && !input_data.exercise.needs_self_review {
         if slide_grading_progress == GradingProgress::NotReady {
+            // A teacher can give points in an LTI exercise that the tool has not scored.
+            if input_data.exercise.uses_lti_tool
+                && input_data
+                    .latest_teacher_grading_decision
+                    .as_ref()
+                    .is_some_and(|decision| decision.score_given > 0.0)
+            {
+                return ActivityProgress::Completed;
+            }
             // The user has not submitted the exercise
             return ActivityProgress::Initialized;
         }
@@ -457,6 +466,7 @@ mod tests {
             peer_or_self_review_configs::PeerOrSelfReviewConfig,
             peer_or_self_review_submissions::PeerOrSelfReviewSubmission,
             peer_review_queue_entries::PeerReviewQueueEntry,
+            teacher_grading_decisions::{TeacherDecisionType, TeacherGradingDecision},
             user_exercise_slide_states::UserExerciseSlideStateGradingSummary,
             user_exercise_states::UserExerciseState,
         };
@@ -498,6 +508,55 @@ mod tests {
                 // Exercises that don't have peer review new leave the not started stage
                 ReviewingStage::NotStarted,
             );
+        }
+
+        #[test]
+        fn a_teachers_points_complete_an_lti_exercise_without_an_answer() {
+            let id = Uuid::new_v4();
+            for (uses_lti_tool, points, expected) in [
+                (true, Some(3.0), ActivityProgress::Completed),
+                (true, Some(0.0), ActivityProgress::Initialized),
+                (true, None, ActivityProgress::Initialized),
+                (false, Some(3.0), ActivityProgress::Initialized),
+            ] {
+                let mut exercise = create_exercise(CourseOrExamId::Course(id), false, false, false);
+                exercise.uses_lti_tool = uses_lti_tool;
+                let state = create_user_exercise_state(
+                    &exercise,
+                    None,
+                    ActivityProgress::Initialized,
+                    ReviewingStage::NotStarted,
+                );
+                let now = Utc::now();
+                let decision = points.map(|score_given| TeacherGradingDecision {
+                    id,
+                    user_exercise_state_id: state.id,
+                    user_id: None,
+                    created_at: now,
+                    updated_at: now,
+                    deleted_at: None,
+                    score_given,
+                    teacher_decision: TeacherDecisionType::CustomPoints,
+                    justification: None,
+                    hidden: None,
+                });
+                let update = derive_new_user_exercise_state(UserExerciseStateUpdateRequiredData {
+                    exercise,
+                    current_user_exercise_state: state,
+                    peer_or_self_review_information: None,
+                    latest_teacher_grading_decision: decision,
+                    user_exercise_slide_state_grading_summary:
+                        UserExerciseSlideStateGradingSummary {
+                            score_given: None,
+                            grading_progress: GradingProgress::NotReady,
+                        },
+                    chapter: None,
+                    course: Some(create_course(id)),
+                })
+                .unwrap();
+                assert_eq!(update.activity_progress, expected);
+                assert_eq!(update.score_given, points);
+            }
         }
 
         #[test]
@@ -1203,6 +1262,7 @@ mod tests {
                 exercise_language_group_id: None,
                 needs_self_review,
                 teacher_reviews_answer_after_locking: true,
+                uses_lti_tool: false,
             }
         }
 

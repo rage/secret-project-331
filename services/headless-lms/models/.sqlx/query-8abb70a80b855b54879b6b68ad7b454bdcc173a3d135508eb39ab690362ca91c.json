@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT t.id,\n  t.created_at,\n  t.updated_at,\n  t.deleted_at,\n  t.digest,\n  t.lti_tool_registration_id,\n  ARRAY(\n    SELECT scope\n    FROM UNNEST(t.scopes) AS s(scope)\n    WHERE scope = ANY(r.allowed_scopes)\n  ) AS \"scopes!\",\n  t.expires_at\nFROM lti_access_tokens t\n  JOIN lti_tool_registrations r ON r.id = t.lti_tool_registration_id\nWHERE t.digest = $1\n  AND t.expires_at > now()\n  AND t.deleted_at IS NULL\n  AND r.deleted_at IS NULL\n  AND r.state = 'active'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "deleted_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "digest",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "digest"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "lti_tool_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "lti_tool_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "scopes!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_access_tokens",
+            "name": "expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "8abb70a80b855b54879b6b68ad7b454bdcc173a3d135508eb39ab690362ca91c"
+}

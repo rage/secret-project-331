@@ -217,6 +217,7 @@ WHERE id IN (
     WHERE course_instance_id = $1
       AND deleted_at IS NULL
   )
+ORDER BY id
 ",
         course_instance_id,
     )
@@ -324,6 +325,7 @@ pub async fn delete_user(conn: &mut PgConnection, id: Uuid) -> ModelResult<Vec<D
     crate::completion_registration_credit_justifications::delete_all_by_user_id(&mut tx, id)
         .await?;
     crate::credit_registration_enrolment_routes::delete_all_by_user_id(&mut tx, id).await?;
+    crate::lti::user_data::delete_all(&mut tx, id).await?;
     sqlx::query!("DELETE FROM user_details WHERE user_id = $1", id,)
         .execute(&mut *tx)
         .await?;
@@ -357,6 +359,19 @@ pub async fn delete_user(conn: &mut PgConnection, id: Uuid) -> ModelResult<Vec<D
     tx.commit().await?;
     info!("Deletion succeeded");
     Ok(revoked_access_digests)
+}
+
+/// Marks the user as deleted and leaves everything else that is stored about them.
+///
+/// Only for test setup: [`delete_user`] also removes personal data and access.
+pub async fn mark_deleted_for_testing(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> {
+    sqlx::query!(
+        "UPDATE users SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL",
+        id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Ids of every user that is not deleted.

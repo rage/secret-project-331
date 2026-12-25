@@ -334,6 +334,46 @@ impl From<sqlx::Error> for ModelError {
                             err.to_string(),
                             err
                         ),
+                        "lti_platform_registrations_issuer_client_id" => model_err!(
+                            DatabaseConstraint {
+                                constraint: constraint.to_string(),
+                                description: "A platform with this issuer and client id is already registered.",
+                            },
+                            err.to_string(),
+                            err
+                        ),
+                        "lti_user_links_registration_sub" => model_err!(
+                            DatabaseConstraint {
+                                constraint: constraint.to_string(),
+                                description: "The platform's user is already linked to an account.",
+                            },
+                            err.to_string(),
+                            err
+                        ),
+                        "lti_user_links_registration_user" => model_err!(
+                            DatabaseConstraint {
+                                constraint: constraint.to_string(),
+                                description: "The account is already linked to another user of the platform.",
+                            },
+                            err.to_string(),
+                            err
+                        ),
+                        "lti_platform_deployments_registration_deployment" => model_err!(
+                            DatabaseConstraint {
+                                constraint: constraint.to_string(),
+                                description: "The platform already has this deployment.",
+                            },
+                            err.to_string(),
+                            err
+                        ),
+                        "lti_tool_deployments_tool_place" => model_err!(
+                            DatabaseConstraint {
+                                constraint: constraint.to_string(),
+                                description: "The tool is already deployed there.",
+                            },
+                            err.to_string(),
+                            err
+                        ),
                         _ => model_err!(Database, err.to_string(), err),
                     }
                 } else {

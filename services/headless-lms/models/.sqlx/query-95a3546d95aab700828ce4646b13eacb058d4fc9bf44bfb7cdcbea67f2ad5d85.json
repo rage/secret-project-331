@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT lu.target\nFROM lti_platform_link_users lu\n  JOIN lti_platform_resource_links rl ON rl.id = lu.lti_platform_resource_link_id\n  JOIN lti_platform_deployments d ON d.id = rl.lti_platform_deployment_id\nWHERE lu.user_id = $2\n  AND lu.deleted_at IS NULL\n  AND d.lti_platform_registration_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "target",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "target"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "95a3546d95aab700828ce4646b13eacb058d4fc9bf44bfb7cdcbea67f2ad5d85"
+}

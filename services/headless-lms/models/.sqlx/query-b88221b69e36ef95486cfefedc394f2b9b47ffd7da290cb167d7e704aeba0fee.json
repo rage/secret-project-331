@@ -1,0 +1,99 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT u.user_id AS \"user_id!\",\n  e.score_maximum,\n  EXISTS (\n    SELECT 1\n    FROM exercise_slide_submissions ess\n    WHERE ess.exercise_id = e.id\n      AND ess.exam_id = $1\n      AND ess.user_id = u.user_id\n      AND ess.deleted_at IS NULL\n  ) AS \"is_answered!\",\n  ues.score_given AS \"score_given?\",\n  ues.grading_progress AS \"grading_progress?\",\n  tgd.score_given AS \"decision_score?\",\n  NOT tgd.hidden AS \"is_decision_published?\"\nFROM exercises e\n  CROSS JOIN UNNEST($2::uuid []) AS u(user_id)\n  LEFT JOIN user_exercise_states ues ON ues.exercise_id = e.id\n  AND ues.exam_id = $1\n  AND ues.user_id = u.user_id\n  AND ues.deleted_at IS NULL\n  LEFT JOIN LATERAL (\n    SELECT d.score_given,\n      d.hidden\n    FROM teacher_grading_decisions d\n    WHERE d.user_exercise_state_id = ues.id\n      AND d.deleted_at IS NULL\n    ORDER BY d.created_at DESC\n    LIMIT 1\n  ) tgd ON TRUE\nWHERE e.exam_id = $1\n  AND e.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "score_maximum",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "score_maximum"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_answered!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "score_given?",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "user_exercise_states",
+            "name": "score_given"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "grading_progress?",
+        "type_info": {
+          "Custom": {
+            "name": "grading_progress",
+            "kind": {
+              "Enum": [
+                "fully-graded",
+                "pending",
+                "pending-manual",
+                "failed",
+                "not-ready"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "user_exercise_states",
+            "name": "grading_progress"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "decision_score?",
+        "type_info": "Float4",
+        "origin": {
+          "Table": {
+            "table": "teacher_grading_decisions",
+            "name": "score_given"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_decision_published?",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "b88221b69e36ef95486cfefedc394f2b9b47ffd7da290cb167d7e704aeba0fee"
+}

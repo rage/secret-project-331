@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE course_module_completions cmc\nSET passed = s.passed, grade = s.grade\nFROM cheating_confirmation_grade_snapshots s\nWHERE s.course_module_completion_id = cmc.id\n  AND s.deleted_at IS NULL\n  AND cmc.user_id = $1\n  AND cmc.course_id = $2\n  AND cmc.deleted_at IS NULL\nRETURNING cmc.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "course_module_completions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "69f50adb5f80af8546011d602f776f1564a624f4e047598e5693e5185d28fad4"
+}

@@ -1,0 +1,158 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT l.id,\n  ud.user_id AS \"user_id?\",\n  ud.first_name AS \"first_name?\",\n  ud.last_name AS \"last_name?\",\n  ud.email AS \"email?\",\n  l.outcome,\n  l.score_given,\n  l.score_maximum,\n  l.times_received,\n  l.first_received_at,\n  l.last_received_at,\n  COUNT(*) OVER () AS \"total_count!\"\nFROM lti_tool_score_log_entries l\n  LEFT JOIN user_details ud ON ud.user_id = l.user_id\n  AND (\n    EXISTS (\n      SELECT 1\n      FROM user_course_settings ucs\n      WHERE ucs.user_id = l.user_id\n        AND ucs.current_course_id = $2\n        AND ucs.deleted_at IS NULL\n    )\n    OR EXISTS (\n      SELECT 1\n      FROM lti_tool_resource_link_users lu\n      WHERE lu.user_id = l.user_id\n        AND lu.lti_tool_resource_link_id = l.lti_tool_resource_link_id\n        AND lu.deleted_at IS NULL\n    )\n  )\nWHERE l.lti_tool_resource_link_id = $1\n  AND l.deleted_at IS NULL\nORDER BY l.last_received_at DESC,\n  l.id\nLIMIT $3 OFFSET $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "user_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "first_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "first_name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "last_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "last_name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "email?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "user_details",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "outcome",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "score_given",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "score_given"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "score_maximum",
+        "type_info": "Float8",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "score_maximum"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "times_received",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "times_received"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "first_received_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "first_received_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "last_received_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_score_log_entries",
+            "name": "last_received_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "total_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f321c4859473b1954d38f8bff1b9e32039d4aefab3be41c97d1d1c6a7793d329"
+}

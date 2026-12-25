@@ -11,6 +11,8 @@ use super::types::{
     CounterpartLinkChange, CounterpartLinksResult, RemoveLeftoverLinksRequest,
     RemoveLeftoverLinksResult,
 };
+use crate::lti::lti_score_changes::{self, ScoreChangeKind};
+use crate::lti::scored_content::ScoredContent;
 use crate::{exercise_language_groups, page_language_groups, prelude::*};
 
 /// Whether links are between pages (page language groups) or exercises (exercise language groups).
@@ -48,6 +50,9 @@ pub async fn apply_link_changes(
     changes: &[CounterpartLinkChange],
 ) -> ModelResult<CounterpartLinksResult> {
     let mut tx = conn.begin().await?;
+    let ids = changed_item_ids(changes);
+    // At once and in order, so that two calls cannot deadlock.
+    lock_items(&mut tx, kind, &ids).await?;
     let mut result = CounterpartLinksResult {
         linked_count: 0,
         unlinked_count: 0,
@@ -66,8 +71,30 @@ pub async fn apply_link_changes(
             }
         }
     }
+    note_scores_changed(&mut tx, course_language_group_id).await?;
     tx.commit().await?;
     Ok(result)
+}
+
+/// What counts for a page or an exercise of the course may differ.
+async fn note_scores_changed(conn: &mut PgConnection, language_group: Uuid) -> ModelResult<()> {
+    let content = ScoredContent::Course { language_group };
+    lti_score_changes::content_changed(conn, content, None, ScoreChangeKind::Changed).await
+}
+
+/// Every item that the changes name, once.
+fn changed_item_ids(changes: &[CounterpartLinkChange]) -> Vec<Uuid> {
+    let mut ids: Vec<Uuid> = changes
+        .iter()
+        .flat_map(|change| match change {
+            CounterpartLinkChange::Link { ids } => ids.as_slice(),
+            CounterpartLinkChange::Unlink { id } => std::slice::from_ref(id),
+        })
+        .copied()
+        .collect();
+    ids.sort();
+    ids.dedup();
+    ids
 }
 
 /// Makes exactly `ids` counterparts of each other; their former counterparts that are not listed
@@ -224,6 +251,7 @@ pub async fn remove_leftover_links(
             json!({ "pages": pages, "exercises": exercises }),
         )
         .await?;
+        note_scores_changed(&mut tx, course_language_group_id).await?;
     }
     tx.commit().await?;
     Ok(RemoveLeftoverLinksResult { removed_count })

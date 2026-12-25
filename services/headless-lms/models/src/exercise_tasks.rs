@@ -13,6 +13,7 @@ use crate::{
     exercise_slides::{self, CourseMaterialExerciseSlide},
     exercise_task_gradings::{self, ExerciseTaskGrading},
     exercise_task_submissions::{self, ExerciseTaskSubmission},
+    exercises::LTI_TOOL_EXERCISE_TYPE,
     library::custom_view_exercises::CustomViewExerciseTaskSpec,
     prelude::*,
     user_exercise_states,
@@ -235,6 +236,26 @@ pub async fn get_course_material_exercise_tasks(
         } else {
             None
         };
+
+        if exercise_task.exercise_type == LTI_TOOL_EXERCISE_TYPE {
+            // The tool is launched instead of an exercise service's iframe.
+            material_tasks.push(CourseMaterialExerciseTask {
+                id: exercise_task.id,
+                exercise_service_slug: exercise_task.exercise_type,
+                exercise_slide_id: exercise_task.exercise_slide_id,
+                exercise_iframe_url: None,
+                prepares_answers: false,
+                pseudonumous_user_id: None,
+                assignment: exercise_task.assignment,
+                public_spec: exercise_task.public_spec,
+                model_solution_spec,
+                previous_submission,
+                previous_submission_grading,
+                order_number: exercise_task.order_number,
+                deleted_at: exercise_task.deleted_at,
+            });
+            continue;
+        }
 
         let (exercise_service, service_info) = exercise_service_slug_to_service_and_info
             .get(&exercise_task.exercise_type)
@@ -648,4 +669,42 @@ pub fn stream_course_exercise_tasks(
         course_id
     )
     .fetch(conn)
+}
+
+/// Changes the task's type and specs as `edit` does. Changes to other fields are ignored.
+///
+/// Only for test setup: the specs are not checked against the type.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut ExerciseTask),
+) -> ModelResult<()> {
+    let mut row = sqlx::query_as!(
+        ExerciseTask,
+        "
+SELECT *
+FROM exercise_tasks
+WHERE id = $1
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut row);
+    sqlx::query!(
+        "
+UPDATE exercise_tasks
+SET exercise_type = $2,
+  public_spec = $3,
+  private_spec = $4
+WHERE id = $1
+        ",
+        id,
+        row.exercise_type,
+        row.public_spec,
+        row.private_spec
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }

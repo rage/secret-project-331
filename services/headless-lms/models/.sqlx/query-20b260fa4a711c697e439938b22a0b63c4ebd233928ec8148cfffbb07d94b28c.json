@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT table_name::text AS \"table_name!\",\n  column_name::text AS \"column_name!\"\nFROM information_schema.columns\nWHERE table_schema = 'public'\n  AND table_name LIKE 'lti\\_%'\n  AND column_name = 'user_id'\nUNION\nSELECT c.relname::text,\n  a.attname::text\nFROM pg_constraint fk\n  JOIN pg_class c ON c.oid = fk.conrelid\n  JOIN pg_attribute a ON a.attrelid = fk.conrelid\n  AND a.attnum = ANY(fk.conkey)\nWHERE fk.contype = 'f'\n  AND fk.confrelid = 'public.users'::regclass\n  AND c.relname LIKE 'lti\\_%'\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table_name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "column_name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "20b260fa4a711c697e439938b22a0b63c4ebd233928ec8148cfffbb07d94b28c"
+}

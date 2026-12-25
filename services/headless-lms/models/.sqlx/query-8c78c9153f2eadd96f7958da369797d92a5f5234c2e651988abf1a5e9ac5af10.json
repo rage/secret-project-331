@@ -1,0 +1,240 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_platform_registrations (\n    id,\n    name,\n    state,\n    issuer,\n    client_id,\n    auth_login_url,\n    auth_token_url,\n    token_audience,\n    jwks_url,\n    public_key_pem,\n    extra_origins\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": {
+          "Custom": {
+            "name": "lti_registration_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "active",
+                "inactive"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "issuer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "issuer"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "client_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "auth_login_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "auth_login_url"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "auth_token_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "auth_token_url"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "token_audience",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "token_audience"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "jwks_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "jwks_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "public_key_pem",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "public_key_pem"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "extra_origins",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "extra_origins"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "registration_link_digest",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "registration_link_digest"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "registration_link_expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "registration_link_expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        {
+          "Custom": {
+            "name": "lti_registration_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "active",
+                "inactive"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "8c78c9153f2eadd96f7958da369797d92a5f5234c2e651988abf1a5e9ac5af10"
+}

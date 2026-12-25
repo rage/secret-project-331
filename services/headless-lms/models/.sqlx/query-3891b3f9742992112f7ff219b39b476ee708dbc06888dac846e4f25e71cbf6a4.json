@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_score_changes (lti_platform_resource_link_id, user_id, kind)\nSELECT lti_platform_resource_link_id,\n  user_id,\n  $3\nFROM lti_platform_link_users\nWHERE user_id = $1\n  AND target = $2\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        {
+          "Custom": {
+            "name": "lti_score_change_kind",
+            "kind": {
+              "Enum": [
+                "changed",
+                "reset",
+                "resend"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3891b3f9742992112f7ff219b39b476ee708dbc06888dac846e4f25e71cbf6a4"
+}

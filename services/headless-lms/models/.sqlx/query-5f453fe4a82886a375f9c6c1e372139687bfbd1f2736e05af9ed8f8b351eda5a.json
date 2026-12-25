@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT pr.id AS registration_id,\n  pr.name AS platform_name,\n  p.lti_platform_resource_link_id AS resource_link_id,\n  p.failing_since AS \"failing_since!\"\nFROM lti_delivery_pauses p\n  JOIN lti_platform_registrations pr ON pr.id = p.lti_platform_registration_id\nWHERE p.paused_until IS NOT NULL\n  AND p.failing_since <= $1\n  AND pr.state = 'active'\n  AND pr.deleted_at IS NULL\n  AND EXISTS (\n    SELECT 1\n    FROM lti_scores s\n      JOIN lti_platform_resource_links rl ON rl.id = s.lti_platform_resource_link_id\n      JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n    WHERE pd.lti_platform_registration_id = pr.id\n      AND (\n        p.lti_platform_resource_link_id IS NULL\n        OR rl.id = p.lti_platform_resource_link_id\n      )\n      AND (\n        s.status = 'failing'\n        OR (\n          s.status = 'waiting'\n          AND s.due_at <= now()\n        )\n      )\n      AND rl.scores_stopped_at IS NULL\n      AND rl.deleted_at IS NULL\n      AND pd.deleted_at IS NULL\n  )\nORDER BY pr.name,\n  pr.id,\n  p.lti_platform_resource_link_id NULLS FIRST\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "resource_link_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "lti_platform_resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "failing_since!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "failing_since"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "5f453fe4a82886a375f9c6c1e372139687bfbd1f2736e05af9ed8f8b351eda5a"
+}

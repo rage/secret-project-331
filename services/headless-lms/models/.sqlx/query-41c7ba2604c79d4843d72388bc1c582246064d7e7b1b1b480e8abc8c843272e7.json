@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_service_calls\nWHERE id IN (\n    SELECT id\n    FROM lti_service_calls\n    WHERE started_at < $1\n    LIMIT $2 FOR UPDATE SKIP LOCKED\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "41c7ba2604c79d4843d72388bc1c582246064d7e7b1b1b480e8abc8c843272e7"
+}

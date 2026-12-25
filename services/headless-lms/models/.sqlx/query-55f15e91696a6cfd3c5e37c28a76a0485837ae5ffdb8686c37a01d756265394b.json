@@ -1,0 +1,233 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT *\nFROM lti_platform_resource_links\nWHERE lti_platform_deployment_id = $1\n  AND deleted_at IS NULL\nORDER BY created_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_platform_deployment_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "lti_platform_deployment_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "resource_link_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "target",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "target"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "context_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "context_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "context_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "context_title"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "line_item_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_item_url"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "named_line_item_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "named_line_item_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "line_item_problem",
+        "type_info": {
+          "Custom": {
+            "name": "lti_line_item_problem",
+            "kind": {
+              "Enum": [
+                "another_link",
+                "no_owner",
+                "no_scope",
+                "another_site",
+                "gone"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_item_problem"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "line_item_checked_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_item_checked_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "line_items_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_items_url"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "ags_scopes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "ags_scopes"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "scores_stopped_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "scores_stopped_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "55f15e91696a6cfd3c5e37c28a76a0485837ae5ffdb8686c37a01d756265394b"
+}

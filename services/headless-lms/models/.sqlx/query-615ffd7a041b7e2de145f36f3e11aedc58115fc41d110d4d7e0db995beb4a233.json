@@ -222,6 +222,17 @@
             "name": "teacher_reviews_answer_after_locking"
           }
         }
+      },
+      {
+        "ordinal": 20,
+        "name": "uses_lti_tool",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exercises",
+            "name": "uses_lti_tool"
+          }
+        }
       }
     ],
     "parameters": {
@@ -251,6 +262,7 @@
       false,
       false,
       true,
+      false,
       false,
       false
     ]

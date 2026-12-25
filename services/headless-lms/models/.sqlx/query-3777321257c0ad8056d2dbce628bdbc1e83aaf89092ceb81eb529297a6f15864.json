@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT courses.id AS course_id,\n  courses.course_language_group_id,\n  courses.organization_id,\n  courses.name,\n  courses.language_code\nFROM lti_course_publications publications\n  JOIN courses ON courses.course_language_group_id = publications.course_language_group_id\n  JOIN organizations ON organizations.id = courses.organization_id\nWHERE publications.lti_platform_registration_id = $1\n  AND publications.deleted_at IS NULL\n  AND courses.deleted_at IS NULL\n  AND NOT courses.is_draft\n  AND organizations.deleted_at IS NULL\nORDER BY courses.created_at,\n  courses.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "course_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "course_language_group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "course_language_group_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "organization_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "organization_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "language_code",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "courses",
+            "name": "language_code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "3777321257c0ad8056d2dbce628bdbc1e83aaf89092ceb81eb529297a6f15864"
+}

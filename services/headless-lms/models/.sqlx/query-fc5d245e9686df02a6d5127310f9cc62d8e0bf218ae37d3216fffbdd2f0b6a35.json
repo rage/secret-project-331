@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nDELETE FROM lti_tool_score_log_entries\nWHERE lti_tool_resource_link_id = $1\n  AND user_id = $2\n  AND outcome = 'not_final'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc5d245e9686df02a6d5127310f9cc62d8e0bf218ae37d3216fffbdd2f0b6a35"
+}

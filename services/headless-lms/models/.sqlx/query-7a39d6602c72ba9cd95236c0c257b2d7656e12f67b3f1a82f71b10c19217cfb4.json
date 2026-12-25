@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH RECURSIVE history AS (\n  SELECT id,\n    course_id,\n    0 AS distance\n  FROM lti_tool_resource_links\n  WHERE id = $1\n  UNION ALL\n  SELECT source.id,\n    source.course_id,\n    h.distance + 1\n  FROM history h\n    JOIN courses c ON c.id = h.course_id\n    JOIN lti_tool_resource_links source ON source.course_id = c.copied_from\n    AND uuid_generate_v5(c.id, source.id::text) = h.id\n  WHERE h.distance < 100\n)\nSELECT id AS \"id!\"\nFROM history\nWHERE distance > 0\nORDER BY distance\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7a39d6602c72ba9cd95236c0c257b2d7656e12f67b3f1a82f71b10c19217cfb4"
+}

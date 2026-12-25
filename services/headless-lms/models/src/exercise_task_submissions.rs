@@ -10,6 +10,7 @@ use crate::{
     exercise_service_info::{self, ExerciseServiceInfoApi},
     exercise_services, exercise_slide_submissions, exercise_task_submission_files,
     exercise_tasks::{CourseMaterialExerciseTask, ExerciseTask},
+    exercises::LTI_TOOL_EXERCISE_TYPE,
     library::custom_view_exercises::{CustomViewExerciseTaskSubmission, CustomViewExerciseTasks},
     library::grading::SubmittedAnswer,
     peer_or_self_review_question_submissions::PeerOrSelfReviewQuestionSubmission,
@@ -1055,6 +1056,25 @@ pub async fn get_exercise_task_submission_info_by_exercise_slide_submission_id(
                     None,
                 )
             })?;
+        if task.exercise_type == LTI_TOOL_EXERCISE_TYPE {
+            // A tool's score has no exercise service to view it in.
+            res.push(CourseMaterialExerciseTask {
+                id: task.id,
+                exercise_service_slug: task.exercise_type.clone(),
+                exercise_slide_id: task.exercise_slide_id,
+                exercise_iframe_url: None,
+                prepares_answers: false,
+                pseudonumous_user_id: None,
+                assignment: task.assignment.clone(),
+                public_spec: task.public_spec.clone(),
+                model_solution_spec: task.model_solution_spec.clone(),
+                previous_submission: Some(ts),
+                previous_submission_grading: Some(grading.clone()),
+                order_number: task.order_number,
+                deleted_at: task.deleted_at,
+            });
+            continue;
+        }
         let (exercise_service, service_info) = exercise_service_slug_to_service_and_info
             .get(&task.exercise_type)
             .ok_or_else(|| {

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_service_calls\nSET started_at = started_at - $2::interval,\n  created_at = created_at - $2::interval,\n  deleted_at = deleted_at - $2::interval\nWHERE lti_platform_registration_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "38185977fba69ca81ec2eab1d2141992136bde73c409f3b199767c3f05006d3f"
+}

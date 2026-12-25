@@ -21,6 +21,8 @@ pub enum EmailTemplateType {
     TeacherNewsletter,
     VerifyNetwork,
     CourseDesignerWeeklyDigest,
+    /// Daily, to global admins: every platform whose scores do not arrive.
+    LtiFailureDigest,
     /// An admin checked Sisu by hand and found no enrollment behind the student's press.
     CreditRegistrationNotEnrolled,
     /// An admin checked Sisu by hand and found the student enrolled on another course.
@@ -59,6 +61,7 @@ impl EmailTemplateType {
                 | Self::CreditRegistrationActionNeeded
                 | Self::CreditRegistrationRegistered
                 | Self::CourseDesignerWeeklyDigest
+                | Self::LtiFailureDigest
                 | Self::CreditRegistrationNotEnrolled
                 | Self::CreditRegistrationWrongCourse
                 | Self::CreditRegistrationOldAccountSisuAddress
@@ -151,6 +154,19 @@ impl EmailTemplateType {
                 ("COURSE_NAME", "Introduction to Programming".to_string()),
                 ("MASKED_SISU_ADDRESS", "m*****n@example.com".to_string()),
                 ("STATUS_LINK", sample_status_page.url(base_url)),
+            ],
+            Self::LtiFailureDigest => vec![
+                ("PLATFORM_COUNT", "1".to_string()),
+                ("GIVEN_UP_COUNT", "2".to_string()),
+                ("FAILING_COUNT", "1".to_string()),
+                (
+                    "DETAILS",
+                    "[Example University] Exam Introduction to Programming: 2 given up, 1 still tried.".to_string(),
+                ),
+                (
+                    "LOG_LINK",
+                    format!("{base_url}/manage/lti/launches?view=service-calls"),
+                ),
             ],
             Self::CourseDesignerWeeklyDigest => vec![
                 ("PLAN_NAME", "Introduction to Programming".to_string()),

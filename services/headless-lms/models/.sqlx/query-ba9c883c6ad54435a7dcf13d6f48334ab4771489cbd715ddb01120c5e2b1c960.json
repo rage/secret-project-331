@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_score_changes (lti_platform_resource_link_id, user_id, kind)\nSELECT link_id,\n  $2,\n  $3\nFROM UNNEST($1::uuid []) AS link_id\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "lti_score_change_kind",
+            "kind": {
+              "Enum": [
+                "changed",
+                "reset",
+                "resend"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba9c883c6ad54435a7dcf13d6f48334ab4771489cbd715ddb01120c5e2b1c960"
+}

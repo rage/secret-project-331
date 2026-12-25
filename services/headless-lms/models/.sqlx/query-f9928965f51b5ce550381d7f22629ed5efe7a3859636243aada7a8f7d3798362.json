@@ -1,0 +1,85 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT *\nFROM lti_score_changes\nORDER BY created_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_score_changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_score_changes",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "lti_platform_resource_link_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_score_changes",
+            "name": "lti_platform_resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_score_changes",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "kind",
+        "type_info": {
+          "Custom": {
+            "name": "lti_score_change_kind",
+            "kind": {
+              "Enum": [
+                "changed",
+                "reset",
+                "resend"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_score_changes",
+            "name": "kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "f9928965f51b5ce550381d7f22629ed5efe7a3859636243aada7a8f7d3798362"
+}

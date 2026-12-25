@@ -70,7 +70,7 @@
     "nullable": [
       false,
       true,
-      true,
+      false,
       null,
       null,
       null,

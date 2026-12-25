@@ -12,7 +12,7 @@ use sqlx::{AssertSqlSafe, Postgres, QueryBuilder, Row};
 use url::Url;
 use utoipa::ToSchema;
 
-use crate::error::{TryToOptional, ensure_version};
+use crate::error::{TryToOptional, ensure_version, missing_model_error};
 use crate::{
     CourseOrExamId, SpecFetcher,
     chapters::{
@@ -25,8 +25,9 @@ use crate::{
     exercise_services::{get_internal_public_spec_url, get_model_solution_url},
     exercise_slides::ExerciseSlide,
     exercise_tasks::ExerciseTask,
-    exercises::Exercise,
+    exercises::{self, Exercise},
     library::chapter_unlocking::refuse_reviewed_exercises_in_points_chapters,
+    lti::lti_tool_resource_links,
     organizations::Organization,
     page_history::{self, HistoryChangeReason, PageHistoryContent},
     peer_or_self_review_configs::CmsPeerOrSelfReviewConfig,
@@ -1127,7 +1128,7 @@ WHERE pages.course_id = $1
 /// either the decoded-canonical or the legacy fully-encoded form (see
 /// [`url_path_lookup_candidates`]). Shared by the page lookup and its tests so both exercise
 /// the same candidate-matching logic.
-async fn find_page_by_requested_path(
+pub async fn find_page_by_requested_path(
     conn: &mut PgConnection,
     course_id: Uuid,
     url_path: &str,
@@ -1519,6 +1520,9 @@ pub struct CmsPageExercise {
     pub peer_or_self_review_questions: Option<Vec<CmsPeerOrSelfReviewQuestion>>,
     pub use_course_default_peer_or_self_review_config: bool,
     pub teacher_reviews_answer_after_locking: bool,
+    /// Whether an external LTI tool provides the exercise. Absent from old page history.
+    #[serde(default)]
+    pub uses_lti_tool: bool,
 }
 
 impl CmsPageExercise {
@@ -1540,6 +1544,7 @@ impl CmsPageExercise {
             use_course_default_peer_or_self_review_config: exercise
                 .use_course_default_peer_or_self_review_config,
             teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
+            uses_lti_tool: exercise.uses_lti_tool,
             peer_or_self_review_config,
             peer_or_self_review_questions,
         }
@@ -1676,6 +1681,51 @@ impl CmsPageUpdate {
                 },
                 "Exercise slide must have at least one task.".to_string()
             ));
+        }
+        self.validate_lti_exercises()
+    }
+
+    /// Checks that LTI exercises, and only they, consist of one slide with one task that names a link.
+    fn validate_lti_exercises(&self) -> ModelResult<()> {
+        let is_lti_task =
+            |task: &CmsPageExerciseTask| task.exercise_type == exercises::LTI_TOOL_EXERCISE_TYPE;
+        for exercise in &self.exercises {
+            let slides = self
+                .exercise_slides
+                .iter()
+                .filter(|slide| slide.exercise_id == exercise.id)
+                .collect::<Vec<_>>();
+            let tasks = self
+                .exercise_tasks
+                .iter()
+                .filter(|task| {
+                    slides
+                        .iter()
+                        .any(|slide| slide.id == task.exercise_slide_id)
+                })
+                .collect::<Vec<_>>();
+            let is_valid = if exercise.uses_lti_tool {
+                slides.len() == 1
+                    && matches!(tasks[..], [task] if is_lti_task(task)
+                        && task.repository_exercise_id.is_none())
+            } else {
+                !tasks.iter().any(|task| is_lti_task(task))
+            };
+            if !is_valid {
+                return Err(refused_lti_block(
+                    exercise.id,
+                    "An exercise of an external tool must consist of the tool alone.",
+                ));
+            }
+            let lacks_tool = |task: &&CmsPageExerciseTask| {
+                exercises::link_id_of_lti_task_spec(task.private_spec.as_ref()).is_none()
+            };
+            if exercise.uses_lti_tool && tasks.iter().any(lacks_tool) {
+                return Err(refused_lti_block(
+                    exercise.id,
+                    "Add a tool to the external tool exercise before saving.",
+                ));
+            }
         }
         Ok(())
     }
@@ -1969,6 +2019,27 @@ RETURNING id,
     .fetch_one(&mut *conn)
     .await?;
 
+    if page.exam_id.is_some()
+        && let Some(exercise) = cms_page_update
+            .exercises
+            .iter()
+            .find(|exercise| exercise.uses_lti_tool)
+    {
+        return Err(refused_lti_block(
+            exercise.id,
+            "An exam cannot have exercises of external tools.",
+        ));
+    }
+    if let Some(block_id) =
+        lti_tool_resource_links::find_block_with_foreign_link(conn, &content, page.course_id)
+            .await?
+    {
+        return Err(refused_lti_block(
+            block_id,
+            "The external tool of the block is not available in this course. Pick a tool again.",
+        ));
+    }
+
     // Fetch the existing custom peer-review configs/questions before deleting exercises below. Both
     // queries join `exercises` with `deleted_at IS NULL`, so they must run before
     // `delete_exercises_by_page_id` or they would return nothing. They are used as a fallback to
@@ -2183,6 +2254,7 @@ RETURNING id,
     .await?;
     let final_tasks = upsert_exercise_tasks(
         conn,
+        &remapped_exercises,
         &remapped_exercise_slides,
         &existing_exercise_task_specs,
         &cms_page_update.exercise_tasks,
@@ -2341,6 +2413,17 @@ WHERE p.id = $1
     Ok(updated)
 }
 
+/// A page save refused because of an LTI exercise or tool block. The editor shows the error there.
+fn refused_lti_block(block_id: Uuid, description: &'static str) -> ModelError {
+    model_err!(
+        PreconditionFailedWithCMSAnchorBlockId {
+            id: block_id,
+            description,
+        },
+        description.to_string()
+    )
+}
+
 /// Where a saved task already existing means that saving it adds nothing.
 #[derive(Debug, Clone, Copy)]
 pub enum ExistingTasks {
@@ -2439,6 +2522,13 @@ async fn upsert_exercises(
         let mut exercise_language_group_id = None;
 
         if let Some(db_exercise) = db_exercise {
+            // Points from before the change would otherwise add up with the new ones.
+            if db_exercise.uses_lti_tool != exercise_update.uses_lti_tool {
+                return Err(refused_lti_block(
+                    exercise_update.id,
+                    "An exercise cannot be changed to or from an exercise of an external tool. Add a new exercise instead.",
+                ));
+            }
             exercise_language_group_id = db_exercise.exercise_language_group_id;
         }
         if let (None, Some(course_id)) = (exercise_language_group_id, page.course_id) {
@@ -2454,6 +2544,8 @@ async fn upsert_exercises(
             );
         }
 
+        // The tool decides how many times and how the learner answers.
+        let is_reviewed_and_limited_here = !exercise_update.uses_lti_tool;
         let exercise = sqlx::query_as!(
             Exercise,
             "
@@ -2473,7 +2565,8 @@ INSERT INTO exercises(
     needs_self_review,
     use_course_default_peer_or_self_review_config,
     exercise_language_group_id,
-    teacher_reviews_answer_after_locking
+    teacher_reviews_answer_after_locking,
+    uses_lti_tool
   )
 VALUES (
     $1,
@@ -2491,7 +2584,8 @@ VALUES (
     $13,
     $14,
     $15,
-    $16
+    $16,
+    $17
   ) ON CONFLICT (id) DO
 UPDATE
 SET course_id = $2,
@@ -2509,6 +2603,7 @@ SET course_id = $2,
   use_course_default_peer_or_self_review_config = $14,
   exercise_language_group_id = $15,
   teacher_reviews_answer_after_locking = $16,
+  uses_lti_tool = $17,
   deleted_at = NULL
 RETURNING *;
             ",
@@ -2521,13 +2616,14 @@ RETURNING *;
             page.exam_id,
             exercise_update.score_maximum,
             exercise_update.max_tries_per_slide,
-            exercise_update.limit_number_of_tries,
+            exercise_update.limit_number_of_tries && is_reviewed_and_limited_here,
             exercise_update.deadline,
-            exercise_update.needs_peer_review,
-            exercise_update.needs_self_review,
+            exercise_update.needs_peer_review && is_reviewed_and_limited_here,
+            exercise_update.needs_self_review && is_reviewed_and_limited_here,
             exercise_update.use_course_default_peer_or_self_review_config,
             exercise_language_group_id,
             exercise_update.teacher_reviews_answer_after_locking,
+            exercise_update.uses_lti_tool,
         )
         .fetch_one(&mut *conn)
         .await?;
@@ -2618,6 +2714,7 @@ fn spec_refused_by_service(error: ModelError, task: &CmsPageExerciseTask) -> Mod
 #[allow(clippy::too_many_arguments)]
 async fn upsert_exercise_tasks(
     conn: &mut PgConnection,
+    remapped_exercises: &HashMap<Uuid, Exercise>,
     remapped_slides: &HashMap<Uuid, CmsPageExerciseSlide>,
     existing_task_specs: &[ExerciseTaskIdAndSpec],
     task_updates: &[CmsPageExerciseTask],
@@ -2707,6 +2804,25 @@ async fn upsert_exercise_tasks(
         let declares_spec_files = exercise_service_hashmap
             .get(&task_update.exercise_type)
             .is_some_and(|(_service, info)| info.declares_spec_files);
+        let safe_for_db_exercise_slide = remapped_slides
+            .get(&task_update.exercise_slide_id)
+            .ok_or_else(missing_model_error(
+                ModelErrorType::InvalidRequest,
+                "Illegal exercise slide id for exercise task.",
+            ))?;
+        if task_update.exercise_type == exercises::LTI_TOOL_EXERCISE_TYPE {
+            let task = upsert_lti_exercise_task(
+                conn,
+                remapped_exercises,
+                safe_for_db_exercise_slide,
+                existing_exercise_task,
+                safe_for_db_exercise_task_id,
+                task_update,
+            )
+            .await?;
+            remapped_exercise_tasks.push(task);
+            continue;
+        }
         let refused_spec = |error: ModelError| spec_refused_by_service(error, task_update);
         let model_solution = fetch_derived_spec(
             existing_exercise_task,
@@ -2734,15 +2850,6 @@ async fn upsert_exercise_tasks(
         .map_err(refused_spec)?;
         let model_solution_spec = model_solution.spec;
         let public_spec = public.spec;
-        let safe_for_db_exercise_slide_id = remapped_slides
-            .get(&task_update.exercise_slide_id)
-            .ok_or_else(|| {
-                model_err!(
-                    InvalidRequest,
-                    "Illegal exercise slide id for exercise task.".to_string()
-                )
-            })?
-            .id;
 
         // Upsert
         let upserted = sqlx::query!(
@@ -2780,7 +2887,7 @@ RETURNING id,
   repository_exercise_id
                 ",
             safe_for_db_exercise_task_id,
-            safe_for_db_exercise_slide_id,
+            safe_for_db_exercise_slide.id,
             task_update.exercise_type,
             task_update.assignment,
             public_spec,
@@ -2833,6 +2940,91 @@ RETURNING id,
         })
     }
     Ok(remapped_exercise_tasks)
+}
+
+/// Saves the task of an LTI exercise and attaches the link it names to the exercise. The specs name
+/// the link that the exercise ends up with, which may be a copy.
+async fn upsert_lti_exercise_task(
+    conn: &mut PgConnection,
+    remapped_exercises: &HashMap<Uuid, Exercise>,
+    slide: &CmsPageExerciseSlide,
+    existing_task: Option<&ExerciseTaskIdAndSpec>,
+    safe_for_db_task_id: Uuid,
+    task_update: &CmsPageExerciseTask,
+) -> ModelResult<CmsPageExerciseTask> {
+    let (editor_exercise_id, exercise) = remapped_exercises
+        .iter()
+        .find(|(_, exercise)| exercise.id == slide.exercise_id)
+        .ok_or_else(missing_model_error(
+            ModelErrorType::InvalidRequest,
+            "Illegal exercise id for exercise slide.",
+        ))?;
+    let stored_link_id = existing_task
+        .and_then(|task| exercises::link_id_of_lti_task_spec(task.private_spec.as_ref()));
+    let attached_link_id =
+        match exercises::link_id_of_lti_task_spec(task_update.private_spec.as_ref()) {
+            Some(link_id) => {
+                lti_tool_resource_links::attach_exercise(conn, link_id, stored_link_id, exercise)
+                    .await?
+            }
+            None => None,
+        };
+    let link_id = attached_link_id.ok_or_else(|| {
+        refused_lti_block(
+            *editor_exercise_id,
+            "The external tool of the exercise is not available in this course. Pick a tool again.",
+        )
+    })?;
+
+    let saved = sqlx::query!(
+        "
+INSERT INTO exercise_tasks(
+    id,
+    exercise_slide_id,
+    exercise_type,
+    assignment,
+    public_spec,
+    private_spec,
+    order_number
+  )
+VALUES ($1, $2, $3, $4, $5, $5, $6) ON CONFLICT (id) DO
+UPDATE
+SET exercise_slide_id = $2,
+  exercise_type = $3,
+  assignment = $4,
+  public_spec = $5,
+  private_spec = $5,
+  model_solution_spec = NULL,
+  order_number = $6,
+  repository_exercise_id = NULL,
+  repository_exercise_checksum = NULL,
+  deleted_at = NULL
+RETURNING id,
+  exercise_slide_id,
+  assignment,
+  exercise_type,
+  private_spec,
+  order_number
+        ",
+        safe_for_db_task_id,
+        slide.id,
+        exercises::LTI_TOOL_EXERCISE_TYPE,
+        task_update.assignment,
+        exercises::lti_task_spec(link_id),
+        task_update.order_number,
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(CmsPageExerciseTask {
+        id: saved.id,
+        exercise_slide_id: saved.exercise_slide_id,
+        assignment: saved.assignment,
+        exercise_type: saved.exercise_type,
+        private_spec: saved.private_spec,
+        order_number: saved.order_number,
+        private_spec_files: vec![],
+        repository_exercise_id: None,
+    })
 }
 
 pub async fn upsert_peer_or_self_review_configs(
@@ -5253,6 +5445,70 @@ WHERE id = ANY($1)
     Ok(pages)
 }
 
+/// Changes the page's place, path, content, visibility, language group, age and deletion as `edit` does.
+/// Changes to other fields are ignored.
+///
+/// Only for test setup: it records no history or redirects and leaves the page's exercises as they are.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut Page),
+) -> ModelResult<()> {
+    let mut row = sqlx::query_as!(
+        Page,
+        "
+SELECT id,
+  created_at,
+  updated_at,
+  course_id,
+  exam_id,
+  chapter_id,
+  url_path,
+  title,
+  deleted_at,
+  content,
+  order_number,
+  copied_from,
+  hidden,
+  page_language_group_id
+FROM pages
+WHERE id = $1
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut row);
+    sqlx::query!(
+        "
+UPDATE pages
+SET created_at = $2,
+  deleted_at = $3,
+  course_id = $4,
+  exam_id = $5,
+  chapter_id = $6,
+  url_path = $7,
+  content = $8,
+  hidden = $9,
+  page_language_group_id = $10
+WHERE id = $1
+        ",
+        id,
+        row.created_at,
+        row.deleted_at,
+        row.course_id,
+        row.exam_id,
+        row.chapter_id,
+        row.url_path,
+        row.content,
+        row.hidden,
+        row.page_language_group_id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod test {
     use chrono::TimeZone;
@@ -5510,6 +5766,7 @@ mod test {
             peer_or_self_review_questions: None,
             use_course_default_peer_or_self_review_config: false,
             teacher_reviews_answer_after_locking: true,
+            uses_lti_tool: false,
         };
         let e1_s1 = CmsPageExerciseSlide {
             id: Uuid::parse_str("43380e81-6ff2-4f46-9f38-af0ac6a8421a").unwrap(),
@@ -6083,5 +6340,405 @@ mod test {
         derive_from_declaring_service(serde_json::json!({ "files": [] }))
             .await
             .expect_err("an envelope without its spec key is not an envelope");
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod lti_exercise_tests {
+    use super::*;
+    use crate::lti::lti_tool_resource_links::tests::{insert_block_link, insert_link};
+    use crate::{exams::NewExam, test_helper::*};
+
+    /// A page whose exercises are of the given links.
+    pub(crate) fn update_with(link_ids: &[Uuid]) -> CmsPageUpdate {
+        let mut update = CmsPageUpdate {
+            content: vec![],
+            exercises: vec![],
+            exercise_slides: vec![],
+            exercise_tasks: vec![],
+            url_path: "/lti".to_string(),
+            title: "LTI".to_string(),
+            chapter_id: None,
+            hidden: false,
+        };
+        for link_id in link_ids {
+            let exercise_id = Uuid::new_v4();
+            let slide_id = Uuid::new_v4();
+            update.exercises.push(CmsPageExercise {
+                id: exercise_id,
+                name: "Simulation".to_string(),
+                order_number: update.exercises.len() as i32,
+                score_maximum: 5,
+                max_tries_per_slide: Some(1),
+                limit_number_of_tries: true,
+                deadline: None,
+                needs_peer_review: true,
+                needs_self_review: true,
+                peer_or_self_review_config: None,
+                peer_or_self_review_questions: None,
+                use_course_default_peer_or_self_review_config: true,
+                teacher_reviews_answer_after_locking: true,
+                uses_lti_tool: true,
+            });
+            update.exercise_slides.push(CmsPageExerciseSlide {
+                id: slide_id,
+                exercise_id,
+                order_number: 0,
+            });
+            update.exercise_tasks.push(CmsPageExerciseTask {
+                id: Uuid::new_v4(),
+                exercise_slide_id: slide_id,
+                assignment: json!([]),
+                exercise_type: exercises::LTI_TOOL_EXERCISE_TYPE.to_string(),
+                private_spec: Some(exercises::lti_task_spec(*link_id)),
+                order_number: 0,
+                private_spec_files: vec![],
+                repository_exercise_id: None,
+            });
+        }
+        update
+    }
+
+    pub(crate) async fn save(
+        conn: &mut PgConnection,
+        page_id: Uuid,
+        user_id: Uuid,
+        cms_page_update: CmsPageUpdate,
+    ) -> ModelResult<ContentManagementPage> {
+        update_page(
+            conn,
+            PageUpdateArgs {
+                page_id,
+                author: HistoryAuthor::user(user_id),
+                cms_page_update,
+                retain_ids: false,
+                history_change_reason: HistoryChangeReason::PageSaved,
+                is_exam_page: false,
+            },
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+    }
+
+    /// The same page again, as the editor would send it.
+    fn resave(saved: ContentManagementPage) -> CmsPageUpdate {
+        CmsPageUpdate {
+            exercises: saved.exercises,
+            exercise_slides: saved.exercise_slides,
+            exercise_tasks: saved.exercise_tasks,
+            ..update_with(&[])
+        }
+    }
+
+    fn link_id(task: &CmsPageExerciseTask) -> Uuid {
+        exercises::link_id_of_lti_task_spec(task.private_spec.as_ref()).unwrap()
+    }
+
+    #[track_caller]
+    fn assert_refused_at(result: ModelResult<ContentManagementPage>, exercise_id: Uuid) {
+        let error = result.expect_err("the save must be refused");
+        assert!(
+            matches!(
+                error.error_type(),
+                ModelErrorType::PreconditionFailedWithCMSAnchorBlockId { id, .. } if *id == exercise_id
+            ),
+            "{error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_lti_exercise_is_saved_with_its_link_and_kept_by_later_saves() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        let conn: &mut PgConnection = tx.as_mut();
+        let link = insert_link(conn, course).await;
+
+        let mut saved = save(conn, page, user, update_with(&[link.id]))
+            .await
+            .unwrap();
+        for _ in 0..2 {
+            assert_eq!(link_id(&saved.exercise_tasks[0]), link.id);
+            let exercise = exercises::get_by_id(conn, saved.exercises[0].id)
+                .await
+                .unwrap();
+            assert!(exercise.uses_lti_tool);
+            assert!(exercise.teacher_reviews_answer_after_locking);
+            assert!(!exercise.needs_peer_review);
+            assert!(!exercise.needs_self_review);
+            assert!(!exercise.limit_number_of_tries);
+            let attached = lti_tool_resource_links::get_by_exercise(conn, exercise.id)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(attached.id, link.id);
+            let task =
+                crate::exercise_tasks::get_exercise_task_by_id(conn, saved.exercise_tasks[0].id)
+                    .await
+                    .unwrap();
+            assert_eq!(task.public_spec, Some(exercises::lti_task_spec(link.id)));
+            assert_eq!(task.model_solution_spec, None);
+            saved = save(conn, page, user, resave(saved)).await.unwrap();
+        }
+
+        // Another tool replaces the first one.
+        let other = insert_link(conn, course).await;
+        let mut update = resave(saved);
+        update.exercise_tasks[0].private_spec = Some(exercises::lti_task_spec(other.id));
+        let saved = save(conn, page, user, update).await.unwrap();
+        assert_eq!(link_id(&saved.exercise_tasks[0]), other.id);
+        assert!(
+            lti_tool_resource_links::get_by_id(conn, link.id)
+                .await
+                .is_err()
+        );
+
+        // A removed tool does not keep the page from being saved.
+        lti_tool_resource_links::delete(conn, other.id)
+            .await
+            .unwrap();
+        let saved = save(conn, page, user, resave(saved)).await.unwrap();
+        assert_eq!(link_id(&saved.exercise_tasks[0]), other.id);
+    }
+
+    #[tokio::test]
+    async fn a_duplicated_exercise_gets_a_link_of_its_own() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        let conn: &mut PgConnection = tx.as_mut();
+        let link = insert_link(conn, course).await;
+        let mut update = update_with(&[link.id]);
+        let CmsPageUpdate {
+            exercises,
+            exercise_slides,
+            exercise_tasks,
+            ..
+        } = update.clone();
+        update.exercises.extend(exercises);
+        update.exercise_slides.extend(exercise_slides);
+        update.exercise_tasks.extend(exercise_tasks);
+
+        let saved = save(conn, page, user, update).await.unwrap();
+        assert_eq!(saved.exercises.len(), 2);
+        let mut link_ids = Vec::new();
+        for exercise in &saved.exercises {
+            let attached = lti_tool_resource_links::get_by_exercise(conn, exercise.id)
+                .await
+                .unwrap()
+                .unwrap();
+            link_ids.push(attached.id);
+        }
+        link_ids.sort();
+        let mut named = saved.exercise_tasks.iter().map(link_id).collect::<Vec<_>>();
+        named.sort();
+        assert_eq!(link_ids, named);
+        assert_ne!(named[0], named[1]);
+        assert!(named.contains(&link.id));
+    }
+
+    #[tokio::test]
+    async fn the_kind_of_an_exercise_cannot_change() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page, :exercise, :slide, :task);
+        let conn: &mut PgConnection = tx.as_mut();
+        let link = insert_link(conn, course).await;
+        let mut to_lti = update_with(&[link.id]);
+        to_lti.exercises[0].id = exercise;
+        to_lti.exercise_slides[0].id = slide;
+        to_lti.exercise_slides[0].exercise_id = exercise;
+        to_lti.exercise_tasks[0].id = task;
+        to_lti.exercise_tasks[0].exercise_slide_id = slide;
+        assert_refused_at(save(conn, page, user, to_lti).await, exercise);
+
+        let saved = save(conn, page, user, update_with(&[link.id]))
+            .await
+            .unwrap();
+        let id = saved.exercises[0].id;
+        let mut from_lti = resave(saved);
+        from_lti.exercises[0].uses_lti_tool = false;
+        from_lti.exercise_tasks[0].exercise_type = TEST_HELPER_EXERCISE_SERVICE_NAME.to_string();
+        assert_refused_at(save(conn, page, user, from_lti).await, id);
+    }
+
+    #[tokio::test]
+    async fn unusable_links_and_exams_are_refused() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        insert_data!(tx: tx, user: user, org: org; course: other_course);
+        let conn: &mut PgConnection = tx.as_mut();
+        let foreign = insert_link(conn, other_course).await;
+        for link_id in [foreign.id, Uuid::new_v4()] {
+            let update = update_with(&[link_id]);
+            let id = update.exercises[0].id;
+            assert_refused_at(save(conn, page, user, update).await, id);
+        }
+
+        let exam = crate::exams::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &NewExam {
+                name: "exam".to_string(),
+                starts_at: None,
+                ends_at: None,
+                time_minutes: 60,
+                organization_id: org,
+                minimum_points_treshold: 0,
+                grade_manually: false,
+            },
+        )
+        .await
+        .unwrap();
+        let (exam_page, _) = insert_exam_page(
+            conn,
+            exam,
+            NewPage {
+                exercises: vec![],
+                exercise_slides: vec![],
+                exercise_tasks: vec![],
+                content: vec![],
+                url_path: "/exam".to_string(),
+                title: "exam".to_string(),
+                course_id: None,
+                exam_id: Some(exam),
+                chapter_id: None,
+                front_page_of_chapter_id: None,
+                content_search_language: None,
+                hidden: false,
+            },
+            user,
+        )
+        .await
+        .unwrap();
+        let link = insert_link(conn, course).await;
+        let update = update_with(&[link.id]);
+        let id = update.exercises[0].id;
+        assert_refused_at(save(conn, exam_page, user, update).await, id);
+    }
+
+    #[test]
+    fn an_lti_exercise_is_exactly_one_task_that_names_a_link() {
+        let valid = update_with(&[Uuid::new_v4()]);
+        assert!(valid.validate_exercise_data().is_ok());
+
+        let mut unflagged = valid.clone();
+        unflagged.exercises[0].uses_lti_tool = false;
+        let mut other_type = valid.clone();
+        other_type.exercise_tasks[0].exercise_type = "quizzes".to_string();
+        let mut two_tasks = valid.clone();
+        two_tasks.exercise_tasks.push(CmsPageExerciseTask {
+            id: Uuid::new_v4(),
+            ..valid.exercise_tasks[0].clone()
+        });
+        let mut repository_exercise = valid;
+        repository_exercise.exercise_tasks[0].repository_exercise_id = Some(Uuid::new_v4());
+        for invalid in [unflagged, other_type, two_tasks, repository_exercise] {
+            let error = invalid.validate_exercise_data().unwrap_err();
+            assert_eq!(
+                error.message(),
+                "An exercise of an external tool must consist of the tool alone."
+            );
+        }
+    }
+
+    #[test]
+    fn an_lti_exercise_without_a_tool_says_that_one_must_be_added() {
+        for spec in [None, Some(json!(null)), Some(json!({}))] {
+            let mut update = update_with(&[Uuid::new_v4()]);
+            update.exercise_tasks[0].private_spec = spec;
+            let error = update.validate_exercise_data().unwrap_err();
+            assert_eq!(
+                error.message(),
+                "Add a tool to the external tool exercise before saving."
+            );
+        }
+    }
+
+    #[test]
+    fn old_page_history_has_no_lti_exercises() {
+        let mut exercise = serde_json::to_value(&update_with(&[Uuid::nil()]).exercises[0]).unwrap();
+        exercise.as_object_mut().unwrap().remove("uses_lti_tool");
+        let exercise: CmsPageExercise = serde_json::from_value(exercise).unwrap();
+        assert!(!exercise.uses_lti_tool);
+    }
+
+    /// A page with a block of the link inside another block. Returns also the block's id.
+    fn update_with_block(link_id: Uuid) -> (CmsPageUpdate, Uuid) {
+        let client_id = Uuid::new_v4();
+        let mut update = update_with(&[]);
+        update.content = serde_json::from_value(json!([{
+            "clientId": Uuid::new_v4(),
+            "name": "core/group",
+            "isValid": true,
+            "attributes": {},
+            "innerBlocks": [{
+                "clientId": client_id,
+                "name": "moocfi/lti-tool",
+                "isValid": true,
+                "attributes": { "resourceLinkId": link_id },
+                "innerBlocks": [],
+            }],
+        }]))
+        .unwrap();
+        (update, client_id)
+    }
+
+    #[tokio::test]
+    async fn a_tool_block_copied_from_another_course_is_refused() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        insert_data!(tx: tx, user: user, org: org; course: other_course);
+        let conn: &mut PgConnection = tx.as_mut();
+        let own = insert_block_link(conn, course).await;
+        let foreign = insert_block_link(conn, other_course).await;
+
+        for link_id in [foreign.id, Uuid::new_v4()] {
+            let mut savepoint = conn.begin().await.unwrap();
+            let (update, block) = update_with_block(link_id);
+            assert_refused_at(save(&mut savepoint, page, user, update).await, block);
+            savepoint.rollback().await.unwrap();
+        }
+        // A copy within the course keeps the link, and a removed tool does not stop later saves.
+        save(conn, page, user, update_with_block(own.id).0)
+            .await
+            .unwrap();
+        lti_tool_resource_links::delete(conn, own.id).await.unwrap();
+        save(conn, page, user, update_with_block(own.id).0)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_restored_page_has_the_links_of_its_tool_blocks() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, :course_module, :chapter, :page);
+        let conn: &mut PgConnection = tx.as_mut();
+        let link = insert_block_link(conn, course).await;
+        save(conn, page, user, update_with_block(link.id).0)
+            .await
+            .unwrap();
+        let history = crate::page_history::history(conn, page, Pagination::default())
+            .await
+            .unwrap();
+        let with_block = history
+            .iter()
+            .find(|it| it.content.to_string().contains("resourceLinkId"))
+            .unwrap()
+            .id;
+        save(conn, page, user, update_with(&[])).await.unwrap();
+
+        restore(
+            conn,
+            page,
+            with_block,
+            user,
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+        .unwrap();
+
+        let restored = get_page(conn, page).await.unwrap();
+        assert!(restored.content.to_string().contains(&link.id.to_string()));
+        let links = lti_tool_resource_links::get_by_course(conn, course)
+            .await
+            .unwrap();
+        assert_eq!(
+            links.iter().map(|link| link.id).collect::<Vec<_>>(),
+            [link.id]
+        );
     }
 }

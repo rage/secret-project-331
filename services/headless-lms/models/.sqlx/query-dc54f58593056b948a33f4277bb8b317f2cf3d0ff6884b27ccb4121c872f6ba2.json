@@ -1,0 +1,87 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH links AS (\n  SELECT s.lti_platform_resource_link_id AS id,\n    COUNT(*) FILTER (\n      WHERE s.status = 'given_up'\n        AND s.updated_at > $1\n    ) AS given_up,\n    COUNT(*) FILTER (\n      WHERE s.status = 'failing'\n        AND s.failing_since <= $2\n    ) AS failing,\n    BOOL_OR(s.status = 'waiting') AS has_waiting\n  FROM lti_scores s\n    JOIN lti_platform_resource_links rl ON rl.id = s.lti_platform_resource_link_id\n    JOIN lti_platform_link_users lu ON lu.lti_platform_resource_link_id = rl.id\n    AND lu.user_id = s.user_id\n    AND lu.target = rl.target\n    AND lu.deleted_at IS NULL\n  WHERE s.status IN ('waiting', 'failing', 'given_up')\n    AND lu.is_learner\n    AND rl.scores_stopped_at IS NULL\n    AND rl.deleted_at IS NULL\n  GROUP BY s.lti_platform_resource_link_id\n),\ntold AS (\n  SELECT links.*,\n    CASE\n      WHEN links.has_waiting\n      AND rl.line_item_url IS NULL THEN rl.line_item_problem\n    END AS problem,\n    rl.lti_platform_deployment_id\n  FROM links\n    JOIN lti_platform_resource_links rl ON rl.id = links.id\n)\nSELECT pr.id AS registration_id,\n  pr.name AS platform_name,\n  told.id AS \"resource_link_id!\",\n  told.given_up AS \"given_up!\",\n  told.failing AS \"failing!\",\n  told.problem AS \"problem?\"\nFROM told\n  JOIN lti_platform_deployments pd ON pd.id = told.lti_platform_deployment_id\n  JOIN lti_platform_registrations pr ON pr.id = pd.lti_platform_registration_id\nWHERE pr.state = 'active'\n  AND pr.deleted_at IS NULL\n  AND pd.deleted_at IS NULL\n  AND (\n    told.given_up > 0\n    OR told.failing > 0\n    OR told.problem IS NOT NULL\n  )\nORDER BY pr.name,\n  pr.id,\n  told.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "platform_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "resource_link_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_scores",
+            "name": "lti_platform_resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "given_up!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "failing!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "problem?",
+        "type_info": {
+          "Custom": {
+            "name": "lti_line_item_problem",
+            "kind": {
+              "Enum": [
+                "another_link",
+                "no_owner",
+                "no_scope",
+                "another_site",
+                "gone"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "dc54f58593056b948a33f4277bb8b317f2cf3d0ff6884b27ccb4121c872f6ba2"
+}

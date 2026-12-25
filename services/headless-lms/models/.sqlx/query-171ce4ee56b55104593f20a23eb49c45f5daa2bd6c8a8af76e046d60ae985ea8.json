@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT lti_platform_registration_id AS registration_id,\n  paused_until AS \"paused_until!\",\n  failing_since,\n  failure_count AS consecutive_failures\nFROM lti_delivery_pauses\nWHERE lti_platform_resource_link_id IS NULL\n  AND paused_until > now()\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "lti_platform_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "paused_until!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "paused_until"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "failing_since",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "failing_since"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "consecutive_failures",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_delivery_pauses",
+            "name": "failure_count"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "171ce4ee56b55104593f20a23eb49c45f5daa2bd6c8a8af76e046d60ae985ea8"
+}

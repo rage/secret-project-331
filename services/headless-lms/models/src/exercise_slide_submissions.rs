@@ -1273,6 +1273,24 @@ pub async fn delete_by_id(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> 
     Ok(())
 }
 
+/// Changes when the submission was made.
+///
+/// Only for test setup: `now()` stands still in a transaction, so rows made in one are equally old.
+pub async fn set_created_at_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    created_at: DateTime<Utc>,
+) -> ModelResult<()> {
+    sqlx::query!(
+        "UPDATE exercise_slide_submissions SET created_at = $2 WHERE id = $1",
+        id,
+        created_at
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1302,6 +1320,7 @@ mod tests {
             use_course_default_peer_or_self_review_config: false,
             exercise_language_group_id: None,
             teacher_reviews_answer_after_locking: false,
+            uses_lti_tool: false,
         }
     }
 

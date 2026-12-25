@@ -131,6 +131,19 @@ impl From<String> for OutboundSecret {
     }
 }
 
+impl From<SecretString> for OutboundSecret {
+    fn from(value: SecretString) -> Self {
+        Self(value)
+    }
+}
+
+/// For a column mapped to [`DbSecret`] that one particular query reads for a response.
+impl From<DbSecret> for OutboundSecret {
+    fn from(value: DbSecret) -> Self {
+        Self(value.into())
+    }
+}
+
 impl ExposeSecret<str> for OutboundSecret {
     fn expose_secret(&self) -> &str {
         self.0.expose_secret()

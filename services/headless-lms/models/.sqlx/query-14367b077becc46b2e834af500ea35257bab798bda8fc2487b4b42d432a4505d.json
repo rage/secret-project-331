@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE exercises\nSET name = $2,\n  course_id = $3,\n  exam_id = $4,\n  page_id = $5,\n  chapter_id = $6,\n  deleted_at = $7,\n  score_maximum = $8,\n  exercise_language_group_id = $9,\n  teacher_reviews_answer_after_locking = $10,\n  uses_lti_tool = $11,\n  needs_peer_review = $12,\n  use_course_default_peer_or_self_review_config = $13\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Int4",
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "14367b077becc46b2e834af500ea35257bab798bda8fc2487b4b42d432a4505d"
+}

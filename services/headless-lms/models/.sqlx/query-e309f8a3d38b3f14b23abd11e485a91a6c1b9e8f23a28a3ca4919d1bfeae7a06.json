@@ -1,0 +1,267 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT *\nFROM lti_tool_registrations\nWHERE client_id = $1\n  AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": {
+          "Custom": {
+            "name": "lti_registration_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "active",
+                "inactive"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "client_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "login_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "login_url"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "target_link_uri",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "target_link_uri"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "deep_linking_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "deep_linking_url"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "redirect_uris",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "redirect_uris"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "jwks_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "jwks_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "public_key_pem",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "public_key_pem"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "allowed_scopes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "allowed_scopes"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "share_name",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "share_name"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "share_email",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "share_email"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "allow_media_capture",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "allow_media_capture"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "custom_parameters",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "custom_parameters"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "operator_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "operator_name"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "privacy_policy_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "privacy_policy_url"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_registrations",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "e309f8a3d38b3f14b23abd11e485a91a6c1b9e8f23a28a3ca4919d1bfeae7a06"
+}

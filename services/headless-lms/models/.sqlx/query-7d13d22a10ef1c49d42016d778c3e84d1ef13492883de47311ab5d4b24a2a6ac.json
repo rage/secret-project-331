@@ -1,0 +1,205 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT l.id AS \"id!\",\n  l.created_at AS \"created_at!\",\n  l.role AS \"role!\",\n  COALESCE(l.lti_platform_registration_id, l.lti_tool_registration_id) AS \"registration_id?\",\n  COALESCE(p.name, t.name) AS \"registration_name?\",\n  l.lti_platform_deployment_id AS deployment_id,\n  l.message_type AS \"message_type?\",\n  l.target AS \"target?\",\n  l.outcome AS \"outcome!\",\n  l.error_code AS \"error_code?\",\n  l.error_detail AS \"error_detail?\",\n  l.user_id AS \"user_id?\",\n  l.claims AS \"claims?\",\n  COUNT(*) OVER () AS \"total_count!\"\nFROM lti_launches l\n  LEFT JOIN lti_platform_registrations p ON p.id = l.lti_platform_registration_id\n  LEFT JOIN lti_tool_registrations t ON t.id = l.lti_tool_registration_id\nWHERE l.deleted_at IS NULL\n  AND ($1::uuid IS NULL OR l.id = $1)\n  AND (\n    $2::uuid IS NULL\n    OR l.lti_platform_registration_id = $2\n    OR l.lti_tool_registration_id = $2\n  )\n  AND ($3::lti_launch_outcome IS NULL OR l.outcome = $3)\n  AND ($4::uuid IS NULL OR l.user_id = $4)\n  AND ($5::timestamptz IS NULL OR l.created_at <= $5)\nORDER BY l.created_at DESC,\n  l.id\nLIMIT $6 OFFSET $7\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role!",
+        "type_info": {
+          "Custom": {
+            "name": "lti_role",
+            "kind": {
+              "Enum": [
+                "tool",
+                "platform"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "role"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "registration_id?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "registration_name?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "deployment_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "lti_platform_deployment_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "message_type?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "message_type"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "target?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "target"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "outcome!",
+        "type_info": {
+          "Custom": {
+            "name": "lti_launch_outcome",
+            "kind": {
+              "Enum": [
+                "succeeded",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "outcome"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "error_code?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "error_code"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "error_detail?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "error_detail"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "user_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "claims?",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "lti_launches",
+            "name": "claims"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "total_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "lti_launch_outcome",
+            "kind": {
+              "Enum": [
+                "succeeded",
+                "rejected"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Timestamptz",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "7d13d22a10ef1c49d42016d778c3e84d1ef13492883de47311ab5d4b24a2a6ac"
+}

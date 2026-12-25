@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_tool_resource_link_users\nSET submitted_at = CASE\n    WHEN $3::timestamptz IS NOT NULL THEN COALESCE(submitted_at, $3)\n    WHEN submitted_at > $4 THEN submitted_at\n  END\nWHERE lti_tool_resource_link_id = $1\n  AND user_id = $2\n  AND deleted_at IS NULL\n  AND (\n    last_score_at IS NULL\n    OR last_score_at <= $4\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f632f26fe414f51ed6a981491c4f8821a310e36c1c0b1bda2854ef9224fc67ff"
+}

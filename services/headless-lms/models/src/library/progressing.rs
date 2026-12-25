@@ -14,6 +14,7 @@ use crate::{
     course_modules::{self, CompletionPolicy, CompletionRequirements, CourseModule},
     courses, exams,
     library::credit_registration::StudentFacingCreditRegistrationStatus,
+    lti::lti_platform_link_users,
     open_university_registration_links,
     prelude::*,
     suspected_cheaters, user_course_settings,
@@ -274,6 +275,9 @@ pub struct UnmetChapter {
 /// progress in their current selected instances is compared against any of the linked courses, and
 /// checked whether any pass the exercise completion tresholds. Finally, if none of the courses'
 /// default modules have thresholds, the exam is once again allowed to be taken by default.
+///
+/// A student who has opened the exam from a platform may take it whatever the linked courses require.
+/// Unpublishing the exam or unlinking the account later does not change that.
 #[instrument(skip_all, fields(exam_id = ?exam_id, user_id = ?user_id))]
 pub async fn user_can_take_exam(
     conn: &mut PgConnection,
@@ -336,6 +340,12 @@ pub async fn get_exam_eligibility(
             // passes one of them.
             can_take_exam = false;
         }
+    }
+    if !can_take_exam && lti_platform_link_users::has_launched_exam(conn, exam_id, user_id).await? {
+        return Ok(ExamEligibility {
+            can_take_exam: true,
+            unmet_chapters: Vec::new(),
+        });
     }
     Ok(ExamEligibility {
         can_take_exam,
@@ -1402,6 +1412,8 @@ mod tests {
             chapters::NewChapter,
             course_modules::{ChapterRequirements, ExamRequirement},
             library::content_management,
+            lti::target::LtiTarget,
+            test_helper::{insert_lti_platform_registration, insert_lti_platform_resource_link},
         };
 
         #[tokio::test]
@@ -1650,6 +1662,27 @@ mod tests {
                         chapter_number: 1,
                         name: "Loops".to_string(),
                     }],
+                }
+            );
+
+            // Another student's launch does not help, the student's own does.
+            let registration = insert_lti_platform_registration(tx.as_mut()).await.id;
+            let target = LtiTarget::Exam(exam);
+            let link = insert_lti_platform_resource_link(tx.as_mut(), registration, target).await;
+            insert_data!(tx: tx; user: other_user);
+            lti_platform_link_users::record(tx.as_mut(), link.id, other_user, target, true)
+                .await
+                .unwrap();
+            assert!(!user_can_take_exam(tx.as_mut(), exam, user).await.unwrap());
+            lti_platform_link_users::record(tx.as_mut(), link.id, user, target, true)
+                .await
+                .unwrap();
+            let eligibility = get_exam_eligibility(tx.as_mut(), exam, user).await.unwrap();
+            assert_eq!(
+                eligibility,
+                ExamEligibility {
+                    can_take_exam: true,
+                    unmet_chapters: vec![],
                 }
             );
         }

@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_platform_resource_links\nSET title = $2,\n  context_title = $3,\n  line_item_url = $4,\n  named_line_item_url = $5,\n  line_item_problem = $6,\n  line_item_checked_at = $7,\n  line_items_url = $8,\n  ags_scopes = $9\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "lti_line_item_problem",
+            "kind": {
+              "Enum": [
+                "another_link",
+                "no_owner",
+                "no_scope",
+                "another_site",
+                "gone"
+              ]
+            }
+          }
+        },
+        "Timestamptz",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f17329b7cad0de75812366eee7949b6ba3c51f701776dca9db2b2617ce0982e8"
+}

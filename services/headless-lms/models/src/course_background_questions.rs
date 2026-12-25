@@ -78,3 +78,27 @@ pub async fn get_background_questions_and_answers(
         answers,
     })
 }
+
+/// Adds a question that is asked in every instance of the course.
+pub async fn insert(
+    conn: &mut PgConnection,
+    pkey_policy: PKeyPolicy<Uuid>,
+    course_id: Uuid,
+    question_text: &str,
+    question_type: CourseBackgroundQuestionType,
+) -> ModelResult<Uuid> {
+    let id = sqlx::query_scalar!(
+        "
+INSERT INTO course_background_questions (id, course_id, question_text, question_type)
+VALUES ($1, $2, $3, $4)
+RETURNING id
+        ",
+        pkey_policy.into_uuid(),
+        course_id,
+        question_text,
+        question_type as CourseBackgroundQuestionType
+    )
+    .fetch_one(conn)
+    .await?;
+    Ok(id)
+}

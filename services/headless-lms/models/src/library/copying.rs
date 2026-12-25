@@ -13,6 +13,7 @@ use crate::courses::{ChapterUnlockRule, CourseAiPolicy, ExerciseNumbering};
 use crate::exams;
 use crate::exams::Exam;
 use crate::exams::NewExam;
+use crate::lti::lti_tool_resource_links::{LINK_ID_ATTRIBUTE, LTI_TOOL_BLOCK};
 use crate::page_history::{self, HistoryChangeReason, PageHistoryContent};
 use crate::pages;
 use crate::prelude::*;
@@ -212,6 +213,10 @@ RETURNING id,
     )
     .await?;
 
+    // The links reference the copied exercises.
+    content_rewrite.lti_link_ids =
+        copy_lti_tool_resource_links(&mut tx, copied_course.id, src_course_id).await?;
+
     copy_exercise_slides(&mut tx, copied_course.id, src_course_id).await?;
     copy_exercise_tasks(&mut tx, copied_course.id, src_course_id).await?;
 
@@ -246,6 +251,9 @@ RETURNING id,
     copy_cheater_thresholds(&mut tx, copied_course.id, src_course_id).await?;
     copy_course_custom_privacy_policy_checkbox_texts(&mut tx, copied_course.id, src_course_id)
         .await?;
+    // Not copied: publications to LTI platforms and the course's own LTI tool deployments. A person decides
+    // which platforms may open the copy and which tools it may use. Publications belong to the language
+    // group, so they cover a copy within it.
     copy_exercise_repositories(&mut tx, copied_course.id, src_course_id).await?;
     copy_partners_blocks(&mut tx, copied_course.id, src_course_id).await?;
     copy_privacy_links(&mut tx, copied_course.id, src_course_id).await?;
@@ -343,6 +351,7 @@ RETURNING *
     copy_exercise_tasks(&mut *tx, copied_exam.id, parent_exam.id).await?;
     copy_exercise_repositories(&mut *tx, copied_exam.id, parent_exam.id).await?;
     copy_page_audio_files(&mut *tx, copied_exam.id, parent_exam.id).await?;
+    // Publications to LTI platforms are not copied: a person decides which platforms may open the copy.
 
     let copied_page_ids = page_contents.keys().copied().collect::<Vec<_>>();
     rewrite_page_contents(&mut *tx, page_contents, &content_rewrite).await?;
@@ -384,6 +393,7 @@ struct ContentRewrite<'a> {
     course_module_ids: HashSet<Uuid>,
     code_giveaway_ids: HashSet<Uuid>,
     consent_form_question_ids: HashSet<Uuid>,
+    lti_link_ids: HashSet<Uuid>,
 }
 
 impl<'a> ContentRewrite<'a> {
@@ -398,6 +408,7 @@ impl<'a> ContentRewrite<'a> {
             course_module_ids: HashSet::new(),
             code_giveaway_ids: HashSet::new(),
             consent_form_question_ids: HashSet::new(),
+            lti_link_ids: HashSet::new(),
         }
     }
 
@@ -440,6 +451,16 @@ impl<'a> ContentRewrite<'a> {
                     if let Some(source_id) = attributes.get("id").filter(|id| id.is_string()) {
                         let copied_id = self.copy_of(&self.exercise_ids, source_id)?;
                         attributes.insert("id".to_string(), copied_id);
+                    }
+                }
+                // The same goes for a tool whose link was deleted.
+                LTI_TOOL_BLOCK => {
+                    if let Some(source_id) = attributes
+                        .get(LINK_ID_ATTRIBUTE)
+                        .filter(|id| id.is_string())
+                    {
+                        let copied_id = self.copy_of(&self.lti_link_ids, source_id)?;
+                        attributes.insert(LINK_ID_ATTRIBUTE.to_string(), copied_id);
                     }
                 }
                 "moocfi/chatbot" => {
@@ -1219,7 +1240,8 @@ ins_exercises AS (
       needs_peer_review,
       use_course_default_peer_or_self_review_config,
       needs_self_review,
-      teacher_reviews_answer_after_locking
+      teacher_reviews_answer_after_locking,
+      uses_lti_tool
     )
   SELECT uuid_generate_v5($1, src.id::text),
     $1,
@@ -1236,7 +1258,8 @@ ins_exercises AS (
     src.needs_peer_review,
     src.use_course_default_peer_or_self_review_config,
     src.needs_self_review,
-    src.teacher_reviews_answer_after_locking
+    src.teacher_reviews_answer_after_locking,
+    src.uses_lti_tool
   FROM src
   RETURNING id
 )
@@ -1315,6 +1338,57 @@ RETURNING id;
     Ok(copied_ids)
 }
 
+/// Copies the links, except those of exercises that were not copied, and returns the ids of the
+/// copies. They open once their tool is available in the new course.
+async fn copy_lti_tool_resource_links(
+    tx: &mut PgConnection,
+    new_course_id: Uuid,
+    src_course_id: Uuid,
+) -> ModelResult<HashSet<Uuid>> {
+    let copied_ids = sqlx::query!(
+        "
+INSERT INTO lti_tool_resource_links (
+    id,
+    lti_tool_registration_id,
+    course_id,
+    placement,
+    exercise_id,
+    title,
+    description,
+    target_link_uri,
+    custom_parameters,
+    opens_in_new_window
+  )
+SELECT uuid_generate_v5($1, rl.id::text),
+  rl.lti_tool_registration_id,
+  c.id,
+  rl.placement,
+  copied_exercise.id,
+  rl.title,
+  rl.description,
+  rl.target_link_uri,
+  rl.custom_parameters,
+  rl.opens_in_new_window
+FROM lti_tool_resource_links rl
+  JOIN courses c ON c.id = $1
+  LEFT JOIN exercises copied_exercise ON copied_exercise.id = uuid_generate_v5($1, rl.exercise_id::text)
+WHERE rl.course_id = $2
+  AND (rl.placement <> 'exercise' OR copied_exercise.id IS NOT NULL)
+  AND rl.deleted_at IS NULL
+RETURNING id;
+        ",
+        new_course_id,
+        src_course_id
+    )
+    .fetch_all(tx)
+    .await?
+    .into_iter()
+    .map(|record| record.id)
+    .collect();
+
+    Ok(copied_ids)
+}
+
 async fn copy_exercise_slides(
     tx: &mut PgConnection,
     namespace_id: Uuid,
@@ -1346,6 +1420,8 @@ async fn copy_exercise_tasks(
     namespace_id: Uuid,
     parent_id: Uuid,
 ) -> ModelResult<()> {
+    // The inner cast gives the canonical form of an LTI task's link id, so the result is the id that
+    // copy_lti_tool_resource_links gave the copied link. It fails on a bad or missing id.
     sqlx::query!(
         "
 INSERT INTO exercise_tasks (
@@ -1365,8 +1441,26 @@ SELECT uuid_generate_v5($1, t.id::text),
   copied_slide.id,
   t.exercise_type,
   t.assignment,
-  t.private_spec,
-  t.public_spec,
+  CASE
+    WHEN t.exercise_type = 'lti-tool' THEN jsonb_build_object(
+      'lti_tool_resource_link_id',
+      uuid_generate_v5(
+        $1,
+        COALESCE(t.private_spec->>'lti_tool_resource_link_id', '')::uuid::text
+      )
+    )
+    ELSE t.private_spec
+  END,
+  CASE
+    WHEN t.exercise_type = 'lti-tool' THEN jsonb_build_object(
+      'lti_tool_resource_link_id',
+      uuid_generate_v5(
+        $1,
+        COALESCE(t.public_spec->>'lti_tool_resource_link_id', '')::uuid::text
+      )
+    )
+    ELSE t.public_spec
+  END,
   t.model_solution_spec,
   t.order_number,
   t.id,
@@ -2176,6 +2270,11 @@ WHERE (p.course_id = $2 OR p.exam_id = $2)
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lti::lti_tool_resource_links::{
+        self, LtiToolPlacement, LtiToolResourceLink, LtiToolResourceLinkSettings,
+        NewLtiToolResourceLink,
+    };
+    use crate::lti::{LtiRegistrationState, lti_tool_registrations, lti_tool_resource_link_users};
     use crate::{exercise_tasks::ExerciseTask, pages::Page, test_helper::*};
     use pretty_assertions::assert_eq;
 
@@ -2861,6 +2960,559 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(declared, vec![file_upload_id]);
+    }
+
+    /// A column missing from a copy's column list would silently give the copy the default, so
+    /// every optional field of the source is set.
+    #[tokio::test]
+    async fn copies_lti_exercises_with_their_links_and_specs() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m,
+                     :chapter, :page, exercise: plain_exercise, slide: _s, task: _t);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let place = (course, chapter, page);
+        let scored = insert_lti_exercise(tx.as_mut(), place, "scored", tool).await;
+        let other = insert_lti_exercise(tx.as_mut(), place, "other", tool).await;
+        lti_tool_resource_links::update_settings(
+            tx.as_mut(),
+            scored.link,
+            &LtiToolResourceLinkSettings {
+                title: "scored".to_string(),
+                description: Some("About".to_string()),
+                target_link_uri: Some("https://tool.example.com/one".to_string()),
+                custom_parameters: [("level".to_string(), "2".to_string())].into(),
+                opens_in_new_window: true,
+            },
+        )
+        .await
+        .unwrap();
+        // The spec's id is not in canonical form, but still names the link.
+        set_specs(
+            tx.as_mut(),
+            scored.task,
+            &link_spec(&scored.link.to_string().to_uppercase()),
+            &link_spec(&scored.link.to_string().to_uppercase()),
+        )
+        .await;
+        lti_tool_resource_link_users::record(tx.as_mut(), scored.link, user)
+            .await
+            .unwrap();
+        let source_before = lti_rows_of_course(tx.as_mut(), course).await;
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+
+        assert_eq!(
+            lti_rows_of_course(tx.as_mut(), course).await,
+            source_before,
+            "the source course is unchanged"
+        );
+
+        let exercises = crate::exercises::get_exercises_by_course_id(tx.as_mut(), copy)
+            .await
+            .unwrap();
+        assert_eq!(exercises.len(), 3);
+        for exercise in &exercises {
+            assert_eq!(
+                exercise.uses_lti_tool,
+                exercise.id != copy_id(copy, plain_exercise)
+            );
+            let tasks =
+                crate::exercise_tasks::get_exercise_tasks_by_exercise_id(tx.as_mut(), exercise.id)
+                    .await
+                    .unwrap();
+            assert_eq!(tasks.len(), 1);
+            assert_eq!(tasks[0].exercise_type == "lti-tool", exercise.uses_lti_tool);
+        }
+
+        for source in [&scored, &other] {
+            let source_link = lti_tool_resource_links::get_by_id(tx.as_mut(), source.link)
+                .await
+                .unwrap();
+            let link = lti_tool_resource_links::get_by_exercise(
+                tx.as_mut(),
+                copy_id(copy, source.exercise),
+            )
+            .await
+            .unwrap()
+            .expect("the copied exercise has a link");
+            assert_eq!(
+                link,
+                LtiToolResourceLink {
+                    id: copy_id(copy, source.link),
+                    course_id: copy,
+                    exercise_id: Some(copy_id(copy, source.exercise)),
+                    created_at: link.created_at,
+                    updated_at: link.updated_at,
+                    ..source_link
+                }
+            );
+            assert_eq!(
+                specs(tx.as_mut(), copy_id(copy, source.task)).await,
+                (
+                    link_spec(&link.id.to_string()),
+                    link_spec(&link.id.to_string())
+                )
+            );
+            assert!(
+                !lti_tool_resource_link_users::has_launched(tx.as_mut(), link.id, user)
+                    .await
+                    .unwrap()
+            );
+        }
+        assert_eq!(
+            lti_tool_resource_links::get_by_course(tx.as_mut(), copy)
+                .await
+                .unwrap()
+                .len(),
+            2
+        );
+
+        let copied_rows = lti_rows_of_course(tx.as_mut(), copy).await.to_string();
+        for source in [&scored, &other] {
+            for id in [source.exercise, source.link, course] {
+                assert!(
+                    !copied_rows.contains(&id.to_string()),
+                    "the copy names a row of the source course"
+                );
+            }
+        }
+
+        let history =
+            crate::page_history::history(tx.as_mut(), copy_id(copy, page), Pagination::default())
+                .await
+                .unwrap();
+        assert_eq!(history.len(), 1);
+        let history = history[0].content.to_string();
+        assert!(history.contains(&copy_id(copy, scored.link).to_string()));
+        assert!(!history.to_lowercase().contains(&scored.link.to_string()));
+    }
+
+    #[tokio::test]
+    async fn copies_an_lti_exercise_whose_tool_is_not_available_in_the_copy() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let source = insert_lti_exercise(tx.as_mut(), (course, chapter, page), "e", tool).await;
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+
+        let exercise = crate::exercises::get_by_id(tx.as_mut(), copy_id(copy, source.exercise))
+            .await
+            .unwrap();
+        assert!(exercise.uses_lti_tool);
+        let link = lti_tool_resource_links::get_by_exercise(tx.as_mut(), exercise.id)
+            .await
+            .unwrap()
+            .expect("the link is copied");
+        assert_eq!(link.lti_tool_registration_id, tool);
+    }
+
+    #[tokio::test]
+    async fn the_link_of_a_paused_lti_tool_is_copied_too() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let source = insert_lti_exercise(tx.as_mut(), (course, chapter, page), "e", tool).await;
+        lti_tool_registrations::set_state(tx.as_mut(), tool, LtiRegistrationState::Inactive)
+            .await
+            .unwrap();
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+
+        let link = lti_tool_resource_links::get_by_id(tx.as_mut(), copy_id(copy, source.link))
+            .await
+            .unwrap();
+        let history = lti_tool_resource_links::get_link_copy_history(tx.as_mut(), link.id)
+            .await
+            .unwrap();
+        assert_eq!(history, [source.link]);
+    }
+
+    /// The copy of a removed tool's exercise is also without its tool. Links that belong to no
+    /// copied exercise stay behind.
+    #[tokio::test]
+    async fn copies_only_the_live_lti_links_of_copied_exercises() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let place = (course, chapter, page);
+        let removed_tool = insert_lti_exercise(tx.as_mut(), place, "removed tool", tool).await;
+        lti_tool_resource_links::delete(tx.as_mut(), removed_tool.link)
+            .await
+            .unwrap();
+        let deleted_exercise = insert_lti_exercise(tx.as_mut(), place, "deleted", tool).await;
+        crate::exercises::edit_for_testing(tx.as_mut(), deleted_exercise.exercise, |it| {
+            it.deleted_at = Some(Utc::now());
+        })
+        .await
+        .unwrap();
+        insert_link(tx.as_mut(), course, None, tool).await;
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+
+        assert_eq!(
+            lti_tool_resource_links::get_by_course(tx.as_mut(), copy)
+                .await
+                .unwrap(),
+            vec![]
+        );
+        let exercise =
+            crate::exercises::get_by_id(tx.as_mut(), copy_id(copy, removed_tool.exercise))
+                .await
+                .unwrap();
+        assert!(exercise.uses_lti_tool);
+        let spec = link_spec(&copy_id(copy, removed_tool.link).to_string());
+        assert_eq!(
+            specs(tx.as_mut(), copy_id(copy, removed_tool.task)).await,
+            (spec.clone(), spec)
+        );
+    }
+
+    #[tokio::test]
+    async fn copies_the_lti_links_of_pages_and_points_their_blocks_at_the_copies() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let in_block = insert_placed_link(tx.as_mut(), course, LtiToolPlacement::Block, tool).await;
+        let on_course =
+            insert_placed_link(tx.as_mut(), course, LtiToolPlacement::CourseLink, tool).await;
+        let deleted = insert_placed_link(tx.as_mut(), course, LtiToolPlacement::Block, tool).await;
+        lti_tool_resource_links::delete(tx.as_mut(), deleted)
+            .await
+            .unwrap();
+        lti_tool_resource_link_users::record(tx.as_mut(), in_block, user)
+            .await
+            .unwrap();
+        let tool_block = |link: Option<Uuid>| {
+            serde_json::json!({
+                "name": "moocfi/lti-tool",
+                "isValid": true,
+                "clientId": "b2ecb473-38cc-4df1-84f7-06709cc63e95",
+                "attributes": link.map_or(serde_json::json!({}), |id| {
+                    serde_json::json!({ "resourceLinkId": id })
+                }),
+                "innerBlocks": [],
+            })
+        };
+        let group = |inner: Value| {
+            serde_json::json!({
+                "name": "core/group",
+                "isValid": true,
+                "clientId": "b2ecb473-38cc-4df1-84f7-06709cc63e96",
+                "attributes": {},
+                "innerBlocks": [inner],
+            })
+        };
+        let source = Value::Array(vec![
+            tool_block(Some(in_block)),
+            tool_block(Some(deleted)),
+            tool_block(None),
+            group(tool_block(Some(on_course))),
+        ]);
+        crate::pages::update_page_content(tx.as_mut(), page, &source)
+            .await
+            .unwrap();
+
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+
+        let mut copied = lti_tool_resource_links::get_by_course(tx.as_mut(), copy)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|link| (link.id, link.placement))
+            .collect::<Vec<_>>();
+        copied.sort_by_key(|(id, _)| *id != copy_id(copy, in_block));
+        assert_eq!(
+            copied,
+            [
+                (copy_id(copy, in_block), LtiToolPlacement::Block,),
+                (copy_id(copy, on_course), LtiToolPlacement::CourseLink,),
+            ]
+        );
+        assert!(
+            !lti_tool_resource_link_users::has_launched(tx.as_mut(), copy_id(copy, in_block), user)
+                .await
+                .unwrap()
+        );
+        let copied_page = crate::pages::get_page(tx.as_mut(), copy_id(copy, page))
+            .await
+            .unwrap();
+        // The block of the deleted link is left out, and the one without a tool stays.
+        assert_eq!(
+            copied_page.content,
+            Value::Array(vec![
+                tool_block(Some(copy_id(copy, in_block))),
+                tool_block(None),
+                group(tool_block(Some(copy_id(copy, on_course)))),
+            ])
+        );
+    }
+
+    #[tokio::test]
+    async fn a_malformed_lti_task_stops_the_whole_copy() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        let place = (course, chapter, page);
+        let broken = insert_lti_exercise(tx.as_mut(), place, "Broken exercise", tool).await;
+        let valid = link_spec(&broken.link.to_string());
+        for malformed in [
+            Value::Null,
+            serde_json::json!({}),
+            serde_json::json!([broken.link]),
+            serde_json::json!({ "lti_tool_resource_link_id": null }),
+            serde_json::json!({ "lti_tool_resource_link_id": 1 }),
+            link_spec("not-a-uuid"),
+        ] {
+            for (private_spec, public_spec) in [(&malformed, &valid), (&valid, &malformed)] {
+                set_specs(tx.as_mut(), broken.task, private_spec, public_spec).await;
+                let new_course = create_new_course(org, "fi-FI".into());
+                copy_course(tx.as_mut(), course, &new_course, false, user)
+                    .await
+                    .expect_err("the copy fails");
+            }
+        }
+
+        let courses = crate::courses::get_by_organization_id(tx.as_mut(), org)
+            .await
+            .unwrap();
+        assert!(courses.iter().all(|it| it.copied_from.is_none()));
+    }
+
+    #[tokio::test]
+    async fn a_copied_lti_page_saves_without_changes() {
+        insert_data!(:tx, :user, :org, :course, instance: _i, course_module: _m, :chapter, :page);
+        let tool = insert_lti_tool_registration(tx.as_mut()).await.id;
+        // Not deployed for the copy, which must not stop the save.
+        let source = insert_lti_exercise(tx.as_mut(), (course, chapter, page), "e", tool).await;
+        let copy = copy_course(
+            tx.as_mut(),
+            course,
+            &create_new_course(org, "fi-FI".into()),
+            false,
+            user,
+        )
+        .await
+        .unwrap()
+        .id;
+        let before = lti_rows_of_course(tx.as_mut(), copy).await;
+        let copied_page = pages::get_page_with_exercises(tx.as_mut(), copy_id(copy, page))
+            .await
+            .unwrap();
+
+        pages::update_page(
+            tx.as_mut(),
+            pages::PageUpdateArgs {
+                page_id: copied_page.page.id,
+                author: crate::entity_history::HistoryAuthor::user(user),
+                cms_page_update: pages::CmsPageUpdate {
+                    content: copied_page.page.blocks_cloned().unwrap(),
+                    exercises: copied_page.exercises,
+                    exercise_slides: copied_page.exercise_slides,
+                    exercise_tasks: copied_page.exercise_tasks,
+                    url_path: copied_page.page.url_path,
+                    title: copied_page.page.title,
+                    chapter_id: copied_page.page.chapter_id,
+                    hidden: copied_page.page.hidden,
+                },
+                retain_ids: false,
+                history_change_reason: HistoryChangeReason::PageSaved,
+                is_exam_page: false,
+            },
+            |_, _, _, _| unimplemented!(),
+            |_| unimplemented!(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(lti_rows_of_course(tx.as_mut(), copy).await, before);
+        let exercise = crate::exercises::get_by_id(tx.as_mut(), copy_id(copy, source.exercise))
+            .await
+            .unwrap();
+        assert!(exercise.uses_lti_tool);
+    }
+
+    struct LtiExercise {
+        exercise: Uuid,
+        task: Uuid,
+        link: Uuid,
+    }
+
+    /// An LTI exercise as a page save leaves it, in the course, chapter and page of `place`.
+    async fn insert_lti_exercise(
+        conn: &mut PgConnection,
+        (course, chapter, page): (Uuid, Uuid, Uuid),
+        name: &str,
+        tool: Uuid,
+    ) -> LtiExercise {
+        let exercise =
+            crate::exercises::insert(conn, PKeyPolicy::Generate, course, name, page, chapter, 1)
+                .await
+                .unwrap();
+        use_lti_tool_in_exercise(conn, exercise).await;
+        let link = insert_link(conn, course, Some(exercise), tool).await;
+        let slide = crate::exercise_slides::insert(conn, PKeyPolicy::Generate, exercise, 0)
+            .await
+            .unwrap();
+        let spec = link_spec(&link.to_string());
+        let task = crate::exercise_tasks::insert(
+            conn,
+            PKeyPolicy::Generate,
+            crate::exercise_tasks::NewExerciseTask {
+                exercise_slide_id: slide,
+                exercise_type: "lti-tool".to_string(),
+                assignment: vec![],
+                public_spec: Some(spec.clone()),
+                private_spec: Some(spec),
+                model_solution_spec: None,
+                order_number: 0,
+            },
+        )
+        .await
+        .unwrap();
+        LtiExercise {
+            exercise,
+            task,
+            link,
+        }
+    }
+
+    async fn insert_link(
+        conn: &mut PgConnection,
+        course_id: Uuid,
+        exercise_id: Option<Uuid>,
+        tool: Uuid,
+    ) -> Uuid {
+        insert_lti_tool_exercise_link(conn, tool, course_id, exercise_id)
+            .await
+            .id
+    }
+
+    async fn insert_placed_link(
+        conn: &mut PgConnection,
+        course_id: Uuid,
+        placement: LtiToolPlacement,
+        tool: Uuid,
+    ) -> Uuid {
+        lti_tool_resource_links::insert(
+            conn,
+            PKeyPolicy::Generate,
+            &NewLtiToolResourceLink {
+                lti_tool_registration_id: tool,
+                course_id,
+                placement,
+                exercise_id: None,
+                title: "Simulation".to_string(),
+                description: None,
+                target_link_uri: None,
+                custom_parameters: Default::default(),
+                opens_in_new_window: false,
+            },
+        )
+        .await
+        .unwrap()
+        .id
+    }
+
+    fn copy_id(new_course_id: Uuid, source_id: Uuid) -> Uuid {
+        Uuid::new_v5(&new_course_id, source_id.to_string().as_bytes())
+    }
+
+    fn link_spec(link_id: &str) -> Value {
+        serde_json::json!({ "lti_tool_resource_link_id": link_id })
+    }
+
+    async fn set_specs(
+        conn: &mut PgConnection,
+        task: Uuid,
+        private_spec: &Value,
+        public_spec: &Value,
+    ) {
+        crate::exercise_tasks::edit_for_testing(conn, task, |it| {
+            it.private_spec = Some(private_spec.clone());
+            it.public_spec = Some(public_spec.clone());
+        })
+        .await
+        .unwrap();
+    }
+
+    /// The task's private and public spec.
+    async fn specs(conn: &mut PgConnection, task: Uuid) -> (Value, Value) {
+        let task = crate::exercise_tasks::get_exercise_task_by_id(conn, task)
+            .await
+            .unwrap();
+        (task.private_spec.unwrap(), task.public_spec.unwrap())
+    }
+
+    /// The course's links in full, and the specs of its LTI tasks.
+    async fn lti_rows_of_course(conn: &mut PgConnection, course_id: Uuid) -> Value {
+        let mut links = lti_tool_resource_links::get_by_course(conn, course_id)
+            .await
+            .unwrap();
+        links.sort_by_key(|link| link.id);
+        let mut specs = Vec::new();
+        let exercises = crate::exercises::get_exercises_by_course_id(conn, course_id)
+            .await
+            .unwrap();
+        for exercise in exercises {
+            let tasks = crate::exercise_tasks::get_exercise_tasks_by_exercise_id(conn, exercise.id)
+                .await
+                .unwrap();
+            specs.extend(
+                tasks
+                    .into_iter()
+                    .filter(|task| task.exercise_type == "lti-tool")
+                    .map(|task| {
+                        (
+                            task.id,
+                            exercise.uses_lti_tool,
+                            task.private_spec,
+                            task.public_spec,
+                        )
+                    }),
+            );
+        }
+        specs.sort_by_key(|(task_id, ..)| *task_id);
+        serde_json::json!({ "links": links, "specs": specs })
     }
 
     fn create_new_course(organization_id: Uuid, language_code: String) -> NewCourse {

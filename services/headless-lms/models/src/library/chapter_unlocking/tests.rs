@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     chapters::{self, NewChapter},
     course_modules, courses,
+    library::grading,
     pages::NewPage,
     test_helper::*,
     user_chapter_locking_statuses::{self, ChapterLockingStatus},
@@ -1033,4 +1034,69 @@ async fn the_students_view_shows_what_a_save_opened() {
             .iter()
             .all(|s| s.user_id != newcomer)
     );
+}
+
+#[tokio::test]
+async fn an_external_score_counts_in_its_chapter_and_opens_the_next_one() {
+    insert_data!(:tx, :user, :org, :course, instance: _instance, :course_module);
+    let conn: &mut PgConnection = tx.as_mut();
+    let setup = points_course(conn, course, course_module.id, user).await;
+    let slide = crate::exercise_slides::insert(conn, PKeyPolicy::Generate, setup.exercises[0], 0)
+        .await
+        .unwrap();
+    crate::exercise_tasks::insert(
+        conn,
+        PKeyPolicy::Generate,
+        crate::exercise_tasks::NewExerciseTask {
+            exercise_slide_id: slide,
+            exercise_type: crate::exercises::LTI_TOOL_EXERCISE_TYPE.to_string(),
+            assignment: vec![],
+            public_spec: None,
+            private_spec: None,
+            model_solution_spec: None,
+            order_number: 0,
+        },
+    )
+    .await
+    .unwrap();
+    let exercise = crate::exercises::get_by_id(conn, setup.exercises[0])
+        .await
+        .unwrap();
+
+    // A chapter that was opened stays open when the score drops.
+    for (fraction, points, expected) in [
+        (0.4, 4.0, ChapterLockingStatus::NotUnlockedYet),
+        (0.5, 5.0, ChapterLockingStatus::Unlocked),
+        (0.1, 1.0, ChapterLockingStatus::Unlocked),
+    ] {
+        grading::lock_state_for_external_score(conn, &exercise, user)
+            .await
+            .unwrap();
+        let score = grading::ExternalScore {
+            fraction: Some(fraction),
+            comment: None,
+            raw: serde_json::Value::Null,
+        };
+        grading::apply_external_score(conn, &exercise, user, &score)
+            .await
+            .unwrap();
+
+        let standings =
+            crate::user_exercise_states::get_user_chapter_standings(conn, &[course], &[user], None)
+                .await
+                .unwrap();
+        let standing = standings
+            .iter()
+            .find(|standing| standing.chapter_id == setup.chapters[0])
+            .unwrap();
+        assert_eq!(standing.score_given, points);
+        // The stored status, since reading it through `status` could open the chapter.
+        let stored = user_chapter_locking_statuses::get_all_for_user_and_course(conn, user, course)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|status| status.chapter_id == setup.chapters[1])
+            .unwrap();
+        assert_eq!(stored.status, expected);
+    }
 }

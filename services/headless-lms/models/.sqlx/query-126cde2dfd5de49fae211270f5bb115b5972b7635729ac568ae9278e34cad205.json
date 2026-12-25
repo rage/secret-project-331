@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT target,\n  ags_scopes\nFROM lti_platform_resource_links\nWHERE lti_platform_deployment_id = $1\n  AND resource_link_id = $2\n  AND deleted_at IS NULL FOR NO KEY UPDATE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "target",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "target"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "ags_scopes",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "ags_scopes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "126cde2dfd5de49fae211270f5bb115b5972b7635729ac568ae9278e34cad205"
+}

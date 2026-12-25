@@ -453,6 +453,12 @@ pub async fn remove_from_queue_and_add_to_manual_review(
     peer_review_queue_entry: &PeerReviewQueueEntry,
 ) -> ModelResult<PeerReviewQueueEntry> {
     let mut tx = conn.begin().await?;
+    user_exercise_states::lock_by_user_and_exercise(
+        &mut tx,
+        peer_review_queue_entry.user_id,
+        peer_review_queue_entry.exercise_id,
+    )
+    .await?;
     let res = remove_from_queue(&mut tx, peer_review_queue_entry).await?;
 
     let _ues = user_exercise_states::update_reviewing_stage(
@@ -472,6 +478,12 @@ pub async fn remove_from_queue_and_give_full_points(
     peer_review_queue_entry: &PeerReviewQueueEntry,
 ) -> ModelResult<PeerReviewQueueEntry> {
     let mut tx = conn.begin().await?;
+    user_exercise_states::lock_by_user_and_exercise(
+        &mut tx,
+        peer_review_queue_entry.user_id,
+        peer_review_queue_entry.exercise_id,
+    )
+    .await?;
     let res = remove_from_queue(&mut tx, peer_review_queue_entry).await?;
     let exercise = exercises::get_by_id(&mut tx, peer_review_queue_entry.exercise_id).await?;
     let user_exercise_state = user_exercise_states::get_user_exercise_state_if_exists(

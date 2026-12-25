@@ -16,6 +16,9 @@ use super::types::{
     SplitLanguageVersionRequest, SplitLanguageVersionResult, StudentDataCount, StudentDataKind,
 };
 use super::{first_free_suffixed, invalid_request};
+use crate::lti::lti_course_publications;
+use crate::lti::lti_score_changes::{self, ScoreChangeKind};
+use crate::lti::scored_content::ScoredContent;
 use crate::prelude::*;
 
 /// What a join or split returned, with the course language groups whose courses changed.
@@ -66,6 +69,8 @@ pub async fn join_preview(
         Some(course_language_group_id),
     )
     .await?;
+    let is_published_to_platforms =
+        lti_course_publications::is_published(&mut *conn, course.course_language_group_id).await?;
     Ok(JoinLanguageVersionPreview {
         course,
         language_versions,
@@ -76,6 +81,7 @@ pub async fn join_preview(
         expected_student_count: plan.live_enrolment_count,
         moved_data: plan.moved_data(),
         students_in_both_count: plan.enrolment_conflicts.len() as i64,
+        is_published_to_platforms,
     })
 }
 
@@ -156,6 +162,8 @@ pub async fn split_preview(
     let courses = get_group_courses(&mut *conn, course_language_group_id).await?;
     let (course, remaining_courses) = split_off(courses, split_course_id)?;
     let plan = plan_move(&mut *conn, split_course_id, course_language_group_id, None).await?;
+    let is_published_to_platforms =
+        lti_course_publications::is_published(&mut *conn, course_language_group_id).await?;
     Ok(SplitLanguageVersionPreview {
         course,
         remaining_courses,
@@ -163,6 +171,7 @@ pub async fn split_preview(
         moved_data: plan.moved_data(),
         unlinked_page_count: plan.pages.unlinked_count(),
         unlinked_exercise_count: plan.exercises.unlinked_count(),
+        is_published_to_platforms,
     })
 }
 
@@ -1045,6 +1054,16 @@ WHERE id = ANY($1)
             plan.from_group_id
         )
         .execute(&mut *conn)
+        .await?;
+    }
+
+    for language_group in [plan.from_group_id, to_group_id] {
+        lti_score_changes::content_changed(
+            &mut *conn,
+            ScoredContent::Course { language_group },
+            None,
+            ScoreChangeKind::Changed,
+        )
         .await?;
     }
 

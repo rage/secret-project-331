@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE courses\nSET created_at = $2,\n  deleted_at = $3,\n  language_code = $4,\n  copied_from = $5,\n  course_language_group_id = $6,\n  is_draft = $7,\n  is_joinable_by_code_only = $8,\n  ask_marketing_consent = $9,\n  flagged_answers_threshold = $10,\n  flagged_answers_skip_manual_review_and_allow_retry = $11,\n  chapter_locking_enabled = $12\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Varchar",
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "de12c32e0188fb5a0939957bfc13b1d2ba417ff4c70018a09ef5d7890e30ed02"
+}

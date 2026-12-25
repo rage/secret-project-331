@@ -1,0 +1,34 @@
+-- The enum value the up migration added to email_template_type cannot be dropped, so it stays.
+ALTER TABLE exercise_services DROP CONSTRAINT slug_not_reserved;
+ALTER TABLE exercises DROP CONSTRAINT lti_exercise_settings;
+ALTER TABLE exercises DROP COLUMN uses_lti_tool;
+DROP TABLE lti_launches;
+DROP TABLE lti_access_tokens;
+DROP TABLE lti_tool_notices;
+DROP TABLE lti_tool_score_log_entries;
+DROP TABLE lti_tool_resource_link_users;
+DROP TABLE lti_tool_resource_links;
+DROP TABLE lti_tool_user_ids;
+DROP TABLE lti_tool_deployments;
+DROP TABLE lti_tool_registrations;
+DROP TABLE lti_service_calls;
+DROP TABLE lti_delivery_pauses;
+-- Score changes that the syncer has not merged are lost.
+DROP TABLE lti_score_changes;
+DROP TABLE lti_scores;
+DROP TABLE lti_course_publications;
+DROP TABLE lti_exam_publications;
+DROP TABLE lti_platform_link_users;
+DROP TABLE lti_platform_resource_links;
+DROP TABLE lti_user_links;
+DROP TABLE lti_platform_deployments;
+DROP TABLE lti_platform_registrations;
+DROP TYPE lti_tool_placement;
+DROP TYPE lti_platform_service;
+DROP TYPE lti_line_item_problem;
+DROP TYPE lti_score_change_kind;
+DROP TYPE lti_score_status;
+DROP TYPE lti_report_mode;
+DROP TYPE lti_registration_state;
+DROP TYPE lti_launch_outcome;
+DROP TYPE lti_role;

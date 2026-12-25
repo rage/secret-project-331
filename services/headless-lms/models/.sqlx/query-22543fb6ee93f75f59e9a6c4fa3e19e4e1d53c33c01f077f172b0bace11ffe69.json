@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM lti_delivery_pauses WHERE lti_platform_resource_link_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "22543fb6ee93f75f59e9a6c4fa3e19e4e1d53c33c01f077f172b0bace11ffe69"
+}

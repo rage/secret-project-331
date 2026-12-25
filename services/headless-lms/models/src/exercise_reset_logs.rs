@@ -44,7 +44,8 @@ SELECT $1,
   unnest($3::uuid []),
   $4,
   $5,
-  NOW()
+  -- Not now(), which would predate a submission made since the transaction started.
+  clock_timestamp()
       "#,
         reset_by,
         user_id,

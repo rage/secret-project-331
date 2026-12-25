@@ -126,6 +126,21 @@ pub async fn create_peer_or_self_review_submission_for_user(
     )?;
 
     let mut tx = conn.begin().await?;
+    // Both at once, so that two students reviewing each other take them in the same order.
+    user_exercise_states::lock_by_users_and_exercises(
+        &mut tx,
+        &[
+            (
+                giver_exercise_state.user_id,
+                giver_exercise_state.exercise_id,
+            ),
+            (
+                receiver_exercise_state.user_id,
+                receiver_exercise_state.exercise_id,
+            ),
+        ],
+    )
+    .await?;
 
     let peer_reviews_given_before_this_review: i32 =
         peer_or_self_review_submissions::get_users_submission_count_for_exercise_and_course_instance(

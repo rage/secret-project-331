@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_platform_resource_links\nSET line_item_problem = NULL,\n  line_item_checked_at = NULL\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd80a4313a5e8c6d5c9cb598534245ad9cc4928da3d52240d6741e7a6153a244"
+}

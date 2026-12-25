@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT pd.lti_platform_registration_id AS \"id!\"\nFROM lti_score_changes sc\n  JOIN lti_platform_resource_links rl ON rl.id = sc.lti_platform_resource_link_id\n  JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\nUNION\nSELECT pr.id\nFROM lti_scores s\n  JOIN lti_platform_resource_links rl ON rl.id = s.lti_platform_resource_link_id\n  JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n  JOIN lti_platform_registrations pr ON pr.id = pd.lti_platform_registration_id\nWHERE s.due_at <= now()\n  AND pr.state = 'active'\n  AND rl.deleted_at IS NULL\n  AND pd.deleted_at IS NULL\n  AND pr.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "9653525c05411d64c00626aaae06e8404467f506aa60009f978674d448fb232c"
+}

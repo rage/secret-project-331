@@ -1,0 +1,215 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_service_calls (\n    lti_platform_registration_id,\n    lti_score_id,\n    service,\n    http_method,\n    url,\n    http_status,\n    duration_ms,\n    succeeded,\n    error_message,\n    started_at\n  )\nVALUES (\n    $1,\n    -- Deleting the user's account during the request removes the score's row.\n    (SELECT id FROM lti_scores WHERE id = $2),\n    $3,\n    $4,\n    $5,\n    $6,\n    $7,\n    $8,\n    $9,\n    $10\n  )\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_platform_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "lti_platform_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "lti_score_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "lti_score_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "service",
+        "type_info": {
+          "Custom": {
+            "name": "lti_platform_service",
+            "kind": {
+              "Enum": [
+                "token",
+                "line_items",
+                "scores"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "service"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "http_method",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "http_method"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "url"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "http_status",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "http_status"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "duration_ms",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "duration_ms"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "succeeded",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "succeeded"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "error_message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "error_message"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "started_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_service_calls",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "lti_platform_service",
+            "kind": {
+              "Enum": [
+                "token",
+                "line_items",
+                "scores"
+              ]
+            }
+          }
+        },
+        "Varchar",
+        "Text",
+        "Int4",
+        "Int4",
+        "Bool",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "82a42cd0ee57ad7b1eb9ec7a0bc852586d762193c5ca6d0a53f2e413b2117db4"
+}

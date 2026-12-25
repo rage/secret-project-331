@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_score_changes\nSET created_at = created_at - $2::interval\nWHERE lti_platform_resource_link_id IN (\n    SELECT rl.id\n    FROM lti_platform_resource_links rl\n      JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n    WHERE pd.lti_platform_registration_id = $1\n  )\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Interval"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "72b20c98f10d2c2bee4c75cd4413542526010bee5e41c062a58893dc149d7819"
+}

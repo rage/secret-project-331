@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE pages\nSET created_at = $2,\n  deleted_at = $3,\n  course_id = $4,\n  exam_id = $5,\n  chapter_id = $6,\n  url_path = $7,\n  content = $8,\n  hidden = $9,\n  page_language_group_id = $10\nWHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Jsonb",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8378a7af0103a050bf39144b3c6350fdbfef6ecb8dce7ab74d9360b90e4f4d0e"
+}

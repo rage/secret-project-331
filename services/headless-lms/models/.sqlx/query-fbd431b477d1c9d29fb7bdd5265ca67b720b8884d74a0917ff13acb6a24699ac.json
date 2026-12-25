@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_platform_resource_links rl\nSET line_item_url = $2,\n  named_line_item_url = NULL,\n  line_item_problem = NULL,\n  line_item_checked_at = NULL\nFROM (\n    SELECT id,\n      line_item_url\n    FROM lti_platform_resource_links\n    WHERE id = $1 FOR NO KEY UPDATE\n  ) before\nWHERE rl.id = before.id\n  AND rl.named_line_item_url = $2\nRETURNING before.line_item_url IS DISTINCT FROM $2 AS \"is_new!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_new!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "fbd431b477d1c9d29fb7bdd5265ca67b720b8884d74a0917ff13acb6a24699ac"
+}

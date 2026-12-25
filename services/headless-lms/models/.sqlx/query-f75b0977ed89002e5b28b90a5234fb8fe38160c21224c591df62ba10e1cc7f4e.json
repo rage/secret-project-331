@@ -1,0 +1,203 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_tool_resource_links (\n    id,\n    lti_tool_registration_id,\n    course_id,\n    placement,\n    exercise_id,\n    title,\n    description,\n    target_link_uri,\n    custom_parameters,\n    opens_in_new_window\n  )\nVALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_tool_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "lti_tool_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "course_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "course_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "placement",
+        "type_info": {
+          "Custom": {
+            "name": "lti_tool_placement",
+            "kind": {
+              "Enum": [
+                "block",
+                "exercise",
+                "course_link"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "placement"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "exercise_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "exercise_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "target_link_uri",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "target_link_uri"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "custom_parameters",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "custom_parameters"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "opens_in_new_window",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "opens_in_new_window"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_tool_resource_links",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        {
+          "Custom": {
+            "name": "lti_tool_placement",
+            "kind": {
+              "Enum": [
+                "block",
+                "exercise",
+                "course_link"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f75b0977ed89002e5b28b90a5234fb8fe38160c21224c591df62ba10e1cc7f4e"
+}

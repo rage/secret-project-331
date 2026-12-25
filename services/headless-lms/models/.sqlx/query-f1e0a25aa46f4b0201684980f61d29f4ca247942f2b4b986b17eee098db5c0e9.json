@@ -1,0 +1,219 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nUPDATE lti_platform_registrations\nSET registration_link_digest = NULL,\n  registration_link_expires_at = NULL\nWHERE registration_link_digest = $1\n  AND registration_link_expires_at > now()\n  AND state = 'pending'\n  AND deleted_at IS NULL\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "state",
+        "type_info": {
+          "Custom": {
+            "name": "lti_registration_state",
+            "kind": {
+              "Enum": [
+                "pending",
+                "active",
+                "inactive"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "issuer",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "issuer"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "client_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "client_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "auth_login_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "auth_login_url"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "auth_token_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "auth_token_url"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "token_audience",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "token_audience"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "jwks_url",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "jwks_url"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "public_key_pem",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "public_key_pem"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "extra_origins",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "extra_origins"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "registration_link_digest",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "registration_link_digest"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "registration_link_expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "registration_link_expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f1e0a25aa46f4b0201684980f61d29f4ca247942f2b4b986b17eee098db5c0e9"
+}

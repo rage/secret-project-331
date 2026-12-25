@@ -2,7 +2,14 @@ use chrono::Duration;
 use std::collections::HashMap;
 use utoipa::ToSchema;
 
-use crate::{courses::Course, prelude::*};
+use crate::{
+    courses::Course,
+    lti::{
+        lti_score_changes::{self, ScoreChangeKind},
+        scored_content::ScoredContent,
+    },
+    prelude::*,
+};
 use headless_lms_utils::document_schema_processor::GutenbergBlock;
 #[derive(Debug, Serialize, ToSchema)]
 
@@ -375,9 +382,16 @@ WHERE id = $1
         new_exam.minimum_points_treshold,
         new_exam.grade_manually,
     )
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
-    Ok(())
+    // The time when held scores may leave can be another one now.
+    lti_score_changes::content_changed(
+        conn,
+        ScoredContent::Exam(id),
+        None,
+        ScoreChangeKind::Changed,
+    )
+    .await
 }
 
 pub async fn get_exams_for_organization(
@@ -503,8 +517,7 @@ pub async fn verify_exam_submission_can_be_made(
                 "User has no enrollment for the exam".to_string()
             )
         })?;
-    let student_has_time =
-        Utc::now() <= enrollment.started_at + Duration::minutes(exam.time_minutes.into());
+    let student_has_time = Utc::now() <= enrollment.time_runs_out_at(exam.time_minutes);
     let exam_is_ongoing = exam.ends_at.map(|ea| Utc::now() < ea).unwrap_or_default();
     // A student who ended their exam early has handed it in. Teacher testing resets progress
     // without clearing `ended_at`, so it is exempt.
@@ -526,6 +539,28 @@ pub struct ExamEnrollment {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
+/// How long after the end of an exam its results become final. Covers an answer that was being saved
+/// at the end, and clocks that differ between servers.
+pub const FINAL_AFTER_END: chrono::Duration = chrono::Duration::minutes(5);
+
+impl ExamEnrollment {
+    /// When the user's own time runs out, even if the exam closes before that. `time_minutes` is the
+    /// exam's.
+    pub fn time_runs_out_at(&self, time_minutes: i32) -> DateTime<Utc> {
+        self.started_at + Duration::minutes(time_minutes.into())
+    }
+
+    /// Whether the user's answers are final at `now`: they ended the exam, or [`FINAL_AFTER_END`] has
+    /// passed since their own time ran out or the exam closed. `ended_at` alone is not enough, because a
+    /// nightly job fills it in for those who did not end the exam themselves.
+    pub fn has_final_answers(&self, exam: &OrgExam, now: DateTime<Utc>) -> bool {
+        let final_since = now - FINAL_AFTER_END;
+        self.ended_at.is_some()
+            || final_since > self.time_runs_out_at(exam.time_minutes)
+            || exam.ends_at.is_some_and(|ends_at| ends_at < final_since)
+    }
+}
+
 pub async fn get_enrollment(
     conn: &mut PgConnection,
     exam_id: Uuid,
@@ -544,6 +579,25 @@ WHERE exam_id = $1
         user_id
     )
     .fetch_optional(conn)
+    .await?;
+    Ok(res)
+}
+
+/// Everyone who has started the exam, testing teachers included.
+pub async fn get_enrolled_user_ids(
+    conn: &mut PgConnection,
+    exam_id: Uuid,
+) -> ModelResult<Vec<Uuid>> {
+    let res = sqlx::query_scalar!(
+        "
+SELECT user_id
+FROM exam_enrollments
+WHERE exam_id = $1
+  AND deleted_at IS NULL
+        ",
+        exam_id
+    )
+    .fetch_all(conn)
     .await?;
     Ok(res)
 }
@@ -713,6 +767,23 @@ pub async fn reset_progress_by_exam_id_and_user_id(
 ) -> ModelResult<()> {
     let mut tx = conn.begin().await?;
 
+    // The states first, as in a submit: one in progress finishes before its rows are deleted.
+    sqlx::query!(
+        "
+SELECT id
+FROM user_exercise_states
+WHERE exam_id = $1
+  AND user_id = $2
+  AND deleted_at IS NULL
+ORDER BY id
+FOR UPDATE
+        ",
+        exam_id,
+        user_id
+    )
+    .fetch_all(&mut *tx)
+    .await?;
+
     sqlx::query!(
         r#"
 UPDATE peer_review_queue_entries
@@ -860,6 +931,9 @@ WHERE exam_id = $1
     .execute(&mut *tx)
     .await?;
 
+    lti_score_changes::exam_result_changed(&mut tx, exam_id, user_id, ScoreChangeKind::Reset)
+        .await?;
+
     tx.commit().await?;
     Ok(())
 }
@@ -943,4 +1017,73 @@ pub async fn update_exam_instructions(
     .await?;
 
     Ok(updated_data)
+}
+
+/// As [`edit`], but changes the exam as `edit` does. Its organization stays.
+///
+/// Only for test setup: it does not note that held scores may leave at another time now.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut NewExam),
+) -> ModelResult<()> {
+    let mut exam = sqlx::query_as!(
+        NewExam,
+        "
+SELECT name,
+  starts_at,
+  ends_at,
+  time_minutes,
+  organization_id,
+  minimum_points_treshold,
+  grade_manually
+FROM exams
+WHERE id = $1
+  AND deleted_at IS NULL
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut exam);
+    sqlx::query!(
+        "
+UPDATE exams
+SET name = $2,
+  starts_at = $3,
+  ends_at = $4,
+  time_minutes = $5,
+  minimum_points_treshold = $6,
+  grade_manually = $7
+WHERE id = $1
+        ",
+        id,
+        exam.name,
+        exam.starts_at,
+        exam.ends_at,
+        exam.time_minutes,
+        exam.minimum_points_treshold,
+        exam.grade_manually
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
+/// Soft-deletes the exam alone.
+///
+/// Only for test setup: its page, exercises and enrollments stay.
+pub async fn delete_for_testing(conn: &mut PgConnection, id: Uuid) -> ModelResult<()> {
+    sqlx::query!(
+        "
+UPDATE exams
+SET deleted_at = now()
+WHERE id = $1
+  AND deleted_at IS NULL
+        ",
+        id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
 }

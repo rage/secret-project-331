@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT rl.id AS resource_link_id,\n  pr.id AS registration_id,\n  pr.name AS platform_name,\n  rl.context_title,\n  LEFT(NULLIF(TRIM(rl.title), ''), $3) AS link_title,\n  CASE\n    WHEN rl.line_item_url IS NOT NULL THEN 'confirmed'\n    WHEN rl.named_line_item_url IS NOT NULL THEN 'named'\n    ELSE 'missing'\n  END AS \"line_item!: LtiLineItemStatus\",\n  rl.line_item_problem,\n  EXISTS (\n    SELECT 1\n    FROM lti_exam_publications ep\n    WHERE ep.exam_id = $2\n      AND ep.lti_platform_registration_id = pr.id\n      AND ep.grade_sync\n      AND ep.deleted_at IS NULL\n  ) AS \"is_sending!\",\n  rl.scores_stopped_at\nFROM lti_platform_resource_links rl\n  JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n  JOIN lti_platform_registrations pr ON pr.id = pd.lti_platform_registration_id\nWHERE rl.target = $1\n  AND rl.deleted_at IS NULL\n  AND pd.deleted_at IS NULL\n  AND pr.deleted_at IS NULL\nORDER BY pr.name,\n  rl.context_title,\n  rl.title,\n  rl.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "resource_link_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "platform_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "context_title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "context_title"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "link_title",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "line_item!: LtiLineItemStatus",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "line_item_problem",
+        "type_info": {
+          "Custom": {
+            "name": "lti_line_item_problem",
+            "kind": {
+              "Enum": [
+                "another_link",
+                "no_owner",
+                "no_scope",
+                "another_site",
+                "gone"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_item_problem"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "is_sending!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "scores_stopped_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "scores_stopped_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      null,
+      null,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "99353c81e759839d384c00f0f32915e00a681122bec6faeaff1078aff3041b6e"
+}

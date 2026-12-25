@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ARRAY(\n    SELECT ch.id\n    FROM chapters ch\n      JOIN courses c ON c.id = ch.course_id\n    WHERE c.course_language_group_id = $1\n  ) AS \"chapters!\",\n  ARRAY(\n    SELECT p.id\n    FROM pages p\n      JOIN courses c ON c.id = p.course_id\n    WHERE c.course_language_group_id = $1\n  ) AS \"pages!\",\n  ARRAY(\n    SELECT id\n    FROM exercise_language_groups\n    WHERE course_language_group_id = $1\n  ) AS \"exercises!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "chapters!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "pages!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "exercises!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "595e1292b67fc4b47bae17aa9bd6fdc3625c66bcf089aa03920d8ee7a1207f04"
+}

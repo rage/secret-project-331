@@ -1370,6 +1370,57 @@ WHERE chapters.course_id = EXCLUDED.course_id
     Ok(())
 }
 
+/// Changes the chapter's name, place, front page, dates and deletion as `edit` does. Changes to other
+/// fields are ignored.
+///
+/// Only for test setup: it records no history and leaves the chapter's pages and exercises as they are.
+pub async fn edit_for_testing(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut DatabaseChapter),
+) -> ModelResult<()> {
+    let mut row = sqlx::query_as!(
+        DatabaseChapter,
+        "
+SELECT *
+FROM chapters
+WHERE id = $1
+        ",
+        id
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    edit(&mut row);
+    sqlx::query!(
+        "
+UPDATE chapters
+SET created_at = $2,
+  deleted_at = $3,
+  name = $4,
+  course_id = $5,
+  chapter_number = $6,
+  front_page_id = $7,
+  opens_at = $8,
+  deadline = $9,
+  course_module_id = $10
+WHERE id = $1
+        ",
+        id,
+        row.created_at,
+        row.deleted_at,
+        row.name,
+        row.course_id,
+        row.chapter_number,
+        row.front_page_id,
+        row.opens_at,
+        row.deadline,
+        row.course_module_id
+    )
+    .execute(conn)
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

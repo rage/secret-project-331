@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_delivery_pauses AS p (\n    lti_platform_registration_id,\n    lti_platform_resource_link_id,\n    paused_until\n  )\nVALUES ($1, $2, $3)\nON CONFLICT (lti_platform_registration_id, lti_platform_resource_link_id) DO UPDATE\nSET paused_until = GREATEST(p.paused_until, EXCLUDED.paused_until)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "67160966a66cf5dfe27e3c3313f639f55b5e395d193435e6448a89cdda3de366"
+}

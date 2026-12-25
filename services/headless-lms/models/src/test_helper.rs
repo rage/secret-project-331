@@ -1,19 +1,43 @@
 use headless_lms_base::config::ApplicationConfiguration;
 use headless_lms_utils::file_store::local_file_store::LocalFileStore;
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
+use std::collections::HashSet;
 use std::env;
+use std::fmt::Debug;
+use std::time::Duration;
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
+use chrono::{Days, Utc};
+
 use crate::{
-    PKeyPolicy,
+    ModelResult, PKeyPolicy, chapters,
     chatbot_configurations::{self, NewChatbotConf},
     chatbot_conversation_message_messages::MessageRole,
     chatbot_conversation_message_reasoning::ChatbotConversationMessageReasoning,
     chatbot_conversation_message_tool_calls::{ChatbotConversationMessageToolCall, ToolKind},
     chatbot_conversation_message_tool_outputs::ChatbotConversationMessageToolOutput,
     chatbot_conversation_messages::{ChatbotConversationMessage, Message},
-    chatbot_conversations,
+    chatbot_conversations, courses, database_sessions,
+    exams::{self, NewExam},
+    exercise_slide_submissions, exercise_task_gradings, exercise_task_submissions, exercises,
+    lti::{
+        LtiRegistrationState, lti_platform_deployments, lti_platform_link_users,
+        lti_platform_registrations::{self, LtiPlatformRegistration, NewLtiPlatformRegistration},
+        lti_platform_resource_links::{self, LtiPlatformResourceLink, NewLtiPlatformResourceLink},
+        lti_score_changes::{self, LtiScoreChange, ScoreChangeKind},
+        lti_scores,
+        lti_tool_deployments::{self, LtiToolDeploymentScope},
+        lti_tool_registrations::{self, LtiToolRegistration, NewLtiToolRegistration},
+        lti_tool_resource_link_users,
+        lti_tool_resource_links::{
+            self, LtiToolPlacement, LtiToolResourceLink, LtiToolResourceLinkSettings,
+            NewLtiToolResourceLink,
+        },
+        target::LtiTarget,
+    },
+    pages::{self, PageVisibility},
+    user_course_settings, user_exercise_states,
 };
 
 // tried storing PgPool here but that caused strange errors
@@ -377,7 +401,6 @@ macro_rules! insert_data {
         insert_data!(@inner $($prev_name: $prev_var, )* $next_name: $next_var; $($tt)*);
     };
 }
-use crate::ModelResult;
 pub use crate::insert_data;
 
 // checks that correct usage of the macro compiles
@@ -499,5 +522,562 @@ pub fn chatbot_reasoning_message(
             ..Default::default()
         }),
         ..Default::default()
+    }
+}
+
+/// An active platform with unique values. Its key is a URL that nothing serves.
+pub async fn insert_lti_platform_registration(conn: &mut PgConnection) -> LtiPlatformRegistration {
+    let issuer = format!("https://{}.example.com", Uuid::new_v4());
+    lti_platform_registrations::insert(
+        conn,
+        PKeyPolicy::Generate,
+        LtiRegistrationState::Active,
+        &NewLtiPlatformRegistration {
+            name: "Test platform".to_string(),
+            client_id: Some(Uuid::new_v4().to_string()),
+            auth_login_url: Some(format!("{issuer}/auth")),
+            auth_token_url: Some(format!("{issuer}/token")),
+            jwks_url: Some(format!("{issuer}/jwks")),
+            issuer: Some(issuer),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("the platform registration is inserted")
+}
+
+/// Edits the registration as it is now.
+pub async fn edit_lti_platform_registration(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut NewLtiPlatformRegistration),
+) -> LtiPlatformRegistration {
+    let now = lti_platform_registrations::get_by_id(conn, id)
+        .await
+        .expect("the platform registration exists");
+    let shown = now.updated_at;
+    let mut new = now.into();
+    edit(&mut new);
+    lti_platform_registrations::update(conn, id, shown, &new)
+        .await
+        .expect("the platform registration is edited")
+        .expect("nobody else edited the platform registration")
+}
+
+/// Edits the registration as it is now.
+pub async fn edit_lti_tool_registration(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut NewLtiToolRegistration),
+) -> LtiToolRegistration {
+    let now = lti_tool_registrations::get_by_id(conn, id)
+        .await
+        .expect("the tool registration exists");
+    let mut new = NewLtiToolRegistration {
+        name: now.name,
+        login_url: now.login_url,
+        target_link_uri: now.target_link_uri,
+        deep_linking_url: now.deep_linking_url,
+        redirect_uris: now.redirect_uris,
+        jwks_url: now.jwks_url,
+        public_key_pem: now.public_key_pem,
+        allowed_scopes: now.allowed_scopes,
+        share_name: now.share_name,
+        share_email: now.share_email,
+        allow_media_capture: now.allow_media_capture,
+        custom_parameters: serde_json::from_value(now.custom_parameters)
+            .expect("the parameters are strings"),
+        operator_name: now.operator_name,
+        privacy_policy_url: now.privacy_policy_url,
+    };
+    edit(&mut new);
+    lti_tool_registrations::update(conn, id, now.updated_at, &new)
+        .await
+        .expect("the tool registration is edited")
+        .expect("nobody else edited the tool registration")
+}
+
+/// Edits the settings of the link as they are now.
+pub async fn edit_lti_tool_link_settings(
+    conn: &mut PgConnection,
+    id: Uuid,
+    edit: impl FnOnce(&mut LtiToolResourceLinkSettings),
+) {
+    let now = lti_tool_resource_links::get_by_id(conn, id)
+        .await
+        .expect("the resource link exists");
+    let mut settings = LtiToolResourceLinkSettings {
+        title: now.title,
+        description: now.description,
+        target_link_uri: now.target_link_uri,
+        custom_parameters: serde_json::from_value(now.custom_parameters)
+            .expect("the parameters are strings"),
+        opens_in_new_window: now.opens_in_new_window,
+    };
+    edit(&mut settings);
+    lti_tool_resource_links::update_settings(conn, id, &settings)
+        .await
+        .expect("the resource link is edited");
+}
+
+/// Makes `course` a version of `original` in another language, and returns their language group.
+/// Pages and exercises stay unpaired.
+pub async fn make_language_version(
+    conn: &mut PgConnection,
+    original: Uuid,
+    course: Uuid,
+    language_code: &str,
+) -> Uuid {
+    let language_group = courses::get_course_language_group_id(conn, original)
+        .await
+        .expect("the original course exists");
+    courses::edit_for_testing(conn, course, |course| {
+        course.language_code = language_code.to_string();
+        course.course_language_group_id = language_group;
+    })
+    .await
+    .expect("the course is moved to the language group");
+    language_group
+}
+
+/// Something that may stop the launches and scores of a course's tool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LtiToolChange {
+    MakeCourseDraft(Uuid),
+    DeleteCourse(Uuid),
+    HidePagesOfCourse(Uuid),
+    DeletePagesOfCourse(Uuid),
+    /// The chapters open tomorrow.
+    CloseChaptersOfCourse(Uuid),
+    /// The chapters had their deadline yesterday.
+    EndChaptersOfCourse(Uuid),
+    DeleteExercise(Uuid),
+    /// The exercise had its deadline yesterday.
+    EndExercise(Uuid),
+    StopUsingToolInExercise(Uuid),
+    DeleteLinksOfCourse(Uuid),
+    DeleteLink(Uuid),
+    /// Removes all deployments of the tool.
+    WithdrawTool(Uuid),
+    DeactivateTool(Uuid),
+    DeleteTool(Uuid),
+    /// The user no longer takes any language version of the course.
+    LeaveCourse {
+        user: Uuid,
+        course: Uuid,
+    },
+    ForgetLaunches {
+        user: Uuid,
+        link: Uuid,
+    },
+}
+
+impl LtiToolChange {
+    /// Fails if there is nothing to change.
+    pub async fn apply(self, conn: &mut PgConnection) -> ModelResult<()> {
+        let now = Utc::now();
+        let (yesterday, tomorrow) = (now - Days::new(1), now + Days::new(1));
+        match self {
+            Self::MakeCourseDraft(id) => {
+                courses::edit_for_testing(conn, id, |course| course.is_draft = true).await
+            }
+            Self::DeleteCourse(id) => {
+                courses::edit_for_testing(conn, id, |course| course.deleted_at = Some(now)).await
+            }
+            Self::HidePagesOfCourse(course) => {
+                for page in pages_of(conn, course).await? {
+                    pages::edit_for_testing(conn, page, |page| page.hidden = true).await?;
+                }
+                Ok(())
+            }
+            Self::DeletePagesOfCourse(course) => {
+                for page in pages_of(conn, course).await? {
+                    pages::edit_for_testing(conn, page, |page| page.deleted_at = Some(now)).await?;
+                }
+                Ok(())
+            }
+            Self::CloseChaptersOfCourse(course) => {
+                for chapter in chapters_of(conn, course).await? {
+                    chapters::edit_for_testing(conn, chapter, |chapter| {
+                        chapter.opens_at = Some(tomorrow);
+                    })
+                    .await?;
+                }
+                Ok(())
+            }
+            Self::EndChaptersOfCourse(course) => {
+                for chapter in chapters_of(conn, course).await? {
+                    chapters::edit_for_testing(conn, chapter, |chapter| {
+                        chapter.deadline = Some(yesterday);
+                    })
+                    .await?;
+                }
+                Ok(())
+            }
+            Self::DeleteExercise(id) => {
+                exercises::edit_for_testing(conn, id, |exercise| exercise.deleted_at = Some(now))
+                    .await
+            }
+            Self::EndExercise(id) => exercises::set_deadline(conn, id, Some(yesterday)).await,
+            Self::StopUsingToolInExercise(id) => {
+                exercises::edit_for_testing(conn, id, |exercise| exercise.uses_lti_tool = false)
+                    .await
+            }
+            Self::DeleteLinksOfCourse(course) => {
+                let links = lti_tool_resource_links::get_by_course(conn, course).await?;
+                assert_ne!(links, []);
+                for link in links {
+                    lti_tool_resource_links::delete(conn, link.id).await?;
+                }
+                Ok(())
+            }
+            Self::DeleteLink(id) => lti_tool_resource_links::delete(conn, id).await,
+            Self::WithdrawTool(id) => {
+                let deployments = lti_tool_deployments::get_by_registration(conn, id).await?;
+                assert_ne!(deployments, []);
+                for deployment in deployments {
+                    lti_tool_deployments::delete(conn, deployment.id).await?;
+                }
+                Ok(())
+            }
+            Self::DeactivateTool(id) => {
+                let inactive = LtiRegistrationState::Inactive;
+                lti_tool_registrations::set_state(conn, id, inactive)
+                    .await
+                    .map(|_| ())
+            }
+            Self::DeleteTool(id) => lti_tool_registrations::delete(conn, id).await,
+            Self::LeaveCourse { user, course } => {
+                let group = courses::get_course_language_group_id(conn, course).await?;
+                user_course_settings::delete_for_testing(conn, user, group).await
+            }
+            Self::ForgetLaunches { user, link } => {
+                let launches = lti_tool_resource_link_users::get(conn, link, user)
+                    .await?
+                    .expect("the user has launched the link");
+                lti_tool_resource_link_users::edit_for_testing(conn, launches.id, |launches| {
+                    launches.deleted_at = Some(now);
+                })
+                .await
+            }
+        }
+    }
+}
+
+async fn pages_of(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Vec<Uuid>> {
+    let pages =
+        pages::get_all_by_course_id_and_visibility(conn, course_id, PageVisibility::Any).await?;
+    assert!(!pages.is_empty(), "the course has no pages");
+    Ok(pages.iter().map(|page| page.id).collect())
+}
+
+async fn chapters_of(conn: &mut PgConnection, course_id: Uuid) -> ModelResult<Vec<Uuid>> {
+    let chapters = chapters::get_course_chapters(conn, course_id).await?;
+    assert!(!chapters.is_empty(), "the course has no chapters");
+    Ok(chapters.iter().map(|chapter| chapter.id).collect())
+}
+
+/// The points of the user's live state in the exercise.
+pub async fn exercise_points(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+) -> Option<f32> {
+    user_exercise_states::get_by_user_ids_and_exercise_id(conn, &[user_id], exercise_id)
+        .await
+        .expect("the state can be read")
+        .first()
+        .and_then(|state| state.score_given)
+}
+
+/// What the feedback on the user's latest answer to the exercise says.
+pub async fn latest_feedback(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    exercise_id: Uuid,
+) -> Option<String> {
+    let submissions =
+        exercise_slide_submissions::get_users_submissions_for_exercise(conn, user_id, exercise_id)
+            .await
+            .expect("the submissions can be read");
+    let latest = submissions.first().expect("the exercise is answered").id;
+    let app_conf = init_app_conf().expect("the test configuration is valid");
+    let tasks = exercise_task_submissions::get_by_exercise_slide_submission_id(
+        conn,
+        latest,
+        &init_file_store(),
+        &app_conf,
+    )
+    .await
+    .expect("the task submissions can be read");
+    exercise_task_gradings::get_by_exercise_task_submission_id(conn, tasks[0].id)
+        .await
+        .expect("the grading can be read")
+        .expect("the answer is graded")
+        .feedback_text
+}
+
+/// Removes the notes about the learner's scores and returns what they ask for, with their links.
+pub async fn take_lti_score_changes(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> Vec<(Uuid, ScoreChangeKind)> {
+    take_lti_notes(conn, |note| note.user_id == Some(user_id))
+        .await
+        .into_iter()
+        .map(|note| (note.lti_platform_resource_link_id, note.kind))
+        .collect()
+}
+
+/// As [`take_lti_score_changes`], the notes about everyone's scores under the link.
+pub async fn take_lti_link_score_changes(
+    conn: &mut PgConnection,
+    link_id: Uuid,
+) -> Vec<ScoreChangeKind> {
+    take_lti_notes(conn, |note| {
+        note.lti_platform_resource_link_id == link_id && note.user_id.is_none()
+    })
+    .await
+    .into_iter()
+    .map(|note| note.kind)
+    .collect()
+}
+
+/// Removes the wanted notes and returns them.
+pub async fn take_lti_notes(
+    conn: &mut PgConnection,
+    is_wanted: impl Fn(&LtiScoreChange) -> bool,
+) -> Vec<LtiScoreChange> {
+    let mut notes = lti_score_changes::get_all(conn)
+        .await
+        .expect("the notes can be read");
+    notes.retain(is_wanted);
+    let ids: Vec<Uuid> = notes.iter().map(|note| note.id).collect();
+    lti_score_changes::delete_for_testing(conn, &ids)
+        .await
+        .expect("the notes can be removed");
+    notes
+}
+
+/// Removes all notes and returns the links that had any.
+pub async fn take_noted_lti_links(conn: &mut PgConnection) -> HashSet<Uuid> {
+    take_lti_notes(conn, |_| true)
+        .await
+        .into_iter()
+        .map(|note| note.lti_platform_resource_link_id)
+        .collect()
+}
+
+/// Merges the notes of a platform on which one learner has a score, and returns its row.
+pub async fn merged_lti_score(conn: &mut PgConnection, registration_id: Uuid) -> Uuid {
+    lti_score_changes::merge(conn, registration_id)
+        .await
+        .expect("the notes and scores can be read");
+    let due = lti_scores::get_next_due(conn, registration_id)
+        .await
+        .expect("the notes and scores can be read");
+    due.expect("a score is due").id
+}
+
+/// [`insert_lti_platform_resource_link`] that the users have opened.
+pub async fn insert_opened_lti_platform_link(
+    conn: &mut PgConnection,
+    registration_id: Uuid,
+    target: LtiTarget,
+    users: &[Uuid],
+) -> Uuid {
+    let link = insert_lti_platform_resource_link(conn, registration_id, target)
+        .await
+        .id;
+    for &user in users {
+        lti_platform_link_users::record(conn, link, user, target, true)
+            .await
+            .expect("the opening is recorded");
+    }
+    link
+}
+
+/// A link that opens `target`, in a new deployment of the platform.
+pub async fn insert_lti_platform_resource_link(
+    conn: &mut PgConnection,
+    registration_id: Uuid,
+    target: LtiTarget,
+) -> LtiPlatformResourceLink {
+    let deployment = lti_platform_deployments::insert(
+        conn,
+        PKeyPolicy::Generate,
+        registration_id,
+        &Uuid::new_v4().to_string(),
+        None,
+    )
+    .await
+    .expect("the platform deployment is inserted");
+    let line_item_url = format!(
+        "https://platform.example.com/lineitems/{}/lineitem?type_id=1",
+        deployment.id
+    );
+    let link = lti_platform_resource_links::store_launched(
+        conn,
+        NewLtiPlatformResourceLink {
+            lti_platform_deployment_id: deployment.id,
+            resource_link_id: "1",
+            target,
+            title: None,
+            context_id: None,
+            context_title: None,
+            line_item_url: Some(&line_item_url),
+            line_items_url: None,
+            ags_scopes: &[],
+        },
+    )
+    .await
+    .expect("the platform resource link is inserted");
+    let mut tx = conn.begin().await.expect("a transaction begins");
+    lti_platform_resource_links::confirm_line_item(&mut tx, link.id, &line_item_url)
+        .await
+        .expect("the line item is put in use");
+    take_lti_link_score_changes(&mut tx, link.id).await;
+    tx.commit().await.expect("the transaction commits");
+    lti_platform_resource_links::get_by_id(conn, link.id)
+        .await
+        .expect("the platform resource link is found")
+}
+
+/// An active tool with unique values. Its key is a URL that nothing serves.
+pub async fn insert_lti_tool_registration(conn: &mut PgConnection) -> LtiToolRegistration {
+    let client_id = Uuid::new_v4().to_string();
+    let active = LtiRegistrationState::Active;
+    lti_tool_registrations::insert(conn, PKeyPolicy::Generate, &client_id, active, &a_tool())
+        .await
+        .expect("the tool registration is inserted")
+}
+
+/// A tool that gets no personal data and has no scopes. Change it with `..a_tool()`.
+pub fn a_tool() -> NewLtiToolRegistration {
+    NewLtiToolRegistration {
+        name: "Test tool".to_string(),
+        login_url: "https://tool.example.com/login".to_string(),
+        target_link_uri: "https://tool.example.com/launch".to_string(),
+        redirect_uris: vec!["https://tool.example.com/launch".to_string()],
+        jwks_url: Some("https://tool.example.com/jwks".to_string()),
+        ..Default::default()
+    }
+}
+
+/// A course link of the tool, which is made available in the course. Once per tool and course.
+pub async fn insert_lti_tool_resource_link(
+    conn: &mut PgConnection,
+    registration_id: Uuid,
+    course_id: Uuid,
+) -> LtiToolResourceLink {
+    lti_tool_deployments::insert(
+        conn,
+        PKeyPolicy::Generate,
+        registration_id,
+        LtiToolDeploymentScope::Course(course_id),
+    )
+    .await
+    .expect("the deployment is inserted");
+    lti_tool_resource_links::insert(
+        conn,
+        PKeyPolicy::Generate,
+        &NewLtiToolResourceLink {
+            lti_tool_registration_id: registration_id,
+            course_id,
+            placement: LtiToolPlacement::CourseLink,
+            exercise_id: None,
+            title: "Test link".to_string(),
+            description: None,
+            target_link_uri: None,
+            custom_parameters: Default::default(),
+            opens_in_new_window: false,
+        },
+    )
+    .await
+    .expect("the resource link is inserted")
+}
+
+/// The link of a tool's exercise, or without one, as the editor makes it before the page is saved.
+pub async fn insert_lti_tool_exercise_link(
+    conn: &mut PgConnection,
+    registration_id: Uuid,
+    course_id: Uuid,
+    exercise_id: Option<Uuid>,
+) -> LtiToolResourceLink {
+    lti_tool_resource_links::insert(
+        conn,
+        PKeyPolicy::Generate,
+        &NewLtiToolResourceLink {
+            lti_tool_registration_id: registration_id,
+            course_id,
+            placement: LtiToolPlacement::Exercise,
+            exercise_id,
+            title: "Simulation".to_string(),
+            description: None,
+            target_link_uri: None,
+            custom_parameters: Default::default(),
+            opens_in_new_window: false,
+        },
+    )
+    .await
+    .expect("the resource link is inserted")
+}
+
+/// Makes the exercise one of an external tool. It has no link yet.
+pub async fn use_lti_tool_in_exercise(conn: &mut PgConnection, exercise_id: Uuid) {
+    exercises::edit_for_testing(conn, exercise_id, |exercise| exercise.uses_lti_tool = true)
+        .await
+        .expect("the exercise is updated");
+}
+
+/// An exam with no time window or questions.
+pub async fn insert_lti_test_exam(conn: &mut PgConnection, organization_id: Uuid) -> Uuid {
+    exams::insert(
+        conn,
+        PKeyPolicy::Generate,
+        &NewExam {
+            name: "Test exam".to_string(),
+            starts_at: None,
+            ends_at: None,
+            time_minutes: 60,
+            organization_id,
+            minimum_points_treshold: 0,
+            grade_manually: false,
+        },
+    )
+    .await
+    .expect("the exam is inserted")
+}
+
+/// The id of the connection's database session.
+pub async fn backend_pid(conn: &mut PgConnection) -> i32 {
+    database_sessions::get_own_pid(conn)
+        .await
+        .expect("the session has an id")
+}
+
+/// Runs `waiting`, which uses the session `waiter`, until it waits for a lock that the session
+/// `holder` has. Fails if it finishes instead, or has not reached the lock in 30 seconds.
+pub async fn run_until_blocked(
+    observer: &mut PgConnection,
+    waiting: &mut (impl Future<Output: Debug> + Unpin),
+    waiter: i32,
+    holder: i32,
+) {
+    let blocked = async {
+        for _ in 0..600 {
+            let is_blocked = database_sessions::is_blocked_by(observer, waiter, holder)
+                .await
+                .expect("the sessions can be looked up");
+            if is_blocked {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        panic!("session {waiter} did not reach a lock of session {holder} in 30 seconds");
+    };
+    tokio::select! {
+        result = waiting => panic!("session {waiter} finished without waiting: {result:?}"),
+        () = blocked => {}
     }
 }

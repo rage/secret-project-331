@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_tool_notices (\n    lti_tool_registration_id,\n    user_id,\n    shows_name,\n    shows_email,\n    shows_link\n  )\nVALUES ($1, $2, $3, $4, $5)\nON CONFLICT (lti_tool_registration_id, user_id, deleted_at) DO UPDATE\nSET shows_name = EXCLUDED.shows_name,\n  shows_email = EXCLUDED.shows_email,\n  shows_link = EXCLUDED.shows_link\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cbc97e05f62d343eed956500c12d705f5dac00b888f0baeb6ec92f0d54e77ad4"
+}

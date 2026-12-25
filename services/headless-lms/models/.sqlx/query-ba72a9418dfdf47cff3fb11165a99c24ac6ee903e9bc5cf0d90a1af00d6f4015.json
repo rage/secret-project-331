@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nWITH links AS (\n  SELECT rl.line_items_url,\n    COALESCE(rl.line_item_url, rl.named_line_item_url) AS line_item_url,\n    rl.ags_scopes,\n    rl.updated_at\n  FROM lti_platform_resource_links rl\n    JOIN lti_platform_deployments pd ON pd.id = rl.lti_platform_deployment_id\n    AND pd.deleted_at IS NULL\n  WHERE pd.lti_platform_registration_id = $1\n    AND rl.deleted_at IS NULL\n)\nSELECT container.line_items_url AS \"line_items_url?\",\n  container.ags_scopes AS \"line_items_scopes?\",\n  item.line_item_url AS \"line_item_url?\",\n  item.ags_scopes AS \"line_item_scopes?\"\nFROM (\n    SELECT 1\n  ) AS always\n  LEFT JOIN (\n    SELECT line_items_url,\n      ags_scopes\n    FROM links\n    WHERE line_items_url IS NOT NULL\n    ORDER BY updated_at DESC\n    LIMIT 1\n  ) AS container ON TRUE\n  LEFT JOIN (\n    SELECT line_item_url,\n      ags_scopes\n    FROM links\n    WHERE line_item_url IS NOT NULL\n    ORDER BY updated_at DESC\n    LIMIT 1\n  ) AS item ON TRUE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "line_items_url?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "line_items_url"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "line_items_scopes?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "ags_scopes"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "line_item_url?",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "line_item_scopes?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_resource_links",
+            "name": "ags_scopes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "ba72a9418dfdf47cff3fb11165a99c24ac6ee903e9bc5cf0d90a1af00d6f4015"
+}

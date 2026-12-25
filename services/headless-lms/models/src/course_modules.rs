@@ -921,6 +921,7 @@ SELECT id,
 FROM course_modules
 WHERE course_id = $1
 AND deleted_at IS NULL
+ORDER BY order_number
 ",
         course_id
     )
@@ -964,6 +965,8 @@ SELECT id,
 FROM course_modules
 WHERE course_id = ANY($1)
 AND deleted_at IS NULL
+ORDER BY course_id,
+  order_number
 ",
         course_ids
     )
@@ -1012,6 +1015,7 @@ WHERE EXISTS (
 )
   AND cm.course_id = $1
   AND cm.deleted_at IS NULL
+ORDER BY cm.order_number
 ",
         course_id
     )

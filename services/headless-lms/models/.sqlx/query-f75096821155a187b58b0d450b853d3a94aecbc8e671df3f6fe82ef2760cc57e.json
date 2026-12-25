@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT DISTINCT lu.user_id,\n  e.grade_manually,\n  -- The rule: a margin after the end of the exam, even for a learner whose own time ran out earlier,\n  -- because others may still be answering.\n  e.ends_at + make_interval(secs => $4) AS final_at\nFROM lti_platform_link_users lu\n  JOIN lti_platform_resource_links rl ON rl.id = lu.lti_platform_resource_link_id\n  AND rl.target = lu.target\n  JOIN exams e ON e.id = $1\nWHERE lu.target = $2\n  AND (\n    $3::uuid IS NULL\n    OR lu.user_id = $3\n  )\n  AND lu.deleted_at IS NULL\n  AND rl.deleted_at IS NULL\n  AND e.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "grade_manually",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "exams",
+            "name": "grade_manually"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "final_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "f75096821155a187b58b0d450b853d3a94aecbc8e671df3f6fe82ef2760cc57e"
+}

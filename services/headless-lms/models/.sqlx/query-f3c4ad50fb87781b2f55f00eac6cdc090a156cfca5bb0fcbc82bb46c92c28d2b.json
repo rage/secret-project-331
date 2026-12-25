@@ -1,0 +1,108 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nSELECT ul.id,\n  ul.created_at,\n  ul.user_id,\n  u.deleted_at IS NOT NULL AS \"is_account_deleted!\",\n  ul.lti_platform_registration_id,\n  pr.name AS platform_name,\n  ul.sub,\n  ul.last_used_at\nFROM lti_user_links ul\n  JOIN lti_platform_registrations pr ON pr.id = ul.lti_platform_registration_id\n  JOIN users u ON u.id = ul.user_id\nWHERE ul.lti_platform_registration_id = $1\n  AND ul.sub = $2\n  AND ul.deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_account_deleted!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "lti_platform_registration_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "lti_platform_registration_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "platform_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_registrations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "sub",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "sub"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "last_used_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_user_links",
+            "name": "last_used_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f3c4ad50fb87781b2f55f00eac6cdc090a156cfca5bb0fcbc82bb46c92c28d2b"
+}

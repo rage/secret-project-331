@@ -1,0 +1,127 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\nINSERT INTO lti_platform_link_users (\n    lti_platform_resource_link_id,\n    user_id,\n    target,\n    is_learner\n  )\nVALUES ($1, $2, $3, $4)\nON CONFLICT (lti_platform_resource_link_id, user_id, target, deleted_at) DO UPDATE\nSET last_launched_at = now(),\n  is_learner = EXCLUDED.is_learner\nRETURNING *\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "lti_platform_resource_link_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "lti_platform_resource_link_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "target",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "target"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "is_learner",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "is_learner"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "last_launched_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "last_launched_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "lti_platform_link_users",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "eb3111cc3fccd1f5836a81f9b46db581da513ac2b4260bedb7798f0e28393324"
+}

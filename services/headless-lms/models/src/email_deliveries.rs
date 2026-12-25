@@ -772,6 +772,27 @@ WHERE ed.recipient_email IS NOT NULL
     Ok(result.rows_affected())
 }
 
+/// What fills in the templates of the user's mails, the oldest first, so that a test can read what
+/// was queued.
+pub async fn get_placeholders_for_user_for_testing(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+) -> ModelResult<Vec<Option<serde_json::Value>>> {
+    let res = sqlx::query_scalar!(
+        "
+SELECT placeholders
+FROM email_deliveries
+WHERE user_id = $1
+  AND deleted_at IS NULL
+ORDER BY created_at
+        ",
+        user_id
+    )
+    .fetch_all(conn)
+    .await?;
+    Ok(res)
+}
+
 #[cfg(test)]
 mod tests {
     use chrono::Duration;

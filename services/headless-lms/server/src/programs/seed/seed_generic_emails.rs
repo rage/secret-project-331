@@ -262,6 +262,7 @@ pub async fn seed_generic_emails(
     seed_credit_registration_likely_ignoring_templates(&mut conn).await?;
     seed_teacher_newsletter_email(&mut conn).await?;
     seed_course_designer_weekly_digest_templates(&mut conn).await?;
+    seed_lti_failure_digest_template(&mut conn).await?;
 
     Ok(())
 }
@@ -769,5 +770,60 @@ async fn seed_course_designer_weekly_digest_templates(
         )
         .await?;
     }
+    Ok(())
+}
+
+/// Only in English, like the values that the digest program fills in.
+pub(crate) async fn seed_lti_failure_digest_template(
+    conn: &mut sqlx::PgConnection,
+) -> anyhow::Result<()> {
+    let subject = "Scores do not reach every LTI platform";
+    let mut blocks: Vec<_> = [
+        "Hello, sending scores has failed on some platforms. Platforms in this email: {{PLATFORM_COUNT}}.",
+        "Scores given up: {{GIVEN_UP_COUNT}}. Scores still tried: {{FAILING_COUNT}}.",
+        "{{DETAILS}}",
+        "The request log shows what the platforms answered. Once the cause is corrected, scores that were given up can be sent again from the page of the exam or the course.",
+        "You get this email because you are an administrator. Each failure is reported once.",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(index, content)| {
+        json!({
+            "name": "core/paragraph",
+            "isValid": true,
+            "clientId": format!("e5000000-0000-0000-0000-{:012}", index + 1),
+            "attributes": { "content": content, "dropCap": false },
+            "innerBlocks": []
+        })
+    })
+    .collect();
+    blocks.insert(
+        blocks.len() - 1,
+        json!({
+            "name": "core/buttons",
+            "isValid": true,
+            "clientId": "e5000000-0000-0000-0000-000000000100",
+            "attributes": {},
+            "innerBlocks": [{
+                "name": "core/button",
+                "isValid": true,
+                "clientId": "e5000000-0000-0000-0000-000000000101",
+                "attributes": { "text": "Open the request log", "url": "{{LOG_LINK}}" },
+                "innerBlocks": []
+            }]
+        }),
+    );
+    insert_email_template(
+        conn,
+        None,
+        EmailTemplateNew {
+            template_type: EmailTemplateType::LtiFailureDigest,
+            language: Some("en".to_string()),
+            content: Some(json!(blocks)),
+            subject: Some(subject.to_string()),
+        },
+        Some(subject),
+    )
+    .await?;
     Ok(())
 }

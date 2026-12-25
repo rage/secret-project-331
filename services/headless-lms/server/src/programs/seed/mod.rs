@@ -11,6 +11,7 @@ pub mod seed_file_storage;
 pub mod seed_generic_emails;
 pub mod seed_global_chatbots;
 pub mod seed_helpers;
+pub mod seed_lti;
 pub mod seed_oauth_clients;
 pub mod seed_organizations;
 pub mod seed_playground_examples;
@@ -33,13 +34,16 @@ use crate::{
 
 use futures::try_join;
 
-use headless_lms_base::config::{ApplicationConfiguration, key_secret_from_env};
+use headless_lms_base::config::{
+    ApplicationConfiguration, is_local_development_base_url, key_secret_from_env,
+};
 use headless_lms_utils::futures::run_parallelly;
 use sqlx::{Pool, Postgres, migrate::MigrateDatabase, postgres::PgPoolOptions};
 use tracing::info;
 
 pub async fn main() -> anyhow::Result<()> {
     let base_url = ProgramConfig::required("BASE_URL")?;
+    ensure_local_development(&base_url)?;
     let db_pool = setup_seed_environment().await?;
     let app_config = ApplicationConfiguration::mock_conf()?;
     let jwt_password = key_secret_from_env("JWT_PASSWORD")?;
@@ -133,8 +137,27 @@ pub async fn main() -> anyhow::Result<()> {
             )
         )
     )?;
+    seed_lti::seed_lti(
+        db_pool.clone(),
+        app_config,
+        seed_users_result,
+        base_url,
+        jwt_key,
+    )
+    .await?;
     seed_global_chatbots::seed_global_chatbots(db_pool.clone()).await?;
     seed_verified_browsers::seed_verified_browsers(db_pool.clone()).await?;
+    Ok(())
+}
+
+/// The seed creates accounts and trusts keys that are public in the repository, and can drop the
+/// database.
+fn ensure_local_development(base_url: &str) -> anyhow::Result<()> {
+    if !is_local_development_base_url(base_url) {
+        anyhow::bail!(
+            "The seed is only for local development and tests, so it runs only when BASE_URL is a local development host, not {base_url}"
+        );
+    }
     Ok(())
 }
 
@@ -183,4 +206,23 @@ async fn setup_seed_environment() -> anyhow::Result<Pool<Postgres>> {
         sqlx::migrate!("../migrations").run(&mut conn).await?;
     }
     Ok(db_pool)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_seed_runs_only_in_local_development() {
+        // BASE_URL in kubernetes/dev and kubernetes/test.
+        assert!(ensure_local_development("http://project-331.local").is_ok());
+        for url in [
+            "https://courses.mooc.fi",
+            "https://project-331.local.example.com",
+            "",
+        ] {
+            let error = ensure_local_development(url).unwrap_err().to_string();
+            assert!(error.contains("BASE_URL"), "{error}");
+        }
+    }
 }

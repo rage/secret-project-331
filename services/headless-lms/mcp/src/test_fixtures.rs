@@ -286,6 +286,7 @@ pub fn page_with_exercise() -> PageSnapshot {
             peer_or_self_review_questions: None,
             use_course_default_peer_or_self_review_config: true,
             teacher_reviews_answer_after_locking: false,
+            uses_lti_tool: false,
         }],
         exercise_slides: vec![CmsPageExerciseSlide {
             id: id("slide"),

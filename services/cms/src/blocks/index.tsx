@@ -44,6 +44,7 @@ import LandingPageHeroSection from "./LandingPageHeroSection"
 import Latex from "./Latex"
 import LearningObjectives from "./LearningObjectives"
 import LockChapter from "./LockChapter"
+import LtiTool from "./LtiTool"
 import Map from "./Map"
 import PagesInChapter from "./PagesInChapter"
 import PartnersBlock from "./Partners"
@@ -84,6 +85,7 @@ export const blockTypeMapForPages = [
   ["moocfi/instructionbox", InstructionBox],
   ["moocfi/tablebox", TableBox],
   ["moocfi/iframe", Iframe],
+  ["moocfi/lti-tool", LtiTool],
   ["moocfi/map", Map],
   ["moocfi/author", Author],
   ["moocfi/author-inner-block", AuthorInnerBlock],
@@ -120,6 +122,7 @@ export const blockTypeMapForFrontPages = [
   ["moocfi/unsupported-block-type", UnsupportedBlock],
   ["moocfi/landing-page-copy-text", LandingPageCopyText],
   ["moocfi/iframe", Iframe],
+  ["moocfi/lti-tool", LtiTool],
   ["moocfi/map", Map],
   ["moocfi/author", Author],
   ["moocfi/author-inner-block", AuthorInnerBlock],

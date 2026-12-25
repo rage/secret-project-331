@@ -367,6 +367,23 @@ describe("attributes", () => {
   })
 })
 
+describe("external tool block", () => {
+  const LINK_ID = "9f1c4a60-7d0e-4b9b-9a51-0c4b1c2f3d4e"
+
+  it("keeps the link id and accepts nothing else", async () => {
+    const valid = await validate([block("moocfi/lti-tool", { resourceLinkId: LINK_ID })])
+    expect(valid.errors).toEqual([])
+    expect(valid.blocks[0]?.attributes).toEqual({ resourceLinkId: LINK_ID })
+    for (const attributes of [
+      { resourceLinkId: "https://tool.example.com" },
+      { resourceLinkId: LINK_ID, title: "Simulation" },
+    ]) {
+      const result = await validate([block("moocfi/lti-tool", attributes)])
+      expect(result.errors).toHaveLength(1)
+    }
+  })
+})
+
 describe("allow-lists per page type", () => {
   it.each([
     ["course-page", "moocfi/landing-page-hero-section", false],
@@ -375,6 +392,9 @@ describe("allow-lists per page type", () => {
     ["top-level-page", "moocfi/hero-section", true],
     ["top-level-page", "moocfi/exercises-in-chapter", false],
     ["course-page", "moocfi/pages-in-chapter", true],
+    ["course-page", "moocfi/lti-tool", true],
+    ["course-front-page", "moocfi/lti-tool", true],
+    ["top-level-page", "moocfi/lti-tool", true],
   ])("on %s, %s allowed: %s", async (pageType, name, isAllowed) => {
     const result = await validate([block(name)], pageType)
     expect(result.errors.some((error) => error.code === "not_allowed_here")).toBe(!isAllowed)

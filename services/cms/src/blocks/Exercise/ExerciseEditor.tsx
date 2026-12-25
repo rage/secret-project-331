@@ -78,11 +78,13 @@ const ExerciseEditor: React.FC<React.PropsWithChildren<BlockEditProps<ExerciseAt
 
                 <RegisteredInnerBlocks />
 
-                <div>
-                  <Button variant="secondary" size="medium" onClick={handleAddNewSlide}>
-                    {t("add-slide")}
-                  </Button>
-                </div>
+                {!attributes.uses_lti_tool && (
+                  <div>
+                    <Button variant="secondary" size="medium" onClick={handleAddNewSlide}>
+                      {t("add-slide")}
+                    </Button>
+                  </div>
+                )}
                 <div
                   className={css`
                     margin-top: 1rem;

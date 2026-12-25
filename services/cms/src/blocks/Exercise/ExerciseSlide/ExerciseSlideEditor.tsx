@@ -12,6 +12,7 @@ import type { BlockEditProps } from "@/utils/Gutenberg/types"
 import { useTranslation } from "@/utils/useCmsTranslation"
 
 import { EditorContentDispatch } from "../../../contexts/EditorContentContext"
+import ExerciseBlockContext from "../../../contexts/ExerciseBlockContext"
 import { gutenbergControlsHidden } from "../../../styles/EditorStyles"
 
 const EDIT_TASK_SELECTOR = "[data-exercise-task-edit]"
@@ -31,6 +32,7 @@ const ExerciseSlideEditor: React.FC<
   React.PropsWithChildren<BlockEditProps<ExerciseSlideAttributes>>
 > = ({ attributes, clientId }) => {
   const dispatch = useContext(EditorContentDispatch)
+  const usesLtiTool = useContext(ExerciseBlockContext).attributes?.uses_lti_tool
 
   const { t } = useTranslation()
   const blockProps = useBlockProps()
@@ -82,11 +84,13 @@ const ExerciseSlideEditor: React.FC<
         <div className={gutenbergControlsHidden}>
           <RegisteredInnerBlocks />
         </div>
-        <div>
-          <Button variant="secondary" size="medium" onClick={handleAddNewTask}>
-            {t("add-task")}
-          </Button>
-        </div>
+        {!usesLtiTool && (
+          <div>
+            <Button variant="secondary" size="medium" onClick={handleAddNewTask}>
+              {t("add-task")}
+            </Button>
+          </div>
+        )}
       </ExerciseSlideEditorCard>
     </div>
   )

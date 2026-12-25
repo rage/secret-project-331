@@ -105,37 +105,40 @@ const SettingsFields: React.FC<SettingsFieldsProps> = ({
           margin-bottom: 1rem !important;
         `}
       />
-      <div
-        className={css`
-          display: flex;
-          flex-direction: column;
-          margin-bottom: 1rem;
-          ${respondToOrLarger.md} {
-            align-items: center;
-            flex-direction: row;
-          }
-        `}
-      >
-        <Checkbox
-          name="limitNumberOfTries"
-          control={control}
-          label={t("limit-number-of-tries")}
+      {/* The external tool decides how many tries it gives. */}
+      {!attributes.uses_lti_tool && (
+        <div
           className={css`
-            flex: 1;
-            padding-top: 0.4rem;
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 1rem;
+            ${respondToOrLarger.md} {
+              align-items: center;
+              flex-direction: row;
+            }
           `}
-        />
-        <TextField
-          name="maxTriesPerSlide"
-          control={control}
-          label={t("tries-per-slide")}
-          isDisabled={!limitNumberOfTries}
-          type="number"
-          className={css`
-            flex: 1;
-          `}
-        />
-      </div>
+        >
+          <Checkbox
+            name="limitNumberOfTries"
+            control={control}
+            label={t("limit-number-of-tries")}
+            className={css`
+              flex: 1;
+              padding-top: 0.4rem;
+            `}
+          />
+          <TextField
+            name="maxTriesPerSlide"
+            control={control}
+            label={t("tries-per-slide")}
+            isDisabled={!limitNumberOfTries}
+            type="number"
+            className={css`
+              flex: 1;
+            `}
+          />
+        </div>
+      )}
       {showTeacherReview && (
         <Checkbox
           name="teacherReviewsAnswerAfterLocking"
@@ -214,7 +217,7 @@ const ExerciseSettingsEditor = () => {
           hasPointsRequirement ? t("teacher-reviews-answer-after-locking-points-requirement") : null
         }
       />
-      {courseId && (
+      {courseId && !attributes.uses_lti_tool && (
         <Disclosure title={t("peer-and-self-review-configuration")}>
           <PeerReviewEditor
             attributes={attributes}

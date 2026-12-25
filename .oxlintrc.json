@@ -645,6 +645,10 @@
                 "tag",
                 "themeMode",
                 "status",
+                "tone",
+                "layout",
+                "responsive",
+                "density",
                 "name"
               ]
             },

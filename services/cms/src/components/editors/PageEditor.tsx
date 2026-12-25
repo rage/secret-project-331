@@ -10,6 +10,7 @@ import React, { useMemo, useReducer, useState } from "react"
 import type { CmsPageUpdate, ContentManagementPage, Page } from "@/generated/api"
 import {
   getCmsCourseOptions,
+  getCmsLtiAvailableToolsOptions,
   getCmsPageNavigationOptions,
 } from "@/generated/api/@tanstack/react-query.generated"
 import { getExercisesWithSubmissions } from "@/generated/api/sdk.generated"
@@ -45,6 +46,8 @@ import UpdatePageDetailsForm from "../forms/UpdatePageDetailsForm"
 import HeadingHierarchyButton from "./HeadingHierarchyButton"
 import LanguageVersionsSidebarView from "./LanguageVersionsSidebarView"
 import PendingAgentChangesNotice from "./PendingAgentChangesNotice"
+
+const LTI_TOOL_BLOCK = "moocfi/lti-tool"
 
 /** `overwrite` saves over a newer version made by someone else instead of refusing. */
 export interface PageSaveVariables {
@@ -325,13 +328,20 @@ const PageEditor: React.FC<React.PropsWithChildren<PageEditorProps>> = ({
       {saveAndReset}
     </>
   )
+  const ltiTools = useQuery(
+    optionalGeneratedQueryOptions({
+      value: data.course_id,
+      build: (id) => getCmsLtiAvailableToolsOptions({ path: { course_id: id } }),
+    }),
+  )
+  const offersLtiTools = Boolean(ltiTools.data?.length)
   const memoizedCustomBlocks = useMemo(
     () =>
       customBlocksForPageType(pageType, {
         can_add_chatbot: courseCanAddChatbot,
         chapter_locking_enabled: offersLockChapterBlock,
-      }),
-    [pageType, courseCanAddChatbot, offersLockChapterBlock],
+      }).filter(([blockName]) => offersLtiTools || blockName !== LTI_TOOL_BLOCK),
+    [pageType, courseCanAddChatbot, offersLockChapterBlock, offersLtiTools],
   )
   const extraSidebarViews = useMemo(
     () =>

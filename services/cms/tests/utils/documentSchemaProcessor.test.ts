@@ -96,6 +96,7 @@ const exampleCMSPageUpdate: CmsPageUpdate = {
         },
       ],
       teacher_reviews_answer_after_locking: true,
+      uses_lti_tool: false,
       use_course_default_peer_or_self_review_config: false,
     },
   ],
@@ -152,6 +153,7 @@ const exampleUnnormalizedDocumentExerciseAttributes: ExerciseAttributes = {
   peer_or_self_review_questions_config:
     '[{"id":"f3c8eadd-75ca-409f-b1c6-31db65701930","peer_or_self_review_config_id":"f0ae5814-927d-4a38-a0c0-db66f08c2bee","answer_required":"true","order_number":"0","question":"how about...","question_type":"Essay","weight":0}]',
   teacher_reviews_answer_after_locking: true,
+  uses_lti_tool: false,
   use_course_default_peer_review: false,
 }
 
@@ -262,4 +264,21 @@ test("We get the original document if we first denormalize and then normalize", 
 test("We get the original document if we first normalize and then denormalize", () => {
   const res = denormalizeDocument(normalizeDocument(exampleUnnormalizedDocument))
   deepStrictEqual(res, exampleUnnormalizedDocument)
+})
+
+test("An exercise of an external tool keeps its kind and its link", () => {
+  const page: CmsPageUpdate = {
+    ...exampleCMSPageUpdate,
+    exercises: exampleCMSPageUpdate.exercises.map((exercise) => ({
+      ...exercise,
+      uses_lti_tool: true,
+    })),
+    exercise_tasks: exampleCMSPageUpdate.exercise_tasks.map((task) => ({
+      ...task,
+      exercise_type: "lti-tool",
+      private_spec: { lti_tool_resource_link_id: "4c3bd9f1-5c5c-4b0a-8f0e-0d6a3c1f7a55" },
+      private_spec_files: [],
+    })),
+  }
+  deepStrictEqual(normalizeDocument(denormalizeDocument(page)), page)
 })

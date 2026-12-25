@@ -97,6 +97,7 @@ export function normalizeDocument(args: UnnormalizedDocument): CmsPageUpdate {
         exerciseAttributes.use_course_default_peer_review,
       teacher_reviews_answer_after_locking:
         exerciseAttributes.teacher_reviews_answer_after_locking ?? true,
+      uses_lti_tool: exerciseAttributes.uses_lti_tool ?? false,
     })
     exerciseCount = exerciseCount + 1
     let exerciseSlideCount = 0
@@ -281,6 +282,7 @@ export function denormalizeDocument(input: CmsPageUpdate): UnnormalizedDocument 
             : "null",
         use_course_default_peer_review: exercise.use_course_default_peer_or_self_review_config,
         teacher_reviews_answer_after_locking: exercise.teacher_reviews_answer_after_locking,
+        uses_lti_tool: exercise.uses_lti_tool ?? false,
         ...includeIf(exercise.deadline !== null && exercise.deadline !== undefined, {
           deadline: exercise.deadline ?? undefined,
         }),

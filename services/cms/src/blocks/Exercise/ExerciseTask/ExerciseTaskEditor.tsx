@@ -8,10 +8,13 @@ import { useMergeRefs } from "@wordpress/compose"
 import React, { useContext, useState } from "react"
 
 import ExerciseServiceBadges from "@/components/ExerciseServiceBadges"
+import { useLtiEnabled } from "@/components/lti/useLtiEnabled"
+import { useLtiTranslation } from "@/components/lti/useLtiTranslation"
 import BreakFromCentered from "@/shared-module/common/components/Centering/BreakFromCentered"
 import Centered from "@/shared-module/common/components/Centering/Centered"
 import DebugModal from "@/shared-module/common/components/DebugModal"
 import { baseTheme, primaryFont, typography } from "@/shared-module/common/styles"
+import { LTI_TOOL_EXERCISE_TYPE } from "@/shared-module/common/utils/ltiExercise"
 import { includeIf } from "@/shared-module/common/utils/nullability"
 import { ErrorNotice } from "@/shared-module/components"
 import { QueryResult } from "@/shared-module/components/components/queryResult/QueryResult"
@@ -25,6 +28,8 @@ import { gutenbergControlsVisible } from "../../../styles/EditorStyles"
 import breakFromCenteredProps from "../../../utils/breakfromCenteredProps"
 import ChooseExerciseTaskType from "./ChooseExerciseTaskType"
 import ExerciseTaskIFrameEditor from "./IFrameEditor"
+import LtiToolChoice from "./LtiToolChoice"
+import LtiToolTaskEditor from "./LtiToolTaskEditor"
 import { useTabKeyContainment } from "./useTabKeyContainment"
 
 const ExerciseTaskEditorCard = styled.div`
@@ -122,6 +127,10 @@ const ExerciseTaskEditor: React.FC<
     attributes.private_spec,
   )
   const { t } = useTranslation()
+  const lti = useLtiTranslation()
+  const isLtiTool = attributes.exercise_type === LTI_TOOL_EXERCISE_TYPE
+  const { isEnabled: isLtiEnabled, isLoading: isLtiLoading } = useLtiEnabled()
+  const title = isLtiTool && isLtiEnabled ? lti.t("exercise-external-tool") : t("task")
 
   const handleDeleteTask = () => {
     dispatch({ type: "deleteExerciseTask", payload: { clientId } })
@@ -137,7 +146,7 @@ const ExerciseTaskEditor: React.FC<
     const exerciseService = exerciseServices.find((o) => o.slug === exerciseType)
     const url = exerciseService?.public_iframe_url
 
-    if (exerciseType && !url) {
+    if (exerciseType && !url && !isLtiTool) {
       return (
         <>
           <ErrorNotice
@@ -172,7 +181,7 @@ const ExerciseTaskEditor: React.FC<
                 border-radius: 2px;
               `}
             >
-              {t("task")}
+              {title}
               {exerciseService && <ExerciseServiceBadges exerciseService={exerciseService} />}
             </div>
             <button
@@ -201,20 +210,22 @@ const ExerciseTaskEditor: React.FC<
                 />
               )}
             </button>
-            <button
-              type="button"
-              className={cx(svgSquare, iconButton, gray400WithHover)}
-              onClick={handleDeleteTask}
-              aria-label={t("delete-task")}
-            >
-              <Trash
-                size={16}
-                className={css`
-                  color: ${baseTheme.colors.gray[700]};
-                  margin: 1.5rem;
-                `}
-              />
-            </button>
+            {!isLtiTool && (
+              <button
+                type="button"
+                className={cx(svgSquare, iconButton, gray400WithHover)}
+                onClick={handleDeleteTask}
+                aria-label={t("delete-task")}
+              >
+                <Trash
+                  size={16}
+                  className={css`
+                    color: ${baseTheme.colors.gray[700]};
+                    margin: 1.5rem;
+                  `}
+                />
+              </button>
+            )}
           </div>
         </div>
         {attributes.show_editor ? (
@@ -235,10 +246,25 @@ const ExerciseTaskEditor: React.FC<
                     <h3>{t("title-assignment")}</h3>
                     <RegisteredInnerBlocks />
                   </div>
-                  {!exerciseType ? (
-                    <ChooseExerciseTaskType
-                      onChooseItem={(x) => setAttributes({ exercise_type: x.slug })}
+                  {isLtiTool && !isLtiEnabled ? (
+                    !isLtiLoading && <p>{t("unsupported-block-placeholder-explanation")}</p>
+                  ) : isLtiTool ? (
+                    <LtiToolTaskEditor
+                      privateSpec={attributes.private_spec}
+                      onPrivateSpecChange={(privateSpec) =>
+                        setAttributes({ private_spec: privateSpec })
+                      }
                     />
+                  ) : !exerciseType ? (
+                    <>
+                      <ChooseExerciseTaskType
+                        onChooseItem={(x) => setAttributes({ exercise_type: x.slug })}
+                      />
+                      <LtiToolChoice
+                        taskClientId={clientId}
+                        onChoose={() => setAttributes({ exercise_type: LTI_TOOL_EXERCISE_TYPE })}
+                      />
+                    </>
                   ) : (
                     <ExerciseTaskIFrameEditor
                       exerciseServiceSlug={exerciseType}

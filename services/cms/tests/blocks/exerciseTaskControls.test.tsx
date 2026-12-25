@@ -9,6 +9,8 @@ import type { ComponentType } from "react"
 import { act, createElement } from "react"
 import { createRoot } from "react-dom/client"
 
+import type { ExerciseAttributes } from "@/blocks/Exercise"
+
 const dispatch = jest.fn()
 
 await jest.unstable_mockModule("@wordpress/block-editor", () => ({
@@ -16,6 +18,12 @@ await jest.unstable_mockModule("@wordpress/block-editor", () => ({
 }))
 await jest.unstable_mockModule("@/utils/Gutenberg/RegisteredInnerBlocks", () => ({
   default: () => null,
+}))
+await jest.unstable_mockModule("@/blocks/Exercise/ExerciseTask/LtiToolChoice", () => ({
+  default: () => null,
+}))
+await jest.unstable_mockModule("@/components/lti/useLtiEnabled", () => ({
+  useLtiEnabled: () => ({ isEnabled: true, isLoading: false }),
 }))
 await jest.unstable_mockModule("@/hooks/useAllExerciseServices", () => ({
   default: () => ({
@@ -32,6 +40,7 @@ await jest.unstable_mockModule("@/utils/useCmsTranslation", () => ({
 
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query")
 const { EditorContentDispatch } = await import("@/contexts/EditorContentContext")
+const { default: ExerciseBlockContext } = await import("@/contexts/ExerciseBlockContext")
 const { default: ExerciseTaskEditor } =
   await import("@/blocks/Exercise/ExerciseTask/ExerciseTaskEditor")
 const { default: ExerciseSlideEditor } =
@@ -110,6 +119,40 @@ describe("ExerciseTaskEditor controls", () => {
       payload: { clientId: "task-client" },
     })
     await cleanup()
+  })
+})
+
+describe("An exercise of an external tool", () => {
+  it("has no controls for deleting the task or adding more", async () => {
+    const props = taskProps(true)
+    const task = await mount(
+      createElement(Task, {
+        ...props,
+        attributes: { ...props.attributes, exercise_type: "lti-tool" },
+      }),
+    )
+    expect(task.container.querySelector("button[aria-label=edit-task]")).not.toBeNull()
+    expect(task.container.querySelector("button[aria-label=delete-task]")).toBeNull()
+    expect(task.container.textContent).toContain("exercise-external-tool")
+    expect(task.container.textContent).toContain("title-assignment")
+    expect(task.container.textContent).not.toContain("error-cannot-render-editor")
+    await task.cleanup()
+
+    const slide = await mount(
+      createElement(
+        ExerciseBlockContext.Provider,
+        {
+          value: {
+            attributes: { uses_lti_tool: true } as ExerciseAttributes,
+            setAttributes: jest.fn(),
+          },
+        },
+        createElement(Slide, { attributes: { id: "slide-1", order_number: 0 }, clientId: "slide" }),
+      ),
+    )
+    expect(slide.container.textContent).toContain("slide-title")
+    expect(slide.container.textContent).not.toContain("add-task")
+    await slide.cleanup()
   })
 })
 

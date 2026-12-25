@@ -19,17 +19,21 @@ pub const STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long establishing the connection may take, before anything is sent.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Sent with every request, because some servers refuse one that has none. A caller may set its own.
+const USER_AGENT: &str = concat!("moocfi/", env!("CARGO_PKG_VERSION"));
+
 // Reads env vars directly instead of caching in ApplicationConfiguration, which isn't static.
 fn in_http_test_mode() -> bool {
     bool_env_false_by_default("USE_MOCK_AZURE_CONFIGURATION")
         || bool_env_false_by_default("TEST_MODE")
 }
 
-/// The settings every HTTP client shares: rustls, https only outside test mode, and the connect
-/// timeout. Other timeouts are left to the caller.
+/// The settings every HTTP client shares: rustls, https only outside test mode, the connect
+/// timeout and the user agent. Other timeouts are left to the caller.
 pub fn base_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .use_rustls_tls()
+        .user_agent(USER_AGENT)
         .https_only(!in_http_test_mode())
         .connect_timeout(CONNECT_TIMEOUT)
 }

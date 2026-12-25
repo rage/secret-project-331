@@ -112,6 +112,11 @@ pub fn non_empty_trimmed(s: &str) -> Option<&str> {
     (!trimmed.is_empty()).then_some(trimmed)
 }
 
+/// [`non_empty_trimmed`] for an optional field that is stored.
+pub fn non_empty_trimmed_owned(text: Option<String>) -> Option<String> {
+    non_empty_trimmed(&text?).map(str::to_string)
+}
+
 /// Truncates UTF-8 text to a max byte length at a valid char boundary.
 pub fn truncate_utf8_at_boundary(s: &str, max_bytes: usize) -> &str {
     if s.len() <= max_bytes {

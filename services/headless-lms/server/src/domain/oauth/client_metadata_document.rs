@@ -2,20 +2,19 @@
 //! whose `client_id` is an https URL is registered by fetching the JSON document at that URL.
 //!
 //! The URL comes from whoever starts an authorization request, so fetching it must not reach
-//! internal services: the host must resolve only to public addresses, the connection is pinned to
-//! the checked addresses, redirects are not followed and the response size and time are capped.
+//! internal services: it goes through [`headless_lms_utils::safe_fetch`].
 
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::num::NonZeroU32;
 use std::sync::LazyLock;
-use std::time::Duration;
 
 use chrono::Utc;
 use governor::{DefaultKeyedRateLimiter, Quota};
+use headless_lms_base::error::backend_error::BackendError;
 use headless_lms_models::{
     library::oauth::scopes::metadata_document_client_scopes,
     oauth_client::{MetadataDocumentClient, OAuthClient},
 };
+use headless_lms_utils::safe_fetch::{AllowedTargets, get_json};
 use serde::Deserialize;
 use sqlx::{PgConnection, PgPool};
 use url::Url;
@@ -29,7 +28,6 @@ const CACHE_LIFETIME: chrono::Duration = chrono::Duration::hours(1);
 /// A cached copy this old is still used when the document cannot be fetched.
 const STALE_CACHE_LIFETIME: chrono::Duration = chrono::Duration::days(7);
 const MAX_DOCUMENT_BYTES: usize = 5 * 1024;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 /// Per server process; an agent registers one document, so this only bounds abuse.
 const NEW_DOCUMENTS_PER_USER_PER_HOUR: u32 = 10;
 /// Per server process; a document's host is fetched again at most this often, however many
@@ -170,8 +168,8 @@ async fn fetch_and_store(pool: &PgPool, client_id: &str) -> Result<OAuthClient, 
 }
 
 /// Checks the `client_id` URL as the draft requires: https, a host, a path, no fragment, no
-/// credentials and no dot segments. Returns the URL and its host.
-fn validate_client_id_url(client_id: &str) -> Result<(Url, String), String> {
+/// credentials and no dot segments.
+fn validate_client_id_url(client_id: &str) -> Result<Url, String> {
     let url = Url::parse(client_id).map_err(|err| format!("client_id is not a URL: {err}"))?;
     if url.scheme() != "https" {
         return Err("client_id must use https".into());
@@ -192,63 +190,17 @@ fn validate_client_id_url(client_id: &str) -> Result<(Url, String), String> {
     {
         return Err("client_id must not have dot path segments".into());
     }
-    let host = url
-        .host_str()
-        .ok_or("client_id must have a host")?
-        .to_string();
-    Ok((url, host))
+    if url.host_str().is_none() {
+        return Err("client_id must have a host".into());
+    }
+    Ok(url)
 }
 
 async fn fetch_and_validate(client_id: &str) -> Result<ClientMetadataDocument, String> {
-    let (url, host) = validate_client_id_url(client_id)?;
-    let port = url.port_or_known_default().unwrap_or(443);
-    let addresses: Vec<SocketAddr> = tokio::time::timeout(
-        FETCH_TIMEOUT,
-        tokio::net::lookup_host((host.as_str(), port)),
-    )
-    .await
-    .map_err(|_| "resolving the client_id host timed out".to_string())?
-    .map_err(|err| format!("resolving the client_id host failed: {err}"))?
-    .collect();
-    if addresses.is_empty() {
-        return Err("the client_id host has no addresses".into());
-    }
-    if let Some(address) = addresses.iter().find(|a| !is_public_address(a.ip())) {
-        return Err(format!(
-            "the client_id host resolves to a non-public address {}",
-            address.ip()
-        ));
-    }
-
-    let client = headless_lms_utils::http::base_client_builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(FETCH_TIMEOUT)
-        .https_only(true)
-        .resolve_to_addrs(&host, &addresses)
-        .build()
-        .map_err(|err| format!("building the HTTP client failed: {err}"))?;
-    let mut response = client
-        .get(url.clone())
-        .header(reqwest::header::ACCEPT, "application/json")
-        .send()
+    let url = validate_client_id_url(client_id)?;
+    let document = get_json(&url, MAX_DOCUMENT_BYTES, AllowedTargets::PublicHttps)
         .await
-        .map_err(|err| format!("fetching the document failed: {err}"))?;
-    if !response.status().is_success() {
-        return Err(format!("the document responded with {}", response.status()));
-    }
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|err| format!("reading the document failed: {err}"))?
-    {
-        body.extend_from_slice(&chunk);
-        if body.len() > MAX_DOCUMENT_BYTES {
-            return Err("the document is too large".into());
-        }
-    }
-    let document: ClientMetadataDocument =
-        serde_json::from_slice(&body).map_err(|err| format!("the document is not valid: {err}"))?;
+        .map_err(|err| err.message().to_string())?;
     validate_document(&document, client_id)?;
     Ok(document)
 }
@@ -291,43 +243,61 @@ fn validate_document(document: &ClientMetadataDocument, client_id: &str) -> Resu
     Ok(())
 }
 
-/// Whether the address is reachable on the public internet, not loopback, private or reserved.
-pub(crate) fn is_public_address(ip: IpAddr) -> bool {
-    match ip {
-        IpAddr::V4(ip) => is_public_ipv4(ip),
-        IpAddr::V6(ip) => match ip.to_ipv4() {
-            Some(embedded) => is_public_ipv4(embedded),
-            None => is_public_ipv6(ip),
-        },
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CLIENT_ID: &str = "https://client.example.com/oauth/metadata.json";
+
+    fn document(changes: serde_json::Value) -> ClientMetadataDocument {
+        let mut document = serde_json::json!({
+            "client_id": CLIENT_ID,
+            "redirect_uris": ["https://client.example.com/callback"],
+        });
+        for (key, value) in changes.as_object().unwrap() {
+            document[key] = value.clone();
+        }
+        serde_json::from_value(document).unwrap()
     }
-}
 
-fn is_public_ipv4(ip: Ipv4Addr) -> bool {
-    let [a, b, ..] = ip.octets();
-    !(ip.is_private()
-        || ip.is_loopback()
-        || ip.is_link_local()
-        || ip.is_broadcast()
-        || ip.is_documentation()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        || a == 0
-        || (a == 100 && (64..128).contains(&b))
-        || (a == 192 && b == 0)
-        || (a == 198 && (18..20).contains(&b))
-        || a >= 240)
-}
+    #[test]
+    fn only_https_urls_with_a_plain_path_are_client_ids() {
+        assert!(validate_client_id_url(CLIENT_ID).is_ok());
+        for client_id in [
+            "http://client.example.com/metadata.json",
+            "https://client.example.com/",
+            "https://client.example.com/a#fragment",
+            "https://user:pass@client.example.com/a",
+            "https://client.example.com/a/../b",
+        ] {
+            assert!(validate_client_id_url(client_id).is_err(), "{client_id}");
+        }
+    }
 
-fn is_public_ipv6(ip: Ipv6Addr) -> bool {
-    let [first, second, ..] = ip.segments();
-    !(ip.is_loopback()
-        || ip.is_unspecified()
-        || ip.is_multicast()
-        || (first & 0xfe00) == 0xfc00
-        || (first & 0xffc0) == 0xfe80
-        || first == 0x2001 && second == 0x0db8
-        // 6to4 and Teredo tunnel to IPv4 addresses that may be private.
-        || first == 0x2002
-        || first == 0x2001 && second == 0
-        || first == 0x0064 && second == 0xff9b)
+    #[test]
+    fn a_document_must_describe_a_public_code_client_at_its_own_url() {
+        assert!(validate_document(&document(serde_json::json!({})), CLIENT_ID).is_ok());
+        for changes in [
+            serde_json::json!({ "client_id": "https://other.example.com/a" }),
+            serde_json::json!({ "client_secret": "secret" }),
+            serde_json::json!({ "token_endpoint_auth_method": "private_key_jwt" }),
+            serde_json::json!({ "grant_types": ["client_credentials"] }),
+            serde_json::json!({ "response_types": ["token"] }),
+            serde_json::json!({ "client_uri": "http://client.example.com" }),
+            serde_json::json!({ "client_name": " " }),
+        ] {
+            assert!(
+                validate_document(&document(changes.clone()), CLIENT_ID).is_err(),
+                "{changes}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_document_on_a_private_address_is_not_fetched() {
+        let error = fetch_and_validate("https://127.0.0.1/metadata.json")
+            .await
+            .unwrap_err();
+        assert_eq!(error, "the host resolves to a non-public address 127.0.0.1");
+    }
 }

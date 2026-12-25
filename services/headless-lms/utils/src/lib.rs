@@ -23,6 +23,7 @@ pub mod page_visit_hasher;
 pub mod pagination;
 pub mod periodic_worker;
 pub mod prelude;
+pub mod safe_fetch;
 pub mod secret_string;
 pub mod services;
 pub mod stable_digest;
